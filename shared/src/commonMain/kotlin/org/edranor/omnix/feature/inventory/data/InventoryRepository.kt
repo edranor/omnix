@@ -26,6 +26,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.domain.query.QueryExpr
+import org.edranor.omnix.domain.query.QueryParser
+import org.edranor.omnix.feature.catalog.data.DynamicQueryBuilder
 import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
 import org.edranor.omnix.feature.inventory.domain.LocationModel
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
@@ -37,6 +40,7 @@ typealias InventoryRepository = org.edranor.omnix.feature.inventory.domain.repos
 class InventoryRepositoryImpl(
     private val database: OmnixDatabase,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val driver: app.cash.sqldelight.db.SqlDriver? = null,
 ) : InventoryRepository {
     private val queries = database.collectiblesQueries
 
@@ -126,7 +130,70 @@ class InventoryRepositoryImpl(
 
     override suspend fun deleteInventoryItem(id: String) {
         withContext(dispatcher) {
-            queries.deleteInventoryItem(id)
+            queries.transaction {
+                queries.deleteAllLocationMappingsForInventoryItem(id)
+                queries.deleteInventoryItem(id)
+            }
+        }
+    }
+
+    override suspend fun deleteInventoryItems(ids: List<String>) {
+        if (ids.isEmpty()) return
+        withContext(dispatcher) {
+            queries.transaction {
+                ids.chunked(500).forEach { chunk ->
+                    queries.deleteAllLocationMappingsForInventoryItems(chunk)
+                    queries.deleteInventoryItems(chunk)
+                }
+            }
+        }
+    }
+
+    override suspend fun updateInventoryItemsStatus(
+        ids: List<String>,
+        status: org.edranor.omnix.feature.inventory.domain.InventoryStatus,
+    ) {
+        if (ids.isEmpty()) return
+        withContext(dispatcher) {
+            queries.transaction {
+                ids.chunked(500).forEach { chunk ->
+                    queries.updateInventoryItemsStatus(status.name, chunk)
+                }
+            }
+        }
+    }
+
+    override suspend fun updateInventoryItemsLocation(
+        ids: List<String>,
+        locationId: String,
+    ) {
+        if (ids.isEmpty()) return
+        withContext(dispatcher) {
+            queries.transaction {
+                val existingTotals = mutableMapOf<String, Long>()
+                ids.chunked(500).forEach { chunk ->
+                    queries.getInventoryItemsTotalQuantities(chunk)
+                        .executeAsList()
+                        .forEach { record ->
+                            record.inventory_item_id?.let { invId ->
+                                existingTotals[invId] = record.total_quantity
+                            }
+                        }
+                }
+
+                ids.chunked(500).forEach { chunk ->
+                    queries.deleteAllLocationMappingsForInventoryItems(chunk)
+                }
+
+                ids.forEach { itemId ->
+                    val qty = existingTotals[itemId]?.takeIf { it > 0 } ?: 1L
+                    queries.insertOrUpdateLocationQuantity(
+                        inventory_item_id = itemId,
+                        location_id = locationId,
+                        quantity = qty,
+                    )
+                }
+            }
         }
     }
 
@@ -191,35 +258,109 @@ class InventoryRepositoryImpl(
         }
     }
 
+    private fun executeIdQuery(
+        driver: app.cash.sqldelight.db.SqlDriver,
+        sql: String,
+        binds: List<Any>,
+    ): List<String>? {
+        val ids = mutableListOf<String>()
+        return try {
+            driver.executeQuery(
+                identifier = null,
+                sql = sql,
+                mapper = { cursor ->
+                    while (cursor.next().value) {
+                        ids.add(cursor.getString(0)!!)
+                    }
+                    app.cash.sqldelight.db.QueryResult.Value(Unit)
+                },
+                parameters = binds.size,
+                binders = {
+                    binds.forEachIndexed { i, bind ->
+                        when (bind) {
+                            is String -> bindString(i, bind)
+                            is Long -> bindLong(i, bind)
+                            is Int -> bindLong(i, bind.toLong())
+                            is Double -> bindDouble(i, bind)
+                        }
+                    }
+                },
+            ).value
+            ids
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun attachReferenceItems(
+        pagedItems: List<InventoryItemModel>,
+    ): List<org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel> {
+        val referenceItemIds = pagedItems.mapNotNull { it.referenceItemId }.distinct()
+        val referenceItems: List<org.edranor.omnix.feature.catalog.domain.ReferenceItemModel> =
+            if (referenceItemIds.isNotEmpty()) {
+                referenceItemIds.chunked(500).flatMap { chunk ->
+                    queries.getReferenceItemsByIds(chunk).executeAsList().map { it.toReferenceItemDomainModel() }
+                }
+            } else {
+                emptyList()
+            }
+
+        val referenceItemMap = referenceItems.associateBy { it.id }
+
+        return pagedItems.map { inventoryItem ->
+            val referenceItem = inventoryItem.referenceItemId?.let { referenceItemMap[it] }
+            org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel(inventoryItem, referenceItem)
+        }
+    }
+
     override suspend fun searchInventoryItemsPaged(
         query: String,
         limit: Long,
         offset: Long,
         categoryId: String?,
+        sortQuery: String?,
     ): List<org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel> =
         withContext(dispatcher) {
-            val pagedViewItems =
-                queries.searchInventoryItemsPaged(
-                    query = query.trim(),
-                    categoryId = categoryId,
-                    limit = limit,
-                    offset = offset,
-                ).executeAsList()
+            if (driver != null) {
+                val cleanQuery = query.trim()
+                val ast =
+                    if (cleanQuery.isNotBlank()) {
+                        QueryParser(cleanQuery).parse() ?: QueryExpr.TextSearch(cleanQuery)
+                    } else {
+                        null
+                    }
+                val builder = DynamicQueryBuilder()
+                val whereClause = builder.buildWhereClause(ast, categoryId)
+                val orderByClause = builder.buildOrderByClause(sortQuery)
+                val fromClause = "FROM inventory_item_view i"
 
-            val pagedItems = pagedViewItems.map { it.toDomainModel() }
-            val referenceItemIds = pagedItems.mapNotNull { it.referenceItemId }.distinct()
-            val referenceItems: List<org.edranor.omnix.feature.catalog.domain.ReferenceItemModel> =
-                if (referenceItemIds.isNotEmpty()) {
-                    queries.getReferenceItemsByIds(referenceItemIds).executeAsList().map { it.toReferenceItemDomainModel() }
-                } else {
-                    emptyList()
-                }
+                val sql = "SELECT i.id $fromClause $whereClause $orderByClause LIMIT ? OFFSET ?"
+                val binds = builder.binds + listOf(limit, offset)
 
-            val referenceItemMap = referenceItems.associateBy { it.id }
+                val ids =
+                    executeIdQuery(driver, sql, binds)
+                        ?: run {
+                            val fallbackSql = "SELECT i.id $fromClause $whereClause ${DynamicQueryBuilder.DEFAULT_ORDER_BY} LIMIT ? OFFSET ?"
+                            executeIdQuery(driver, fallbackSql, binds) ?: return@withContext emptyList()
+                        }
 
-            pagedItems.map { inventoryItem ->
-                val referenceItem = inventoryItem.referenceItemId?.let { referenceItemMap[it] }
-                org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel(inventoryItem, referenceItem)
+                if (ids.isEmpty()) return@withContext emptyList()
+
+                val pagedViewItems = ids.chunked(500).flatMap { queries.getInventoryItemsByIds(it).executeAsList() }
+                val itemMap = pagedViewItems.associateBy { it.id }
+                val orderedViewItems = ids.mapNotNull { itemMap[it] }
+
+                attachReferenceItems(orderedViewItems.map { it.toDomainModel() })
+            } else {
+                val pagedViewItems =
+                    queries.searchInventoryItemsPaged(
+                        query = query.trim(),
+                        categoryId = categoryId,
+                        limit = limit,
+                        offset = offset,
+                    ).executeAsList()
+
+                attachReferenceItems(pagedViewItems.map { it.toDomainModel() })
             }
         }
 
@@ -228,14 +369,106 @@ class InventoryRepositoryImpl(
         categoryId: String?,
     ): Long =
         withContext(dispatcher) {
-            queries.searchInventoryItemsCount(
-                query = query.trim(),
-                categoryId = categoryId,
-            ).executeAsOne()
+            if (driver != null) {
+                val cleanQuery = query.trim()
+                val ast =
+                    if (cleanQuery.isNotBlank()) {
+                        QueryParser(cleanQuery).parse() ?: QueryExpr.TextSearch(cleanQuery)
+                    } else {
+                        null
+                    }
+                val builder = DynamicQueryBuilder()
+                val whereClause = builder.buildWhereClause(ast, categoryId)
+                val fromClause = "FROM inventory_item_view i"
+                val sql = "SELECT COUNT(*) $fromClause $whereClause"
+                val binds = builder.binds
+
+                var count = 0L
+                driver.executeQuery(
+                    identifier = null,
+                    sql = sql,
+                    mapper = { cursor ->
+                        if (cursor.next().value) {
+                            count = cursor.getLong(0) ?: 0L
+                        }
+                        app.cash.sqldelight.db.QueryResult.Value(Unit)
+                    },
+                    parameters = binds.size,
+                    binders = {
+                        binds.forEachIndexed { i, bind ->
+                            when (bind) {
+                                is String -> bindString(i, bind)
+                                is Long -> bindLong(i, bind)
+                                is Int -> bindLong(i, bind.toLong())
+                                is Double -> bindDouble(i, bind)
+                            }
+                        }
+                    },
+                ).value
+                count
+            } else {
+                queries.searchInventoryItemsCount(
+                    query = query.trim(),
+                    categoryId = categoryId,
+                ).executeAsOne()
+            }
         }
+
+    override suspend fun ensureLocationExists(
+        name: String,
+        type: String,
+        parentLocationId: String?,
+        id: String?,
+    ): String =
+        withContext(dispatcher) {
+            val trimmedName = name.trim()
+            require(trimmedName.isNotBlank()) { "Location name cannot be blank" }
+            val existing = queries.getLocationByName(trimmedName).executeAsOneOrNull()
+            if (existing != null) return@withContext existing.id
+            val finalId = id ?: "loc_${trimmedName.hashCode().toUInt()}"
+            queries.insertOrIgnoreLocation(
+                finalId,
+                parentLocationId,
+                type.trim().ifBlank { "Box" },
+                trimmedName,
+                null,
+            )
+            finalId
+        }
+
+    override suspend fun seedLocations(locations: List<org.edranor.omnix.feature.referencedata.domain.LocationSeed>) {
+        withContext(dispatcher) {
+            locations
+                .filter { it.name.isNotBlank() }
+                .distinctBy { it.name.trim() }
+                .forEach { seed ->
+                    val trimmedName = seed.name.trim()
+                    val existing = queries.getLocationByName(trimmedName).executeAsOneOrNull()
+                    if (existing == null) {
+                        val finalId = seed.id ?: "loc_${trimmedName.hashCode().toUInt()}"
+                        queries.insertOrIgnoreLocation(
+                            finalId,
+                            seed.parentLocationId,
+                            seed.type.trim().ifBlank { "Box" },
+                            trimmedName,
+                            null,
+                        )
+                    }
+                }
+        }
+    }
 }
 
+/**
+ * Factory function creating an instance of [InventoryRepository].
+ *
+ * @param database The [OmnixDatabase] instance.
+ * @param dispatcher Coroutine dispatcher used for repository operations.
+ * @param driver Optional SQL driver connection.
+ * @return A new [InventoryRepository] implementation.
+ */
 fun InventoryRepository(
     database: OmnixDatabase,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
-): InventoryRepository = InventoryRepositoryImpl(database, dispatcher)
+    driver: app.cash.sqldelight.db.SqlDriver? = null,
+): InventoryRepository = InventoryRepositoryImpl(database, dispatcher, driver)

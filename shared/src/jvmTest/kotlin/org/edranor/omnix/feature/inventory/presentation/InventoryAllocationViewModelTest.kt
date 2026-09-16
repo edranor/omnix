@@ -38,6 +38,9 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class InventoryAllocationViewModelTest {
@@ -172,5 +175,270 @@ class InventoryAllocationViewModelTest {
             assertEquals("WANTED", updatedSummary[0].status)
             assertEquals(20.0, updatedSummary[0].purchasePrice)
             assertEquals<Long>(3L, updatedSummary[0].quantity?.toLong() ?: 0L)
+        }
+
+    @Test
+    fun testAllocateItem_requiresLocationForOwnedStatus() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat1", "code", "Category", "[]", "[]", null)
+            val refItem =
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "ref2",
+                    categoryId = CategoryId("cat1"),
+                    title = "Item 2",
+                    details = emptyMap(),
+                )
+            val refItemsRepository = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver, testDispatcher)
+            refItemsRepository.insertReferenceItem(refItem)
+
+            // Attempt to allocate with status = OWNED but empty locations
+            viewModel.processIntent(
+                InventoryAllocationIntent.AllocateItem(
+                    referenceItemId = "ref2",
+                    status = InventoryStatus.OWNED,
+                    conditionId = null,
+                    purchasePrice = 10.0,
+                    acquisitionDate = null,
+                    customAttributesMap = emptyMap(),
+                    locationQuantities = emptyList(),
+                ),
+            )
+            advanceUntilIdle()
+
+            // Should set error message and NOT insert
+            assertNotNull(viewModel.state.value.errorMessage)
+            assertTrue(viewModel.state.value.errorMessage!!.contains("Location is required"))
+            val summary = refItemsRepository.getInventorySummaryForReferenceItem("ref2").first()
+            assertTrue(summary.isEmpty())
+        }
+
+    @Test
+    fun testAllocateItem_allowsWantedStatusWithoutLocation() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat1", "code", "Category", "[]", "[]", null)
+            val refItem =
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "ref3",
+                    categoryId = CategoryId("cat1"),
+                    title = "Item 3",
+                    details = emptyMap(),
+                )
+            val refItemsRepository = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver, testDispatcher)
+            refItemsRepository.insertReferenceItem(refItem)
+
+            // Allocate with status = WANTED without locations
+            viewModel.processIntent(
+                InventoryAllocationIntent.AllocateItem(
+                    referenceItemId = "ref3",
+                    status = InventoryStatus.WANTED,
+                    conditionId = null,
+                    purchasePrice = 50.0,
+                    acquisitionDate = null,
+                    customAttributesMap = emptyMap(),
+                    locationQuantities = emptyList(),
+                ),
+            )
+            advanceUntilIdle()
+
+            // Should succeed without error
+            assertNull(viewModel.state.value.errorMessage)
+            assertTrue(viewModel.state.value.saveCompleted)
+            val summary = refItemsRepository.getInventorySummaryForReferenceItem("ref3").first()
+            assertEquals(1, summary.size)
+            assertEquals("WANTED", summary[0].status)
+        }
+
+    @Test
+    fun testAllocateItem_requiresPositiveQuantity() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat1", "code", "Category", "[]", "[]", null)
+            val refItem =
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "ref4",
+                    categoryId = CategoryId("cat1"),
+                    title = "Item 4",
+                    details = emptyMap(),
+                )
+            val refItemsRepository = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver, testDispatcher)
+            refItemsRepository.insertReferenceItem(refItem)
+            database.collectiblesQueries.insertLocation("loc1", null, "BOX", "Box 1", null)
+
+            // Attempt to allocate with status = OWNED and quantity = 0
+            viewModel.processIntent(
+                InventoryAllocationIntent.AllocateItem(
+                    referenceItemId = "ref4",
+                    status = InventoryStatus.OWNED,
+                    conditionId = null,
+                    purchasePrice = 10.0,
+                    acquisitionDate = null,
+                    customAttributesMap = emptyMap(),
+                    locationQuantities = listOf(InventoryItemLocationQuantityModel("loc1", "Box 1", 0)),
+                ),
+            )
+            advanceUntilIdle()
+
+            assertNotNull(viewModel.state.value.errorMessage)
+            assertTrue(viewModel.state.value.errorMessage!!.contains("Location is required"))
+            val summary = refItemsRepository.getInventorySummaryForReferenceItem("ref4").first()
+            assertTrue(summary.isEmpty())
+        }
+
+    @Test
+    fun testUpdateItem_requiresLocationAndPositiveQuantityForOwned() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat1", "code", "Category", "[]", "[]", null)
+            val refItem =
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "ref5",
+                    categoryId = CategoryId("cat1"),
+                    title = "Item 5",
+                    details = emptyMap(),
+                )
+            val refItemsRepository = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver, testDispatcher)
+            refItemsRepository.insertReferenceItem(refItem)
+            database.collectiblesQueries.insertLocation("loc1", null, "BOX", "Box 1", null)
+
+            // First allocate as WANTED
+            viewModel.processIntent(
+                InventoryAllocationIntent.AllocateItem(
+                    referenceItemId = "ref5",
+                    status = InventoryStatus.WANTED,
+                    conditionId = null,
+                    purchasePrice = 10.0,
+                    acquisitionDate = null,
+                    customAttributesMap = emptyMap(),
+                    locationQuantities = emptyList(),
+                ),
+            )
+            advanceUntilIdle()
+            val items = inventoryRepository.getInventoryItemsForReferenceItem("ref5").first()
+            assertEquals(1, items.size)
+            val itemId = items[0].id
+
+            // Attempt to update to OWNED without location
+            viewModel.processIntent(
+                InventoryAllocationIntent.UpdateItem(
+                    inventoryItemId = itemId,
+                    referenceItemId = "ref5",
+                    status = InventoryStatus.OWNED,
+                    conditionId = null,
+                    purchasePrice = 15.0,
+                    acquisitionDate = null,
+                    customAttributesMap = emptyMap(),
+                    locationQuantities = emptyList(),
+                ),
+            )
+            advanceUntilIdle()
+            assertNotNull(viewModel.state.value.errorMessage)
+
+            // Update to OWNED with valid location and positive quantity
+            viewModel.processIntent(
+                InventoryAllocationIntent.UpdateItem(
+                    inventoryItemId = itemId,
+                    referenceItemId = "ref5",
+                    status = InventoryStatus.OWNED,
+                    conditionId = null,
+                    purchasePrice = 15.0,
+                    acquisitionDate = null,
+                    customAttributesMap = emptyMap(),
+                    locationQuantities = listOf(InventoryItemLocationQuantityModel("loc1", "Box 1", 2)),
+                ),
+            )
+            advanceUntilIdle()
+            assertNull(viewModel.state.value.errorMessage)
+            assertTrue(viewModel.state.value.saveCompleted)
+            val updatedItems = inventoryRepository.getInventoryItemsForReferenceItem("ref5").first()
+            assertEquals(1, updatedItems.size)
+            assertEquals(InventoryStatus.OWNED, updatedItems[0].status)
+            assertEquals(1, updatedItems[0].locationQuantities.size)
+            assertEquals("loc1", updatedItems[0].locationQuantities[0].locationId)
+            assertEquals(2, updatedItems[0].locationQuantities[0].quantity)
+        }
+
+    @Test
+    fun testUpdateItem_preservesExistingAcquisitionDate() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat1", "code", "Category", "[]", "[]", null)
+            val refItem =
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "ref_acq",
+                    categoryId = CategoryId("cat1"),
+                    title = "Item with Acq Date",
+                    details = emptyMap(),
+                )
+            val refItemsRepository = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver, testDispatcher)
+            refItemsRepository.insertReferenceItem(refItem)
+            database.collectiblesQueries.insertLocation("loc1", null, "BOX", "Box 1", null)
+
+            // Allocate as WANTED with acquisition date
+            viewModel.processIntent(
+                InventoryAllocationIntent.AllocateItem(
+                    referenceItemId = "ref_acq",
+                    status = InventoryStatus.WANTED,
+                    conditionId = null,
+                    purchasePrice = 25.0,
+                    acquisitionDate = "2024-05-12",
+                    customAttributesMap = emptyMap(),
+                    locationQuantities = emptyList(),
+                ),
+            )
+            advanceUntilIdle()
+            val items = inventoryRepository.getInventoryItemsForReferenceItem("ref_acq").first()
+            assertEquals(1, items.size)
+            val itemId = items[0].id
+            assertEquals("2024-05-12", items[0].acquisitionDate)
+
+            // Update to OWNED preserving the acquisitionDate
+            viewModel.processIntent(
+                InventoryAllocationIntent.UpdateItem(
+                    inventoryItemId = itemId,
+                    referenceItemId = "ref_acq",
+                    status = InventoryStatus.OWNED,
+                    conditionId = null,
+                    purchasePrice = 30.0,
+                    acquisitionDate = items[0].acquisitionDate,
+                    customAttributesMap = emptyMap(),
+                    locationQuantities = listOf(InventoryItemLocationQuantityModel("loc1", "Box 1", 1)),
+                ),
+            )
+            advanceUntilIdle()
+            val updated = inventoryRepository.getInventoryItemsForReferenceItem("ref_acq").first()
+            assertEquals(InventoryStatus.OWNED, updated[0].status)
+            assertEquals("2024-05-12", updated[0].acquisitionDate)
+        }
+
+    @Test
+    fun testResetIntent_clearsState() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat1", "code", "Category", "[]", "[]", null)
+            val refItem =
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "ref_reset",
+                    categoryId = CategoryId("cat1"),
+                    title = "Item for Reset",
+                    details = emptyMap(),
+                )
+            val refItemsRepository = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver, testDispatcher)
+            refItemsRepository.insertReferenceItem(refItem)
+
+            viewModel.processIntent(
+                InventoryAllocationIntent.AllocateItem(
+                    referenceItemId = "ref_reset",
+                    status = InventoryStatus.WANTED,
+                    conditionId = null,
+                    purchasePrice = 10.0,
+                    acquisitionDate = null,
+                    customAttributesMap = emptyMap(),
+                    locationQuantities = emptyList(),
+                ),
+            )
+            advanceUntilIdle()
+            assertTrue(viewModel.state.value.saveCompleted)
+
+            viewModel.processIntent(InventoryAllocationIntent.Reset)
+            advanceUntilIdle()
+            assertEquals(false, viewModel.state.value.saveCompleted)
+            assertNull(viewModel.state.value.errorMessage)
+            assertNull(viewModel.state.value.editingItem)
         }
 }

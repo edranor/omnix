@@ -92,11 +92,51 @@ open class TableColumn(
             org.edranor.omnix.feature.catalog.domain.CoreSchemaManager.DEFAULT_SCHEMA.map {
                 CoreDetail(it.name, it.label ?: it.name, coreMapping = it.core_mapping)
             }
-        var availableInventoryColumns: List<TableColumn> = emptyList()
+        var availableInventoryColumns: List<TableColumn> =
+            listOf(
+                CoreDetail("Location", "Location", coreMapping = "location"),
+                CoreDetail("Quantity", "Quantity", coreMapping = "quantity"),
+                CoreDetail("Inventory Status", "Status", coreMapping = "inventory_status"),
+                CoreDetail("Purchase Price", "Purchase Price", coreMapping = "purchase_price"),
+                CoreDetail("Acquisition Date", "Acquisition Date", coreMapping = "acquisition_date"),
+                CoreDetail("Condition", "Condition", coreMapping = "condition"),
+                CoreDetail("Condition Code", "Condition Code", coreMapping = "condition_code"),
+                CoreDetail("Condition Name", "Condition Name", coreMapping = "condition_name"),
+                CoreDetail("Notes", "Notes", coreMapping = "notes"),
+            )
 
-        val defaultColumns: List<TableColumn> get() =
-            availableStaticColumns.filter {
-                it.internalName in listOf("Images", "Country", "Catalog Ref", "Issue Date", "Issue Year", "Title", "Source ID")
-            }
+        private val DEFAULT_COLUMN_NAMES =
+            setOf(
+                "Images",
+                "Country",
+                "Catalog Ref",
+                "Issue Date",
+                "Issue Year",
+                "Title",
+                "Source ID",
+                "image",
+                "country",
+                "catalog_code",
+                "issue_date",
+                "issue_year",
+                "title",
+                "source_id",
+            )
+
+        val defaultColumns: List<TableColumn>
+            get() = availableStaticColumns.filter { it.internalName in DEFAULT_COLUMN_NAMES }
+
+        val defaultInventoryColumns: List<TableColumn>
+            get() =
+                listOfNotNull(
+                    availableStaticColumns.find { it.internalName in listOf("Images", "image") },
+                    availableStaticColumns.find { it.internalName in listOf("Catalog Ref", "catalog_code") },
+                    availableStaticColumns.find { it.internalName in listOf("Title", "title") },
+                    availableStaticColumns.find { it.internalName in listOf("Country", "country") },
+                    availableInventoryColumns.find { it.internalName == "Condition" },
+                    availableInventoryColumns.find { it.internalName == "Location" },
+                    availableInventoryColumns.find { it.internalName == "Quantity" },
+                    availableInventoryColumns.find { it.internalName == "Inventory Status" },
+                )
     }
 }

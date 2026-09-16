@@ -27,12 +27,16 @@ import org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepos
  * @property editingItem The inventory item currently loaded for editing, or null when creating a new allocation.
  * @property conditions Available condition grade definitions.
  * @property locations Available storage locations.
+ * @property errorMessage Error message if an operation failed, or null.
+ * @property saveCompleted Whether saving has completed successfully.
  */
 data class InventoryAllocationViewState(
     val inventorySchema: List<InventoryFieldDefinition> = emptyList(),
     val editingItem: InventoryItemModel? = null,
     val conditions: List<ConditionModel> = emptyList(),
     val locations: List<LocationModel> = emptyList(),
+    val errorMessage: String? = null,
+    val saveCompleted: Boolean = false,
 )
 
 /**
@@ -67,6 +71,9 @@ sealed interface InventoryAllocationIntent {
         val customAttributesMap: Map<String, String>,
         val locationQuantities: List<InventoryItemLocationQuantityModel>,
     ) : InventoryAllocationIntent
+
+    /** Resets the view state for a clean allocation or edit session. */
+    data object Reset : InventoryAllocationIntent
 }
 
 /**
@@ -84,6 +91,15 @@ sealed interface InventoryAllocationAction {
 
     /** Updates the available locations in state. */
     data class LocationsLoaded(val locations: List<LocationModel>) : InventoryAllocationAction
+
+    /** Sets or clears validation error message in state. */
+    data class SetErrorMessage(val error: String?) : InventoryAllocationAction
+
+    /** Signals that an item allocation or update has successfully finished saving. */
+    object SaveCompleted : InventoryAllocationAction
+
+    /** Resets the save completion flag and clears any error message. */
+    object ResetSaveState : InventoryAllocationAction
 }
 
 /**
@@ -130,32 +146,61 @@ class InventoryAllocationViewModel(
      */
     fun processIntent(intent: InventoryAllocationIntent) {
         when (intent) {
+            is InventoryAllocationIntent.Reset -> {
+                _state.update {
+                    it.copy(
+                        editingItem = null,
+                        errorMessage = null,
+                        saveCompleted = false,
+                    )
+                }
+            }
             is InventoryAllocationIntent.LoadSchemaForReferenceItem -> loadSchemaForReferenceItem(intent.referenceItemId)
             is InventoryAllocationIntent.LoadItemForEditing -> loadItemForEditing(intent.inventoryItemId)
             is InventoryAllocationIntent.AllocateItem ->
                 viewModelScope.launch {
-                    allocateItem(
-                        intent.referenceItemId,
-                        intent.status,
-                        intent.conditionId,
-                        intent.purchasePrice,
-                        intent.acquisitionDate,
-                        intent.customAttributesMap,
-                        intent.locationQuantities,
-                    )
+                    try {
+                        allocateItem(
+                            intent.referenceItemId,
+                            intent.status,
+                            intent.conditionId,
+                            intent.purchasePrice,
+                            intent.acquisitionDate,
+                            intent.customAttributesMap,
+                            intent.locationQuantities,
+                        )
+                        _state.update {
+                            reduce(
+                                reduce(it, InventoryAllocationAction.SetErrorMessage(null)),
+                                InventoryAllocationAction.SaveCompleted,
+                            )
+                        }
+                    } catch (e: IllegalArgumentException) {
+                        _state.update { reduce(it, InventoryAllocationAction.SetErrorMessage(e.message)) }
+                    }
                 }
             is InventoryAllocationIntent.UpdateItem ->
                 viewModelScope.launch {
-                    updateItem(
-                        intent.inventoryItemId,
-                        intent.referenceItemId,
-                        intent.status,
-                        intent.conditionId,
-                        intent.purchasePrice,
-                        intent.acquisitionDate,
-                        intent.customAttributesMap,
-                        intent.locationQuantities,
-                    )
+                    try {
+                        updateItem(
+                            intent.inventoryItemId,
+                            intent.referenceItemId,
+                            intent.status,
+                            intent.conditionId,
+                            intent.purchasePrice,
+                            intent.acquisitionDate,
+                            intent.customAttributesMap,
+                            intent.locationQuantities,
+                        )
+                        _state.update {
+                            reduce(
+                                reduce(it, InventoryAllocationAction.SetErrorMessage(null)),
+                                InventoryAllocationAction.SaveCompleted,
+                            )
+                        }
+                    } catch (e: IllegalArgumentException) {
+                        _state.update { reduce(it, InventoryAllocationAction.SetErrorMessage(e.message)) }
+                    }
                 }
         }
     }
@@ -169,10 +214,14 @@ class InventoryAllocationViewModel(
             is InventoryAllocationAction.ItemLoaded -> state.copy(editingItem = action.item)
             is InventoryAllocationAction.ConditionsLoaded -> state.copy(conditions = action.conditions)
             is InventoryAllocationAction.LocationsLoaded -> state.copy(locations = action.locations)
+            is InventoryAllocationAction.SetErrorMessage -> state.copy(errorMessage = action.error)
+            is InventoryAllocationAction.SaveCompleted -> state.copy(saveCompleted = true)
+            is InventoryAllocationAction.ResetSaveState -> state.copy(saveCompleted = false, errorMessage = null)
         }
     }
 
     private fun loadSchemaForReferenceItem(referenceItemId: String) {
+        _state.update { reduce(it, InventoryAllocationAction.ResetSaveState) }
         viewModelScope.launch {
             val item = referenceItemsRepository.getReferenceItemById(referenceItemId).firstOrNull()
             val catId = item?.categoryId
@@ -192,6 +241,13 @@ class InventoryAllocationViewModel(
     }
 
     private fun loadItemForEditing(inventoryItemId: String) {
+        _state.update {
+            it.copy(
+                editingItem = null,
+                errorMessage = null,
+                saveCompleted = false,
+            )
+        }
         viewModelScope.launch {
             val item = inventoryRepository.getInventoryItemById(inventoryItemId).firstOrNull()
             _state.update { reduce(it, InventoryAllocationAction.ItemLoaded(item)) }
@@ -208,6 +264,9 @@ class InventoryAllocationViewModel(
         customAttributesMap: Map<String, String>,
         locationQuantities: List<InventoryItemLocationQuantityModel>,
     ) {
+        require(status == InventoryStatus.WANTED || locationQuantities.any { it.locationId.isNotBlank() && it.quantity > 0 }) {
+            "Location is required when allocating inventory item"
+        }
         val customAttributesJson = serializeAttributes(customAttributesMap)
         val newItem =
             InventoryItemModel(
@@ -233,6 +292,9 @@ class InventoryAllocationViewModel(
         customAttributesMap: Map<String, String>,
         locationQuantities: List<InventoryItemLocationQuantityModel>,
     ) {
+        require(status == InventoryStatus.WANTED || locationQuantities.any { it.locationId.isNotBlank() && it.quantity > 0 }) {
+            "Location is required when allocating inventory item"
+        }
         val customAttributesJson = serializeAttributes(customAttributesMap)
         val updatedItem =
             InventoryItemModel(

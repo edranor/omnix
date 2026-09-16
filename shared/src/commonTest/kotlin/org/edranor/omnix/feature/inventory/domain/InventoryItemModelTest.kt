@@ -202,12 +202,21 @@ class InventoryItemModelTest {
                 custom_attributes = "{\"grade\":\"superb\"}",
                 created_at = "2024-02-15 10:00:00",
                 condition_code = "VF",
+                condition_grade = "VF",
                 condition_description = "Very Fine",
                 title = "Penny Black",
                 category_id = "stamps",
                 country_name = "United Kingdom",
                 issue_year = 1840L,
                 primary_image_path = "db://image/img1",
+                catalog_code = "SG 1",
+                face_value = "1d",
+                face_value_num = 1.0,
+                issue_date = "1840-05-06",
+                issue_date_num = 18400506L,
+                details = "{}",
+                quantity = 3.0,
+                location = "Vault",
                 locations_string = "loc1::Vault::1|||loc2::Album A::2",
             )
 
@@ -226,5 +235,7 @@ class InventoryItemModelTest {
         assertEquals("loc2", domain.locationQuantities[1].locationId)
         assertEquals("Album A", domain.locationQuantities[1].locationName)
         assertEquals(2, domain.locationQuantities[1].quantity)
+        assertEquals("VF", domain.conditionCode)
+        assertEquals("Very Fine", domain.conditionName)
     }
 }

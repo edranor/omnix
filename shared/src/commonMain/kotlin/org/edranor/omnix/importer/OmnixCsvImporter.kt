@@ -360,4 +360,16 @@ class OmnixCsvImporter(
         result.add(current.toString())
         return result
     }
+
+    companion object {
+        /**
+         * Checks if the CSV content starts with Omnix format header.
+         *
+         * @param csvContent Raw CSV text.
+         * @return True if Omnix format, false otherwise.
+         */
+        fun isOmnixFormat(csvContent: String): Boolean {
+            return csvContent.replace("\uFEFF", "").trimStart().startsWith("Source:Omnix")
+        }
+    }
 }

@@ -63,6 +63,11 @@ class ReferenceDataOverridesManagerTest {
                 globalDefaultCatalog = "SG",
                 categories = listOf(CategorySeed(name = "Stamps", code = "stamps", defaultCatalog = "SG")),
                 countries = listOf(CountrySeed(name = "France", code = "FR", shortName = "FRA")),
+                locations =
+                    listOf(
+                        LocationSeed(name = "Box 1", type = "Box"),
+                        LocationSeed(name = "Album 1", type = "Album"),
+                    ),
                 publishers = mapOf("SG" to "Stanley Gibbons"),
                 catalogAliases = mapOf("Scott" to "SC"),
             )
@@ -76,7 +81,53 @@ class ReferenceDataOverridesManagerTest {
         assertEquals("Stamps", loaded.categories[0].name)
         assertEquals(1, loaded.countries.size)
         assertEquals("France", loaded.countries[0].name)
+        assertEquals(2, loaded.locations.size)
+        assertEquals("Box 1", loaded.locations[0].name)
+        assertEquals("Box", loaded.locations[0].type)
+        assertEquals("Album 1", loaded.locations[1].name)
+        assertEquals("Album", loaded.locations[1].type)
         assertEquals("Stanley Gibbons", loaded.publishers["SG"])
         assertEquals("SC", loaded.catalogAliases["Scott"])
+    }
+
+    @Test
+    fun testGetOverrides_builtInStampsIncludesDefaultLocations() {
+        val loaded = manager.getOverrides("stamps_reference_data.json", tempDir.absolutePath)
+        assertTrue(loaded.locations.isNotEmpty())
+        assertTrue(loaded.locations.any { it.name == "Stamp Album 1" && it.type == "Album" })
+        assertTrue(loaded.locations.any { it.name == "Box 1" && it.type == "Box" })
+    }
+
+    @Test
+    fun testGetOverrides_builtInCoinsIncludesDefaultLocations() {
+        val loaded = manager.getOverrides("coins_reference_data.json", tempDir.absolutePath)
+        assertTrue(loaded.locations.isNotEmpty())
+        assertTrue(loaded.locations.any { it.name == "Coin Album 1" && it.type == "Album" })
+    }
+
+    @Test
+    fun testGetOverrides_builtInBanknotesIncludesDefaultLocations() {
+        val loaded = manager.getOverrides("banknotes_reference_data.json", tempDir.absolutePath)
+        assertTrue(loaded.locations.isNotEmpty())
+        assertTrue(loaded.locations.any { it.name == "Banknote Album 1" && it.type == "Album" })
+    }
+
+    @Test
+    fun testGetOverrides_builtInGenericReferenceDataIncludesDefaultLocations() {
+        val loaded = manager.getOverrides("reference_data.json", tempDir.absolutePath)
+        assertTrue(loaded.locations.isNotEmpty())
+        assertTrue(loaded.locations.any { it.name == "Main Box" })
+    }
+
+    @Test
+    fun testGetOverrides_variousKeyFormatsResolveProperly() {
+        val fromShortKey = manager.getOverrides("stamps", tempDir.absolutePath)
+        assertTrue(fromShortKey.locations.isNotEmpty())
+
+        val fromJsonSuffix = manager.getOverrides("stamps.json", tempDir.absolutePath)
+        assertTrue(fromJsonSuffix.locations.isNotEmpty())
+
+        val fromGenericShortKey = manager.getOverrides("reference_data", tempDir.absolutePath)
+        assertTrue(fromGenericShortKey.locations.isNotEmpty())
     }
 }

@@ -56,11 +56,33 @@ import org.edranor.omnix.feature.catalog.domain.TableRowData
 import org.edranor.omnix.ui.components.pageUpDownScroll
 import org.edranor.omnix.ui.components.table.TableColumn
 
+/**
+ * Gallery grid view displaying catalog items with thumbnail images and configurable captions.
+ *
+ * @param T The type of item implementing [TableRowData].
+ * @param items The list of items to display in the gallery.
+ * @param captionFieldId Column ID used for the first caption line.
+ * @param captionFieldId2 Column ID used for the second caption line.
+ * @param captionFieldId3 Column ID used for the third caption line.
+ * @param allColumns List of all table columns available for resolving values.
+ * @param onNextPage Callback invoked when scrolling near the end to request more items.
+ * @param itemSize Minimum width/size in dp for each gallery grid cell.
+ * @param forceSquareAspect Whether to force images into a square aspect ratio.
+ * @param showImages Whether images should be rendered in the cards.
+ * @param imageBackground Background color string applied behind card images.
+ * @param onImageDropped Callback invoked when an image is dropped onto an item card.
+ * @param onLoadImageBlob Suspend function to load raw image data.
+ * @param onViewReferenceItem Callback invoked to view item details.
+ * @param tools Custom tools available in the context menu.
+ * @param onExecuteTool Callback invoked to execute a custom tool on an item.
+ * @param gridState State object to control or observe the grid scroll position.
+ */
 @Composable
 fun <T : TableRowData> CatalogGalleryView(
     items: List<T>,
     captionFieldId: String?,
     captionFieldId2: String? = null,
+    captionFieldId3: String? = null,
     allColumns: List<TableColumn>,
     onNextPage: () -> Unit,
     itemSize: Float,
@@ -109,6 +131,7 @@ fun <T : TableRowData> CatalogGalleryView(
                 item = item,
                 captionFieldId = captionFieldId,
                 captionFieldId2 = captionFieldId2,
+                captionFieldId3 = captionFieldId3,
                 allColumns = allColumns,
                 forceSquareAspect = forceSquareAspect,
                 showImages = showImages,
@@ -135,12 +158,32 @@ fun <T : TableRowData> CatalogGalleryView(
     }
 }
 
+/**
+ * Card component displaying a single gallery item thumbnail and captions.
+ *
+ * @param T The type of item implementing [TableRowData].
+ * @param item The item to display in the card.
+ * @param captionFieldId Column ID used for the first caption line.
+ * @param captionFieldId2 Column ID used for the second caption line.
+ * @param captionFieldId3 Column ID used for the third caption line.
+ * @param allColumns List of all table columns available for resolving values.
+ * @param forceSquareAspect Whether to force images into a square aspect ratio.
+ * @param showImages Whether images should be rendered in the card.
+ * @param imageBackground Background color string applied behind the card image.
+ * @param onImageDropped Callback invoked when an image is dropped onto the card.
+ * @param onLoadImageBlob Suspend function to load raw image data.
+ * @param onView Callback invoked when selecting to view the item.
+ * @param tools Custom tools available in the context menu.
+ * @param onExecuteTool Callback invoked when executing a custom tool.
+ * @param onImageClick Callback invoked when clicking on the card image.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun <T : TableRowData> ReferenceItemGalleryCard(
     item: T,
     captionFieldId: String?,
     captionFieldId2: String? = null,
+    captionFieldId3: String? = null,
     allColumns: List<TableColumn>,
     forceSquareAspect: Boolean,
     showImages: Boolean,
@@ -243,40 +286,7 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
                 }
             }
 
-            val getCaption: (String?) -> String? = { id ->
-                if (id == null) {
-                    null
-                } else {
-                    val column = allColumns.find { it.id == id }
-                    if (column is TableColumn.DynamicDetail) {
-                        item.referenceItem?.details?.get(column.jsonKey)
-                            ?: column.aliases.firstNotNullOfOrNull {
-                                item.referenceItem?.details?.get(it)
-                            }
-                    } else if (
-                        (
-                            (
-                                (column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping
-                                    ?: column?.internalName
-                            ) == "title"
-                        )
-                    ) {
-                        item.referenceItem?.title
-                    } else if (column != null) {
-                        item.referenceItem?.let {
-                            org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(
-                                it,
-                                (column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping
-                                    ?: column.internalName,
-                            )
-                        }
-                    } else {
-                        null
-                    }
-                }
-            }
-
-            val caption1 = getCaption(captionFieldId)
+            val caption1 = evaluateGalleryCaption(captionFieldId, item, allColumns)
             if (!caption1.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
@@ -288,7 +298,7 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
                 )
             }
 
-            val caption2 = getCaption(captionFieldId2)
+            val caption2 = evaluateGalleryCaption(captionFieldId2, item, allColumns)
             if (!caption2.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
@@ -300,6 +310,113 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
                     textAlign = TextAlign.Center,
                 )
             }
+
+            val caption3 = evaluateGalleryCaption(captionFieldId3, item, allColumns)
+            if (!caption3.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = caption3,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
+}
+
+/**
+ * Evaluates a gallery caption configuration against a [TableRowData] item.
+ *
+ * Supports both single field IDs/names (e.g. "Catalog Ref", "Location", "Quantity")
+ * and template expressions (e.g. "${Catalog Ref} - ${Location}" or "${Location|Unassigned} (${Quantity|1})").
+ */
+fun <T : TableRowData> evaluateGalleryCaption(
+    captionConfig: String?,
+    item: T,
+    allColumns: List<TableColumn>,
+): String? {
+    if (captionConfig.isNullOrBlank()) return null
+
+    return if (captionConfig.contains("\${")) {
+        val regex = Regex("\\$\\{([^}]+)\\}")
+        val evaluated =
+            regex.replace(captionConfig) { matchResult ->
+                val tokenStr = matchResult.groupValues[1]
+                val parts = tokenStr.split("|", limit = 2)
+                val fieldName = parts[0].trim()
+                val fallback = if (parts.size > 1) parts[1] else ""
+
+                val value = resolveGalleryFieldValue(fieldName, item, allColumns)
+                if (value.isNullOrBlank()) fallback else value
+            }
+        evaluated.trim().takeIf { it.isNotBlank() }
+    } else {
+        resolveGalleryFieldValue(captionConfig, item, allColumns)?.takeIf { it.isNotBlank() }
+    }
+}
+
+/**
+ * Resolves the string value of a single field identifier for an item in gallery views.
+ * Resolves across inventory core attributes, custom inventory attributes, and catalog reference fields.
+ */
+fun <T : TableRowData> resolveGalleryFieldValue(
+    fieldKeyOrName: String,
+    item: T,
+    allColumns: List<TableColumn>,
+): String? {
+    val clean = fieldKeyOrName.trim()
+    if (clean.isEmpty()) return null
+
+    // 1. Try matching against provided allColumns
+    val column =
+        allColumns.find {
+            it.id.equals(clean, ignoreCase = true) ||
+                it.title.equals(clean, ignoreCase = true) ||
+                it.internalName.equals(clean, ignoreCase = true)
+        }
+
+    if (column != null) {
+        if (column is TableColumn.DynamicDetail) {
+            // First check custom inventory attributes
+            val customInv =
+                item.inventoryCustomAttributes.entries.firstOrNull {
+                    it.key.equals(column.jsonKey, ignoreCase = true) ||
+                        column.aliases.any { alias -> it.key.equals(alias, ignoreCase = true) }
+                }?.value
+            if (!customInv.isNullOrBlank()) return customInv
+
+            // Then check catalog reference details
+            return item.referenceItem?.details?.get(column.jsonKey)
+                ?: column.aliases.firstNotNullOfOrNull {
+                    item.referenceItem?.details?.get(it)
+                }
+        }
+
+        val coreMapping = (column as? TableColumn.CoreDetail)?.coreMapping ?: column.internalName
+        val invVal = org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getInventoryValue(item, coreMapping)
+        if (!invVal.isNullOrBlank()) return invVal
+
+        if (coreMapping.equals("title", ignoreCase = true)) {
+            return item.referenceItem?.title
+        }
+    }
+
+    // 2. Direct core inventory resolution
+    val directInv = org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getInventoryValue(item, clean)
+    if (!directInv.isNullOrBlank()) return directInv
+
+    // 3. Custom inventory attributes direct match
+    val directCustomInv =
+        item.inventoryCustomAttributes.entries.firstOrNull {
+            it.key.equals(clean, ignoreCase = true)
+        }?.value
+    if (!directCustomInv.isNullOrBlank()) return directCustomInv
+
+    // 4. Catalog details direct match
+    return item.referenceItem?.details?.entries?.firstOrNull {
+        it.key.equals(clean, ignoreCase = true)
+    }?.value
 }

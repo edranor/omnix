@@ -80,6 +80,7 @@ class CategoriesRepositoryImpl(
                     categories = allCategories,
                     countries = emptyList(),
                     denominations = emptyList(),
+                    locations = allOverrides.flatMap { it.locations },
                 )
         }
         return overridesCache!!
@@ -208,11 +209,13 @@ class CategoriesRepositoryImpl(
         name: String,
         schemaDefinition: String?,
         defaultCatalogId: String?,
+        inventorySchemaDefinition: String?,
     ) {
         val finalCatalogId = resolvePublisherId(defaultCatalogId)
         val existing = getCategoryById(id)
-        val invSchema = existing?.inventorySchemaDefinition ?: "[]"
-        queries.updateCategory(code, name, schemaDefinition ?: "[]", invSchema, finalCatalogId, id)
+        val finalSchema = schemaDefinition ?: existing?.schemaDefinition ?: "[]"
+        val invSchema = inventorySchemaDefinition ?: existing?.inventorySchemaDefinition ?: "[]"
+        queries.updateCategory(code, name, finalSchema, invSchema, finalCatalogId, id)
         org.edranor.omnix.data.repository.DatabaseSettingsEventBus.notifyCategoryUpdated(id)
     }
 
@@ -229,6 +232,29 @@ class CategoriesRepositoryImpl(
                 schema,
             )
         updateCategory(id, code, name, schemaStr, defaultCatalogId)
+    }
+
+    override fun updateCategoryInventorySchema(
+        id: String,
+        code: String?,
+        name: String,
+        inventorySchema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>,
+        defaultCatalogId: String?,
+    ) {
+        val schemaStr =
+            kotlinx.serialization.json.Json.encodeToString(
+                kotlinx.serialization.builtins.ListSerializer(org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer()),
+                inventorySchema,
+            )
+        val existing = getCategoryById(id)
+        updateCategory(
+            id = id,
+            code = code,
+            name = name,
+            schemaDefinition = existing?.schemaDefinition,
+            defaultCatalogId = defaultCatalogId,
+            inventorySchemaDefinition = schemaStr,
+        )
     }
 
     override fun deleteCategory(id: String) {

@@ -145,12 +145,20 @@ fun App(
 
         var showCoreSchemaEditor by remember { mutableStateOf(false) }
         var showImportOverridesEditor by remember { mutableStateOf(false) }
+        val omnixDatabase = org.koin.compose.koinInject<org.edranor.omnix.database.OmnixDatabase>()
+        val inventoryRepository = org.koin.compose.koinInject<org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository>()
         LaunchedEffect(Unit) {
             val schema = catalogViewModel.getCoreSchema()
             org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns =
                 schema.map {
                     org.edranor.omnix.ui.components.table.TableColumn.CoreDetail(it.name, it.label ?: it.name, coreMapping = it.core_mapping)
                 }
+            if (omnixDatabase.collectiblesQueries.getAllLocations().executeAsList().isEmpty()) {
+                org.edranor.omnix.feature.referencedata.domain.ReferenceDataImporter(
+                    database = omnixDatabase,
+                    inventoryRepository = inventoryRepository,
+                ).seedLocations()
+            }
         }
 
         val settingsState by settingsViewModel.state.collectAsState()
@@ -494,7 +502,14 @@ fun App(
                         is AppDestination.Inventory ->
                             org.edranor.omnix.feature.inventory.ui.InventoryListScreen(
                                 onOpenDrawer = { scope.launch { drawerState.open() } },
-                                onViewItem = { itemId -> currentDestination = AppDestination.ItemDetails(itemId, false) },
+                                onViewItem = { itemId ->
+                                    currentDestination =
+                                        AppDestination.ItemDetails(
+                                            itemId = itemId,
+                                            startInEditMode = false,
+                                            returnDestination = AppDestination.Inventory,
+                                        )
+                                },
                                 onExportRequested = onExportRequested,
                                 onQuickSwitch = { currentDestination = AppDestination.Catalog },
                             )

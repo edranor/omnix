@@ -30,6 +30,10 @@ interface TableRowData {
     val acquisitionDate: String? get() = null
     val inventoryQuantity: Int? get() = null
     val locationSummaries: String? get() = null
+    val conditionName: String? get() = null
+    val conditionCode: String? get() = null
+    val inventoryNotes: String? get() = null
+    val inventoryCustomAttributes: Map<String, String> get() = emptyMap()
 
     val isBanknote: Boolean get() = referenceItem?.isBanknote == true
 }

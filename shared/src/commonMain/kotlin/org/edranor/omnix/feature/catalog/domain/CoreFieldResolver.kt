@@ -64,14 +64,30 @@ object CoreFieldResolver {
         item: org.edranor.omnix.feature.catalog.domain.TableRowData,
         coreMapping: String,
     ): String? {
-        return when (coreMapping.lowercase()) {
+        val clean = coreMapping.trim().removePrefix("fix_").removePrefix("dyn_").lowercase()
+        return when (clean) {
             "id", "uuid", "item_uuid", "item uuid", "item id", "item_id" -> item.id
-            "inventory_status" -> item.inventoryStatus
-            "purchase_price" -> item.purchasePrice?.toString()
-            "acquisition_date" -> item.acquisitionDate
-            "quantity" -> item.inventoryQuantity?.toString()
+            "inventory_status", "status" -> item.inventoryStatus
+            "purchase_price", "price" -> item.purchasePrice?.toString()
+            "acquisition_date", "date" -> item.acquisitionDate
+            "quantity", "qty" -> item.inventoryQuantity?.toString()
             "location" -> item.locationSummaries
-            else -> item.referenceItem?.let { getReferenceValue(it, coreMapping) }
+            "condition_code", "condition code", "grade_code", "grade code", "condition_grade.code", "condition_grade_code" ->
+                item.conditionCode ?: item.referenceItem?.let { getReferenceValue(it, coreMapping) }
+            "condition", "grade", "condition_name", "condition name", "condition_description", "condition_grade.description", "condition_grade_description", "condition_grade.name", "condition_grade_name" ->
+                item.conditionName ?: item.referenceItem?.let { getReferenceValue(it, coreMapping) }
+            "notes", "note", "remarks", "inventory_notes", "inventory notes", "item_notes", "item notes" ->
+                item.inventoryNotes ?: item.referenceItem?.let { getReferenceValue(it, coreMapping) }
+            else -> {
+                val cleanNorm = clean.replace(" ", "_").replace("-", "_")
+                item.inventoryCustomAttributes.entries.firstOrNull { entry ->
+                    val k = entry.key.trim().lowercase()
+                    k == clean || k.replace(" ", "_").replace("-", "_") == cleanNorm
+                }?.value
+                    ?: item.inventoryCustomAttributes[clean]
+                    ?: item.inventoryCustomAttributes[coreMapping]
+                    ?: item.referenceItem?.let { getReferenceValue(it, coreMapping) }
+            }
         }
     }
 }

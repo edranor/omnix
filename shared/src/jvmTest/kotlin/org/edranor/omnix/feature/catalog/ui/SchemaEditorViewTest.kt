@@ -163,4 +163,183 @@ class SchemaEditorViewTest {
         inputNode.assertTextContains("Mint, Used")
         assertEquals(listOf("Mint", "Used"), latestSchema[0].allowed_values)
     }
+
+    @Test
+    fun testSchemaEditorView_dualTabsAndContextAwareInitialTab() {
+        val catalogSchema =
+            listOf(
+                FieldDefinition(name = "Format", label = "Catalog Format", type = FieldDataType.TEXT),
+            )
+        val inventorySchema =
+            listOf(
+                FieldDefinition(name = "Centering", label = "Stamp Centering", type = FieldDataType.TEXT),
+            )
+
+        // 1. Initialized with initialTab = INVENTORY
+        composeTestRule.setContent {
+            SchemaEditorView(
+                schema = catalogSchema,
+                inventorySchema = inventorySchema,
+                initialTab = SchemaEditorTab.INVENTORY,
+                onUpdateSchema = {},
+                onUpdateInventorySchema = {},
+                onClose = {},
+            )
+        }
+
+        // Both tabs should be displayed
+        composeTestRule.onNodeWithText("Catalog Schema").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Inventory Schema").assertIsDisplayed()
+
+        // Inventory field should be displayed because initialTab is INVENTORY
+        composeTestRule.onNodeWithText("Centering").assertIsDisplayed()
+
+        // Switch to Catalog Schema tab
+        composeTestRule.onNodeWithText("Catalog Schema").performClick()
+        composeTestRule.onNodeWithText("Format").assertIsDisplayed()
+
+        // Switch back to Inventory Schema tab
+        composeTestRule.onNodeWithText("Inventory Schema").performClick()
+        composeTestRule.onNodeWithText("Centering").assertIsDisplayed()
+    }
+
+    @Test
+    fun testSchemaEditorView_inventorySchemaUpdate() {
+        var latestInvSchema: List<FieldDefinition> = emptyList()
+        val initialInventorySchema =
+            listOf(
+                FieldDefinition(name = "Gum", label = "Gum Condition", type = FieldDataType.TEXT),
+            )
+
+        composeTestRule.setContent {
+            SchemaEditorView(
+                schema = emptyList(),
+                inventorySchema = initialInventorySchema,
+                initialTab = SchemaEditorTab.INVENTORY,
+                onUpdateSchema = {},
+                onUpdateInventorySchema = { latestInvSchema = it },
+                onClose = {},
+            )
+        }
+
+        // Expand "Gum" field
+        composeTestRule.onNodeWithText("Gum").performClick()
+
+        // Verify label field is displayed and edit label
+        val labelField = composeTestRule.onNode(hasSetTextAction() and hasText("Gum Condition"))
+        labelField.assertIsDisplayed()
+        labelField.performTextReplacement("Original Gum Status")
+
+        assertEquals(1, latestInvSchema.size)
+        assertEquals("Original Gum Status", latestInvSchema[0].label)
+    }
+
+    @Test
+    fun testSchemaEditorView_saveAsBlueprint() {
+        var catalogBlueprintSaved = false
+        var inventoryBlueprintSaved = false
+        val catalogSchema = listOf(FieldDefinition(name = "Format", type = FieldDataType.TEXT))
+        val inventorySchema = listOf(FieldDefinition(name = "Centering", type = FieldDataType.TEXT))
+
+        composeTestRule.setContent {
+            SchemaEditorView(
+                schema = catalogSchema,
+                inventorySchema = inventorySchema,
+                initialTab = SchemaEditorTab.CATALOG,
+                onUpdateSchema = {},
+                onUpdateInventorySchema = {},
+                onSaveAsBlueprint = { _, onSuccess ->
+                    catalogBlueprintSaved = true
+                    onSuccess()
+                },
+                onSaveInventorySchemaAsBlueprint = { _, onSuccess ->
+                    inventoryBlueprintSaved = true
+                    onSuccess()
+                },
+                onClose = {},
+            )
+        }
+
+        // On Catalog tab, click Save as Blueprint
+        composeTestRule.onNodeWithContentDescription("Save as Blueprint").performClick()
+        composeTestRule.waitForIdle()
+        kotlin.test.assertTrue(catalogBlueprintSaved)
+
+        // Switch to Inventory tab
+        composeTestRule.onNodeWithText("Inventory Schema").performClick()
+        composeTestRule.waitForIdle()
+
+        // On Inventory tab, click Save as Blueprint
+        composeTestRule.onNodeWithContentDescription("Save as Blueprint").performClick()
+        composeTestRule.waitForIdle()
+        kotlin.test.assertTrue(inventoryBlueprintSaved)
+    }
+
+    @Test
+    fun testSchemaEditorView_addSuggestedInventoryFieldPrepopulatesListType() {
+        var latestInvSchema: List<FieldDefinition> = emptyList()
+
+        composeTestRule.setContent {
+            SchemaEditorView(
+                schema = emptyList(),
+                inventorySchema = emptyList(),
+                suggestedInventoryFields = listOf("Gum"),
+                initialTab = SchemaEditorTab.INVENTORY,
+                onUpdateSchema = {},
+                onUpdateInventorySchema = { latestInvSchema = it },
+                onClose = {},
+            )
+        }
+
+        // Open Add Field dialog
+        composeTestRule.onNodeWithContentDescription("Add Field").performClick()
+        composeTestRule.waitForIdle()
+
+        // Click suggestion chip "Gum"
+        composeTestRule.onNodeWithText("Gum").performClick()
+        composeTestRule.waitForIdle()
+
+        // Click "Add" button
+        composeTestRule.onNodeWithText("Add").performClick()
+        composeTestRule.waitForIdle()
+
+        val gumField = latestInvSchema.find { it.name.equals("Gum", ignoreCase = true) }
+        kotlin.test.assertNotNull(gumField)
+        assertEquals(FieldDataType.LIST, gumField.type)
+        kotlin.test.assertTrue(gumField.allowed_values?.contains("Superb") == true)
+    }
+
+    @Test
+    fun testSchemaEditorView_inventoryConditionCodeAndNameDatabaseMappingDisplay() {
+        val inventorySchema =
+            listOf(
+                FieldDefinition(name = "Condition Code", label = "Condition Code", core_mapping = "condition_code"),
+                FieldDefinition(name = "Condition Name", label = "Condition Name", core_mapping = "condition_name"),
+            )
+
+        composeTestRule.setContent {
+            SchemaEditorView(
+                schema = emptyList(),
+                inventorySchema = inventorySchema,
+                initialTab = SchemaEditorTab.INVENTORY,
+                onUpdateSchema = {},
+                onUpdateInventorySchema = {},
+                onClose = {},
+            )
+        }
+
+        // Expand "Condition Code"
+        composeTestRule.onNode(hasText("Condition Code") and !hasSetTextAction()).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule
+            .onNodeWithText("Database mapping: inventory_item.condition_id / condition_grade.code")
+            .assertIsDisplayed()
+
+        // Expand "Condition Name"
+        composeTestRule.onNode(hasText("Condition Name") and !hasSetTextAction()).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule
+            .onNodeWithText("Database mapping: inventory_item.condition_id / condition_grade.description")
+            .assertIsDisplayed()
+    }
 }

@@ -265,8 +265,14 @@ class CatalogViewModel(
             is CatalogIntent.DeleteReferenceItem -> handleDeleteReferenceItem(intent.id, intent.onError)
             is CatalogIntent.DeleteAllMatchingItems -> handleDeleteAllMatchingItems(intent.onSuccess, intent.onError)
             is CatalogIntent.UpdateCategorySchema -> handleUpdateCategorySchema(intent.newSchema)
+            is CatalogIntent.UpdateCategoryInventorySchema -> handleUpdateCategoryInventorySchema(intent.newSchema)
             is CatalogIntent.TriggerReapplySchema -> handleTriggerReapplySchema()
             is CatalogIntent.SaveCategorySchemaAsBlueprint -> handleSaveCategorySchemaAsBlueprint(intent.newSchema, intent.onSuccess)
+            is CatalogIntent.SaveCategoryInventorySchemaAsBlueprint ->
+                handleSaveCategoryInventorySchemaAsBlueprint(
+                    intent.newSchema,
+                    intent.onSuccess,
+                )
         }
     }
 
@@ -598,4 +604,35 @@ class CatalogViewModel(
         newSchema: List<FieldDefinition>,
         onSuccess: () -> Unit = {},
     ) = processIntent(CatalogIntent.SaveCategorySchemaAsBlueprint(newSchema, onSuccess))
+
+    /** Retrieves the active category's inventory field definitions list. */
+    fun getInventorySchema(): List<FieldDefinition> = categorySchemaUseCases.getInventorySchema(_state.value.activeCategoryId)
+
+    /** Suggests category-specific inventory fields based on the active category. */
+    fun getSuggestedInventoryFields(): List<String> = categorySchemaUseCases.getSuggestedInventoryFields(_state.value.activeCategoryId)
+
+    private fun handleUpdateCategoryInventorySchema(newSchema: List<FieldDefinition>) {
+        categorySchemaUseCases.updateInventorySchema(_state.value.activeCategoryId, newSchema)
+    }
+
+    /** Updates the inventory schema definition of the active category. */
+    fun updateCategoryInventorySchema(newSchema: List<FieldDefinition>) =
+        processIntent(CatalogIntent.UpdateCategoryInventorySchema(newSchema))
+
+    private fun handleSaveCategoryInventorySchemaAsBlueprint(
+        newSchema: List<FieldDefinition>,
+        onSuccess: () -> Unit,
+    ) {
+        viewModelScope.launch {
+            categorySchemaUseCases.saveInventorySchemaAsBlueprint(_state.value.activeCategoryId, newSchema)
+            delay(100)
+            onSuccess()
+        }
+    }
+
+    /** Persists the active category inventory schema as a reusable layout blueprint. */
+    fun saveCategoryInventorySchemaAsBlueprint(
+        newSchema: List<FieldDefinition>,
+        onSuccess: () -> Unit = {},
+    ) = processIntent(CatalogIntent.SaveCategoryInventorySchemaAsBlueprint(newSchema, onSuccess))
 }

@@ -48,6 +48,123 @@ import org.edranor.omnix.ui.components.CrudListEditor
 import org.jetbrains.compose.resources.stringResource
 
 /**
+ * Wrapper dialog/sheet component around [org.edranor.omnix.feature.catalog.ui.SchemaEditorView].
+ *
+ * @param initialSchema The raw JSON string of the catalog schema.
+ * @param initialInventorySchema The raw JSON string of the inventory schema.
+ * @param categoryId The ID of the category being edited.
+ * @param onFetchOrphanKeys Optional callback to fetch orphan/suggested keys for the category.
+ * @param initialTab The initially active tab in the editor.
+ * @param onClose Callback invoked when the editor is closed without saving.
+ * @param onSave Callback invoked with the updated catalog and inventory schemas and reapply flag.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Suppress("FunctionName", "ktlint:standard:function-naming")
+@Composable
+fun SchemaEditorWrapper(
+    initialSchema: String,
+    initialInventorySchema: String = "[]",
+    categoryId: String,
+    onFetchOrphanKeys: (suspend (String) -> List<String>)? = null,
+    initialTab: org.edranor.omnix.feature.catalog.ui.SchemaEditorTab = org.edranor.omnix.feature.catalog.ui.SchemaEditorTab.CATALOG,
+    onClose: () -> Unit,
+    onSave: (catalogSchema: String, inventorySchema: String, reapply: Boolean) -> Unit,
+) {
+    var schemaList by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf(
+            try {
+                kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString(
+                    kotlinx.serialization.builtins.ListSerializer(org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer()),
+                    if (initialSchema.isBlank()) "[]" else initialSchema,
+                )
+            } catch (e: Exception) {
+                emptyList()
+            },
+        )
+    }
+
+    var inventorySchemaList by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf(
+            try {
+                kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString(
+                    kotlinx.serialization.builtins.ListSerializer(org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer()),
+                    if (initialInventorySchema.isBlank()) "[]" else initialInventorySchema,
+                )
+            } catch (e: Exception) {
+                emptyList()
+            },
+        )
+    }
+
+    var suggestedFields by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<List<String>>(emptyList()) }
+    androidx.compose.runtime.LaunchedEffect(categoryId) {
+        if (onFetchOrphanKeys != null) {
+            suggestedFields = onFetchOrphanKeys(categoryId)
+        }
+    }
+
+    fun saveAndClose(reapply: Boolean) {
+        try {
+            val jsonStr =
+                kotlinx.serialization.json.Json.encodeToString(
+                    kotlinx.serialization.builtins.ListSerializer(
+                        org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer(),
+                    ),
+                    schemaList,
+                )
+            val invJsonStr =
+                kotlinx.serialization.json.Json.encodeToString(
+                    kotlinx.serialization.builtins.ListSerializer(
+                        org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer(),
+                    ),
+                    inventorySchemaList,
+                )
+            onSave(jsonStr, invJsonStr, reapply)
+        } catch (e: Exception) {
+        }
+        onClose()
+    }
+
+    org.edranor.omnix.feature.catalog.ui.SchemaEditorView(
+        schema = schemaList,
+        suggestedFields = suggestedFields,
+        onUpdateSchema = { newList -> schemaList = newList },
+        inventorySchema = inventorySchemaList,
+        onUpdateInventorySchema = { newList -> inventorySchemaList = newList },
+        initialTab = initialTab,
+        onClose = { saveAndClose(false) },
+        onReapplySchema = { saveAndClose(true) },
+    )
+}
+
+/**
+ * Convenience overload of [SchemaEditorWrapper] for editing only the catalog schema.
+ *
+ * @param initialSchema The raw JSON string of the catalog schema.
+ * @param categoryId The ID of the category being edited.
+ * @param onFetchOrphanKeys Optional callback to fetch orphan/suggested keys for the category.
+ * @param onClose Callback invoked when the editor is closed without saving.
+ * @param onSave Callback invoked with the updated catalog schema and reapply flag.
+ */
+@Composable
+fun SchemaEditorWrapper(
+    initialSchema: String,
+    categoryId: String,
+    onFetchOrphanKeys: (suspend (String) -> List<String>)? = null,
+    onClose: () -> Unit,
+    onSave: (String, Boolean) -> Unit,
+) {
+    SchemaEditorWrapper(
+        initialSchema = initialSchema,
+        initialInventorySchema = "[]",
+        categoryId = categoryId,
+        onFetchOrphanKeys = onFetchOrphanKeys,
+        onClose = onClose,
+        onSave = { catSchema, _, reapply -> onSave(catSchema, reapply) },
+    )
+}
+
+/**
  * A Composable that provides a UI for managing categories.
  *
  * It uses a [CrudListEditor] to display a list of categories and handles
@@ -67,72 +184,9 @@ import org.jetbrains.compose.resources.stringResource
  * @param onSave Callback to save a category with its name, schema definition, default catalog ID, and reapply flag.
  * @param onInferSchema Callback to infer schema fields from existing category data.
  * @param onClearError Callback to dismiss the error dialog.
+ * @param onFetchOrphanKeys Callback to fetch orphan/suggested keys for the category.
+ * @param onValidateSchema Callback to validate a schema JSON string.
  */
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-@Suppress("FunctionName", "ktlint:standard:function-naming")
-@Composable
-fun SchemaEditorWrapper(
-    initialSchema: String,
-    categoryId: String,
-    onFetchOrphanKeys: (suspend (String) -> List<String>)? = null,
-    onClose: () -> Unit,
-    onSave: (String, Boolean) -> Unit,
-) {
-    var schemaList by androidx.compose.runtime.remember {
-        androidx.compose.runtime.mutableStateOf(
-            try {
-                kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString(
-                    kotlinx.serialization.builtins.ListSerializer(org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer()),
-                    if (initialSchema.isBlank()) "[]" else initialSchema,
-                )
-            } catch (e: Exception) {
-                emptyList()
-            },
-        )
-    }
-
-    var suggestedFields by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<List<String>>(emptyList()) }
-    androidx.compose.runtime.LaunchedEffect(categoryId) {
-        if (onFetchOrphanKeys != null) {
-            suggestedFields = onFetchOrphanKeys(categoryId)
-        }
-    }
-
-    org.edranor.omnix.feature.catalog.ui.SchemaEditorView(
-        schema = schemaList,
-        suggestedFields = suggestedFields,
-        onUpdateSchema = { newList -> schemaList = newList },
-        onClose = {
-            try {
-                val jsonStr =
-                    kotlinx.serialization.json.Json.encodeToString(
-                        kotlinx.serialization.builtins.ListSerializer(
-                            org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer(),
-                        ),
-                        schemaList,
-                    )
-                onSave(jsonStr, false)
-            } catch (e: Exception) {
-            }
-            onClose()
-        },
-        onReapplySchema = {
-            try {
-                val jsonStr =
-                    kotlinx.serialization.json.Json.encodeToString(
-                        kotlinx.serialization.builtins.ListSerializer(
-                            org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer(),
-                        ),
-                        schemaList,
-                    )
-                onSave(jsonStr, true)
-            } catch (e: Exception) {
-            }
-            onClose()
-        },
-    )
-}
-
 @androidx.compose.material3.ExperimentalMaterial3Api
 @Composable
 fun CategoryEditor(
@@ -153,6 +207,7 @@ fun CategoryEditor(
         schemaDefinition: String,
         defaultCatalogId: String?,
         reapplySchema: Boolean,
+        inventorySchemaDefinition: String?,
     ) -> Unit,
     onInferSchema: suspend (categoryId: String, currentSchema: String) -> String,
     onClearError: () -> Unit,
@@ -197,12 +252,13 @@ fun CategoryEditor(
             directSchemaEditCategory?.let { cat ->
                 SchemaEditorWrapper(
                     initialSchema = cat.schemaDefinition,
+                    initialInventorySchema = cat.inventorySchemaDefinition,
                     categoryId = cat.id,
                     onFetchOrphanKeys = onFetchOrphanKeys,
                     onClose = { directSchemaEditCategory = null },
-                    onSave = { newSchema, reapply ->
+                    onSave = { newSchema, newInventorySchema, reapply ->
                         onSetEditing(cat)
-                        onSave(cat.code ?: "", cat.name, newSchema, cat.defaultCatalogId, reapply)
+                        onSave(cat.code ?: "", cat.name, newSchema, cat.defaultCatalogId, reapply, newInventorySchema)
                         directSchemaEditCategory = null
                     },
                 )
@@ -226,7 +282,7 @@ fun CategoryEditor(
                     if (schemaDefinition.isNotBlank() && schemaDefinition != "[]" && !onValidateSchema(schemaDefinition)) {
                         jsonError = "Invalid Schema Definition"
                     } else {
-                        onSave(code, name, schemaDefinition, defaultCatalogId, false)
+                        onSave(code, name, schemaDefinition, defaultCatalogId, false, editingCategory?.inventorySchemaDefinition)
                     }
                 }
 

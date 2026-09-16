@@ -538,6 +538,16 @@ fun CatalogScreen(
                                     )
                                     layoutViewModel.reloadLayout()
                                 },
+                                inventorySchema = viewModel.getInventorySchema(),
+                                suggestedInventoryFields = viewModel.getSuggestedInventoryFields(),
+                                onUpdateInventorySchema = { newInventorySchema ->
+                                    viewModel.processIntent(
+                                        org.edranor.omnix.feature.catalog.presentation.CatalogIntent.UpdateCategoryInventorySchema(
+                                            newInventorySchema,
+                                        ),
+                                    )
+                                },
+                                initialTab = org.edranor.omnix.feature.catalog.ui.SchemaEditorTab.CATALOG,
                                 showCatalogsAsTab = true,
                                 onUpdateShowCatalogsAsTab = null,
                                 showTagsAsTab = true,
@@ -547,6 +557,14 @@ fun CatalogScreen(
                                 onSaveAsBlueprint = { schema, onSuccess ->
                                     viewModel.processIntent(
                                         org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SaveCategorySchemaAsBlueprint(
+                                            schema,
+                                            onSuccess,
+                                        ),
+                                    )
+                                },
+                                onSaveInventorySchemaAsBlueprint = { schema, onSuccess ->
+                                    viewModel.processIntent(
+                                        org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SaveCategoryInventorySchemaAsBlueprint(
                                             schema,
                                             onSuccess,
                                         ),
@@ -583,6 +601,7 @@ fun CatalogScreen(
                                     galleryItemSize = layoutState.gallerySettings.itemSize,
                                     galleryCaptionFieldId = layoutState.gallerySettings.captionFieldId,
                                     galleryCaptionFieldId2 = layoutState.gallerySettings.captionFieldId2,
+                                    galleryCaptionFieldId3 = layoutState.gallerySettings.captionFieldId3,
                                     galleryForceSquareAspect = layoutState.gallerySettings.forceSquareAspect,
                                     galleryShowImages = layoutState.gallerySettings.showImages,
                                     isDiscoveringFields = isDiscoveringFields,
@@ -726,6 +745,11 @@ fun CatalogScreen(
                                     onGalleryCaptionFieldIdChange2 = {
                                         layoutViewModel.processIntent(
                                             org.edranor.omnix.feature.catalog.presentation.LayoutIntent.SetGalleryCaptionFieldId2(it),
+                                        )
+                                    },
+                                    onGalleryCaptionFieldIdChange3 = {
+                                        layoutViewModel.processIntent(
+                                            org.edranor.omnix.feature.catalog.presentation.LayoutIntent.SetGalleryCaptionFieldId3(it),
                                         )
                                     },
                                     onGalleryForceSquareAspectChange = {

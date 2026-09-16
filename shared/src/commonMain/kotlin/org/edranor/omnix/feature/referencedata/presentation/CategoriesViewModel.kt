@@ -98,6 +98,7 @@ class CategoriesViewModel(
             val schemaDefinition: String,
             val defaultCatalogId: String?,
             val reapplySchema: Boolean = false,
+            val inventorySchemaDefinition: String? = null,
         ) : Intent
 
         /** Triggers schema reapplication for all items within a category. */
@@ -157,6 +158,7 @@ class CategoriesViewModel(
                     intent.schemaDefinition,
                     intent.defaultCatalogId,
                     intent.reapplySchema,
+                    intent.inventorySchemaDefinition,
                 )
             is Intent.TriggerReapplySchema -> triggerReapplySchema(intent.categoryId)
         }
@@ -286,6 +288,7 @@ class CategoriesViewModel(
         schemaDefinition: String,
         defaultCatalogId: String?,
         reapplySchema: Boolean = false,
+        inventorySchemaDefinition: String? = null,
     ) {
         viewModelScope.launch {
             try {
@@ -300,11 +303,12 @@ class CategoriesViewModel(
                     } else {
                         _state.value.editingCategory?.let { category ->
                             repository?.updateCategory(
-                                category.id,
-                                code,
-                                name,
-                                schemaDefinition.takeIf { it.isNotBlank() },
-                                defaultCatalogId,
+                                id = category.id,
+                                code = code,
+                                name = name,
+                                schemaDefinition = schemaDefinition.takeIf { it.isNotBlank() },
+                                defaultCatalogId = defaultCatalogId,
+                                inventorySchemaDefinition = inventorySchemaDefinition ?: category.inventorySchemaDefinition,
                             )
                             if (reapplySchema) {
                                 triggerReapplySchema(category.id)

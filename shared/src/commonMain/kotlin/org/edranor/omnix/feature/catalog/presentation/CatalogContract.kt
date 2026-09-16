@@ -63,9 +63,27 @@ sealed interface CatalogIntent {
 
     data class UpdateCategorySchema(val newSchema: List<FieldDefinition>) : CatalogIntent
 
+    /**
+     * Intent to update the inventory schema for the active category.
+     *
+     * @property newSchema The updated list of [FieldDefinition] entries for inventory items.
+     */
+    data class UpdateCategoryInventorySchema(val newSchema: List<FieldDefinition>) : CatalogIntent
+
     object TriggerReapplySchema : CatalogIntent
 
     data class SaveCategorySchemaAsBlueprint(
+        val newSchema: List<FieldDefinition>,
+        val onSuccess: () -> Unit,
+    ) : CatalogIntent
+
+    /**
+     * Intent to save the category's inventory schema as a reusable layout blueprint.
+     *
+     * @property newSchema The updated list of [FieldDefinition] entries for inventory items.
+     * @property onSuccess Callback executed when saving the blueprint succeeds.
+     */
+    data class SaveCategoryInventorySchemaAsBlueprint(
         val newSchema: List<FieldDefinition>,
         val onSuccess: () -> Unit,
     ) : CatalogIntent

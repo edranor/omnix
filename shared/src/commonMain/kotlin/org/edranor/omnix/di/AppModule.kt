@@ -109,10 +109,15 @@ val appModule =
         factory { org.edranor.omnix.exporter.InventoryExporter() }
         factory {
             org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel(
-                getOrNull(),
-                getOrNull(),
-                getOrNull(),
-                getOrNull(),
+                repository = getOrNull(),
+                categoriesRepository = getOrNull(),
+                referenceItemsRepository = getOrNull(),
+                exporter = getOrNull(),
+                coreSchemaManager = getOrNull(),
+                categorySchemaUseCases = getOrNull(),
+                settingsRepository = getOrNull(),
+                toolExecutor = getOrNull(),
+                customToolsManager = getOrNull(),
             )
         }
         factory {
@@ -172,7 +177,7 @@ val repositoryModule =
                 publishersRepository = get(),
             )
         }
-        factory<InventoryRepository> { org.edranor.omnix.feature.inventory.data.InventoryRepository(get()) }
+        factory<InventoryRepository> { org.edranor.omnix.feature.inventory.data.InventoryRepository(get(), driver = get()) }
         single { org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(get()) }
         factory<CategoriesRepository> {
             org.edranor.omnix.feature.referencedata.data.CategoriesRepository(get(), get(), getOrNull<DatabaseSettingsRepository>())

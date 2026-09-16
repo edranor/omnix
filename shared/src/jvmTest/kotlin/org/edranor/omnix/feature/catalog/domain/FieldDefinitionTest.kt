@@ -376,4 +376,24 @@ class FieldDefinitionTest {
         assertEquals("custom_tables", deserialized[3].select_list)
         assertEquals(null, deserialized[3].allowed_values)
     }
+
+    @Test
+    fun testFormatSortFieldLabel() {
+        assertEquals("Catalog Code", formatSortFieldLabel("catalog.code"))
+        assertEquals("Face Value", formatSortFieldLabel("face_value"))
+        assertEquals("Face Value Num", formatSortFieldLabel("face_value_num"))
+        assertEquals("Country Name", formatSortFieldLabel("country.name"))
+        assertEquals("Purchase Price", formatSortFieldLabel("purchase_price"))
+        assertEquals("Purchase Price", formatSortFieldLabel("i.purchase_price"))
+        assertEquals("Acquisition Date", formatSortFieldLabel("acquisition_date"))
+        assertEquals("Status", formatSortFieldLabel("status"))
+        assertEquals("Status", formatSortFieldLabel("i.status"))
+        assertEquals("Condition Code", formatSortFieldLabel("condition_code"))
+        assertEquals("Condition Name", formatSortFieldLabel("condition_name"))
+        assertEquals("Location", formatSortFieldLabel("location_name"))
+        assertEquals("Location", formatSortFieldLabel("location"))
+        assertEquals("Quantity", formatSortFieldLabel("quantity"))
+        assertEquals("Custom Field", formatSortFieldLabel("Custom Field"))
+        assertEquals("Color", formatSortFieldLabel("details.color"))
+    }
 }

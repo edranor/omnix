@@ -54,14 +54,6 @@ class CatalogLayoutViewModel(
     }
 
     /**
-     * Reloads layout settings and configuration for the currently active category.
-     */
-    @Suppress("LongMethod")
-    fun reloadLayout() {
-        loadSettingsForCategory()
-    }
-
-    /**
      * Manager coordinating layout state mutations and persistence across scopes.
      */
     val layoutManager =

@@ -57,6 +57,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import omnix.shared.generated.resources.*
 import org.edranor.omnix.feature.catalog.ui.components.*
@@ -114,6 +115,7 @@ data class ColumnSettingsState(
     val galleryItemSize: Float = 120f,
     val galleryCaptionFieldId: String? = null,
     val galleryCaptionFieldId2: String? = null,
+    val galleryCaptionFieldId3: String? = null,
     val galleryForceSquareAspect: Boolean = false,
     val galleryShowImages: Boolean = true,
     val isDiscoveringFields: Boolean = false,
@@ -185,6 +187,7 @@ data class ColumnSettingsEvents(
     val onGalleryItemSizeChange: (Float) -> Unit = {},
     val onGalleryCaptionFieldIdChange: (String?) -> Unit = {},
     val onGalleryCaptionFieldIdChange2: (String?) -> Unit = {},
+    val onGalleryCaptionFieldIdChange3: (String?) -> Unit = {},
     val onGalleryForceSquareAspectChange: (Boolean) -> Unit = {},
     val onGalleryShowImagesChange: (Boolean) -> Unit = {},
     val onDiscoverDynamicFields: () -> Unit = {},
@@ -478,45 +481,92 @@ fun ColumnSettingsPanel(
                             )
                             Spacer(modifier = Modifier.height(Dimens.paddingSmall))
 
+                            var showPrimaryFormulaEditor by remember { mutableStateOf(false) }
+                            var showSecondaryFormulaEditor by remember { mutableStateOf(false) }
+                            var showTertiaryFormulaEditor by remember { mutableStateOf(false) }
+
                             Text("Primary Caption", style = MaterialTheme.typography.bodyMedium)
 
                             var expanded by remember { mutableStateOf(false) }
                             val currentCaptionCol = state.availableColumns.find { it.id == state.galleryCaptionFieldId }
-                            val captionText = currentCaptionCol?.title ?: "None"
+                            val captionText = currentCaptionCol?.title ?: state.galleryCaptionFieldId ?: "None"
 
-                            androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxWidth()) {
-                                androidx.compose.material3.OutlinedButton(
-                                    onClick = { expanded = true },
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Text(captionText)
-                                }
-                                androidx.compose.material3.DropdownMenu(
-                                    expanded = expanded,
-                                    onDismissRequest = { expanded = false },
-                                    modifier = Modifier.heightIn(max = 400.dp),
-                                ) {
-                                    androidx.compose.material3.DropdownMenuItem(
-                                        text = { Text("None") },
-                                        onClick = {
-                                            events.onGalleryCaptionFieldIdChange(null)
-                                            expanded = false
-                                        },
-                                    )
-                                    val sortedCols =
-                                        androidx.compose.runtime.remember(state.availableColumns) {
-                                            state.availableColumns.sortedBy { it.title.lowercase() }
-                                        }
-                                    sortedCols.forEach { col ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+                            ) {
+                                androidx.compose.foundation.layout.Box(modifier = Modifier.weight(1f)) {
+                                    androidx.compose.material3.OutlinedButton(
+                                        onClick = { expanded = true },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Text(captionText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    androidx.compose.material3.DropdownMenu(
+                                        expanded = expanded,
+                                        onDismissRequest = { expanded = false },
+                                        modifier = Modifier.heightIn(max = 400.dp),
+                                    ) {
                                         androidx.compose.material3.DropdownMenuItem(
-                                            text = { Text(col.title) },
+                                            text = { Text("None") },
                                             onClick = {
-                                                events.onGalleryCaptionFieldIdChange(col.id)
+                                                events.onGalleryCaptionFieldIdChange(null)
                                                 expanded = false
                                             },
                                         )
+                                        androidx.compose.material3.DropdownMenuItem(
+                                            text = { Text("Custom Expression...") },
+                                            onClick = {
+                                                expanded = false
+                                                showPrimaryFormulaEditor = true
+                                            },
+                                            leadingIcon = {
+                                                Icon(
+                                                    Icons.Outlined.Code,
+                                                    contentDescription = null,
+                                                )
+                                            },
+                                        )
+                                        androidx.compose.material3.HorizontalDivider()
+                                        val sortedCols =
+                                            androidx.compose.runtime.remember(state.availableColumns) {
+                                                state.availableColumns.sortedBy { it.title.lowercase() }
+                                            }
+                                        sortedCols.forEach { col ->
+                                            androidx.compose.material3.DropdownMenuItem(
+                                                text = { Text(col.title) },
+                                                onClick = {
+                                                    events.onGalleryCaptionFieldIdChange(col.id)
+                                                    expanded = false
+                                                },
+                                            )
+                                        }
                                     }
                                 }
+
+                                TooltipIconButton(
+                                    text = "Expression Builder",
+                                    onClick = { showPrimaryFormulaEditor = true },
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Code,
+                                        contentDescription = "Expression Builder",
+                                    )
+                                }
+                            }
+
+                            if (showPrimaryFormulaEditor) {
+                                FormulaEditorDialog(
+                                    initialTemplate = state.galleryCaptionFieldId ?: "",
+                                    availableFields = state.availableColumns.map { it.title }.sortedBy { it.lowercase() },
+                                    title = "Primary Caption Expression Builder",
+                                    onDismissRequest = { showPrimaryFormulaEditor = false },
+                                    onSave = { newFormula ->
+                                        events.onGalleryCaptionFieldIdChange(newFormula.takeIf { it.isNotBlank() })
+                                        showPrimaryFormulaEditor = false
+                                    },
+                                )
                             }
 
                             androidx.compose.foundation.layout
@@ -526,41 +576,171 @@ fun ColumnSettingsPanel(
 
                             var expanded2 by remember { mutableStateOf(false) }
                             val currentCaptionCol2 = state.availableColumns.find { it.id == state.galleryCaptionFieldId2 }
-                            val captionText2 = currentCaptionCol2?.title ?: "None"
+                            val captionText2 = currentCaptionCol2?.title ?: state.galleryCaptionFieldId2 ?: "None"
 
-                            androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxWidth()) {
-                                androidx.compose.material3.OutlinedButton(
-                                    onClick = { expanded2 = true },
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Text(captionText2)
-                                }
-                                androidx.compose.material3.DropdownMenu(
-                                    expanded = expanded2,
-                                    onDismissRequest = { expanded2 = false },
-                                    modifier = Modifier.heightIn(max = 400.dp),
-                                ) {
-                                    androidx.compose.material3.DropdownMenuItem(
-                                        text = { Text("None") },
-                                        onClick = {
-                                            events.onGalleryCaptionFieldIdChange2(null)
-                                            expanded2 = false
-                                        },
-                                    )
-                                    val sortedCols2 =
-                                        androidx.compose.runtime.remember(state.availableColumns) {
-                                            state.availableColumns.sortedBy { it.title.lowercase() }
-                                        }
-                                    sortedCols2.forEach { col ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+                            ) {
+                                androidx.compose.foundation.layout.Box(modifier = Modifier.weight(1f)) {
+                                    androidx.compose.material3.OutlinedButton(
+                                        onClick = { expanded2 = true },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Text(captionText2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    androidx.compose.material3.DropdownMenu(
+                                        expanded = expanded2,
+                                        onDismissRequest = { expanded2 = false },
+                                        modifier = Modifier.heightIn(max = 400.dp),
+                                    ) {
                                         androidx.compose.material3.DropdownMenuItem(
-                                            text = { Text(col.title) },
+                                            text = { Text("None") },
                                             onClick = {
-                                                events.onGalleryCaptionFieldIdChange2(col.id)
+                                                events.onGalleryCaptionFieldIdChange2(null)
                                                 expanded2 = false
                                             },
                                         )
+                                        androidx.compose.material3.DropdownMenuItem(
+                                            text = { Text("Custom Expression...") },
+                                            onClick = {
+                                                expanded2 = false
+                                                showSecondaryFormulaEditor = true
+                                            },
+                                            leadingIcon = {
+                                                Icon(
+                                                    Icons.Outlined.Code,
+                                                    contentDescription = null,
+                                                )
+                                            },
+                                        )
+                                        androidx.compose.material3.HorizontalDivider()
+                                        val sortedCols2 =
+                                            androidx.compose.runtime.remember(state.availableColumns) {
+                                                state.availableColumns.sortedBy { it.title.lowercase() }
+                                            }
+                                        sortedCols2.forEach { col ->
+                                            androidx.compose.material3.DropdownMenuItem(
+                                                text = { Text(col.title) },
+                                                onClick = {
+                                                    events.onGalleryCaptionFieldIdChange2(col.id)
+                                                    expanded2 = false
+                                                },
+                                            )
+                                        }
                                     }
                                 }
+
+                                TooltipIconButton(
+                                    text = "Expression Builder",
+                                    onClick = { showSecondaryFormulaEditor = true },
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Code,
+                                        contentDescription = "Expression Builder",
+                                    )
+                                }
+                            }
+
+                            if (showSecondaryFormulaEditor) {
+                                FormulaEditorDialog(
+                                    initialTemplate = state.galleryCaptionFieldId2 ?: "",
+                                    availableFields = state.availableColumns.map { it.title }.sortedBy { it.lowercase() },
+                                    title = "Secondary Caption Expression Builder",
+                                    onDismissRequest = { showSecondaryFormulaEditor = false },
+                                    onSave = { newFormula ->
+                                        events.onGalleryCaptionFieldIdChange2(newFormula.takeIf { it.isNotBlank() })
+                                        showSecondaryFormulaEditor = false
+                                    },
+                                )
+                            }
+
+                            androidx.compose.foundation.layout
+                                .Spacer(modifier = Modifier.height(Dimens.paddingSmall))
+
+                            Text("Tertiary Caption", style = MaterialTheme.typography.bodyMedium)
+
+                            var expanded3 by remember { mutableStateOf(false) }
+                            val currentCaptionCol3 = state.availableColumns.find { it.id == state.galleryCaptionFieldId3 }
+                            val captionText3 = currentCaptionCol3?.title ?: state.galleryCaptionFieldId3 ?: "None"
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+                            ) {
+                                androidx.compose.foundation.layout.Box(modifier = Modifier.weight(1f)) {
+                                    androidx.compose.material3.OutlinedButton(
+                                        onClick = { expanded3 = true },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Text(captionText3, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    androidx.compose.material3.DropdownMenu(
+                                        expanded = expanded3,
+                                        onDismissRequest = { expanded3 = false },
+                                        modifier = Modifier.heightIn(max = 400.dp),
+                                    ) {
+                                        androidx.compose.material3.DropdownMenuItem(
+                                            text = { Text("None") },
+                                            onClick = {
+                                                events.onGalleryCaptionFieldIdChange3(null)
+                                                expanded3 = false
+                                            },
+                                        )
+                                        androidx.compose.material3.DropdownMenuItem(
+                                            text = { Text("Custom Expression...") },
+                                            onClick = {
+                                                expanded3 = false
+                                                showTertiaryFormulaEditor = true
+                                            },
+                                            leadingIcon = {
+                                                Icon(
+                                                    Icons.Outlined.Code,
+                                                    contentDescription = null,
+                                                )
+                                            },
+                                        )
+                                        androidx.compose.material3.HorizontalDivider()
+                                        val sortedCols3 =
+                                            androidx.compose.runtime.remember(state.availableColumns) {
+                                                state.availableColumns.sortedBy { it.title.lowercase() }
+                                            }
+                                        sortedCols3.forEach { col ->
+                                            androidx.compose.material3.DropdownMenuItem(
+                                                text = { Text(col.title) },
+                                                onClick = {
+                                                    events.onGalleryCaptionFieldIdChange3(col.id)
+                                                    expanded3 = false
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+
+                                TooltipIconButton(
+                                    text = "Expression Builder",
+                                    onClick = { showTertiaryFormulaEditor = true },
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Code,
+                                        contentDescription = "Expression Builder",
+                                    )
+                                }
+                            }
+
+                            if (showTertiaryFormulaEditor) {
+                                FormulaEditorDialog(
+                                    initialTemplate = state.galleryCaptionFieldId3 ?: "",
+                                    availableFields = state.availableColumns.map { it.title }.sortedBy { it.lowercase() },
+                                    title = "Tertiary Caption Expression Builder",
+                                    onDismissRequest = { showTertiaryFormulaEditor = false },
+                                    onSave = { newFormula ->
+                                        events.onGalleryCaptionFieldIdChange3(newFormula.takeIf { it.isNotBlank() })
+                                        showTertiaryFormulaEditor = false
+                                    },
+                                )
                             }
 
                             androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingMedium))

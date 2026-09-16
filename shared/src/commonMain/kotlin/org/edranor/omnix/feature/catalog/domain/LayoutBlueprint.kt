@@ -16,6 +16,9 @@ enum class LayoutScope {
     INVENTORY_LIST_GALLERY,
     INVENTORY_DETAILS,
     INVENTORY_EDIT,
+    ;
+
+    val isInventory: Boolean get() = this.name.startsWith("INVENTORY_")
 }
 
 /**

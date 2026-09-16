@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import kotlinx.coroutines.launch
@@ -33,6 +34,16 @@ import org.edranor.omnix.feature.inventory.presentation.InventoryAllocationViewM
 import org.edranor.omnix.theme.Dimens
 import org.koin.compose.viewmodel.koinViewModel
 
+/**
+ * Dialog for creating, editing, or viewing inventory item allocations.
+ *
+ * @param referenceItemId ID of the catalog reference item to allocate or view.
+ * @param inventoryItemId Optional ID of an existing inventory item if editing.
+ * @param initialStatus Initial inventory status to pre-select.
+ * @param onDismiss Callback invoked when the dialog is dismissed or canceled.
+ * @param onViewCatalogItem Optional callback to navigate to the catalog item view.
+ * @param viewModel ViewModel managing inventory allocation and editing state.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InventoryAllocationDialog(
@@ -40,11 +51,15 @@ fun InventoryAllocationDialog(
     inventoryItemId: String? = null,
     initialStatus: InventoryStatus,
     onDismiss: () -> Unit,
+    onViewCatalogItem: ((String) -> Unit)? = null,
     viewModel: InventoryAllocationViewModel = koinViewModel<InventoryAllocationViewModel>(),
 ) {
     val state = viewModel.state.collectAsState()
     val conditions = state.value.conditions
     val locations = state.value.locations
+
+    var selectedStatus by remember(initialStatus) { mutableStateOf(initialStatus) }
+    var statusExpanded by remember { mutableStateOf(false) }
 
     var selectedConditionId by remember { mutableStateOf<Long?>(null) }
     var purchasePriceStr by remember { mutableStateOf("") }
@@ -54,7 +69,13 @@ fun InventoryAllocationDialog(
     var locationExpanded by remember { mutableStateOf(false) }
 
     val dynamicValues = remember { mutableStateMapOf<String, String>() }
-    var initializedFromEdit by remember { mutableStateOf(false) }
+    var initializedFromEdit by remember(inventoryItemId) { mutableStateOf(false) }
+
+    DisposableEffect(inventoryItemId) {
+        onDispose {
+            viewModel.processIntent(InventoryAllocationIntent.Reset)
+        }
+    }
 
     LaunchedEffect(referenceItemId) {
         viewModel.processIntent(InventoryAllocationIntent.LoadSchemaForReferenceItem(referenceItemId))
@@ -66,12 +87,18 @@ fun InventoryAllocationDialog(
         }
     }
 
-    LaunchedEffect(state.value.editingItem) {
+    LaunchedEffect(state.value.editingItem, inventoryItemId) {
         val item = state.value.editingItem
-        if (item != null && !initializedFromEdit) {
+        if (item != null && item.id == inventoryItemId && !initializedFromEdit) {
+            if (initialStatus != item.status) {
+                selectedStatus = initialStatus
+            } else {
+                selectedStatus = item.status
+            }
             selectedConditionId = item.conditionId
             purchasePriceStr = item.purchasePrice?.toString() ?: ""
 
+            dynamicValues.clear()
             val attributesMap = viewModel.parseCustomAttributes(item.customAttributes)
             attributesMap.forEach { (k, v) -> dynamicValues[k] = v }
 
@@ -80,6 +107,12 @@ fun InventoryAllocationDialog(
             quantityStr = loc?.quantity?.toString() ?: "1"
 
             initializedFromEdit = true
+        }
+    }
+    val saveCompleted = state.value.saveCompleted
+    LaunchedEffect(saveCompleted) {
+        if (saveCompleted) {
+            onDismiss()
         }
     }
 
@@ -91,7 +124,7 @@ fun InventoryAllocationDialog(
             Text(
                 if (inventoryItemId != null) {
                     "Edit Inventory Item"
-                } else if (initialStatus == InventoryStatus.WANTED) {
+                } else if (selectedStatus == InventoryStatus.WANTED) {
                     "Add to Wishlist"
                 } else {
                     "Add to Collection"
@@ -104,6 +137,52 @@ fun InventoryAllocationDialog(
                 modifier = Modifier.fillMaxWidth().verticalScroll(scrollState),
                 verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
             ) {
+                // Status Dropdown
+                ExposedDropdownMenuBox(
+                    expanded = statusExpanded,
+                    onExpandedChange = { statusExpanded = !statusExpanded },
+                ) {
+                    OutlinedTextField(
+                        value =
+                            when (selectedStatus) {
+                                InventoryStatus.OWNED -> "Owned"
+                                InventoryStatus.WANTED -> "Wanted"
+                                InventoryStatus.SOLD -> "Sold"
+                                InventoryStatus.IN_TRANSIT -> "In Transit"
+                            },
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Status") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = statusExpanded) },
+                        modifier =
+                            Modifier.menuAnchor(
+                                androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                true,
+                            ).fillMaxWidth(),
+                    )
+                    ExposedDropdownMenu(
+                        expanded = statusExpanded,
+                        onDismissRequest = { statusExpanded = false },
+                    ) {
+                        InventoryStatus.entries.forEach { status ->
+                            val label =
+                                when (status) {
+                                    InventoryStatus.OWNED -> "Owned"
+                                    InventoryStatus.WANTED -> "Wanted"
+                                    InventoryStatus.SOLD -> "Sold"
+                                    InventoryStatus.IN_TRANSIT -> "In Transit"
+                                }
+                            DropdownMenuItem(
+                                text = { Text(label) },
+                                onClick = {
+                                    selectedStatus = status
+                                    statusExpanded = false
+                                },
+                            )
+                        }
+                    }
+                }
+
                 // Condition Dropdown
                 ExposedDropdownMenuBox(
                     expanded = conditionExpanded,
@@ -147,7 +226,35 @@ fun InventoryAllocationDialog(
                     }
                 }
 
-                state.value.inventorySchema.forEach { field ->
+                val coreExcluded =
+                    setOf(
+                        "condition",
+                        "condition_code",
+                        "condition code",
+                        "condition_name",
+                        "condition name",
+                        "condition_description",
+                        "location",
+                        "quantity",
+                        "qty",
+                        "inventory_status",
+                        "status",
+                        "purchase_price",
+                        "price",
+                        "acquisition_date",
+                        "date",
+                    )
+                val dynamicSchemaFields =
+                    state.value.inventorySchema.filter { field ->
+                        val mapping = field.core_mapping?.lowercase()?.trim()
+                        val name = field.name.lowercase().trim()
+                        mapping !in coreExcluded && name !in coreExcluded
+                    }
+
+                dynamicSchemaFields.forEach { field ->
+                    val currentValue =
+                        dynamicValues[field.name]
+                            ?: dynamicValues.entries.firstOrNull { it.key.equals(field.name, ignoreCase = true) }?.value
                     when (field.type) {
                         org.edranor.omnix.feature.catalog.domain.FieldDataType.LIST -> {
                             var expanded by remember { mutableStateOf(false) }
@@ -156,7 +263,7 @@ fun InventoryAllocationDialog(
                                 onExpandedChange = { expanded = !expanded },
                             ) {
                                 OutlinedTextField(
-                                    value = dynamicValues[field.name] ?: "Select ${field.label ?: field.name}",
+                                    value = currentValue ?: "Select ${field.label ?: field.name}",
                                     onValueChange = {},
                                     readOnly = true,
                                     label = { Text(field.label ?: field.name) },
@@ -174,7 +281,10 @@ fun InventoryAllocationDialog(
                                     DropdownMenuItem(
                                         text = { Text("None") },
                                         onClick = {
-                                            dynamicValues.remove(field.name)
+                                            val existingKey = dynamicValues.keys.firstOrNull { it.equals(field.name, ignoreCase = true) }
+                                            if (existingKey != null) {
+                                                dynamicValues.remove(existingKey)
+                                            }
                                             expanded = false
                                         },
                                     )
@@ -182,6 +292,16 @@ fun InventoryAllocationDialog(
                                         DropdownMenuItem(
                                             text = { Text(value) },
                                             onClick = {
+                                                val existingKey =
+                                                    dynamicValues.keys.firstOrNull {
+                                                        it.equals(
+                                                            field.name,
+                                                            ignoreCase = true,
+                                                        )
+                                                    }
+                                                if (existingKey != null && existingKey != field.name) {
+                                                    dynamicValues.remove(existingKey)
+                                                }
                                                 dynamicValues[field.name] = value
                                                 expanded = false
                                             },
@@ -192,8 +312,14 @@ fun InventoryAllocationDialog(
                         }
                         else -> {
                             OutlinedTextField(
-                                value = dynamicValues[field.name] ?: "",
-                                onValueChange = { dynamicValues[field.name] = it },
+                                value = currentValue ?: "",
+                                onValueChange = { newValue ->
+                                    val existingKey = dynamicValues.keys.firstOrNull { it.equals(field.name, ignoreCase = true) }
+                                    if (existingKey != null && existingKey != field.name) {
+                                        dynamicValues.remove(existingKey)
+                                    }
+                                    dynamicValues[field.name] = newValue
+                                },
                                 label = { Text(field.label ?: field.name) },
                                 modifier = Modifier.fillMaxWidth(),
                             )
@@ -205,13 +331,16 @@ fun InventoryAllocationDialog(
                 OutlinedTextField(
                     value = purchasePriceStr,
                     onValueChange = { purchasePriceStr = it },
-                    label = { Text(if (initialStatus == InventoryStatus.WANTED) "Max Price" else "Purchase Price") },
+                    label = { Text(if (selectedStatus == InventoryStatus.WANTED) "Max Price" else "Purchase Price") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
                 )
 
                 // If adding to collection, ask for Location and Quantity
-                if (initialStatus != InventoryStatus.WANTED) {
+                val isLocationRequired = selectedStatus != InventoryStatus.WANTED
+                val isLocationSelected = !selectedLocationId.isNullOrBlank()
+
+                if (selectedStatus != InventoryStatus.WANTED) {
                     ExposedDropdownMenuBox(
                         expanded = locationExpanded,
                         onExpandedChange = { locationExpanded = !locationExpanded },
@@ -220,7 +349,14 @@ fun InventoryAllocationDialog(
                             value = locations.find { it.id == selectedLocationId }?.name ?: "Select Location",
                             onValueChange = {},
                             readOnly = true,
-                            label = { Text("Location (Optional)") },
+                            label = { Text(if (isLocationRequired) "Location *" else "Location (Optional)") },
+                            isError = isLocationRequired && !isLocationSelected,
+                            supportingText =
+                                if (isLocationRequired && !isLocationSelected) {
+                                    { Text("Location is required") }
+                                } else {
+                                    null
+                                },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = locationExpanded) },
                             modifier =
                                 Modifier.menuAnchor(
@@ -251,26 +387,65 @@ fun InventoryAllocationDialog(
                         }
                     }
 
+                    val parsedQty = quantityStr.toIntOrNull()
+                    val isQuantityValid =
+                        if (selectedStatus != InventoryStatus.WANTED) {
+                            parsedQty != null && parsedQty > 0
+                        } else {
+                            true
+                        }
+
                     OutlinedTextField(
                         value = quantityStr,
                         onValueChange = { quantityStr = it },
                         label = { Text("Quantity") },
+                        isError = !isQuantityValid,
+                        supportingText =
+                            if (!isQuantityValid) {
+                                { Text("Quantity must be greater than 0") }
+                            } else {
+                                null
+                            },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                state.value.errorMessage?.let { errorMsg ->
+                    Text(
+                        text = errorMsg,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
                     )
                 }
             }
         },
         confirmButton = {
+            val isLocationRequired = selectedStatus != InventoryStatus.WANTED
+            val isLocationSelected = !selectedLocationId.isNullOrBlank()
+            val parsedQty = quantityStr.toIntOrNull()
+            val isQuantityValid =
+                if (selectedStatus != InventoryStatus.WANTED) {
+                    parsedQty != null && parsedQty > 0
+                } else {
+                    true
+                }
+            val isSaveEnabled = (!isLocationRequired || isLocationSelected) && isQuantityValid
+
             TextButton(
+                enabled = isSaveEnabled,
                 onClick = {
                     val price = purchasePriceStr.toDoubleOrNull()
                     val qty = quantityStr.toIntOrNull() ?: 1
                     val locationQuantities =
-                        selectedLocationId?.let { locId ->
-                            val selectedLocName = locations.find { it.id == locId }?.name
-                            listOf(InventoryItemLocationQuantityModel(locId, selectedLocName, qty))
-                        } ?: emptyList()
+                        if (selectedStatus != InventoryStatus.WANTED) {
+                            selectedLocationId?.let { locId ->
+                                val selectedLocName = locations.find { it.id == locId }?.name
+                                listOf(InventoryItemLocationQuantityModel(locId, selectedLocName, qty))
+                            } ?: emptyList()
+                        } else {
+                            emptyList()
+                        }
 
                     coroutineScope.launch {
                         if (inventoryItemId != null) {
@@ -278,10 +453,10 @@ fun InventoryAllocationDialog(
                                 InventoryAllocationIntent.UpdateItem(
                                     inventoryItemId = inventoryItemId,
                                     referenceItemId = referenceItemId,
-                                    status = state.value.editingItem?.status ?: initialStatus,
+                                    status = selectedStatus,
                                     conditionId = selectedConditionId,
                                     purchasePrice = price,
-                                    acquisitionDate = null,
+                                    acquisitionDate = state.value.editingItem?.acquisitionDate,
                                     customAttributesMap = dynamicValues.toMap(),
                                     locationQuantities = locationQuantities,
                                 ),
@@ -290,7 +465,7 @@ fun InventoryAllocationDialog(
                             viewModel.processIntent(
                                 InventoryAllocationIntent.AllocateItem(
                                     referenceItemId = referenceItemId,
-                                    status = initialStatus,
+                                    status = selectedStatus,
                                     conditionId = selectedConditionId,
                                     purchasePrice = price,
                                     acquisitionDate = null,
@@ -299,7 +474,6 @@ fun InventoryAllocationDialog(
                                 ),
                             )
                         }
-                        onDismiss()
                     }
                 },
             ) {
@@ -307,8 +481,21 @@ fun InventoryAllocationDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (onViewCatalogItem != null && referenceItemId.isNotBlank()) {
+                    TextButton(
+                        onClick = {
+                            onDismiss()
+                            onViewCatalogItem(referenceItemId)
+                        },
+                    ) {
+                        Text("View Catalog Item")
+                    }
+                    Spacer(modifier = Modifier.width(Dimens.paddingSmall))
+                }
+                TextButton(onClick = onDismiss) {
+                    Text("Cancel")
+                }
             }
         },
     )

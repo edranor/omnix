@@ -146,6 +146,15 @@ class CoreFieldResolverTest {
                 override val acquisitionDate: String = "2025-06-01"
                 override val inventoryQuantity: Int = 2
                 override val locationSummaries: String = "Vault A"
+                override val conditionName: String = "Mint Never Hinged"
+                override val conditionCode: String = "MNH"
+                override val inventoryNotes: String = "Stored in temperature-controlled album"
+                override val inventoryCustomAttributes: Map<String, String> =
+                    mapOf(
+                        "Centering" to "Superb 98",
+                        "Gum" to "Original Gum",
+                        "Cert Number" to "PSA-999888",
+                    )
             }
 
         assertEquals("inv_123", CoreFieldResolver.getInventoryValue(tableRow, "id"))
@@ -156,5 +165,97 @@ class CoreFieldResolverTest {
         assertEquals("Vault A", CoreFieldResolver.getInventoryValue(tableRow, "location"))
         assertEquals("Inverted Jenny", CoreFieldResolver.getInventoryValue(tableRow, "title"))
         assertEquals("24c Cent", CoreFieldResolver.getInventoryValue(tableRow, "face_value"))
+
+        // Condition / Grade mappings
+        assertEquals("Mint Never Hinged", CoreFieldResolver.getInventoryValue(tableRow, "condition"))
+        assertEquals("Mint Never Hinged", CoreFieldResolver.getInventoryValue(tableRow, "condition_name"))
+        assertEquals("Mint Never Hinged", CoreFieldResolver.getInventoryValue(tableRow, "condition name"))
+        assertEquals("Mint Never Hinged", CoreFieldResolver.getInventoryValue(tableRow, "condition_grade.name"))
+        assertEquals("Mint Never Hinged", CoreFieldResolver.getInventoryValue(tableRow, "condition_grade_name"))
+        assertEquals("Mint Never Hinged", CoreFieldResolver.getInventoryValue(tableRow, "condition_grade.description"))
+        assertEquals("Mint Never Hinged", CoreFieldResolver.getInventoryValue(tableRow, "grade"))
+        assertEquals("MNH", CoreFieldResolver.getInventoryValue(tableRow, "condition_code"))
+        assertEquals("MNH", CoreFieldResolver.getInventoryValue(tableRow, "condition code"))
+        assertEquals("MNH", CoreFieldResolver.getInventoryValue(tableRow, "condition_grade.code"))
+        assertEquals("MNH", CoreFieldResolver.getInventoryValue(tableRow, "grade_code"))
+
+        // Notes mappings
+        assertEquals("Stored in temperature-controlled album", CoreFieldResolver.getInventoryValue(tableRow, "notes"))
+        assertEquals("Stored in temperature-controlled album", CoreFieldResolver.getInventoryValue(tableRow, "inventory_notes"))
+        assertEquals("Stored in temperature-controlled album", CoreFieldResolver.getInventoryValue(tableRow, "item_notes"))
+
+        // Dynamic custom inventory attributes
+        assertEquals("Superb 98", CoreFieldResolver.getInventoryValue(tableRow, "Centering"))
+        assertEquals("Superb 98", CoreFieldResolver.getInventoryValue(tableRow, "centering"))
+        assertEquals("Original Gum", CoreFieldResolver.getInventoryValue(tableRow, "Gum"))
+        assertEquals("PSA-999888", CoreFieldResolver.getInventoryValue(tableRow, "Cert Number"))
+        assertEquals("PSA-999888", CoreFieldResolver.getInventoryValue(tableRow, "cert_number"))
+
+        // Fallback to reference item details when attribute is not in inventory
+        assertEquals("Carmine rose and blue", CoreFieldResolver.getInventoryValue(tableRow, "color"))
+        assertNull(CoreFieldResolver.getInventoryValue(tableRow, "non_existent"))
+    }
+
+    @Test
+    fun testGetInventoryValue_notesAndConditionFallbackToReferenceItem() {
+        val itemWithNotes =
+            baseItem.copy(
+                details = mapOf("notes" to "Reference notes", "condition" to "Catalog Grade"),
+            )
+        val rowNoInvNotesOrCondition =
+            object : TableRowData {
+                override val id: String = "inv_fallback"
+                override val referenceItem: ReferenceItemModel = itemWithNotes
+            }
+
+        assertEquals("Reference notes", CoreFieldResolver.getInventoryValue(rowNoInvNotesOrCondition, "notes"))
+        assertEquals("Catalog Grade", CoreFieldResolver.getInventoryValue(rowNoInvNotesOrCondition, "condition"))
+    }
+
+    @Test
+    fun testInventoryItemDetailsModel_normalizedCustomAttributeResolution() {
+        val invItem =
+            org.edranor.omnix.feature.inventory.domain.InventoryItemModel(
+                id = "inv_norm",
+                referenceItemId = baseItem.id,
+                conditionId = null,
+                status = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED,
+                purchasePrice = 10.0,
+                acquisitionDate = "2024-01-01",
+                customAttributes = """{"Condition Grade":"Extremely Fine", "condition_code": "XF", "remarks": "Found at estate sale"}""",
+            )
+        val detailsModel =
+            org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel(
+                inventoryItem = invItem,
+                referenceItem = baseItem,
+            )
+
+        assertEquals("Extremely Fine", detailsModel.conditionName)
+        assertEquals("XF", detailsModel.conditionCode)
+        assertEquals("Found at estate sale", detailsModel.inventoryNotes)
+    }
+
+    @Test
+    fun testInventoryItemDetailsModel_dottedCustomAttributeResolution() {
+        val invItem =
+            org.edranor.omnix.feature.inventory.domain.InventoryItemModel(
+                id = "inv_dot",
+                referenceItemId = baseItem.id,
+                conditionId = null,
+                status = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED,
+                purchasePrice = 10.0,
+                acquisitionDate = "2024-01-01",
+                customAttributes = """{"condition_grade.code":"VF", "condition_grade.name":"Very Fine", "item.notes":"Dotted note"}""",
+            )
+        val detailsModel =
+            org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel(
+                inventoryItem = invItem,
+                referenceItem = baseItem,
+            )
+
+        assertEquals("Very Fine", detailsModel.conditionName)
+        assertEquals("VF", detailsModel.conditionCode)
+        assertEquals("VF", CoreFieldResolver.getInventoryValue(detailsModel, "condition_code"))
+        assertEquals("Very Fine", CoreFieldResolver.getInventoryValue(detailsModel, "condition_name"))
     }
 }

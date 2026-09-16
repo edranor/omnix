@@ -205,6 +205,50 @@ class CoreSchemaManager(
         return deduplicated
     }
 
+    /**
+     * Normalizes an inventory schema against default inventory definitions.
+     *
+     * Maps field names, labels, and core mappings to default inventory fields,
+     * appends any missing default fields, and deduplicates the resulting definitions.
+     *
+     * @param schema The raw list of inventory [FieldDefinition] entries to normalize.
+     * @return The normalized list of [FieldDefinition] entries.
+     */
+    fun normalizeInventorySchema(schema: List<FieldDefinition>): List<FieldDefinition> {
+        val defaultInventory = DEFAULT_INVENTORY_SCHEMA
+        val mapped =
+            schema.map { field ->
+                val normName = field.name
+                val coreField =
+                    defaultInventory.find {
+                        it.name.replace("_", " ").equals(normName.replace("_", " "), ignoreCase = true) ||
+                            (field.core_mapping != null && it.core_mapping?.equals(field.core_mapping, ignoreCase = true) == true) ||
+                            it.matches(normName) ||
+                            (field.core_mapping != null && it.matches(field.core_mapping)) ||
+                            it.core_mapping?.equals(normName, ignoreCase = true) == true
+                    }
+                field.copy(
+                    name = coreField?.name ?: normName,
+                    label = field.label?.takeIf { it.isNotBlank() } ?: coreField?.label ?: field.label,
+                    core_mapping = coreField?.core_mapping ?: field.core_mapping,
+                    read_only = if (coreField?.read_only == true) true else field.read_only,
+                )
+            }
+
+        val existingMappings = mapped.mapNotNull { it.core_mapping?.lowercase() }.toSet()
+        val existingNames = mapped.map { it.name.lowercase() }.toSet()
+        val missingDefaults =
+            defaultInventory.filter { defaultField ->
+                (defaultField.core_mapping == null || defaultField.core_mapping.lowercase() !in existingMappings) &&
+                    defaultField.name.lowercase() !in existingNames
+            }
+
+        val all = mapped + missingDefaults
+        return all.groupBy { it.name.lowercase() }.map { (_, group) ->
+            group.firstOrNull { !it.template.isNullOrBlank() } ?: group.first()
+        }
+    }
+
     companion object {
         const val SETTINGS_KEY = "sys_core_schema"
 
@@ -346,6 +390,66 @@ class CoreSchemaManager(
                     "Overprint",
                     type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
                     core_mapping = "overprint",
+                ),
+            )
+
+        val DEFAULT_INVENTORY_SCHEMA =
+            listOf(
+                FieldDefinition(
+                    name = "Condition",
+                    label = "Condition",
+                    type = FieldDataType.TEXT,
+                    core_mapping = "condition",
+                ),
+                FieldDefinition(
+                    name = "Condition Code",
+                    label = "Condition Code",
+                    type = FieldDataType.TEXT,
+                    core_mapping = "condition_code",
+                    import_aliases = listOf("condition_code", "condition code", "grade_code", "grade code"),
+                ),
+                FieldDefinition(
+                    name = "Condition Name",
+                    label = "Condition Name",
+                    type = FieldDataType.TEXT,
+                    core_mapping = "condition_name",
+                    import_aliases = listOf("condition_name", "condition name", "condition_description"),
+                ),
+                FieldDefinition(
+                    name = "Location",
+                    label = "Location",
+                    type = FieldDataType.TEXT,
+                    core_mapping = "location",
+                ),
+                FieldDefinition(
+                    name = "Quantity",
+                    label = "Quantity",
+                    type = FieldDataType.NUMBER,
+                    core_mapping = "quantity",
+                ),
+                FieldDefinition(
+                    name = "Inventory Status",
+                    label = "Status",
+                    type = FieldDataType.TEXT,
+                    core_mapping = "inventory_status",
+                ),
+                FieldDefinition(
+                    name = "Purchase Price",
+                    label = "Purchase Price",
+                    type = FieldDataType.NUMBER,
+                    core_mapping = "purchase_price",
+                ),
+                FieldDefinition(
+                    name = "Acquisition Date",
+                    label = "Acquisition Date",
+                    type = FieldDataType.TEXT,
+                    core_mapping = "acquisition_date",
+                ),
+                FieldDefinition(
+                    name = "Notes",
+                    label = "Notes",
+                    type = FieldDataType.TEXT,
+                    core_mapping = "notes",
                 ),
             )
     }

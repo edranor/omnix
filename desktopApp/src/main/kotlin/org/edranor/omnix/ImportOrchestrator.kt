@@ -47,6 +47,7 @@ class ImportOrchestrator(
                 val content = file.readText()
                 val script = selectedCustomScriptId?.let { customScriptRepo.getScriptById(it) }
                 if (script != null) {
+                    val invRepo = org.edranor.omnix.feature.inventory.data.InventoryRepository(database, driver = driver)
                     val jsonImporter =
                         OmnixJsonImporter(
                             org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
@@ -57,10 +58,12 @@ class ImportOrchestrator(
                             org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
                             org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver),
                             org.edranor.omnix.feature.referencedata.data.DataSourcesRepository(database),
+                            invRepo,
                         )
                     val jsImporter = org.edranor.omnix.importer.CustomQuickJsImporter(jsonImporter, script.script_content)
                     result = jsImporter.importCsv(content, file.name)
                 } else if (file.extension == "json") {
+                    val invRepo = org.edranor.omnix.feature.inventory.data.InventoryRepository(database, driver = driver)
                     val importer =
                         OmnixJsonImporter(
                             org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
@@ -71,9 +74,10 @@ class ImportOrchestrator(
                             org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
                             org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver),
                             org.edranor.omnix.feature.referencedata.data.DataSourcesRepository(database),
+                            invRepo,
                         )
                     result = importer.importJson(content)
-                } else if (content.replace("\uFEFF", "").trimStart().startsWith("Source:Omnix")) {
+                } else if (file.extension == "csv" && OmnixCsvImporter.isOmnixFormat(content)) {
                     val importer =
                         OmnixCsvImporter(
                             org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
@@ -87,6 +91,7 @@ class ImportOrchestrator(
                         )
                     result = importer.importCsv(content)
                 } else {
+                    val invRepo = org.edranor.omnix.feature.inventory.data.InventoryRepository(database, driver = driver)
                     if (BuildConfig.USE_COLNECT_PLUGIN) {
                         val jsonImporter =
                             OmnixJsonImporter(
@@ -98,6 +103,7 @@ class ImportOrchestrator(
                                 org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
                                 org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver),
                                 org.edranor.omnix.feature.referencedata.data.DataSourcesRepository(database),
+                                invRepo,
                             )
                         val jsImporter = org.edranor.omnix.importer.ColnectQuickJsImporter(jsonImporter)
                         result = jsImporter.importCsv(content, file.name)
@@ -111,6 +117,7 @@ class ImportOrchestrator(
                                 org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
                                 org.edranor.omnix.feature.referencedata.data.CountriesRepository(database),
                                 org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver),
+                                invRepo,
                             )
                         result = importer.importCsv(content, file.name)
                     }

@@ -116,6 +116,8 @@ fun AdvancedSearchDialog(
                         "Quantity" to "quantity",
                         "Location" to "location_name",
                         "Condition" to "condition_code",
+                        "Condition Code" to "condition_code",
+                        "Condition Name" to "condition_name",
                     )
             }
 

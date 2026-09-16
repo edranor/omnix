@@ -38,6 +38,7 @@ class OmnixJsonImporter(
     private val publishersRepository: PublishersRepository,
     private val referenceItemsRepository: ReferenceItemsRepository,
     private val dataSourcesRepository: DataSourcesRepository,
+    private val inventoryRepository: org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository? = null,
 ) {
     private val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 
@@ -77,6 +78,13 @@ class OmnixJsonImporter(
         if (exportData.items.isEmpty()) {
             getFallbackCategoryId()
         }
+
+        val categoryKey = exportData.categoryName.lowercase().replace(" ", "_")
+        val overridesManager = org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverridesManager()
+        val categoryOverrides = overridesManager.getOverrides("${categoryKey}_reference_data.json")
+        val defaultOverrides = overridesManager.getOverrides("reference_data.json")
+        val allSeeds = categoryOverrides.locations + defaultOverrides.locations
+        inventoryRepository?.seedLocations(allSeeds)
 
         var importedCount = 0
         val errors = mutableListOf<String>()

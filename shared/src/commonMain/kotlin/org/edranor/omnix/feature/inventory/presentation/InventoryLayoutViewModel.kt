@@ -40,11 +40,44 @@ class InventoryLayoutViewModel(
 
     override val extraAvailableStaticColumns: List<TableColumn> = TableColumn.availableInventoryColumns
 
+    override fun getCategoryFields(
+        category: org.edranor.omnix.feature.referencedata.domain.CategoryModel?,
+    ): List<org.edranor.omnix.feature.catalog.domain.FieldDefinition> {
+        val catalogFields = super.getCategoryFields(category)
+        val invSchemaStr = category?.inventorySchemaDefinition ?: "[]"
+        val invFields =
+            try {
+                if (invSchemaStr.isNotBlank() && invSchemaStr != "[]") {
+                    coreSchemaManager?.parseSchema(invSchemaStr)
+                        ?: kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString(
+                            kotlinx.serialization.builtins.ListSerializer(
+                                org.edranor.omnix.feature.catalog.domain.FieldDefinition.serializer(),
+                            ),
+                            invSchemaStr,
+                        )
+                } else {
+                    emptyList()
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                emptyList()
+            }
+        return (catalogFields + invFields).distinctBy { it.name.lowercase() }
+    }
+
     init {
         loadSettingsForCategory()
         viewModelScope.launch {
             org.edranor.omnix.data.repository.DatabaseSettingsEventBus.importEvents.collect {
                 loadSettingsForCategory()
+            }
+        }
+        viewModelScope.launch {
+            org.edranor.omnix.data.repository.DatabaseSettingsEventBus.categoryEvents.collect { categoryId ->
+                if (categoryId == activeCategoryId.value) {
+                    loadSettingsForCategory()
+                }
             }
         }
     }

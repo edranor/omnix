@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Clear
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tune
@@ -20,9 +21,21 @@ import androidx.compose.ui.unit.dp
 import omnix.shared.generated.resources.Res
 import omnix.shared.generated.resources.search_by_title_or_year
 import org.edranor.omnix.domain.query.QueryExpr
+import org.edranor.omnix.feature.catalog.domain.formatSortFieldLabel
 import org.edranor.omnix.theme.Dimens
 import org.jetbrains.compose.resources.stringResource
 
+/**
+ * Search bar component for catalog items supporting both raw query text and visual chips.
+ *
+ * @param searchQuery The current text query entered in the search bar.
+ * @param searchChips The list of active query filters displayed as visual chips.
+ * @param searchModeRawText Whether raw text search mode is active.
+ * @param onSearchModeRawTextChange Callback invoked when toggling between raw text and visual search.
+ * @param onSearchQueryChange Callback invoked when the search query text changes.
+ * @param onShowAdvancedSearch Callback invoked to display the advanced search builder dialog.
+ * @param onClose Optional callback invoked when closing or clearing the search bar.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CatalogSearchBar(
@@ -32,6 +45,7 @@ fun CatalogSearchBar(
     onSearchModeRawTextChange: (Boolean) -> Unit,
     onSearchQueryChange: (String) -> Unit,
     onShowAdvancedSearch: () -> Unit,
+    onClose: (() -> Unit)? = null,
 ) {
     val trailingIcons: @Composable () -> Unit = {
         Row {
@@ -77,6 +91,20 @@ fun CatalogSearchBar(
             ) {
                 IconButton(onClick = onShowAdvancedSearch) {
                     Icon(imageVector = Icons.Outlined.Tune, contentDescription = "Search Builder")
+                }
+            }
+            if (onClose != null) {
+                TooltipBox(
+                    positionProvider =
+                        TooltipDefaults.rememberTooltipPositionProvider(
+                            positioning = TooltipAnchorPosition.Above,
+                        ),
+                    tooltip = { PlainTooltip { Text("Close search bar") } },
+                    state = rememberTooltipState(),
+                ) {
+                    IconButton(onClick = onClose) {
+                        Icon(imageVector = Icons.Outlined.Close, contentDescription = "Close search bar")
+                    }
                 }
             }
         }
@@ -132,7 +160,7 @@ fun CatalogSearchBar(
                                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
-                                            Text(item.field, fontWeight = FontWeight.Bold)
+                                            Text(formatSortFieldLabel(item.field), fontWeight = FontWeight.Bold)
                                             Text(
                                                 " ${item.operator} ",
                                                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),

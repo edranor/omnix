@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
 import org.edranor.omnix.domain.repository.SettingsRepository
+import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
 import org.edranor.omnix.ui.components.table.LayoutSettingsManager
@@ -65,12 +66,37 @@ abstract class BaseLayoutViewModel(
         }
     }
 
+    /**
+     * Reloads layout settings and configuration for the currently active category.
+     */
+    fun reloadLayout() {
+        loadSettingsForCategory()
+    }
+
+    protected open fun getCategoryFields(category: org.edranor.omnix.feature.referencedata.domain.CategoryModel?): List<FieldDefinition> {
+        val schemaStr = category?.schemaDefinition ?: "[]"
+        return try {
+            if (schemaStr.isBlank() || schemaStr == "[]") {
+                emptyList()
+            } else {
+                coreSchemaManager?.parseSchema(schemaStr)
+                    ?: kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString(
+                        kotlinx.serialization.builtins.ListSerializer(FieldDefinition.serializer()),
+                        schemaStr,
+                    )
+            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
     @Suppress("LongMethod")
     protected fun loadSettingsForCategory() {
         try {
             val catId = activeCategoryId.value
             val category = catId?.let { categoriesRepository?.getCategoryById(it) }
-            val schemaStr = category?.schemaDefinition ?: "[]"
 
             var schemaAvailable: List<String>? = null
             var schemaDefaultTable: List<String>? = null
@@ -79,7 +105,7 @@ abstract class BaseLayoutViewModel(
             var defaultImageBackground = "white"
 
             try {
-                val fields = coreSchemaManager?.parseSchema(schemaStr) ?: emptyList()
+                val fields = getCategoryFields(category)
                 schemaAvailable = fields.filter { !it.ignored && true }.map { it.name }
                 schemaDefaultTable =
                     fields.filter {
@@ -105,7 +131,12 @@ abstract class BaseLayoutViewModel(
                     .distinct().mapNotNull { id ->
                         val staticCol = allAvailable.find { it.id == id }
                         if (staticCol != null) {
-                            staticCol
+                            val customLabel = schemaLabels[staticCol.id] ?: schemaLabels[staticCol.internalName]
+                            if (staticCol is TableColumn.CoreDetail && customLabel != null && customLabel != staticCol.title) {
+                                staticCol.copy(label = customLabel)
+                            } else {
+                                staticCol
+                            }
                         } else {
                             val dynName = id
                             if (allAvailable.any { it.internalName.equals(dynName, ignoreCase = true) }) {

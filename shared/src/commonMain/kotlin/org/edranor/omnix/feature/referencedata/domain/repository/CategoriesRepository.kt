@@ -82,6 +82,7 @@ interface CategoriesRepository {
      * @param name Updated name.
      * @param schemaDefinition Updated raw JSON schema.
      * @param defaultCatalogId Updated default catalog ID.
+     * @param inventorySchemaDefinition Updated raw JSON inventory schema.
      */
     fun updateCategory(
         id: String,
@@ -89,6 +90,7 @@ interface CategoriesRepository {
         name: String,
         schemaDefinition: String?,
         defaultCatalogId: String?,
+        inventorySchemaDefinition: String? = null,
     )
 
     /**
@@ -105,6 +107,23 @@ interface CategoriesRepository {
         code: String?,
         name: String,
         schema: List<FieldDefinition>,
+        defaultCatalogId: String?,
+    )
+
+    /**
+     * Updates category metadata and structured inventory field schema.
+     *
+     * @param id Category ID.
+     * @param code Category code.
+     * @param name Category name.
+     * @param inventorySchema List of [FieldDefinition] describing inventory attributes.
+     * @param defaultCatalogId Default catalog ID.
+     */
+    fun updateCategoryInventorySchema(
+        id: String,
+        code: String?,
+        name: String,
+        inventorySchema: List<FieldDefinition>,
         defaultCatalogId: String?,
     )
 

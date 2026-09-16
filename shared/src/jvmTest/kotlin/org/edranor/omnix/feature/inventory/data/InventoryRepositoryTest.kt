@@ -52,7 +52,7 @@ class InventoryRepositoryTest {
         OmnixDatabase.Schema.create(driver)
         database = OmnixDatabase(driver)
 
-        repository = InventoryRepository(database, testDispatcher)
+        repository = InventoryRepository(database, dispatcher = testDispatcher, driver = driver)
     }
 
     @After
@@ -538,5 +538,499 @@ class InventoryRepositoryTest {
             val itemAfterUnmount = repository.getInventoryItemById("inv_dup_check").first()
             kotlin.test.assertNotNull(itemAfterUnmount)
             assertTrue(itemAfterUnmount.locationQuantities.isEmpty())
+        }
+
+    @Test
+    fun testSearchInventoryItemsPaged_SortingByCatalogCodeAscAndDesc() =
+        runTest {
+            database.collectiblesQueries.insertPublisher("pub_sg", "SG", "Stanley Gibbons")
+            database.collectiblesQueries.insertCategory("cat_stamps_sort", "stamps", "Stamps", "[]", "[]", "pub_sg")
+
+            // Insert reference items
+            val refCodes = listOf("GB 476b", "GB 478c", "GB 476", "GB 477")
+            refCodes.forEachIndexed { index, code ->
+                val refId = "ref_sort_$index"
+                database.collectiblesQueries.insertReferenceItem(
+                    id = refId,
+                    data_source_id = "ds1",
+                    data_source_item_id = "ds_$index",
+                    category_id = "cat_stamps_sort",
+                    country_id = null,
+                    title = "Stamp $code",
+                    issue_date = null,
+                    issue_date_num = null,
+                    issue_year = 1950,
+                    face_value = null,
+                    face_value_num = null,
+                    denomination_id = null,
+                    details = "{}",
+                )
+                database.collectiblesQueries.insertPublisherCode(refId, "pub_sg", code)
+
+                val invId = "inv_sort_$index"
+                repository.insertInventoryItem(
+                    InventoryItemModel(
+                        id = invId,
+                        referenceItemId = refId,
+                        conditionId = null,
+                        status = InventoryStatus.OWNED,
+                        purchasePrice = 10.0 + index,
+                        acquisitionDate = "2024-01-0$index",
+                        customAttributes = "{}",
+                        locationQuantities = emptyList(),
+                    ),
+                )
+            }
+
+            // Test ASC sort by catalog.code
+            val sortedAsc =
+                repository.searchInventoryItemsPaged(
+                    query = "",
+                    limit = 10,
+                    offset = 0,
+                    categoryId = "cat_stamps_sort",
+                    sortQuery = "catalog.code ASC",
+                )
+            val ascCodes = sortedAsc.map { it.referenceItem?.catalogCode }
+            assertEquals(listOf("GB 476", "GB 476b", "GB 477", "GB 478c"), ascCodes)
+
+            // Test DESC sort by catalog.code
+            val sortedDesc =
+                repository.searchInventoryItemsPaged(
+                    query = "",
+                    limit = 10,
+                    offset = 0,
+                    categoryId = "cat_stamps_sort",
+                    sortQuery = "catalog.code DESC",
+                )
+            val descCodes = sortedDesc.map { it.referenceItem?.catalogCode }
+            assertEquals(listOf("GB 478c", "GB 477", "GB 476b", "GB 476"), descCodes)
+        }
+
+    @Test
+    fun testSearchInventoryItemsPaged_SortingByPurchasePrice() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_price_sort", "general", "General", "[]", "[]", null)
+
+            val prices = listOf(50.0, 10.0, 25.0)
+            prices.forEachIndexed { index, price ->
+                val refId = "ref_price_$index"
+                database.collectiblesQueries.insertReferenceItem(
+                    id = refId,
+                    data_source_id = "ds1",
+                    data_source_item_id = "ds_p_$index",
+                    category_id = "cat_price_sort",
+                    country_id = null,
+                    title = "Price Item $index",
+                    issue_date = null,
+                    issue_date_num = null,
+                    issue_year = 2000,
+                    face_value = null,
+                    face_value_num = null,
+                    denomination_id = null,
+                    details = "{}",
+                )
+
+                val invId = "inv_price_$index"
+                repository.insertInventoryItem(
+                    InventoryItemModel(
+                        id = invId,
+                        referenceItemId = refId,
+                        conditionId = null,
+                        status = InventoryStatus.OWNED,
+                        purchasePrice = price,
+                        acquisitionDate = "2024-01-01",
+                        customAttributes = "{}",
+                        locationQuantities = emptyList(),
+                    ),
+                )
+            }
+
+            // Test ASC sort by purchase_price
+            val asc =
+                repository.searchInventoryItemsPaged(
+                    query = "",
+                    limit = 10,
+                    offset = 0,
+                    categoryId = "cat_price_sort",
+                    sortQuery = "purchase_price ASC",
+                )
+            val ascPrices = asc.map { it.purchasePrice }
+            assertEquals(listOf(10.0, 25.0, 50.0), ascPrices)
+
+            // Test DESC sort by purchase_price
+            val desc =
+                repository.searchInventoryItemsPaged(
+                    query = "",
+                    limit = 10,
+                    offset = 0,
+                    categoryId = "cat_price_sort",
+                    sortQuery = "purchase_price DESC",
+                )
+            val descPrices = desc.map { it.purchasePrice }
+            assertEquals(listOf(50.0, 25.0, 10.0), descPrices)
+        }
+
+    @Test
+    fun testSearchInventoryItemsPaged_SortingByQuantity() =
+        runTest {
+            val loc = LocationModel(id = "loc_q", parentLocationId = null, type = "BOX", name = "Box Q")
+            repository.insertLocation(loc)
+
+            val quantities = listOf(5, 1, 20)
+            quantities.forEachIndexed { index, qty ->
+                val invId = "inv_qty_$index"
+                repository.insertInventoryItem(
+                    InventoryItemModel(
+                        id = invId,
+                        referenceItemId = null,
+                        conditionId = null,
+                        status = InventoryStatus.OWNED,
+                        purchasePrice = 1.0,
+                        acquisitionDate = "2024-01-01",
+                        customAttributes = "{}",
+                        locationQuantities =
+                            listOf(
+                                org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel("loc_q", null, qty),
+                            ),
+                    ),
+                )
+            }
+
+            // Test ASC sort by quantity
+            val asc =
+                repository.searchInventoryItemsPaged(
+                    query = "",
+                    limit = 10,
+                    offset = 0,
+                    sortQuery = "quantity ASC",
+                )
+            val ascQuantities = asc.map { it.inventoryItem.locationQuantities.sumOf { lq -> lq.quantity } }
+            assertEquals(listOf(1, 5, 20), ascQuantities)
+
+            // Test DESC sort by quantity
+            val desc =
+                repository.searchInventoryItemsPaged(
+                    query = "",
+                    limit = 10,
+                    offset = 0,
+                    sortQuery = "quantity DESC",
+                )
+            val descQuantities = desc.map { it.inventoryItem.locationQuantities.sumOf { lq -> lq.quantity } }
+            assertEquals(listOf(20, 5, 1), descQuantities)
+        }
+
+    @Test
+    fun testSearchInventoryItemsPaged_SortingByLocation() =
+        runTest {
+            val locA = LocationModel(id = "loc_alpha", parentLocationId = null, type = "BOX", name = "Alpha Box")
+            val locZ = LocationModel(id = "loc_zulu", parentLocationId = null, type = "BOX", name = "Zulu Vault")
+            repository.insertLocation(locA)
+            repository.insertLocation(locZ)
+
+            repository.insertInventoryItem(
+                InventoryItemModel(
+                    id = "inv_loc_z",
+                    referenceItemId = null,
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    purchasePrice = 10.0,
+                    acquisitionDate = "2024-01-01",
+                    customAttributes = "{}",
+                    locationQuantities =
+                        listOf(
+                            org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel("loc_zulu", null, 1),
+                        ),
+                ),
+            )
+            repository.insertInventoryItem(
+                InventoryItemModel(
+                    id = "inv_loc_a",
+                    referenceItemId = null,
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    purchasePrice = 10.0,
+                    acquisitionDate = "2024-01-01",
+                    customAttributes = "{}",
+                    locationQuantities =
+                        listOf(
+                            org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel("loc_alpha", null, 1),
+                        ),
+                ),
+            )
+
+            // Test ASC sort by location_name
+            val asc =
+                repository.searchInventoryItemsPaged(
+                    query = "",
+                    limit = 10,
+                    offset = 0,
+                    sortQuery = "location_name ASC",
+                )
+            val ascNames = asc.map { it.inventoryItem.locationQuantities.firstOrNull()?.locationName }
+            assertEquals(listOf("Alpha Box", "Zulu Vault"), ascNames)
+
+            // Test DESC sort by location
+            val desc =
+                repository.searchInventoryItemsPaged(
+                    query = "",
+                    limit = 10,
+                    offset = 0,
+                    sortQuery = "location DESC",
+                )
+            val descNames = desc.map { it.inventoryItem.locationQuantities.firstOrNull()?.locationName }
+            assertEquals(listOf("Zulu Vault", "Alpha Box"), descNames)
+        }
+
+    @Test
+    fun testSearchInventoryItemsPaged_InvalidSortQueryFallback() =
+        runTest {
+            val item =
+                InventoryItemModel(
+                    id = "inv_fallback_1",
+                    referenceItemId = null,
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    purchasePrice = 10.0,
+                    acquisitionDate = "2024-01-01",
+                    customAttributes = "{}",
+                    locationQuantities = emptyList(),
+                )
+            repository.insertInventoryItem(item)
+
+            // An invalid query should NOT throw an exception, but fall back gracefully
+            val results =
+                repository.searchInventoryItemsPaged(
+                    query = "",
+                    limit = 10,
+                    offset = 0,
+                    sortQuery = "non_existent_column_invalid_syntax ASC",
+                )
+            assertTrue(results.isNotEmpty())
+        }
+
+    @Test
+    fun testDeleteInventoryItems() =
+        runTest {
+            val item1 =
+                InventoryItemModel(
+                    id = "bulk_del_1",
+                    referenceItemId = null,
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    purchasePrice = 10.0,
+                    acquisitionDate = "2024-01-01",
+                    customAttributes = "{}",
+                    locationQuantities = emptyList(),
+                )
+            val item2 =
+                InventoryItemModel(
+                    id = "bulk_del_2",
+                    referenceItemId = null,
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    purchasePrice = 20.0,
+                    acquisitionDate = "2024-01-01",
+                    customAttributes = "{}",
+                    locationQuantities = emptyList(),
+                )
+            val item3 =
+                InventoryItemModel(
+                    id = "bulk_del_3",
+                    referenceItemId = null,
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    purchasePrice = 30.0,
+                    acquisitionDate = "2024-01-01",
+                    customAttributes = "{}",
+                    locationQuantities = emptyList(),
+                )
+            repository.insertInventoryItem(item1)
+            repository.insertInventoryItem(item2)
+            repository.insertInventoryItem(item3)
+
+            assertEquals(3, repository.getAllInventoryItems().first().size)
+
+            repository.deleteInventoryItems(listOf("bulk_del_1", "bulk_del_2"))
+
+            val remaining = repository.getAllInventoryItems().first()
+            assertEquals(1, remaining.size)
+            assertEquals("bulk_del_3", remaining[0].id)
+        }
+
+    @Test
+    fun testUpdateInventoryItemsStatus() =
+        runTest {
+            val item1 =
+                InventoryItemModel(
+                    id = "bulk_status_1",
+                    referenceItemId = null,
+                    conditionId = null,
+                    status = InventoryStatus.WANTED,
+                    purchasePrice = 10.0,
+                    acquisitionDate = "2024-01-01",
+                    customAttributes = "{}",
+                    locationQuantities = emptyList(),
+                )
+            val item2 =
+                InventoryItemModel(
+                    id = "bulk_status_2",
+                    referenceItemId = null,
+                    conditionId = null,
+                    status = InventoryStatus.WANTED,
+                    purchasePrice = 20.0,
+                    acquisitionDate = "2024-01-01",
+                    customAttributes = "{}",
+                    locationQuantities = emptyList(),
+                )
+            repository.insertInventoryItem(item1)
+            repository.insertInventoryItem(item2)
+
+            repository.updateInventoryItemsStatus(listOf("bulk_status_1", "bulk_status_2"), InventoryStatus.OWNED)
+
+            val items = repository.getAllInventoryItems().first()
+            assertEquals(InventoryStatus.OWNED, items.first { it.id == "bulk_status_1" }.status)
+            assertEquals(InventoryStatus.OWNED, items.first { it.id == "bulk_status_2" }.status)
+        }
+
+    @Test
+    fun testUpdateInventoryItemsLocation() =
+        runTest {
+            val loc =
+                LocationModel(
+                    id = "loc_dest",
+                    parentLocationId = null,
+                    type = "Box",
+                    name = "Destination Box",
+                )
+            repository.insertLocation(loc)
+
+            val item1 =
+                InventoryItemModel(
+                    id = "bulk_loc_1",
+                    referenceItemId = null,
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    purchasePrice = 10.0,
+                    acquisitionDate = "2024-01-01",
+                    customAttributes = "{}",
+                    locationQuantities = emptyList(),
+                )
+            val item2 =
+                InventoryItemModel(
+                    id = "bulk_loc_2",
+                    referenceItemId = null,
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    purchasePrice = 20.0,
+                    acquisitionDate = "2024-01-01",
+                    customAttributes = "{}",
+                    locationQuantities = emptyList(),
+                )
+            repository.insertInventoryItem(item1)
+            repository.insertInventoryItem(item2)
+
+            repository.updateInventoryItemsLocation(listOf("bulk_loc_1", "bulk_loc_2"), "loc_dest")
+
+            val updatedItems = repository.getAllInventoryItems().first()
+            val item1Locs = updatedItems.first { it.id == "bulk_loc_1" }.locationQuantities
+            val item2Locs = updatedItems.first { it.id == "bulk_loc_2" }.locationQuantities
+
+            assertEquals(1, item1Locs.size)
+            assertEquals("loc_dest", item1Locs[0].locationId)
+            assertEquals(1, item2Locs.size)
+            assertEquals("loc_dest", item2Locs[0].locationId)
+        }
+
+    @Test
+    fun testUpdateInventoryItemsLocation_preservesExistingQuantities() =
+        runTest {
+            val locSource1 = LocationModel(id = "loc_src_1", parentLocationId = null, type = "Box", name = "Source Box 1")
+            val locSource2 = LocationModel(id = "loc_src_2", parentLocationId = null, type = "Box", name = "Source Box 2")
+            val locDest = LocationModel(id = "loc_dest_2", parentLocationId = null, type = "Box", name = "Destination Box 2")
+            repository.insertLocation(locSource1)
+            repository.insertLocation(locSource2)
+            repository.insertLocation(locDest)
+
+            val item1 =
+                InventoryItemModel(
+                    id = "item_preserve_qty_1",
+                    referenceItemId = null,
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    purchasePrice = null,
+                    acquisitionDate = null,
+                    customAttributes = "{}",
+                    locationQuantities =
+                        listOf(
+                            org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel("loc_src_1", "Source Box 1", 5),
+                        ),
+                )
+            val item2 =
+                InventoryItemModel(
+                    id = "item_preserve_qty_2",
+                    referenceItemId = null,
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    purchasePrice = null,
+                    acquisitionDate = null,
+                    customAttributes = "{}",
+                    locationQuantities =
+                        listOf(
+                            org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel("loc_src_1", "Source Box 1", 2),
+                            org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel("loc_src_2", "Source Box 2", 4),
+                        ),
+                )
+            repository.insertInventoryItem(item1)
+            repository.insertInventoryItem(item2)
+
+            repository.updateInventoryItemsLocation(listOf("item_preserve_qty_1", "item_preserve_qty_2"), "loc_dest_2")
+
+            val updatedItems = repository.getAllInventoryItems().first()
+            val item1Locs = updatedItems.first { it.id == "item_preserve_qty_1" }.locationQuantities
+            val item2Locs = updatedItems.first { it.id == "item_preserve_qty_2" }.locationQuantities
+
+            assertEquals(1, item1Locs.size)
+            assertEquals("loc_dest_2", item1Locs[0].locationId)
+            assertEquals(5, item1Locs[0].quantity)
+
+            assertEquals(1, item2Locs.size)
+            assertEquals("loc_dest_2", item2Locs[0].locationId)
+            assertEquals(6, item2Locs[0].quantity)
+        }
+
+    @Test
+    fun testBulkOperations_withMoreThan500Items_chunksSuccessfully() =
+        runTest {
+            val loc = LocationModel(id = "loc_large_chunk", parentLocationId = null, type = "Box", name = "Large Chunk Box")
+            repository.insertLocation(loc)
+
+            val items =
+                (1..550).map { idx ->
+                    InventoryItemModel(
+                        id = "large_chunk_item_$idx",
+                        referenceItemId = null,
+                        conditionId = null,
+                        status = InventoryStatus.WANTED,
+                        purchasePrice = null,
+                        acquisitionDate = null,
+                        customAttributes = "{}",
+                    )
+                }
+            items.forEach { repository.insertInventoryItem(it) }
+
+            val ids = items.map { it.id }
+            repository.updateInventoryItemsStatus(ids, InventoryStatus.OWNED)
+            val updated = repository.getAllInventoryItems().first().associateBy { it.id }
+            assertEquals(InventoryStatus.OWNED, updated["large_chunk_item_1"]?.status)
+            assertEquals(InventoryStatus.OWNED, updated["large_chunk_item_550"]?.status)
+
+            repository.updateInventoryItemsLocation(ids, "loc_large_chunk")
+            val withLoc = repository.getAllInventoryItems().first().associateBy { it.id }
+            assertEquals("loc_large_chunk", withLoc["large_chunk_item_550"]?.locationQuantities?.firstOrNull()?.locationId)
+
+            repository.deleteInventoryItems(ids)
+            val remaining = repository.getAllInventoryItems().first().filter { it.id.startsWith("large_chunk_item_") }
+            assertTrue(remaining.isEmpty())
         }
 }

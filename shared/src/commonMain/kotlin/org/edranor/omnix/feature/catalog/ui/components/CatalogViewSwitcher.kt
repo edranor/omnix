@@ -127,6 +127,7 @@ fun CatalogViewSwitcher(
                 items = currentItems,
                 captionFieldId = layoutState.gallerySettings.captionFieldId,
                 captionFieldId2 = layoutState.gallerySettings.captionFieldId2,
+                captionFieldId3 = layoutState.gallerySettings.captionFieldId3,
                 allColumns = layoutState.allColumns,
                 onNextPage = onNextPage,
                 itemSize = layoutState.gallerySettings.itemSize,

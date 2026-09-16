@@ -338,12 +338,32 @@ SELECT
     i.custom_attributes,
     i.created_at,
     cond.code AS condition_code,
+    cond.code AS condition_grade,
     cond.description AS condition_description,
     riv.title,
     riv.category_id,
     riv.country_name,
     riv.issue_year,
     riv.primary_image_path,
+    riv.catalog_code,
+    riv.face_value,
+    riv.face_value_num,
+    riv.issue_date,
+    riv.issue_date_num,
+    riv.details,
+    COALESCE(
+        (SELECT SUM(loc.quantity)
+         FROM inventory_item_location_view loc
+         WHERE loc.inventory_item_id = i.id),
+        0
+    ) AS quantity,
+    COALESCE(
+        (SELECT loc.location_name
+         FROM inventory_item_location_view loc
+         WHERE loc.inventory_item_id = i.id
+         ORDER BY loc.location_name ASC LIMIT 1),
+        ''
+    ) AS location,
     COALESCE(
         (SELECT GROUP_CONCAT(loc.location_id || '::' || COALESCE(loc.location_name, '') || '::' || loc.quantity, '|||')
          FROM inventory_item_location_view loc
@@ -788,6 +808,7 @@ WHERE ((:categoryId IS NULL OR category_id = :categoryId) AND (
     :query = '' OR
     id LIKE '%' || :query || '%' OR
     title LIKE '%' || :query || '%' OR
+    catalog_code LIKE '%' || :query || '%' OR
     country_name LIKE '%' || :query || '%' OR
     issue_year LIKE '%' || :query || '%'
 ))
@@ -801,6 +822,7 @@ WHERE ((:categoryId IS NULL OR category_id = :categoryId) AND (
     :query = '' OR
     id LIKE '%' || :query || '%' OR
     title LIKE '%' || :query || '%' OR
+    catalog_code LIKE '%' || :query || '%' OR
     country_name LIKE '%' || :query || '%' OR
     issue_year LIKE '%' || :query || '%'
 ));
@@ -812,6 +834,12 @@ WHERE id = ?;
 
 deleteInventoryItem:
 DELETE FROM inventory_item WHERE id = ?;
+
+deleteInventoryItems:
+DELETE FROM inventory_item WHERE id IN ?;
+
+updateInventoryItemsStatus:
+UPDATE inventory_item SET status = ? WHERE id IN ?;
 
 -- location queries
 insertLocation:
@@ -836,6 +864,16 @@ SELECT * FROM location_view ORDER BY full_path ASC;
 getLocationViewById:
 SELECT * FROM location_view WHERE id = ?;
 
+getLocationById:
+SELECT * FROM location WHERE id = ?;
+
+getLocationByName:
+SELECT * FROM location WHERE name = ?;
+
+insertOrIgnoreLocation:
+INSERT OR IGNORE INTO location (id, parent_location_id, type, name, printable_album_id)
+VALUES (?, ?, ?, ?, ?);
+
 
 
 -- inventory_item_location_quantity queries
@@ -849,6 +887,15 @@ DELETE FROM inventory_item_location_quantity WHERE inventory_item_id = ? AND loc
 
 deleteAllLocationMappingsForInventoryItem:
 DELETE FROM inventory_item_location_quantity WHERE inventory_item_id = ?;
+
+deleteAllLocationMappingsForInventoryItems:
+DELETE FROM inventory_item_location_quantity WHERE inventory_item_id IN ?;
+
+getInventoryItemsTotalQuantities:
+SELECT inventory_item_id, CAST(COALESCE(SUM(quantity), 1) AS INTEGER) AS total_quantity
+FROM inventory_item_location_quantity
+WHERE inventory_item_id IN ?
+GROUP BY inventory_item_id;
 
 getLocationsForInventoryItem:
 SELECT

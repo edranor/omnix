@@ -228,14 +228,15 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                             onAttemptDelete = { vm.processIntent(CategoriesViewModel.Intent.AttemptDeleteCategory(it)) },
                             onConfirmDelete = { vm.processIntent(CategoriesViewModel.Intent.ConfirmDeleteCategory) },
                             onCancelDelete = { vm.processIntent(CategoriesViewModel.Intent.CancelDeleteCategory) },
-                            onSave = { code, name, schemaDefinition, defaultCatalogId, reapplySchema ->
+                            onSave = { code, name, schemaDefinition, defaultCatalogId, reapplySchema, inventorySchemaDefinition ->
                                 vm.processIntent(
                                     CategoriesViewModel.Intent.SaveCategory(
-                                        code,
-                                        name,
-                                        schemaDefinition,
-                                        defaultCatalogId,
-                                        reapplySchema,
+                                        code = code,
+                                        name = name,
+                                        schemaDefinition = schemaDefinition,
+                                        defaultCatalogId = defaultCatalogId,
+                                        reapplySchema = reapplySchema,
+                                        inventorySchemaDefinition = inventorySchemaDefinition,
                                     ),
                                 )
                             },

@@ -84,6 +84,7 @@ fun AdvancedSortDialog(
                             "Year" to "year",
                             "Issued" to "issued",
                             "Face Value" to "face_value",
+                            "Face Value Num" to "face_value_num",
                             "Catalog Code" to "catalog.code",
                         ),
                     "Country" to
@@ -107,6 +108,11 @@ fun AdvancedSortDialog(
                         "Status" to "status",
                         "Purchase Price" to "purchase_price",
                         "Acquisition Date" to "acquisition_date",
+                        "Quantity" to "quantity",
+                        "Location" to "location_name",
+                        "Condition" to "condition_code",
+                        "Condition Code" to "condition_code",
+                        "Condition Name" to "condition_name",
                     )
             }
 
@@ -127,12 +133,20 @@ fun AdvancedSortDialog(
                     parsed.map { sortExpr ->
                         var foundEntity = "Item"
                         var foundAttr = sortExpr.field
-                        for ((entity, attrs) in fieldGroups) {
+                        val cleanSortField =
+                            sortExpr.field.trim()
+                                .removeSurrounding("`")
+                                .removeSurrounding("\"")
+                                .removePrefix("i.")
+                                .removePrefix("riv.")
+                                .removePrefix("details.")
+                                .trim()
+                        outer@ for ((entity, attrs) in fieldGroups) {
                             for ((attr, field) in attrs) {
-                                if (field.equals(sortExpr.field, ignoreCase = true)) {
+                                if (matchesSortField(field, cleanSortField) || matchesSortField(attr, cleanSortField)) {
                                     foundEntity = entity
                                     foundAttr = attr
-                                    break
+                                    break@outer
                                 }
                             }
                         }
@@ -305,4 +319,14 @@ fun AdvancedSortDialog(
             }
         }
     }
+}
+
+private fun matchesSortField(
+    candidate: String,
+    target: String,
+): Boolean {
+    if (candidate.equals(target, ignoreCase = true)) return true
+    val normCandidate = candidate.replace(".", " ").replace("_", " ")
+    val normTarget = target.replace(".", " ").replace("_", " ")
+    return normCandidate.equals(normTarget, ignoreCase = true)
 }

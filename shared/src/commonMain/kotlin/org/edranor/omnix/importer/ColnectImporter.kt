@@ -52,6 +52,7 @@ class ColnectImporter(
     private val publishersRepository: PublishersRepository,
     private val countriesRepository: CountriesRepository,
     private val referenceItemsRepository: ReferenceItemsRepository,
+    private val inventoryRepository: org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository? = null,
 ) {
     companion object {
         private val VARIANT_GROUP_CATEGORIES = setOf("coins", "banknotes", "medals", "tokens")
@@ -191,7 +192,11 @@ class ColnectImporter(
                 it.endsWith("_reference_data.json")
             }
         val fileOverrides = jsonFiles.map { overridesManager.getOverrides(it) }
-        val allOverrides = listOf(defaultOverrides) + fileOverrides
+        val sourceOverride = overridesManager.getOverrides("colnect_reference_data.json")
+        val categoryOverride = overridesManager.getOverrides("${categoryId}_reference_data.json")
+        val allOverrides = listOf(defaultOverrides, sourceOverride, categoryOverride) + fileOverrides
+
+        inventoryRepository?.seedLocations(allOverrides.flatMap { it.locations })
 
         val customPublishers = allOverrides.flatMap { it.publishers.entries }.associate { it.key to it.value }
         val customAliases = allOverrides.flatMap { it.catalogAliases.entries }.associate { it.key to it.value }

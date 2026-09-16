@@ -55,6 +55,7 @@ class InventoryLayoutViewModelTest {
     private lateinit var categoriesRepository: CategoriesRepository
     private lateinit var referenceItemsRepository: ReferenceItemsRepository
     private lateinit var viewModel: InventoryLayoutViewModel
+    private lateinit var tempDir: java.io.File
 
     @Before
     fun setupStaticColumns() {
@@ -73,14 +74,19 @@ class InventoryLayoutViewModelTest {
         val testDispatcher = UnconfinedTestDispatcher()
         Dispatchers.setMain(testDispatcher)
 
+        tempDir = java.nio.file.Files.createTempDirectory("inventory_vm_test").toFile()
+
         driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
         OmnixDatabase.Schema.create(driver)
         database = OmnixDatabase(driver)
 
         settingsRepository = SettingsRepository(MapSettings())
         databaseSettingsRepository = DatabaseSettingsRepository(database, testDispatcher)
+        databaseSettingsRepository.upsertSetting("default_layouts_location", tempDir.absolutePath)
         categoriesRepository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null), null, testDispatcher)
         referenceItemsRepository = ReferenceItemsRepository(database, driver, testDispatcher)
+
+        val coreSchemaManager = org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(databaseSettingsRepository, settingsRepository)
 
         viewModel =
             InventoryLayoutViewModel(
@@ -88,11 +94,13 @@ class InventoryLayoutViewModelTest {
                 databaseSettingsRepository = databaseSettingsRepository,
                 repository = referenceItemsRepository,
                 categoriesRepository = categoriesRepository,
+                coreSchemaManager = coreSchemaManager,
             )
     }
 
     @After
     fun teardown() {
+        tempDir.deleteRecursively()
         viewModel.viewModelScope.cancel()
         Dispatchers.resetMain()
         driver.close()
@@ -355,5 +363,149 @@ class InventoryLayoutViewModelTest {
             assertEquals(2, dynamicCols.size)
             assertTrue(dynamicCols.any { it.id == "color" })
             assertTrue(dynamicCols.any { it.id == "perforation" })
+        }
+
+    @Test
+    fun testInventoryLayoutViewModel_reloadLayoutOnCategoryEvent() =
+        runTest {
+            val settings = SettingsRepository(MapSettings())
+            val coreSchemaManager = org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(databaseSettingsRepository, settings)
+
+            val layoutVm =
+                InventoryLayoutViewModel(
+                    settingsRepository = settingsRepository,
+                    databaseSettingsRepository = databaseSettingsRepository,
+                    repository = referenceItemsRepository,
+                    categoriesRepository = categoriesRepository,
+                    coreSchemaManager = coreSchemaManager,
+                )
+
+            categoriesRepository.addCategory("Coins", "[]", null)
+            advanceUntilIdle()
+            val cat = categoriesRepository.getAllCategories().first().first()
+
+            layoutVm.setActiveCategory(cat.id)
+            advanceUntilIdle()
+
+            assertTrue(layoutVm.state.value.allColumns.none { it.id == "custom_dyn" })
+
+            val newSchemaStr = """[{"name":"custom_dyn","type":"text","label":"Custom Dyn"}]"""
+            categoriesRepository.updateCategory(
+                id = cat.id,
+                code = cat.code,
+                name = cat.name,
+                schemaDefinition = newSchemaStr,
+                defaultCatalogId = null,
+            )
+            advanceUntilIdle()
+
+            // Verify categoryEvents bus reloaded the layout
+            assertTrue(layoutVm.state.value.allColumns.any { it.id == "custom_dyn" })
+
+            // Test explicit reloadLayout()
+            layoutVm.reloadLayout()
+            advanceUntilIdle()
+            assertTrue(layoutVm.state.value.allColumns.any { it.id == "custom_dyn" })
+
+            layoutVm.viewModelScope.cancel()
+        }
+
+    @Test
+    fun testInventorySpecificColumnsAvailableAndDefaultVisible() =
+        runTest {
+            categoriesRepository.addCategory("Stamps", "[]", null)
+            advanceUntilIdle()
+            val categoryId = categoriesRepository.getAllCategories().first().first().id
+            viewModel.setActiveCategory(categoryId)
+            advanceUntilIdle()
+
+            val state = viewModel.state.value
+            val columnIds = state.allColumns.map { it.id }.toSet()
+
+            // Verify inventory columns are in allColumns
+            assertTrue(columnIds.contains("Condition"), "allColumns must contain Condition")
+            assertTrue(columnIds.contains("Condition Code"), "allColumns must contain Condition Code")
+            assertTrue(columnIds.contains("Condition Name"), "allColumns must contain Condition Name")
+            assertTrue(columnIds.contains("Notes"), "allColumns must contain Notes")
+            assertTrue(columnIds.contains("Location"), "allColumns must contain Location")
+            assertTrue(columnIds.contains("Quantity"), "allColumns must contain Quantity")
+            assertTrue(columnIds.contains("Inventory Status"), "allColumns must contain Inventory Status")
+            assertTrue(columnIds.contains("Purchase Price"), "allColumns must contain Purchase Price")
+            assertTrue(columnIds.contains("Acquisition Date"), "allColumns must contain Acquisition Date")
+
+            // Verify default visibility in tableSettings
+            val visibleColIds = state.tableSettings.visibleColumns.map { it.id }.toSet()
+            assertTrue(visibleColIds.contains("Condition"), "Condition should be visible by default in inventory table")
+            assertTrue(visibleColIds.contains("Location"), "Location should be visible by default in inventory table")
+            assertTrue(visibleColIds.contains("Quantity"), "Quantity should be visible by default in inventory table")
+            assertTrue(visibleColIds.contains("Inventory Status"), "Inventory Status should be visible by default in inventory table")
+
+            // Verify toggling column visibility
+            val locationCol = state.allColumns.first { it.id == "Location" }
+            viewModel.layoutManager.toggleColumn(locationCol)
+            assertFalse(
+                viewModel.state.value.tableSettings.visibleColumns.any { it.id == "Location" },
+                "Location should now be hidden after toggle",
+            )
+
+            viewModel.layoutManager.toggleColumn(locationCol)
+            assertTrue(
+                viewModel.state.value.tableSettings.visibleColumns.any { it.id == "Location" },
+                "Location should be visible again after toggle",
+            )
+        }
+
+    @Test
+    fun testCustomCategoryInventorySchemaColumnsInAllColumns() =
+        runTest {
+            val customInvSchemaStr = """[{"name":"Centering","type":"text","label":"Centering"},{"name":"Cert Number","type":"text","label":"Cert #"}]"""
+            categoriesRepository.addCategory("Stamps", "[]", null)
+            advanceUntilIdle()
+            val cat = categoriesRepository.getAllCategories().first().first()
+
+            categoriesRepository.updateCategory(
+                id = cat.id,
+                code = cat.code,
+                name = cat.name,
+                schemaDefinition = "[]",
+                defaultCatalogId = null,
+                inventorySchemaDefinition = customInvSchemaStr,
+            )
+            advanceUntilIdle()
+
+            viewModel.setActiveCategory(cat.id)
+            advanceUntilIdle()
+
+            val state = viewModel.state.value
+            val columnIds = state.allColumns.map { it.id }.toSet()
+
+            assertTrue(columnIds.contains("Centering"), "allColumns must contain dynamic inventory column 'Centering'")
+            assertTrue(columnIds.contains("Cert Number"), "allColumns must contain dynamic inventory column 'Cert Number'")
+        }
+
+    @Test
+    fun testCustomSchemaLabelsOnStaticInventoryColumns() =
+        runTest {
+            val customInvSchemaStr = """[{"name":"Location","type":"text","label":"Binder / Box"}]"""
+            categoriesRepository.addCategory("Stamps", "[]", null)
+            advanceUntilIdle()
+            val cat = categoriesRepository.getAllCategories().first().first()
+
+            categoriesRepository.updateCategory(
+                id = cat.id,
+                code = cat.code,
+                name = cat.name,
+                schemaDefinition = "[]",
+                defaultCatalogId = null,
+                inventorySchemaDefinition = customInvSchemaStr,
+            )
+            advanceUntilIdle()
+
+            viewModel.setActiveCategory(cat.id)
+            advanceUntilIdle()
+
+            val locationCol = viewModel.state.value.allColumns.firstOrNull { it.id == "Location" }
+            kotlin.test.assertNotNull(locationCol)
+            kotlin.test.assertEquals("Binder / Box", locationCol.title)
         }
 }

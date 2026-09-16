@@ -57,6 +57,14 @@ import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
  * @param onImageDropped Callback invoked when an image is dropped onto the menu/item.
  * @param onView Callback invoked when the user selects the "Detail" action.
  * @param onDelete Callback invoked when the user selects the "Delete" action.
+ * @param onAddToInventory Callback invoked when the user selects the "Add to Inventory" action.
+ * @param onAddToWishlist Callback invoked when the user selects the "Add to Wishlist" action.
+ * @param onAddToAlbum Callback invoked when the user selects the "Add to Album" action.
+ * @param tools List of custom tools available for the item.
+ * @param onExecuteTool Callback invoked when a custom tool is executed.
+ * @param addToInventoryText Display label for the add to inventory menu item.
+ * @param addToWishlistText Display label for the add to wishlist menu item.
+ * @param deleteText Display label for the delete menu item.
  * @param modifier The modifier to be applied to the menu container.
  */
 
@@ -72,6 +80,9 @@ fun ReferenceItemContextMenu(
     onAddToAlbum: (() -> Unit)? = null,
     tools: List<org.edranor.omnix.core.domain.tools.CustomTool> = emptyList(),
     onExecuteTool: ((org.edranor.omnix.core.domain.tools.CustomTool) -> Unit)? = null,
+    addToInventoryText: String = "Add to Inventory",
+    addToWishlistText: String = "Add to Wishlist",
+    deleteText: String = "Delete",
     modifier: Modifier = Modifier,
 ) {
     val externalUrl = item.getExternalUrl()
@@ -156,7 +167,7 @@ fun ReferenceItemContextMenu(
 
             if (onAddToInventory != null) {
                 DropdownMenuItem(
-                    text = { Text("Add to Inventory") },
+                    text = { Text(addToInventoryText) },
                     leadingIcon = {
                         Icon(
                             imageVector = androidx.compose.material.icons.Icons.Outlined.Add,
@@ -172,7 +183,7 @@ fun ReferenceItemContextMenu(
 
             if (onAddToWishlist != null) {
                 DropdownMenuItem(
-                    text = { Text("Add to Wishlist") },
+                    text = { Text(addToWishlistText) },
                     leadingIcon = {
                         WishlistAddIcon(tint = androidx.compose.material3.MaterialTheme.colorScheme.onSurface)
                     },
@@ -239,7 +250,7 @@ fun ReferenceItemContextMenu(
                     modifier = Modifier.padding(vertical = org.edranor.omnix.theme.Dimens.paddingSmall),
                 )
                 DropdownMenuItem(
-                    text = { Text("Delete") },
+                    text = { Text(deleteText) },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Outlined.Delete,
@@ -256,10 +267,23 @@ fun ReferenceItemContextMenu(
     }
 
     if (showDeleteConfirmation && onDelete != null) {
+        val isRemove = deleteText.startsWith("Remove", ignoreCase = true)
         AlertDialog(
             onDismissRequest = { showDeleteConfirmation = false },
-            title = { Text("Confirm Deletion") },
-            text = { Text("Are you sure you want to delete '${item.title}'? This action cannot be undone.") },
+            title = { Text(if (isRemove) "Confirm Removal" else "Confirm Deletion") },
+            text = {
+                val promptText =
+                    if (deleteText.equals("Remove from Wishlist", ignoreCase = true)) {
+                        "Are you sure you want to remove '${item.title}' from your wishlist?"
+                    } else if (deleteText.equals("Remove from Inventory", ignoreCase = true)) {
+                        "Are you sure you want to remove '${item.title}' from your inventory?"
+                    } else if (isRemove) {
+                        "Are you sure you want to remove '${item.title}'?"
+                    } else {
+                        "Are you sure you want to delete '${item.title}'? This action cannot be undone."
+                    }
+                Text(promptText)
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -267,7 +291,7 @@ fun ReferenceItemContextMenu(
                         onDelete()
                     },
                 ) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text(if (isRemove) "Remove" else "Delete", color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {

@@ -44,11 +44,22 @@ import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.presentation.AddToAlbumViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
+/**
+ * Dialog allowing users to select an album and page to mount one or multiple items to.
+ *
+ * @param referenceItemId The ID of a single reference item to add, if not using batch items.
+ * @param inventoryItemId The ID of the specific inventory item to add, if any.
+ * @param itemsToAdd Optional list of pairs of referenceItemId to optional inventoryItemId for batch additions.
+ * @param onDismiss Callback invoked when the user cancels or dismisses the dialog.
+ * @param onSuccess Callback invoked when the item(s) are successfully mounted.
+ * @param viewModel The view model managing album and page selection state.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddToAlbumDialog(
-    referenceItemId: String,
+    referenceItemId: String = "",
     inventoryItemId: String? = null,
+    itemsToAdd: List<Pair<String, String?>>? = null,
     onDismiss: () -> Unit,
     onSuccess: () -> Unit,
     viewModel: AddToAlbumViewModel = koinViewModel(),
@@ -72,7 +83,8 @@ fun AddToAlbumDialog(
                 val currentPage = selectedPage
                 if (isConfirmMode && currentAlbum != null && currentPage != null) {
                     val pTitle = currentPage.title.takeUnless { it.isNullOrBlank() } ?: "Page ${currentPage.sequence}"
-                    Text("Add item to:")
+                    val promptText = if (itemsToAdd != null) "Add ${itemsToAdd.size} items to:" else "Add item to:"
+                    Text(promptText)
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = "Album: ${currentAlbum.name}\nPage: $pTitle",
@@ -80,7 +92,13 @@ fun AddToAlbumDialog(
                         fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                     )
                 } else {
-                    Text("Select an album and a page to add this item to.")
+                    val helpText =
+                        if (itemsToAdd != null) {
+                            "Select an album and a page to add ${itemsToAdd.size} items to."
+                        } else {
+                            "Select an album and a page to add this item to."
+                        }
+                    Text(helpText)
                     Spacer(modifier = Modifier.height(16.dp))
 
                     ExposedDropdownMenuBox(
@@ -153,25 +171,26 @@ fun AddToAlbumDialog(
             }
         },
         confirmButton = {
+            val onAddAction = {
+                if (itemsToAdd != null) {
+                    viewModel.addMultipleItemsToPage(itemsToAdd) {
+                        onSuccess()
+                        onDismiss()
+                    }
+                } else {
+                    viewModel.addReferenceItemToPage(referenceItemId, inventoryItemId) {
+                        onSuccess()
+                        onDismiss()
+                    }
+                }
+            }
             if (isConfirmMode) {
-                Button(
-                    onClick = {
-                        viewModel.addReferenceItemToPage(referenceItemId, inventoryItemId) {
-                            onSuccess()
-                            onDismiss()
-                        }
-                    },
-                ) {
+                Button(onClick = onAddAction) {
                     Text("Add")
                 }
             } else {
                 Button(
-                    onClick = {
-                        viewModel.addReferenceItemToPage(referenceItemId, inventoryItemId) {
-                            onSuccess()
-                            onDismiss()
-                        }
-                    },
+                    onClick = onAddAction,
                     enabled = selectedAlbum != null && selectedPage != null,
                 ) {
                     Text("Add")

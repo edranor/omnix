@@ -49,6 +49,7 @@ import org.edranor.omnix.feature.catalog.ui.ReferenceItemContextMenu
 import org.edranor.omnix.feature.catalog.ui.VariantBadges
 import org.edranor.omnix.feature.catalog.ui.onExternalImageDrop
 import org.edranor.omnix.feature.catalog.ui.parseImageBackground
+import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.CodeWithInfoPopup
 
@@ -343,10 +344,10 @@ fun DataTableRow(
                         }
                     } else {
                         val value =
-                            item.referenceItem?.let {
-                                org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(it, mappingKey)
-                            }
-                                ?: org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getInventoryValue(item, mappingKey)
+                            org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getInventoryValue(item, mappingKey)
+                                ?: item.referenceItem?.let {
+                                    org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(it, mappingKey)
+                                }
 
                         Text(
                             value ?: "-",
@@ -365,16 +366,29 @@ fun DataTableRow(
         } else if (item != null) {
             Box(modifier = Modifier.width(48.dp), contentAlignment = Alignment.Center) {
                 item.referenceItem?.let { refItem ->
+                    val isWanted = item.inventoryStatus.equals(InventoryStatus.WANTED.name, ignoreCase = true)
+                    val isOwned = item.inventoryStatus.equals(InventoryStatus.OWNED.name, ignoreCase = true)
+                    val deleteLabel =
+                        if (isWanted) {
+                            "Remove from Wishlist"
+                        } else if (item.inventoryStatus != null) {
+                            "Remove from Inventory"
+                        } else {
+                            "Delete"
+                        }
                     ReferenceItemContextMenu(
                         item = refItem,
                         onImageDropped = onImageDropped,
                         onView = onView,
                         onDelete = onDelete,
-                        onAddToInventory = onAddToInventory,
-                        onAddToWishlist = onAddToWishlist,
+                        onAddToInventory = if (isOwned) null else onAddToInventory,
+                        onAddToWishlist = if (isWanted) null else onAddToWishlist,
                         onAddToAlbum = onAddToAlbum,
                         tools = tools,
                         onExecuteTool = onExecuteTool,
+                        addToInventoryText = if (isWanted) "Transfer to Owned" else "Add to Inventory",
+                        addToWishlistText = if (isOwned) "Transfer to Wishlist" else "Add to Wishlist",
+                        deleteText = deleteLabel,
                     )
                 }
             }

@@ -132,7 +132,7 @@ private fun OverridesTabs(
     onUpdate: (ReferenceDataOverrides) -> Unit,
 ) {
     var selectedTab by remember { mutableStateOf(0) }
-    val tabs = listOf("Catalog Aliases", "Publishers", "Categories", "Countries", "Denominations")
+    val tabs = listOf("Catalog Aliases", "Publishers", "Categories", "Countries", "Denominations", "Locations")
 
     Column {
         ScrollableTabRow(selectedTabIndex = selectedTab, edgePadding = 0.dp) {
@@ -177,6 +177,11 @@ private fun OverridesTabs(
                 DenominationListEditor(
                     items = overrides.denominations,
                     onUpdate = { newList -> onUpdate(overrides.copy(denominations = newList)) },
+                )
+            5 ->
+                LocationListEditor(
+                    items = overrides.locations,
+                    onUpdate = { newList -> onUpdate(overrides.copy(locations = newList)) },
                 )
         }
     }
@@ -469,6 +474,54 @@ private fun DenominationListEditor(
                 Icon(Icons.Default.Add, contentDescription = "Add")
                 Spacer(modifier = Modifier.width(8.dp))
                 Text("Add Denomination")
+            }
+        }
+    }
+}
+
+@Composable
+private fun LocationListEditor(
+    items: List<org.edranor.omnix.feature.referencedata.domain.LocationSeed>,
+    onUpdate: (List<org.edranor.omnix.feature.referencedata.domain.LocationSeed>) -> Unit,
+) {
+    LazyColumn {
+        items(items.size) { index ->
+            val item = items[index]
+            Column(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = item.name,
+                        onValueChange = { onUpdate(items.toMutableList().apply { this[index] = item.copy(name = it) }) },
+                        label = { Text("Location Name (e.g. Box 1, Album 1)") },
+                        modifier = Modifier.weight(2f),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    OutlinedTextField(
+                        value = item.type,
+                        onValueChange = { onUpdate(items.toMutableList().apply { this[index] = item.copy(type = it) }) },
+                        label = { Text("Type (e.g. Box, Album)") },
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    IconButton(onClick = { onUpdate(items.toMutableList().apply { removeAt(index) }) }) {
+                        Icon(Icons.Default.Delete, contentDescription = "Remove", tint = MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+                HorizontalDivider(modifier = Modifier.padding(top = 16.dp))
+            }
+        }
+        item {
+            Button(
+                onClick = {
+                    onUpdate(
+                        items + org.edranor.omnix.feature.referencedata.domain.LocationSeed(name = "", type = "Box"),
+                    )
+                },
+                modifier = Modifier.padding(top = 8.dp),
+            ) {
+                Icon(Icons.Default.Add, contentDescription = "Add")
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Add Location")
             }
         }
     }

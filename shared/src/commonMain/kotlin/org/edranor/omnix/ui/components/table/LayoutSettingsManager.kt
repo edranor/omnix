@@ -53,6 +53,11 @@ class LayoutSettingsManager(
             "data_source", "data source" -> allColMap["Data Source"]
             "publisher" -> allColMap["Publisher"]
             "category" -> allColMap["Category"]
+            "location" -> allColMap["Location"]
+            "quantity" -> allColMap["Quantity"]
+            "inventory_status", "status" -> allColMap["Inventory Status"]
+            "purchase_price" -> allColMap["Purchase Price"]
+            "acquisition_date" -> allColMap["Acquisition Date"]
             else -> null
         }
     }
@@ -72,6 +77,11 @@ class LayoutSettingsManager(
             "data_source", "data source" -> "Data Source"
             "publisher" -> "Publisher"
             "category" -> "Category"
+            "location" -> "Location"
+            "quantity" -> "Quantity"
+            "inventory_status", "status" -> "Inventory Status"
+            "purchase_price" -> "Purchase Price"
+            "acquisition_date" -> "Acquisition Date"
             else -> base
         }
     }
@@ -79,6 +89,7 @@ class LayoutSettingsManager(
     private fun mergeWithAllColumns(
         layoutFields: List<LayoutField>,
         allColumns: List<TableColumn>,
+        scope: LayoutScope? = null,
     ): List<LayoutField> {
         val allColMap = allColumns.associateBy { it.id }
 
@@ -94,7 +105,8 @@ class LayoutSettingsManager(
 
         val existingIds = resolvedLayoutFields.map { it.name }.toSet()
         val isAutoDiscover = layoutFields.isEmpty()
-        val defaultIds = TableColumn.defaultColumns.map { it.id }.toSet()
+        val defaultCols = if (scope?.isInventory == true) TableColumn.defaultInventoryColumns else TableColumn.defaultColumns
+        val defaultIds = defaultCols.map { it.id }.toSet()
         val missing =
             allColumns.filter { !existingIds.contains(it.id) }.map {
                 val isVisible = if (isAutoDiscover) defaultIds.contains(it.id) else false
@@ -460,7 +472,7 @@ class LayoutSettingsManager(
         categoryCode: String? = null,
     ): TableLayoutSettings {
         val layout = loadLayout(categoryId, scope, categoryCode)
-        val mergedFields = mergeWithAllColumns(layout.template, allColumns)
+        val mergedFields = mergeWithAllColumns(layout.template, allColumns, scope)
         val visibleIds = mergedFields.filter { it.visible }.map { it.name }
         val allColMap = allColumns.associateBy { it.id }
         val visibleColumns =
@@ -496,7 +508,7 @@ class LayoutSettingsManager(
         categoryCode: String? = null,
     ): CardLayoutSettings {
         val layout = loadLayout(categoryId, scope, categoryCode)
-        val mergedFields = mergeWithAllColumns(layout.template, allColumns)
+        val mergedFields = mergeWithAllColumns(layout.template, allColumns, scope)
         val visibleIds = mergedFields.filter { it.visible }.map { it.name }
         val allColMap = allColumns.associateBy { it.id }
         val visibleColumns =
@@ -571,6 +583,7 @@ class LayoutSettingsManager(
             itemSize = layout.properties["itemSize"]?.toFloatOrNull() ?: 120f,
             captionFieldId = layout.properties["captionFieldId"],
             captionFieldId2 = layout.properties["captionFieldId2"],
+            captionFieldId3 = layout.properties["captionFieldId3"],
             forceSquareAspect = layout.properties["forceSquareAspect"]?.toBooleanStrictOrNull() ?: false,
             showImages = layout.properties["showImages"]?.toBooleanStrictOrNull() ?: true,
             imageBackground = layout.properties["imageBackground"],
@@ -630,22 +643,7 @@ class LayoutSettingsManager(
             layoutElements.map { node ->
                 if (node is FieldNode) {
                     val baseName = node.id.removePrefix("fix_").removePrefix("dyn_")
-                    val newBaseName =
-                        when (baseName.lowercase()) {
-                            "image", "image_gallery" -> "Images"
-                            "catalog", "catalog_code" -> "Catalog Ref"
-                            "title" -> "Title"
-                            "issued", "issue_date" -> "Issue Date"
-                            "issue_year" -> "Issue Year"
-                            "country" -> "Country"
-                            "face_value" -> "Face Value"
-                            "denomination" -> "Denomination"
-                            "source_ref", "source_id", "source id", "data source item id", "data_source_item_id" -> "Data Source Item ID"
-                            "data_source", "data source" -> "Data Source"
-                            "publisher" -> "Publisher"
-                            "category" -> "Category"
-                            else -> baseName
-                        }
+                    val newBaseName = normalizeColumnName(baseName)
                     if (newBaseName != node.id) {
                         node.copy(id = newBaseName)
                     } else {
@@ -744,22 +742,7 @@ class LayoutSettingsManager(
             layoutElements.map { node ->
                 if (node is FieldNode) {
                     val baseName = node.id.removePrefix("fix_").removePrefix("dyn_")
-                    val newBaseName =
-                        when (baseName.lowercase()) {
-                            "image", "image_gallery" -> "Images"
-                            "catalog", "catalog_code" -> "Catalog Ref"
-                            "title" -> "Title"
-                            "issued", "issue_date" -> "Issue Date"
-                            "issue_year" -> "Issue Year"
-                            "country" -> "Country"
-                            "face_value" -> "Face Value"
-                            "denomination" -> "Denomination"
-                            "source_ref", "source_id", "source id", "data source item id", "data_source_item_id" -> "Data Source Item ID"
-                            "data_source", "data source" -> "Data Source"
-                            "publisher" -> "Publisher"
-                            "category" -> "Category"
-                            else -> baseName
-                        }
+                    val newBaseName = normalizeColumnName(baseName)
                     if (newBaseName != node.id) {
                         node.copy(id = newBaseName)
                     } else {
@@ -775,7 +758,7 @@ class LayoutSettingsManager(
         }
 
         // Fallback for legacy
-        val mergedFields = mergeWithAllColumns(layout.template, allColumns)
+        val mergedFields = mergeWithAllColumns(layout.template, allColumns, scope)
         val visibleFields = mergedFields.filter { it.visible }.map { org.edranor.omnix.ui.components.table.FieldNode(id = it.name) }
         return EditLayoutSettings(visibleFields)
     }

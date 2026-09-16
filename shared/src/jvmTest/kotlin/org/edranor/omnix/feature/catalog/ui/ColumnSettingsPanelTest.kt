@@ -3,6 +3,7 @@ package org.edranor.omnix.feature.catalog.ui
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import org.edranor.omnix.ui.components.table.LayoutMode
@@ -70,5 +71,32 @@ class ColumnSettingsPanelTest {
         composeTestRule.onNodeWithText("Reserve Space").performClick()
         assertEquals(column, toggledReserveCol)
         assertEquals(true, toggledReserveValue)
+    }
+
+    @Test
+    fun testColumnSettingsPanel_openSchemaEditorCallsCallback() {
+        var schemaEditorOpened = false
+        val column = TableColumn.CoreDetail("desc", "Description")
+        val state =
+            ColumnSettingsState(
+                visibleColumns = listOf(column),
+                availableColumns = listOf(column),
+            )
+        val events =
+            ColumnSettingsEvents(
+                onOpenSchemaEditor = { schemaEditorOpened = true },
+            )
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                ColumnSettingsPanel(
+                    state = state,
+                    events = events,
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithContentDescription("Open Schema Editor").performClick()
+        kotlin.test.assertTrue(schemaEditorOpened)
     }
 }

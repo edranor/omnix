@@ -45,6 +45,7 @@ class InventoryListViewModelTest {
     private lateinit var inventoryRepository: InventoryRepository
     private lateinit var categoriesRepository: CategoriesRepository
     private lateinit var referenceItemsRepository: ReferenceItemsRepository
+    private lateinit var coreSchemaManager: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager
 
     @Before
     fun setupStaticColumns() {
@@ -66,9 +67,12 @@ class InventoryListViewModelTest {
         OmnixDatabase.Schema.create(driver)
         database = OmnixDatabase(driver)
 
-        inventoryRepository = InventoryRepository(database, testDispatcher)
+        inventoryRepository = InventoryRepository(database, dispatcher = testDispatcher, driver = driver)
         categoriesRepository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null), null, testDispatcher)
         referenceItemsRepository = ReferenceItemsRepository(database, driver, testDispatcher)
+        val settings = org.edranor.omnix.data.repository.SettingsRepository(com.russhwolf.settings.MapSettings())
+        val dbSettings = org.edranor.omnix.data.repository.DatabaseSettingsRepository(database, testDispatcher)
+        coreSchemaManager = org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(dbSettings, settings)
     }
 
     @After
@@ -180,5 +184,334 @@ class InventoryListViewModelTest {
             runCurrent()
 
             assertTrue(viewModel.totalItems.value >= 0L)
+        }
+
+    @Test
+    fun testInventoryListViewModel_categorySchemaOperations() =
+        runTest {
+            categoriesRepository.addCategory("Cat 1", "[]", null)
+            advanceUntilIdle()
+            val cat = categoriesRepository.getAllCategories().first().first()
+            val viewModel =
+                InventoryListViewModel(
+                    inventoryRepository,
+                    categoriesRepository,
+                    referenceItemsRepository,
+                    null,
+                    coreSchemaManager,
+                )
+            viewModel.processIntent(InventoryListViewModel.Intent.SetActiveCategory(cat.id))
+            advanceUntilIdle()
+
+            // Initial schema has core fields but no custom fields
+            val initialSchema = viewModel.getCategorySchema()
+            assertTrue(initialSchema.none { it.name == "custom_field" })
+
+            // Update schema
+            val newField =
+                org.edranor.omnix.feature.catalog.domain.FieldDefinition(
+                    name = "custom_field",
+                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
+                    label = "Custom Field",
+                )
+            viewModel.updateCategorySchema(listOf(newField))
+            advanceUntilIdle()
+
+            val updatedSchema = viewModel.getCategorySchema()
+            assertTrue(updatedSchema.any { it.name == "custom_field" })
+
+            // Test getOrphanKeys
+            val orphanKeys = viewModel.getOrphanKeys()
+            assertTrue(orphanKeys.isEmpty())
+
+            // Test saveCategorySchemaAsBlueprint
+            var saved = false
+            viewModel.saveCategorySchemaAsBlueprint(listOf(newField)) {
+                saved = true
+            }
+            advanceUntilIdle()
+            assertTrue(saved)
+
+            // Test triggerReapplySchema
+            viewModel.triggerReapplySchema()
+            advanceUntilIdle()
+        }
+
+    @Test
+    fun testInventoryListViewModel_activeDatabaseNameAndDatabaseTotalItems() =
+        runTest {
+            val settingsRepo = org.edranor.omnix.data.repository.SettingsRepository(com.russhwolf.settings.MapSettings())
+            settingsRepo.updateActiveDatabaseName("my_collection.db")
+
+            val viewModel =
+                InventoryListViewModel(
+                    repository = inventoryRepository,
+                    categoriesRepository = categoriesRepository,
+                    referenceItemsRepository = referenceItemsRepository,
+                    settingsRepository = settingsRepo,
+                )
+            advanceUntilIdle()
+
+            assertEquals("my_collection", viewModel.state.value.activeDatabaseName)
+
+            // Initially empty database
+            assertEquals(0L, viewModel.databaseTotalItems.first())
+
+            // Add an inventory item
+            val refItem =
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "ref_item_1",
+                    title = "Test Item",
+                    categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId("cat_1"),
+                    catalogCode = "SN-1",
+                    details = emptyMap(),
+                )
+            referenceItemsRepository.insertReferenceItem(refItem)
+            val invItem =
+                org.edranor.omnix.feature.inventory.domain.InventoryItemModel(
+                    id = "inv_item_1",
+                    referenceItemId = "ref_item_1",
+                    conditionId = null,
+                    status = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED,
+                    purchasePrice = null,
+                    acquisitionDate = null,
+                    customAttributes = "{}",
+                )
+            inventoryRepository.insertInventoryItem(invItem)
+            viewModel.processIntent(InventoryListViewModel.Intent.Refresh)
+            advanceUntilIdle()
+
+            assertEquals(1L, viewModel.databaseTotalItems.first())
+        }
+
+    @Test
+    fun testSortChipsAndSearchChipsParsing() =
+        runTest {
+            val viewModel = InventoryListViewModel(inventoryRepository, categoriesRepository, referenceItemsRepository)
+
+            // Initially empty chips
+            assertTrue(viewModel.state.value.sortChips.isEmpty())
+            assertTrue(viewModel.state.value.searchChips.isEmpty())
+
+            // Test Sort chips parsing
+            viewModel.processIntent(InventoryListViewModel.Intent.SetSortQuery("catalog.code ASC, purchase_price DESC"))
+            val sortChips = viewModel.state.value.sortChips
+            assertEquals(2, sortChips.size)
+            assertEquals("catalog.code", sortChips[0].field)
+            assertEquals(true, sortChips[0].isAscending)
+            assertEquals("purchase_price", sortChips[1].field)
+            assertEquals(false, sortChips[1].isAscending)
+
+            // Test Search chips parsing
+            viewModel.processIntent(InventoryListViewModel.Intent.SetSearchQuery("catalog.code: GB100 AND status: OWNED"))
+            val searchChips = viewModel.state.value.searchChips
+            assertTrue(searchChips.isNotEmpty())
+        }
+
+    @Test
+    fun testItemsSortingThroughViewModel() =
+        runTest {
+            val viewModel = InventoryListViewModel(inventoryRepository, categoriesRepository, referenceItemsRepository)
+
+            categoriesRepository.addCategory("Stamps", "[]", null)
+            advanceUntilIdle()
+            val catId = categoriesRepository.getAllCategories().first().first().id
+            viewModel.processIntent(InventoryListViewModel.Intent.SetActiveCategory(catId))
+            advanceUntilIdle()
+
+            // Insert 3 items with different purchase prices
+            listOf(30.0, 10.0, 20.0).forEachIndexed { index, price ->
+                val refItem =
+                    org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                        id = "ref_sort_vm_$index",
+                        title = "Item $index",
+                        categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId(catId),
+                        details = emptyMap(),
+                    )
+                referenceItemsRepository.insertReferenceItem(refItem)
+                val invItem =
+                    org.edranor.omnix.feature.inventory.domain.InventoryItemModel(
+                        id = "inv_sort_vm_$index",
+                        referenceItemId = "ref_sort_vm_$index",
+                        conditionId = null,
+                        status = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED,
+                        purchasePrice = price,
+                        acquisitionDate = null,
+                        customAttributes = "{}",
+                    )
+                inventoryRepository.insertInventoryItem(invItem)
+            }
+
+            // Set sort query to purchase_price ASC
+            viewModel.processIntent(InventoryListViewModel.Intent.SetSortQuery("purchase_price ASC"))
+            advanceUntilIdle()
+
+            val sortedItems = viewModel.items.first { it.size == 3 }
+            val prices = sortedItems.map { it.purchasePrice }
+            assertEquals(listOf(10.0, 20.0, 30.0), prices)
+
+            // Set sort query to purchase_price DESC
+            viewModel.processIntent(InventoryListViewModel.Intent.SetSortQuery("purchase_price DESC"))
+            advanceUntilIdle()
+
+            val sortedDescItems = viewModel.items.first { it.size == 3 }
+            val descPrices = sortedDescItems.map { it.purchasePrice }
+            assertEquals(listOf(30.0, 20.0, 10.0), descPrices)
+        }
+
+    @Test
+    fun testDeleteInventoryItem() =
+        runTest {
+            val viewModel = InventoryListViewModel(inventoryRepository, categoriesRepository, referenceItemsRepository)
+
+            val invItem =
+                org.edranor.omnix.feature.inventory.domain.InventoryItemModel(
+                    id = "inv_del_vm_1",
+                    referenceItemId = null,
+                    conditionId = null,
+                    status = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED,
+                    purchasePrice = 15.0,
+                    acquisitionDate = null,
+                    customAttributes = "{}",
+                )
+            inventoryRepository.insertInventoryItem(invItem)
+            advanceUntilIdle()
+
+            assertEquals(1, inventoryRepository.getAllInventoryItems().first().size)
+
+            viewModel.deleteInventoryItem("inv_del_vm_1")
+            advanceUntilIdle()
+
+            assertEquals(0, inventoryRepository.getAllInventoryItems().first().size)
+        }
+
+    @Test
+    fun testDeleteAllMatchingItems() =
+        runTest {
+            val viewModel = InventoryListViewModel(inventoryRepository, categoriesRepository, referenceItemsRepository)
+
+            categoriesRepository.addCategory("BulkCat", "[]", null)
+            advanceUntilIdle()
+            val catId = categoriesRepository.getAllCategories().first().first().id
+            viewModel.processIntent(InventoryListViewModel.Intent.SetActiveCategory(catId))
+            advanceUntilIdle()
+
+            listOf("item_1", "item_2").forEach { id ->
+                val refItem =
+                    org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                        id = "ref_$id",
+                        title = "Title $id",
+                        categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId(catId),
+                        details = emptyMap(),
+                    )
+                referenceItemsRepository.insertReferenceItem(refItem)
+                val invItem =
+                    org.edranor.omnix.feature.inventory.domain.InventoryItemModel(
+                        id = "inv_$id",
+                        referenceItemId = "ref_$id",
+                        conditionId = null,
+                        status = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED,
+                        purchasePrice = 10.0,
+                        acquisitionDate = null,
+                        customAttributes = "{}",
+                    )
+                inventoryRepository.insertInventoryItem(invItem)
+            }
+            advanceUntilIdle()
+
+            assertEquals(2, inventoryRepository.getAllInventoryItems().first().size)
+
+            viewModel.deleteAllMatchingItems()
+            advanceUntilIdle()
+
+            assertEquals(0, inventoryRepository.getAllInventoryItems().first().size)
+        }
+
+    @Test
+    fun testBulkUpdateStatus() =
+        runTest {
+            val viewModel = InventoryListViewModel(inventoryRepository, categoriesRepository, referenceItemsRepository)
+
+            categoriesRepository.addCategory("StatusCat", "[]", null)
+            advanceUntilIdle()
+            val catId = categoriesRepository.getAllCategories().first().first().id
+            viewModel.processIntent(InventoryListViewModel.Intent.SetActiveCategory(catId))
+            advanceUntilIdle()
+
+            val refItem =
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "ref_status_test",
+                    title = "Title Status",
+                    categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId(catId),
+                    details = emptyMap(),
+                )
+            referenceItemsRepository.insertReferenceItem(refItem)
+            val invItem =
+                org.edranor.omnix.feature.inventory.domain.InventoryItemModel(
+                    id = "inv_status_test",
+                    referenceItemId = "ref_status_test",
+                    conditionId = null,
+                    status = org.edranor.omnix.feature.inventory.domain.InventoryStatus.WANTED,
+                    purchasePrice = 10.0,
+                    acquisitionDate = null,
+                    customAttributes = "{}",
+                )
+            inventoryRepository.insertInventoryItem(invItem)
+            advanceUntilIdle()
+
+            viewModel.bulkUpdateStatus(org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED)
+            advanceUntilIdle()
+
+            val items = inventoryRepository.getAllInventoryItems().first()
+            assertEquals(org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED, items[0].status)
+        }
+
+    @Test
+    fun testBulkUpdateLocation() =
+        runTest {
+            val viewModel = InventoryListViewModel(inventoryRepository, categoriesRepository, referenceItemsRepository)
+
+            val loc =
+                org.edranor.omnix.feature.inventory.domain.LocationModel(
+                    id = "loc_bulk_vm",
+                    parentLocationId = null,
+                    type = "Binder",
+                    name = "Binder 1",
+                )
+            inventoryRepository.insertLocation(loc)
+
+            categoriesRepository.addCategory("LocCat", "[]", null)
+            advanceUntilIdle()
+            val catId = categoriesRepository.getAllCategories().first().first().id
+            viewModel.processIntent(InventoryListViewModel.Intent.SetActiveCategory(catId))
+            advanceUntilIdle()
+
+            val refItem =
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "ref_loc_test",
+                    title = "Title Loc",
+                    categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId(catId),
+                    details = emptyMap(),
+                )
+            referenceItemsRepository.insertReferenceItem(refItem)
+            val invItem =
+                org.edranor.omnix.feature.inventory.domain.InventoryItemModel(
+                    id = "inv_loc_test",
+                    referenceItemId = "ref_loc_test",
+                    conditionId = null,
+                    status = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED,
+                    purchasePrice = 10.0,
+                    acquisitionDate = null,
+                    customAttributes = "{}",
+                )
+            inventoryRepository.insertInventoryItem(invItem)
+            advanceUntilIdle()
+
+            viewModel.bulkUpdateLocation("loc_bulk_vm")
+            advanceUntilIdle()
+
+            val items = inventoryRepository.getAllInventoryItems().first()
+            assertEquals(1, items[0].locationQuantities.size)
+            assertEquals("loc_bulk_vm", items[0].locationQuantities[0].locationId)
         }
 }

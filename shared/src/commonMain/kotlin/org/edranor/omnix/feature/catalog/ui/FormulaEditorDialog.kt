@@ -9,6 +9,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
+/**
+ * Dialog allowing users to edit formula templates and click on available fields to insert them.
+ *
+ * @param initialTemplate The initial template string to edit.
+ * @param availableFields List of field names that can be inserted into the template.
+ * @param onDismissRequest Callback invoked when the user dismisses the dialog without saving.
+ * @param onSave Callback invoked with the updated template string when saved.
+ * @param title The dialog title.
+ */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun FormulaEditorDialog(
@@ -16,12 +25,13 @@ fun FormulaEditorDialog(
     availableFields: List<String>,
     onDismissRequest: () -> Unit,
     onSave: (String) -> Unit,
+    title: String = "Formula Editor",
 ) {
     var text by remember { mutableStateOf(initialTemplate) }
 
     AlertDialog(
         onDismissRequest = onDismissRequest,
-        title = { Text("Formula Editor") },
+        title = { Text(title) },
         text = {
             Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 OutlinedTextField(

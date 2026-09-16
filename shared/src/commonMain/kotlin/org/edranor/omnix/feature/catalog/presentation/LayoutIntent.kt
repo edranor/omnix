@@ -66,6 +66,13 @@ sealed class LayoutIntent {
 
     data class SetGalleryCaptionFieldId2(val id: String?) : LayoutIntent()
 
+    /**
+     * Intent to set the field ID used for the third gallery caption.
+     *
+     * @property id The identifier of the field to display, or null to disable.
+     */
+    data class SetGalleryCaptionFieldId3(val id: String?) : LayoutIntent()
+
     data class SetGalleryForceSquareAspect(val force: Boolean) : LayoutIntent()
 
     data class SetGalleryShowImages(val show: Boolean) : LayoutIntent()

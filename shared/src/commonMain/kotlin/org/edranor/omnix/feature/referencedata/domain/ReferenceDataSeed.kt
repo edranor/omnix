@@ -53,12 +53,29 @@ data class CategorySeed(
 )
 
 /**
+ * Seed definition for a physical storage location in reference data override files.
+ *
+ * @property name Display name of the location.
+ * @property type Type description of the location (e.g. Box, Album, Binder, Drawer).
+ * @property id Optional unique identifier for the location.
+ * @property parentLocationId Optional parent location identifier for hierarchy.
+ */
+@Serializable
+data class LocationSeed(
+    val name: String,
+    val type: String = "Box",
+    val id: String? = null,
+    val parentLocationId: String? = null,
+)
+
+/**
  * Container model for user-defined reference data overrides serialized to JSON.
  *
  * @property globalDefaultCatalog Default catalog code applied when no category-level default is set.
  * @property categories List of seed categories to override or insert.
  * @property countries List of seed countries to override or insert.
  * @property denominations List of seed denominations to override or insert.
+ * @property locations List of seed storage locations to override or insert.
  * @property publishers Map of publisher codes to display names.
  * @property catalogAliases Map of alias names to canonical catalog codes.
  */
@@ -68,6 +85,7 @@ data class ReferenceDataOverrides(
     val categories: List<CategorySeed> = emptyList(),
     val countries: List<CountrySeed> = emptyList(),
     val denominations: List<DenominationSeed> = emptyList(),
+    val locations: List<LocationSeed> = emptyList(),
     val publishers: Map<String, String> = emptyMap(),
     val catalogAliases: Map<String, String> = emptyMap(),
 )

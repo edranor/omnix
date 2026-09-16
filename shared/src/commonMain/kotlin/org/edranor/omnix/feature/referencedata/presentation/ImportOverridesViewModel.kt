@@ -82,9 +82,15 @@ class ImportOverridesViewModel : ViewModel() {
                 viewModelScope.launch {
                     val dir = launcher.getLayoutsDir()
                     val files = launcher.listJsonFiles(dir).filter { it.endsWith("_reference_data.json") }
-                    _state.update { reduce(it, Action.SetAvailableFiles(files)) }
-                    if (files.isNotEmpty() && _state.value.selectedFile == null) {
-                        processIntent(Action.SelectFile(files.first()))
+                    val defaultFiles =
+                        listOf(
+                            "reference_data.json",
+                            "colnect_reference_data.json",
+                        )
+                    val combinedFiles = (files + defaultFiles).distinct().sorted()
+                    _state.update { reduce(it, Action.SetAvailableFiles(combinedFiles)) }
+                    if (combinedFiles.isNotEmpty() && _state.value.selectedFile == null) {
+                        processIntent(Action.SelectFile(combinedFiles.first()))
                     }
                 }
             }

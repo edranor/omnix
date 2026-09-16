@@ -40,7 +40,7 @@ class DynamicQueryBuilder {
      * @return The resulting SQL WHERE clause string containing `?` placeholders.
      */
     fun buildWhereClause(
-        ast: QueryExpr,
+        ast: QueryExpr?,
         categoryId: String?,
     ): String {
         sql.clear()
@@ -52,9 +52,11 @@ class DynamicQueryBuilder {
             binds.add(categoryId)
         }
 
-        sql.append(" AND (")
-        visit(ast)
-        sql.append(")")
+        if (ast != null) {
+            sql.append(" AND (")
+            visit(ast)
+            sql.append(")")
+        }
 
         return sql.toString()
     }
@@ -147,6 +149,11 @@ class DynamicQueryBuilder {
                     it.label?.equals(cleanField, ignoreCase = true) == true ||
                     it.import_aliases?.any { alias -> alias.equals(cleanField, ignoreCase = true) } == true
             }?.core_mapping
+                ?: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager.DEFAULT_INVENTORY_SCHEMA.find {
+                    it.name.equals(cleanField, ignoreCase = true) ||
+                        it.label?.equals(cleanField, ignoreCase = true) == true ||
+                        it.import_aliases?.any { alias -> alias.equals(cleanField, ignoreCase = true) } == true
+                }?.core_mapping
         val normalizedField = (coreMapping ?: cleanField).lowercase()
         val registeredColumn = QueryColumnRegistry.resolveColumn(normalizedField)
         if (registeredColumn != null) {

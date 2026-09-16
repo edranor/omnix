@@ -37,11 +37,18 @@ Omnix allows you to create multiple isolated environments for your collections, 
 When you create a brand new database, it acts as a completely blank slate. While you can manually create Reference Data, the recommended approach is to let the system dynamically construct it during data import:
 
 1. **Dynamic Creation on Import**: Categories, Countries, and Data Sources will be automatically created on the fly when you import data (such as via CSV or from an external source like Colnect).
-2. **Tailoring with Reference Data Blueprints**: Before importing, you can place a `[source]_reference_data.json` file (e.g., `colnect_reference_data.json`) in your Layouts/Blueprints directory. This file allows you to automatically tailor the imported reference data as it's created. For instance, you can:
+2. **Built-in Starter Data**: A brand new database is automatically seeded with sensible starter **Locations** (e.g., "Main Box", "Album 1", "Binder 1") from Omnix's compiled factory defaults, so you can start allocating inventory right away.
+3. **Tailoring with Reference Data Blueprints**: Before importing, you can place a `[source]_reference_data.json` file (e.g., `colnect_reference_data.json`) in your Layouts/Blueprints directory. This file allows you to automatically tailor the imported reference data as it's created. For instance, you can:
     - Pre-assign **Default Catalogs** to specific categories or countries (preventing "N/A" codes in your views).
     - Map long country names to **Short Names** (e.g., mapping "United Kingdom of Great Britain and Northern Ireland" to "GB") to save valuable screen space in table views.
     - Set up **Denominations** and multipliers for currencies.
-3. **Manual Tweaking**: If you do not use an import blueprint, you should visit the **Reference Data** menu post-import to assign a "Default Catalog" to your newly created Categories and Countries, and apply any preferred "Short Names" manually.
+    - Define the starter **Locations** seeded into new databases.
+4. **Manual Tweaking**: If you do not use an import blueprint, you should visit the **Reference Data** menu post-import to assign a "Default Catalog" to your newly created Categories and Countries, and apply any preferred "Short Names" manually.
+
+### Import Overrides Editor
+Instead of editing JSON files by hand, you can use the built-in **Import Overrides (Global)** editor, opened from the main menu drawer under **Configuration → Import Overrides (Global)…** It lets you manage `*_reference_data.json` profiles (including the standard `reference_data.json` and `colnect_reference_data.json`) across six tabs: **Catalog Aliases, Publishers, Categories, Countries, Denominations, and Locations**. You can create new profiles via the **New Profile** button, and every change is saved to disk automatically.
+
+When multiple sources define the same location name, the first one wins: your `reference_data.json`, then any other user override files, then Omnix's built-in factory defaults.
 
 ---
 
@@ -79,6 +86,7 @@ Omnix supports powerful querying using both a visual **Advanced Search Dialog** 
 - **Declarative Query Engine & Natural Aliases**: Under the hood, Omnix's `DynamicQueryBuilder` uses a declarative column registry (`QueryColumnRegistry`) to map intuitive field names (such as `country`, `year`, `face_value`, `publisher`, `format`, `series`, `color`, `composition`, `watermark`, `perforation`, `status`, `location`) directly to database columns and dynamic JSON paths, allowing natural queries without memorizing internal database column names.
 - **Power User Text Queries**: If you need complex nested logic, you can type it directly into the main search text bar using parentheses! For example: `face_value IS NULL AND (catalog.code != "GB 504d" OR catalog.code IS NULL)`.
   - *Warning*: If you type a parenthesized query in the text bar and then open the visual query builder, the visual builder will flatten your query and strip the parentheses. Use the text bar exclusively for complex grouped queries.
+- **Inventory Search Too**: The Inventory screen uses the same query engine, so advanced search, natural field aliases, and the Sort Builder all work there as well — including inventory-specific fields like `location`, `quantity`, `status`, and `catalog_code`.
 
 A sticky status bar at the bottom of the screen keeps you oriented by displaying your active database, category, and dataset context, along with current item counts. Navigating through large catalogs is effortless with continuous scrolling—just scroll down, and more items will automatically load.
 
@@ -97,6 +105,10 @@ From here, you can:
   - **Vertical Colon Alignment**: Card field labels are automatically formatted and right-aligned with colons, creating a crisp, neat vertical alignment down the card.
   - **Spacing & Image Sizing**: Customize image sizes, image-to-field spacing, and body column separation.
   - **Title Field Controls**: Choose how many fields appear in the title row and whether specific title fields should repeat in the card body.
+- **Gallery View Specifics**:
+  - **Three Caption Slots**: Configure a **Primary**, **Secondary**, and **Tertiary** caption shown under each gallery thumbnail. Each can be "None", any available column, or a **Custom Expression…** built with the formula editor.
+  - **Caption Formulas**: Captions support `${Field}` interpolation with pipe fallbacks, e.g. `${Catalog Ref} - ${Location|Unassigned} (Qty: ${Quantity|1})`. Both catalog fields (Catalog Ref, Title, …) and inventory fields (Location, Quantity, Condition, Status, Purchase Price, …) resolve automatically.
+  - **Item Size & Appearance**: Adjust the thumbnail size slider, force square aspect ratio, and toggle image display.
 
 **2. Details and Edit View Editors** (Accessed from inside an Item's Detail screen or Edit Dialog)
 By clicking the Layout Settings icon while viewing or editing a specific item, you open a powerful drag-and-drop hierarchy builder:
@@ -191,6 +203,9 @@ Instead, Omnix provides two distinct but complementary systems to handle this: *
 
 ### Category Schema & Derived Fields
 The **Category Schema** dictates *how* item details should be presented in the user interface. You manage this in the **Reference Data > Categories** screen by clicking the "Edit Schema" (Gear) icon to open the **Visual Schema Editor**.
+
+**Catalog vs Inventory Schemas**
+The Schema Editor has two tabs: **Catalog Schema** (the encyclopedia-side fields of a reference item, like Watermark or Perforation) and **Inventory Schema** (the fields describing your *physical* copies, like Condition, Location, Quantity, Purchase Price, or Grading Company). Opening the editor from the Inventory screen jumps straight to the Inventory tab. Every category stores its own inventory schema, seeded with sensible defaults (Condition, Location, Quantity, Status, Purchase Price, Acquisition Date, Notes, etc.) when the category is created. When you add fields, Omnix suggests category-appropriate options (e.g., *Gum* and *Centering* for stamps; *Strike*, *Luster*, and *Eye Appeal* for coins). Inventory schema fields automatically become available as columns and caption sources in your Inventory layouts. Use **"Save as Blueprint"** on either tab to persist your field definitions for the category.
 
 **A Unified Data View**
 One of the most powerful features of the Visual Schema Editor is that it provides a single, unified list of all data available to a category. It seamlessly blends "fixed" core database fields (like Country, Title, and Issue Year) with highly specific dynamic fields (like Watermark or Composition). You don't have to think about where or how the data is stored in the database—you just see the data available to you and can easily control how each field behaves (e.g., setting it as read-only, making it required, or defining validation rules).
@@ -391,15 +406,22 @@ In Omnix, an Album is both a visual layout (used to generate PDFs via AlbumEasy)
 
 When you create a new Printable Album, Omnix automatically creates a corresponding "Location" record for it in the background.
 
+### Allocating Inventory Items (Locations Required)
+When you add a physical item to your collection (via **"Add to Collection"**, **"Add to Wishlist"**, or by editing an existing inventory item), the allocation dialog lets you pick a **Status** (Owned, Wanted, Sold, In Transit), a condition grade, a quantity, a purchase price, and any custom fields from the category's **Inventory Schema**.
+
+- For any status other than **Wanted**, a **Location** (e.g., a stockbook, box, or album) and a quantity greater than zero are **required** — Omnix will flag the field and block the save otherwise.
+- **Wishlist** entries (status *Wanted*) don't need a location, since you don't physically own them yet.
+- Locations are seeded automatically into new databases (see [Reference Data Blueprints](#best-practices-for-setting-up-a-new-database)) and can be extended at any time via the Import Overrides editor.
+
 ### Adding Items to Albums (Mounting)
 
-There are two primary ways to allocate your physical inventory items to a Printable Album:
+There are three primary ways to allocate your physical inventory items to a Printable Album:
 
-**1. From the Inventory List**
-When viewing your Inventory items, you can directly mount them to an Album:
-- Click the **"Add to Album"** action on an inventory item card or table row.
-- A dialog will appear asking you to select the target Album.
-- *Background Magic*: When you add an item this way, Omnix will safely "unmount" it from any other album it was previously in, clear its previous generic locations (like a physical stockbook), and add it to the selected Album.
+**1. From the Catalog or Inventory List ("Add to Album")**
+Open the context menu (three-dots icon) on any item in the catalog **Table or Card view**, or on any row in the **Inventory** list, and choose **"Add to Album"**:
+- The first time, a dialog asks you to select the target **Album** and **Page**.
+- **One-Tap Confirm Mode**: Omnix remembers your last-used album and page. Next time, the dialog simply shows "Add item to: *Album / Page*" for a single-click confirmation; use **"Change Album/Page"** to pick a different destination.
+- *Background Magic*: When you add an inventory item this way, Omnix will safely "unmount" it from any other album it was previously in, clear its previous generic locations (like a physical stockbook), and add it to the selected Album.
 
 **2. From the Album Page Editor (Auto-Mount)**
 When designing an album page, you add catalog reference items as slots. To fill those slots with actual physical stamps you own:
@@ -470,7 +492,7 @@ The database is logically divided into four distinct layers to enforce separatio
 To eliminate redundant SQL joins and simplify query execution across screens, the database schema provides specialized, pre-compiled SQL views:
 - **`reference_item_view`**: Joins reference items with category schemas, countries, publisher codes, catalog names, variant links, and derives primary image paths.
 - **`inventory_item_location_view`**: Combines physical storage quantities and album mountings into a unified location stream via `UNION ALL`.
-- **`inventory_item_view`**: Connects physical items with their condition grades, reference item metadata, and aggregates multiple locations into a formatted string.
+- **`inventory_item_view`**: Connects physical items with their condition grades, reference item metadata (including catalog code, face value, and dynamic details), and computes total `quantity`, primary `location`, and a formatted `locations_string` aggregating all storage locations and album mounts.
 - **`category_summary_view`**: Summarizes total items, owned inventory, and wanted items per category schema.
 - **`printable_page_element_view`**: Denormalizes album page elements with reference item details, physical item condition, and mount status.
 - **`country_summary_view`**: Computes total reference items, inventory counts, owned items, and wanted items grouped per country.

@@ -17,7 +17,12 @@
 
 package org.edranor.omnix.feature.inventory.domain
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+
+private val customAttributesJson = Json { ignoreUnknownKeys = true }
 
 /**
  * A combined model containing both the inventory item data and its associated reference item.
@@ -35,4 +40,58 @@ data class InventoryItemDetailsModel(
         inventoryItem.locationQuantities.joinToString(", ") {
             it.locationName ?: it.locationId
         }.takeIf { it.isNotBlank() }
+
+    override val inventoryCustomAttributes: Map<String, String> by lazy {
+        parseCustomAttributes(inventoryItem.customAttributes)
+    }
+
+    override val conditionName: String? get() =
+        inventoryItem.conditionName
+            ?: inventoryCustomAttributes.entries.firstOrNull { (k, _) ->
+                val norm = k.trim().lowercase().replace(" ", "_").replace("-", "_").replace(".", "_")
+                norm == "condition" || norm == "grade" || norm == "condition_grade" ||
+                    norm == "condition_name" || norm == "condition_description" ||
+                    norm == "condition_grade_description" || norm == "condition_grade_name"
+            }?.value
+
+    override val conditionCode: String? get() =
+        inventoryItem.conditionCode
+            ?: inventoryCustomAttributes.entries.firstOrNull { (k, _) ->
+                val norm = k.trim().lowercase().replace(" ", "_").replace("-", "_").replace(".", "_")
+                norm == "condition_code" || norm == "grade_code" || norm == "condition_grade_code"
+            }?.value
+
+    override val inventoryNotes: String? get() =
+        inventoryCustomAttributes.entries.firstOrNull { (k, _) ->
+            val norm = k.trim().lowercase().replace(" ", "_").replace("-", "_")
+            norm == "notes" || norm == "note" || norm == "remarks" || norm == "remark" || norm == "comment" || norm == "comments"
+        }?.value
+
+    companion object {
+        /**
+         * Parses a JSON string representing custom attributes into a map of key-value pairs.
+         *
+         * @param jsonStr The raw JSON string to parse.
+         * @return A map of attribute names to their string values.
+         */
+        fun parseCustomAttributes(jsonStr: String?): Map<String, String> {
+            if (jsonStr.isNullOrBlank() || jsonStr == "{}" || jsonStr == "[]") return emptyMap()
+            return try {
+                val element = customAttributesJson.parseToJsonElement(jsonStr)
+                if (element is JsonObject) {
+                    element.mapValues { (_, value) ->
+                        try {
+                            value.jsonPrimitive.content
+                        } catch (e: Exception) {
+                            value.toString()
+                        }
+                    }
+                } else {
+                    emptyMap()
+                }
+            } catch (e: Exception) {
+                emptyMap()
+            }
+        }
+    }
 }

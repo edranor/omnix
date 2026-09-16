@@ -79,6 +79,35 @@ interface InventoryRepository {
     suspend fun deleteInventoryItem(id: String)
 
     /**
+     * Deletes multiple inventory items by their identifiers.
+     *
+     * @param ids The list of inventory item IDs to delete.
+     */
+    suspend fun deleteInventoryItems(ids: List<String>)
+
+    /**
+     * Updates the status for multiple inventory items.
+     *
+     * @param ids The list of inventory item IDs to update.
+     * @param status The new status to apply.
+     */
+    suspend fun updateInventoryItemsStatus(
+        ids: List<String>,
+        status: org.edranor.omnix.feature.inventory.domain.InventoryStatus,
+    )
+
+    /**
+     * Updates the location for multiple inventory items within a transaction.
+     *
+     * @param ids The list of inventory item IDs to update.
+     * @param locationId The new destination location ID.
+     */
+    suspend fun updateInventoryItemsLocation(
+        ids: List<String>,
+        locationId: String,
+    )
+
+    /**
      * Observes all storage locations.
      *
      * @return Flow emitting list of [LocationModel].
@@ -128,6 +157,7 @@ interface InventoryRepository {
      * @param limit Maximum number of records.
      * @param offset Starting offset.
      * @param categoryId Optional category ID filter.
+     * @param sortQuery Optional sort expression or query string.
      * @return List of matching [InventoryItemDetailsModel].
      */
     suspend fun searchInventoryItemsPaged(
@@ -135,6 +165,7 @@ interface InventoryRepository {
         limit: Long,
         offset: Long,
         categoryId: String? = null,
+        sortQuery: String? = null,
     ): List<InventoryItemDetailsModel>
 
     /**
@@ -148,4 +179,27 @@ interface InventoryRepository {
         query: String,
         categoryId: String? = null,
     ): Long
+
+    /**
+     * Ensures a location exists by name. If not present, creates it with the given type and hierarchy.
+     *
+     * @param name Display name of the location.
+     * @param type Location type (e.g. Box, Album, Binder).
+     * @param parentLocationId Optional parent location ID.
+     * @param id Optional specific ID to assign if created.
+     * @return The ID of the existing or newly created location.
+     */
+    suspend fun ensureLocationExists(
+        name: String,
+        type: String = "Box",
+        parentLocationId: String? = null,
+        id: String? = null,
+    ): String
+
+    /**
+     * Seeds multiple locations from seed models, ignoring any locations that already exist by name.
+     *
+     * @param locations List of [org.edranor.omnix.feature.referencedata.domain.LocationSeed] models to seed.
+     */
+    suspend fun seedLocations(locations: List<org.edranor.omnix.feature.referencedata.domain.LocationSeed>)
 }

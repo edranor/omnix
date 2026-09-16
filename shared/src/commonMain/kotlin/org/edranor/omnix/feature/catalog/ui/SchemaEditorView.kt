@@ -26,6 +26,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.theme.Dimens
@@ -33,12 +35,44 @@ import org.edranor.omnix.ui.components.ConfirmationDialog
 
 data class EditorField(val id: String = generateUuidString(), val field: FieldDefinition)
 
+/**
+ * Tabs available in the schema editor.
+ */
+enum class SchemaEditorTab {
+    CATALOG,
+    INVENTORY,
+}
+
+/**
+ * View allowing users to edit and customize catalog and inventory schemas.
+ *
+ * @param schema The current list of catalog [FieldDefinition] entries.
+ * @param suggestedFields Suggested field names that can be added to the catalog schema.
+ * @param onUpdateSchema Callback invoked when the catalog schema is updated.
+ * @param inventorySchema The current list of inventory [FieldDefinition] entries.
+ * @param suggestedInventoryFields Suggested field names that can be added to the inventory schema.
+ * @param onUpdateInventorySchema Callback invoked when the inventory schema is updated.
+ * @param initialTab The initially active [SchemaEditorTab].
+ * @param showCatalogsAsTab Flag controlling whether Catalogs is shown as a tab.
+ * @param onUpdateShowCatalogsAsTab Callback invoked when toggling the Catalogs tab visibility.
+ * @param showTagsAsTab Flag controlling whether Tags is shown as a tab.
+ * @param onUpdateShowTagsAsTab Callback invoked when toggling the Tags tab visibility.
+ * @param onToggleSide Callback invoked to toggle which side of the screen the editor is docked to.
+ * @param onClose Callback invoked to close the schema editor.
+ * @param onSaveAsBlueprint Callback invoked to save the current catalog schema as a blueprint.
+ * @param onSaveInventorySchemaAsBlueprint Callback invoked to save the current inventory schema as a blueprint.
+ * @param onReapplySchema Callback invoked to reapply schemas across the database.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SchemaEditorView(
     schema: List<FieldDefinition>,
     suggestedFields: List<String> = emptyList(),
     onUpdateSchema: (List<FieldDefinition>) -> Unit,
+    inventorySchema: List<FieldDefinition> = emptyList(),
+    suggestedInventoryFields: List<String> = emptyList(),
+    onUpdateInventorySchema: ((List<FieldDefinition>) -> Unit)? = null,
+    initialTab: SchemaEditorTab = SchemaEditorTab.CATALOG,
     showCatalogsAsTab: Boolean = true,
     onUpdateShowCatalogsAsTab: ((Boolean) -> Unit)? = null,
     showTagsAsTab: Boolean = true,
@@ -46,32 +80,49 @@ fun SchemaEditorView(
     onToggleSide: (() -> Unit)? = null,
     onClose: () -> Unit,
     onSaveAsBlueprint: ((List<FieldDefinition>, () -> Unit) -> Unit)? = null,
+    onSaveInventorySchemaAsBlueprint: ((List<FieldDefinition>, () -> Unit) -> Unit)? = null,
     onReapplySchema: (() -> Unit)? = null,
 ) {
+    var activeTab by remember { mutableStateOf(initialTab) }
     val originalLayoutElements = remember(schema) { schema.filter { false } }
 
-    // Sort fields alphabetically by name
-    val currentSchema =
-        remember {
+    val currentCatalogSchema =
+        remember(schema) {
             mutableStateListOf(
-                *schema.filter { true }
+                *schema
                     .sortedWith(
                         compareBy({ it.ignored }, {
-                            (
-                                it.label.takeIf {
-                                        l ->
-                                    !l.isNullOrBlank()
-                                } ?: it.name
-                            ).lowercase()
+                            (it.label.takeIf { l -> !l.isNullOrBlank() } ?: it.name).lowercase()
                         }),
                     )
                     .map { EditorField(field = it) }.toTypedArray(),
             )
         }
 
-    val allSuggestedFields =
-        remember(suggestedFields, currentSchema.size) {
-            val currentKeys = currentSchema.map { it.field.name.lowercase() }
+    val currentInventorySchema =
+        remember(inventorySchema) {
+            val baseInv =
+                if (inventorySchema.isEmpty()) {
+                    org.edranor.omnix.feature.catalog.domain.CoreSchemaManager.DEFAULT_INVENTORY_SCHEMA
+                } else {
+                    inventorySchema
+                }
+            mutableStateListOf(
+                *baseInv
+                    .sortedWith(
+                        compareBy({ it.ignored }, {
+                            (it.label.takeIf { l -> !l.isNullOrBlank() } ?: it.name).lowercase()
+                        }),
+                    )
+                    .map { EditorField(field = it) }.toTypedArray(),
+            )
+        }
+
+    val currentSchema = if (activeTab == SchemaEditorTab.CATALOG) currentCatalogSchema else currentInventorySchema
+
+    val allSuggestedCatalogFields =
+        remember(suggestedFields, currentCatalogSchema.size) {
+            val currentKeys = currentCatalogSchema.map { it.field.name.lowercase() }
             val stdFields =
                 org.edranor.omnix.feature.catalog.domain.CoreSchemaManager.DEFAULT_SCHEMA
                     .map { it.name }
@@ -79,12 +130,39 @@ fun SchemaEditorView(
             (stdFields + suggestedFields).sortedBy { it.lowercase() }
         }
 
+    val defaultInventorySuggestions =
+        remember {
+            listOf(
+                "Gum",
+                "Centering",
+                "Faults",
+                "Strike",
+                "Luster",
+                "Eye Appeal",
+                "Certification Number",
+                "Grading Company",
+                "Provenance",
+                "Comments",
+            )
+        }
+
+    val allSuggestedInventoryFields =
+        remember(suggestedInventoryFields, currentInventorySchema.size) {
+            val currentKeys = currentInventorySchema.map { it.field.name.lowercase() }
+            val stdFields =
+                (org.edranor.omnix.feature.catalog.domain.CoreSchemaManager.DEFAULT_INVENTORY_SCHEMA.map { it.name } + defaultInventorySuggestions)
+                    .filter { it.lowercase() !in currentKeys && it !in suggestedInventoryFields }
+            (stdFields + suggestedInventoryFields).distinct().sortedBy { it.lowercase() }
+        }
+
+    val allSuggestedFields =
+        if (activeTab == SchemaEditorTab.CATALOG) allSuggestedCatalogFields else allSuggestedInventoryFields
+
     fun sortSchema() {
         currentSchema.sortWith(
             compareBy({ it.field.ignored }, {
                 (
-                    it.field.label.takeIf {
-                            l ->
+                    it.field.label.takeIf { l ->
                         !l.isNullOrBlank()
                     } ?: it.field.name
                 ).lowercase()
@@ -98,8 +176,13 @@ fun SchemaEditorView(
     val listState = rememberLazyListState()
 
     fun dispatchUpdate() {
-        val finalSchema = originalLayoutElements + currentSchema.map { it.field }
-        onUpdateSchema(finalSchema)
+        if (activeTab == SchemaEditorTab.CATALOG) {
+            val finalSchema = originalLayoutElements + currentCatalogSchema.map { it.field }
+            onUpdateSchema(finalSchema)
+        } else {
+            val finalSchema = currentInventorySchema.map { it.field }
+            onUpdateInventorySchema?.invoke(finalSchema)
+        }
     }
 
     if (fieldToDelete != null) {
@@ -157,7 +240,7 @@ fun SchemaEditorView(
                 ) {
                     Text("Category Schema Editor", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (onReapplySchema != null) {
+                        if (activeTab == SchemaEditorTab.CATALOG && onReapplySchema != null) {
                             var showReapplyConfirm by remember { mutableStateOf(false) }
 
                             org.edranor.omnix.ui.components.TooltipIconButton(
@@ -195,6 +278,36 @@ fun SchemaEditorView(
                             }
                             Spacer(modifier = Modifier.width(Dimens.paddingSmall))
                         }
+                        val activeSaveBlueprint =
+                            if (activeTab == SchemaEditorTab.CATALOG) {
+                                onSaveAsBlueprint
+                            } else {
+                                onSaveInventorySchemaAsBlueprint
+                            }
+                        if (activeSaveBlueprint != null) {
+                            var showBlueprintSavedFeedback by remember { mutableStateOf(false) }
+                            val coroutineScope = rememberCoroutineScope()
+
+                            org.edranor.omnix.ui.components.TooltipIconButton(
+                                text = if (showBlueprintSavedFeedback) "Saved as Blueprint" else "Save as Blueprint",
+                                onClick = {
+                                    activeSaveBlueprint(currentSchema.map { it.field }) {
+                                        coroutineScope.launch {
+                                            showBlueprintSavedFeedback = true
+                                            delay(2000)
+                                            showBlueprintSavedFeedback = false
+                                        }
+                                    }
+                                },
+                            ) {
+                                Icon(
+                                    imageVector = if (showBlueprintSavedFeedback) Icons.Outlined.Check else Icons.Outlined.Save,
+                                    contentDescription = "Save as Blueprint",
+                                    tint = if (showBlueprintSavedFeedback) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(Dimens.paddingSmall))
+                        }
                         IconButton(onClick = onClose) {
                             Icon(Icons.Outlined.Close, contentDescription = "Close Schema")
                         }
@@ -202,6 +315,28 @@ fun SchemaEditorView(
                 }
 
                 HorizontalDivider()
+
+                TabRow(
+                    selectedTabIndex = activeTab.ordinal,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Tab(
+                        selected = activeTab == SchemaEditorTab.CATALOG,
+                        onClick = {
+                            activeTab = SchemaEditorTab.CATALOG
+                            expandedFieldId = null
+                        },
+                        text = { Text("Catalog Schema") },
+                    )
+                    Tab(
+                        selected = activeTab == SchemaEditorTab.INVENTORY,
+                        onClick = {
+                            activeTab = SchemaEditorTab.INVENTORY
+                            expandedFieldId = null
+                        },
+                        text = { Text("Inventory Schema") },
+                    )
+                }
 
                 Column(
                     modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium),
@@ -266,9 +401,32 @@ fun SchemaEditorView(
                                         if (newFieldName.isNotBlank()) {
                                             val fieldName = newFieldName.trim()
                                             val defaultMatch =
-                                                org.edranor.omnix.feature.catalog.domain.CoreSchemaManager
-                                                    .DEFAULT_SCHEMA
-                                                    .find { it.name.equals(fieldName, ignoreCase = true) }
+                                                if (activeTab == SchemaEditorTab.CATALOG) {
+                                                    org.edranor.omnix.feature.catalog.domain.CoreSchemaManager
+                                                        .DEFAULT_SCHEMA
+                                                        .find { it.name.equals(fieldName, ignoreCase = true) }
+                                                } else {
+                                                    org.edranor.omnix.feature.catalog.domain.CoreSchemaManager
+                                                        .DEFAULT_INVENTORY_SCHEMA
+                                                        .find { it.name.equals(fieldName, ignoreCase = true) }
+                                                        ?: when (fieldName.lowercase()) {
+                                                            "gum", "centering" ->
+                                                                FieldDefinition(
+                                                                    name = fieldName,
+                                                                    label = fieldName,
+                                                                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.LIST,
+                                                                    allowed_values = listOf("Superb", "XF (Extremely Fine)", "VF (Very Fine)", "F (Fine)", "VG (Very Good)"),
+                                                                )
+                                                            "strike" ->
+                                                                FieldDefinition(
+                                                                    name = fieldName,
+                                                                    label = fieldName,
+                                                                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.LIST,
+                                                                    allowed_values = listOf("Full Steps", "Full Bell Lines", "Full Bands"),
+                                                                )
+                                                            else -> null
+                                                        }
+                                                }
                                             currentSchema.add(
                                                 EditorField(
                                                     field =
@@ -980,24 +1138,42 @@ fun SchemaEditorView(
                                             Spacer(modifier = Modifier.height(16.dp))
 
                                             val dbMapping =
-                                                when (field.name.lowercase()) {
-                                                    "title" -> "reference_item.title"
-                                                    "country" -> "reference_item.country_name"
-                                                    "issue date" -> "reference_item.issue_date"
-                                                    "issue year" -> "reference_item.issue_year"
-                                                    "face value" -> "reference_item.face_value"
-                                                    "denomination" -> "reference_item.denomination_name"
-                                                    "category" -> "reference_item.category_name"
-                                                    "publisher" -> "reference_item.default_catalog_name"
-                                                    "source id", "data source item id", "data_source_item_id" -> "reference_item.source_ref"
-                                                    "image gallery", "images" -> "reference_item.images (List)"
-                                                    "themes" -> "reference_item_tags (List)"
-                                                    "variant",
-                                                    "major_variant",
-                                                    "minor_variant",
-                                                    "overprint",
-                                                    -> "reference_item.variant_root_source_ref"
-                                                    else -> "reference_item.details['${field.name}']"
+                                                if (activeTab == SchemaEditorTab.INVENTORY) {
+                                                    when (field.core_mapping?.lowercase() ?: field.name.lowercase()) {
+                                                        "condition_code", "condition code", "grade_code", "grade code", "condition_grade.code", "condition_grade_code" ->
+                                                            "inventory_item.condition_id / condition_grade.code"
+                                                        "condition_name", "condition name", "condition_description", "condition_grade.description", "condition_grade_description", "condition_grade.name", "condition_grade_name" ->
+                                                            "inventory_item.condition_id / condition_grade.description"
+                                                        "condition", "grade" ->
+                                                            "inventory_item.condition_id / condition_grade.description"
+                                                        "location" -> "inventory_item_location_quantity.location_id"
+                                                        "quantity" -> "inventory_item_location_quantity.quantity"
+                                                        "inventory_status", "status" -> "inventory_item.status"
+                                                        "purchase_price", "price" -> "inventory_item.purchase_price"
+                                                        "acquisition_date", "date" -> "inventory_item.acquisition_date"
+                                                        "notes", "note", "remarks" -> "inventory_item.custom_attributes['notes']"
+                                                        else -> "inventory_item.custom_attributes['${field.name}']"
+                                                    }
+                                                } else {
+                                                    when (field.name.lowercase()) {
+                                                        "title" -> "reference_item.title"
+                                                        "country" -> "reference_item.country_name"
+                                                        "issue date" -> "reference_item.issue_date"
+                                                        "issue year" -> "reference_item.issue_year"
+                                                        "face value" -> "reference_item.face_value"
+                                                        "denomination" -> "reference_item.denomination_name"
+                                                        "category" -> "reference_item.category_name"
+                                                        "publisher" -> "reference_item.default_catalog_name"
+                                                        "source id", "data source item id", "data_source_item_id" -> "reference_item.source_ref"
+                                                        "image gallery", "images" -> "reference_item.images (List)"
+                                                        "themes" -> "reference_item_tags (List)"
+                                                        "variant",
+                                                        "major_variant",
+                                                        "minor_variant",
+                                                        "overprint",
+                                                        -> "reference_item.variant_root_source_ref"
+                                                        else -> "reference_item.details['${field.name}']"
+                                                    }
                                                 }
                                             Text(
                                                 "Database mapping: $dbMapping",

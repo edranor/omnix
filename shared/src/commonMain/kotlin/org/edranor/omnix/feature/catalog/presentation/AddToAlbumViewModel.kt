@@ -61,6 +61,36 @@ sealed interface AddToAlbumIntent {
     object EnterSelectionMode : AddToAlbumIntent
 
     data class AddReferenceItemToPage(val referenceItemId: String, val inventoryItemId: String?, val onSuccess: () -> Unit) : AddToAlbumIntent
+
+    /**
+     * Intent to mount multiple items onto the currently selected album page.
+     *
+     * @property items List of pairs of referenceItemId to optional inventoryItemId.
+     * @property onSuccess Callback invoked once all items have been mounted.
+     */
+    data class AddMultipleItemsToPage(val items: List<Pair<String, String?>>, val onSuccess: () -> Unit) : AddToAlbumIntent
+
+    /**
+     * Intent to create a new album and select it.
+     *
+     * @property name The name of the album to create.
+     * @property onSuccess Optional callback invoked with the created [AlbumModel].
+     */
+    data class CreateAlbum(
+        val name: String,
+        val onSuccess: ((AlbumModel) -> Unit)? = null,
+    ) : AddToAlbumIntent
+
+    /**
+     * Intent to create a new page in the currently selected album.
+     *
+     * @property title The optional title for the new page.
+     * @property onSuccess Optional callback invoked with the created [PageModel].
+     */
+    data class CreatePage(
+        val title: String? = null,
+        val onSuccess: ((PageModel) -> Unit)? = null,
+    ) : AddToAlbumIntent
 }
 
 /**
@@ -82,6 +112,32 @@ sealed interface AddToAlbumAction {
     ) : AddToAlbumAction
 
     data class PageSelected(val selectedPage: PageModel?) : AddToAlbumAction
+
+    /**
+     * Action dispatched when a new album has been created.
+     *
+     * @property albums The updated list of albums.
+     * @property selectedAlbum The newly created and selected album.
+     * @property pages The list of pages for the created album.
+     * @property selectedPage The currently selected page, if any.
+     */
+    data class AlbumCreated(
+        val albums: List<AlbumModel>,
+        val selectedAlbum: AlbumModel,
+        val pages: List<PageModel>,
+        val selectedPage: PageModel?,
+    ) : AddToAlbumAction
+
+    /**
+     * Action dispatched when a new page has been created.
+     *
+     * @property pages The updated list of pages for the album.
+     * @property selectedPage The newly created page.
+     */
+    data class PageCreated(
+        val pages: List<PageModel>,
+        val selectedPage: PageModel,
+    ) : AddToAlbumAction
 
     object SelectionModeEntered : AddToAlbumAction
 }
@@ -120,6 +176,13 @@ class AddToAlbumViewModel(
                     intent.inventoryItemId,
                     intent.onSuccess,
                 )
+            is AddToAlbumIntent.AddMultipleItemsToPage ->
+                handleAddMultipleItemsToPage(
+                    intent.items,
+                    intent.onSuccess,
+                )
+            is AddToAlbumIntent.CreateAlbum -> handleCreateAlbum(intent.name, intent.onSuccess)
+            is AddToAlbumIntent.CreatePage -> handleCreatePage(intent.title, intent.onSuccess)
         }
     }
 
@@ -143,6 +206,20 @@ class AddToAlbumViewModel(
                 is AddToAlbumAction.PageSelected ->
                     currentState.copy(
                         selectedPage = action.selectedPage,
+                    )
+                is AddToAlbumAction.AlbumCreated ->
+                    currentState.copy(
+                        albums = action.albums,
+                        selectedAlbum = action.selectedAlbum,
+                        pages = action.pages,
+                        selectedPage = action.selectedPage,
+                        isConfirmMode = false,
+                    )
+                is AddToAlbumAction.PageCreated ->
+                    currentState.copy(
+                        pages = action.pages,
+                        selectedPage = action.selectedPage,
+                        isConfirmMode = false,
                     )
                 is AddToAlbumAction.SelectionModeEntered -> currentState.copy(isConfirmMode = false)
             }
@@ -259,6 +336,178 @@ class AddToAlbumViewModel(
             settingsRepository.updateLastSelectedPageId(pageId)
 
             onSuccess()
+        }
+    }
+
+    /** Mounts multiple reference and optional inventory items onto the selected page. */
+    fun addMultipleItemsToPage(
+        items: List<Pair<String, String?>>,
+        onSuccess: () -> Unit,
+    ) {
+        processIntent(AddToAlbumIntent.AddMultipleItemsToPage(items, onSuccess))
+    }
+
+    private fun handleAddMultipleItemsToPage(
+        items: List<Pair<String, String?>>,
+        onSuccess: () -> Unit,
+    ) {
+        val pageId = _state.value.selectedPage?.id ?: return
+        val albumId = _state.value.selectedAlbum?.id ?: return
+
+        viewModelScope.launch {
+            val currentElements = albumRepository.getElementsForPage(pageId)
+            var currentSeq = currentElements.maxOfOrNull { it.sequence } ?: 0
+
+            items.forEach { (refId, invId) ->
+                currentSeq += 1
+                val newElement =
+                    PageElementModel(
+                        id = "elem_" + generateUuidString(),
+                        pageId = pageId,
+                        sequence = currentSeq,
+                        elementType = "item",
+                        inventoryItemId = invId,
+                        referenceItemId = refId,
+                        width = 0.0,
+                        textContent = null,
+                        textAlignment = null,
+                        hPosition = 0.0,
+                        vPosition = 0.0,
+                    )
+
+                albumRepository.insertElement(newElement)
+
+                if (invId != null) {
+                    albumRepository.unmountAndClearLocations(invId, newElement.id)
+                }
+            }
+
+            settingsRepository.updateLastSelectedAlbumId(albumId)
+            settingsRepository.updateLastSelectedPageId(pageId)
+
+            onSuccess()
+        }
+    }
+
+    /** Creates a new album and selects its initial default page. */
+    fun createAlbum(
+        name: String,
+        onSuccess: ((AlbumModel) -> Unit)? = null,
+    ) {
+        processIntent(AddToAlbumIntent.CreateAlbum(name, onSuccess))
+    }
+
+    private fun handleCreateAlbum(
+        name: String,
+        onSuccess: ((AlbumModel) -> Unit)?,
+    ) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+
+        viewModelScope.launch {
+            val albumId = "album_" + generateUuidString()
+            val album =
+                AlbumModel(
+                    id = albumId,
+                    name = trimmed,
+                    templateFilename = null,
+                    pageWidth = 210.0,
+                    pageHeight = 297.0,
+                    topMargin = 15.0,
+                    bottomMargin = 15.0,
+                    leftMargin = 15.0,
+                    rightMargin = 15.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 0.5,
+                    defaultHeader = null,
+                    defaultSubHeader = null,
+                    defaultFooter = null,
+                    datasetId = null,
+                )
+            albumRepository.insertAlbum(album)
+
+            val pageId = "page_" + generateUuidString()
+            val initialPage =
+                PageModel(
+                    id = pageId,
+                    albumId = albumId,
+                    sequence = 1L,
+                    title = "Page 1",
+                    header = null,
+                    subHeader = null,
+                    footer = null,
+                    datasetId = null,
+                    templateFilename = null,
+                )
+            albumRepository.insertPage(initialPage)
+
+            val updatedAlbums = albumRepository.getAllAlbums()
+            val updatedPages = listOf(initialPage)
+
+            reduce(
+                AddToAlbumAction.AlbumCreated(
+                    albums = updatedAlbums,
+                    selectedAlbum = album,
+                    pages = updatedPages,
+                    selectedPage = initialPage,
+                ),
+            )
+
+            settingsRepository.updateLastSelectedAlbumId(albumId)
+            settingsRepository.updateLastSelectedPageId(pageId)
+
+            onSuccess?.invoke(album)
+        }
+    }
+
+    /** Creates a new page within the currently selected album. */
+    fun createPage(
+        title: String? = null,
+        onSuccess: ((PageModel) -> Unit)? = null,
+    ) {
+        processIntent(AddToAlbumIntent.CreatePage(title, onSuccess))
+    }
+
+    private fun handleCreatePage(
+        title: String?,
+        onSuccess: ((PageModel) -> Unit)?,
+    ) {
+        val currentAlbum = _state.value.selectedAlbum ?: return
+
+        viewModelScope.launch {
+            val existingPages = albumRepository.getPagesForAlbum(currentAlbum.id)
+            val nextSeq = (existingPages.maxOfOrNull { it.sequence } ?: 0L) + 1L
+            val pageTitle = title?.trim()?.ifEmpty { null } ?: "Page $nextSeq"
+
+            val pageId = "page_" + generateUuidString()
+            val page =
+                PageModel(
+                    id = pageId,
+                    albumId = currentAlbum.id,
+                    sequence = nextSeq,
+                    title = pageTitle,
+                    header = null,
+                    subHeader = null,
+                    footer = null,
+                    datasetId = null,
+                    templateFilename = null,
+                )
+            albumRepository.insertPage(page)
+
+            val updatedPages = albumRepository.getPagesForAlbum(currentAlbum.id)
+
+            reduce(
+                AddToAlbumAction.PageCreated(
+                    pages = updatedPages,
+                    selectedPage = page,
+                ),
+            )
+
+            settingsRepository.updateLastSelectedAlbumId(currentAlbum.id)
+            settingsRepository.updateLastSelectedPageId(pageId)
+
+            onSuccess?.invoke(page)
         }
     }
 }

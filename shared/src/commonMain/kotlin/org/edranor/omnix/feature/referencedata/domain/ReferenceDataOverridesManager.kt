@@ -32,12 +32,18 @@ class ReferenceDataOverridesManager {
         val externalJson = launcher.readTextFile(blueprintsDir, filename)
         if (!externalJson.isNullOrBlank()) {
             try {
-                return jsonParser.decodeFromString<ReferenceDataOverrides>(externalJson)
+                val parsed = jsonParser.decodeFromString<ReferenceDataOverrides>(externalJson)
+                val defaultFallback = SysReferenceDataDefaults.getDefaultOverrides(filename)
+                return if (parsed.locations.isEmpty() && defaultFallback != null && defaultFallback.locations.isNotEmpty()) {
+                    parsed.copy(locations = defaultFallback.locations)
+                } else {
+                    parsed
+                }
             } catch (e: Exception) {
                 e.printStackTrace()
             }
         }
-        return ReferenceDataOverrides()
+        return SysReferenceDataDefaults.getDefaultOverrides(filename) ?: ReferenceDataOverrides()
     }
 
     /**

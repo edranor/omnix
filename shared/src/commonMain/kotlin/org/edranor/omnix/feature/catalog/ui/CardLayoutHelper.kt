@@ -427,8 +427,8 @@ private fun <T : TableRowData> extractSingleCardField(
         return extractSourceRefField(column, item, prefix, wrap, reserveSpace)
     }
     val value =
-        item.referenceItem?.let { CoreFieldResolver.getReferenceValue(it, mapping) }
-            ?: CoreFieldResolver.getInventoryValue(item, mapping)
+        CoreFieldResolver.getInventoryValue(item, mapping)
+            ?: item.referenceItem?.let { CoreFieldResolver.getReferenceValue(it, mapping) }
     return if (!value.isNullOrBlank()) {
         CardFieldItem(
             id = column.id,

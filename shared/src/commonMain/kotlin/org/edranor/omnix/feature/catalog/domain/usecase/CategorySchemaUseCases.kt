@@ -106,6 +106,92 @@ class CategorySchemaUseCases(
     }
 
     /**
+     * Retrieves the parsed and normalized inventory schema for a category.
+     *
+     * @param categoryId Category ID.
+     * @return List of [FieldDefinition] representing inventory fields for the category.
+     */
+    fun getInventorySchema(categoryId: String?): List<FieldDefinition> {
+        if (categoryId == null) return emptyList()
+        val category = categoriesRepository?.getCategoryById(categoryId) ?: return emptyList()
+        return try {
+            val schemaStr = category.inventorySchemaDefinition
+            val raw =
+                if (schemaStr.isNotBlank() && schemaStr != "[]") {
+                    coreSchemaManager.parseSchema(schemaStr)
+                } else {
+                    emptyList()
+                }
+            coreSchemaManager.normalizeInventorySchema(raw)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    /**
+     * Serializes and persists a new inventory field schema for a category.
+     *
+     * @param categoryId Category ID.
+     * @param newSchema The new list of [FieldDefinition].
+     */
+    fun updateInventorySchema(
+        categoryId: String?,
+        newSchema: List<FieldDefinition>,
+    ) {
+        if (categoryId == null) return
+        val category = categoriesRepository?.getCategoryById(categoryId) ?: return
+
+        val newSchemaStr =
+            Json.encodeToString(
+                ListSerializer(FieldDefinition.serializer()),
+                newSchema,
+            )
+        categoriesRepository.updateCategory(
+            id = category.id,
+            code = category.code,
+            name = category.name,
+            schemaDefinition = category.schemaDefinition,
+            defaultCatalogId = category.defaultCatalogId,
+            inventorySchemaDefinition = newSchemaStr,
+        )
+    }
+
+    /**
+     * Persists category inventory schema changes as the blueprint definition.
+     *
+     * @param categoryId Category ID.
+     * @param newSchema The new list of [FieldDefinition].
+     * @param onSuccess Callback executed upon successful persistence.
+     */
+    suspend fun saveInventorySchemaAsBlueprint(
+        categoryId: String?,
+        newSchema: List<FieldDefinition>,
+        onSuccess: () -> Unit = {},
+    ) {
+        updateInventorySchema(categoryId, newSchema)
+        onSuccess()
+    }
+
+    /**
+     * Suggests category-specific inventory fields based on category metadata.
+     *
+     * @param categoryId Category ID.
+     * @return List of suggested field names.
+     */
+    fun getSuggestedInventoryFields(categoryId: String?): List<String> {
+        if (categoryId == null) return listOf("Certification Number", "Grading Company", "Provenance", "Comments")
+        val category = categoriesRepository?.getCategoryById(categoryId) ?: return listOf("Certification Number", "Grading Company", "Provenance", "Comments")
+        val code = category.code?.lowercase() ?: ""
+        return when {
+            code.contains("stamp") -> listOf("Gum", "Centering", "Faults", "Certification Number", "Grading Company")
+            code.contains("coin") -> listOf("Strike", "Luster", "Eye Appeal", "Certification Number", "Grading Company")
+            else -> listOf("Certification Number", "Grading Company", "Provenance", "Comments")
+        }
+    }
+
+    /**
      * Triggers schema reapplication across all existing items in a category.
      *
      * @param categoryId Category ID.

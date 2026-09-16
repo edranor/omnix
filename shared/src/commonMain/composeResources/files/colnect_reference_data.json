@@ -1,0 +1,138 @@
+{
+  "globalDefaultCatalog": "Col",
+  "categories": [
+    {
+      "name": "Coins",
+      "code": "coins",
+      "defaultCatalog": "WCC"
+    },
+    {
+      "name": "Stamps",
+      "code": "stamps",
+      "defaultCatalog": "Sg"
+    },
+    {
+      "name": "Banknotes",
+      "code": "banknotes",
+      "defaultCatalog": "Wor"
+    },
+    {
+      "name": "Paper Napkins",
+      "code": "paper_napkins",
+      "defaultCatalog": "Col"
+    }
+  ],
+  "countries": [
+    {
+      "name": "United Kingdom of Great Britain & Northern Ireland",
+      "code": "GB",
+      "shortName": "Great Britain",
+      "defaultCatalogs": null
+    }
+  ],
+  "denominations": [
+    {
+      "countryName": "United Kingdom of Great Britain & Northern Ireland",
+      "names": [
+        "pounds",
+        "£ - British pound sterling"
+      ],
+      "symbol": "£",
+      "displayName": "pound",
+      "isSymbolPrefix": true,
+      "baseMultiplier": 240.0
+    },
+    {
+      "countryName": "United Kingdom of Great Britain & Northern Ireland",
+      "names": [
+        "d - British penny (old)"
+      ],
+      "symbol": "d",
+      "displayName": "pence",
+      "isSymbolPrefix": false,
+      "baseMultiplier": 1.0
+    },
+    {
+      "countryName": "United Kingdom of Great Britain & Northern Ireland",
+      "names": [
+        "p - British penny"
+      ],
+      "symbol": "p",
+      "displayName": "pence",
+      "isSymbolPrefix": false,
+      "baseMultiplier": 1.0
+    },
+    {
+      "countryName": "United Kingdom of Great Britain & Northern Ireland",
+      "names": [
+        "s - British shilling"
+      ],
+      "symbol": "s",
+      "displayName": "shilling",
+      "isSymbolPrefix": false,
+      "baseMultiplier": 12.0
+    },
+    {
+      "countryName": "United Kingdom of Great Britain & Northern Ireland",
+      "names": [
+        "British crown"
+      ],
+      "symbol": " crown",
+      "displayName": "crown",
+      "isSymbolPrefix": false,
+      "baseMultiplier": 60.0
+    },
+    {
+      "countryName": "United Kingdom of Great Britain & Northern Ireland",
+      "names": [
+        "British farthing"
+      ],
+      "symbol": " farthing",
+      "displayName": "farthing",
+      "isSymbolPrefix": false,
+      "baseMultiplier": 0.25
+    },
+    {
+      "countryName": "United Kingdom of Great Britain & Northern Ireland",
+      "names": [
+        "British sovereign"
+      ],
+      "symbol": " sovereign",
+      "displayName": "sovereign",
+      "isSymbolPrefix": false,
+      "baseMultiplier": 240.0
+    }
+  ],
+  "locations": [
+    {
+      "name": "Album 1",
+      "type": "Album"
+    },
+    {
+      "name": "Stock Book A",
+      "type": "Stockbook"
+    },
+    {
+      "name": "Binder 1",
+      "type": "Binder"
+    },
+    {
+      "name": "Cabinet 1",
+      "type": "Cabinet"
+    },
+    {
+      "name": "Main Vault Box",
+      "type": "Vault"
+    },
+    {
+      "name": "Safety Deposit Box",
+      "type": "Safe"
+    },
+    {
+      "name": "Storage Box 1",
+      "type": "Box"
+    }
+  ],
+  "publishers": {},
+  "catalogAliases": {}
+}

@@ -51,6 +51,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.CodeWithInfoPopup
 import org.edranor.omnix.ui.components.table.TableColumn
@@ -247,16 +248,29 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                                             onLoadOverprintVariants = onLoadOverprintVariants,
                                         )
                                     }
+                                    val isWanted = item.inventoryStatus.equals(InventoryStatus.WANTED.name, ignoreCase = true)
+                                    val isOwned = item.inventoryStatus.equals(InventoryStatus.OWNED.name, ignoreCase = true)
+                                    val deleteLabel =
+                                        if (isWanted) {
+                                            "Remove from Wishlist"
+                                        } else if (item.inventoryStatus != null) {
+                                            "Remove from Inventory"
+                                        } else {
+                                            "Delete"
+                                        }
                                     ReferenceItemContextMenu(
                                         item = refItem,
                                         onImageDropped = onImageDropped,
                                         onDelete = onDelete,
                                         onView = onView,
-                                        onAddToInventory = onAddToInventory,
-                                        onAddToWishlist = onAddToWishlist,
+                                        onAddToInventory = if (isOwned) null else onAddToInventory,
+                                        onAddToWishlist = if (isWanted) null else onAddToWishlist,
                                         onAddToAlbum = onAddToAlbum,
                                         tools = tools,
                                         onExecuteTool = onExecuteTool,
+                                        addToInventoryText = if (isWanted) "Transfer to Owned" else "Add to Inventory",
+                                        addToWishlistText = if (isOwned) "Transfer to Wishlist" else "Add to Wishlist",
+                                        deleteText = deleteLabel,
                                     )
                                 }
                             }

@@ -37,6 +37,8 @@ data class InventoryItemModel(
     val acquisitionDate: String?,
     val customAttributes: String,
     val locationQuantities: List<InventoryItemLocationQuantityModel> = emptyList(),
+    val conditionName: String? = null,
+    val conditionCode: String? = null,
 )
 
 fun parseLocationsString(locationsString: String?): List<InventoryItemLocationQuantityModel> {
@@ -111,5 +113,7 @@ fun Inventory_item_view.toDomainModel(): InventoryItemModel {
         acquisitionDate = this.acquisition_date,
         customAttributes = this.custom_attributes ?: "{}",
         locationQuantities = parseLocationsString(this.locations_string),
+        conditionName = this.condition_description ?: this.condition_code,
+        conditionCode = this.condition_code,
     )
 }

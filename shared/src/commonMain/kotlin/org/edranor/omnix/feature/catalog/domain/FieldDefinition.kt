@@ -221,3 +221,41 @@ fun resolveFieldDisplayLabel(
     }
     return formatFieldLabel(cleanFieldId)
 }
+
+/**
+ * Resolves a human-readable display label for a sort or filter expression field identifier.
+ */
+fun formatSortFieldLabel(field: String): String {
+    val clean = field.trim().removeSurrounding("`").removeSurrounding("\"").trim()
+    if (clean.isBlank()) return ""
+    val stripped =
+        clean
+            .removePrefix("i.")
+            .removePrefix("riv.")
+            .removePrefix("details.")
+            .trim()
+    return when (stripped.lowercase()) {
+        "catalog.code", "catalog_code", "catalog code", "catalog ref", "catalog_ref" -> "Catalog Code"
+        "country.name", "country_name", "country name", "country" -> "Country Name"
+        "country.code", "country_code", "country code" -> "Country Code"
+        "country.short_name", "country.shortname", "country_short_name", "country_shortname", "country short name" ->
+            "Country Short Name"
+        "source.name", "source_name", "source name", "data_source", "data source" -> "Source Name"
+        "source.code", "source_code", "source code", "data_source_code" -> "Source Code"
+        "source.ref", "source_ref", "source ref" -> "Source Ref"
+        "face_value", "face value" -> "Face Value"
+        "face_value_num", "face value num" -> "Face Value Num"
+        "year", "issue_year", "issue year" -> "Year"
+        "issued", "issue_date", "issue date", "issue_date_num" -> "Issued"
+        "status", "inventory_status", "inventory status" -> "Status"
+        "purchase_price", "purchase price", "purchaseprice" -> "Purchase Price"
+        "acquisition_date", "acquisition date", "acquisitiondate" -> "Acquisition Date"
+        "condition", "condition_grade", "grade" -> "Condition"
+        "condition_code", "condition code", "grade_code" -> "Condition Code"
+        "condition_name", "condition name", "condition_description" -> "Condition Name"
+        "location", "location_name", "location name" -> "Location"
+        "quantity" -> "Quantity"
+        "title" -> "Title"
+        else -> formatFieldLabel(stripped.replace(".", " "))
+    }
+}

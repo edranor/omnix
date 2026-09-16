@@ -138,7 +138,21 @@ class QueryColumnRegistryTest {
         assertEquals("i.location", QueryColumnRegistry.resolveColumn("location"))
         assertEquals("i.condition_grade", QueryColumnRegistry.resolveColumn("condition"))
         assertEquals("i.condition_grade", QueryColumnRegistry.resolveColumn("condition_grade"))
+        assertEquals("i.condition_grade", QueryColumnRegistry.resolveColumn("grade"))
+        assertEquals("i.condition_code", QueryColumnRegistry.resolveColumn("condition_code"))
+        assertEquals("i.condition_code", QueryColumnRegistry.resolveColumn("condition code"))
+        assertEquals("i.condition_code", QueryColumnRegistry.resolveColumn("condition_grade.code"))
+        assertEquals("i.condition_code", QueryColumnRegistry.resolveColumn("grade_code"))
+        assertEquals("i.condition_description", QueryColumnRegistry.resolveColumn("condition_name"))
+        assertEquals("i.condition_description", QueryColumnRegistry.resolveColumn("condition name"))
+        assertEquals("i.condition_description", QueryColumnRegistry.resolveColumn("condition_description"))
+        assertEquals("i.condition_description", QueryColumnRegistry.resolveColumn("condition_grade.description"))
+        assertEquals("i.condition_description", QueryColumnRegistry.resolveColumn("condition_grade.name"))
         assertEquals("i.id", QueryColumnRegistry.resolveColumn("inventory_id"))
+
+        val builder = DynamicQueryBuilder()
+        assertEquals("i.condition_code", builder.mapFieldToColumn("Condition Code"))
+        assertEquals("i.condition_description", builder.mapFieldToColumn("Condition Name"))
     }
 
     @Test

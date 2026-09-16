@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Clear
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.ViewAgenda
@@ -17,8 +18,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.domain.query.SortExpr
+import org.edranor.omnix.feature.catalog.domain.formatSortFieldLabel
 import org.edranor.omnix.theme.Dimens
 
+/**
+ * Sort bar component for catalog items supporting both raw query text and visual sort chips.
+ *
+ * @param sortQuery The current text query entered in the sort bar.
+ * @param sortChips The list of active sort criteria displayed as visual chips.
+ * @param sortModeRawText Whether raw text sort mode is active.
+ * @param onSortModeRawTextChange Callback invoked when toggling between raw text and visual sort.
+ * @param onSortQueryChange Callback invoked when the sort query text changes.
+ * @param onShowAdvancedSort Callback invoked to display the advanced sort builder dialog.
+ * @param onClose Optional callback invoked when closing or clearing the sort bar.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CatalogSortBar(
@@ -28,6 +41,7 @@ fun CatalogSortBar(
     onSortModeRawTextChange: (Boolean) -> Unit,
     onSortQueryChange: (String) -> Unit,
     onShowAdvancedSort: () -> Unit,
+    onClose: (() -> Unit)? = null,
 ) {
     val sortTrailingIcons: @Composable () -> Unit = {
         Row {
@@ -75,6 +89,20 @@ fun CatalogSortBar(
                     Icon(imageVector = Icons.Outlined.Tune, contentDescription = "Sort Builder")
                 }
             }
+            if (onClose != null) {
+                TooltipBox(
+                    positionProvider =
+                        TooltipDefaults.rememberTooltipPositionProvider(
+                            positioning = TooltipAnchorPosition.Above,
+                        ),
+                    tooltip = { PlainTooltip { Text("Close sort bar") } },
+                    state = rememberTooltipState(),
+                ) {
+                    IconButton(onClick = onClose) {
+                        Icon(imageVector = Icons.Outlined.Close, contentDescription = "Close sort bar")
+                    }
+                }
+            }
         }
     }
 
@@ -120,7 +148,7 @@ fun CatalogSortBar(
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text(item.field, fontWeight = FontWeight.Bold)
+                                    Text(formatSortFieldLabel(item.field), fontWeight = FontWeight.Bold)
                                     Text(
                                         " ${if (item.isAscending) "ASC" else "DESC"} ",
                                         color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.7f),

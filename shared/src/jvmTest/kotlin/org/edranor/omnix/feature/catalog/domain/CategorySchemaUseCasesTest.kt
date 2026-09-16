@@ -137,4 +137,118 @@ class CategorySchemaUseCasesTest {
             val orphans = useCases.getOrphanKeys("cat3")
             assertTrue(orphans.contains("UnusedDetail"))
         }
+
+    @Test
+    fun testGetInventorySchema_emptyOrNull() {
+        val schemaNull = useCases.getInventorySchema(null)
+        assertTrue(schemaNull.isEmpty())
+
+        val schemaNotFound = useCases.getInventorySchema("non_existent")
+        assertTrue(schemaNotFound.isEmpty())
+    }
+
+    @Test
+    fun testUpdateAndGetInventorySchema() =
+        runTest(testDispatcher) {
+            database.collectiblesQueries.insertCategory("cat_inv1", "INV1", "Inv Cat 1", "[]", "[]", null)
+
+            // Category starts with default inventory schema
+            val initialInventorySchema = useCases.getInventorySchema("cat_inv1")
+            assertTrue(initialInventorySchema.any { it.name == "Condition" })
+            assertTrue(initialInventorySchema.any { it.name == "Condition Code" })
+            assertTrue(initialInventorySchema.any { it.name == "Condition Name" })
+            assertTrue(initialInventorySchema.any { it.name == "Location" })
+            assertTrue(initialInventorySchema.any { it.name == "Quantity" })
+            assertTrue(initialInventorySchema.any { it.name == "Inventory Status" })
+            assertTrue(initialInventorySchema.any { it.name == "Purchase Price" })
+            assertTrue(initialInventorySchema.any { it.name == "Acquisition Date" })
+            assertTrue(initialInventorySchema.any { it.name == "Notes" })
+
+            val customField = FieldDefinition(name = "Centering", label = "Centering", type = FieldDataType.TEXT)
+            val updatedList = initialInventorySchema + customField
+            useCases.updateInventorySchema("cat_inv1", updatedList)
+
+            val loadedSchema = useCases.getInventorySchema("cat_inv1")
+            assertTrue(loadedSchema.any { it.name == "Centering" })
+            assertTrue(loadedSchema.any { it.name == "Condition" })
+            assertTrue(loadedSchema.any { it.name == "Condition Code" })
+            assertTrue(loadedSchema.any { it.name == "Condition Name" })
+        }
+
+    @Test
+    fun testSaveInventorySchemaAsBlueprint() =
+        runTest(testDispatcher) {
+            database.collectiblesQueries.insertCategory("cat_inv2", "INV2", "Inv Cat 2", "[]", "[]", null)
+
+            var callbackCalled = false
+            val customField = FieldDefinition(name = "Strike", label = "Strike Quality", type = FieldDataType.TEXT)
+            useCases.saveInventorySchemaAsBlueprint("cat_inv2", listOf(customField)) {
+                callbackCalled = true
+            }
+
+            assertTrue(callbackCalled)
+            val loadedSchema = useCases.getInventorySchema("cat_inv2")
+            assertTrue(loadedSchema.any { it.name == "Strike" })
+        }
+
+    @Test
+    fun testGetSuggestedInventoryFields() =
+        runTest(testDispatcher) {
+            database.collectiblesQueries.insertCategory("cat_stamp", "STAMPS", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCategory("cat_coin", "COINS", "Coins", "[]", "[]", null)
+            database.collectiblesQueries.insertCategory("cat_other", "BOOKS", "Books", "[]", "[]", null)
+
+            val stampSuggestions = useCases.getSuggestedInventoryFields("cat_stamp")
+            assertTrue(stampSuggestions.contains("Gum"))
+            assertTrue(stampSuggestions.contains("Centering"))
+
+            val coinSuggestions = useCases.getSuggestedInventoryFields("cat_coin")
+            assertTrue(coinSuggestions.contains("Strike"))
+            assertTrue(coinSuggestions.contains("Luster"))
+
+            val otherSuggestions = useCases.getSuggestedInventoryFields("cat_other")
+            assertTrue(otherSuggestions.contains("Certification Number"))
+        }
+
+    @Test
+    fun testNormalizeInventorySchema_preservesCustomLabelMatchingName() =
+        runTest(testDispatcher) {
+            database.collectiblesQueries.insertCategory("cat_inv_custom", "INV", "Inv Custom", "[]", "[]", null)
+
+            // User customized label for "Inventory Status" to be "Inventory Status" (instead of default "Status")
+            val customField =
+                FieldDefinition(
+                    name = "Inventory Status",
+                    label = "Inventory Status",
+                    type = FieldDataType.TEXT,
+                    core_mapping = "inventory_status",
+                )
+            useCases.updateInventorySchema("cat_inv_custom", listOf(customField))
+
+            val loadedSchema = useCases.getInventorySchema("cat_inv_custom")
+            val statusField = loadedSchema.find { it.name == "Inventory Status" }
+            assertTrue(statusField != null)
+            kotlin.test.assertEquals("Inventory Status", statusField.label)
+        }
+
+    @Test
+    fun testUpdateCategory_preservesExistingCatalogSchemaWhenNull() =
+        runTest(testDispatcher) {
+            val catSchema = """[{"name":"Perforation","type":"text"}]"""
+            database.collectiblesQueries.insertCategory("cat_preserve", "PRE", "Preserve", catSchema, "[]", null)
+
+            // Update category with schemaDefinition = null, only changing name
+            categoriesRepository.updateCategory(
+                id = "cat_preserve",
+                code = "PRE",
+                name = "Preserve Renamed",
+                schemaDefinition = null,
+                defaultCatalogId = null,
+            )
+
+            val cat = categoriesRepository.getCategoryById("cat_preserve")
+            assertTrue(cat != null)
+            kotlin.test.assertEquals("Preserve Renamed", cat.name)
+            kotlin.test.assertEquals(catSchema, cat.schemaDefinition)
+        }
 }

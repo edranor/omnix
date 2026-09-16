@@ -19,7 +19,7 @@ Omnix is a modern, cross-platform application built using the latest Kotlin ecos
 
 ## 2. Clean Architecture & Modularization
 
-Omnix strictly adheres to **Clean Architecture** principles. The `shared/src/` directory is modularized by **Feature** (e.g., `catalog`, `inventory`, `referencedata`, `reports`), and each feature is further divided into strict architectural layers:
+Omnix strictly adheres to **Clean Architecture** principles. The `shared/src/` directory is modularized by **Feature** (e.g., `catalog`, `inventory`, `referencedata`, `reports`, `settings`), and each feature is further divided into strict architectural layers:
 
 ### The Layers (Dependency Rule)
 
@@ -131,7 +131,7 @@ The local database (`Collectibles.sq`) is the beating heart of Omnix. It uses a 
 
 The database is strictly divided into logical domains:
 
-* **Catalog (Reference Data):** `reference_item`, `category`, `country`. This is the global encyclopedia of items.
+* **Catalog (Reference Data):** `reference_item`, `category_schema`, `country`. This is the global encyclopedia of items.
 * **Inventory (User Data):** `inventory_item`, `location`. This tracks what the user physically owns, their purchase prices, and physical condition.
 * **Presentation:** `printable_album`, `printable_page`. The visual representations used for PDF printing.
 
@@ -159,13 +159,73 @@ To avoid expensive repeated joins, complex Kotlin-side projections, and N+1 quer
 
 1. **`reference_item_view`**: The master projection for catalog reference items. Joins `reference_item` with `category_schema`, `country`, `reference_item_publisher_code`, `publisher`, `reference_item_variant`, and `reference_item_image` (deriving `primary_image_path`). Eliminates separate queries for catalog codes, publisher names, and images.
 2. **`inventory_item_location_view`**: Creates a single unified location stream by performing a `UNION ALL` between physical stock locations (`inventory_item_location_quantity`) and virtual album mounts (`page_element` joined through `printable_page`, `printable_album`, and `location`).
-3. **`inventory_item_view`**: The primary inventory browsing projection. Joins `inventory_item` with `condition_grade`, `reference_item_view`, and aggregates all physical and album locations into a formatted `locations_string` via `GROUP_CONCAT`.
+3. **`inventory_item_view`**: The primary inventory browsing projection. Joins `inventory_item` with `condition_grade` and `reference_item_view` (exposing `catalog_code`, `face_value`, `issue_date`, and the `details` JSON blob), and computes `quantity` (sum across locations), `location` (first location name alphabetically), and a formatted `locations_string` (`location_id::location_name::quantity` joined by `|||`) via correlated subqueries over `inventory_item_location_view`.
 4. **`category_summary_view`**: Pre-aggregates total reference items, inventory items, owned counts (`status = 'OWNED'`), and wanted counts (`status = 'WANTED'`) grouped by category schema. Powers the high-performance reference data dashboard.
 5. **`printable_page_element_view`**: Denormalizes album page elements by joining `page_element` with `reference_item_view`, `inventory_item`, and `condition_grade`, simplifying the Page Editor UI and AlbumEasy PDF generation.
 6. **`country_summary_view`**: Computes total reference items, inventory counts, owned items, and wanted items grouped per country.
 7. **`publisher_summary_view`**: Computes item counts and owned/wanted inventory statistics grouped per catalog publisher.
 8. **`location_view`**: Performs hierarchical self-joins on `location` to resolve parent/grandparent relationships and generate a human-readable `full_path` string (e.g., `"Main Cabinet > Binder 1 > Page 3"`).
 9. **`saved_dataset_view`**: Joins `saved_dataset` with `category_schema` to resolve human-readable category names and codes alongside dataset queries.
+
+### Self-Healing View Migrations (`DatabaseMigrationManager`)
+
+Because SQLite views are not automatically recreated by SQLDelight's version-based migrations, `DatabaseMigrationManager.migrateIfNeeded()` ends with `ensureInventoryItemViewUpToDate(driver)`. It inspects `PRAGMA table_info(inventory_item_view)` and, if expected columns (e.g., `quantity`) are missing, drops and recreates the view from the canonical definition. When adding computed columns to a view, extend this check so pre-existing databases heal themselves independently of `PRAGMA user_version`.
+
+---
+
+## 6a. Reference Data Seeding & Import Overrides
+
+Reference data (locations, categories, countries, denominations, publishers, catalog aliases) can be seeded from three sources, orchestrated by **`ReferenceDataImporter`** (`feature/referencedata/domain/ReferenceDataImporter.kt`):
+
+1. **User override files**: `*_reference_data.json` files in the Blueprints/Layouts directory (resolved via `ExternalToolsLauncher.getLayoutsDir()`), read by `ReferenceDataOverridesManager`.
+2. **Compiled factory defaults**: `SysReferenceDataDefaults` (`feature/referencedata/domain/SysReferenceDataDefaults.kt`) embeds canonical JSON blueprints (`STAMPS_REFERENCE_DATA`, `COINS_REFERENCE_DATA`, `BANKNOTES_REFERENCE_DATA`, `COLNECT_REFERENCE_DATA`, `GENERIC_REFERENCE_DATA`) mapped via `FACTORY_REFERENCE_DATA` (keys normalize both bare names like `"colnect"` and filenames like `"colnect_reference_data.json"`).
+3. **Bundled resources**: `shared/src/commonMain/composeResources/files/reference_data.json` and `colnect_reference_data.json` ship as starter templates.
+
+**Seeding precedence** (`seedLocations()` with no filename): the default `reference_data.json`, then all user `*_reference_data.json` files, then factory defaults — combined into one list and de-duplicated by trimmed location name (first occurrence wins). Seeding is idempotent: `InventoryRepository.ensureLocationExists(name, type, parentLocationId, id)` resolves by name and inserts only when missing.
+
+**Call sites**: `ReferenceDataImporter` is *not* a Koin bean. It is constructed inline at startup — in `AppOrchestrator.initDatabase()` (desktop, direct SQL) and in `App.kt`'s `LaunchedEffect` (shared, with `InventoryRepository`) — and only runs when `getAllLocations()` is empty. `importReferenceData()` (categories/countries/denominations/publishers) uses the optional repositories when supplied, falling back to direct queries.
+
+**Override file format** (`ReferenceDataOverrides` in `ReferenceDataSeed.kt`): all fields optional — `globalDefaultCatalog`, `categories[]`, `countries[]` (with per-category `defaultCatalogs`), `denominations[]` (countryName, names, symbol, displayName, isSymbolPrefix, baseMultiplier), `locations[]` (name, type, parentLocationId), `publishers{code:name}`, `catalogAliases{alias:code}`.
+
+**Editing UI**: `ImportOverridesViewModel` + `ImportOverridesEditor` provide the "Import Overrides (Global)" full-screen editor (drawer → Configuration), with six tabs (Catalog Aliases, Publishers, Categories, Countries, Denominations, Locations) and auto-save to disk on every edit.
+
+---
+
+## 6b. Per-Category Inventory Schemas
+
+Alongside the catalog schema, every category owns an **inventory schema** stored as a JSON `List<FieldDefinition>` in `category_schema.inventory_schema_definition` (sibling of `schema_definition`), read/written through `CategoriesRepository.updateCategory(..., inventorySchemaDefinition)`.
+
+- **`CoreSchemaManager.DEFAULT_INVENTORY_SCHEMA`** defines the 9 core inventory fields (Condition, Condition Code, Condition Name, Location, Quantity, Status, Purchase Price, Acquisition Date, Notes) with their `core_mapping` and `import_aliases`.
+- **`CoreSchemaManager.normalizeInventorySchema(schema)`** canonicalizes user fields against the defaults (by name, core_mapping, or alias), appends any missing defaults, and de-duplicates by lowercase name (preferring entries with a `template`).
+- **`CategorySchemaUseCases`** exposes `getInventorySchema(categoryId)`, `updateInventorySchema(...)`, `saveInventorySchemaAsBlueprint(...)` (persists to the category's schema column), and `getSuggestedInventoryFields(categoryId)` (category-aware suggestions: stamp → Gum/Centering/Faults/…, coin → Strike/Luster/Eye Appeal/…, generic → Certification Number/Grading Company/Provenance/Comments).
+- **UI**: `SchemaEditorView` renders a `TabRow` driven by `enum class SchemaEditorTab { CATALOG, INVENTORY }`. The Inventory screen opens the editor with `initialTab = INVENTORY`; Catalog opens on `CATALOG`. "Re-apply Schema to All Items" is catalog-only.
+- **`InventoryFieldDefinition`** is a lighter serializable model with bidirectional converters `toFieldDefinition()` / `toInventoryFieldDefinition()`.
+- **`InventoryLayoutViewModel.getCategoryFields()`** appends inventory schema fields to catalog fields (distinct by lowercase name) so they become selectable layout columns.
+
+### Inventory Dynamic Querying
+
+`InventoryRepositoryImpl` optionally receives the `SqlDriver` (injected in `repositoryModule`). When present, `searchInventoryItemsPaged`/`searchInventoryItemsCount` build SQL dynamically over `inventory_item_view` using the same `QueryParser` + `DynamicQueryBuilder` pipeline as the catalog (ids first with LIMIT/OFFSET, then `getInventoryItemsByIds`), falling back to static SQLDelight queries when the driver is null or on SQL errors. Inventory search also matches `catalog_code`.
+
+---
+
+## 6c. Add to Album Flow
+
+`AddToAlbumViewModel` (`feature/catalog/presentation/AddToAlbumViewModel.kt`, registered as `factory { AddToAlbumViewModel(get(), get()) }` with `AlbumRepository` + `SettingsRepository`) powers `AddToAlbumDialog`:
+
+- **Confirm mode**: on load it resolves `settingsRepository.lastSelectedAlbumId/PageId`; if both exist, the dialog shows a one-tap "Add to: Album / Page" confirmation with a "Change Album/Page" escape hatch. After a successful add, the selection is persisted as the new last-used pair.
+- **In-dialog creation (ViewModel-level)**: `CreateAlbum(name)` creates an A4 album (210×297, 15mm margins, 5mm spacing, 0.5 mount border) plus an initial "Page 1"; `CreatePage(title?)` appends a page with the next sequence number. These intents are implemented and tested but not yet surfaced in `AddToAlbumDialog`'s UI.
+- **Mounting side effect**: adding a page element with a non-null `inventoryItemId` calls `albumRepository.unmountAndClearLocations(...)`, unmounting the physical item from any previous album slot and clearing its generic storage locations.
+- **Entry points**: "Add to Album" context-menu item on catalog TABLE and CARD views (not Gallery) via `ReferenceItemContextMenu`, and on inventory rows/cards in `InventoryListScreen` (passing both reference and inventory ids).
+
+---
+
+## 6d. Gallery Caption Fields
+
+Gallery cards support **three caption slots** — `captionFieldId` (primary), `captionFieldId2` (secondary), and `captionFieldId3` (tertiary) — persisted per category in the gallery layout blueprint properties (`LayoutSettingsManager`, `GalleryLayoutSettings`).
+
+- Each caption accepts either a plain field id/name or a **formula expression** containing `${...}` tokens with pipe fallbacks (e.g., `"${Catalog Ref} - ${Location|Unassigned} (Qty: ${Quantity|1})"`).
+- Evaluation lives in `CatalogGalleryView.kt`: `evaluateGalleryCaption(...)` handles template interpolation and `resolveGalleryFieldValue(...)` resolves tokens against table columns, `CoreFieldResolver` inventory mappings, `inventoryCustomAttributes`, and `referenceItem.details` (in that order).
+- Configuration UI: `ColumnSettingsPanel` (gallery section) provides Primary/Secondary/Tertiary dropdowns with "None", "Custom Expression…" (opens `FormulaEditorDialog`), and all available columns; intents flow through `LayoutIntent.SetGalleryCaptionFieldId/2/3`.
 
 ---
 

@@ -143,6 +143,11 @@ class LayoutStateManager(
                     "captionFieldId2",
                     intent.id,
                 ) { it.copy(captionFieldId2 = intent.id) }
+            is LayoutIntent.SetGalleryCaptionFieldId3 ->
+                updateGalleryProperty(
+                    "captionFieldId3",
+                    intent.id,
+                ) { it.copy(captionFieldId3 = intent.id) }
             is LayoutIntent.SetGalleryForceSquareAspect ->
                 updateGalleryProperty("forceSquareAspect", intent.force) {
                     it.copy(forceSquareAspect = intent.force)
@@ -470,6 +475,13 @@ class LayoutStateManager(
     fun setGalleryCaptionFieldId(id: String?) = updateGalleryProperty("captionFieldId", id) { it.copy(captionFieldId = id) }
 
     fun setGalleryCaptionFieldId2(id: String?) = updateGalleryProperty("captionFieldId2", id) { it.copy(captionFieldId2 = id) }
+
+    /**
+     * Sets the field ID to display as the third caption in gallery layout.
+     *
+     * @param id The field ID or column identifier, or null to disable.
+     */
+    fun setGalleryCaptionFieldId3(id: String?) = updateGalleryProperty("captionFieldId3", id) { it.copy(captionFieldId3 = id) }
 
     fun setGalleryForceSquareAspect(force: Boolean) =
         updateGalleryProperty(
