@@ -239,6 +239,33 @@ class AppOrchestrator(
     }
 
     /**
+     * Resolves and normalizes an initial path string into a [File] object, supporting tilde expansion.
+     */
+    private fun resolveInitialFile(path: String): File? {
+        val cleanPath = path.trim().removeSurrounding("\"").removeSurrounding("'")
+        val resolvedPath =
+            when {
+                cleanPath == "~" -> userHomeDir
+                cleanPath.startsWith("~/") -> userHomeDir + File.separator + cleanPath.removePrefix("~/")
+                cleanPath.startsWith("~\\") -> userHomeDir + File.separator + cleanPath.removePrefix("~\\")
+                cleanPath.isBlank() -> null
+                else -> cleanPath
+            } ?: return null
+        return File(resolvedPath)
+    }
+
+    /**
+     * Locates the active or topmost visible Swing window/dialog to use as parent for modal dialogs.
+     */
+    private fun findActiveWindow(): java.awt.Window? {
+        val allWindows = java.awt.Window.getWindows()
+        return allWindows.lastOrNull { it is java.awt.Dialog && it.isVisible }
+            ?: java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().activeWindow
+            ?: allWindows.firstOrNull { it.isActive }
+            ?: allWindows.firstOrNull()
+    }
+
+    /**
      * Opens a native directory chooser dialog and invokes the callback with the selected directory path.
      *
      * @param title Title to display on the directory chooser dialog.
@@ -250,22 +277,31 @@ class AppOrchestrator(
         currentDir: String,
         onSelected: (String) -> Unit,
     ) {
+        val initialFile = resolveInitialFile(currentDir)
         val fileChooser =
-            JFileChooser(currentDir).apply {
+            JFileChooser().apply {
                 fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
                 dialogTitle = title
+                if (initialFile != null) {
+                    if (initialFile.isDirectory) {
+                        currentDirectory = initialFile
+                    } else if (initialFile.parentFile?.exists() == true) {
+                        currentDirectory = initialFile.parentFile
+                    }
+                }
             }
-        val result = fileChooser.showOpenDialog(null)
-        if (result == JFileChooser.APPROVE_OPTION) {
+        val activeWindow = findActiveWindow()
+        val result = fileChooser.showOpenDialog(activeWindow)
+        if (result == JFileChooser.APPROVE_OPTION && fileChooser.selectedFile != null) {
             onSelected(fileChooser.selectedFile.absolutePath)
         }
     }
 
     /**
-     * Opens a native file chooser dialog and invokes the callback with the selected file path.
+     * Opens a native file dialog and invokes the callback with the selected file path.
      *
-     * @param title Title to display on the file chooser dialog.
-     * @param currentDir The initial directory to open.
+     * @param title Title to display on the file dialog.
+     * @param currentDir The initial directory or file to open.
      * @param onSelected Callback invoked with the selected absolute file path.
      */
     fun handleFileSelection(
@@ -273,14 +309,35 @@ class AppOrchestrator(
         currentDir: String,
         onSelected: (String) -> Unit,
     ) {
-        val fileChooser =
-            JFileChooser(currentDir).apply {
-                fileSelectionMode = JFileChooser.FILES_ONLY
-                dialogTitle = title
+        val initialFile = resolveInitialFile(currentDir)
+        val activeWindow = findActiveWindow()
+        val dialog =
+            when (activeWindow) {
+                is java.awt.Dialog -> FileDialog(activeWindow, title, FileDialog.LOAD)
+                is Frame -> FileDialog(activeWindow, title, FileDialog.LOAD)
+                else -> FileDialog(null as Frame?, title, FileDialog.LOAD)
             }
-        val result = fileChooser.showOpenDialog(null)
-        if (result == JFileChooser.APPROVE_OPTION) {
-            onSelected(fileChooser.selectedFile.absolutePath)
+        if (initialFile != null) {
+            if (initialFile.isDirectory) {
+                dialog.directory = initialFile.absolutePath
+            } else {
+                if (initialFile.parentFile?.exists() == true) {
+                    dialog.directory = initialFile.parentFile?.absolutePath
+                }
+                if (initialFile.exists()) {
+                    dialog.file = initialFile.name
+                }
+            }
+        } else {
+            dialog.directory = getTransferLocation()
+        }
+        dialog.isAlwaysOnTop = true
+        dialog.isVisible = true
+
+        val dir = dialog.directory
+        val file = dialog.file
+        if (dir != null && file != null) {
+            onSelected(File(dir, file).absolutePath)
         }
     }
 

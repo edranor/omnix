@@ -636,7 +636,7 @@ fun SettingsScreen(
                         CustomToolsSettingsPanel()
                     }
                     "Importers" -> {
-                        CustomScriptsSettingsPanel()
+                        CustomScriptsSettingsPanel(onSelectFile = onSelectFile)
                     }
                 }
             }

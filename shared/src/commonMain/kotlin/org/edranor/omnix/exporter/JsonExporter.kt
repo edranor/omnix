@@ -83,10 +83,10 @@ data class ExportImageModel(
 @Serializable
 data class OmnixExportItem(
     val item: ReferenceItemModel,
-    val exportCategory: ExportCategoryModel?,
-    val country: CountryModel?,
-    val denomination: DenominationModel?,
-    val source: DataSourceModel?,
+    val exportCategory: ExportCategoryModel? = null,
+    val country: CountryModel? = null,
+    val denomination: DenominationModel? = null,
+    val source: DataSourceModel? = null,
     val images: List<ExportImageModel>? = null,
 )
 

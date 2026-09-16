@@ -194,15 +194,30 @@ fun SelectFileDialog(
     var selectedFiles by remember { mutableStateOf(setOf<String>()) }
     var filterType by remember { mutableStateOf("All") }
     var selectedScriptId by remember { mutableStateOf<Long?>(null) }
+    val sortedAvailableFiles =
+        remember(availableFiles) {
+            availableFiles.sortedWith(compareBy<String, String>(String.CASE_INSENSITIVE_ORDER) { it }.thenBy { it })
+        }
 
     AlertDialog(
         modifier = Modifier.width(600.dp),
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
-            if (availableFiles.isEmpty()) {
+            if (sortedAvailableFiles.isEmpty()) {
                 Text("No files found.")
             } else {
+                val filteredFiles =
+                    remember(sortedAvailableFiles, filterType) {
+                        sortedAvailableFiles.filter {
+                            when (filterType) {
+                                "CSV" -> it.endsWith(".csv", ignoreCase = true)
+                                "JSON" -> it.endsWith(".json", ignoreCase = true)
+                                else -> true
+                            }
+                        }
+                    }
+
                 Column {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -226,15 +241,6 @@ fun SelectFileDialog(
                             }
                         }
 
-                        val filteredFiles =
-                            availableFiles.filter {
-                                when (filterType) {
-                                    "CSV" -> it.endsWith(".csv", ignoreCase = true)
-                                    "JSON" -> it.endsWith(".json", ignoreCase = true)
-                                    else -> true
-                                }
-                            }
-
                         TextButton(onClick = {
                             val filteredSet = filteredFiles.toSet()
                             if (selectedFiles.containsAll(filteredSet)) {
@@ -247,15 +253,6 @@ fun SelectFileDialog(
                             Text(if (filteredSet.isNotEmpty() && selectedFiles.containsAll(filteredSet)) "Deselect All" else "Select All")
                         }
                     }
-
-                    val filteredFiles =
-                        availableFiles.filter {
-                            when (filterType) {
-                                "CSV" -> it.endsWith(".csv", ignoreCase = true)
-                                "JSON" -> it.endsWith(".json", ignoreCase = true)
-                                else -> true
-                            }
-                        }
 
                     if (filteredFiles.isEmpty()) {
                         Text("No files match the filter.", modifier = Modifier.padding(16.dp))
@@ -323,7 +320,10 @@ fun SelectFileDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { onFileSelected(selectedFiles.toList(), selectedScriptId) },
+                onClick = {
+                    val orderedSelection = sortedAvailableFiles.filter { it in selectedFiles }
+                    onFileSelected(orderedSelection, selectedScriptId)
+                },
                 enabled = selectedFiles.isNotEmpty(),
             ) {
                 Text("Import")
@@ -486,11 +486,15 @@ fun DeleteDataFileDialog(
     onFileDeleted: (String) -> Unit,
 ) {
     var fileToDelete by remember { mutableStateOf<String?>(null) }
+    val sortedAvailableFiles =
+        remember(availableFiles) {
+            availableFiles.sortedWith(compareBy<String, String>(String.CASE_INSENSITIVE_ORDER) { it }.thenBy { it })
+        }
     DialogWindow(onCloseRequest = onDismiss, title = "Manage Data Files") {
         Column(modifier = Modifier.padding(16.dp)) {
             Text("Select a data file to delete:", style = MaterialTheme.typography.h6)
             Spacer(modifier = Modifier.padding(8.dp))
-            if (availableFiles.isEmpty()) {
+            if (sortedAvailableFiles.isEmpty()) {
                 Text("No data files found.", modifier = Modifier.weight(1f))
             } else {
                 val listState = rememberLazyListState()
@@ -498,8 +502,8 @@ fun DeleteDataFileDialog(
                     state = listState,
                     modifier = Modifier.weight(1f).pageUpDownScroll(listState),
                 ) {
-                    items(availableFiles.size) { index ->
-                        val file = availableFiles[index]
+                    items(sortedAvailableFiles.size) { index ->
+                        val file = sortedAvailableFiles[index]
                         Card(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                             elevation = 2.dp,

@@ -816,7 +816,12 @@ class LayoutSettingsManager(
      * @return The active [LayoutMode], defaulting to [LayoutMode.TABLE].
      */
     fun loadLayoutMode(categoryId: String?): LayoutMode {
-        val saved = settingsRepository?.getSetting("sys_layout_mode_${categoryId ?: "default"}")
+        val key = "sys_layout_mode_${categoryId ?: "default"}"
+        val dbSaved = databaseSettingsRepository?.getSetting(key)
+        if (!dbSaved.isNullOrBlank()) {
+            return runCatching { LayoutMode.valueOf(dbSaved) }.getOrDefault(LayoutMode.TABLE)
+        }
+        val saved = settingsRepository?.getSetting(key)
         return if (!saved.isNullOrBlank()) {
             runCatching { LayoutMode.valueOf(saved) }.getOrDefault(LayoutMode.TABLE)
         } else {
@@ -834,7 +839,9 @@ class LayoutSettingsManager(
         categoryId: String?,
         mode: LayoutMode,
     ) {
-        settingsRepository?.upsertSetting("sys_layout_mode_${categoryId ?: "default"}", mode.name)
+        val key = "sys_layout_mode_${categoryId ?: "default"}"
+        databaseSettingsRepository?.upsertSetting(key, mode.name)
+        settingsRepository?.removeSetting(key)
     }
 
     /**

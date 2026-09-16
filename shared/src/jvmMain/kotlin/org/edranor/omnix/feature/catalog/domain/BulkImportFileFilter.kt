@@ -94,7 +94,10 @@ object BulkImportFileFilter {
      */
     fun resolveAvailableDataFiles(directory: File): List<String> {
         if (!directory.exists() || !directory.isDirectory) return emptyList()
-        return directory.listFiles { file -> isSupportedDataFile(file) }?.map { it.name } ?: emptyList()
+        return directory.listFiles { file -> isSupportedDataFile(file) }
+            ?.map { it.name }
+            ?.sortedWith(compareBy<String, String>(String.CASE_INSENSITIVE_ORDER) { it }.thenBy { it })
+            ?: emptyList()
     }
 
     /**
@@ -105,6 +108,9 @@ object BulkImportFileFilter {
      */
     fun resolveAvailableDatabaseFiles(directory: File): List<String> {
         if (!directory.exists() || !directory.isDirectory) return emptyList()
-        return directory.listFiles { file -> isDatabaseFile(file) }?.map { it.name } ?: emptyList()
+        return directory.listFiles { file -> isDatabaseFile(file) }
+            ?.map { it.name }
+            ?.sortedWith(compareBy<String, String>(String.CASE_INSENSITIVE_ORDER) { it }.thenBy { it })
+            ?: emptyList()
     }
 }

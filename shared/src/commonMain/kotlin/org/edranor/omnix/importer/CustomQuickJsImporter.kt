@@ -46,7 +46,17 @@ class CustomQuickJsImporter(
 
             val jsStringLiteral = Json.encodeToString(inputObjects)
             js.evaluate<Any>("var inputCsvStr = $jsStringLiteral;")
-            jsonContent = js.evaluate<String>("processCsvContents(inputCsvStr)")
+            val evalCode =
+                """
+                if (typeof processCsvContents === 'function') {
+                    processCsvContents(inputCsvStr);
+                } else if (typeof processColnectCsvContents === 'function') {
+                    processColnectCsvContents(inputCsvStr);
+                } else {
+                    JSON.stringify({ error: "No entry point found: define processCsvContents or processColnectCsvContents" });
+                }
+                """.trimIndent()
+            jsonContent = js.evaluate<String>(evalCode)
         } catch (e: Exception) {
             println("QuickJS error: ${e.message}")
             return ImportResult(0, listOf("QuickJS error: ${e.message}"))

@@ -398,5 +398,9 @@ function processColnectCsvContents(inputContentsStr) {
     
     return JSON.stringify(outputData);
 }
+
+if (typeof processCsvContents === 'undefined') {
+    var processCsvContents = processColnectCsvContents;
+}
 """
 }

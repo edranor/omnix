@@ -5,6 +5,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -16,8 +17,17 @@ import org.edranor.omnix.feature.settings.presentation.CustomScriptsViewModel
 import org.koin.compose.viewmodel.koinViewModel
 import org.edranor.omnix.database.Custom_script as CustomScript
 
+/**
+ * Settings panel for managing custom importer scripts.
+ *
+ * @param viewModel The view model managing script states and intents.
+ * @param onSelectFile Optional callback for picking a script file from the filesystem.
+ */
 @Composable
-fun CustomScriptsSettingsPanel(viewModel: CustomScriptsViewModel = koinViewModel()) {
+fun CustomScriptsSettingsPanel(
+    viewModel: CustomScriptsViewModel = koinViewModel(),
+    onSelectFile: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)? = null,
+) {
     val state = viewModel.state.collectAsState()
     val scripts = state.value.scripts
     var editingScript by remember { mutableStateOf<CustomScript?>(null) }
@@ -106,19 +116,51 @@ fun CustomScriptsSettingsPanel(viewModel: CustomScriptsViewModel = koinViewModel
                 }
                 isEditing = false
             },
+            onSelectFile = onSelectFile,
         )
     }
 }
 
+/**
+ * Dialog for editing or adding a custom importer script.
+ *
+ * @param script The script to edit or an empty template for a new script.
+ * @param onDismiss Callback invoked when the dialog is dismissed without saving.
+ * @param onSave Callback invoked with the updated script details when saved.
+ * @param onSelectFile Optional callback for browsing and selecting a script file.
+ */
 @Composable
 fun CustomScriptEditorDialog(
     script: CustomScript,
     onDismiss: () -> Unit,
     onSave: (CustomScript) -> Unit,
+    onSelectFile: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)? = null,
 ) {
     var name by remember { mutableStateOf(script.name) }
     var content by remember { mutableStateOf(script.script_content) }
     var filePath by remember { mutableStateOf("") }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    val handleFileLoaded = { path: String ->
+        filePath = path
+        val readResult = org.edranor.omnix.util.FileReader.readFileContent(path)
+        if (readResult.startsWith("Error reading file:")) {
+            errorMessage = readResult
+        } else {
+            errorMessage = null
+            content = readResult
+            if (name.isBlank()) {
+                val derivedName =
+                    path
+                        .substringAfterLast('/')
+                        .substringAfterLast('\\')
+                        .substringBeforeLast('.')
+                if (derivedName.isNotBlank()) {
+                    name = derivedName
+                }
+            }
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -142,16 +184,53 @@ fun CustomScriptEditorDialog(
                 ) {
                     OutlinedTextField(
                         value = filePath,
-                        onValueChange = { filePath = it },
+                        onValueChange = {
+                            filePath = it
+                            errorMessage = null
+                        },
                         label = { Text("Load from File (Absolute Path)") },
                         modifier = Modifier.weight(1f),
+                        isError = errorMessage != null,
+                        supportingText =
+                            errorMessage?.let { errorText ->
+                                {
+                                    Text(
+                                        text = errorText,
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
+                                }
+                            },
+                        trailingIcon =
+                            if (onSelectFile != null) {
+                                {
+                                    IconButton(
+                                        onClick = {
+                                            onSelectFile("Select Script File", filePath) { selectedPath ->
+                                                handleFileLoaded(selectedPath)
+                                            }
+                                        },
+                                    ) {
+                                        Icon(
+                                            Icons.Outlined.Folder,
+                                            contentDescription = "Browse Script File",
+                                        )
+                                    }
+                                }
+                            } else {
+                                null
+                            },
                     )
                     Button(
                         onClick = {
                             if (filePath.isNotBlank()) {
-                                content = org.edranor.omnix.util.FileReader.readFileContent(filePath)
+                                handleFileLoaded(filePath)
+                            } else if (onSelectFile != null) {
+                                onSelectFile("Select Script File", filePath) { selectedPath ->
+                                    handleFileLoaded(selectedPath)
+                                }
                             }
                         },
+                        enabled = filePath.isNotBlank() || onSelectFile != null,
                     ) {
                         Text("Load")
                     }

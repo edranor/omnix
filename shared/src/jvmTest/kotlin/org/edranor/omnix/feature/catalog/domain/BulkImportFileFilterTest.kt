@@ -138,4 +138,55 @@ class BulkImportFileFilterTest {
         val nonExistent = File(folder, "does_not_exist")
         assertTrue(BulkImportFileFilter.resolveAvailableDatabaseFiles(nonExistent).isEmpty())
     }
+
+    @Test
+    fun testResolveAvailableDataFilesSortedAlphabetically() {
+        val folder = tempFolder.newFolder("transfers_sorted")
+        File(folder, "zebra.csv").createNewFile()
+        File(folder, "Alpha.csv").createNewFile()
+        File(folder, "beta.json").createNewFile()
+        File(folder, "apple.csv").createNewFile()
+        File(folder, "2024_report.csv").createNewFile()
+        File(folder, "10_summary.json").createNewFile()
+        File(folder, "invalid.txt").createNewFile()
+        File(folder, "subfolder.csv").mkdir()
+
+        val files = BulkImportFileFilter.resolveAvailableDataFiles(folder)
+        assertEquals(
+            listOf(
+                "10_summary.json",
+                "2024_report.csv",
+                "Alpha.csv",
+                "apple.csv",
+                "beta.json",
+                "zebra.csv",
+            ),
+            files,
+        )
+    }
+
+    @Test
+    fun testResolveAvailableDataFilesCaseInsensitiveWithTieBreak() {
+        val folder = tempFolder.newFolder("transfers_case_tiebreak")
+        File(folder, "item.csv").createNewFile()
+        File(folder, "Item.csv").createNewFile()
+        File(folder, "ITEM.json").createNewFile()
+
+        val files = BulkImportFileFilter.resolveAvailableDataFiles(folder)
+        // "Item.csv" and "item.csv" come before "ITEM.json" because 'c' < 'j'.
+        // "Item.csv" precedes "item.csv" because natural ASCII tie-breaker places uppercase before lowercase.
+        assertEquals(listOf("Item.csv", "item.csv", "ITEM.json"), files)
+    }
+
+    @Test
+    fun testResolveAvailableDatabaseFilesSortedAlphabetically() {
+        val folder = tempFolder.newFolder("databases_sorted")
+        File(folder, "zebra.db").createNewFile()
+        File(folder, "Alpha.db").createNewFile()
+        File(folder, "beta.db").createNewFile()
+        File(folder, "db_dir.db").mkdir()
+
+        val files = BulkImportFileFilter.resolveAvailableDatabaseFiles(folder)
+        assertEquals(listOf("Alpha.db", "beta.db", "zebra.db"), files)
+    }
 }

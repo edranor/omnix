@@ -712,7 +712,7 @@ object SysCategoryDefaults {
         }
       ],
       "properties": {
-        "abbreviations": "Catalog Ref:Catelog,Issue Date:Issued,Face Value:FV"
+        "abbreviations": "Catalog Ref:Catalog,Issue Date:Issued,Face Value:FV"
       }
     },
     {
