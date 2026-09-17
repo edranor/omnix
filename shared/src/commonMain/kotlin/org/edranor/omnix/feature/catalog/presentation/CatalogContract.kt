@@ -61,6 +61,30 @@ sealed interface CatalogIntent {
 
     data class DeleteAllMatchingItems(val onSuccess: (() -> Unit)?, val onError: ((String) -> Unit)?) : CatalogIntent
 
+    /**
+     * Intent to add all matching catalog items to inventory at a specific location.
+     *
+     * @property locationId The target storage location ID.
+     * @property onSuccess Callback invoked when the bulk add succeeds.
+     * @property onError Callback invoked with an error message on failure.
+     */
+    data class BulkAddToInventory(
+        val locationId: String,
+        val onSuccess: (() -> Unit)? = null,
+        val onError: ((String) -> Unit)? = null,
+    ) : CatalogIntent
+
+    /**
+     * Intent to add all matching catalog items to the user's wishlist.
+     *
+     * @property onSuccess Callback invoked when the bulk add succeeds.
+     * @property onError Callback invoked with an error message on failure.
+     */
+    data class BulkAddToWishlist(
+        val onSuccess: (() -> Unit)? = null,
+        val onError: ((String) -> Unit)? = null,
+    ) : CatalogIntent
+
     data class UpdateCategorySchema(val newSchema: List<FieldDefinition>) : CatalogIntent
 
     /**

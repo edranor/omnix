@@ -15,6 +15,9 @@ import org.edranor.omnix.feature.catalog.ui.AdvancedSortDialog
 import org.edranor.omnix.feature.catalog.ui.SaveDatasetDialog
 import org.edranor.omnix.feature.catalog.ui.dialogs.*
 
+/**
+ * Orchestrates dialog presentation and state management for the catalog screen.
+ */
 @Composable
 fun CatalogDialogOrchestrator(
     viewModel: CatalogViewModel,
@@ -31,6 +34,10 @@ fun CatalogDialogOrchestrator(
     onShowManageDatasetsDialogChange: (Boolean) -> Unit,
     showBulkDeleteDialog: Boolean,
     onShowBulkDeleteDialogChange: (Boolean) -> Unit,
+    showBulkAddToInventoryDialog: Boolean = false,
+    onShowBulkAddToInventoryDialogChange: (Boolean) -> Unit = {},
+    showBulkAddToWishlistDialog: Boolean = false,
+    onShowBulkAddToWishlistDialogChange: (Boolean) -> Unit = {},
     onShowSearchBarChange: (Boolean) -> Unit,
     onShowSortBarChange: (Boolean) -> Unit,
     dynamicDetails: List<String>,
@@ -147,6 +154,44 @@ fun CatalogDialogOrchestrator(
                 },
             )
             onShowBulkDeleteDialogChange(false)
+        },
+    )
+
+    val locations by viewModel.locations.collectAsState(initial = emptyList())
+
+    BulkAddToInventoryDialog(
+        showDialog = showBulkAddToInventoryDialog,
+        totalCount = totalCount,
+        locations = locations,
+        onDismissRequest = { onShowBulkAddToInventoryDialogChange(false) },
+        onConfirm = { locationId ->
+            viewModel.bulkAddToInventory(
+                locationId = locationId,
+                onSuccess = {
+                    coroutineScope.launch { snackbarHostState.showSnackbar("Added $totalCount items to inventory") }
+                },
+                onError = { error ->
+                    coroutineScope.launch { snackbarHostState.showSnackbar(error) }
+                },
+            )
+            onShowBulkAddToInventoryDialogChange(false)
+        },
+    )
+
+    BulkAddToWishlistDialog(
+        showDialog = showBulkAddToWishlistDialog,
+        totalCount = totalCount,
+        onDismissRequest = { onShowBulkAddToWishlistDialogChange(false) },
+        onConfirm = {
+            viewModel.bulkAddToWishlist(
+                onSuccess = {
+                    coroutineScope.launch { snackbarHostState.showSnackbar("Added $totalCount items to wishlist") }
+                },
+                onError = { error ->
+                    coroutineScope.launch { snackbarHostState.showSnackbar(error) }
+                },
+            )
+            onShowBulkAddToWishlistDialogChange(false)
         },
     )
 }

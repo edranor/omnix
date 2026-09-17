@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DisplaySettings
@@ -43,10 +44,14 @@ import omnix.shared.generated.resources.Res
 import omnix.shared.generated.resources.str
 import omnix.shared.generated.resources.str_1
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
+import org.edranor.omnix.feature.catalog.ui.WishlistAddIcon
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 import org.edranor.omnix.ui.components.table.LayoutMode
 import org.jetbrains.compose.resources.stringResource
 
+/**
+ * Top app bar for the catalog screen featuring category selection, layout switching, dataset saving, and extension actions.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CatalogTopAppBar(
@@ -69,6 +74,8 @@ fun CatalogTopAppBar(
     onShowManageDatasetsDialog: () -> Unit,
     onShowSaveDatasetDialog: () -> Unit,
     onShowBulkDeleteDialog: () -> Unit,
+    onShowBulkAddToInventoryDialog: () -> Unit = {},
+    onShowBulkAddToWishlistDialog: () -> Unit = {},
     onSetShowSettingsPanel: (Boolean) -> Unit,
     onSetShowSearchBar: (Boolean) -> Unit,
     onSetShowSortBar: (Boolean) -> Unit,
@@ -351,6 +358,30 @@ fun CatalogTopAppBar(
                         enabled = activeCategoryId != null,
                     )
                     if (totalCount > 0) {
+                        HorizontalDivider()
+                        DropdownMenuItem(
+                            text = { Text("Add Selected to Inventory...") },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Outlined.Add,
+                                    contentDescription = "Add Selected to Inventory",
+                                )
+                            },
+                            onClick = {
+                                onShowBulkAddToInventoryDialog()
+                                showMoreActionsMenu = false
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Add Selected to Wishlist...") },
+                            leadingIcon = {
+                                WishlistAddIcon(tint = MaterialTheme.colorScheme.onSurface)
+                            },
+                            onClick = {
+                                onShowBulkAddToWishlistDialog()
+                                showMoreActionsMenu = false
+                            },
+                        )
                         DropdownMenuItem(
                             text = { Text("Delete All Matching Items") },
                             leadingIcon = {

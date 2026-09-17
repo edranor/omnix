@@ -70,7 +70,20 @@ val appModule =
         factory { org.edranor.omnix.feature.catalog.domain.usecase.ImageManagementUseCases(get()) }
         factory { org.edranor.omnix.feature.catalog.domain.usecase.SearchUseCases(get()) }
         factory { CatalogLayoutViewModel(getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull()) }
-        factory { CatalogViewModel(getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull(), get()) }
+        factory {
+            CatalogViewModel(
+                getOrNull(),
+                getOrNull(),
+                getOrNull(),
+                getOrNull(),
+                getOrNull(),
+                getOrNull(),
+                getOrNull(),
+                getOrNull(),
+                get(),
+                inventoryRepository = getOrNull(),
+            )
+        }
         factory { org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel(getOrNull()) }
         factory { org.edranor.omnix.feature.catalog.presentation.CategorySchemaViewModel(getOrNull()) }
         factory { org.edranor.omnix.feature.catalog.presentation.AddToAlbumViewModel(get(), get()) }

@@ -87,6 +87,59 @@ class InventoryRepositoryTest {
         }
 
     @Test
+    fun testInsertInventoryItems_bulk() =
+        runTest {
+            val location =
+                org.edranor.omnix.feature.inventory.domain.LocationModel(
+                    id = "loc-bulk-1",
+                    parentLocationId = null,
+                    type = "BOX",
+                    name = "Box 1",
+                )
+            repository.insertLocation(location)
+
+            val items =
+                (1..5).map { i ->
+                    InventoryItemModel(
+                        id = "bulk-item-$i",
+                        referenceItemId = "ref-$i",
+                        conditionId = null,
+                        status = if (i % 2 == 0) InventoryStatus.WANTED else InventoryStatus.OWNED,
+                        purchasePrice = 10.0 * i,
+                        acquisitionDate = "2026-01-0$i",
+                        customAttributes = "{}",
+                        locationQuantities =
+                            if (i % 2 == 0) {
+                                emptyList()
+                            } else {
+                                listOf(
+                                    org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel(
+                                        locationId = "loc-bulk-1",
+                                        locationName = "Box 1",
+                                        quantity = i,
+                                    ),
+                                )
+                            },
+                    )
+                }
+
+            repository.insertInventoryItems(items)
+
+            val allItems = repository.getAllInventoryItems().first()
+            assertEquals(5, allItems.size)
+            val ownedItem1 = allItems.find { it.id == "bulk-item-1" }
+            val wantedItem2 = allItems.find { it.id == "bulk-item-2" }
+            assertEquals(InventoryStatus.OWNED, ownedItem1?.status)
+            assertEquals("loc-bulk-1", ownedItem1?.locationQuantities?.firstOrNull()?.locationId)
+            assertEquals(1, ownedItem1?.locationQuantities?.firstOrNull()?.quantity)
+            assertEquals(InventoryStatus.WANTED, wantedItem2?.status)
+            assertTrue(wantedItem2?.locationQuantities?.isEmpty() == true)
+
+            // Also test empty list does not throw
+            repository.insertInventoryItems(emptyList())
+        }
+
+    @Test
     fun testUpdateInventoryItem() =
         runTest {
             val item =

@@ -65,6 +65,13 @@ interface InventoryRepository {
     suspend fun insertInventoryItem(item: InventoryItemModel)
 
     /**
+     * Inserts multiple new inventory item records in bulk.
+     *
+     * @param items The list of inventory items to persist.
+     */
+    suspend fun insertInventoryItems(items: List<InventoryItemModel>)
+
+    /**
      * Updates an existing inventory item record.
      *
      * @param item The updated inventory item.

@@ -561,4 +561,132 @@ class CatalogViewModelTest {
             val updated = repository.getReferenceItemById("item_tool").first()
             assertEquals("Updated Coin", updated?.title)
         }
+
+    @Test
+    fun testCatalogViewModel_bulkAddToInventory() =
+        runTest(testDispatcher) {
+            val invRepo = org.edranor.omnix.feature.inventory.data.InventoryRepository(database, dispatcher = testDispatcher)
+            categoriesRepository.addCategory(
+                code = "coins",
+                name = "Coins",
+                schemaDefinition = "[]",
+                defaultCatalogId = null,
+            )
+            val category = categoriesRepository.getAllCategories().first().find { it.code == "coins" }!!
+            val loc =
+                org.edranor.omnix.feature.inventory.domain.LocationModel(
+                    id = "loc-test-1",
+                    parentLocationId = null,
+                    type = "BOX",
+                    name = "Test Box",
+                    categoryId = category.id,
+                )
+            invRepo.insertLocation(loc)
+
+            val item1 =
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "ref-bulk-1",
+                    categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId(category.id),
+                    title = "Coin 1",
+                )
+            val item2 =
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "ref-bulk-2",
+                    categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId(category.id),
+                    title = "Coin 2",
+                )
+            repository.insertReferenceItem(item1)
+            repository.insertReferenceItem(item2)
+
+            val viewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    exportUseCases = null,
+                    searchUseCases = null,
+                    imageManagementUseCases = null,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
+                    inventoryRepository = invRepo,
+                )
+
+            viewModel.setActiveCategory(category.id)
+            advanceUntilIdle()
+
+            var successCalled = false
+            viewModel.bulkAddToInventory(
+                locationId = "loc-test-1",
+                onSuccess = { successCalled = true },
+            )
+            advanceUntilIdle()
+
+            assertTrue(successCalled)
+            val allInvItems = invRepo.getAllInventoryItems().first()
+            assertEquals(2, allInvItems.size)
+            assertTrue(allInvItems.all { it.status == org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED })
+            assertTrue(allInvItems.all { it.locationQuantities.any { l -> l.locationId == "loc-test-1" && l.quantity == 1 } })
+        }
+
+    @Test
+    fun testCatalogViewModel_bulkAddToWishlist() =
+        runTest(testDispatcher) {
+            val invRepo = org.edranor.omnix.feature.inventory.data.InventoryRepository(database, dispatcher = testDispatcher)
+            categoriesRepository.addCategory(
+                code = "stamps",
+                name = "Stamps",
+                schemaDefinition = "[]",
+                defaultCatalogId = null,
+            )
+            val category = categoriesRepository.getAllCategories().first().find { it.code == "stamps" }!!
+
+            val item1 =
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "ref-wish-1",
+                    categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId(category.id),
+                    title = "Stamp 1",
+                )
+            val item2 =
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "ref-wish-2",
+                    categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId(category.id),
+                    title = "Stamp 2",
+                )
+            repository.insertReferenceItem(item1)
+            repository.insertReferenceItem(item2)
+
+            val viewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    exportUseCases = null,
+                    searchUseCases = null,
+                    imageManagementUseCases = null,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
+                    inventoryRepository = invRepo,
+                )
+
+            viewModel.setActiveCategory(category.id)
+            advanceUntilIdle()
+
+            var successCalled = false
+            viewModel.bulkAddToWishlist(
+                onSuccess = { successCalled = true },
+            )
+            advanceUntilIdle()
+
+            assertTrue(successCalled)
+            val allInvItems = invRepo.getAllInventoryItems().first()
+            assertEquals(2, allInvItems.size)
+            assertTrue(allInvItems.all { it.status == org.edranor.omnix.feature.inventory.domain.InventoryStatus.WANTED })
+            assertTrue(allInvItems.all { it.locationQuantities.isEmpty() })
+        }
 }

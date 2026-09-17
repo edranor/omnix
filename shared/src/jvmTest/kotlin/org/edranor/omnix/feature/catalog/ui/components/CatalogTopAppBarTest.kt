@@ -1,0 +1,191 @@
+package org.edranor.omnix.feature.catalog.ui.components
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import org.edranor.omnix.feature.catalog.ui.dialogs.BulkAddToInventoryDialog
+import org.edranor.omnix.feature.catalog.ui.dialogs.BulkAddToWishlistDialog
+import org.edranor.omnix.feature.inventory.domain.LocationModel
+import org.edranor.omnix.feature.referencedata.domain.CategoryModel
+import org.edranor.omnix.ui.components.table.LayoutMode
+import org.junit.Rule
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalTestApi::class)
+class CatalogTopAppBarTest {
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    @Test
+    fun testCatalogTopAppBar_extensionMenuOptions_whenTotalCountPositive() {
+        var bulkInventoryClicked = false
+        var bulkWishlistClicked = false
+
+        composeTestRule.setContent {
+            CatalogTopAppBar(
+                categories =
+                    listOf(
+                        CategoryModel(id = "cat-1", name = "Coins", code = "coins", schemaDefinition = "[]", defaultCatalogId = null),
+                    ),
+                activeCategoryId = "cat-1",
+                savedDatasets = emptyList(),
+                searchQuery = "",
+                sortQuery = "",
+                layoutMode = LayoutMode.TABLE,
+                totalCount = 5L,
+                showSettingsPanel = false,
+                showSearchBar = false,
+                showSortBar = false,
+                onOpenDrawer = {},
+                onQuickSwitch = {},
+                onSetActiveCategory = {},
+                onSetSearchQuery = {},
+                onSetSortQuery = {},
+                onSetLayoutMode = {},
+                onShowManageDatasetsDialog = {},
+                onShowSaveDatasetDialog = {},
+                onShowBulkDeleteDialog = {},
+                onShowBulkAddToInventoryDialog = { bulkInventoryClicked = true },
+                onShowBulkAddToWishlistDialog = { bulkWishlistClicked = true },
+                onSetShowSettingsPanel = {},
+                onSetShowSearchBar = {},
+                onSetShowSortBar = {},
+                onExportCsvClick = {},
+            )
+        }
+
+        // Open extension menu (More options)
+        composeTestRule.onNodeWithContentDescription("More options").performClick()
+        composeTestRule.waitForIdle()
+
+        // Verify options are displayed
+        composeTestRule.onNodeWithText("Add Selected to Inventory...").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Add Selected to Wishlist...").assertIsDisplayed()
+
+        // Click Add Selected to Inventory
+        composeTestRule.onNodeWithText("Add Selected to Inventory...").performClick()
+        composeTestRule.waitForIdle()
+        assertTrue(bulkInventoryClicked)
+
+        // Open menu again to test Wishlist
+        composeTestRule.onNodeWithContentDescription("More options").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Add Selected to Wishlist...").performClick()
+        composeTestRule.waitForIdle()
+        assertTrue(bulkWishlistClicked)
+    }
+
+    @Test
+    fun testCatalogTopAppBar_extensionMenuOptions_hiddenWhenTotalCountZero() {
+        composeTestRule.setContent {
+            CatalogTopAppBar(
+                categories =
+                    listOf(
+                        CategoryModel(id = "cat-1", name = "Coins", code = "coins", schemaDefinition = "[]", defaultCatalogId = null),
+                    ),
+                activeCategoryId = "cat-1",
+                savedDatasets = emptyList(),
+                searchQuery = "",
+                sortQuery = "",
+                layoutMode = LayoutMode.TABLE,
+                totalCount = 0L,
+                showSettingsPanel = false,
+                showSearchBar = false,
+                showSortBar = false,
+                onOpenDrawer = {},
+                onQuickSwitch = {},
+                onSetActiveCategory = {},
+                onSetSearchQuery = {},
+                onSetSortQuery = {},
+                onSetLayoutMode = {},
+                onShowManageDatasetsDialog = {},
+                onShowSaveDatasetDialog = {},
+                onShowBulkDeleteDialog = {},
+                onSetShowSettingsPanel = {},
+                onSetShowSearchBar = {},
+                onSetShowSortBar = {},
+                onExportCsvClick = {},
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("More options").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Add Selected to Inventory...").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Add Selected to Wishlist...").assertDoesNotExist()
+    }
+
+    @Test
+    fun testBulkAddToWishlistDialog_confirm() {
+        var confirmed = false
+        var dismissed = false
+
+        composeTestRule.setContent {
+            BulkAddToWishlistDialog(
+                showDialog = true,
+                totalCount = 42L,
+                onDismissRequest = { dismissed = true },
+                onConfirm = { confirmed = true },
+            )
+        }
+
+        composeTestRule.onNodeWithText("Add to Wishlist").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Add all 42 matching items to your wishlist?").assertIsDisplayed()
+
+        composeTestRule.onNodeWithText("Add").performClick()
+        composeTestRule.waitForIdle()
+        assertTrue(confirmed)
+    }
+
+    @Test
+    fun testBulkAddToInventoryDialog_selectionAndConfirm() {
+        var confirmedLocationId: String? = null
+        val locations =
+            listOf(
+                LocationModel(id = "loc-1", parentLocationId = null, type = "BOX", name = "Box 1", fullPath = "Main > Box 1"),
+                LocationModel(id = "loc-2", parentLocationId = null, type = "ALBUM", name = "Album 2", fullPath = "Main > Album 2"),
+            )
+
+        composeTestRule.setContent {
+            BulkAddToInventoryDialog(
+                showDialog = true,
+                totalCount = 10L,
+                locations = locations,
+                onDismissRequest = {},
+                onConfirm = { confirmedLocationId = it },
+            )
+        }
+
+        composeTestRule.onNodeWithText("Add to Inventory").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Add all 10 matching items to your inventory.").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Main > Box 1").assertIsDisplayed()
+
+        composeTestRule.onNodeWithText("Add").assertIsEnabled()
+        composeTestRule.onNodeWithText("Add").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals("loc-1", confirmedLocationId)
+    }
+
+    @Test
+    fun testBulkAddToInventoryDialog_emptyLocations_disabled() {
+        composeTestRule.setContent {
+            BulkAddToInventoryDialog(
+                showDialog = true,
+                totalCount = 10L,
+                locations = emptyList(),
+                onDismissRequest = {},
+                onConfirm = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("No locations available. Please create a location first.").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Add").assertIsNotEnabled()
+    }
+}

@@ -103,6 +103,35 @@ class InventoryRepositoryImpl(
         }
     }
 
+    override suspend fun insertInventoryItems(items: List<InventoryItemModel>) {
+        if (items.isEmpty()) return
+        withContext(dispatcher) {
+            items.chunked(500).forEach { chunk ->
+                queries.transaction {
+                    chunk.forEach { item ->
+                        queries.insertInventoryItem(
+                            id = item.id,
+                            reference_item_id = item.referenceItemId,
+                            condition_id = item.conditionId,
+                            status = item.status.name,
+                            purchase_price = item.purchasePrice,
+                            acquisition_date = item.acquisitionDate,
+                            custom_attributes = item.customAttributes,
+                        )
+
+                        item.locationQuantities.forEach { locationQuantity ->
+                            queries.insertOrUpdateLocationQuantity(
+                                inventory_item_id = item.id,
+                                location_id = locationQuantity.locationId,
+                                quantity = locationQuantity.quantity.toLong(),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     override suspend fun updateInventoryItem(item: InventoryItemModel) {
         withContext(dispatcher) {
             queries.transaction {

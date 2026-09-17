@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.core.domain.tools.CustomToolsManager
+import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.data.repository.DatabaseSettingsEventBus
 import org.edranor.omnix.domain.query.SortQueryState
 import org.edranor.omnix.domain.repository.SettingsRepository
@@ -54,6 +55,11 @@ import org.edranor.omnix.feature.catalog.domain.usecase.ExecuteToolUseCase
 import org.edranor.omnix.feature.catalog.domain.usecase.ExportUseCases
 import org.edranor.omnix.feature.catalog.domain.usecase.ImageManagementUseCases
 import org.edranor.omnix.feature.catalog.domain.usecase.SearchUseCases
+import org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel
+import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
+import org.edranor.omnix.feature.inventory.domain.InventoryStatus
+import org.edranor.omnix.feature.inventory.domain.LocationModel
+import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
 import org.edranor.omnix.ui.components.table.LayoutMode
 
@@ -91,9 +97,22 @@ class CatalogViewModel(
         CategorySchemaUseCases(categoriesRepository, coreSchemaManager, repository),
     private val deleteCatalogItemsUseCase: DeleteCatalogItemsUseCase? =
         if (repository != null) DeleteCatalogItemsUseCase(repository) else null,
+    private val inventoryRepository: InventoryRepository? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(CatalogViewState())
     val state: StateFlow<CatalogViewState> = _state.asStateFlow()
+
+    val locations: Flow<List<LocationModel>> =
+        _state
+            .map { it.activeCategoryId }
+            .distinctUntilChanged()
+            .flatMapLatest { catId ->
+                if (catId != null) {
+                    inventoryRepository?.getLocationViewsByCategoryId(catId) ?: flowOf(emptyList())
+                } else {
+                    inventoryRepository?.getAllLocationViews() ?: flowOf(emptyList())
+                }
+            }
 
     private val _uiEvents = MutableSharedFlow<String>()
     val uiEvents = _uiEvents.asSharedFlow()
@@ -264,6 +283,8 @@ class CatalogViewModel(
             is CatalogIntent.SaveImage -> handleSaveImage(intent.itemId, intent.imageData)
             is CatalogIntent.DeleteReferenceItem -> handleDeleteReferenceItem(intent.id, intent.onError)
             is CatalogIntent.DeleteAllMatchingItems -> handleDeleteAllMatchingItems(intent.onSuccess, intent.onError)
+            is CatalogIntent.BulkAddToInventory -> handleBulkAddToInventory(intent.locationId, intent.onSuccess, intent.onError)
+            is CatalogIntent.BulkAddToWishlist -> handleBulkAddToWishlist(intent.onSuccess, intent.onError)
             is CatalogIntent.UpdateCategorySchema -> handleUpdateCategorySchema(intent.newSchema)
             is CatalogIntent.UpdateCategoryInventorySchema -> handleUpdateCategoryInventorySchema(intent.newSchema)
             is CatalogIntent.TriggerReapplySchema -> handleTriggerReapplySchema()
@@ -506,6 +527,103 @@ class CatalogViewModel(
         onSuccess: (() -> Unit)? = null,
         onError: ((String) -> Unit)? = null,
     ) = processIntent(CatalogIntent.DeleteAllMatchingItems(onSuccess, onError))
+
+    private fun handleBulkAddToInventory(
+        locationId: String,
+        onSuccess: (() -> Unit)?,
+        onError: ((String) -> Unit)?,
+    ) {
+        val catId = _state.value.activeCategoryId ?: return
+        val query = _state.value.searchQuery
+        val invRepo = inventoryRepository ?: return
+        viewModelScope.launch {
+            try {
+                val allItems = repository?.searchReferenceItemsPaged(query, Long.MAX_VALUE, 0, catId)?.firstOrNull() ?: emptyList()
+                if (allItems.isEmpty()) {
+                    onSuccess?.invoke()
+                    return@launch
+                }
+                val inventoryItems =
+                    allItems.map { refItem ->
+                        InventoryItemModel(
+                            id = "inv_" + generateUuidString(),
+                            referenceItemId = refItem.id,
+                            conditionId = null,
+                            status = InventoryStatus.OWNED,
+                            purchasePrice = null,
+                            acquisitionDate = null,
+                            customAttributes = "{}",
+                            locationQuantities =
+                                listOf(
+                                    InventoryItemLocationQuantityModel(
+                                        locationId = locationId,
+                                        locationName = null,
+                                        quantity = 1,
+                                    ),
+                                ),
+                        )
+                    }
+                invRepo.insertInventoryItems(inventoryItems)
+                refreshTrigger.value += 1
+                onSuccess?.invoke()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onError?.invoke(e.message ?: "Failed to add items to inventory")
+            }
+        }
+    }
+
+    private fun handleBulkAddToWishlist(
+        onSuccess: (() -> Unit)?,
+        onError: ((String) -> Unit)?,
+    ) {
+        val catId = _state.value.activeCategoryId ?: return
+        val query = _state.value.searchQuery
+        val invRepo = inventoryRepository ?: return
+        viewModelScope.launch {
+            try {
+                val allItems = repository?.searchReferenceItemsPaged(query, Long.MAX_VALUE, 0, catId)?.firstOrNull() ?: emptyList()
+                if (allItems.isEmpty()) {
+                    onSuccess?.invoke()
+                    return@launch
+                }
+                val inventoryItems =
+                    allItems.map { refItem ->
+                        InventoryItemModel(
+                            id = "inv_" + generateUuidString(),
+                            referenceItemId = refItem.id,
+                            conditionId = null,
+                            status = InventoryStatus.WANTED,
+                            purchasePrice = null,
+                            acquisitionDate = null,
+                            customAttributes = "{}",
+                            locationQuantities = emptyList(),
+                        )
+                    }
+                invRepo.insertInventoryItems(inventoryItems)
+                refreshTrigger.value += 1
+                onSuccess?.invoke()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                onError?.invoke(e.message ?: "Failed to add items to wishlist")
+            }
+        }
+    }
+
+    /** Adds all items matching current active filter query to inventory at the specified location. */
+    fun bulkAddToInventory(
+        locationId: String,
+        onSuccess: (() -> Unit)? = null,
+        onError: ((String) -> Unit)? = null,
+    ) = processIntent(CatalogIntent.BulkAddToInventory(locationId, onSuccess, onError))
+
+    /** Adds all items matching current active filter query to the user's wishlist. */
+    fun bulkAddToWishlist(
+        onSuccess: (() -> Unit)? = null,
+        onError: ((String) -> Unit)? = null,
+    ) = processIntent(CatalogIntent.BulkAddToWishlist(onSuccess, onError))
 
     /** Exports current catalog search results to CSV format. */
     suspend fun exportCsv(): String? {

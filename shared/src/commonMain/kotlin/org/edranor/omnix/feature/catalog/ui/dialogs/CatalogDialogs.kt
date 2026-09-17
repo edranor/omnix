@@ -12,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
+import org.edranor.omnix.feature.inventory.domain.LocationModel
 
 @Composable
 fun DeleteDatasetDialog(
@@ -148,6 +149,133 @@ fun BulkDeleteDialog(
                 TextButton(
                     onClick = onDeleteConfirm,
                 ) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissRequest) { Text("Cancel") }
+            },
+        )
+    }
+}
+
+/**
+ * Confirmation dialog for bulk adding matching reference items to the user's inventory at a chosen location.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BulkAddToInventoryDialog(
+    showDialog: Boolean,
+    totalCount: Long,
+    locations: List<LocationModel>,
+    onDismissRequest: () -> Unit,
+    onConfirm: (locationId: String) -> Unit,
+) {
+    if (showDialog) {
+        var selectedLocationId by remember(locations) {
+            mutableStateOf(locations.firstOrNull()?.id)
+        }
+        var locationExpanded by remember { mutableStateOf(false) }
+
+        AlertDialog(
+            onDismissRequest = onDismissRequest,
+            title = { Text("Add to Inventory") },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        "Add all $totalCount matching items to your inventory.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        "Select destination location:",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    if (locations.isEmpty()) {
+                        Text(
+                            "No locations available. Please create a location first.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    } else {
+                        ExposedDropdownMenuBox(
+                            expanded = locationExpanded,
+                            onExpandedChange = { locationExpanded = !locationExpanded },
+                        ) {
+                            val selectedLoc = locations.find { it.id == selectedLocationId }
+                            val displayText = selectedLoc?.fullPath ?: selectedLoc?.name ?: "Select Location"
+                            OutlinedTextField(
+                                value = displayText,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Location *") },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = locationExpanded) },
+                                modifier =
+                                    Modifier
+                                        .menuAnchor(
+                                            androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                            true,
+                                        ).fillMaxWidth(),
+                            )
+                            ExposedDropdownMenu(
+                                expanded = locationExpanded,
+                                onDismissRequest = { locationExpanded = false },
+                            ) {
+                                locations.forEach { location ->
+                                    DropdownMenuItem(
+                                        text = { Text(location.fullPath ?: location.name) },
+                                        onClick = {
+                                            selectedLocationId = location.id
+                                            locationExpanded = false
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val locId = selectedLocationId
+                        if (locId != null) {
+                            onConfirm(locId)
+                        }
+                    },
+                    enabled = selectedLocationId != null && locations.isNotEmpty(),
+                ) {
+                    Text("Add")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onDismissRequest) { Text("Cancel") }
+            },
+        )
+    }
+}
+
+/**
+ * Confirmation dialog for bulk adding matching reference items to the user's wanted wishlist.
+ */
+@Composable
+fun BulkAddToWishlistDialog(
+    showDialog: Boolean,
+    totalCount: Long,
+    onDismissRequest: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    if (showDialog) {
+        AlertDialog(
+            onDismissRequest = onDismissRequest,
+            title = { Text("Add to Wishlist") },
+            text = {
+                Text("Add all $totalCount matching items to your wishlist?")
+            },
+            confirmButton = {
+                TextButton(onClick = onConfirm) {
+                    Text("Add")
+                }
             },
             dismissButton = {
                 TextButton(onClick = onDismissRequest) { Text("Cancel") }
