@@ -346,7 +346,7 @@ fun InventoryAllocationDialog(
                         onExpandedChange = { locationExpanded = !locationExpanded },
                     ) {
                         OutlinedTextField(
-                            value = locations.find { it.id == selectedLocationId }?.name ?: "Select Location",
+                            value = locations.find { it.id == selectedLocationId }?.let { it.fullPath ?: it.name } ?: "Select Location",
                             onValueChange = {},
                             readOnly = true,
                             label = { Text(if (isLocationRequired) "Location *" else "Location (Optional)") },
@@ -377,7 +377,7 @@ fun InventoryAllocationDialog(
                             )
                             locations.forEach { location ->
                                 DropdownMenuItem(
-                                    text = { Text(location.name) },
+                                    text = { Text(location.fullPath ?: location.name) },
                                     onClick = {
                                         selectedLocationId = location.id
                                         locationExpanded = false

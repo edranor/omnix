@@ -140,8 +140,7 @@ class InventoryAllocationViewModel(
                         inventoryRepository.getAllLocationViews()
                     }
                 flow.collect { list ->
-                    val locs = list.filter { it.printableAlbumId == null }
-                    _state.update { reduce(it, InventoryAllocationAction.LocationsLoaded(locs)) }
+                    _state.update { reduce(it, InventoryAllocationAction.LocationsLoaded(list)) }
                 }
             }
     }

@@ -135,6 +135,33 @@ class InventoryRepositoryTest {
         }
 
     @Test
+    fun testGetLocationViewsByCategoryId_ResolvesCodeAndId() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_uuid_123", "stamps", "Stamps", "[]", "[]", null)
+
+            // Location created with UUID
+            repository.insertLocation(
+                LocationModel(id = "loc-uuid", parentLocationId = null, type = "Box", name = "Box UUID", categoryId = "cat_uuid_123"),
+            )
+            // Location created with code
+            repository.insertLocation(
+                LocationModel(id = "loc-code", parentLocationId = null, type = "Box", name = "Box Code", categoryId = "stamps"),
+            )
+            // Global Location
+            repository.insertLocation(
+                LocationModel(id = "loc-global", parentLocationId = null, type = "Box", name = "Box Global", categoryId = null),
+            )
+
+            // Query by UUID
+            val byId = repository.getLocationViewsByCategoryId("cat_uuid_123").first()
+            assertEquals(3, byId.size) // Matches UUID, Code, and Global
+
+            // Query by Code
+            val byCode = repository.getLocationViewsByCategoryId("stamps").first()
+            assertEquals(3, byCode.size) // Matches UUID, Code, and Global
+        }
+
+    @Test
     fun testLocationManagement() =
         runTest {
             val location =

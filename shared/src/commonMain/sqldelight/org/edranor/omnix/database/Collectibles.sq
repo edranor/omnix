@@ -470,7 +470,7 @@ SELECT
         ELSE l.name
     END AS full_path
 FROM location l
-LEFT JOIN category_schema cat ON l.category_id = cat.id
+LEFT JOIN category_schema cat ON l.category_id = cat.id OR l.category_id = cat.code
 LEFT JOIN location p1 ON l.parent_location_id = p1.id
 LEFT JOIN location p2 ON p1.parent_location_id = p2.id;
 
@@ -863,13 +863,13 @@ getAllLocations:
 SELECT * FROM location ORDER BY name ASC;
 
 getLocationsByCategoryId:
-SELECT * FROM location WHERE category_id = :categoryId OR category_id IS NULL ORDER BY name ASC;
+SELECT * FROM location WHERE category_id = :categoryId OR category_id IN (SELECT code FROM category_schema WHERE id = :categoryId) OR category_id = (SELECT id FROM category_schema WHERE code = :categoryId) OR category_id IS NULL ORDER BY name ASC;
 
 getAllLocationViews:
 SELECT * FROM location_view ORDER BY full_path ASC;
 
 getLocationViewsByCategoryId:
-SELECT * FROM location_view WHERE category_id = :categoryId OR category_id IS NULL ORDER BY full_path ASC;
+SELECT * FROM location_view WHERE category_id = :categoryId OR category_id IN (SELECT code FROM category_schema WHERE id = :categoryId) OR category_id = (SELECT id FROM category_schema WHERE code = :categoryId) OR category_id IS NULL ORDER BY full_path ASC;
 
 getLocationViewById:
 SELECT * FROM location_view WHERE id = ?;
