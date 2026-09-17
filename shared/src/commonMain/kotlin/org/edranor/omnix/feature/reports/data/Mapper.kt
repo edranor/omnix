@@ -1,15 +1,16 @@
 package org.edranor.omnix.feature.reports.data
 
 import org.edranor.omnix.database.Page_element
-import org.edranor.omnix.database.Printable_album
+import org.edranor.omnix.database.Page_set
 import org.edranor.omnix.database.Printable_page
 import org.edranor.omnix.database.Printable_page_element_view
-import org.edranor.omnix.feature.reports.domain.AlbumModel
 import org.edranor.omnix.feature.reports.domain.PageElementModel
 import org.edranor.omnix.feature.reports.domain.PageModel
+import org.edranor.omnix.feature.reports.domain.PageSetModel
 
-fun Printable_album.toDomainModel() =
-    AlbumModel(
+/** Maps a [Page_set] database entity to a domain [PageSetModel]. */
+fun Page_set.toDomainModel() =
+    PageSetModel(
         id = id,
         name = name,
         templateFilename = template_filename,
@@ -28,8 +29,9 @@ fun Printable_album.toDomainModel() =
         datasetId = dataset_id,
     )
 
-fun AlbumModel.toEntity() =
-    Printable_album(
+/** Maps a domain [PageSetModel] to a [Page_set] database entity. */
+fun PageSetModel.toEntity() =
+    Page_set(
         id = id,
         name = name,
         template_filename = templateFilename,
@@ -49,10 +51,11 @@ fun AlbumModel.toEntity() =
         created_at = null,
     )
 
+/** Maps a [Printable_page] database entity to a domain [PageModel]. */
 fun Printable_page.toDomainModel() =
     PageModel(
         id = id,
-        albumId = album_id ?: "",
+        pageSetId = page_set_id ?: "",
         sequence = sequence,
         title = title,
         header = header_,
@@ -62,10 +65,11 @@ fun Printable_page.toDomainModel() =
         templateFilename = template_filename,
     )
 
+/** Maps a domain [PageModel] to a [Printable_page] database entity. */
 fun PageModel.toEntity() =
     Printable_page(
         id = id,
-        album_id = albumId,
+        page_set_id = pageSetId,
         sequence = sequence,
         title = title,
         header_ = header,
@@ -76,13 +80,13 @@ fun PageModel.toEntity() =
         created_at = null,
     )
 
+/** Maps a [Page_element] database entity to a domain [PageElementModel]. */
 fun Page_element.toDomainModel() =
     PageElementModel(
         id = id,
         pageId = page_id ?: "",
         sequence = sequence,
         elementType = element_type,
-        inventoryItemId = inventory_item_id,
         referenceItemId = reference_item_id,
         width = width,
         textContent = text_content,
@@ -91,13 +95,13 @@ fun Page_element.toDomainModel() =
         vPosition = v_position,
     )
 
+/** Maps a domain [PageElementModel] to a [Page_element] database entity. */
 fun PageElementModel.toEntity() =
     Page_element(
         id = id,
         page_id = pageId,
         sequence = sequence,
         element_type = elementType,
-        inventory_item_id = inventoryItemId,
         reference_item_id = referenceItemId,
         width = width,
         text_content = textContent,
@@ -106,13 +110,13 @@ fun PageElementModel.toEntity() =
         v_position = vPosition,
     )
 
+/** Maps a [Printable_page_element_view] database view to a domain [PageElementModel]. */
 fun Printable_page_element_view.toDomainModel() =
     PageElementModel(
         id = id,
         pageId = page_id ?: "",
         sequence = sequence,
         elementType = element_type,
-        inventoryItemId = inventory_item_id,
         referenceItemId = reference_item_id,
         width = width,
         textContent = text_content,
@@ -125,8 +129,4 @@ fun Printable_page_element_view.toDomainModel() =
         referenceFaceValue = reference_face_value,
         referenceCountryName = reference_country_name,
         referenceImagePath = reference_image_path,
-        inventoryStatus = inventory_status,
-        inventoryPurchasePrice = inventory_purchase_price,
-        conditionCode = condition_code,
-        conditionDescription = condition_description,
     )

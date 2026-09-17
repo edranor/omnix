@@ -228,7 +228,7 @@ class InventoryAllocationDialogTest {
         runTest {
             val invSchemaJson = "[]"
             database.collectiblesQueries.insertCategory("cat_stamps", "STP", "Stamps", "[]", invSchemaJson, null)
-            database.collectiblesQueries.insertLocation("loc_album", "cat_stamps", null, "Album", "Album A", null)
+            database.collectiblesQueries.insertLocation("loc_album", "cat_stamps", null, "Album", "Album A")
             val refItem =
                 ReferenceItemModel(
                     id = "ref_qty",
@@ -273,7 +273,7 @@ class InventoryAllocationDialogTest {
         runTest {
             val invSchemaJson = "[]"
             database.collectiblesQueries.insertCategory("cat_stamps", "STP", "Stamps", "[]", invSchemaJson, null)
-            database.collectiblesQueries.insertLocation("loc_album", "cat_stamps", null, "Album", "Album A", null)
+            database.collectiblesQueries.insertLocation("loc_album", "cat_stamps", null, "Album", "Album A")
             val refItem =
                 ReferenceItemModel(
                     id = "ref_switch_to_owned",

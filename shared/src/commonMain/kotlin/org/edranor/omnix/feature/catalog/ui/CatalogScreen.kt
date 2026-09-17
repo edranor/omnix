@@ -836,12 +836,13 @@ fun CatalogScreen(
 
             val currentAddToAlbumItemId = addToAlbumItemId
             if (currentAddToAlbumItemId != null) {
-                AddToAlbumDialog(
+                AddToPageSetDialog(
                     referenceItemId = currentAddToAlbumItemId,
                     onDismiss = { addToAlbumItemId = null },
                     onSuccess = {
+                        addToAlbumItemId = null
                         coroutineScope.launch {
-                            snackbarHostState.showSnackbar("Item added to album page")
+                            snackbarHostState.showSnackbar("Item added to page set")
                         }
                     },
                 )

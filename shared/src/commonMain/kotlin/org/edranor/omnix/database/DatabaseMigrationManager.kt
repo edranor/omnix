@@ -12,6 +12,7 @@ class DatabaseMigrationManager {
      * @param driver Active [SqlDriver] connection to inspect and migrate.
      */
     fun migrateIfNeeded(driver: SqlDriver) {
+        driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
         val currentVer =
             driver.executeQuery(
                 identifier = null,

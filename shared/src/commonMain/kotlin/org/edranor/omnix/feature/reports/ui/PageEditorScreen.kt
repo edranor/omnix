@@ -20,6 +20,7 @@ package org.edranor.omnix.feature.reports.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -29,15 +30,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.filled.DragHandle
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
@@ -46,6 +46,7 @@ import androidx.compose.material.icons.outlined.PostAdd
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -54,7 +55,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TooltipBox
@@ -73,20 +79,28 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.catalog.ui.CatalogItemImage
+import org.edranor.omnix.feature.reports.domain.PageElementModel
 import org.edranor.omnix.feature.reports.presentation.PageEditorViewModel
+import org.edranor.omnix.feature.reports.ui.components.PageVisualPreview
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.pageUpDownScroll
 import org.koin.compose.viewmodel.koinViewModel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
+/**
+ * Composable screen for editing elements of a printable page, generating PDF, or auto-layout.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AlbumPageEditorScreen(
+fun PageEditorScreen(
     pageId: String,
-    albumId: String,
+    pageSetId: String,
     onBack: () -> Unit,
     onOpenPage: (String) -> Unit = {},
     onViewItemDetail: (String) -> Unit = {},
@@ -95,8 +109,7 @@ fun AlbumPageEditorScreen(
     val state by viewModel.state.collectAsState()
     val elements = state.elements
     val itemDetails = state.itemDetails
-    val availableCounts = state.availableInventoryItemCounts
-    val album = state.album
+    val pageSet = state.pageSet
     val message = state.message
 
     val savedDatasets = state.savedDatasets
@@ -104,7 +117,7 @@ fun AlbumPageEditorScreen(
     val pickerDataset = state.pickerDataset
     val pickerItems = state.pickerItems
 
-    val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
+    val snackbarHostState = remember { SnackbarHostState() }
 
     var showAddMenu by remember { mutableStateOf(false) }
 
@@ -121,8 +134,8 @@ fun AlbumPageEditorScreen(
 
     var editingElementId by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(pageId, albumId) {
-        viewModel.processIntent(PageEditorViewModel.Action.LoadPageElements(pageId, albumId))
+    LaunchedEffect(pageId, pageSetId) {
+        viewModel.processIntent(PageEditorViewModel.Action.LoadPageElements(pageId, pageSetId))
     }
 
     LaunchedEffect(message) {
@@ -222,8 +235,8 @@ fun AlbumPageEditorScreen(
             title = { Text(if (editingElementId == null) "Add Spacer" else "Edit Spacer") },
             text = {
                 Column {
-                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        androidx.compose.material3.Checkbox(
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(
                             checked = isAutoCenter,
                             onCheckedChange = { isAutoCenter = it },
                         )
@@ -277,22 +290,22 @@ fun AlbumPageEditorScreen(
                 Column {
                     Text("Row Layout Style:", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 8.dp))
 
-                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        androidx.compose.material3.RadioButton(
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(
                             selected = newRowAlignment == "FS",
                             onClick = { newRowAlignment = "FS" },
                         )
                         Text("Center (Fixed Gap)")
                     }
-                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        androidx.compose.material3.RadioButton(
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(
                             selected = newRowAlignment == "ES",
                             onClick = { newRowAlignment = "ES" },
                         )
                         Text("Spread Equally")
                     }
-                    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        androidx.compose.material3.RadioButton(
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(
                             selected = newRowAlignment == "LS",
                             onClick = { newRowAlignment = "LS" },
                         )
@@ -324,58 +337,14 @@ fun AlbumPageEditorScreen(
         )
     }
 
-    var mountingElementId by remember { mutableStateOf<String?>(null) }
-    if (mountingElementId != null) {
-        val element = elements.find { it.id == mountingElementId }
-        if (element != null && element.referenceItemId != null) {
-            val items by viewModel.getAvailableItemsForMounting(element.referenceItemId).collectAsState(emptyList())
-            AlertDialog(
-                onDismissRequest = { mountingElementId = null },
-                title = { Text("Mount Inventory Item") },
-                text = {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        val mountListState = androidx.compose.foundation.lazy.rememberLazyListState()
-                        LazyColumn(
-                            state = mountListState,
-                            modifier = Modifier.padding(top = Dimens.paddingMedium).pageUpDownScroll(mountListState),
-                        ) {
-                            items(items, key = { it.id }) { item ->
-                                Card(
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingSmall),
-                                    onClick = {
-                                        viewModel.processIntent(PageEditorViewModel.Action.MountItem(element.id, item.id))
-                                        mountingElementId = null
-                                    },
-                                ) {
-                                    Column(modifier = Modifier.padding(Dimens.paddingMedium)) {
-                                        Text("Status: ${item.status.name}", style = MaterialTheme.typography.bodyMedium)
-                                        Text("Purchased: ${item.acquisitionDate ?: "N/A"}", style = MaterialTheme.typography.bodySmall)
-                                        if (item.customAttributes.isNotEmpty()) {
-                                            Text("Notes: ${item.customAttributes}", style = MaterialTheme.typography.bodySmall)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                },
-                confirmButton = {
-                    TextButton(onClick = { mountingElementId = null }) { Text("Cancel") }
-                },
-            )
-        } else {
-            mountingElementId = null
-        }
-    }
-
     Scaffold(
-        snackbarHost = { androidx.compose.material3.SnackbarHost(snackbarHostState) },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text("Page Editor") },
                 navigationIcon = {
                     TooltipIconButton(
-                        text = "Back to Album",
+                        text = "Back to Page Set",
                         onClick = onBack,
                         icon = Icons.AutoMirrored.Outlined.ArrowBack,
                     )
@@ -402,10 +371,7 @@ fun AlbumPageEditorScreen(
                         onClick = { viewModel.processIntent(PageEditorViewModel.Action.GeneratePagePdf) },
                         icon = Icons.Outlined.PictureAsPdf,
                     )
-                    TextButton(onClick = { viewModel.processIntent(PageEditorViewModel.Action.AutoMountAllSlots) }) {
-                        Text("Auto-Mount", color = MaterialTheme.colorScheme.primary)
-                    }
-                    TextButton(onClick = { viewModel.processIntent(PageEditorViewModel.Action.ApplyAutoLayout(albumId)) }) {
+                    TextButton(onClick = { viewModel.processIntent(PageEditorViewModel.Action.ApplyAutoLayout(pageSetId)) }) {
                         Text("Auto-Layout", color = MaterialTheme.colorScheme.primary)
                     }
                     Box {
@@ -468,7 +434,7 @@ fun AlbumPageEditorScreen(
             )
         },
     ) { paddingValues ->
-        androidx.compose.foundation.layout.BoxWithConstraints(
+        BoxWithConstraints(
             modifier =
                 Modifier
                     .fillMaxSize()
@@ -480,10 +446,9 @@ fun AlbumPageEditorScreen(
             if (isWide) {
                 Row(modifier = Modifier.fillMaxSize()) {
                     Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                        AlbumElementsList(
+                        PageElementsList(
                             elements = elements,
                             itemDetails = itemDetails,
-                            availableCounts = availableCounts,
                             onViewItemDetail = onViewItemDetail,
                             onDelete = { viewModel.processIntent(PageEditorViewModel.Action.DeleteElement(it)) },
                             onReorder = { from, to -> viewModel.processIntent(PageEditorViewModel.Action.ReorderElements(from, to)) },
@@ -503,17 +468,11 @@ fun AlbumPageEditorScreen(
                                     showAddItemDialog = true
                                 }
                             },
-                            onMount = { element ->
-                                mountingElementId = element.id
-                            },
-                            onUnmount = { element ->
-                                viewModel.processIntent(PageEditorViewModel.Action.UnmountItem(element.id))
-                            },
                             onLoadImageBlob = { viewModel.loadImageBlob(it) },
                         )
                     }
-                    org.edranor.omnix.feature.reports.ui.components.PageVisualPreview(
-                        album = album,
+                    PageVisualPreview(
+                        pageSet = pageSet,
                         elements = elements,
                         itemDetails = itemDetails,
                         onLoadImageBlob = { viewModel.loadImageBlob(it) },
@@ -522,13 +481,13 @@ fun AlbumPageEditorScreen(
                 }
             } else {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    androidx.compose.material3.PrimaryTabRow(selectedTabIndex = if (showPreview) 1 else 0) {
-                        androidx.compose.material3.Tab(
+                    PrimaryTabRow(selectedTabIndex = if (showPreview) 1 else 0) {
+                        Tab(
                             selected = !showPreview,
                             onClick = { showPreview = false },
                             text = { Text("List") },
                         )
-                        androidx.compose.material3.Tab(
+                        Tab(
                             selected = showPreview,
                             onClick = { showPreview = true },
                             text = { Text("Preview") },
@@ -536,18 +495,17 @@ fun AlbumPageEditorScreen(
                     }
                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         if (showPreview) {
-                            org.edranor.omnix.feature.reports.ui.components.PageVisualPreview(
-                                album = album,
+                            PageVisualPreview(
+                                pageSet = pageSet,
                                 elements = elements,
                                 itemDetails = itemDetails,
                                 onLoadImageBlob = { viewModel.loadImageBlob(it) },
                                 modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium),
                             )
                         } else {
-                            AlbumElementsList(
+                            PageElementsList(
                                 elements = elements,
                                 itemDetails = itemDetails,
-                                availableCounts = availableCounts,
                                 onViewItemDetail = onViewItemDetail,
                                 onDelete = { viewModel.processIntent(PageEditorViewModel.Action.DeleteElement(it)) },
                                 onReorder = { from, to -> viewModel.processIntent(PageEditorViewModel.Action.ReorderElements(from, to)) },
@@ -567,12 +525,6 @@ fun AlbumPageEditorScreen(
                                         showAddItemDialog = true
                                     }
                                 },
-                                onMount = { element ->
-                                    mountingElementId = element.id
-                                },
-                                onUnmount = { element ->
-                                    viewModel.processIntent(PageEditorViewModel.Action.UnmountItem(element.id))
-                                },
                                 onLoadImageBlob = { viewModel.loadImageBlob(it) },
                             )
                         }
@@ -583,17 +535,17 @@ fun AlbumPageEditorScreen(
     }
 }
 
+/**
+ * Composable list rendering reorderable elements of a printable page.
+ */
 @Composable
-fun AlbumElementsList(
-    elements: List<org.edranor.omnix.feature.reports.domain.PageElementModel>,
-    itemDetails: Map<String, org.edranor.omnix.feature.catalog.domain.ReferenceItemModel>,
-    availableCounts: Map<String, Int>,
+fun PageElementsList(
+    elements: List<PageElementModel>,
+    itemDetails: Map<String, ReferenceItemModel>,
     onViewItemDetail: (String) -> Unit,
     onReorder: ((from: Int, to: Int) -> Unit)? = null,
     onDelete: (String) -> Unit,
-    onEdit: (org.edranor.omnix.feature.reports.domain.PageElementModel) -> Unit,
-    onMount: (org.edranor.omnix.feature.reports.domain.PageElementModel) -> Unit,
-    onUnmount: (org.edranor.omnix.feature.reports.domain.PageElementModel) -> Unit,
+    onEdit: (PageElementModel) -> Unit,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
 ) {
     if (elements.isEmpty()) {
@@ -603,13 +555,13 @@ fun AlbumElementsList(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     } else {
-        var list by androidx.compose.runtime.remember(elements) { androidx.compose.runtime.mutableStateOf(elements) }
-        val lazyListState = androidx.compose.foundation.lazy.rememberLazyListState()
+        var list by remember(elements) { mutableStateOf(elements) }
+        val lazyListState = rememberLazyListState()
 
-        var dragFrom by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(-1) }
-        var dragTo by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(-1) }
+        var dragFrom by remember { mutableStateOf(-1) }
+        var dragTo by remember { mutableStateOf(-1) }
         val reorderableState =
-            sh.calvin.reorderable.rememberReorderableLazyListState(lazyListState) { from, to ->
+            rememberReorderableLazyListState(lazyListState) { from, to ->
                 list = list.toMutableList().apply { add(to.index, removeAt(from.index)) }
                 if (dragFrom == -1) dragFrom = from.index
                 dragTo = to.index
@@ -623,7 +575,7 @@ fun AlbumElementsList(
             }
         }
 
-        androidx.compose.foundation.lazy.LazyColumn(
+        LazyColumn(
             state = lazyListState,
             modifier =
                 Modifier
@@ -633,7 +585,6 @@ fun AlbumElementsList(
             verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
         ) {
             items(list, key = { it.id }) { element ->
-                val index = list.indexOf(element)
                 ReorderableItem(reorderableState, key = element.id) { isDragging ->
                     val elevation = if (isDragging) 8.dp else 1.dp
                     Card(
@@ -646,7 +597,7 @@ fun AlbumElementsList(
                                 Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
-                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.DragHandle,
@@ -668,7 +619,7 @@ fun AlbumElementsList(
                                 }
                             val catalogItem = if (typeUpper == "ITEM") itemDetails[element.referenceItemId] else null
                             if (catalogItem != null) {
-                                org.edranor.omnix.feature.catalog.ui.CatalogItemImage(
+                                CatalogItemImage(
                                     item = catalogItem,
                                     modifier = Modifier.size(48.dp).padding(end = Dimens.paddingMedium),
                                     onLoadImageBlob = onLoadImageBlob,
@@ -689,31 +640,17 @@ fun AlbumElementsList(
                                     Text(
                                         text = "${element.sequence}. Item: ${item?.catalogCode ?: "Unknown"}",
                                         style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                                        fontWeight = FontWeight.Medium,
                                     )
                                     Text(
                                         text = "Issued: ${item?.issueDate ?: "N/A"}, Denomination: ${item?.displayFaceValue ?: "N/A"}",
                                         style = MaterialTheme.typography.bodySmall,
                                     )
-                                    if (element.inventoryItemId != null) {
-                                        Text(
-                                            text = "Mounted ✓",
-                                            color = MaterialTheme.colorScheme.primary,
-                                            style = MaterialTheme.typography.labelSmall,
-                                        )
-                                    } else {
-                                        val count = element.referenceItemId?.let { availableCounts[it] } ?: 0
-                                        Text(
-                                            text = if (count > 0) "Empty ($count available)" else "Empty (0 available)",
-                                            color = MaterialTheme.colorScheme.error,
-                                            style = MaterialTheme.typography.labelSmall,
-                                        )
-                                    }
                                 } else {
                                     Text(
                                         text = "${element.sequence}. ${element.elementType}",
                                         style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                                        fontWeight = FontWeight.Medium,
                                     )
                                     when (typeUpper) {
                                         "TEXT" -> Text("Text: ${element.textContent ?: ""}", style = MaterialTheme.typography.bodySmall)
@@ -753,22 +690,6 @@ fun AlbumElementsList(
                                     onClick = { element.referenceItemId?.let { onViewItemDetail(it) } },
                                     icon = Icons.Outlined.Info,
                                 )
-
-                                if (element.inventoryItemId == null) {
-                                    val count = element.referenceItemId?.let { availableCounts[it] } ?: 0
-                                    TooltipIconButton(
-                                        text = "Mount Inventory Item",
-                                        onClick = { onMount(element) },
-                                        icon = Icons.Outlined.Add,
-                                        enabled = count > 0,
-                                    )
-                                } else {
-                                    TooltipIconButton(
-                                        text = "Unmount Item",
-                                        onClick = { onUnmount(element) },
-                                        icon = Icons.Outlined.Close,
-                                    )
-                                }
                             }
 
                             TooltipIconButton(
@@ -784,12 +705,63 @@ fun AlbumElementsList(
     }
 }
 
+/**
+ * Backwards compatible alias for [PageElementsList].
+ */
+@Deprecated("Use PageElementsList instead")
+@Composable
+fun AlbumElementsList(
+    elements: List<PageElementModel>,
+    itemDetails: Map<String, ReferenceItemModel>,
+    availableCounts: Map<String, Int> = emptyMap(),
+    onViewItemDetail: (String) -> Unit,
+    onReorder: ((from: Int, to: Int) -> Unit)? = null,
+    onDelete: (String) -> Unit,
+    onEdit: (PageElementModel) -> Unit,
+    onMount: ((PageElementModel) -> Unit)? = null,
+    onUnmount: ((PageElementModel) -> Unit)? = null,
+    onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
+) {
+    PageElementsList(
+        elements = elements,
+        itemDetails = itemDetails,
+        onViewItemDetail = onViewItemDetail,
+        onReorder = onReorder,
+        onDelete = onDelete,
+        onEdit = onEdit,
+        onLoadImageBlob = onLoadImageBlob,
+    )
+}
+
+/**
+ * Backwards compatible alias for [PageEditorScreen].
+ */
+@Deprecated("Use PageEditorScreen instead")
+@Composable
+fun AlbumPageEditorScreen(
+    pageId: String,
+    albumId: String,
+    onBack: () -> Unit,
+    onOpenPage: (String) -> Unit = {},
+    onViewItemDetail: (String) -> Unit = {},
+    viewModel: PageEditorViewModel = koinViewModel(),
+) {
+    PageEditorScreen(
+        pageId = pageId,
+        pageSetId = albumId,
+        onBack = onBack,
+        onOpenPage = onOpenPage,
+        onViewItemDetail = onViewItemDetail,
+        viewModel = viewModel,
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TooltipIconButton(
+private fun TooltipIconButton(
     text: String,
     onClick: () -> Unit,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     enabled: Boolean = true,
 ) {
     TooltipBox(

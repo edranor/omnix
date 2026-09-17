@@ -18,10 +18,11 @@ This manual will guide you through the core features of the application.
 3. [Catalog & Items](#catalog--items)
 4. [Data Export & Import (JSON & CSV)](#data-export--import-json--csv)
 5. [Dynamic Data Mapping: Category Schema vs. Transformation Rules](#5-dynamic-data-mapping-category-schema-vs-transformation-rules)
-6. [Album Templates & Printing](#6-album-templates--printing)
-7. [Settings](#settings)
-8. [Appendix: Database Design Architecture](#appendix-database-design-architecture)
-9. [Appendix: Formula Engine](#appendix-formula-engine)
+6. [Page Sets & Printing](#6-page-sets--printing)
+7. [Page Sets & Hierarchical Physical Locations](#7-page-sets--hierarchical-physical-locations)
+8. [Settings](#8-settings)
+9. [Appendix: Database Design Architecture](#appendix-database-design-architecture)
+10. [Appendix: Formula Engine](#appendix-formula-engine)
 
 ---
 
@@ -266,7 +267,7 @@ While they serve different purposes, both systems ultimately ensure data is avai
 | **Category Schema** | During Import & Dynamically on UI load | Yes (Baked state for fast searching) | Formatting display fields, grouping UI components, instant visual retroactive changes. |
 | **Transformation Rules** | During Import & Retroactively via Settings | Yes (Permanent record) | Data mapping, source-specific fallbacks, cleaning up messy external properties. |
 
-## 6. Album Templates & Printing
+## 6. Page Sets & Printing
 
 Omnix integrates directly with AlbumEasy to generate professional, printable PDF albums of your collections. 
 Because AlbumEasy uses simple text files to generate its layouts, Omnix acts as a dynamic templating engine that automatically injects your collection data into those files.
@@ -303,7 +304,7 @@ To ensure your visual page preview accurately reflects the final generated PDF, 
 Instead of writing complex template logic to count items and automatically wrap rows, you should use explicit `LINE_BREAK` and `SPACER` elements in the UI to define exactly where rows begin and end, and where gaps should appear. Your template then simply acts as a formatter that outputs a new `ROW_START_ES` block every time it encounters a `LINE_BREAK`. This guarantees that what you see in the Page Editor Preview is exactly what you get in the final AlbumEasy PDF!
 
 ### Example Template
-Here is a comprehensive example demonstrating loops, conditionals, variables, and math. You can automatically generate this file by clicking the **Manage Templates** (Document icon) button in the Top App Bar of the **Albums** screen, and then clicking **Create Default Template**.
+Here is a comprehensive example demonstrating loops, conditionals, variables, and math. You can automatically generate this file by clicking the **Manage Templates** (Document icon) button in the Top App Bar of the **Page Sets** screen, and then clicking **Create Default Template**.
 
 ```jinja
 ALBUM_TITLE ("{{ album.title }}")
@@ -396,46 +397,32 @@ You can configure tools via **Settings > Tools**:
 To trigger a tool, click the **Wrench Icon** in the top-right corner of the Item Details screen.
 
 
-## 8. Printable Albums & Location Sync Workflow
+## 7. Page Sets & Hierarchical Physical Locations
 
-Omnix allows you to visually design and manage printable album pages. The workflow combines the conceptual layout of a stamp album with the physical tracking of your inventory items.
+Omnix decouples digital page layout templates (**Page Sets**) from physical inventory storage and locations.
 
-### Concept: Albums as Virtual Locations
+### Digital Page Sets vs. Physical Storage
 
-In Omnix, an Album is both a visual layout (used to generate PDFs via AlbumEasy) and a physical Location for your stamps. 
-
-When you create a new Printable Album, Omnix automatically creates a corresponding "Location" record for it in the background.
+- **Page Sets (Digital Layout Templates):** Page Sets are digital templates used to lay out catalog reference items on pages and compile printable PDFs using AlbumEasy. Digital page elements represent catalog items (`referenceItemId`), not physical inventory items. Designing pages does not create or alter physical locations.
+- **Physical Hierarchical Locations:** Physical storage is managed independently in the **Manage Locations** screen. You can organize your storage into hierarchical trees (e.g., `Lighthouse Album 1 > Page 12 > Row 3` or `Storage Safe > Box A`).
+  - When creating or editing locations, you can set a **Parent Location** (or "None (Top Level)").
+  - Quick type presets are available: **Album**, **Page**, **Binder**, **Stockbook**, **Box**, **Shelf**, **Safe**.
+  - Hierarchical paths are automatically resolved and displayed throughout the app (e.g. `Album 1 > Page 5`).
 
 ### Allocating Inventory Items (Locations Required)
 When you add a physical item to your collection (via **"Add to Collection"**, **"Add to Wishlist"**, or by editing an existing inventory item), the allocation dialog lets you pick a **Status** (Owned, Wanted, Sold, In Transit), a condition grade, a quantity, a purchase price, and any custom fields from the category's **Inventory Schema**.
 
-- For any status other than **Wanted**, a **Location** (e.g., a stockbook, box, or album) and a quantity greater than zero are **required** — Omnix will flag the field and block the save otherwise.
+- For any status other than **Wanted**, a **Location** (e.g., a stockbook, box, or album page) and a quantity greater than zero are **required** — Omnix will flag the field and block the save otherwise.
 - **Wishlist** entries (status *Wanted*) don't need a location, since you don't physically own them yet.
-- Locations are seeded automatically into new databases (see [Reference Data Blueprints](#best-practices-for-setting-up-a-new-database)) and can be extended at any time via the Import Overrides editor.
+- Locations can be nested to any depth and organized via the Location Manager.
 
-### Adding Items to Albums (Mounting)
+### Adding Catalog Items to Page Sets ("Add to Page Set")
 
-There are three primary ways to allocate your physical inventory items to a Printable Album:
-
-**1. From the Catalog or Inventory List ("Add to Album")**
-Open the context menu (three-dots icon) on any item in the catalog **Table or Card view**, or on any row in the **Inventory** list, and choose **"Add to Album"**:
-- The first time, a dialog asks you to select the target **Album** and **Page**.
-- **One-Tap Confirm Mode**: Omnix remembers your last-used album and page. Next time, the dialog simply shows "Add item to: *Album / Page*" for a single-click confirmation; use **"Change Album/Page"** to pick a different destination.
-- *Background Magic*: When you add an inventory item this way, Omnix will safely "unmount" it from any other album it was previously in, clear its previous generic locations (like a physical stockbook), and add it to the selected Album.
-
-**2. From the Album Page Editor (Auto-Mount)**
-When designing an album page, you add catalog reference items as slots. To fill those slots with actual physical stamps you own:
-- Open the Page Editor.
-- Click **"Auto-Mount"** in the top action bar. This will scan all empty slots on the page, and if you own a matching physical stamp that is currently unmounted, it will automatically allocate it to the slot.
-- Alternatively, you can click the **"Mount Inventory Item"** (+ icon) button on individual slots in the list.
-
-### Unmounting and Managing Locations
-
-When a physical item is mounted to an album slot, it cannot be manually allocated to a generic location via the normal Location dropdown in the inventory view, to prevent location conflicts.
-
-If you want to move the stamp back to a stockbook:
-- You must first **Unmount** it by clicking the "Unmount Item" (x icon) button in the Album Page Editor.
-- Once unmounted, it will be available to be assigned to a standard location again.
+To place catalog reference items onto digital pages for printing:
+- Open the context menu (three-dots icon) on any item in the catalog **Table or Card view**, or on any row in the **Inventory** list, and choose **"Add to Page Set"**.
+- The first time, a dialog asks you to select the target **Page Set** and **Page**.
+- **One-Tap Confirm Mode**: Omnix remembers your last-used page set and page. Next time, the dialog simply shows "Add item to: *Page Set / Page*" for a single-click confirmation; use **"Change Page Set/Page"** to pick a different destination.
+- In the Inventory screen, you can also select multiple items and choose **"Bulk Add to Page Set..."** from the action menu.
 
 ---
 
@@ -481,7 +468,7 @@ The database is logically divided into four distinct layers to enforce separatio
 
 1. **Catalog Layer:** The abstract definitions and rules. This represents the global master reference catalog (e.g., `reference_item`, `country`, `category_schema`). While acting as the foundation, users still retain full control to edit schemas and customize catalog data.
 2. **Inventory Layer:** The user's actual, physical collections. This tracks ownership, condition, purchase price, and location (`inventory_item`, `location`).
-3. **Presentation Layer:** The Album Engine. This manages the physical layouts for printing or viewing specific layouts (`printable_album`, `printable_page`, `page_element`).
+3. **Presentation Layer:** The Page Set Engine. This manages layout templates for printable pages and PDF generation (`page_set`, `printable_page`, `page_element`).
 4. **Settings Layer (Hybrid Architecture):** Omnix splits settings into two domains. Data-driven configurations (like transformation rules and UI layouts) are saved in the `system_settings` database table so they travel securely with your data. Local, device-specific settings (like the active database name and window bounds) are intentionally kept *outside* the database using the native OS preferences API:
     - **Windows:** Registry (`HKEY_CURRENT_USER\Software\JavaSoft\Prefs\omnix_settings`)
     - **macOS:** `~/Library/Preferences/com.apple.java.util.prefs.plist`
@@ -491,10 +478,10 @@ The database is logically divided into four distinct layers to enforce separatio
 
 To eliminate redundant SQL joins and simplify query execution across screens, the database schema provides specialized, pre-compiled SQL views:
 - **`reference_item_view`**: Joins reference items with category schemas, countries, publisher codes, catalog names, variant links, and derives primary image paths.
-- **`inventory_item_location_view`**: Combines physical storage quantities and album mountings into a unified location stream via `UNION ALL`.
-- **`inventory_item_view`**: Connects physical items with their condition grades, reference item metadata (including catalog code, face value, and dynamic details), and computes total `quantity`, primary `location`, and a formatted `locations_string` aggregating all storage locations and album mounts.
+- **`inventory_item_location_view`**: Connects physical items and quantities directly with their physical storage locations.
+- **`inventory_item_view`**: Connects physical items with their condition grades, reference item metadata (including catalog code, face value, and dynamic details), and computes total `quantity`, primary `location`, and a formatted `locations_string` aggregating physical storage locations.
 - **`category_summary_view`**: Summarizes total items, owned inventory, and wanted items per category schema.
-- **`printable_page_element_view`**: Denormalizes album page elements with reference item details, physical item condition, and mount status.
+- **`printable_page_element_view`**: Denormalizes digital page elements with catalog reference item details for visual preview and AlbumEasy PDF generation.
 - **`country_summary_view`**: Computes total reference items, inventory counts, owned items, and wanted items grouped per country.
 - **`publisher_summary_view`**: Computes item counts and owned/wanted inventory statistics grouped per catalog publisher.
 - **`location_view`**: Recursively resolves parent-child relationships into a full human-readable hierarchy path (`full_path`).

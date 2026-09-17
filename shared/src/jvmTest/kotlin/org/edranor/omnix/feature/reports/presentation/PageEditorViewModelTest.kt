@@ -30,12 +30,13 @@ import kotlinx.coroutines.test.setMain
 import org.edranor.omnix.data.repository.SettingsRepository
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
-import org.edranor.omnix.feature.inventory.data.InventoryRepository
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
-import org.edranor.omnix.feature.reports.data.AlbumRepository
-import org.edranor.omnix.feature.reports.domain.AlbumAutoLayoutEngine
+import org.edranor.omnix.feature.reports.data.PageSetRepository
 import org.edranor.omnix.feature.reports.domain.AlbumEasyGenerator
 import org.edranor.omnix.feature.reports.domain.AlbumEasyRunner
+import org.edranor.omnix.feature.reports.domain.PageModel
+import org.edranor.omnix.feature.reports.domain.PageSetAutoLayoutEngine
+import org.edranor.omnix.feature.reports.domain.PageSetModel
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -47,10 +48,9 @@ import kotlin.test.assertNull
 class PageEditorViewModelTest {
     private val testDispatcher = UnconfinedTestDispatcher()
     private lateinit var database: OmnixDatabase
-    private lateinit var albumRepository: AlbumRepository
+    private lateinit var pageSetRepository: PageSetRepository
     private lateinit var referenceItemsRepository: ReferenceItemsRepository
     private lateinit var categoriesRepository: CategoriesRepository
-    private lateinit var inventoryRepository: InventoryRepository
     private lateinit var settingsRepository: SettingsRepository
     private lateinit var viewModel: PageEditorViewModel
 
@@ -61,7 +61,7 @@ class PageEditorViewModelTest {
         OmnixDatabase.Schema.create(driver)
         database = OmnixDatabase(driver)
 
-        albumRepository = AlbumRepository(database, testDispatcher)
+        pageSetRepository = PageSetRepository(database, testDispatcher)
         referenceItemsRepository = ReferenceItemsRepository(database, driver, testDispatcher)
         categoriesRepository =
             CategoriesRepository(
@@ -70,30 +70,28 @@ class PageEditorViewModelTest {
                 null,
                 testDispatcher,
             )
-        inventoryRepository = InventoryRepository(database, testDispatcher)
         settingsRepository = SettingsRepository(com.russhwolf.settings.MapSettings())
 
-        val autoLayoutEngine = AlbumAutoLayoutEngine(referenceItemsRepository)
+        val autoLayoutEngine = PageSetAutoLayoutEngine(referenceItemsRepository)
         val albumEasyGenerator = AlbumEasyGenerator(referenceItemsRepository, org.edranor.omnix.core.utils.PebbleTemplateEngine())
         val albumEasyRunner = AlbumEasyRunner()
 
         viewModel =
             PageEditorViewModel(
-                albumRepository = albumRepository,
+                pageSetRepository = pageSetRepository,
                 autoLayoutEngine = autoLayoutEngine,
                 referenceItemsRepository = referenceItemsRepository,
                 settingsRepository = settingsRepository,
                 albumEasyGenerator = albumEasyGenerator,
                 albumEasyRunner = albumEasyRunner,
                 categoriesRepository = categoriesRepository,
-                inventoryRepository = inventoryRepository,
             )
 
         runTest(testDispatcher) {
-            val album =
-                org.edranor.omnix.feature.reports.domain.AlbumModel(
+            val pageSet =
+                PageSetModel(
                     id = "album1",
-                    name = "Test Album",
+                    name = "Test Page Set",
                     templateFilename = null,
                     pageWidth = 215.9,
                     pageHeight = 279.4,
@@ -109,11 +107,11 @@ class PageEditorViewModelTest {
                     defaultFooter = null,
                     datasetId = null,
                 )
-            albumRepository.insertAlbum(album)
+            pageSetRepository.insertPageSet(pageSet)
             val page =
-                org.edranor.omnix.feature.reports.domain.PageModel(
+                PageModel(
                     id = "page1",
-                    albumId = "album1",
+                    pageSetId = "album1",
                     sequence = 1L,
                     title = "Page 1",
                     header = null,
@@ -122,7 +120,7 @@ class PageEditorViewModelTest {
                     datasetId = null,
                     templateFilename = null,
                 )
-            albumRepository.insertPage(page)
+            pageSetRepository.insertPage(page)
         }
     }
 
@@ -137,7 +135,7 @@ class PageEditorViewModelTest {
         runTest(testDispatcher) {
             viewModel.processIntent(PageEditorViewModel.Action.LoadPageElements("page1", "album1"))
             advanceUntilIdle()
-            assertNotNull(viewModel.state.value.album)
+            assertNotNull(viewModel.state.value.pageSet)
             assertEquals(1, viewModel.state.value.pages.size)
             assertEquals(0, viewModel.state.value.elements.size)
 

@@ -29,6 +29,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.inventory.data.InventoryRepository
+import org.edranor.omnix.feature.inventory.domain.LocationModel
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -59,6 +60,7 @@ class LocationManagementViewModelTest {
         Dispatchers.setMain(testDispatcher)
 
         driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
         OmnixDatabase.Schema.create(driver)
         database = OmnixDatabase(driver)
 
@@ -114,4 +116,98 @@ class LocationManagementViewModelTest {
             val locations = viewModel.state.value.locations
             assertTrue(locations.isEmpty())
         }
+
+    @Test
+    fun testHierarchicalLocationsAddAndUpdate() =
+        runTest {
+            viewModel.processIntent(LocationManagementViewModel.Intent.AddLocation("Lighthouse GB Vol 1", "Album", null))
+            advanceUntilIdle()
+
+            val parent = viewModel.state.value.locations.first { it.name == "Lighthouse GB Vol 1" }
+            assertEquals("Album", parent.type)
+            assertEquals("Lighthouse GB Vol 1", parent.fullPath)
+
+            viewModel.processIntent(LocationManagementViewModel.Intent.AddLocation("Page 1", "Page", parent.id))
+            advanceUntilIdle()
+
+            val locations = viewModel.state.value.locations
+            assertEquals(2, locations.size)
+
+            val child = locations.first { it.name == "Page 1" }
+            assertEquals("Page", child.type)
+            assertEquals(parent.id, child.parentLocationId)
+            assertEquals("Lighthouse GB Vol 1 > Page 1", child.fullPath)
+
+            // Update child name
+            viewModel.processIntent(LocationManagementViewModel.Intent.UpdateLocation(child.id, "Page 1 (Updated)", "Page", parent.id))
+            advanceUntilIdle()
+
+            val updatedChild = viewModel.state.value.locations.first { it.id == child.id }
+            assertEquals("Page 1 (Updated)", updatedChild.name)
+            assertEquals("Lighthouse GB Vol 1 > Page 1 (Updated)", updatedChild.fullPath)
+        }
+
+    @Test
+    fun testCascadeDeleteParentLocation() =
+        runTest {
+            viewModel.processIntent(LocationManagementViewModel.Intent.AddLocation("Album Parent", "Album", null))
+            advanceUntilIdle()
+            val parent = viewModel.state.value.locations.first { it.name == "Album Parent" }
+
+            viewModel.processIntent(LocationManagementViewModel.Intent.AddLocation("Page Child", "Page", parent.id))
+            advanceUntilIdle()
+            assertEquals(2, viewModel.state.value.locations.size)
+
+            viewModel.processIntent(LocationManagementViewModel.Intent.DeleteLocation(parent.id))
+            advanceUntilIdle()
+
+            val remaining = viewModel.state.value.locations
+            assertTrue(remaining.isEmpty())
+        }
+
+    @Test
+    fun testGetDescendantLocationIds() {
+        val album =
+            LocationModel(
+                id = "loc_album",
+                categoryId = null,
+                parentLocationId = null,
+                type = "Album",
+                name = "My Album",
+            )
+        val page =
+            LocationModel(
+                id = "loc_page",
+                categoryId = null,
+                parentLocationId = "loc_album",
+                type = "Page",
+                name = "Page 1",
+            )
+        val pocket =
+            LocationModel(
+                id = "loc_pocket",
+                categoryId = null,
+                parentLocationId = "loc_page",
+                type = "Pocket",
+                name = "Top Pocket",
+            )
+        val other =
+            LocationModel(
+                id = "loc_other",
+                categoryId = null,
+                parentLocationId = null,
+                type = "Box",
+                name = "Storage Box",
+            )
+        val all = listOf(album, page, pocket, other)
+
+        val albumDescendants = org.edranor.omnix.feature.inventory.ui.getDescendantLocationIds("loc_album", all)
+        assertEquals(setOf("loc_page", "loc_pocket"), albumDescendants)
+
+        val pageDescendants = org.edranor.omnix.feature.inventory.ui.getDescendantLocationIds("loc_page", all)
+        assertEquals(setOf("loc_pocket"), pageDescendants)
+
+        val pocketDescendants = org.edranor.omnix.feature.inventory.ui.getDescendantLocationIds("loc_pocket", all)
+        assertTrue(pocketDescendants.isEmpty())
+    }
 }

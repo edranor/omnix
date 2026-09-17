@@ -135,7 +135,7 @@ fun InventoryListScreen(
     var showBulkTransferLocationDialog by remember { mutableStateOf(false) }
     var selectedBulkLocationId by remember { mutableStateOf<String?>(null) }
 
-    var bulkAddToAlbumItems by remember { mutableStateOf<List<Pair<String, String?>>?>(null) }
+    var bulkAddToPageSetReferenceItemIds by remember { mutableStateOf<List<String>?>(null) }
     var showBulkDeleteDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -191,22 +191,19 @@ fun InventoryListScreen(
         )
     }
 
-    var itemToAddToAlbumId by remember { mutableStateOf<String?>(null) }
-    var referenceItemIdForAlbum by remember { mutableStateOf<String?>(null) }
+    var referenceItemIdForPageSet by remember { mutableStateOf<String?>(null) }
 
-    val currentItemToAddToAlbumId = itemToAddToAlbumId
-    val currentReferenceItemIdForAlbum = referenceItemIdForAlbum
-    if (currentItemToAddToAlbumId != null && currentReferenceItemIdForAlbum != null) {
-        AddToAlbumDialog(
-            referenceItemId = currentReferenceItemIdForAlbum,
-            inventoryItemId = currentItemToAddToAlbumId,
+    val currentReferenceItemIdForPageSet = referenceItemIdForPageSet
+    if (currentReferenceItemIdForPageSet != null) {
+        org.edranor.omnix.feature.catalog.ui.AddToPageSetDialog(
+            referenceItemId = currentReferenceItemIdForPageSet,
             onDismiss = {
-                itemToAddToAlbumId = null
-                referenceItemIdForAlbum = null
+                referenceItemIdForPageSet = null
             },
             onSuccess = {
+                referenceItemIdForPageSet = null
                 coroutineScope.launch {
-                    snackbarHostState.showSnackbar("Item added to album")
+                    snackbarHostState.showSnackbar("Item added to page set")
                 }
             },
         )
@@ -508,15 +505,16 @@ fun InventoryListScreen(
         )
     }
 
-    val currentBulkAddToAlbumItems = bulkAddToAlbumItems
-    if (currentBulkAddToAlbumItems != null) {
-        AddToAlbumDialog(
-            itemsToAdd = currentBulkAddToAlbumItems,
-            onDismiss = { bulkAddToAlbumItems = null },
+    val currentBulkAddToPageSetReferenceItemIds = bulkAddToPageSetReferenceItemIds
+    if (currentBulkAddToPageSetReferenceItemIds != null) {
+        org.edranor.omnix.feature.catalog.ui.AddToPageSetDialog(
+            referenceItemIds = currentBulkAddToPageSetReferenceItemIds,
+            onDismiss = { bulkAddToPageSetReferenceItemIds = null },
             onSuccess = {
-                bulkAddToAlbumItems = null
+                val count = currentBulkAddToPageSetReferenceItemIds.size
+                bulkAddToPageSetReferenceItemIds = null
                 coroutineScope.launch {
-                    snackbarHostState.showSnackbar("${currentBulkAddToAlbumItems.size} items added to album")
+                    snackbarHostState.showSnackbar("$count items added to page set")
                 }
             },
         )
@@ -887,20 +885,20 @@ fun InventoryListScreen(
                                     },
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Bulk Add to Album...") },
+                                    text = { Text("Bulk Add to Page Set...") },
                                     leadingIcon = { Icon(Icons.Outlined.CollectionsBookmark, contentDescription = null) },
                                     onClick = {
                                         showMoreActionsMenu = false
                                         coroutineScope.launch {
                                             val items = viewModel.getAllMatchingItems()
                                             val toAdd =
-                                                items.map {
-                                                    (it.referenceItem?.id ?: it.inventoryItem.referenceItemId ?: "") to it.inventoryItem.id
-                                                }.filter { it.first.isNotBlank() }
+                                                items.mapNotNull {
+                                                    it.referenceItem?.id ?: it.inventoryItem.referenceItemId
+                                                }.filter { it.isNotBlank() }
                                             if (toAdd.isNotEmpty()) {
-                                                bulkAddToAlbumItems = toAdd
+                                                bulkAddToPageSetReferenceItemIds = toAdd
                                             } else {
-                                                snackbarHostState.showSnackbar("No valid items to add to album")
+                                                snackbarHostState.showSnackbar("No valid items to add to page set")
                                             }
                                         }
                                     },
@@ -1065,8 +1063,7 @@ fun InventoryListScreen(
                                 onAddToAlbum = { id ->
                                     val item = currentItems.find { it.id == id }
                                     item?.referenceItem?.id?.let { refId ->
-                                        itemToAddToAlbumId = id
-                                        referenceItemIdForAlbum = refId
+                                        referenceItemIdForPageSet = refId
                                     }
                                 },
                                 tools = viewState.customTools,
@@ -1126,8 +1123,7 @@ fun InventoryListScreen(
                                 onAddToAlbum = { id ->
                                     val item = currentItems.find { it.id == id }
                                     item?.referenceItem?.id?.let { refId ->
-                                        itemToAddToAlbumId = id
-                                        referenceItemIdForAlbum = refId
+                                        referenceItemIdForPageSet = refId
                                     }
                                 },
                                 tools = viewState.customTools,

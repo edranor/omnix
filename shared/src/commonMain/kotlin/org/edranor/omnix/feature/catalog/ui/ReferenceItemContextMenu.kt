@@ -196,7 +196,7 @@ fun ReferenceItemContextMenu(
 
             if (onAddToAlbum != null) {
                 DropdownMenuItem(
-                    text = { Text("Add to Album") },
+                    text = { Text("Add to Page Set") },
                     leadingIcon = {
                         Icon(
                             imageVector = androidx.compose.material.icons.Icons.Outlined.CollectionsBookmark,

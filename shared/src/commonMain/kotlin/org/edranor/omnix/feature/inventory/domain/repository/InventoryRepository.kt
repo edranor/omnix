@@ -43,14 +43,6 @@ interface InventoryRepository {
     fun getInventoryItemsForReferenceItem(referenceItemId: String): Flow<List<InventoryItemModel>>
 
     /**
-     * Observes unmounted owned inventory items for a reference item (eligible for album mounting).
-     *
-     * @param referenceItemId The reference item ID.
-     * @return Flow emitting list of unmounted owned [InventoryItemModel].
-     */
-    fun getUnmountedOwnedInventoryItemsForReferenceItem(referenceItemId: String): Flow<List<InventoryItemModel>>
-
-    /**
      * Observes all inventory items.
      *
      * @return Flow emitting list of [InventoryItemModel].

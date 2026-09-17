@@ -28,20 +28,20 @@ import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.reports.domain.AlbumEasyGenerator
 import org.edranor.omnix.feature.reports.domain.AlbumEasyRunner
-import org.edranor.omnix.feature.reports.domain.AlbumModel
 import org.edranor.omnix.feature.reports.domain.PageModel
-import org.edranor.omnix.feature.reports.domain.repository.AlbumRepository
+import org.edranor.omnix.feature.reports.domain.PageSetModel
+import org.edranor.omnix.feature.reports.domain.repository.PageSetRepository
 
 /**
- * ViewModel managing the editing of an album, its metadata, pages, templates, and PDF generation.
+ * ViewModel managing the editing of a page set, its metadata, pages, templates, and PDF generation.
  *
- * @param albumRepository Repository for album data persistence.
+ * @param pageSetRepository Repository for page set data persistence.
  * @param settingsRepository Repository for global application settings.
  * @param albumEasyGenerator Generator creating AlbumEasy markup files.
  * @param albumEasyRunner Runner invoking the external AlbumEasy executable.
  */
-class AlbumEditorViewModel(
-    private val albumRepository: AlbumRepository,
+class PageSetEditorViewModel(
+    private val pageSetRepository: PageSetRepository,
     private val settingsRepository: SettingsRepository,
     private val albumEasyGenerator: AlbumEasyGenerator,
     private val albumEasyRunner: AlbumEasyRunner,
@@ -49,17 +49,23 @@ class AlbumEditorViewModel(
     private val externalToolsLauncher = ExternalToolsLauncher()
 
     /**
-     * User intents supported by [AlbumEditorViewModel].
+     * User intents supported by [PageSetEditorViewModel].
      */
     sealed interface Intent {
-        /** Loads an album and its associated pages. */
+        /** Loads a page set and its associated pages. */
+        data class LoadPageSet(val id: String) : Intent
+
+        /** Deprecated alias. */
         data class LoadAlbum(val id: String) : Intent
 
-        /** Updates the metadata of an album. */
-        data class UpdateAlbum(val updatedAlbum: AlbumModel) : Intent
+        /** Updates the metadata of a page set. */
+        data class UpdatePageSet(val updatedPageSet: PageSetModel) : Intent
 
-        /** Adds a new page to the album. */
-        data class AddPage(val albumId: String) : Intent
+        /** Deprecated alias. */
+        data class UpdateAlbum(val updatedAlbum: PageSetModel) : Intent
+
+        /** Adds a new page to the page set. */
+        data class AddPage(val pageSetId: String) : Intent
 
         /** Updates the properties of a page. */
         data class UpdatePage(val page: PageModel) : Intent
@@ -67,7 +73,7 @@ class AlbumEditorViewModel(
         /** Deletes a page by its identifier. */
         data class DeletePage(val pageId: String) : Intent
 
-        /** Triggers generation of an album PDF via AlbumEasy. */
+        /** Triggers generation of a page set PDF via AlbumEasy. */
         data object GeneratePdf : Intent
 
         /** Clears the user notification message. */
@@ -75,14 +81,14 @@ class AlbumEditorViewModel(
     }
 
     /**
-     * Internal actions for state reductions within [AlbumEditorViewModel].
+     * Internal actions for state reductions within [PageSetEditorViewModel].
      */
     sealed interface Action {
-        /** Updates the album and its pages in state. */
-        data class AlbumLoaded(val album: AlbumModel?, val pages: List<PageModel>) : Action
+        /** Updates the page set and its pages in state. */
+        data class PageSetLoaded(val pageSet: PageSetModel?, val pages: List<PageModel>) : Action
 
-        /** Updates the album model in state. */
-        data class AlbumUpdated(val album: AlbumModel) : Action
+        /** Updates the page set model in state. */
+        data class PageSetUpdated(val pageSet: PageSetModel) : Action
 
         /** Updates the list of pages in state. */
         data class PagesUpdated(val pages: List<PageModel>) : Action
@@ -97,19 +103,22 @@ class AlbumEditorViewModel(
         data class SetMessage(val message: String?) : Action
     }
 
-    private val _album = MutableStateFlow<AlbumModel?>(null)
+    private val _pageSet = MutableStateFlow<PageSetModel?>(null)
 
-    /** Flow emitting the currently loaded album, or null. */
-    val album: StateFlow<AlbumModel?> = _album.asStateFlow()
+    /** Flow emitting the currently loaded page set, or null. */
+    val pageSet: StateFlow<PageSetModel?> = _pageSet.asStateFlow()
+
+    /** Deprecated alias for backwards compatibility. */
+    val album: StateFlow<PageSetModel?> = _pageSet.asStateFlow()
 
     private val _pages = MutableStateFlow<List<PageModel>>(emptyList())
 
-    /** Flow emitting the pages contained in the album. */
+    /** Flow emitting the pages contained in the page set. */
     val pages: StateFlow<List<PageModel>> = _pages.asStateFlow()
 
     private val _templates = MutableStateFlow<List<String>>(emptyList())
 
-    /** Flow emitting available album template filenames. */
+    /** Flow emitting available template filenames. */
     val templates: StateFlow<List<String>> = _templates.asStateFlow()
 
     private val _datasets = MutableStateFlow<List<org.edranor.omnix.feature.reports.domain.SavedDatasetModel>>(emptyList())
@@ -123,15 +132,17 @@ class AlbumEditorViewModel(
     val message: StateFlow<String?> = _message.asStateFlow()
 
     /**
-     * Processes an [AlbumEditorViewModel.Intent] to execute album mutations.
+     * Processes a [PageSetEditorViewModel.Intent] to execute mutations.
      *
      * @param intent The intent to execute.
      */
     fun processIntent(intent: Intent) {
         when (intent) {
-            is Intent.LoadAlbum -> loadAlbum(intent.id)
-            is Intent.UpdateAlbum -> updateAlbum(intent.updatedAlbum)
-            is Intent.AddPage -> addPage(intent.albumId)
+            is Intent.LoadPageSet -> loadPageSet(intent.id)
+            is Intent.LoadAlbum -> loadPageSet(intent.id)
+            is Intent.UpdatePageSet -> updatePageSet(intent.updatedPageSet)
+            is Intent.UpdateAlbum -> updatePageSet(intent.updatedAlbum)
+            is Intent.AddPage -> addPage(intent.pageSetId)
             is Intent.UpdatePage -> updatePage(intent.page)
             is Intent.DeletePage -> deletePage(intent.pageId)
             is Intent.GeneratePdf -> generatePdf()
@@ -141,12 +152,12 @@ class AlbumEditorViewModel(
 
     private fun reduce(action: Action) {
         when (action) {
-            is Action.AlbumLoaded -> {
-                _album.value = action.album
+            is Action.PageSetLoaded -> {
+                _pageSet.value = action.pageSet
                 _pages.value = action.pages
             }
-            is Action.AlbumUpdated -> {
-                _album.value = action.album
+            is Action.PageSetUpdated -> {
+                _pageSet.value = action.pageSet
             }
             is Action.PagesUpdated -> {
                 _pages.value = action.pages
@@ -181,38 +192,38 @@ class AlbumEditorViewModel(
 
     private fun loadDatasets() {
         viewModelScope.launch {
-            albumRepository.getAllSavedDatasets().collect { d ->
+            pageSetRepository.getAllSavedDatasets().collect { d ->
                 reduce(Action.DatasetsLoaded(d))
             }
         }
     }
 
-    private fun loadAlbum(id: String) {
+    private fun loadPageSet(id: String) {
         viewModelScope.launch {
-            val a = albumRepository.getAlbumById(id)
-            if (a != null) {
-                val p = albumRepository.getPagesForAlbum(id)
-                reduce(Action.AlbumLoaded(a, p))
+            val ps = pageSetRepository.getPageSetById(id)
+            if (ps != null) {
+                val p = pageSetRepository.getPagesForPageSet(id)
+                reduce(Action.PageSetLoaded(ps, p))
             } else {
-                reduce(Action.AlbumLoaded(null, emptyList()))
+                reduce(Action.PageSetLoaded(null, emptyList()))
             }
         }
     }
 
-    private fun updateAlbum(updatedAlbum: AlbumModel) {
+    private fun updatePageSet(updatedPageSet: PageSetModel) {
         viewModelScope.launch {
-            albumRepository.updateAlbum(updatedAlbum)
-            reduce(Action.AlbumUpdated(updatedAlbum))
+            pageSetRepository.updatePageSet(updatedPageSet)
+            reduce(Action.PageSetUpdated(updatedPageSet))
         }
     }
 
-    private fun addPage(albumId: String) {
+    private fun addPage(pageSetId: String) {
         viewModelScope.launch {
             val currentSequence = _pages.value.maxOfOrNull { it.sequence } ?: 0
             val newPage =
                 PageModel(
                     id = "page_" + org.edranor.omnix.core.utils.generateUuidString(),
-                    albumId = albumId,
+                    pageSetId = pageSetId,
                     sequence = currentSequence + 1,
                     title = "Page ${currentSequence + 1}",
                     header = null,
@@ -221,25 +232,25 @@ class AlbumEditorViewModel(
                     datasetId = null,
                     templateFilename = null,
                 )
-            albumRepository.insertPage(newPage)
-            reduce(Action.PagesUpdated(albumRepository.getPagesForAlbum(albumId)))
+            pageSetRepository.insertPage(newPage)
+            reduce(Action.PagesUpdated(pageSetRepository.getPagesForPageSet(pageSetId)))
         }
     }
 
     private fun updatePage(page: PageModel) {
         viewModelScope.launch {
-            albumRepository.updatePage(page)
-            _album.value?.id?.let { albumId ->
-                reduce(Action.PagesUpdated(albumRepository.getPagesForAlbum(albumId)))
+            pageSetRepository.updatePage(page)
+            _pageSet.value?.id?.let { pageSetId ->
+                reduce(Action.PagesUpdated(pageSetRepository.getPagesForPageSet(pageSetId)))
             }
         }
     }
 
     private fun deletePage(pageId: String) {
         viewModelScope.launch {
-            albumRepository.deletePage(pageId)
-            _album.value?.id?.let { albumId ->
-                reduce(Action.PagesUpdated(albumRepository.getPagesForAlbum(albumId)))
+            pageSetRepository.deletePage(pageId)
+            _pageSet.value?.id?.let { pageSetId ->
+                reduce(Action.PagesUpdated(pageSetRepository.getPagesForPageSet(pageSetId)))
             }
         }
     }
@@ -250,7 +261,7 @@ class AlbumEditorViewModel(
 
     private fun generatePdf() {
         viewModelScope.launch {
-            val currentAlbum = _album.value ?: return@launch
+            val currentPageSet = _pageSet.value ?: return@launch
             val currentPages = _pages.value
 
             val albumPath = settingsRepository.albumEasyPath.first()
@@ -258,7 +269,6 @@ class AlbumEditorViewModel(
             if (templatesLoc.isBlank()) {
                 templatesLoc = externalToolsLauncher.getDefaultTemplatesDir()
             }
-            val transferLoc = settingsRepository.defaultTransferLocation.first()
             val editorLoc = settingsRepository.editorDocumentsLocation.first()
 
             if (albumPath.isBlank()) {
@@ -266,7 +276,7 @@ class AlbumEditorViewModel(
                 return@launch
             }
 
-            val templateFile = if (currentAlbum.templateFilename.isNullOrBlank()) "default.jinja" else currentAlbum.templateFilename
+            val templateFile = if (currentPageSet.templateFilename.isNullOrBlank()) "default.jinja" else currentPageSet.templateFilename
             val templateContent =
                 if (templateFile.isNotBlank()) {
                     val content = externalToolsLauncher.readTextFile(templatesLoc, templateFile)
@@ -282,16 +292,16 @@ class AlbumEditorViewModel(
 
             val pagesWithElements =
                 currentPages.map { page ->
-                    val elements = albumRepository.getElementsForPage(page.id)
+                    val elements = pageSetRepository.getElementsForPage(page.id)
                     Pair(page, elements)
                 }
 
-            val txtContent = albumEasyGenerator.generateContent(currentAlbum, pagesWithElements, templateContent)
+            val txtContent = albumEasyGenerator.generateContent(currentPageSet, pagesWithElements, templateContent)
 
             val albumEasyOutLoc = settingsRepository.albumEasyOutputLocation.first()
 
             val tempDir = albumEasyOutLoc.ifBlank { editorLoc.ifBlank { externalToolsLauncher.getDefaultEditorTempDir() } }
-            val tempFile = "${currentAlbum.name.replace(" ", "_")}_Album.txt"
+            val tempFile = "${currentPageSet.name.replace(" ", "_")}_PageSet.txt"
 
             externalToolsLauncher.writeTextFile(tempDir, tempFile, txtContent)
 
@@ -304,7 +314,7 @@ class AlbumEditorViewModel(
 
             val result = albumEasyRunner.generatePdf(albumPath, fullFilePath)
             if (result.success) {
-                reduce(Action.SetMessage("Album successfully generated at: $tempDir"))
+                reduce(Action.SetMessage("Page Set successfully generated at: $tempDir"))
                 val pdfPath = fullFilePath.replace(".txt", ".pdf")
                 externalToolsLauncher.launchTextEditor("", pdfPath)
             } else {
@@ -313,3 +323,5 @@ class AlbumEditorViewModel(
         }
     }
 }
+
+typealias AlbumEditorViewModel = PageSetEditorViewModel

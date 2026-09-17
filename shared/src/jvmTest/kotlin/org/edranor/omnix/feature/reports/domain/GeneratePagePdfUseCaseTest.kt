@@ -27,7 +27,7 @@ import kotlinx.coroutines.test.setMain
 import org.edranor.omnix.data.repository.SettingsRepository
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
-import org.edranor.omnix.feature.reports.data.AlbumRepository
+import org.edranor.omnix.feature.reports.data.PageSetRepository
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -38,7 +38,7 @@ import kotlin.test.assertFalse
 class GeneratePagePdfUseCaseTest {
     private val testDispatcher = UnconfinedTestDispatcher()
     private lateinit var database: OmnixDatabase
-    private lateinit var albumRepository: AlbumRepository
+    private lateinit var pageSetRepository: PageSetRepository
     private lateinit var settingsRepository: SettingsRepository
     private lateinit var useCase: GeneratePagePdfUseCase
 
@@ -49,13 +49,13 @@ class GeneratePagePdfUseCaseTest {
         OmnixDatabase.Schema.create(driver)
         database = OmnixDatabase(driver)
 
-        albumRepository = AlbumRepository(database, testDispatcher)
+        pageSetRepository = PageSetRepository(database, testDispatcher)
         val referenceItemsRepository = ReferenceItemsRepository(database, driver, testDispatcher)
         settingsRepository = SettingsRepository(com.russhwolf.settings.MapSettings())
         val albumEasyGenerator = AlbumEasyGenerator(referenceItemsRepository, org.edranor.omnix.core.utils.PebbleTemplateEngine())
         val albumEasyRunner = AlbumEasyRunner()
 
-        useCase = GeneratePagePdfUseCase(albumRepository, settingsRepository, albumEasyGenerator, albumEasyRunner)
+        useCase = GeneratePagePdfUseCase(pageSetRepository, settingsRepository, albumEasyGenerator, albumEasyRunner)
     }
 
     @After
@@ -66,10 +66,10 @@ class GeneratePagePdfUseCaseTest {
     @Test
     fun testGeneratePagePdf_missingExecutablePath() =
         runTest(testDispatcher) {
-            val album =
-                AlbumModel(
+            val pageSet =
+                PageSetModel(
                     id = "album1",
-                    name = "Test Album",
+                    name = "Test Page Set",
                     templateFilename = null,
                     pageWidth = 215.9,
                     pageHeight = 279.4,
@@ -85,11 +85,11 @@ class GeneratePagePdfUseCaseTest {
                     defaultFooter = null,
                     datasetId = null,
                 )
-            albumRepository.insertAlbum(album)
+            pageSetRepository.insertPageSet(pageSet)
             val page =
                 PageModel(
                     id = "page1",
-                    albumId = "album1",
+                    pageSetId = "album1",
                     sequence = 1L,
                     title = "Page 1",
                     header = null,
@@ -98,9 +98,9 @@ class GeneratePagePdfUseCaseTest {
                     datasetId = null,
                     templateFilename = null,
                 )
-            albumRepository.insertPage(page)
+            pageSetRepository.insertPage(page)
 
-            val result = useCase.generatePagePdf(album, "page1")
+            val result = useCase.generatePagePdf(pageSet, "page1")
             assertFalse(result.success)
             assertEquals("Error: AlbumEasy Executable Path is not configured in Settings.", result.message)
         }

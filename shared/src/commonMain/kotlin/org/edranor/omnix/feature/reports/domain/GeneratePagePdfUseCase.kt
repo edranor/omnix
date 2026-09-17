@@ -20,7 +20,7 @@ package org.edranor.omnix.feature.reports.domain
 import kotlinx.coroutines.flow.first
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.domain.repository.SettingsRepository
-import org.edranor.omnix.feature.reports.domain.repository.AlbumRepository
+import org.edranor.omnix.feature.reports.domain.repository.PageSetRepository
 
 /**
  * Result returned by PDF generation operations.
@@ -36,28 +36,28 @@ data class GeneratePdfResult(
 /**
  * Use case coordinating AlbumEasy text generation, compilation to PDF, and document launching.
  *
- * @property albumRepository Repository for albums and pages.
+ * @property pageSetRepository Repository for page sets and pages.
  * @property settingsRepository Repository for AlbumEasy path configurations.
  * @property albumEasyGenerator Generator producing AlbumEasy format text.
  * @property albumEasyRunner Process runner executing AlbumEasy CLI.
  * @property externalToolsLauncher Platform launcher for viewing documents and files.
  */
 class GeneratePagePdfUseCase(
-    private val albumRepository: AlbumRepository,
+    private val pageSetRepository: PageSetRepository,
     private val settingsRepository: SettingsRepository,
     private val albumEasyGenerator: AlbumEasyGenerator,
     private val albumEasyRunner: AlbumEasyRunner,
     private val externalToolsLauncher: ExternalToolsLauncher = ExternalToolsLauncher(),
 ) {
     /**
-     * Compiles an album page to an AlbumEasy text file and generates the final PDF.
+     * Compiles a page to an AlbumEasy text file and generates the final PDF.
      *
-     * @param albumData Parent album metadata.
+     * @param pageSetData Parent page set metadata.
      * @param pageId The page ID to compile.
      * @return [GeneratePdfResult] indicating outcome.
      */
     suspend fun generatePagePdf(
-        albumData: AlbumModel,
+        pageSetData: PageSetModel,
         pageId: String,
     ): GeneratePdfResult {
         val albumPath = settingsRepository.albumEasyPath.first()
@@ -71,7 +71,7 @@ class GeneratePagePdfUseCase(
             return GeneratePdfResult(false, "Error: AlbumEasy Executable Path is not configured in Settings.")
         }
 
-        val templateFile = albumData.templateFilename
+        val templateFile = pageSetData.templateFilename
         val templateContent =
             if (templateFile != null && templateFile.isNotBlank()) {
                 externalToolsLauncher.readTextFile(templatesLoc, templateFile) ?: ""
@@ -80,20 +80,20 @@ class GeneratePagePdfUseCase(
             }
 
         val page =
-            albumRepository.getPagesForAlbum(albumData.id).find { it.id == pageId }
+            pageSetRepository.getPagesForPageSet(pageSetData.id).find { it.id == pageId }
                 ?: return GeneratePdfResult(false, "Error: Could not load page.")
-        val elems = albumRepository.getElementsForPage(pageId)
+        val elems = pageSetRepository.getElementsForPage(pageId)
 
         val txtContent =
             albumEasyGenerator.generateContent(
-                albumData,
+                pageSetData,
                 listOf(Pair(page, elems)),
                 templateContent,
             )
 
         val albumEasyOutLoc = settingsRepository.albumEasyOutputLocation.first()
         val tempDir = albumEasyOutLoc.ifBlank { editorLoc.ifBlank { externalToolsLauncher.getDefaultEditorTempDir() } }
-        val tempFile = "${albumData.name.replace(" ", "_")}_Page_${page.sequence}.txt"
+        val tempFile = "${pageSetData.name.replace(" ", "_")}_Page_${page.sequence}.txt"
 
         externalToolsLauncher.writeTextFile(tempDir, tempFile, txtContent)
 

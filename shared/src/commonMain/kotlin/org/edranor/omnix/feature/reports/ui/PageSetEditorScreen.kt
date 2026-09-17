@@ -34,7 +34,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.PictureAsPdf
@@ -51,6 +50,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -68,25 +70,29 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import org.edranor.omnix.feature.reports.presentation.AlbumEditorViewModel
+import org.edranor.omnix.feature.reports.domain.PageModel
+import org.edranor.omnix.feature.reports.presentation.PageSetEditorViewModel
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.pageUpDownScroll
 
+/**
+ * Composable screen for configuring page set properties, margins, and its pages list.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AlbumEditorScreen(
-    albumId: String,
+fun PageSetEditorScreen(
+    pageSetId: String,
     onBack: () -> Unit,
     onOpenPage: (String) -> Unit,
-    viewModel: AlbumEditorViewModel,
+    viewModel: PageSetEditorViewModel,
 ) {
-    val album by viewModel.album.collectAsState()
+    val pageSet by viewModel.pageSet.collectAsState()
     val pages by viewModel.pages.collectAsState()
     val message by viewModel.message.collectAsState()
     val templates by viewModel.templates.collectAsState()
     val datasets by viewModel.datasets.collectAsState()
 
-    var pageToEdit by remember { mutableStateOf<org.edranor.omnix.feature.reports.domain.PageModel?>(null) }
+    var pageToEdit by remember { mutableStateOf<PageModel?>(null) }
     var editPageTitle by remember { mutableStateOf("") }
     var editPageHeader by remember { mutableStateOf("") }
     var editPageSubHeader by remember { mutableStateOf("") }
@@ -96,10 +102,10 @@ fun AlbumEditorScreen(
     var editSelectedTemplate by remember { mutableStateOf<String?>(null) }
     var editTemplateDropdownExpanded by remember { mutableStateOf(false) }
 
-    val snackbarHostState = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
+    val snackbarHostState = remember { SnackbarHostState() }
 
-    LaunchedEffect(albumId) {
-        viewModel.processIntent(AlbumEditorViewModel.Intent.LoadAlbum(albumId))
+    LaunchedEffect(pageSetId) {
+        viewModel.processIntent(PageSetEditorViewModel.Intent.LoadPageSet(pageSetId))
     }
 
     LaunchedEffect(message) {
@@ -110,17 +116,17 @@ fun AlbumEditorScreen(
                 withDismissAction = isError,
                 duration =
                     if (isError) {
-                        androidx.compose.material3.SnackbarDuration.Indefinite
+                        SnackbarDuration.Indefinite
                     } else {
-                        androidx.compose.material3.SnackbarDuration.Short
+                        SnackbarDuration.Short
                     },
             )
-            viewModel.processIntent(AlbumEditorViewModel.Intent.ClearMessage)
+            viewModel.processIntent(PageSetEditorViewModel.Intent.ClearMessage)
         }
     }
 
     if (pageToEdit != null) {
-        androidx.compose.runtime.LaunchedEffect(pageToEdit) {
+        LaunchedEffect(pageToEdit) {
             editPageTitle = pageToEdit?.title ?: ""
             editPageHeader = pageToEdit?.header ?: ""
             editPageSubHeader = pageToEdit?.subHeader ?: ""
@@ -241,7 +247,7 @@ fun AlbumEditorScreen(
                 TextButton(onClick = {
                     pageToEdit?.let {
                         viewModel.processIntent(
-                            AlbumEditorViewModel.Intent.UpdatePage(
+                            PageSetEditorViewModel.Intent.UpdatePage(
                                 it.copy(
                                     title = editPageTitle.takeIf { t -> t.isNotBlank() },
                                     header = editPageHeader.takeIf { t -> t.isNotBlank() },
@@ -264,7 +270,7 @@ fun AlbumEditorScreen(
 
     Scaffold(
         snackbarHost = {
-            androidx.compose.material3.SnackbarHost(hostState = snackbarHostState) { data ->
+            SnackbarHost(hostState = snackbarHostState) { data ->
                 androidx.compose.material3.Snackbar(
                     snackbarData = data,
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -277,17 +283,17 @@ fun AlbumEditorScreen(
         },
         topBar = {
             TopAppBar(
-                title = { Text(album?.name ?: "Loading Album...") },
+                title = { Text(pageSet?.name ?: "Loading Page Set...") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(imageVector = Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
                     }
                 },
                 actions = {
-                    IconButton(onClick = { viewModel.processIntent(AlbumEditorViewModel.Intent.GeneratePdf) }) {
+                    IconButton(onClick = { viewModel.processIntent(PageSetEditorViewModel.Intent.GeneratePdf) }) {
                         Icon(imageVector = Icons.Outlined.PictureAsPdf, contentDescription = "Generate PDF")
                     }
-                    IconButton(onClick = { album?.id?.let { viewModel.processIntent(AlbumEditorViewModel.Intent.AddPage(it)) } }) {
+                    IconButton(onClick = { pageSet?.id?.let { viewModel.processIntent(PageSetEditorViewModel.Intent.AddPage(it)) } }) {
                         Icon(imageVector = Icons.Outlined.Add, contentDescription = "Add Page")
                     }
                 },
@@ -330,13 +336,13 @@ fun AlbumEditorScreen(
                     Text(
                         "Pages",
                         style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(bottom = Dimens.paddingSmall),
+                        modifier = Modifier.padding(bottom = Dimens.spacingSmall),
                     )
                 }
                 if (pages.isEmpty()) {
                     item {
                         Text(
-                            "No pages in this album.",
+                            "No pages in this page set.",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -376,7 +382,9 @@ fun AlbumEditorScreen(
                                         contentDescription = "Edit Page",
                                     )
                                 }
-                                IconButton(onClick = { viewModel.processIntent(AlbumEditorViewModel.Intent.DeletePage(page.id)) }) {
+                                IconButton(onClick = {
+                                    viewModel.processIntent(PageSetEditorViewModel.Intent.DeletePage(page.id))
+                                }) {
                                     Icon(
                                         imageVector = Icons.Outlined.Delete,
                                         contentDescription = "Delete Page",
@@ -389,4 +397,23 @@ fun AlbumEditorScreen(
             }
         }
     }
+}
+
+/**
+ * Backwards compatible alias for [PageSetEditorScreen].
+ */
+@Deprecated("Use PageSetEditorScreen instead")
+@Composable
+fun AlbumEditorScreen(
+    albumId: String,
+    onBack: () -> Unit,
+    onOpenPage: (String) -> Unit,
+    viewModel: PageSetEditorViewModel,
+) {
+    PageSetEditorScreen(
+        pageSetId = albumId,
+        onBack = onBack,
+        onOpenPage = onOpenPage,
+        viewModel = viewModel,
+    )
 }

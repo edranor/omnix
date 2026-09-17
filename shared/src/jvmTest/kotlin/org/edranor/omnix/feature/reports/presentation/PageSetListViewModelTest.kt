@@ -28,7 +28,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.edranor.omnix.database.OmnixDatabase
-import org.edranor.omnix.feature.reports.data.AlbumRepository
+import org.edranor.omnix.feature.reports.data.PageSetRepository
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -36,10 +36,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-class AlbumListViewModelTest {
+class PageSetListViewModelTest {
     private lateinit var database: OmnixDatabase
-    private lateinit var repository: AlbumRepository
-    private lateinit var viewModel: AlbumListViewModel
+    private lateinit var repository: PageSetRepository
+    private lateinit var viewModel: PageSetListViewModel
     private val testDispatcher = StandardTestDispatcher()
 
     @Before
@@ -61,8 +61,8 @@ class AlbumListViewModelTest {
         OmnixDatabase.Schema.create(driver)
         database = OmnixDatabase(driver)
 
-        repository = AlbumRepository(database, UnconfinedTestDispatcher(testDispatcher.scheduler))
-        viewModel = AlbumListViewModel(repository)
+        repository = PageSetRepository(database, UnconfinedTestDispatcher(testDispatcher.scheduler))
+        viewModel = PageSetListViewModel(repository)
     }
 
     @After
@@ -73,39 +73,39 @@ class AlbumListViewModelTest {
     @Test
     fun testInitialStateIsEmpty() =
         runTest {
-            val albums = viewModel.state.first().albums
-            assertTrue(albums.isEmpty())
+            val pageSets = viewModel.state.first().pageSets
+            assertTrue(pageSets.isEmpty())
             assertNull(viewModel.state.first().message)
         }
 
     @Test
-    fun testCreateAlbumSuccess() =
+    fun testCreatePageSetSuccess() =
         runTest {
-            viewModel.processIntent(AlbumListViewModel.Action.CreateAlbum("My First Album", "template.txt"))
+            viewModel.processIntent(PageSetListViewModel.Action.CreatePageSet("My First Page Set", "template.txt"))
             testDispatcher.scheduler.advanceUntilIdle()
 
-            val albums = viewModel.state.first().albums
-            assertEquals(1, albums.size)
-            assertEquals("My First Album", albums[0].name)
-            assertEquals("template.txt", albums[0].templateFilename)
+            val pageSets = viewModel.state.first().pageSets
+            assertEquals(1, pageSets.size)
+            assertEquals("My First Page Set", pageSets[0].name)
+            assertEquals("template.txt", pageSets[0].templateFilename)
 
-            assertEquals("Album created successfully.", viewModel.state.first().message)
+            assertEquals("Page set created successfully.", viewModel.state.first().message)
         }
 
     @Test
-    fun testDeleteAlbumSuccess() =
+    fun testDeletePageSetSuccess() =
         runTest {
-            viewModel.processIntent(AlbumListViewModel.Action.CreateAlbum("Album To Delete", null))
+            viewModel.processIntent(PageSetListViewModel.Action.CreatePageSet("Page Set To Delete", null))
             testDispatcher.scheduler.advanceUntilIdle()
 
-            val albumsBefore = viewModel.state.first().albums
-            assertEquals(1, albumsBefore.size)
-            val albumId = albumsBefore[0].id
+            val pageSetsBefore = viewModel.state.first().pageSets
+            assertEquals(1, pageSetsBefore.size)
+            val pageSetId = pageSetsBefore[0].id
 
-            viewModel.processIntent(AlbumListViewModel.Action.DeleteAlbum(albumId))
+            viewModel.processIntent(PageSetListViewModel.Action.DeletePageSet(pageSetId))
             testDispatcher.scheduler.advanceUntilIdle()
 
-            val albumsAfter = viewModel.state.first().albums
-            assertTrue(albumsAfter.isEmpty())
+            val pageSetsAfter = viewModel.state.first().pageSets
+            assertTrue(pageSetsAfter.isEmpty())
         }
 }

@@ -83,11 +83,21 @@ sealed class AppDestination {
 
     data class Templates(val returnDestination: AppDestination? = null) : AppDestination()
 
+    /** Destination for the page sets list screen. */
+    data object PageSets : AppDestination()
+
+    @Deprecated("Use PageSets instead")
     data object Albums : AppDestination()
 
+    /** Destination for editing a specific page set. */
+    data class PageSetEditor(val pageSetId: String) : AppDestination()
+
+    @Deprecated("Use PageSetEditor instead")
     data class AlbumEditor(val albumId: String) : AppDestination()
 
-    data class PageEditor(val pageId: String, val albumId: String) : AppDestination()
+    data class PageEditor(val pageId: String, val pageSetId: String) : AppDestination() {
+        val albumId: String get() = pageSetId
+    }
 
     data class ItemDetails(
         val itemId: String,
@@ -259,32 +269,36 @@ fun App(
 
                             HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
 
-                            var albumsMenuExpanded by remember { mutableStateOf(false) }
+                            var pageSetsMenuExpanded by remember { mutableStateOf(false) }
                             NavigationDrawerItem(
-                                label = { Text("Albums & Reports") },
+                                label = { Text("Page Sets & Reports") },
                                 selected =
-                                    currentDestination == AppDestination.Albums ||
+                                    currentDestination == AppDestination.PageSets ||
+                                        currentDestination == AppDestination.Albums ||
                                         currentDestination is AppDestination.Templates ||
+                                        currentDestination is AppDestination.PageSetEditor ||
                                         currentDestination is AppDestination.AlbumEditor ||
                                         currentDestination is AppDestination.PageEditor,
-                                onClick = { albumsMenuExpanded = !albumsMenuExpanded },
+                                onClick = { pageSetsMenuExpanded = !pageSetsMenuExpanded },
                                 modifier = Modifier.padding(Dimens.paddingSmall),
                                 badge = {
                                     Icon(
-                                        imageVector = if (albumsMenuExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                        imageVector = if (pageSetsMenuExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                                         contentDescription = null,
                                     )
                                 },
                             )
-                            if (albumsMenuExpanded) {
+                            if (pageSetsMenuExpanded) {
                                 NavigationDrawerItem(
-                                    label = { Text("Albums") },
+                                    label = { Text("Page Sets") },
                                     selected =
-                                        currentDestination == AppDestination.Albums ||
+                                        currentDestination == AppDestination.PageSets ||
+                                            currentDestination == AppDestination.Albums ||
+                                            currentDestination is AppDestination.PageSetEditor ||
                                             currentDestination is AppDestination.AlbumEditor ||
                                             currentDestination is AppDestination.PageEditor,
                                     onClick = {
-                                        currentDestination = AppDestination.Albums
+                                        currentDestination = AppDestination.PageSets
                                         scope.launch { drawerState.close() }
                                     },
                                     modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
@@ -608,27 +622,34 @@ fun App(
                                 coreSchema = coreSchema,
                             )
                         }
-                        is AppDestination.Albums ->
-                            org.edranor.omnix.feature.reports.ui.AlbumListScreen(
+                        is AppDestination.PageSets, is AppDestination.Albums ->
+                            org.edranor.omnix.feature.reports.ui.PageSetListScreen(
                                 onBack = { currentDestination = AppDestination.Catalog },
-                                onViewAlbum = { currentDestination = AppDestination.AlbumEditor(it) },
+                                onViewPageSet = { currentDestination = AppDestination.PageSetEditor(it) },
                                 onManageTemplates = {
-                                    currentDestination = AppDestination.Templates(returnDestination = AppDestination.Albums)
+                                    currentDestination = AppDestination.Templates(returnDestination = AppDestination.PageSets)
                                 },
                             )
+                        is AppDestination.PageSetEditor ->
+                            org.edranor.omnix.feature.reports.ui.PageSetEditorScreen(
+                                pageSetId = dest.pageSetId,
+                                onBack = { currentDestination = AppDestination.PageSets },
+                                onOpenPage = { pageId -> currentDestination = AppDestination.PageEditor(pageId, dest.pageSetId) },
+                                viewModel = org.koin.compose.viewmodel.koinViewModel(),
+                            )
                         is AppDestination.AlbumEditor ->
-                            org.edranor.omnix.feature.reports.ui.AlbumEditorScreen(
-                                albumId = dest.albumId,
-                                onBack = { currentDestination = AppDestination.Albums },
+                            org.edranor.omnix.feature.reports.ui.PageSetEditorScreen(
+                                pageSetId = dest.albumId,
+                                onBack = { currentDestination = AppDestination.PageSets },
                                 onOpenPage = { pageId -> currentDestination = AppDestination.PageEditor(pageId, dest.albumId) },
                                 viewModel = org.koin.compose.viewmodel.koinViewModel(),
                             )
                         is AppDestination.PageEditor ->
-                            org.edranor.omnix.feature.reports.ui.AlbumPageEditorScreen(
+                            org.edranor.omnix.feature.reports.ui.PageEditorScreen(
                                 pageId = dest.pageId,
-                                albumId = dest.albumId,
-                                onBack = { currentDestination = AppDestination.AlbumEditor(dest.albumId) },
-                                onOpenPage = { currentDestination = AppDestination.PageEditor(it, dest.albumId) },
+                                pageSetId = dest.pageSetId,
+                                onBack = { currentDestination = AppDestination.PageSetEditor(dest.pageSetId) },
+                                onOpenPage = { currentDestination = AppDestination.PageEditor(it, dest.pageSetId) },
                                 onViewItemDetail = { currentDestination = AppDestination.ItemDetails(it, false, dest) },
                             )
                     }

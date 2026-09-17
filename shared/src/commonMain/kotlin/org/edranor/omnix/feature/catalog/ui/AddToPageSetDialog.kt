@@ -41,91 +41,89 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import org.edranor.omnix.feature.catalog.presentation.AddToAlbumViewModel
+import org.edranor.omnix.feature.catalog.presentation.AddToPageSetViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
- * Dialog allowing users to select an album and page to mount one or multiple items to.
+ * Dialog allowing users to select a page set and page to place one or multiple catalog items on.
  *
  * @param referenceItemId The ID of a single reference item to add, if not using batch items.
- * @param inventoryItemId The ID of the specific inventory item to add, if any.
- * @param itemsToAdd Optional list of pairs of referenceItemId to optional inventoryItemId for batch additions.
+ * @param referenceItemIds Optional list of reference item IDs for batch additions.
  * @param onDismiss Callback invoked when the user cancels or dismisses the dialog.
- * @param onSuccess Callback invoked when the item(s) are successfully mounted.
- * @param viewModel The view model managing album and page selection state.
+ * @param onSuccess Callback invoked when the item(s) are successfully added to the page.
+ * @param viewModel The view model managing page set and page selection state.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AddToAlbumDialog(
+fun AddToPageSetDialog(
     referenceItemId: String = "",
-    inventoryItemId: String? = null,
-    itemsToAdd: List<Pair<String, String?>>? = null,
+    referenceItemIds: List<String>? = null,
     onDismiss: () -> Unit,
     onSuccess: () -> Unit,
-    viewModel: AddToAlbumViewModel = koinViewModel(),
+    viewModel: AddToPageSetViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
-    val albums = state.albums
+    val pageSets = state.pageSets
     val pages = state.pages
-    val selectedAlbum = state.selectedAlbum
+    val selectedPageSet = state.selectedPageSet
     val selectedPage = state.selectedPage
     val isConfirmMode = state.isConfirmMode
 
-    var albumDropdownExpanded by remember { mutableStateOf(false) }
+    var pageSetDropdownExpanded by remember { mutableStateOf(false) }
     var pageDropdownExpanded by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add to Album") },
+        title = { Text("Add to Page Set") },
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
-                val currentAlbum = selectedAlbum
+                val currentPageSet = selectedPageSet
                 val currentPage = selectedPage
-                if (isConfirmMode && currentAlbum != null && currentPage != null) {
+                if (isConfirmMode && currentPageSet != null && currentPage != null) {
                     val pTitle = currentPage.title.takeUnless { it.isNullOrBlank() } ?: "Page ${currentPage.sequence}"
-                    val promptText = if (itemsToAdd != null) "Add ${itemsToAdd.size} items to:" else "Add item to:"
+                    val promptText = if (referenceItemIds != null) "Add ${referenceItemIds.size} items to:" else "Add item to:"
                     Text(promptText)
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Album: ${currentAlbum.name}\nPage: $pTitle",
+                        text = "Page Set: ${currentPageSet.name}\nPage: $pTitle",
                         style = androidx.compose.material3.MaterialTheme.typography.bodyLarge,
                         fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                     )
                 } else {
                     val helpText =
-                        if (itemsToAdd != null) {
-                            "Select an album and a page to add ${itemsToAdd.size} items to."
+                        if (referenceItemIds != null) {
+                            "Select a page set and a page to add ${referenceItemIds.size} items to."
                         } else {
-                            "Select an album and a page to add this item to."
+                            "Select a page set and a page to add this item to."
                         }
                     Text(helpText)
                     Spacer(modifier = Modifier.height(16.dp))
 
                     ExposedDropdownMenuBox(
-                        expanded = albumDropdownExpanded,
-                        onExpandedChange = { albumDropdownExpanded = it },
+                        expanded = pageSetDropdownExpanded,
+                        onExpandedChange = { pageSetDropdownExpanded = it },
                     ) {
                         OutlinedTextField(
-                            value = selectedAlbum?.name ?: "Select Album",
+                            value = selectedPageSet?.name ?: "Select Page Set",
                             onValueChange = {},
                             readOnly = true,
-                            label = { Text("Album") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = albumDropdownExpanded) },
+                            label = { Text("Page Set") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = pageSetDropdownExpanded) },
                             modifier =
                                 Modifier.menuAnchor(
                                     type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
                                 ).fillMaxWidth(),
                         )
                         ExposedDropdownMenu(
-                            expanded = albumDropdownExpanded,
-                            onDismissRequest = { albumDropdownExpanded = false },
+                            expanded = pageSetDropdownExpanded,
+                            onDismissRequest = { pageSetDropdownExpanded = false },
                         ) {
-                            albums.forEach { album ->
+                            pageSets.forEach { pageSet ->
                                 DropdownMenuItem(
-                                    text = { Text(album.name) },
+                                    text = { Text(pageSet.name) },
                                     onClick = {
-                                        viewModel.selectAlbum(album.id)
-                                        albumDropdownExpanded = false
+                                        viewModel.selectPageSet(pageSet.id)
+                                        pageSetDropdownExpanded = false
                                     },
                                 )
                             }
@@ -172,13 +170,13 @@ fun AddToAlbumDialog(
         },
         confirmButton = {
             val onAddAction = {
-                if (itemsToAdd != null) {
-                    viewModel.addMultipleItemsToPage(itemsToAdd) {
+                if (referenceItemIds != null) {
+                    viewModel.addMultipleItemsToPage(referenceItemIds) {
                         onSuccess()
                         onDismiss()
                     }
                 } else {
-                    viewModel.addReferenceItemToPage(referenceItemId, inventoryItemId) {
+                    viewModel.addReferenceItemToPage(referenceItemId) {
                         onSuccess()
                         onDismiss()
                     }
@@ -191,7 +189,7 @@ fun AddToAlbumDialog(
             } else {
                 Button(
                     onClick = onAddAction,
-                    enabled = selectedAlbum != null && selectedPage != null,
+                    enabled = selectedPageSet != null && selectedPage != null,
                 ) {
                     Text("Add")
                 }
@@ -201,7 +199,7 @@ fun AddToAlbumDialog(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (isConfirmMode) {
                     OutlinedButton(onClick = { viewModel.enterSelectionMode() }) {
-                        Text("Change Album/Page")
+                        Text("Change Page Set/Page")
                     }
                 }
                 TextButton(onClick = onDismiss) {
@@ -209,5 +207,27 @@ fun AddToAlbumDialog(
                 }
             }
         },
+    )
+}
+
+/**
+ * Deprecated alias for backwards compatibility.
+ */
+@Deprecated("Use AddToPageSetDialog instead")
+@Composable
+fun AddToAlbumDialog(
+    referenceItemId: String = "",
+    inventoryItemId: String? = null,
+    itemsToAdd: List<Pair<String, String?>>? = null,
+    onDismiss: () -> Unit,
+    onSuccess: () -> Unit,
+    viewModel: AddToPageSetViewModel = koinViewModel(),
+) {
+    AddToPageSetDialog(
+        referenceItemId = referenceItemId,
+        referenceItemIds = itemsToAdd?.map { it.first },
+        onDismiss = onDismiss,
+        onSuccess = onSuccess,
+        viewModel = viewModel,
     )
 }

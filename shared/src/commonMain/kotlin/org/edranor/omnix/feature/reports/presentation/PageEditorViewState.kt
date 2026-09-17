@@ -19,18 +19,17 @@ package org.edranor.omnix.feature.reports.presentation
 
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
-import org.edranor.omnix.feature.reports.domain.AlbumModel
 import org.edranor.omnix.feature.reports.domain.PageElementModel
 import org.edranor.omnix.feature.reports.domain.PageModel
+import org.edranor.omnix.feature.reports.domain.PageSetModel
 
 /**
- * UI view state for the interactive album page layout editor.
+ * UI view state for the interactive page layout editor.
  *
  * @property elements Visual elements positioned on the page.
  * @property itemDetails Resolved reference item models keyed by reference item ID.
- * @property availableInventoryItemCounts Counts of unmounted owned inventory items keyed by reference item ID.
- * @property album The parent album model.
- * @property pages All pages in the parent album.
+ * @property pageSet The parent page set model.
+ * @property pages All pages in the parent page set.
  * @property message Transient status or notification message.
  * @property savedDatasets Available saved dataset filters for bulk adding elements.
  * @property pickerSearchQuery Current query in the catalog item picker modal.
@@ -40,12 +39,14 @@ import org.edranor.omnix.feature.reports.domain.PageModel
 data class PageEditorViewState(
     val elements: List<PageElementModel> = emptyList(),
     val itemDetails: Map<String, ReferenceItemModel> = emptyMap(),
-    val availableInventoryItemCounts: Map<String, Int> = emptyMap(),
-    val album: AlbumModel? = null,
+    val pageSet: PageSetModel? = null,
     val pages: List<PageModel> = emptyList(),
     val message: String? = null,
     val savedDatasets: List<SavedDatasetModel> = emptyList(),
     val pickerSearchQuery: String = "",
     val pickerItems: List<ReferenceItemModel> = emptyList(),
     val pickerDataset: SavedDatasetModel? = null,
-)
+) {
+    /** Deprecated alias for backwards compatibility during migration. */
+    val album: PageSetModel? get() = pageSet
+}

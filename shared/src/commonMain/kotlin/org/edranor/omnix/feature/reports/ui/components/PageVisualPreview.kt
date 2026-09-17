@@ -30,53 +30,57 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
-import org.edranor.omnix.feature.reports.domain.AlbumModel
 import org.edranor.omnix.feature.reports.domain.PageElementModel
+import org.edranor.omnix.feature.reports.domain.PageSetModel
 
+/**
+ * Composable that displays an interactive or visual layout preview of a printable page.
+ */
 @Composable
 fun PageVisualPreview(
-    album: AlbumModel?,
+    pageSet: PageSetModel?,
     elements: List<PageElementModel>,
     itemDetails: Map<String, ReferenceItemModel>,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     modifier: Modifier = Modifier,
 ) {
-    if (album == null) {
+    if (pageSet == null) {
         Box(modifier = modifier, contentAlignment = Alignment.Center) {
             Text("Loading Preview...", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         return
     }
 
-    val pageWidthMm = album.pageWidth ?: 215.9
-    val pageHeightMm = album.pageHeight ?: 279.4
-    val leftMargin = album.leftMargin ?: 20.0
-    val topMargin = album.topMargin ?: 20.0
-    val rightMargin = album.rightMargin ?: 20.0
-    val mountBorder = album.mountBorderSize ?: 2.0
-    val hSpacing = album.horizontalSpacing ?: 5.0
-    val vSpacing = album.verticalSpacing ?: 5.0
+    val pageWidthMm = pageSet.pageWidth ?: 215.9
+    val pageHeightMm = pageSet.pageHeight ?: 279.4
+    val leftMargin = pageSet.leftMargin ?: 20.0
+    val topMargin = pageSet.topMargin ?: 20.0
+    val rightMargin = pageSet.rightMargin ?: 20.0
+    val bottomMargin = pageSet.bottomMargin ?: 20.0
+    val mountBorder = pageSet.mountBorderSize ?: 2.0
+    val hSpacing = pageSet.horizontalSpacing ?: 5.0
+    val vSpacing = pageSet.verticalSpacing ?: 5.0
+
+    // Compute bounding box
+    val totalWidth = pageWidthMm.dp
+    val totalHeight = pageHeightMm.dp
 
     BoxWithConstraints(
-        modifier =
-            modifier
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .clipToBounds(),
+        modifier = modifier.fillMaxSize().padding(16.dp),
         contentAlignment = Alignment.Center,
     ) {
-        // Calculate scale factor to fit the page into available space
-        val availableWidthDp = maxWidth.value
-        val availableHeightDp = maxHeight.value
+        // Calculate fit scale
+        val availableWidth = maxWidth.value
+        val availableHeight = maxHeight.value
 
-        val scaleW = availableWidthDp / pageWidthMm
-        val scaleH = availableHeightDp / pageHeightMm
-        val scale = minOf(scaleW, scaleH) * 0.95f // 95% to leave some padding
+        val scaleX = availableWidth / pageWidthMm
+        val scaleY = availableHeight / pageHeightMm
+        val scale = minOf(scaleX, scaleY) * 0.95f
 
         val scaledWidthDp = (pageWidthMm * scale).dp
         val scaledHeightDp = (pageHeightMm * scale).dp
@@ -95,7 +99,7 @@ fun PageVisualPreview(
                         .offset(x = (leftMargin * scale).dp, y = (topMargin * scale).dp)
                         .size(
                             width = ((pageWidthMm - leftMargin - rightMargin) * scale).dp,
-                            height = ((pageHeightMm - topMargin - (album.bottomMargin ?: 20.0)) * scale).dp,
+                            height = ((pageHeightMm - topMargin - bottomMargin) * scale).dp,
                         )
                         .border(0.5.dp, Color.LightGray.copy(alpha = 0.5f), RectangleShape),
             ) {

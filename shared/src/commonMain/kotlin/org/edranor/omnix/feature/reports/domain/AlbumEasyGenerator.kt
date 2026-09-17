@@ -33,13 +33,13 @@ class AlbumEasyGenerator(
     /**
      * Generates the raw `.txt` content for AlbumEasy based on the template and database definitions.
      *
-     * @param album The parent album model containing album-level settings and margins.
+     * @param pageSet The parent page set model containing page set settings and margins.
      * @param pages List of pages paired with their corresponding visual elements.
      * @param templateContent Template markup text to render.
      * @return Formatted AlbumEasy file contents as a string.
      */
     suspend fun generateContent(
-        album: AlbumModel,
+        pageSet: PageSetModel,
         pages: List<Pair<PageModel, List<PageElementModel>>>,
         templateContent: String,
     ): String {
@@ -82,25 +82,28 @@ class AlbumEasyGenerator(
                     }
 
                 mapOf(
-                    "header" to (page.header ?: album.defaultHeader ?: ""),
-                    "sub_header" to (page.subHeader ?: album.defaultSubHeader ?: ""),
-                    "footer" to (page.footer ?: album.defaultFooter ?: ""),
+                    "header" to (page.header ?: pageSet.defaultHeader ?: ""),
+                    "sub_header" to (page.subHeader ?: pageSet.defaultSubHeader ?: ""),
+                    "footer" to (page.footer ?: pageSet.defaultFooter ?: ""),
                     "elements" to elementModels,
                 )
             }
 
+        val pageSetData =
+            mapOf(
+                "title" to pageSet.name,
+                "mount_border" to (pageSet.mountBorderSize ?: 0.0),
+                "v_spacing" to (pageSet.verticalSpacing ?: 5.0),
+                "h_spacing" to (pageSet.horizontalSpacing ?: 5.0),
+                "default_header" to (pageSet.defaultHeader ?: ""),
+                "default_sub_header" to (pageSet.defaultSubHeader ?: ""),
+                "default_footer" to (pageSet.defaultFooter ?: ""),
+            )
+
         val context =
             mapOf(
-                "album" to
-                    mapOf(
-                        "title" to album.name,
-                        "mount_border" to (album.mountBorderSize ?: 0.0),
-                        "v_spacing" to (album.verticalSpacing ?: 5.0),
-                        "h_spacing" to (album.horizontalSpacing ?: 5.0),
-                        "default_header" to (album.defaultHeader ?: ""),
-                        "default_sub_header" to (album.defaultSubHeader ?: ""),
-                        "default_footer" to (album.defaultFooter ?: ""),
-                    ),
+                "album" to pageSetData,
+                "page_set" to pageSetData,
                 "pages" to pageModels,
             )
 

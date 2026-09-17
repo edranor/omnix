@@ -21,28 +21,28 @@ import kotlinx.coroutines.flow.first
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 
 /**
- * Layout engine calculating element positions, spacing, and automatic line wraps for album pages.
+ * Layout engine calculating element positions, spacing, and automatic line wraps for page set pages.
  *
  * @param referenceItemsRepository Repository for looking up physical item dimensions.
  */
-class AlbumAutoLayoutEngine(
+class PageSetAutoLayoutEngine(
     private val referenceItemsRepository: ReferenceItemsRepository,
 ) {
     /**
-     * Calculates and applies automatic row breaking across elements on a page based on album margins and element dimensions.
+     * Calculates and applies automatic row breaking across elements on a page based on page set margins and element dimensions.
      *
-     * @param album The parent album model containing page dimensions and margins.
+     * @param pageSet The parent page set model containing page dimensions and margins.
      * @param elements List of visual elements to layout.
      * @return Re-sequenced list of elements including injected `LINE_BREAK` elements.
      */
     @Suppress("NestedBlockDepth")
     suspend fun applyAutoLayout(
-        album: AlbumModel,
+        pageSet: PageSetModel,
         elements: List<PageElementModel>,
     ): List<PageElementModel> {
-        val usableWidth = (album.pageWidth ?: 215.9) - (album.leftMargin ?: 20.0) - (album.rightMargin ?: 20.0)
-        val hSpacing = album.horizontalSpacing ?: 5.0
-        val mountSize = album.mountBorderSize ?: 2.0
+        val usableWidth = (pageSet.pageWidth ?: 215.9) - (pageSet.leftMargin ?: 20.0) - (pageSet.rightMargin ?: 20.0)
+        val hSpacing = pageSet.horizontalSpacing ?: 5.0
+        val mountSize = pageSet.mountBorderSize ?: 2.0
 
         val newElements = mutableListOf<PageElementModel>()
         var currentRowWidth = 0.0
@@ -92,7 +92,6 @@ class AlbumAutoLayoutEngine(
                         pageId = element.pageId,
                         sequence = sequence++,
                         elementType = "LINE_BREAK",
-                        inventoryItemId = null,
                         referenceItemId = null,
                         width = null,
                         textContent = null,
@@ -134,3 +133,5 @@ class AlbumAutoLayoutEngine(
         return null
     }
 }
+
+typealias AlbumAutoLayoutEngine = PageSetAutoLayoutEngine

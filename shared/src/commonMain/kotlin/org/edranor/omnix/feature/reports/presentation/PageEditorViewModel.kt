@@ -19,7 +19,6 @@ package org.edranor.omnix.feature.reports.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,51 +33,43 @@ import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
-import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
-import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
-import org.edranor.omnix.feature.reports.domain.AlbumAutoLayoutEngine
 import org.edranor.omnix.feature.reports.domain.AlbumEasyGenerator
 import org.edranor.omnix.feature.reports.domain.AlbumEasyRunner
-import org.edranor.omnix.feature.reports.domain.AlbumModel
 import org.edranor.omnix.feature.reports.domain.GeneratePagePdfUseCase
 import org.edranor.omnix.feature.reports.domain.PageElementModel
-import org.edranor.omnix.feature.reports.domain.PageElementMountingUseCase
 import org.edranor.omnix.feature.reports.domain.PageElementOperationsUseCase
 import org.edranor.omnix.feature.reports.domain.PageModel
-import org.edranor.omnix.feature.reports.domain.repository.AlbumRepository
+import org.edranor.omnix.feature.reports.domain.PageSetAutoLayoutEngine
+import org.edranor.omnix.feature.reports.domain.PageSetModel
+import org.edranor.omnix.feature.reports.domain.repository.PageSetRepository
 
 /**
- * ViewModel managing page-level element layout, item mounting/unmounting, auto-layout flow, and PDF generation.
+ * ViewModel managing page-level element layout, auto-layout flow, and PDF generation.
  *
- * @param albumRepository Repository for albums and pages.
+ * @param pageSetRepository Repository for page sets and pages.
  * @param autoLayoutEngine Engine calculating element positions and spacing.
  * @param referenceItemsRepository Repository for catalog reference items.
  * @param settingsRepository Repository for application settings.
  * @param albumEasyGenerator Markup generator for AlbumEasy.
  * @param albumEasyRunner Process runner for AlbumEasy.
  * @param categoriesRepository Repository for categories.
- * @param inventoryRepository Repository for inventory items.
  * @param pagePdfGenerationUseCase Use case generating page PDF documents.
- * @param pageElementMountingUseCase Use case handling mounting and unmounting physical inventory items.
  * @param pageElementOperationsUseCase Use case managing element CRUD and layout operations.
  */
 @Suppress("TooManyFunctions")
 class PageEditorViewModel(
-    private val albumRepository: AlbumRepository,
-    private val autoLayoutEngine: AlbumAutoLayoutEngine,
+    private val pageSetRepository: PageSetRepository,
+    private val autoLayoutEngine: PageSetAutoLayoutEngine,
     private val referenceItemsRepository: ReferenceItemsRepository,
     private val settingsRepository: SettingsRepository,
     private val albumEasyGenerator: AlbumEasyGenerator,
     private val albumEasyRunner: AlbumEasyRunner,
     private val categoriesRepository: CategoriesRepository,
-    private val inventoryRepository: InventoryRepository,
     private val pagePdfGenerationUseCase: GeneratePagePdfUseCase =
-        GeneratePagePdfUseCase(albumRepository, settingsRepository, albumEasyGenerator, albumEasyRunner),
-    private val pageElementMountingUseCase: PageElementMountingUseCase =
-        PageElementMountingUseCase(albumRepository, inventoryRepository),
+        GeneratePagePdfUseCase(pageSetRepository, settingsRepository, albumEasyGenerator, albumEasyRunner),
     private val pageElementOperationsUseCase: PageElementOperationsUseCase =
-        PageElementOperationsUseCase(albumRepository, autoLayoutEngine),
+        PageElementOperationsUseCase(pageSetRepository, autoLayoutEngine),
 ) : ViewModel() {
     private val _state = MutableStateFlow(PageEditorViewState())
 
@@ -99,13 +90,13 @@ class PageEditorViewModel(
         /** Updates the cached map of item details. */
         data class SetItemDetails(val itemDetails: Map<String, ReferenceItemModel>) : Action
 
-        /** Updates counts of available unmounted inventory items. */
-        data class SetAvailableInventoryItemCounts(val availableInventoryItemCounts: Map<String, Int>) : Action
+        /** Sets the active page set model. */
+        data class SetPageSet(val pageSet: PageSetModel?) : Action
 
-        /** Sets the active album model. */
-        data class SetAlbum(val album: AlbumModel?) : Action
+        /** Deprecated alias for backwards compatibility. */
+        data class SetAlbum(val album: PageSetModel?) : Action
 
-        /** Sets the list of pages belonging to the album. */
+        /** Sets the list of pages belonging to the page set. */
         data class SetPages(val pages: List<PageModel>) : Action
 
         /** Sets the feedback or error message in state. */
@@ -138,8 +129,8 @@ class PageEditorViewModel(
         /** Triggers rendering of the active page to PDF. */
         object GeneratePagePdf : Action
 
-        /** Loads elements for the specified page and album. */
-        data class LoadPageElements(val pageId: String, val albumId: String) : Action
+        /** Loads elements for the specified page and page set. */
+        data class LoadPageElements(val pageId: String, val pageSetId: String) : Action
 
         /** Adds a new visual element to the page. */
         data class AddElement(
@@ -160,19 +151,7 @@ class PageEditorViewModel(
         data class ReorderElements(val fromIndex: Int, val toIndex: Int) : Action
 
         /** Computes and applies automatic layout and row breaks. */
-        data class ApplyAutoLayout(val albumId: String) : Action
-
-        /** Automatically mounts available inventory items to all slots. */
-        object AutoMountAllSlots : Action
-
-        /** Automatically mounts an available inventory item to a specific slot. */
-        data class AutoMountSlot(val elementId: String) : Action
-
-        /** Mounts a specific physical inventory item to an element slot. */
-        data class MountItem(val elementId: String, val inventoryItemId: String) : Action
-
-        /** Unmounts the inventory item from an element slot. */
-        data class UnmountItem(val elementId: String) : Action
+        data class ApplyAutoLayout(val pageSetId: String) : Action
     }
 
     init {
@@ -190,7 +169,7 @@ class PageEditorViewModel(
     }
 
     /**
-     * Processes an [Action] to mutate page editor state or execute layout/mounting routines.
+     * Processes an [Action] to mutate page editor state or execute layout routines.
      *
      * @param action The action to execute.
      */
@@ -207,10 +186,6 @@ class PageEditorViewModel(
             is Action.UpdateElement -> handleUpdateElement(action)
             is Action.ReorderElements -> handleReorderElements(action)
             is Action.ApplyAutoLayout -> handleApplyAutoLayout(action)
-            is Action.AutoMountAllSlots -> handleAutoMountAllSlots()
-            is Action.AutoMountSlot -> handleAutoMountSlot(action)
-            is Action.MountItem -> handleMountItem(action)
-            is Action.UnmountItem -> handleUnmountItem(action)
             else -> _state.update { reduce(it, action) }
         }
     }
@@ -247,10 +222,10 @@ class PageEditorViewModel(
     }
 
     private fun handleGeneratePagePdf() {
-        val albumData = _state.value.album ?: return
+        val pageSetData = _state.value.pageSet ?: return
         val pageId = currentPageId ?: return
         viewModelScope.launch {
-            val result = pagePdfGenerationUseCase.generatePagePdf(albumData, pageId)
+            val result = pagePdfGenerationUseCase.generatePagePdf(pageSetData, pageId)
             _state.update { reduce(it, Action.SetMessage(result.message)) }
         }
     }
@@ -258,19 +233,19 @@ class PageEditorViewModel(
     private fun handleLoadPageElements(action: Action.LoadPageElements) {
         currentPageId = action.pageId
         viewModelScope.launch {
-            val a = albumRepository.getAlbumById(action.albumId)
-            _state.update { reduce(it, Action.SetAlbum(a)) }
-            _state.update { reduce(it, Action.SetPages(albumRepository.getPagesForAlbum(action.albumId))) }
-            val elems = albumRepository.getElementsForPage(action.pageId)
+            val ps = pageSetRepository.getPageSetById(action.pageSetId)
+            _state.update { reduce(it, Action.SetPageSet(ps)) }
+            _state.update { reduce(it, Action.SetPages(pageSetRepository.getPagesForPageSet(action.pageSetId))) }
+            val elems = pageSetRepository.getElementsForPage(action.pageId)
             _state.update { reduce(it, Action.SetElements(elems)) }
             fetchItemDetails(elems)
 
             // Set default dataset for Add Item dialog
-            val pages = albumRepository.getPagesForAlbum(action.albumId)
+            val pages = pageSetRepository.getPagesForPageSet(action.pageSetId)
             val p = pages.find { it.id == action.pageId }
-            val datasetId = p?.datasetId ?: a?.datasetId
+            val datasetId = p?.datasetId ?: ps?.datasetId
             if (datasetId != null) {
-                val allDatasets = albumRepository.getAllSavedDatasets().first()
+                val allDatasets = pageSetRepository.getAllSavedDatasets().first()
                 val ds = allDatasets.find { it.id == datasetId }
                 if (ds != null) {
                     val catId = categoriesRepository.getAllCategories().firstOrNull()?.firstOrNull()?.id ?: return@launch
@@ -338,56 +313,10 @@ class PageEditorViewModel(
     private fun handleApplyAutoLayout(action: Action.ApplyAutoLayout) {
         val pageId = currentPageId ?: return
         viewModelScope.launch {
-            val album = albumRepository.getAlbumById(action.albumId) ?: return@launch
-            val elems = pageElementOperationsUseCase.applyAutoLayout(album, pageId)
+            val pageSet = pageSetRepository.getPageSetById(action.pageSetId) ?: return@launch
+            val elems = pageElementOperationsUseCase.applyAutoLayout(pageSet, pageId)
             _state.update { reduce(it, Action.SetElements(elems)) }
             fetchItemDetails(elems)
-        }
-    }
-
-    private fun handleAutoMountAllSlots() {
-        viewModelScope.launch {
-            val elems = _state.value.elements
-            for (element in elems) {
-                if (element.elementType == "ITEM" && element.inventoryItemId == null && element.referenceItemId != null) {
-                    val availableId = pageElementMountingUseCase.findAvailableItemForElement(element)
-                    if (availableId != null) {
-                        processIntent(Action.MountItem(element.id, availableId))
-                    }
-                }
-            }
-        }
-    }
-
-    private fun handleAutoMountSlot(action: Action.AutoMountSlot) {
-        viewModelScope.launch {
-            val element = _state.value.elements.find { it.id == action.elementId } ?: return@launch
-            val availableId = pageElementMountingUseCase.findAvailableItemForElement(element)
-            if (availableId != null) {
-                processIntent(Action.MountItem(element.id, availableId))
-            }
-        }
-    }
-
-    private fun handleMountItem(action: Action.MountItem) {
-        viewModelScope.launch {
-            val pageId = currentPageId ?: return@launch
-            val albumId = _state.value.album?.id ?: return@launch
-            val element = _state.value.elements.find { it.id == action.elementId } ?: return@launch
-
-            pageElementMountingUseCase.mountItem(element, action.inventoryItemId)
-            processIntent(Action.LoadPageElements(pageId, albumId))
-        }
-    }
-
-    private fun handleUnmountItem(action: Action.UnmountItem) {
-        viewModelScope.launch {
-            val pageId = currentPageId ?: return@launch
-            val albumId = _state.value.album?.id ?: return@launch
-            val element = _state.value.elements.find { it.id == action.elementId } ?: return@launch
-
-            pageElementMountingUseCase.unmountItem(element)
-            processIntent(Action.LoadPageElements(pageId, albumId))
         }
     }
 
@@ -404,22 +333,12 @@ class PageEditorViewModel(
                         }
                     }
                 }
-                launch {
-                    val availableItems =
-                        inventoryRepository.getUnmountedOwnedInventoryItemsForReferenceItem(id).firstOrNull() ?: emptyList()
-                    val currentMap = _state.value.availableInventoryItemCounts
-                    _state.update { reduce(it, Action.SetAvailableInventoryItemCounts(currentMap + (id to availableItems.size))) }
-                }
             }
         }
     }
 
     suspend fun loadImageBlob(id: String): ByteArray? {
         return referenceItemsRepository.getImageBlob(id)
-    }
-
-    fun getAvailableItemsForMounting(referenceItemId: String): Flow<List<InventoryItemModel>> {
-        return inventoryRepository.getUnmountedOwnedInventoryItemsForReferenceItem(referenceItemId)
     }
 
     private fun reduce(
@@ -429,8 +348,8 @@ class PageEditorViewModel(
         return when (action) {
             is Action.SetElements -> state.copy(elements = action.elements)
             is Action.SetItemDetails -> state.copy(itemDetails = action.itemDetails)
-            is Action.SetAvailableInventoryItemCounts -> state.copy(availableInventoryItemCounts = action.availableInventoryItemCounts)
-            is Action.SetAlbum -> state.copy(album = action.album)
+            is Action.SetPageSet -> state.copy(pageSet = action.pageSet)
+            is Action.SetAlbum -> state.copy(pageSet = action.album)
             is Action.SetPages -> state.copy(pages = action.pages)
             is Action.SetMessage -> state.copy(message = action.message)
             is Action.SetSavedDatasets -> state.copy(savedDatasets = action.savedDatasets)

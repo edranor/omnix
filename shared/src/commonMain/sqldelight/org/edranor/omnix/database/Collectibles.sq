@@ -211,7 +211,6 @@ CREATE TABLE location (
     parent_location_id TEXT REFERENCES location(id) ON DELETE CASCADE,
     type TEXT NOT NULL,
     name TEXT NOT NULL,
-    printable_album_id TEXT REFERENCES printable_album(id) ON DELETE CASCADE,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -244,10 +243,10 @@ CREATE INDEX idx_inventory_item_reference_item ON inventory_item(reference_item_
 CREATE INDEX idx_inventory_item_status ON inventory_item(status);
 
 -- ==============================================================================
--- 3. PRESENTATION LAYER (The Bolt-On Album Engine)
+-- 3. PRESENTATION LAYER (The Bolt-On Page Set Engine)
 -- ==============================================================================
 
-CREATE TABLE printable_album (
+CREATE TABLE page_set (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     template_filename TEXT,
@@ -269,7 +268,7 @@ CREATE TABLE printable_album (
 
 CREATE TABLE printable_page (
     id TEXT PRIMARY KEY,
-    album_id TEXT REFERENCES printable_album(id) ON DELETE CASCADE,
+    page_set_id TEXT REFERENCES page_set(id) ON DELETE CASCADE,
     sequence INTEGER NOT NULL CHECK (sequence >= 0),
     title TEXT,
     header TEXT,
@@ -285,7 +284,6 @@ CREATE TABLE page_element (
     page_id TEXT REFERENCES printable_page(id) ON DELETE CASCADE,
     sequence INTEGER NOT NULL CHECK (sequence >= 0),
     element_type TEXT NOT NULL,
-    inventory_item_id TEXT REFERENCES inventory_item(id) ON DELETE SET NULL,
     reference_item_id TEXT REFERENCES reference_item(id) ON DELETE SET NULL,
     width REAL CHECK (width >= 0),
     text_content TEXT,
@@ -294,10 +292,8 @@ CREATE TABLE page_element (
     v_position REAL CHECK (v_position >= 0)
 );
 
-CREATE INDEX idx_page_element_inventory ON page_element(inventory_item_id);
 CREATE INDEX idx_location_parent ON location(parent_location_id);
-CREATE INDEX idx_printable_page_album ON printable_page(album_id);
-CREATE INDEX idx_location_album ON location(printable_album_id);
+CREATE INDEX idx_printable_page_page_set ON printable_page(page_set_id);
 
 CREATE VIEW inventory_item_location_view AS
 SELECT
@@ -307,26 +303,9 @@ SELECT
     iilq.quantity,
     loc.parent_location_id,
     loc.type,
-    loc.printable_album_id,
     loc.created_at
 FROM inventory_item_location_quantity iilq
-JOIN location loc ON iilq.location_id = loc.id
-WHERE loc.printable_album_id IS NULL
-UNION ALL
-SELECT
-    pe.inventory_item_id,
-    loc.id AS location_id,
-    loc.name AS location_name,
-    1 AS quantity,
-    loc.parent_location_id,
-    loc.type,
-    loc.printable_album_id,
-    loc.created_at
-FROM page_element pe
-JOIN printable_page pp ON pe.page_id = pp.id
-JOIN printable_album pa ON pp.album_id = pa.id
-JOIN location loc ON loc.printable_album_id = pa.id
-WHERE pe.inventory_item_id IS NOT NULL;
+JOIN location loc ON iilq.location_id = loc.id;
 
 CREATE VIEW inventory_item_view AS
 SELECT
@@ -401,7 +380,6 @@ SELECT
     pe.page_id,
     pe.sequence,
     pe.element_type,
-    pe.inventory_item_id,
     pe.reference_item_id,
     pe.width,
     pe.text_content,
@@ -413,15 +391,9 @@ SELECT
     ri.issue_date AS reference_date,
     ri.face_value AS reference_face_value,
     ri.country_name AS reference_country_name,
-    ri.primary_image_path AS reference_image_path,
-    ii.status AS inventory_status,
-    ii.purchase_price AS inventory_purchase_price,
-    cg.code AS condition_code,
-    cg.description AS condition_description
+    ri.primary_image_path AS reference_image_path
 FROM page_element pe
-LEFT JOIN reference_item_view ri ON pe.reference_item_id = ri.id
-LEFT JOIN inventory_item ii ON pe.inventory_item_id = ii.id
-LEFT JOIN condition_grade cg ON ii.condition_id = cg.id;
+LEFT JOIN reference_item_view ri ON pe.reference_item_id = ri.id;
 
 CREATE VIEW country_summary_view AS
 SELECT 
@@ -461,7 +433,6 @@ SELECT
     l.parent_location_id,
     l.type,
     l.name,
-    l.printable_album_id,
     l.created_at,
     p1.name AS parent_name,
     CASE 
@@ -784,13 +755,6 @@ SELECT *
 FROM inventory_item_view
 WHERE reference_item_id = ?;
 
-getUnmountedOwnedInventoryItemsForReferenceItem:
-SELECT *
-FROM inventory_item_view
-WHERE reference_item_id = ? 
-  AND status = 'OWNED'
-  AND id NOT IN (SELECT inventory_item_id FROM page_element WHERE inventory_item_id IS NOT NULL);
-
 getAllInventoryItems:
 SELECT *
 FROM inventory_item_view;
@@ -847,14 +811,11 @@ UPDATE inventory_item SET status = ? WHERE id IN ?;
 
 -- location queries
 insertLocation:
-INSERT INTO location (id, category_id, parent_location_id, type, name, printable_album_id)
-VALUES (?, ?, ?, ?, ?, ?);
+INSERT INTO location (id, category_id, parent_location_id, type, name)
+VALUES (?, ?, ?, ?, ?);
 
 updateLocation:
-UPDATE location SET category_id = ?, parent_location_id = ?, type = ?, name = ?, printable_album_id = ? WHERE id = ?;
-
-updateLocationNameByAlbumId:
-UPDATE location SET name = ? WHERE printable_album_id = ?;
+UPDATE location SET category_id = ?, parent_location_id = ?, type = ?, name = ? WHERE id = ?;
 
 deleteLocation:
 DELETE FROM location WHERE id = ?;
@@ -884,8 +845,8 @@ getLocationByNameAndCategory:
 SELECT * FROM location WHERE name = :name AND (category_id = :categoryId OR (category_id IS NULL AND :categoryId IS NULL)) LIMIT 1;
 
 insertOrIgnoreLocation:
-INSERT OR IGNORE INTO location (id, category_id, parent_location_id, type, name, printable_album_id)
-VALUES (?, ?, ?, ?, ?, ?);
+INSERT OR IGNORE INTO location (id, category_id, parent_location_id, type, name)
+VALUES (?, ?, ?, ?, ?);
 
 
 
@@ -916,7 +877,6 @@ SELECT
     parent_location_id,
     type,
     location_name AS name,
-    printable_album_id,
     created_at,
     quantity
 FROM inventory_item_location_view

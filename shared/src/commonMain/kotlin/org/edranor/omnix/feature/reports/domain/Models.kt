@@ -1,10 +1,10 @@
 package org.edranor.omnix.feature.reports.domain
 
 /**
- * Domain model representing a printable or digital album collection.
+ * Domain model representing a printable or digital page set collection.
  *
- * @property id Unique identifier of the album.
- * @property name Display name of the album.
+ * @property id Unique identifier of the page set.
+ * @property name Display name of the page set.
  * @property templateFilename Default AlbumEasy template filename used for rendering pages.
  * @property pageWidth Page width in millimeters.
  * @property pageHeight Page height in millimeters.
@@ -18,9 +18,9 @@ package org.edranor.omnix.feature.reports.domain
  * @property defaultHeader Default page header text.
  * @property defaultSubHeader Default page sub-header text.
  * @property defaultFooter Default page footer text.
- * @property datasetId Optional dataset ID associated with this album.
+ * @property datasetId Optional dataset ID associated with this page set.
  */
-data class AlbumModel(
+data class PageSetModel(
     val id: String,
     val name: String,
     val templateFilename: String?,
@@ -39,11 +39,13 @@ data class AlbumModel(
     val datasetId: String?,
 )
 
+typealias AlbumModel = PageSetModel
+
 /**
- * Domain model representing a single page within an album.
+ * Domain model representing a single page within a page set.
  *
  * @property id Unique identifier of the page.
- * @property albumId ID of the parent album.
+ * @property pageSetId ID of the parent page set.
  * @property sequence Page sequence order (1-indexed).
  * @property title Page title.
  * @property header Page header override text.
@@ -54,7 +56,7 @@ data class AlbumModel(
  */
 data class PageModel(
     val id: String,
-    val albumId: String,
+    val pageSetId: String,
     val sequence: Long,
     val title: String?,
     val header: String?,
@@ -62,16 +64,18 @@ data class PageModel(
     val footer: String?,
     val datasetId: String?,
     val templateFilename: String?,
-)
+) {
+    /** Deprecated alias for backwards compatibility during migration. */
+    val albumId: String get() = pageSetId
+}
 
 /**
- * Domain model representing a visual element positioned on an album page.
+ * Domain model representing a visual element positioned on a page set page.
  *
  * @property id Unique identifier of the page element.
  * @property pageId ID of the parent page.
  * @property sequence Ordering sequence of the element on the page.
  * @property elementType Type of element (e.g. "ITEM", "TEXT", "SPACER", "LINE_BREAK").
- * @property inventoryItemId Optional ID of the mounted physical inventory item.
  * @property referenceItemId Optional ID of the catalog reference item depicted.
  * @property width Element width in millimeters.
  * @property textContent Text content if this element displays text.
@@ -84,17 +88,12 @@ data class PageModel(
  * @property referenceFaceValue Cached face value of the referenced catalog item.
  * @property referenceCountryName Cached country name of the referenced catalog item.
  * @property referenceImagePath Cached primary image path.
- * @property inventoryStatus Status of the mounted inventory item.
- * @property inventoryPurchasePrice Purchase price of the mounted inventory item.
- * @property conditionCode Condition grade code of the mounted inventory item.
- * @property conditionDescription Condition grade description of the mounted inventory item.
  */
 data class PageElementModel(
     val id: String,
     val pageId: String,
     val sequence: Long,
     val elementType: String,
-    val inventoryItemId: String?,
     val referenceItemId: String?,
     val width: Double?,
     val textContent: String?,
@@ -107,8 +106,4 @@ data class PageElementModel(
     val referenceFaceValue: String? = null,
     val referenceCountryName: String? = null,
     val referenceImagePath: String? = null,
-    val inventoryStatus: String? = null,
-    val inventoryPurchasePrice: Double? = null,
-    val conditionCode: String? = null,
-    val conditionDescription: String? = null,
 )

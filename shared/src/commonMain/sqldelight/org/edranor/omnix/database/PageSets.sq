@@ -14,37 +14,37 @@
 -- along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 -- ==============================================================================
--- ALBUM QUERIES
+-- PAGE SET QUERIES
 -- ==============================================================================
 
-insertPrintableAlbum:
-INSERT INTO printable_album (
+insertPageSet:
+INSERT INTO page_set (
     id, name, template_filename, page_width, page_height, top_margin, bottom_margin, left_margin, right_margin,
     horizontal_spacing, vertical_spacing, mount_border_size, default_header, default_sub_header, default_footer, dataset_id
 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
-updatePrintableAlbum:
-UPDATE printable_album SET
+updatePageSet:
+UPDATE page_set SET
     name = ?, template_filename = ?, page_width = ?, page_height = ?, top_margin = ?, bottom_margin = ?, left_margin = ?, right_margin = ?,
     horizontal_spacing = ?, vertical_spacing = ?, mount_border_size = ?, default_header = ?, default_sub_header = ?, default_footer = ?, dataset_id = ?
 WHERE id = ?;
 
-deletePrintableAlbum:
-DELETE FROM printable_album WHERE id = ?;
+deletePageSet:
+DELETE FROM page_set WHERE id = ?;
 
-getAllPrintableAlbums:
-SELECT * FROM printable_album ORDER BY created_at DESC;
+getAllPageSets:
+SELECT * FROM page_set ORDER BY created_at DESC;
 
-getPrintableAlbumById:
-SELECT * FROM printable_album WHERE id = ?;
+getPageSetById:
+SELECT * FROM page_set WHERE id = ?;
 
 -- ==============================================================================
--- ALBUM PAGE QUERIES
+-- PRINTABLE PAGE QUERIES
 -- ==============================================================================
 
 insertPrintablePage:
 INSERT INTO printable_page (
-    id, album_id, sequence, title, header, sub_header, footer, dataset_id, template_filename
+    id, page_set_id, sequence, title, header, sub_header, footer, dataset_id, template_filename
 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 updatePrintablePage:
@@ -55,8 +55,8 @@ WHERE id = ?;
 deletePrintablePage:
 DELETE FROM printable_page WHERE id = ?;
 
-getPagesForAlbum:
-SELECT * FROM printable_page WHERE album_id = ? ORDER BY sequence ASC;
+getPagesForPageSet:
+SELECT * FROM printable_page WHERE page_set_id = ? ORDER BY sequence ASC;
 
 -- ==============================================================================
 -- PAGE ELEMENT QUERIES
@@ -64,12 +64,12 @@ SELECT * FROM printable_page WHERE album_id = ? ORDER BY sequence ASC;
 
 insertPageElement:
 INSERT INTO page_element (
-    id, page_id, sequence, element_type, inventory_item_id, reference_item_id, width, text_content, text_alignment, h_position, v_position
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    id, page_id, sequence, element_type, reference_item_id, width, text_content, text_alignment, h_position, v_position
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 updatePageElement:
 UPDATE page_element SET
-    sequence = ?, element_type = ?, inventory_item_id = ?, reference_item_id = ?, width = ?, text_content = ?, text_alignment = ?, h_position = ?, v_position = ?
+    sequence = ?, element_type = ?, reference_item_id = ?, width = ?, text_content = ?, text_alignment = ?, h_position = ?, v_position = ?
 WHERE id = ?;
 
 deletePageElement:
@@ -83,9 +83,3 @@ SELECT * FROM printable_page_element_view WHERE page_id = ? ORDER BY sequence AS
 
 getRawElementsForPage:
 SELECT * FROM page_element WHERE page_id = ? ORDER BY sequence ASC;
-
-unmountInventoryItemFromAllPages:
-UPDATE page_element SET inventory_item_id = NULL WHERE inventory_item_id = ?;
-
-unmountInventoryItemFromAllPagesExcept:
-UPDATE page_element SET inventory_item_id = NULL WHERE inventory_item_id = ? AND id != ?;

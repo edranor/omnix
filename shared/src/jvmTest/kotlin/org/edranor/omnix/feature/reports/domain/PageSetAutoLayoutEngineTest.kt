@@ -35,10 +35,10 @@ import org.junit.Test
 import kotlin.test.assertEquals
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class AlbumAutoLayoutEngineTest {
+class PageSetAutoLayoutEngineTest {
     private lateinit var database: OmnixDatabase
     private lateinit var repository: ReferenceItemsRepository
-    private lateinit var engine: AlbumAutoLayoutEngine
+    private lateinit var engine: PageSetAutoLayoutEngine
 
     @Before
     fun setup() {
@@ -48,7 +48,7 @@ class AlbumAutoLayoutEngineTest {
 
         val testDispatcher = UnconfinedTestDispatcher()
         repository = ReferenceItemsRepository(database, driver, testDispatcher)
-        engine = AlbumAutoLayoutEngine(repository)
+        engine = PageSetAutoLayoutEngine(repository)
     }
 
     private suspend fun setupData() {
@@ -120,10 +120,10 @@ class AlbumAutoLayoutEngineTest {
             // item1 width = 30 + (2*2) = 34.
             // item2 width = 60 + (2*2) = 64.
 
-            val album =
-                org.edranor.omnix.feature.reports.domain.AlbumModel(
+            val pageSet =
+                PageSetModel(
                     id = "album1",
-                    name = "Test Album",
+                    name = "Test Page Set",
                     templateFilename = null,
                     pageWidth = 210.0,
                     pageHeight = 297.0,
@@ -143,14 +143,14 @@ class AlbumAutoLayoutEngineTest {
             val elements =
                 listOf(
                     // Row 1: item1 (34) + 5 + item1 (34) + 5 + item2 (64) = 137. Fits in 170.
-                    org.edranor.omnix.feature.reports.domain.PageElementModel("e1", "p1", 1L, "ITEM", null, "item1", null, null, null, null, null),
-                    org.edranor.omnix.feature.reports.domain.PageElementModel("e2", "p1", 2L, "ITEM", null, "item1", null, null, null, null, null),
-                    org.edranor.omnix.feature.reports.domain.PageElementModel("e3", "p1", 3L, "ITEM", null, "item2", null, null, null, null, null),
+                    PageElementModel("e1", "p1", 1L, "ITEM", "item1", null, null, null, null, null),
+                    PageElementModel("e2", "p1", 2L, "ITEM", "item1", null, null, null, null, null),
+                    PageElementModel("e3", "p1", 3L, "ITEM", "item2", null, null, null, null, null),
                     // Adding another item2 (64). 137 + 5 + 64 = 206. Greater than 170. Should wrap!
-                    org.edranor.omnix.feature.reports.domain.PageElementModel("e4", "p1", 4L, "ITEM", null, "item2", null, null, null, null, null),
+                    PageElementModel("e4", "p1", 4L, "ITEM", "item2", null, null, null, null, null),
                 )
 
-            val layouted = engine.applyAutoLayout(album, elements)
+            val layouted = engine.applyAutoLayout(pageSet, elements)
 
             // Output should be: e1, e2, e3, LINE_BREAK, e4
             assertEquals(5, layouted.size)
@@ -170,10 +170,10 @@ class AlbumAutoLayoutEngineTest {
         runTest {
             setupData()
 
-            val album =
-                org.edranor.omnix.feature.reports.domain.AlbumModel(
+            val pageSet =
+                PageSetModel(
                     id = "album1",
-                    name = "Test Album",
+                    name = "Test Page Set",
                     templateFilename = null,
                     pageWidth = 210.0,
                     pageHeight = 297.0,
@@ -192,12 +192,12 @@ class AlbumAutoLayoutEngineTest {
 
             val elements =
                 listOf(
-                    org.edranor.omnix.feature.reports.domain.PageElementModel("e1", "p1", 1L, "ITEM", null, "item1", null, null, null, null, null),
-                    org.edranor.omnix.feature.reports.domain.PageElementModel("e2", "p1", 2L, "TEXT", null, null, null, "Hello", null, null, null),
-                    org.edranor.omnix.feature.reports.domain.PageElementModel("e3", "p1", 3L, "ITEM", null, "item1", null, null, null, null, null),
+                    PageElementModel("e1", "p1", 1L, "ITEM", "item1", null, null, null, null, null),
+                    PageElementModel("e2", "p1", 2L, "TEXT", null, null, "Hello", null, null, null),
+                    PageElementModel("e3", "p1", 3L, "ITEM", "item1", null, null, null, null, null),
                 )
 
-            val layouted = engine.applyAutoLayout(album, elements)
+            val layouted = engine.applyAutoLayout(pageSet, elements)
 
             // TEXT element should force wrap next element, so it doesn't try to place e3 on same line as e2.
             // e1 (34) + 5 + e2 (170) > 170. So wrap before e2.

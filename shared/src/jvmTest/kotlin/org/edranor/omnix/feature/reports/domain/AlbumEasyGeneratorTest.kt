@@ -89,7 +89,7 @@ class AlbumEasyGeneratorTest {
             setupData()
 
             val album =
-                org.edranor.omnix.feature.reports.domain.AlbumModel(
+                org.edranor.omnix.feature.reports.domain.PageSetModel(
                     id = "album1",
                     name = "Test Album",
                     templateFilename = null,
@@ -111,7 +111,7 @@ class AlbumEasyGeneratorTest {
             val page =
                 org.edranor.omnix.feature.reports.domain.PageModel(
                     id = "p1",
-                    albumId = "album1",
+                    pageSetId = "album1",
                     sequence = 1L,
                     title = "Page 1",
                     header = "Great Britain",
@@ -123,10 +123,10 @@ class AlbumEasyGeneratorTest {
 
             val elements =
                 listOf(
-                    org.edranor.omnix.feature.reports.domain.PageElementModel("e1", "p1", 1L, "TEXT", null, null, null, "Introduction", "LEFT", null, null),
-                    org.edranor.omnix.feature.reports.domain.PageElementModel("e2", "p1", 2L, "LINE_BREAK", null, null, null, null, null, null, null),
-                    org.edranor.omnix.feature.reports.domain.PageElementModel("e3", "p1", 3L, "ITEM", null, "item1", null, null, null, null, null),
-                    org.edranor.omnix.feature.reports.domain.PageElementModel("e4", "p1", 4L, "SPACER", null, null, 15.0, null, null, null, null),
+                    org.edranor.omnix.feature.reports.domain.PageElementModel("e1", "p1", 1L, "TEXT", null, null, "Introduction", "LEFT", null, null),
+                    org.edranor.omnix.feature.reports.domain.PageElementModel("e2", "p1", 2L, "LINE_BREAK", null, null, null, null, null, null),
+                    org.edranor.omnix.feature.reports.domain.PageElementModel("e3", "p1", 3L, "ITEM", "item1", null, null, null, null, null),
+                    org.edranor.omnix.feature.reports.domain.PageElementModel("e4", "p1", 4L, "SPACER", null, 15.0, null, null, null, null),
                 )
 
             val templateContent =

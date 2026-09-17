@@ -59,6 +59,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,33 +74,37 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import org.edranor.omnix.feature.reports.presentation.AlbumListViewModel
+import org.edranor.omnix.feature.reports.domain.PageSetModel
+import org.edranor.omnix.feature.reports.presentation.PageSetListViewModel
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.pageUpDownScroll
 import org.koin.compose.viewmodel.koinViewModel
 
+/**
+ * Composable screen for listing, creating, and managing printable page sets.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AlbumListScreen(
+fun PageSetListScreen(
     onBack: () -> Unit,
-    onViewAlbum: (String) -> Unit,
+    onViewPageSet: (String) -> Unit,
     onManageTemplates: () -> Unit,
-    viewModel: AlbumListViewModel = koinViewModel(),
+    viewModel: PageSetListViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
-    val albums = state.albums
+    val pageSets = state.pageSets
 
     var showCreateDialog by remember { mutableStateOf(false) }
-    var newAlbumName by remember { mutableStateOf("") }
+    var newPageSetName by remember { mutableStateOf("") }
 
-    var albumToDelete by remember { mutableStateOf<String?>(null) }
+    var pageSetToDelete by remember { mutableStateOf<String?>(null) }
     val message = state.message
-    val snackbarHostState = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
+    val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
 
-    androidx.compose.runtime.LaunchedEffect(message) {
+    LaunchedEffect(message) {
         message?.let {
             snackbarHostState.showSnackbar(it)
-            viewModel.processIntent(AlbumListViewModel.Action.ClearMessage)
+            viewModel.processIntent(PageSetListViewModel.Action.ClearMessage)
         }
     }
 
@@ -108,22 +113,22 @@ fun AlbumListScreen(
     val templates = state.templates
     val datasets = state.datasets
 
-    val focusRequester = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+    val focusRequester = remember { FocusRequester() }
 
     if (showCreateDialog) {
-        androidx.compose.runtime.LaunchedEffect(Unit) {
+        LaunchedEffect(Unit) {
             focusRequester.requestFocus()
         }
         AlertDialog(
             onDismissRequest = { showCreateDialog = false },
-            title = { Text("Create Album") },
+            title = { Text("Create Page Set") },
             text = {
                 Column {
-                    Text("Enter a name for the new album:")
+                    Text("Enter a name for the new page set:")
                     Spacer(modifier = Modifier.size(Dimens.spacingSmall))
                     OutlinedTextField(
-                        value = newAlbumName,
-                        onValueChange = { newAlbumName = it },
+                        value = newPageSetName,
+                        onValueChange = { newPageSetName = it },
                         singleLine = true,
                         placeholder = { Text("e.g. My Stamps 2026") },
                         modifier = Modifier.focusRequester(focusRequester).fillMaxWidth(),
@@ -134,10 +139,15 @@ fun AlbumListScreen(
                         keyboardActions =
                             KeyboardActions(
                                 onDone = {
-                                    if (newAlbumName.isNotBlank()) {
-                                        viewModel.processIntent(AlbumListViewModel.Action.CreateAlbum(newAlbumName, selectedTemplate))
+                                    if (newPageSetName.isNotBlank()) {
+                                        viewModel.processIntent(
+                                            PageSetListViewModel.Action.CreatePageSet(
+                                                newPageSetName,
+                                                selectedTemplate,
+                                            ),
+                                        )
                                         showCreateDialog = false
-                                        newAlbumName = ""
+                                        newPageSetName = ""
                                         selectedTemplate = null
                                     }
                                 },
@@ -187,10 +197,15 @@ fun AlbumListScreen(
             },
             confirmButton = {
                 androidx.compose.material3.Button(onClick = {
-                    if (newAlbumName.isNotBlank()) {
-                        viewModel.processIntent(AlbumListViewModel.Action.CreateAlbum(newAlbumName, selectedTemplate))
+                    if (newPageSetName.isNotBlank()) {
+                        viewModel.processIntent(
+                            PageSetListViewModel.Action.CreatePageSet(
+                                newPageSetName,
+                                selectedTemplate,
+                            ),
+                        )
                         showCreateDialog = false
-                        newAlbumName = ""
+                        newPageSetName = ""
                         selectedTemplate = null
                     }
                 }) {
@@ -205,8 +220,8 @@ fun AlbumListScreen(
         )
     }
 
-    var albumToEdit by remember { mutableStateOf<org.edranor.omnix.feature.reports.domain.AlbumModel?>(null) }
-    var editAlbumName by remember { mutableStateOf("") }
+    var pageSetToEdit by remember { mutableStateOf<PageSetModel?>(null) }
+    var editPageSetName by remember { mutableStateOf("") }
     var editSelectedTemplate by remember { mutableStateOf<String?>(null) }
     var editTemplateDropdownExpanded by remember { mutableStateOf(false) }
     var editSelectedDataset by remember { mutableStateOf<String?>(null) }
@@ -216,46 +231,46 @@ fun AlbumListScreen(
     var editVSpacing by remember { mutableStateOf("") }
     var editMountBorder by remember { mutableStateOf("") }
 
-    if (albumToDelete != null) {
+    if (pageSetToDelete != null) {
         AlertDialog(
-            onDismissRequest = { albumToDelete = null },
+            onDismissRequest = { pageSetToDelete = null },
             title = { Text("Confirm Deletion") },
-            text = { Text("Are you sure you want to delete this album? This cannot be undone.") },
+            text = { Text("Are you sure you want to delete this page set? This cannot be undone.") },
             confirmButton = {
                 TextButton(onClick = {
-                    albumToDelete?.let { viewModel.processIntent(AlbumListViewModel.Action.DeleteAlbum(it)) }
-                    albumToDelete = null
+                    pageSetToDelete?.let { viewModel.processIntent(PageSetListViewModel.Action.DeletePageSet(it)) }
+                    pageSetToDelete = null
                 }) {
                     Text("Delete", color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { albumToDelete = null }) {
+                TextButton(onClick = { pageSetToDelete = null }) {
                     Text("Cancel")
                 }
             },
         )
     }
 
-    if (albumToEdit != null) {
-        androidx.compose.runtime.LaunchedEffect(albumToEdit) {
-            editAlbumName = albumToEdit?.name ?: ""
-            editSelectedTemplate = albumToEdit?.templateFilename
-            editSelectedDataset = albumToEdit?.datasetId
-            editHSpacing = albumToEdit?.horizontalSpacing?.toString() ?: "5.0"
-            editVSpacing = albumToEdit?.verticalSpacing?.toString() ?: "5.0"
-            editMountBorder = albumToEdit?.mountBorderSize?.toString() ?: "2.0"
+    if (pageSetToEdit != null) {
+        LaunchedEffect(pageSetToEdit) {
+            editPageSetName = pageSetToEdit?.name ?: ""
+            editSelectedTemplate = pageSetToEdit?.templateFilename
+            editSelectedDataset = pageSetToEdit?.datasetId
+            editHSpacing = pageSetToEdit?.horizontalSpacing?.toString() ?: "5.0"
+            editVSpacing = pageSetToEdit?.verticalSpacing?.toString() ?: "5.0"
+            editMountBorder = pageSetToEdit?.mountBorderSize?.toString() ?: "2.0"
         }
         AlertDialog(
-            onDismissRequest = { albumToEdit = null },
-            title = { Text("Edit Album") },
+            onDismissRequest = { pageSetToEdit = null },
+            title = { Text("Edit Page Set") },
             text = {
                 Column {
-                    Text("Album Name:")
+                    Text("Page Set Name:")
                     Spacer(modifier = Modifier.size(Dimens.spacingSmall))
                     OutlinedTextField(
-                        value = editAlbumName,
-                        onValueChange = { editAlbumName = it },
+                        value = editPageSetName,
+                        onValueChange = { editPageSetName = it },
                         singleLine = true,
                         placeholder = { Text("e.g. My Stamps 2026") },
                         modifier = Modifier.fillMaxWidth(),
@@ -300,7 +315,7 @@ fun AlbumListScreen(
                             readOnly = true,
                             modifier =
                                 Modifier.menuAnchor(
-                                    androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                    ExposedDropdownMenuAnchorType.PrimaryNotEditable,
                                     true,
                                 ).fillMaxWidth(),
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = editTemplateDropdownExpanded) },
@@ -373,15 +388,15 @@ fun AlbumListScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val currentAlbum = albumToEdit
-                    if (editAlbumName.isNotBlank() && currentAlbum != null) {
-                        val hSpace = editHSpacing.toDoubleOrNull() ?: currentAlbum.horizontalSpacing
-                        val vSpace = editVSpacing.toDoubleOrNull() ?: currentAlbum.verticalSpacing
-                        val mBorder = editMountBorder.toDoubleOrNull() ?: currentAlbum.mountBorderSize
+                    val currentSet = pageSetToEdit
+                    if (editPageSetName.isNotBlank() && currentSet != null) {
+                        val hSpace = editHSpacing.toDoubleOrNull() ?: currentSet.horizontalSpacing
+                        val vSpace = editVSpacing.toDoubleOrNull() ?: currentSet.verticalSpacing
+                        val mBorder = editMountBorder.toDoubleOrNull() ?: currentSet.mountBorderSize
                         viewModel.processIntent(
-                            AlbumListViewModel.Action.UpdateAlbum(
-                                currentAlbum.copy(
-                                    name = editAlbumName,
+                            PageSetListViewModel.Action.UpdatePageSet(
+                                currentSet.copy(
+                                    name = editPageSetName,
                                     templateFilename = editSelectedTemplate,
                                     datasetId = editSelectedDataset,
                                     horizontalSpacing = hSpace,
@@ -390,12 +405,12 @@ fun AlbumListScreen(
                                 ),
                             ),
                         )
-                        albumToEdit = null
+                        pageSetToEdit = null
                     }
                 }) { Text("Save") }
             },
             dismissButton = {
-                TextButton(onClick = { albumToEdit = null }) { Text("Cancel") }
+                TextButton(onClick = { pageSetToEdit = null }) { Text("Cancel") }
             },
         )
     }
@@ -413,13 +428,13 @@ fun AlbumListScreen(
         },
         topBar = {
             TopAppBar(
-                title = { Text("Albums") },
+                title = { Text("Page Sets") },
                 actions = {
                     IconButton(onClick = onManageTemplates) {
                         Icon(imageVector = Icons.Outlined.Description, contentDescription = "Manage Templates")
                     }
                     IconButton(onClick = { showCreateDialog = true }) {
-                        Icon(imageVector = Icons.Outlined.Add, contentDescription = "New Album")
+                        Icon(imageVector = Icons.Outlined.Add, contentDescription = "New Page Set")
                     }
                     IconButton(onClick = onBack) {
                         Icon(imageVector = Icons.Outlined.Close, contentDescription = "Close")
@@ -450,7 +465,7 @@ fun AlbumListScreen(
                     .fillMaxSize()
                     .padding(paddingValues),
         ) {
-            if (albums.isEmpty()) {
+            if (pageSets.isEmpty()) {
                 Column(
                     modifier = Modifier.fillMaxSize().padding(Dimens.paddingLarge),
                     verticalArrangement = Arrangement.Center,
@@ -458,18 +473,18 @@ fun AlbumListScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.AutoStories,
-                        contentDescription = "No albums",
+                        contentDescription = "No page sets",
                         modifier = Modifier.size(64.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                     )
                     Spacer(modifier = Modifier.size(Dimens.spacingMedium))
                     Text(
-                        text = "No albums found.",
+                        text = "No page sets found.",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        text = "Click the + icon to create your first album.",
+                        text = "Click the + icon to create your first page set.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -485,12 +500,12 @@ fun AlbumListScreen(
                             .pageUpDownScroll(listState),
                     verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
                 ) {
-                    items(albums) { album ->
+                    items(pageSets) { pageSet ->
                         Card(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .clickable { onViewAlbum(album.id) },
+                                    .clickable { onViewPageSet(pageSet.id) },
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                         ) {
@@ -509,31 +524,31 @@ fun AlbumListScreen(
                                 Spacer(modifier = Modifier.width(Dimens.spacingMedium))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = album.name,
+                                        text = pageSet.name,
                                         style = MaterialTheme.typography.bodyLarge,
                                         fontWeight = FontWeight.Medium,
                                     )
                                     Text(
-                                        text = "Template: ${album.templateFilename ?: "None"}",
+                                        text = "Template: ${pageSet.templateFilename ?: "None"}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
                                 IconButton(onClick = {
-                                    editAlbumName = album.name
-                                    editSelectedTemplate = album.templateFilename
-                                    albumToEdit = album
+                                    editPageSetName = pageSet.name
+                                    editSelectedTemplate = pageSet.templateFilename
+                                    pageSetToEdit = pageSet
                                 }) {
                                     Icon(
                                         imageVector = Icons.Outlined.Edit,
-                                        contentDescription = "Edit Album",
+                                        contentDescription = "Edit Page Set",
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                IconButton(onClick = { albumToDelete = album.id }) {
+                                IconButton(onClick = { pageSetToDelete = pageSet.id }) {
                                     Icon(
                                         imageVector = Icons.Outlined.Delete,
-                                        contentDescription = "Delete Album",
+                                        contentDescription = "Delete Page Set",
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
@@ -544,4 +559,23 @@ fun AlbumListScreen(
             }
         }
     }
+}
+
+/**
+ * Backwards compatible alias for [PageSetListScreen].
+ */
+@Deprecated("Use PageSetListScreen instead")
+@Composable
+fun AlbumListScreen(
+    onBack: () -> Unit,
+    onViewAlbum: (String) -> Unit,
+    onManageTemplates: () -> Unit,
+    viewModel: PageSetListViewModel = koinViewModel(),
+) {
+    PageSetListScreen(
+        onBack = onBack,
+        onViewPageSet = onViewAlbum,
+        onManageTemplates = onManageTemplates,
+        viewModel = viewModel,
+    )
 }

@@ -35,7 +35,7 @@ Dependencies always point *inward*. The UI knows about the Presentation layer, t
    
    * Contains Business Models (e.g., `ReferenceItemModel`, `CategoryModel`, `InventoryItemModel`).
    * Contains **Domain Repository Interfaces** (e.g., `ReferenceItemsRepository`, `InventoryRepository`, `CategoriesRepository`), completely isolating domain logic from database and persistence details.
-   * Contains **Use Cases and Engines** (e.g., `ItemDetailsNavigationUseCase`, `LoadItemVariantsUseCase`, `CategorySchemaUseCases`, `GeneratePagePdfUseCase`, `AlbumAutoLayoutEngine`).
+   * Contains **Use Cases and Engines** (e.g., `ItemDetailsNavigationUseCase`, `LoadItemVariantsUseCase`, `CategorySchemaUseCases`, `GeneratePagePdfUseCase`, `PageSetAutoLayoutEngine`).
    * *Rule:* This layer must have zero dependencies on the UI, database frameworks (SQLDelight), or platform-specific libraries.
 
 3. **`presentation` (Presentation / ViewModel Layer):**
@@ -61,7 +61,7 @@ All 11 repositories across the codebase expose pure Kotlin interfaces residing i
 5. `org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository`
 6. `org.edranor.omnix.feature.referencedata.domain.repository.DataSourcesRepository`
 7. `org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepository`
-8. `org.edranor.omnix.feature.reports.domain.repository.AlbumRepository`
+8. `org.edranor.omnix.feature.reports.domain.repository.PageSetRepository`
 9. `org.edranor.omnix.domain.repository.SettingsRepository`
 10. `org.edranor.omnix.domain.repository.DatabaseSettingsRepository`
 11. `org.edranor.omnix.importer.CustomScriptRepository`
@@ -75,7 +75,7 @@ To prevent ViewModels from becoming monolithic "God ViewModels", complex busines
 - **`LoadItemVariantsUseCase`**: Orchestrates variant lookups (major, minor, overprints) and manages variant group caching.
 - **`CategorySchemaUseCases`**: Encapsulates schema validation, field discovery, dynamic derived field evaluation, and schema definition persistence.
 - **`GeneratePagePdfUseCase`**: Manages the AlbumEasy PDF compilation pipeline, temporary script generation, and process execution.
-- **`PageElementMountingUseCase` & `PageElementOperationsUseCase`**: Handles printable album element sequencing, inventory mounting/unmounting, and slot positioning.
+- **`PageElementOperationsUseCase`**: Handles printable page set element sequencing and slot positioning.
 - **`ExecuteToolUseCase` & `UpdateItemDetailsUseCase`**: Handles external tool execution and safe item detail mutations via `ToolUpdateHelper`.
 - **`ItemDetailsAutocompleteUseCase`**: Resolves dictionary providers and query suggestions for countries, publishers, and denominations using `AutocompleteSource`.
 - **`DeleteCatalogItemsUseCase`**: Orchestrates cascaded deletion of catalog reference items and associated inventory/album references.
@@ -133,7 +133,7 @@ The database is strictly divided into logical domains:
 
 * **Catalog (Reference Data):** `reference_item`, `category_schema`, `country`. This is the global encyclopedia of items.
 * **Inventory (User Data):** `inventory_item`, `location`. This tracks what the user physically owns, their purchase prices, and physical condition.
-* **Presentation:** `printable_album`, `printable_page`. The visual representations used for PDF printing.
+* **Presentation:** `page_set`, `printable_page`, `page_element`. The visual layout templates used for PDF generation.
 
 ### Handling Dynamic Attributes
 
@@ -158,10 +158,10 @@ Omnix uses `com.russhwolf.settings` to intentionally split app settings:
 To avoid expensive repeated joins, complex Kotlin-side projections, and N+1 query patterns, `Collectibles.sq` defines standard SQL views that project rich composite entities directly at the SQLite level:
 
 1. **`reference_item_view`**: The master projection for catalog reference items. Joins `reference_item` with `category_schema`, `country`, `reference_item_publisher_code`, `publisher`, `reference_item_variant`, and `reference_item_image` (deriving `primary_image_path`). Eliminates separate queries for catalog codes, publisher names, and images.
-2. **`inventory_item_location_view`**: Creates a single unified location stream by performing a `UNION ALL` between physical stock locations (`inventory_item_location_quantity`) and virtual album mounts (`page_element` joined through `printable_page`, `printable_album`, and `location`).
+2. **`inventory_item_location_view`**: Projects physical stock locations by joining `inventory_item_location_quantity` with `location`.
 3. **`inventory_item_view`**: The primary inventory browsing projection. Joins `inventory_item` with `condition_grade` and `reference_item_view` (exposing `catalog_code`, `face_value`, `issue_date`, and the `details` JSON blob), and computes `quantity` (sum across locations), `location` (first location name alphabetically), and a formatted `locations_string` (`location_id::location_name::quantity` joined by `|||`) via correlated subqueries over `inventory_item_location_view`.
 4. **`category_summary_view`**: Pre-aggregates total reference items, inventory items, owned counts (`status = 'OWNED'`), and wanted counts (`status = 'WANTED'`) grouped by category schema. Powers the high-performance reference data dashboard.
-5. **`printable_page_element_view`**: Denormalizes album page elements by joining `page_element` with `reference_item_view`, `inventory_item`, and `condition_grade`, simplifying the Page Editor UI and AlbumEasy PDF generation.
+5. **`printable_page_element_view`**: Denormalizes page set elements by joining `page_element` with `reference_item_view`, simplifying the Page Editor UI and AlbumEasy PDF generation.
 6. **`country_summary_view`**: Computes total reference items, inventory counts, owned items, and wanted items grouped per country.
 7. **`publisher_summary_view`**: Computes item counts and owned/wanted inventory statistics grouped per catalog publisher.
 8. **`location_view`**: Performs hierarchical self-joins on `location` to resolve parent/grandparent relationships and generate a human-readable `full_path` string (e.g., `"Main Cabinet > Binder 1 > Page 3"`).
@@ -208,14 +208,14 @@ Alongside the catalog schema, every category owns an **inventory schema** stored
 
 ---
 
-## 6c. Add to Album Flow
+## 6c. Add to Page Set Flow
 
-`AddToAlbumViewModel` (`feature/catalog/presentation/AddToAlbumViewModel.kt`, registered as `factory { AddToAlbumViewModel(get(), get()) }` with `AlbumRepository` + `SettingsRepository`) powers `AddToAlbumDialog`:
+`AddToPageSetViewModel` (`feature/catalog/presentation/AddToPageSetViewModel.kt`, registered as `factory { AddToPageSetViewModel(get(), get()) }` with `PageSetRepository` + `SettingsRepository`) powers `AddToPageSetDialog`:
 
-- **Confirm mode**: on load it resolves `settingsRepository.lastSelectedAlbumId/PageId`; if both exist, the dialog shows a one-tap "Add to: Album / Page" confirmation with a "Change Album/Page" escape hatch. After a successful add, the selection is persisted as the new last-used pair.
-- **In-dialog creation (ViewModel-level)**: `CreateAlbum(name)` creates an A4 album (210×297, 15mm margins, 5mm spacing, 0.5 mount border) plus an initial "Page 1"; `CreatePage(title?)` appends a page with the next sequence number. These intents are implemented and tested but not yet surfaced in `AddToAlbumDialog`'s UI.
-- **Mounting side effect**: adding a page element with a non-null `inventoryItemId` calls `albumRepository.unmountAndClearLocations(...)`, unmounting the physical item from any previous album slot and clearing its generic storage locations.
-- **Entry points**: "Add to Album" context-menu item on catalog TABLE and CARD views (not Gallery) via `ReferenceItemContextMenu`, and on inventory rows/cards in `InventoryListScreen` (passing both reference and inventory ids).
+- **Confirm mode**: on load it resolves `settingsRepository.lastSelectedAlbumId/PageId`; if both exist, the dialog shows a one-tap "Add to: Page Set / Page" confirmation with a "Change Page Set/Page" escape hatch. After a successful add, the selection is persisted as the new last-used pair.
+- **In-dialog creation (ViewModel-level)**: `CreatePageSet(name)` creates an A4 page set (210×297, 15mm margins, 5mm spacing, 0.5 mount border) plus an initial "Page 1"; `CreatePage(title?)` appends a page with the next sequence number. These intents are implemented and tested but not yet surfaced in `AddToPageSetDialog`'s UI.
+- **Decoupled from inventory**: digital page elements place catalog reference items on printable layouts and have no mounting side-effects on physical inventory items or storage locations.
+- **Entry points**: "Add to Page Set" context-menu item on catalog TABLE and CARD views (not Gallery) via `ReferenceItemContextMenu`, and on inventory rows/cards in `InventoryListScreen` (passing catalog reference ids).
 
 ---
 

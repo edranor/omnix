@@ -18,68 +18,68 @@
 package org.edranor.omnix.feature.reports.domain.repository
 
 import kotlinx.coroutines.flow.Flow
-import org.edranor.omnix.feature.reports.domain.AlbumModel
 import org.edranor.omnix.feature.reports.domain.PageElementModel
 import org.edranor.omnix.feature.reports.domain.PageModel
+import org.edranor.omnix.feature.reports.domain.PageSetModel
 import org.edranor.omnix.feature.reports.domain.SavedDatasetModel
 
 /**
- * Domain interface for managing printable albums, pages, and page elements.
+ * Domain interface for managing printable page sets, pages, and page elements.
  */
-interface AlbumRepository {
+interface PageSetRepository {
     /**
-     * Retrieves all albums synchronously.
+     * Retrieves all page sets synchronously.
      *
-     * @return List of [AlbumModel].
+     * @return List of [PageSetModel].
      */
-    suspend fun getAllAlbums(): List<AlbumModel>
+    suspend fun getAllPageSets(): List<PageSetModel>
 
     /**
-     * Observes all albums as a flow.
+     * Observes all page sets as a flow.
      *
-     * @return Flow emitting list of [AlbumModel].
+     * @return Flow emitting list of [PageSetModel].
      */
-    fun getAllAlbumsFlow(): Flow<List<AlbumModel>>
+    fun getAllPageSetsFlow(): Flow<List<PageSetModel>>
 
     /**
-     * Retrieves an album by its ID.
+     * Retrieves a page set by its ID.
      *
-     * @param id The album ID.
-     * @return [AlbumModel] or null if not found.
+     * @param id The page set ID.
+     * @return [PageSetModel] or null if not found.
      */
-    suspend fun getAlbumById(id: String): AlbumModel?
+    suspend fun getPageSetById(id: String): PageSetModel?
 
     /**
-     * Inserts a new album record.
+     * Inserts a new page set record.
      *
-     * @param album The album model to insert.
+     * @param pageSet The page set model to insert.
      */
-    suspend fun insertAlbum(album: AlbumModel)
+    suspend fun insertPageSet(pageSet: PageSetModel)
 
     /**
-     * Updates an existing album record.
+     * Updates an existing page set record.
      *
-     * @param album The updated album model.
+     * @param pageSet The updated page set model.
      */
-    suspend fun updateAlbum(album: AlbumModel)
+    suspend fun updatePageSet(pageSet: PageSetModel)
 
     /**
-     * Deletes an album and all child pages by ID.
+     * Deletes a page set and all child pages by ID.
      *
-     * @param id The album ID to delete.
+     * @param id The page set ID to delete.
      */
-    suspend fun deleteAlbum(id: String)
+    suspend fun deletePageSet(id: String)
 
     /**
-     * Retrieves all pages belonging to an album.
+     * Retrieves all pages belonging to a page set.
      *
-     * @param albumId The parent album ID.
+     * @param pageSetId The parent page set ID.
      * @return List of [PageModel].
      */
-    suspend fun getPagesForAlbum(albumId: String): List<PageModel>
+    suspend fun getPagesForPageSet(pageSetId: String): List<PageModel>
 
     /**
-     * Inserts a new page in an album.
+     * Inserts a new page in a page set.
      *
      * @param page The page model to insert.
      */
@@ -100,14 +100,14 @@ interface AlbumRepository {
     suspend fun deletePage(id: String)
 
     /**
-     * Observes all saved datasets for album creation.
+     * Observes all saved datasets for page set creation.
      *
      * @return Flow emitting list of [SavedDatasetModel].
      */
     fun getAllSavedDatasets(): Flow<List<SavedDatasetModel>>
 
     /**
-     * Retrieves all visual elements on an album page.
+     * Retrieves all visual elements on a page.
      *
      * @param pageId The parent page ID.
      * @return List of [PageElementModel].
@@ -115,7 +115,7 @@ interface AlbumRepository {
     suspend fun getElementsForPage(pageId: String): List<PageElementModel>
 
     /**
-     * Inserts a new visual element on an album page.
+     * Inserts a new visual element on a page.
      *
      * @param element The page element to insert.
      */
@@ -145,15 +145,7 @@ interface AlbumRepository {
         pageId: String,
         elements: List<PageElementModel>,
     )
-
-    /**
-     * Unmounts an inventory item from any elements other than [keepElementId] and clears location.
-     *
-     * @param inventoryItemId The inventory item ID.
-     * @param keepElementId The element ID that should retain the mount.
-     */
-    suspend fun unmountAndClearLocations(
-        inventoryItemId: String,
-        keepElementId: String,
-    )
 }
+
+@Deprecated("Use PageSetRepository instead", ReplaceWith("PageSetRepository"))
+typealias AlbumRepository = PageSetRepository

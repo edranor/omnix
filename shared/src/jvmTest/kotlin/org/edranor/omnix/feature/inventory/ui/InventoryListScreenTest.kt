@@ -270,7 +270,7 @@ class InventoryListScreenTest {
                 )
             referenceItemsRepository.insertReferenceItem(refItem)
 
-            database.collectiblesQueries.insertLocation("loc_album", cat.id, null, "Album", "Main Album", null)
+            database.collectiblesQueries.insertLocation("loc_album", cat.id, null, "Album", "Main Album")
             val invItem =
                 InventoryItemModel(
                     id = "inv_wanted_item",
@@ -444,7 +444,7 @@ class InventoryListScreenTest {
             composeTestRule.onNodeWithText("Export to Markdown").assertIsDisplayed()
             composeTestRule.onNodeWithText("Bulk Change Status...").assertIsDisplayed()
             composeTestRule.onNodeWithText("Bulk Transfer Location...").assertIsDisplayed()
-            composeTestRule.onNodeWithText("Bulk Add to Album...").assertIsDisplayed()
+            composeTestRule.onNodeWithText("Bulk Add to Page Set...").assertIsDisplayed()
             composeTestRule.onNodeWithText("Remove All Matching Items...").assertIsDisplayed()
         }
 

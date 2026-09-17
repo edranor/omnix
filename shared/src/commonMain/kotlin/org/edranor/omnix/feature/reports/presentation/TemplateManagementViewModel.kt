@@ -137,8 +137,8 @@ class TemplateManagementViewModel(
                 }
 
                 // Create dummy data
-                val dummyAlbum =
-                    org.edranor.omnix.feature.reports.domain.AlbumModel(
+                val dummyPageSet =
+                    org.edranor.omnix.feature.reports.domain.PageSetModel(
                         id = "dummy",
                         name = "Sample Preview",
                         templateFilename = action.templateName,
@@ -159,7 +159,7 @@ class TemplateManagementViewModel(
                 val dummyPage =
                     org.edranor.omnix.feature.reports.domain.PageModel(
                         id = "dummy_page",
-                        albumId = "dummy",
+                        pageSetId = "dummy",
                         sequence = 1,
                         title = "Page 1",
                         header = "Page Header",
@@ -176,7 +176,6 @@ class TemplateManagementViewModel(
                             pageId = "dummy_page",
                             sequence = 1,
                             elementType = "TEXT",
-                            inventoryItemId = null,
                             referenceItemId = null,
                             width = null,
                             textContent = "This is a sample text block",
@@ -188,7 +187,7 @@ class TemplateManagementViewModel(
 
                 val txtContent =
                     albumEasyGenerator.generateContent(
-                        dummyAlbum,
+                        dummyPageSet,
                         listOf(Pair(dummyPage, dummyElements)),
                         content,
                     )

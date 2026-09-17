@@ -230,7 +230,7 @@ class DatabaseQueriesTest {
 
     @Test
     fun testGetInventoryItemsForLocation() {
-        queries.insertLocation("loc1", null, null, "ALBUM", "Album", null)
+        queries.insertLocation("loc1", null, null, "ALBUM", "Album")
         queries.insertInventoryItem(
             id = "inv1",
             reference_item_id = "ref1",
@@ -394,40 +394,12 @@ class DatabaseQueriesTest {
             details = "{}",
         )
 
-        // Locations: 1 explicit storage box, 1 album
-        queries.insertLocation("loc_box_1", null, null, "BOX", "Vault Box A", null)
-        database.albumsQueries.insertPrintableAlbum(
-            id = "alb_1",
-            name = "US Classics",
-            template_filename = null,
-            page_width = 210.0,
-            page_height = 297.0,
-            top_margin = 10.0,
-            bottom_margin = 10.0,
-            left_margin = 10.0,
-            right_margin = 10.0,
-            horizontal_spacing = 5.0,
-            vertical_spacing = 5.0,
-            mount_border_size = 1.0,
-            default_header = null,
-            default_sub_header = null,
-            default_footer = null,
-            dataset_id = null,
-        )
-        database.albumsQueries.insertPrintablePage(
-            id = "page_1",
-            album_id = "alb_1",
-            sequence = 1,
-            title = "Page 1",
-            header_ = null,
-            sub_header = null,
-            footer = null,
-            dataset_id = null,
-            template_filename = null,
-        )
-        queries.insertLocation("loc_alb_1", null, null, "ALBUM", "Album: US Classics", "alb_1")
+        // Locations: 1 explicit storage box, 1 album with child page
+        queries.insertLocation("loc_box_1", null, null, "BOX", "Vault Box A")
+        queries.insertLocation("loc_alb_1", null, null, "ALBUM", "Album: US Classics")
+        queries.insertLocation("loc_page_1", null, "loc_alb_1", "PAGE", "Page 1")
 
-        // Inventory item with 2 locations (box with quantity 4, and album mount with quantity 1)
+        // Inventory item with 2 locations (box with quantity 4, and page with quantity 1)
         queries.insertInventoryItem(
             id = "inv_full",
             reference_item_id = "ref_test_1",
@@ -438,43 +410,17 @@ class DatabaseQueriesTest {
             custom_attributes = "{\"grade\":95}",
         )
         queries.insertOrUpdateLocationQuantity("inv_full", "loc_box_1", 4)
-        database.albumsQueries.insertPageElement(
-            id = "elem_1",
-            page_id = "page_1",
-            sequence = 1,
-            element_type = "MOUNT",
-            inventory_item_id = "inv_full",
-            reference_item_id = "ref_test_1",
-            width = 30.0,
-            text_content = null,
-            text_alignment = null,
-            h_position = 10.0,
-            v_position = 10.0,
-        )
-        // Also add an unassigned page element (null inventory_item_id) to ensure it does not pollute the view
-        database.albumsQueries.insertPageElement(
-            id = "elem_empty",
-            page_id = "page_1",
-            sequence = 2,
-            element_type = "MOUNT",
-            inventory_item_id = null,
-            reference_item_id = null,
-            width = 30.0,
-            text_content = null,
-            text_alignment = null,
-            h_position = 50.0,
-            v_position = 10.0,
-        )
+        queries.insertOrUpdateLocationQuantity("inv_full", "loc_page_1", 1)
 
-        // Verify getLocationsForInventoryItem returns both explicit and mounted locations
+        // Verify getLocationsForInventoryItem returns both locations
         val locations = queries.getLocationsForInventoryItem("inv_full").executeAsList()
         assertEquals(2, locations.size)
         val boxLoc = locations.first { it.id == "loc_box_1" }
         assertEquals("Vault Box A", boxLoc.name)
         assertEquals(4L, boxLoc.quantity)
-        val albLoc = locations.first { it.id == "loc_alb_1" }
-        assertEquals("Album: US Classics", albLoc.name)
-        assertEquals(1L, albLoc.quantity)
+        val pageLoc = locations.first { it.id == "loc_page_1" }
+        assertEquals("Page 1", pageLoc.name)
+        assertEquals(1L, pageLoc.quantity)
 
         // Verify inventory_item_view projects joined reference data and aggregated locations string
         val itemView = queries.getInventoryItemById("inv_full").executeAsOne()
@@ -485,7 +431,7 @@ class DatabaseQueriesTest {
         assertEquals("cat_inv", itemView.category_id)
         assertEquals(1918L, itemView.issue_year)
         assertTrue(itemView.locations_string.contains("loc_box_1::Vault Box A::4"))
-        assertTrue(itemView.locations_string.contains("loc_alb_1::Album: US Classics::1"))
+        assertTrue(itemView.locations_string.contains("loc_page_1::Page 1::1"))
 
         // Inventory item with NO locations should have empty locations_string
         queries.insertInventoryItem(
@@ -501,7 +447,7 @@ class DatabaseQueriesTest {
         assertEquals("", emptyItemView.locations_string)
 
         // Test location with empty name is safely retained with COALESCE in inventory_item_view
-        queries.insertLocation("loc_empty_name", null, null, "BOX", "", null)
+        queries.insertLocation("loc_empty_name", null, null, "BOX", "")
         queries.insertInventoryItem(
             id = "inv_empty_name_test",
             reference_item_id = "ref_test_1",
@@ -625,53 +571,12 @@ class DatabaseQueriesTest {
             details = "{}",
         )
 
-        queries.insertLocation("loc_storage", null, null, "BOX", "Storage Binder", null)
-        database.albumsQueries.insertPrintableAlbum(
-            id = "alb_summary",
-            name = "Summary Album",
-            template_filename = null,
-            page_width = 210.0,
-            page_height = 297.0,
-            top_margin = 10.0,
-            bottom_margin = 10.0,
-            left_margin = 10.0,
-            right_margin = 10.0,
-            horizontal_spacing = 5.0,
-            vertical_spacing = 5.0,
-            mount_border_size = 1.0,
-            default_header = null,
-            default_sub_header = null,
-            default_footer = null,
-            dataset_id = null,
-        )
-        database.albumsQueries.insertPrintablePage(
-            id = "page_sum",
-            album_id = "alb_summary",
-            sequence = 1,
-            title = "Page 1",
-            header_ = null,
-            sub_header = null,
-            footer = null,
-            dataset_id = null,
-            template_filename = null,
-        )
-        queries.insertLocation("loc_alb_summary", null, null, "ALBUM", "Album Summary", "alb_summary")
+        queries.insertLocation("loc_storage", null, null, "BOX", "Storage Binder")
+        queries.insertLocation("loc_alb_summary", null, null, "ALBUM", "Album Summary")
 
         queries.insertInventoryItem("inv_sum_1", "ref_summary_test", null, "OWNED", 12.0, "2024-01-01", "{}")
         queries.insertOrUpdateLocationQuantity("inv_sum_1", "loc_storage", 5)
-        database.albumsQueries.insertPageElement(
-            id = "elem_sum",
-            page_id = "page_sum",
-            sequence = 1,
-            element_type = "MOUNT",
-            inventory_item_id = "inv_sum_1",
-            reference_item_id = "ref_summary_test",
-            width = 20.0,
-            text_content = null,
-            text_alignment = null,
-            h_position = 0.0,
-            v_position = 0.0,
-        )
+        queries.insertOrUpdateLocationQuantity("inv_sum_1", "loc_alb_summary", 1)
 
         val summary = queries.getInventorySummaryForReferenceItem("ref_summary_test").executeAsList()
         assertEquals(2, summary.size)
@@ -818,8 +723,6 @@ class DatabaseQueriesTest {
 
     @Test
     fun testPrintablePageElementView() {
-        val albumQueries = database.albumsQueries
-
         // 1. Setup metadata: category, country
         queries.insertCategory("cat_stamps", "stamps", "Stamps", "[]", "[]", null)
         queries.insertCountry("cnt_ca", "Canada", "CAN", "CAN")
@@ -851,33 +754,10 @@ class DatabaseQueriesTest {
             sort_order = 0L,
         )
 
-        // 3. Setup condition grade and inventory item
-        queries.insertCondition("VF", "Very Fine", "cat_stamps")
-        val condId = queries.getAllConditions(limit = 10L, offset = 0L).executeAsList().first().id
-        queries.insertInventoryItem(
-            id = "inv_jubilee_1",
-            reference_item_id = "ref_jubilee",
-            condition_id = condId,
-            status = "OWNED",
-            purchase_price = 45.0,
-            acquisition_date = "2024-05-10",
-            custom_attributes = "{}",
-        )
-
-        // Inventory item 2: no condition grade, status WANTED
-        queries.insertInventoryItem(
-            id = "inv_jubilee_nocond",
-            reference_item_id = "ref_jubilee",
-            condition_id = null,
-            status = "WANTED",
-            purchase_price = null,
-            acquisition_date = null,
-            custom_attributes = "{}",
-        )
-
-        // 4. Setup album and pages
-        albumQueries.insertPrintableAlbum(
-            id = "alb_1",
+        // 3. Setup page set and pages
+        val pageSetsQueries = database.pageSetsQueries
+        pageSetsQueries.insertPageSet(
+            id = "ps_1",
             name = "Canada 19th Century",
             template_filename = null,
             page_width = 215.9,
@@ -894,9 +774,9 @@ class DatabaseQueriesTest {
             default_footer = null,
             dataset_id = null,
         )
-        albumQueries.insertPrintablePage(
+        pageSetsQueries.insertPrintablePage(
             id = "page_1",
-            album_id = "alb_1",
+            page_set_id = "ps_1",
             sequence = 1L,
             title = "Jubilee Issue",
             header_ = null,
@@ -905,9 +785,9 @@ class DatabaseQueriesTest {
             dataset_id = null,
             template_filename = null,
         )
-        albumQueries.insertPrintablePage(
+        pageSetsQueries.insertPrintablePage(
             id = "page_2",
-            album_id = "alb_1",
+            page_set_id = "ps_1",
             sequence = 2L,
             title = "Page 2 Isolation Check",
             header_ = null,
@@ -917,14 +797,13 @@ class DatabaseQueriesTest {
             template_filename = null,
         )
 
-        // 5. Insert elements out of sequence order to test ORDER BY sequence ASC:
-        // - Element 3: standalone text element with neither
-        albumQueries.insertPageElement(
+        // 4. Insert elements out of sequence order to test ORDER BY sequence ASC:
+        // - Element 2: standalone text element
+        pageSetsQueries.insertPageElement(
             id = "elem_text_only",
             page_id = "page_1",
-            sequence = 3L,
+            sequence = 2L,
             element_type = "TEXT",
-            inventory_item_id = null,
             reference_item_id = null,
             width = 100.0,
             text_content = "Diamond Jubilee Issue",
@@ -933,43 +812,12 @@ class DatabaseQueriesTest {
             v_position = 5.0,
         )
 
-        // - Element 1: mount element with inventory & reference items
-        albumQueries.insertPageElement(
-            id = "elem_mounted",
+        // - Element 1: item element with reference item
+        pageSetsQueries.insertPageElement(
+            id = "elem_ref_only",
             page_id = "page_1",
             sequence = 1L,
             element_type = "ITEM",
-            inventory_item_id = "inv_jubilee_1",
-            reference_item_id = "ref_jubilee",
-            width = 35.0,
-            text_content = null,
-            text_alignment = null,
-            h_position = 10.0,
-            v_position = 20.0,
-        )
-
-        // - Element 4: mount element with inventory item having NULL condition
-        albumQueries.insertPageElement(
-            id = "elem_mounted_nocond",
-            page_id = "page_1",
-            sequence = 4L,
-            element_type = "ITEM",
-            inventory_item_id = "inv_jubilee_nocond",
-            reference_item_id = "ref_jubilee",
-            width = 35.0,
-            text_content = null,
-            text_alignment = null,
-            h_position = 80.0,
-            v_position = 20.0,
-        )
-
-        // - Element 2: element with reference item only
-        albumQueries.insertPageElement(
-            id = "elem_ref_only",
-            page_id = "page_1",
-            sequence = 2L,
-            element_type = "ITEM",
-            inventory_item_id = null,
             reference_item_id = "ref_jubilee",
             width = 35.0,
             text_content = null,
@@ -979,12 +827,11 @@ class DatabaseQueriesTest {
         )
 
         // - Element on Page 2 (should not appear in page_1 query)
-        albumQueries.insertPageElement(
+        pageSetsQueries.insertPageElement(
             id = "elem_page_2",
             page_id = "page_2",
             sequence = 1L,
             element_type = "TEXT",
-            inventory_item_id = null,
             reference_item_id = null,
             width = 50.0,
             text_content = "Page 2 element",
@@ -993,39 +840,16 @@ class DatabaseQueriesTest {
             v_position = 0.0,
         )
 
-        // 6. Query printable_page_element_view for page_1
-        val elements = albumQueries.getElementsForPage("page_1").executeAsList()
-        assertEquals(4, elements.size)
+        // 5. Query printable_page_element_view for page_1
+        val elements = pageSetsQueries.getElementsForPage("page_1").executeAsList()
+        assertEquals(2, elements.size)
 
-        // Verify Element 1: Mount with inventory & reference items
-        val mounted = elements[0]
-        assertEquals("elem_mounted", mounted.id)
-        assertEquals("page_1", mounted.page_id)
-        assertEquals(1L, mounted.sequence)
-        assertEquals("ITEM", mounted.element_type)
-        assertEquals("inv_jubilee_1", mounted.inventory_item_id)
-        assertEquals("ref_jubilee", mounted.reference_item_id)
-        assertEquals(35.0, mounted.width)
-        assertEquals(10.0, mounted.h_position)
-        assertEquals(20.0, mounted.v_position)
-        assertEquals("Queen Victoria Diamond Jubilee 5c", mounted.reference_title)
-        assertEquals(1897L, mounted.reference_year)
-        assertEquals("1897-06-19", mounted.reference_date)
-        assertEquals("5c", mounted.reference_face_value)
-        assertEquals("Canada", mounted.reference_country_name)
-        assertEquals("db://image/img_jubilee", mounted.reference_image_path)
-        assertEquals("OWNED", mounted.inventory_status)
-        assertEquals(45.0, mounted.inventory_purchase_price)
-        assertEquals("VF", mounted.condition_code)
-        assertEquals("Very Fine", mounted.condition_description)
-
-        // Verify Element 2: Reference item only
-        val refOnly = elements[1]
+        // Verify Element 1: Reference item
+        val refOnly = elements[0]
         assertEquals("elem_ref_only", refOnly.id)
         assertEquals("page_1", refOnly.page_id)
-        assertEquals(2L, refOnly.sequence)
+        assertEquals(1L, refOnly.sequence)
         assertEquals("ITEM", refOnly.element_type)
-        kotlin.test.assertNull(refOnly.inventory_item_id)
         assertEquals("ref_jubilee", refOnly.reference_item_id)
         assertEquals(35.0, refOnly.width)
         assertEquals("Queen Victoria Diamond Jubilee 5c", refOnly.reference_title)
@@ -1034,18 +858,13 @@ class DatabaseQueriesTest {
         assertEquals("5c", refOnly.reference_face_value)
         assertEquals("Canada", refOnly.reference_country_name)
         assertEquals("db://image/img_jubilee", refOnly.reference_image_path)
-        kotlin.test.assertNull(refOnly.inventory_status)
-        kotlin.test.assertNull(refOnly.inventory_purchase_price)
-        kotlin.test.assertNull(refOnly.condition_code)
-        kotlin.test.assertNull(refOnly.condition_description)
 
-        // Verify Element 3: Standalone text element with neither
-        val textOnly = elements[2]
+        // Verify Element 2: Standalone text element
+        val textOnly = elements[1]
         assertEquals("elem_text_only", textOnly.id)
         assertEquals("page_1", textOnly.page_id)
-        assertEquals(3L, textOnly.sequence)
+        assertEquals(2L, textOnly.sequence)
         assertEquals("TEXT", textOnly.element_type)
-        kotlin.test.assertNull(textOnly.inventory_item_id)
         kotlin.test.assertNull(textOnly.reference_item_id)
         assertEquals(100.0, textOnly.width)
         assertEquals("Diamond Jubilee Issue", textOnly.text_content)
@@ -1053,38 +872,9 @@ class DatabaseQueriesTest {
         assertEquals(10.0, textOnly.h_position)
         assertEquals(5.0, textOnly.v_position)
         kotlin.test.assertNull(textOnly.reference_title)
-        kotlin.test.assertNull(textOnly.reference_year)
-        kotlin.test.assertNull(textOnly.reference_date)
-        kotlin.test.assertNull(textOnly.reference_face_value)
-        kotlin.test.assertNull(textOnly.reference_country_name)
-        kotlin.test.assertNull(textOnly.reference_image_path)
-        kotlin.test.assertNull(textOnly.inventory_status)
-        kotlin.test.assertNull(textOnly.inventory_purchase_price)
-        kotlin.test.assertNull(textOnly.condition_code)
-        kotlin.test.assertNull(textOnly.condition_description)
-
-        // Verify Element 4: Mounted with inventory item having NULL condition
-        val mountedNoCond = elements[3]
-        assertEquals("elem_mounted_nocond", mountedNoCond.id)
-        assertEquals("page_1", mountedNoCond.page_id)
-        assertEquals(4L, mountedNoCond.sequence)
-        assertEquals("ITEM", mountedNoCond.element_type)
-        assertEquals("inv_jubilee_nocond", mountedNoCond.inventory_item_id)
-        assertEquals("ref_jubilee", mountedNoCond.reference_item_id)
-        assertEquals(35.0, mountedNoCond.width)
-        assertEquals("Queen Victoria Diamond Jubilee 5c", mountedNoCond.reference_title)
-        assertEquals(1897L, mountedNoCond.reference_year)
-        assertEquals("1897-06-19", mountedNoCond.reference_date)
-        assertEquals("5c", mountedNoCond.reference_face_value)
-        assertEquals("Canada", mountedNoCond.reference_country_name)
-        assertEquals("db://image/img_jubilee", mountedNoCond.reference_image_path)
-        assertEquals("WANTED", mountedNoCond.inventory_status)
-        kotlin.test.assertNull(mountedNoCond.inventory_purchase_price)
-        kotlin.test.assertNull(mountedNoCond.condition_code)
-        kotlin.test.assertNull(mountedNoCond.condition_description)
 
         // Verify page_2 query
-        val page2Elements = albumQueries.getElementsForPage("page_2").executeAsList()
+        val page2Elements = pageSetsQueries.getElementsForPage("page_2").executeAsList()
         assertEquals(1, page2Elements.size)
         assertEquals("elem_page_2", page2Elements[0].id)
     }
@@ -1249,9 +1039,9 @@ class DatabaseQueriesTest {
     @Test
     fun testLocationViewHierarchicalPath() {
         // Hierarchy: Room 1 -> Bookshelf A -> Box 1
-        queries.insertLocation("loc_room", null, null, "ROOM", "Room 1", null)
-        queries.insertLocation("loc_shelf", null, "loc_room", "SHELF", "Bookshelf A", null)
-        queries.insertLocation("loc_box", null, "loc_shelf", "BOX", "Box 1", null)
+        queries.insertLocation("loc_room", null, null, "ROOM", "Room 1")
+        queries.insertLocation("loc_shelf", null, "loc_room", "SHELF", "Bookshelf A")
+        queries.insertLocation("loc_box", null, "loc_shelf", "BOX", "Box 1")
 
         val allLocationViews = queries.getAllLocationViews().executeAsList()
         assertTrue(allLocationViews.size >= 3)
@@ -1303,9 +1093,9 @@ class DatabaseQueriesTest {
         queries.insertCategory("cat_coins", "coins", "Coins", "[]", "[]", null)
 
         // Same name "Storage Box" in both categories, plus a global box
-        queries.insertLocation("loc_stamp_box", "cat_stamps", null, "BOX", "Storage Box", null)
-        queries.insertLocation("loc_coin_box", "cat_coins", null, "BOX", "Storage Box", null)
-        queries.insertLocation("loc_global_box", null, null, "BOX", "Global Box", null)
+        queries.insertLocation("loc_stamp_box", "cat_stamps", null, "BOX", "Storage Box")
+        queries.insertLocation("loc_coin_box", "cat_coins", null, "BOX", "Storage Box")
+        queries.insertLocation("loc_global_box", null, null, "BOX", "Global Box")
 
         val stampsLocations = queries.getLocationsByCategoryId("cat_stamps").executeAsList()
         assertEquals(2, stampsLocations.size)

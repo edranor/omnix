@@ -18,7 +18,7 @@
 package org.edranor.omnix.feature.reports.data
 
 import org.edranor.omnix.database.Page_element
-import org.edranor.omnix.database.Printable_album
+import org.edranor.omnix.database.Page_set
 import org.edranor.omnix.database.Printable_page
 import org.edranor.omnix.database.Printable_page_element_view
 import org.junit.Test
@@ -27,10 +27,10 @@ import kotlin.test.assertNull
 
 class ReportsMapperTest {
     @Test
-    fun testPrintableAlbum_toDomainModelAndToEntityRoundtrip() {
-        val albumEntity =
-            Printable_album(
-                id = "alb_1",
+    fun testPageSet_toDomainModelAndToEntityRoundtrip() {
+        val pageSetEntity =
+            Page_set(
+                id = "ps_1",
                 name = "British Empire Classics",
                 template_filename = "standard.html",
                 page_width = 210.0,
@@ -49,8 +49,8 @@ class ReportsMapperTest {
                 created_at = "2026-01-01",
             )
 
-        val domainModel = albumEntity.toDomainModel()
-        assertEquals("alb_1", domainModel.id)
+        val domainModel = pageSetEntity.toDomainModel()
+        assertEquals("ps_1", domainModel.id)
         assertEquals("British Empire Classics", domainModel.name)
         assertEquals("standard.html", domainModel.templateFilename)
         assertEquals(210.0, domainModel.pageWidth)
@@ -68,22 +68,22 @@ class ReportsMapperTest {
         assertEquals("ds_123", domainModel.datasetId)
 
         val convertedBack = domainModel.toEntity()
-        assertEquals(albumEntity.id, convertedBack.id)
-        assertEquals(albumEntity.name, convertedBack.name)
-        assertEquals(albumEntity.template_filename, convertedBack.template_filename)
-        assertEquals(albumEntity.page_width, convertedBack.page_width)
-        assertEquals(albumEntity.page_height, convertedBack.page_height)
-        assertEquals(albumEntity.top_margin, convertedBack.top_margin)
-        assertEquals(albumEntity.bottom_margin, convertedBack.bottom_margin)
-        assertEquals(albumEntity.left_margin, convertedBack.left_margin)
-        assertEquals(albumEntity.right_margin, convertedBack.right_margin)
-        assertEquals(albumEntity.horizontal_spacing, convertedBack.horizontal_spacing)
-        assertEquals(albumEntity.vertical_spacing, convertedBack.vertical_spacing)
-        assertEquals(albumEntity.mount_border_size, convertedBack.mount_border_size)
-        assertEquals(albumEntity.default_header, convertedBack.default_header)
-        assertEquals(albumEntity.default_sub_header, convertedBack.default_sub_header)
-        assertEquals(albumEntity.default_footer, convertedBack.default_footer)
-        assertEquals(albumEntity.dataset_id, convertedBack.dataset_id)
+        assertEquals(pageSetEntity.id, convertedBack.id)
+        assertEquals(pageSetEntity.name, convertedBack.name)
+        assertEquals(pageSetEntity.template_filename, convertedBack.template_filename)
+        assertEquals(pageSetEntity.page_width, convertedBack.page_width)
+        assertEquals(pageSetEntity.page_height, convertedBack.page_height)
+        assertEquals(pageSetEntity.top_margin, convertedBack.top_margin)
+        assertEquals(pageSetEntity.bottom_margin, convertedBack.bottom_margin)
+        assertEquals(pageSetEntity.left_margin, convertedBack.left_margin)
+        assertEquals(pageSetEntity.right_margin, convertedBack.right_margin)
+        assertEquals(pageSetEntity.horizontal_spacing, convertedBack.horizontal_spacing)
+        assertEquals(pageSetEntity.vertical_spacing, convertedBack.vertical_spacing)
+        assertEquals(pageSetEntity.mount_border_size, convertedBack.mount_border_size)
+        assertEquals(pageSetEntity.default_header, convertedBack.default_header)
+        assertEquals(pageSetEntity.default_sub_header, convertedBack.default_sub_header)
+        assertEquals(pageSetEntity.default_footer, convertedBack.default_footer)
+        assertEquals(pageSetEntity.dataset_id, convertedBack.dataset_id)
         assertNull(convertedBack.created_at)
     }
 
@@ -92,7 +92,7 @@ class ReportsMapperTest {
         val pageEntity =
             Printable_page(
                 id = "page_1",
-                album_id = "alb_1",
+                page_set_id = "ps_1",
                 sequence = 1L,
                 title = "1840 Issues",
                 header_ = "Great Britain 1840",
@@ -105,7 +105,8 @@ class ReportsMapperTest {
 
         val domain = pageEntity.toDomainModel()
         assertEquals("page_1", domain.id)
-        assertEquals("alb_1", domain.albumId)
+        assertEquals("ps_1", domain.pageSetId)
+        assertEquals("ps_1", domain.albumId)
         assertEquals(1L, domain.sequence)
         assertEquals("1840 Issues", domain.title)
         assertEquals("Great Britain 1840", domain.header)
@@ -116,7 +117,7 @@ class ReportsMapperTest {
 
         val convertedBack = domain.toEntity()
         assertEquals(pageEntity.id, convertedBack.id)
-        assertEquals(pageEntity.album_id, convertedBack.album_id)
+        assertEquals(pageEntity.page_set_id, convertedBack.page_set_id)
         assertEquals(pageEntity.sequence, convertedBack.sequence)
         assertEquals(pageEntity.title, convertedBack.title)
         assertEquals(pageEntity.header_, convertedBack.header_)
@@ -128,11 +129,11 @@ class ReportsMapperTest {
     }
 
     @Test
-    fun testPrintablePage_nullAlbumIdHandledGracefully() {
+    fun testPrintablePage_nullPageSetIdHandledGracefully() {
         val pageEntity =
             Printable_page(
                 id = "page_null_album",
-                album_id = null,
+                page_set_id = null,
                 sequence = 2L,
                 title = "Orphan Page",
                 header_ = null,
@@ -144,7 +145,8 @@ class ReportsMapperTest {
             )
 
         val domain = pageEntity.toDomainModel()
-        assertEquals("", domain.albumId) // fallback to empty string
+        assertEquals("", domain.pageSetId)
+        assertEquals("", domain.albumId)
     }
 
     @Test
@@ -154,8 +156,7 @@ class ReportsMapperTest {
                 id = "elem_1",
                 page_id = "page_1",
                 sequence = 1L,
-                element_type = "MOUNT",
-                inventory_item_id = "inv_1",
+                element_type = "ITEM",
                 reference_item_id = "ref_1",
                 width = 40.0,
                 text_content = "Description text",
@@ -168,8 +169,7 @@ class ReportsMapperTest {
         assertEquals("elem_1", domain.id)
         assertEquals("page_1", domain.pageId)
         assertEquals(1L, domain.sequence)
-        assertEquals("MOUNT", domain.elementType)
-        assertEquals("inv_1", domain.inventoryItemId)
+        assertEquals("ITEM", domain.elementType)
         assertEquals("ref_1", domain.referenceItemId)
         assertEquals(40.0, domain.width)
         assertEquals("Description text", domain.textContent)
@@ -182,7 +182,6 @@ class ReportsMapperTest {
         assertEquals(elementEntity.page_id, convertedBack.page_id)
         assertEquals(elementEntity.sequence, convertedBack.sequence)
         assertEquals(elementEntity.element_type, convertedBack.element_type)
-        assertEquals(elementEntity.inventory_item_id, convertedBack.inventory_item_id)
         assertEquals(elementEntity.reference_item_id, convertedBack.reference_item_id)
         assertEquals(elementEntity.width, convertedBack.width)
         assertEquals(elementEntity.text_content, convertedBack.text_content)
@@ -199,7 +198,6 @@ class ReportsMapperTest {
                 page_id = null,
                 sequence = 1L,
                 element_type = "TEXT",
-                inventory_item_id = null,
                 reference_item_id = null,
                 width = null,
                 text_content = null,
@@ -209,7 +207,7 @@ class ReportsMapperTest {
             )
 
         val domain = elementEntity.toDomainModel()
-        assertEquals("", domain.pageId) // fallback to empty string
+        assertEquals("", domain.pageId)
     }
 
     @Test
@@ -220,7 +218,6 @@ class ReportsMapperTest {
                 page_id = "page_10",
                 sequence = 1L,
                 element_type = "IMAGE",
-                inventory_item_id = "inv_10",
                 reference_item_id = "ref_10",
                 width = 50.0,
                 text_content = "Stamp label",
@@ -233,10 +230,6 @@ class ReportsMapperTest {
                 reference_face_value = "1d",
                 reference_country_name = "Great Britain",
                 reference_image_path = "/images/penny_red.png",
-                inventory_status = "OWNED",
-                inventory_purchase_price = 15.0,
-                condition_code = "MNH",
-                condition_description = "Mint Never Hinged",
             )
 
         val domain = view.toDomainModel()
@@ -249,9 +242,5 @@ class ReportsMapperTest {
         assertEquals("1d", domain.referenceFaceValue)
         assertEquals("Great Britain", domain.referenceCountryName)
         assertEquals("/images/penny_red.png", domain.referenceImagePath)
-        assertEquals("OWNED", domain.inventoryStatus)
-        assertEquals(15.0, domain.inventoryPurchasePrice)
-        assertEquals("MNH", domain.conditionCode)
-        assertEquals("Mint Never Hinged", domain.conditionDescription)
     }
 }

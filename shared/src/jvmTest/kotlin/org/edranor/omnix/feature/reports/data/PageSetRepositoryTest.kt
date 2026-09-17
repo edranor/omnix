@@ -23,15 +23,19 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.feature.reports.domain.PageElementModel
+import org.edranor.omnix.feature.reports.domain.PageModel
+import org.edranor.omnix.feature.reports.domain.PageSetModel
 import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-class AlbumRepositoryTest {
+class PageSetRepositoryTest {
     private lateinit var database: OmnixDatabase
-    private lateinit var repository: AlbumRepository
+    private lateinit var repository: PageSetRepository
 
     @Before
     fun setup() {
@@ -40,16 +44,16 @@ class AlbumRepositoryTest {
         database = OmnixDatabase(driver)
 
         val testDispatcher = UnconfinedTestDispatcher()
-        repository = AlbumRepository(database, testDispatcher)
+        repository = PageSetRepository(database, testDispatcher)
     }
 
     @Test
-    fun testInsertAndGetAlbum() =
+    fun testInsertAndGetPageSet() =
         runTest {
-            val album =
-                org.edranor.omnix.feature.reports.domain.AlbumModel(
-                    id = "album_1",
-                    name = "Test Album",
+            val pageSet =
+                PageSetModel(
+                    id = "pageset_1",
+                    name = "Test Page Set",
                     templateFilename = null,
                     pageWidth = 215.9,
                     pageHeight = 279.4,
@@ -60,29 +64,29 @@ class AlbumRepositoryTest {
                     horizontalSpacing = 5.0,
                     verticalSpacing = 5.0,
                     mountBorderSize = 2.0,
-                    defaultHeader = "Test Album",
+                    defaultHeader = "Test Page Set",
                     defaultSubHeader = null,
                     defaultFooter = null,
                     datasetId = null,
                 )
 
-            repository.insertAlbum(album)
+            repository.insertPageSet(pageSet)
 
-            val albums = repository.getAllAlbums()
-            assertEquals(1, albums.size)
+            val pageSets = repository.getAllPageSets()
+            assertEquals(1, pageSets.size)
 
-            val retrievedAlbum = repository.getAlbumById("album_1")
-            assertNotNull(retrievedAlbum)
-            assertEquals("Test Album", retrievedAlbum.name)
-            assertEquals(215.9, retrievedAlbum.pageWidth)
+            val retrievedPageSet = repository.getPageSetById("pageset_1")
+            assertNotNull(retrievedPageSet)
+            assertEquals("Test Page Set", retrievedPageSet.name)
+            assertEquals(215.9, retrievedPageSet.pageWidth)
         }
 
     @Test
-    fun testDeleteAlbum() =
+    fun testDeletePageSet() =
         runTest {
-            val album =
-                org.edranor.omnix.feature.reports.domain.AlbumModel(
-                    id = "album_2",
+            val pageSet =
+                PageSetModel(
+                    id = "pageset_2",
                     name = "Delete Me",
                     templateFilename = null,
                     pageWidth = 215.9,
@@ -100,20 +104,20 @@ class AlbumRepositoryTest {
                     datasetId = null,
                 )
 
-            repository.insertAlbum(album)
-            assertEquals(1, repository.getAllAlbums().size)
+            repository.insertPageSet(pageSet)
+            assertEquals(1, repository.getAllPageSets().size)
 
-            repository.deleteAlbum("album_2")
-            assertTrue(repository.getAllAlbums().isEmpty())
+            repository.deletePageSet("pageset_2")
+            assertTrue(repository.getAllPageSets().isEmpty())
         }
 
     @Test
     fun testGetElementsForPageEnriched() =
         runTest {
-            val album =
-                org.edranor.omnix.feature.reports.domain.AlbumModel(
-                    id = "album_repo_1",
-                    name = "Repo Album",
+            val pageSet =
+                PageSetModel(
+                    id = "pageset_repo_1",
+                    name = "Repo Page Set",
                     templateFilename = null,
                     pageWidth = 215.9,
                     pageHeight = 279.4,
@@ -129,12 +133,12 @@ class AlbumRepositoryTest {
                     defaultFooter = null,
                     datasetId = null,
                 )
-            repository.insertAlbum(album)
+            repository.insertPageSet(pageSet)
 
             val page =
-                org.edranor.omnix.feature.reports.domain.PageModel(
+                PageModel(
                     id = "page_repo_1",
-                    albumId = "album_repo_1",
+                    pageSetId = "pageset_repo_1",
                     sequence = 1L,
                     title = "Page 1",
                     header = null,
@@ -173,36 +177,13 @@ class AlbumRepositoryTest {
                 is_alt_image = 0L,
                 sort_order = 0L,
             )
-            cQueries.insertCondition("MS65", "Mint State 65", "cat_repo")
-            val condId = cQueries.getAllConditions(limit = 10L, offset = 0L).executeAsList().first().id
-            cQueries.insertInventoryItem(
-                id = "inv_repo_1",
-                reference_item_id = "ref_repo_1",
-                condition_id = condId,
-                status = "OWNED",
-                purchase_price = 120.0,
-                acquisition_date = "2023-11-15",
-                custom_attributes = "{}",
-            )
-
-            // Inventory item without condition
-            cQueries.insertInventoryItem(
-                id = "inv_repo_nocond",
-                reference_item_id = "ref_repo_1",
-                condition_id = null,
-                status = "WANTED",
-                purchase_price = 85.0,
-                acquisition_date = null,
-                custom_attributes = "{}",
-            )
 
             val element1 =
-                org.edranor.omnix.feature.reports.domain.PageElementModel(
+                PageElementModel(
                     id = "elem_repo_1",
                     pageId = "page_repo_1",
                     sequence = 1L,
                     elementType = "ITEM",
-                    inventoryItemId = "inv_repo_1",
                     referenceItemId = "ref_repo_1",
                     width = 45.0,
                     textContent = null,
@@ -211,12 +192,11 @@ class AlbumRepositoryTest {
                     vPosition = 25.0,
                 )
             val element2 =
-                org.edranor.omnix.feature.reports.domain.PageElementModel(
+                PageElementModel(
                     id = "elem_repo_2",
                     pageId = "page_repo_1",
                     sequence = 2L,
                     elementType = "TEXT",
-                    inventoryItemId = null,
                     referenceItemId = null,
                     width = 80.0,
                     textContent = "Silver Dollars Section",
@@ -225,12 +205,11 @@ class AlbumRepositoryTest {
                     vPosition = 10.0,
                 )
             val element3 =
-                org.edranor.omnix.feature.reports.domain.PageElementModel(
+                PageElementModel(
                     id = "elem_repo_3",
                     pageId = "page_repo_1",
                     sequence = 3L,
                     elementType = "ITEM",
-                    inventoryItemId = null,
                     referenceItemId = "ref_repo_1",
                     width = 45.0,
                     textContent = null,
@@ -238,28 +217,14 @@ class AlbumRepositoryTest {
                     hPosition = 65.0,
                     vPosition = 25.0,
                 )
-            val element4 =
-                org.edranor.omnix.feature.reports.domain.PageElementModel(
-                    id = "elem_repo_4",
-                    pageId = "page_repo_1",
-                    sequence = 4L,
-                    elementType = "ITEM",
-                    inventoryItemId = "inv_repo_nocond",
-                    referenceItemId = "ref_repo_1",
-                    width = 45.0,
-                    textContent = null,
-                    textAlignment = null,
-                    hPosition = 115.0,
-                    vPosition = 25.0,
-                )
 
-            repository.savePageElements("page_repo_1", listOf(element1, element2, element3, element4))
+            repository.savePageElements("page_repo_1", listOf(element1, element2, element3))
 
             // Save an element to another page to verify isolation
             repository.insertPage(
-                org.edranor.omnix.feature.reports.domain.PageModel(
+                PageModel(
                     id = "page_repo_2",
-                    albumId = "alb_repo_1",
+                    pageSetId = "pageset_repo_1",
                     sequence = 2L,
                     title = "Page 2",
                     header = null,
@@ -272,12 +237,11 @@ class AlbumRepositoryTest {
             repository.savePageElements(
                 "page_repo_2",
                 listOf(
-                    org.edranor.omnix.feature.reports.domain.PageElementModel(
+                    PageElementModel(
                         id = "elem_other_page",
                         pageId = "page_repo_2",
                         sequence = 1L,
                         elementType = "TEXT",
-                        inventoryItemId = null,
                         referenceItemId = null,
                         width = 50.0,
                         textContent = "Other Page",
@@ -289,7 +253,7 @@ class AlbumRepositoryTest {
             )
 
             val loadedElements = repository.getElementsForPage("page_repo_1")
-            assertEquals(4, loadedElements.size)
+            assertEquals(3, loadedElements.size)
 
             val loaded1 = loadedElements[0]
             assertEquals("elem_repo_1", loaded1.id)
@@ -299,16 +263,11 @@ class AlbumRepositoryTest {
             assertEquals("$1", loaded1.referenceFaceValue)
             assertEquals("United States", loaded1.referenceCountryName)
             assertEquals("db://image/img_morgan", loaded1.referenceImagePath)
-            assertEquals("OWNED", loaded1.inventoryStatus)
-            assertEquals(120.0, loaded1.inventoryPurchasePrice)
-            assertEquals("MS65", loaded1.conditionCode)
-            assertEquals("Mint State 65", loaded1.conditionDescription)
 
             val loaded2 = loadedElements[1]
             assertEquals("elem_repo_2", loaded2.id)
             assertEquals("Silver Dollars Section", loaded2.textContent)
-            kotlin.test.assertNull(loaded2.referenceTitle)
-            kotlin.test.assertNull(loaded2.inventoryStatus)
+            assertNull(loaded2.referenceTitle)
 
             val loaded3 = loadedElements[2]
             assertEquals("elem_repo_3", loaded3.id)
@@ -318,18 +277,6 @@ class AlbumRepositoryTest {
             assertEquals("$1", loaded3.referenceFaceValue)
             assertEquals("United States", loaded3.referenceCountryName)
             assertEquals("db://image/img_morgan", loaded3.referenceImagePath)
-            kotlin.test.assertNull(loaded3.inventoryStatus)
-            kotlin.test.assertNull(loaded3.inventoryPurchasePrice)
-            kotlin.test.assertNull(loaded3.conditionCode)
-            kotlin.test.assertNull(loaded3.conditionDescription)
-
-            val loaded4 = loadedElements[3]
-            assertEquals("elem_repo_4", loaded4.id)
-            assertEquals("Morgan Dollar 1881-S", loaded4.referenceTitle)
-            assertEquals("WANTED", loaded4.inventoryStatus)
-            assertEquals(85.0, loaded4.inventoryPurchasePrice)
-            kotlin.test.assertNull(loaded4.conditionCode)
-            kotlin.test.assertNull(loaded4.conditionDescription)
 
             val loadedPage2 = repository.getElementsForPage("page_repo_2")
             assertEquals(1, loadedPage2.size)

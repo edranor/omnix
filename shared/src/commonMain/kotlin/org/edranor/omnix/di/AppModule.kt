@@ -39,7 +39,6 @@ import org.edranor.omnix.feature.referencedata.presentation.ConditionsViewModel
 import org.edranor.omnix.feature.referencedata.presentation.CountriesViewModel
 import org.edranor.omnix.feature.referencedata.presentation.DataSourcesViewModel
 import org.edranor.omnix.feature.referencedata.presentation.DenominationsViewModel
-import org.edranor.omnix.feature.reports.domain.repository.AlbumRepository
 import org.edranor.omnix.feature.settings.presentation.SettingsViewModel
 import org.koin.dsl.module
 
@@ -86,7 +85,7 @@ val appModule =
         }
         factory { org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel(getOrNull()) }
         factory { org.edranor.omnix.feature.catalog.presentation.CategorySchemaViewModel(getOrNull()) }
-        factory { org.edranor.omnix.feature.catalog.presentation.AddToAlbumViewModel(get(), get()) }
+        factory { org.edranor.omnix.feature.catalog.presentation.AddToPageSetViewModel(get(), get()) }
         factory { PublishersViewModel(getOrNull()) }
         factory { CategoriesViewModel(get(), get(), get(), coreSchemaManager = getOrNull()) }
         factory { org.edranor.omnix.feature.referencedata.presentation.ImportOverridesViewModel() }
@@ -145,12 +144,11 @@ val appModule =
         factory { org.edranor.omnix.feature.reports.domain.AlbumEasyRunner() }
         factory { org.edranor.omnix.feature.reports.domain.AlbumEasyGenerator(get(), get()) }
         factory { org.edranor.omnix.feature.reports.presentation.TemplateManagementViewModel(get(), get(), get()) }
-        factory { org.edranor.omnix.feature.reports.presentation.AlbumListViewModel(get(), getOrNull()) }
-        factory { org.edranor.omnix.feature.reports.presentation.AlbumEditorViewModel(get(), get(), get(), get()) }
-        factory { org.edranor.omnix.feature.reports.domain.AlbumAutoLayoutEngine(get()) }
+        factory { org.edranor.omnix.feature.reports.presentation.PageSetListViewModel(get(), getOrNull()) }
+        factory { org.edranor.omnix.feature.reports.presentation.PageSetEditorViewModel(get(), get(), get(), get()) }
+        factory { org.edranor.omnix.feature.reports.domain.PageSetAutoLayoutEngine(get()) }
         factory {
             org.edranor.omnix.feature.reports.presentation.PageEditorViewModel(
-                get(),
                 get(),
                 get(),
                 get(),
@@ -169,7 +167,9 @@ val appModule =
  */
 val repositoryModule =
     module {
-        factory<AlbumRepository> { org.edranor.omnix.feature.reports.data.AlbumRepository(get()) }
+        factory<org.edranor.omnix.feature.reports.domain.repository.PageSetRepository> {
+            org.edranor.omnix.feature.reports.data.PageSetRepository(get())
+        }
         factory<ImageRepository> { org.edranor.omnix.feature.catalog.data.ImageRepository(get()) }
         factory<TagRepository> { org.edranor.omnix.feature.catalog.data.TagRepository(get()) }
         factory<org.edranor.omnix.feature.catalog.domain.VariantNormalizer> { org.edranor.omnix.importer.ColnectVariantNormalizer() }

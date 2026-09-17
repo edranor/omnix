@@ -28,6 +28,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel
 import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.inventory.domain.LocationModel
@@ -409,15 +410,15 @@ class InventoryRepositoryTest {
         }
 
     @Test
-    fun testGetUnmountedOwnedInventoryItemsForReferenceItem() =
+    fun testInventoryItemInHierarchicalLocation() =
         runTest {
             database.collectiblesQueries.insertReferenceItem(
-                id = "ref_unmounted_test",
+                id = "ref_hier_loc_test",
                 data_source_id = "ds1",
-                data_source_item_id = "u1",
+                data_source_item_id = "h1",
                 category_id = null,
                 country_id = null,
-                title = "Unmounted Test",
+                title = "Hierarchical Location Test",
                 issue_date = null,
                 issue_date_num = null,
                 issue_year = null,
@@ -427,200 +428,58 @@ class InventoryRepositoryTest {
                 details = "{}",
             )
 
-            repository.insertInventoryItem(
-                InventoryItemModel(
-                    id = "inv_mounted",
-                    referenceItemId = "ref_unmounted_test",
-                    conditionId = null,
-                    status = InventoryStatus.OWNED,
-                    purchasePrice = null,
-                    acquisitionDate = null,
-                    customAttributes = "{}",
-                ),
-            )
-            repository.insertInventoryItem(
-                InventoryItemModel(
-                    id = "inv_unmounted",
-                    referenceItemId = "ref_unmounted_test",
-                    conditionId = null,
-                    status = InventoryStatus.OWNED,
-                    purchasePrice = null,
-                    acquisitionDate = null,
-                    customAttributes = "{}",
-                ),
-            )
-
-            // Mount inv_mounted to a page element
-            database.albumsQueries.insertPrintableAlbum(
-                id = "alb_mount",
-                name = "Mount Album",
-                template_filename = null,
-                page_width = 200.0,
-                page_height = 200.0,
-                top_margin = 0.0,
-                bottom_margin = 0.0,
-                left_margin = 0.0,
-                right_margin = 0.0,
-                horizontal_spacing = 0.0,
-                vertical_spacing = 0.0,
-                mount_border_size = 0.0,
-                default_header = null,
-                default_sub_header = null,
-                default_footer = null,
-                dataset_id = null,
-            )
-            database.albumsQueries.insertPrintablePage(
-                id = "page_mount",
-                album_id = "alb_mount",
-                sequence = 1,
-                title = "Page 1",
-                header_ = null,
-                sub_header = null,
-                footer = null,
-                dataset_id = null,
-                template_filename = null,
-            )
-            database.albumsQueries.insertPageElement(
-                id = "elem_mount",
-                page_id = "page_mount",
-                sequence = 1,
-                element_type = "MOUNT",
-                inventory_item_id = "inv_mounted",
-                reference_item_id = "ref_unmounted_test",
-                width = 20.0,
-                text_content = null,
-                text_alignment = null,
-                h_position = 0.0,
-                v_position = 0.0,
-            )
-
-            val unmountedItems = repository.getUnmountedOwnedInventoryItemsForReferenceItem("ref_unmounted_test").first()
-            assertEquals(1, unmountedItems.size)
-            assertEquals("inv_unmounted", unmountedItems[0].id)
-        }
-
-    @Test
-    fun testUpdateMountedInventoryItemDoesNotDuplicateLocationAndSupportsUnmounting() =
-        runTest {
-            database.collectiblesQueries.insertReferenceItem(
-                id = "ref_mount_dup_test",
-                data_source_id = "ds1",
-                data_source_item_id = "md1",
-                category_id = null,
-                country_id = null,
-                title = "Mount Dup Test",
-                issue_date = null,
-                issue_date_num = null,
-                issue_year = null,
-                face_value = null,
-                face_value_num = null,
-                denomination_id = null,
-                details = "{}",
-            )
-
-            // Setup album and location
-            database.albumsQueries.insertPrintableAlbum(
-                id = "alb_mount_dup",
-                name = "Mount Dup Album",
-                template_filename = null,
-                page_width = 200.0,
-                page_height = 200.0,
-                top_margin = 0.0,
-                bottom_margin = 0.0,
-                left_margin = 0.0,
-                right_margin = 0.0,
-                horizontal_spacing = 0.0,
-                vertical_spacing = 0.0,
-                mount_border_size = 0.0,
-                default_header = null,
-                default_sub_header = null,
-                default_footer = null,
-                dataset_id = null,
-            )
+            // Setup hierarchical physical location: Album -> Page
             database.collectiblesQueries.insertLocation(
-                id = "loc_alb_mount_dup",
+                id = "loc_album_physical",
                 category_id = null,
                 parent_location_id = null,
-                type = "Album",
-                name = "Mount Dup Album",
-                printable_album_id = "alb_mount_dup",
+                type = "ALBUM",
+                name = "Classic US Album",
             )
-            database.albumsQueries.insertPrintablePage(
-                id = "page_mount_dup",
-                album_id = "alb_mount_dup",
-                sequence = 1,
-                title = "Page 1",
-                header_ = null,
-                sub_header = null,
-                footer = null,
-                dataset_id = null,
-                template_filename = null,
+            database.collectiblesQueries.insertLocation(
+                id = "loc_page_physical",
+                category_id = null,
+                parent_location_id = "loc_album_physical",
+                type = "PAGE",
+                name = "Page 1",
             )
 
-            // Insert inventory item
+            // Insert inventory item placed in the page location
             repository.insertInventoryItem(
                 InventoryItemModel(
-                    id = "inv_dup_check",
-                    referenceItemId = "ref_mount_dup_test",
+                    id = "inv_page_item",
+                    referenceItemId = "ref_hier_loc_test",
                     conditionId = null,
                     status = InventoryStatus.OWNED,
-                    purchasePrice = 10.0,
+                    purchasePrice = 12.50,
                     acquisitionDate = null,
                     customAttributes = "{}",
+                    locationQuantities =
+                        listOf(
+                            InventoryItemLocationQuantityModel("loc_page_physical", "Page 1", 1),
+                        ),
                 ),
             )
 
-            // Mount to page element
-            database.albumsQueries.insertPageElement(
-                id = "elem_mount_dup",
-                page_id = "page_mount_dup",
-                sequence = 1,
-                element_type = "MOUNT",
-                inventory_item_id = "inv_dup_check",
-                reference_item_id = "ref_mount_dup_test",
-                width = 20.0,
-                text_content = null,
-                text_alignment = null,
-                h_position = 0.0,
-                v_position = 0.0,
-            )
+            val item = repository.getInventoryItemById("inv_page_item").first()
+            kotlin.test.assertNotNull(item)
+            assertEquals(1, item.locationQuantities.size)
+            assertEquals("loc_page_physical", item.locationQuantities[0].locationId)
+            assertEquals(1, item.locationQuantities[0].quantity)
 
-            // Fetch mounted item
-            val itemBeforeUpdate = repository.getInventoryItemById("inv_dup_check").first()
-            kotlin.test.assertNotNull(itemBeforeUpdate)
-            assertEquals(1, itemBeforeUpdate.locationQuantities.size)
-            assertEquals("loc_alb_mount_dup", itemBeforeUpdate.locationQuantities[0].locationId)
-            assertEquals(1, itemBeforeUpdate.locationQuantities[0].quantity)
+            // Update item details without losing location
+            repository.updateInventoryItem(item.copy(purchasePrice = 25.00))
+            val updatedItem = repository.getInventoryItemById("inv_page_item").first()
+            kotlin.test.assertNotNull(updatedItem)
+            assertEquals(25.00, updatedItem.purchasePrice)
+            assertEquals(1, updatedItem.locationQuantities.size)
+            assertEquals("loc_page_physical", updatedItem.locationQuantities[0].locationId)
 
-            // Update item price using updateInventoryItem
-            repository.updateInventoryItem(itemBeforeUpdate.copy(purchasePrice = 55.0))
-
-            // Verify locations did NOT duplicate
-            val itemAfterUpdate = repository.getInventoryItemById("inv_dup_check").first()
-            kotlin.test.assertNotNull(itemAfterUpdate)
-            assertEquals(55.0, itemAfterUpdate.purchasePrice)
-            assertEquals(1, itemAfterUpdate.locationQuantities.size)
-            assertEquals("loc_alb_mount_dup", itemAfterUpdate.locationQuantities[0].locationId)
-            assertEquals(1, itemAfterUpdate.locationQuantities[0].quantity)
-
-            // Now unmount item from page element
-            database.albumsQueries.updatePageElement(
-                id = "elem_mount_dup",
-                sequence = 1,
-                element_type = "MOUNT",
-                inventory_item_id = null,
-                reference_item_id = "ref_mount_dup_test",
-                width = 20.0,
-                text_content = null,
-                text_alignment = null,
-                h_position = 0.0,
-                v_position = 0.0,
-            )
-
-            // Verify item has no locations after unmount
-            val itemAfterUnmount = repository.getInventoryItemById("inv_dup_check").first()
-            kotlin.test.assertNotNull(itemAfterUnmount)
-            assertTrue(itemAfterUnmount.locationQuantities.isEmpty())
+            // Verify hierarchical location view
+            val pageView = database.collectiblesQueries.getLocationViewById("loc_page_physical").executeAsOne()
+            assertEquals("Page 1", pageView.name)
+            assertEquals("Classic US Album", pageView.parent_name)
+            assertEquals("Classic US Album > Page 1", pageView.full_path)
         }
 
     @Test

@@ -119,7 +119,6 @@ class ReferenceDataImporter(
                         parent_location_id = seed.parentLocationId,
                         type = seed.type.trim().ifBlank { "Box" },
                         name = trimmedName,
-                        printable_album_id = null,
                     )
                     seededCount++
                 }
@@ -160,7 +159,6 @@ class ReferenceDataImporter(
                         parent_location_id = seed.parentLocationId,
                         type = seed.type.trim().ifBlank { "Box" },
                         name = trimmedName,
-                        printable_album_id = null,
                     )
                 }
             }

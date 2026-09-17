@@ -18,22 +18,22 @@
 package org.edranor.omnix.feature.reports.domain
 
 import org.edranor.omnix.core.utils.generateUuidString
-import org.edranor.omnix.feature.reports.domain.repository.AlbumRepository
+import org.edranor.omnix.feature.reports.domain.repository.PageSetRepository
 
 /**
- * Use case coordinating element addition, updates, deletion, reordering, and auto-layout on album pages.
+ * Use case coordinating element addition, updates, deletion, reordering, and auto-layout on page set pages.
  *
- * @property albumRepository Repository for album page element records.
+ * @property pageSetRepository Repository for page element records.
  * @property autoLayoutEngine Engine computing automatic positioning coordinates.
  */
 class PageElementOperationsUseCase(
-    private val albumRepository: AlbumRepository,
-    private val autoLayoutEngine: AlbumAutoLayoutEngine,
+    private val pageSetRepository: PageSetRepository,
+    private val autoLayoutEngine: PageSetAutoLayoutEngine,
 ) {
     /**
-     * Appends collectible items as elements to an album page.
+     * Appends collectible items as elements to a page set page.
      *
-     * @param pageId Target album page ID.
+     * @param pageId Target page ID.
      * @param referenceItemIds List of reference item IDs to insert.
      * @return Updated list of [PageElementModel] for the page.
      */
@@ -41,7 +41,7 @@ class PageElementOperationsUseCase(
         pageId: String,
         referenceItemIds: List<String>,
     ): List<PageElementModel> {
-        val currentList = albumRepository.getElementsForPage(pageId)
+        val currentList = pageSetRepository.getElementsForPage(pageId)
         val maxSeq = currentList.maxOfOrNull { it.sequence } ?: 0L
         var nextSeq = maxSeq + 1
 
@@ -52,7 +52,6 @@ class PageElementOperationsUseCase(
                     pageId = pageId,
                     sequence = nextSeq++,
                     elementType = "ITEM",
-                    inventoryItemId = null,
                     referenceItemId = refId,
                     width = null,
                     textContent = null,
@@ -60,15 +59,15 @@ class PageElementOperationsUseCase(
                     hPosition = null,
                     vPosition = null,
                 )
-            albumRepository.insertElement(newElem)
+            pageSetRepository.insertElement(newElem)
         }
-        return albumRepository.getElementsForPage(pageId)
+        return pageSetRepository.getElementsForPage(pageId)
     }
 
     /**
-     * Adds an arbitrary element (text, header, spacer, item) to an album page.
+     * Adds an arbitrary element (text, header, spacer, item) to a page.
      *
-     * @param pageId Target album page ID.
+     * @param pageId Target page ID.
      * @param currentElements Current element list.
      * @param type Element type identifier ("ITEM", "TEXT", etc.).
      * @param referenceItemId Optional reference item ID.
@@ -93,7 +92,6 @@ class PageElementOperationsUseCase(
                 pageId = pageId,
                 sequence = currentSeq + 1,
                 elementType = type,
-                inventoryItemId = null,
                 referenceItemId = referenceItemId,
                 width = width,
                 textContent = textContent,
@@ -101,12 +99,12 @@ class PageElementOperationsUseCase(
                 hPosition = null,
                 vPosition = null,
             )
-        albumRepository.insertElement(newElement)
-        return albumRepository.getElementsForPage(pageId)
+        pageSetRepository.insertElement(newElement)
+        return pageSetRepository.getElementsForPage(pageId)
     }
 
     /**
-     * Deletes a page element from an album page.
+     * Deletes a page element from a page.
      *
      * @param pageId Parent page ID.
      * @param elementId The element ID to remove.
@@ -116,8 +114,8 @@ class PageElementOperationsUseCase(
         pageId: String,
         elementId: String,
     ): List<PageElementModel> {
-        albumRepository.deleteElement(elementId)
-        return albumRepository.getElementsForPage(pageId)
+        pageSetRepository.deleteElement(elementId)
+        return pageSetRepository.getElementsForPage(pageId)
     }
 
     /**
@@ -137,7 +135,7 @@ class PageElementOperationsUseCase(
         val index = list.indexOfFirst { it.id == element.id }
         if (index != -1) {
             list[index] = element
-            albumRepository.savePageElements(pageId, list)
+            pageSetRepository.savePageElements(pageId, list)
             return list
         }
         return null
@@ -163,24 +161,24 @@ class PageElementOperationsUseCase(
         val item = list.removeAt(fromIndex)
         list.add(toIndex, item)
         val updated = list.mapIndexed { i, elem -> elem.copy(sequence = i + 1L) }
-        albumRepository.savePageElements(pageId, updated)
+        pageSetRepository.savePageElements(pageId, updated)
         return updated
     }
 
     /**
-     * Applies automatic grid/flow layout positioning across all elements on an album page.
+     * Applies automatic grid/flow layout positioning across all elements on a page.
      *
-     * @param album Parent album containing dimensional parameters.
+     * @param pageSet Parent page set containing dimensional parameters.
      * @param pageId Target page ID.
      * @return Updated list of [PageElementModel] with computed layout coordinates.
      */
     suspend fun applyAutoLayout(
-        album: AlbumModel,
+        pageSet: PageSetModel,
         pageId: String,
     ): List<PageElementModel> {
-        val currentElements = albumRepository.getElementsForPage(pageId)
-        val newElements = autoLayoutEngine.applyAutoLayout(album, currentElements)
-        albumRepository.savePageElements(pageId, newElements)
-        return albumRepository.getElementsForPage(pageId)
+        val currentElements = pageSetRepository.getElementsForPage(pageId)
+        val newElements = autoLayoutEngine.applyAutoLayout(pageSet, currentElements)
+        pageSetRepository.savePageElements(pageId, newElements)
+        return pageSetRepository.getElementsForPage(pageId)
     }
 }

@@ -61,15 +61,6 @@ class InventoryRepositoryImpl(
             }
     }
 
-    override fun getUnmountedOwnedInventoryItemsForReferenceItem(referenceItemId: String): Flow<List<InventoryItemModel>> {
-        return queries.getUnmountedOwnedInventoryItemsForReferenceItem(referenceItemId)
-            .asFlow()
-            .mapToList(dispatcher)
-            .map { list ->
-                list.map { it.toDomainModel() }
-            }
-    }
-
     override fun getAllInventoryItems(): Flow<List<InventoryItemModel>> {
         return queries.getAllInventoryItems()
             .asFlow()
@@ -283,7 +274,6 @@ class InventoryRepositoryImpl(
                 parent_location_id = location.parentLocationId,
                 type = location.type,
                 name = location.name,
-                printable_album_id = location.printableAlbumId,
             )
         }
     }
@@ -295,7 +285,6 @@ class InventoryRepositoryImpl(
                 parent_location_id = location.parentLocationId,
                 type = location.type,
                 name = location.name,
-                printable_album_id = location.printableAlbumId,
                 id = location.id,
             )
         }
@@ -487,7 +476,6 @@ class InventoryRepositoryImpl(
                 parent_location_id = parentLocationId,
                 type = type.trim().ifBlank { "Box" },
                 name = trimmedName,
-                printable_album_id = null,
             )
             finalId
         }
@@ -517,7 +505,6 @@ class InventoryRepositoryImpl(
                             parent_location_id = seed.parentLocationId,
                             type = seed.type.trim().ifBlank { "Box" },
                             name = trimmedName,
-                            printable_album_id = null,
                         )
                     }
                 }

@@ -28,50 +28,58 @@ import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.domain.repository.SettingsRepository
-import org.edranor.omnix.feature.reports.domain.AlbumModel
+import org.edranor.omnix.feature.reports.domain.PageSetModel
 import org.edranor.omnix.feature.reports.domain.SavedDatasetModel
-import org.edranor.omnix.feature.reports.domain.repository.AlbumRepository
+import org.edranor.omnix.feature.reports.domain.repository.PageSetRepository
 
 /**
- * UI state for the album list and creation screen.
+ * UI state for the page set list and creation screen.
  *
- * @property albums List of existing albums.
+ * @property pageSets List of existing page sets.
  * @property templates Available template filenames.
  * @property datasets Saved query datasets.
  * @property message User feedback or error notification, if any.
  */
-data class AlbumListViewState(
-    val albums: List<AlbumModel> = emptyList(),
+data class PageSetListViewState(
+    val pageSets: List<PageSetModel> = emptyList(),
     val templates: List<String> = emptyList(),
     val datasets: List<SavedDatasetModel> = emptyList(),
     val message: String? = null,
-)
+) {
+    /** Deprecated alias for backwards compatibility. */
+    val albums: List<PageSetModel> get() = pageSets
+}
+
+typealias AlbumListViewState = PageSetListViewState
 
 /**
- * ViewModel managing the collection of albums (listing, creating, editing metadata, and deleting).
+ * ViewModel managing the collection of page sets (listing, creating, editing metadata, and deleting).
  *
- * @param albumRepository Repository for album entities.
+ * @param pageSetRepository Repository for page set entities.
  * @param settingsRepository Repository for global application settings.
  */
-class AlbumListViewModel(
-    private val albumRepository: AlbumRepository,
+class PageSetListViewModel(
+    private val pageSetRepository: PageSetRepository,
     private val settingsRepository: SettingsRepository? = null,
 ) : ViewModel() {
     private val externalToolsLauncher = ExternalToolsLauncher()
 
-    private val _state = MutableStateFlow(AlbumListViewState())
+    private val _state = MutableStateFlow(PageSetListViewState())
 
     /**
-     * Observable state flow representing current album list view state.
+     * Observable state flow representing current page set list view state.
      */
-    val state: StateFlow<AlbumListViewState> = _state.asStateFlow()
+    val state: StateFlow<PageSetListViewState> = _state.asStateFlow()
 
     /**
-     * Actions supported by [AlbumListViewModel].
+     * Actions supported by [PageSetListViewModel].
      */
     sealed interface Action {
-        /** Updates the list of albums in state. */
-        data class SetAlbums(val albums: List<AlbumModel>) : Action
+        /** Updates the list of page sets in state. */
+        data class SetPageSets(val pageSets: List<PageSetModel>) : Action
+
+        /** Deprecated alias. */
+        data class SetAlbums(val albums: List<PageSetModel>) : Action
 
         /** Updates available templates in state. */
         data class SetTemplates(val templates: List<String>) : Action
@@ -82,7 +90,10 @@ class AlbumListViewModel(
         /** Sets the user feedback message in state. */
         data class SetMessage(val message: String?) : Action
 
-        /** Triggers loading of albums from the repository. */
+        /** Triggers loading of page sets from the repository. */
+        object LoadPageSets : Action
+
+        /** Deprecated alias. */
         object LoadAlbums : Action
 
         /** Triggers loading of template files from disk. */
@@ -94,58 +105,70 @@ class AlbumListViewModel(
         /** Clears the feedback message. */
         object ClearMessage : Action
 
-        /** Creates a new album with the given name and template. */
+        /** Creates a new page set with the given name and template. */
+        data class CreatePageSet(val name: String, val templateFilename: String?) : Action
+
+        /** Deprecated alias. */
         data class CreateAlbum(val name: String, val templateFilename: String?) : Action
 
-        /** Deletes an album by its identifier. */
+        /** Deletes a page set by its identifier. */
+        data class DeletePageSet(val id: String) : Action
+
+        /** Deprecated alias. */
         data class DeleteAlbum(val id: String) : Action
 
-        /** Updates an existing album's metadata. */
-        data class UpdateAlbum(val updatedAlbum: AlbumModel) : Action
+        /** Updates an existing page set's metadata. */
+        data class UpdatePageSet(val updatedPageSet: PageSetModel) : Action
+
+        /** Deprecated alias. */
+        data class UpdateAlbum(val updatedAlbum: PageSetModel) : Action
     }
 
     init {
-        processIntent(Action.LoadAlbums)
+        processIntent(Action.LoadPageSets)
         processIntent(Action.LoadTemplates)
         processIntent(Action.LoadDatasets)
     }
 
     /**
-     * Processes an [Action] to mutate view state or perform album repository operations.
+     * Processes an [Action] to mutate view state or perform page set repository operations.
      *
      * @param action The action to execute.
      */
     fun processIntent(action: Action) {
         when (action) {
-            is Action.LoadDatasets -> handleLoadDatasets(action)
-            is Action.LoadAlbums -> handleLoadAlbums(action)
-            is Action.LoadTemplates -> handleLoadTemplates(action)
-            is Action.ClearMessage -> handleClearMessage(action)
-            is Action.CreateAlbum -> handleCreateAlbum(action)
-            is Action.DeleteAlbum -> handleDeleteAlbum(action)
-            is Action.UpdateAlbum -> handleUpdateAlbum(action)
+            is Action.LoadDatasets -> handleLoadDatasets()
+            is Action.LoadPageSets, Action.LoadAlbums -> handleLoadPageSets()
+            is Action.LoadTemplates -> handleLoadTemplates()
+            is Action.ClearMessage -> handleClearMessage()
+            is Action.CreatePageSet -> handleCreatePageSet(action.name, action.templateFilename)
+            is Action.CreateAlbum -> handleCreatePageSet(action.name, action.templateFilename)
+            is Action.DeletePageSet -> handleDeletePageSet(action.id)
+            is Action.DeleteAlbum -> handleDeletePageSet(action.id)
+            is Action.UpdatePageSet -> handleUpdatePageSet(action.updatedPageSet)
+            is Action.UpdateAlbum -> handleUpdatePageSet(action.updatedAlbum)
             else -> {
                 _state.update { reduce(it, action) }
             }
         }
     }
 
-    private fun handleLoadDatasets(action: Action.LoadDatasets) {
+    private fun handleLoadDatasets() {
         viewModelScope.launch {
-            albumRepository.getAllSavedDatasets().collect { d ->
+            pageSetRepository.getAllSavedDatasets().collect { d ->
                 _state.update { reduce(it, Action.SetDatasets(d)) }
             }
         }
     }
 
-    private fun handleLoadAlbums(action: Action.LoadAlbums) {
+    private fun handleLoadPageSets() {
         viewModelScope.launch {
-            val albums = albumRepository.getAllAlbums()
-            _state.update { reduce(it, Action.SetAlbums(albums)) }
+            val sets = pageSetRepository.getAllPageSets()
+            _state.update { reduce(it, Action.SetPageSets(sets)) }
         }
     }
 
-    private fun handleLoadTemplates(action: Action.LoadTemplates) {
+    private fun handleLoadTemplates() {
         viewModelScope.launch {
             if (settingsRepository == null) return@launch
             try {
@@ -167,18 +190,21 @@ class AlbumListViewModel(
         }
     }
 
-    private fun handleClearMessage(action: Action.ClearMessage) {
+    private fun handleClearMessage() {
         _state.update { reduce(it, Action.SetMessage(null)) }
     }
 
-    private fun handleCreateAlbum(action: Action.CreateAlbum) {
+    private fun handleCreatePageSet(
+        name: String,
+        templateFilename: String?,
+    ) {
         viewModelScope.launch {
             try {
-                val album =
-                    AlbumModel(
-                        id = "album_" + generateUuidString(),
-                        name = action.name,
-                        templateFilename = action.templateFilename,
+                val pageSet =
+                    PageSetModel(
+                        id = "pageset_" + generateUuidString(),
+                        name = name,
+                        templateFilename = templateFilename,
                         pageWidth = 215.9,
                         pageHeight = 279.4,
                         topMargin = 20.0,
@@ -188,57 +214,58 @@ class AlbumListViewModel(
                         horizontalSpacing = 5.0,
                         verticalSpacing = 5.0,
                         mountBorderSize = 2.0,
-                        defaultHeader = action.name,
+                        defaultHeader = name,
                         defaultSubHeader = null,
                         defaultFooter = null,
                         datasetId = null,
                     )
-                albumRepository.insertAlbum(album)
-                processIntent(Action.LoadAlbums)
-                _state.update { reduce(it, Action.SetMessage("Album created successfully.")) }
+                pageSetRepository.insertPageSet(pageSet)
+                processIntent(Action.LoadPageSets)
+                _state.update { reduce(it, Action.SetMessage("Page set created successfully.")) }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
                 e.printStackTrace()
-                _state.update { reduce(it, Action.SetMessage("Error creating album: ${e.message}")) }
+                _state.update { reduce(it, Action.SetMessage("Error creating page set: ${e.message}")) }
             }
         }
     }
 
-    private fun handleDeleteAlbum(action: Action.DeleteAlbum) {
+    private fun handleDeletePageSet(id: String) {
         viewModelScope.launch {
             try {
-                albumRepository.deleteAlbum(action.id)
-                processIntent(Action.LoadAlbums)
+                pageSetRepository.deletePageSet(id)
+                processIntent(Action.LoadPageSets)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.update { reduce(it, Action.SetMessage("Error deleting album: ${e.message}")) }
+                _state.update { reduce(it, Action.SetMessage("Error deleting page set: ${e.message}")) }
             }
         }
     }
 
-    private fun handleUpdateAlbum(action: Action.UpdateAlbum) {
+    private fun handleUpdatePageSet(updatedPageSet: PageSetModel) {
         viewModelScope.launch {
             try {
-                albumRepository.updateAlbum(action.updatedAlbum)
-                processIntent(Action.LoadAlbums)
-                _state.update { reduce(it, Action.SetMessage("Album updated successfully.")) }
+                pageSetRepository.updatePageSet(updatedPageSet)
+                processIntent(Action.LoadPageSets)
+                _state.update { reduce(it, Action.SetMessage("Page set updated successfully.")) }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
                 e.printStackTrace()
-                _state.update { reduce(it, Action.SetMessage("Error updating album: ${e.message}")) }
+                _state.update { reduce(it, Action.SetMessage("Error updating page set: ${e.message}")) }
             }
         }
     }
 
     private fun reduce(
-        state: AlbumListViewState,
+        state: PageSetListViewState,
         action: Action,
-    ): AlbumListViewState {
+    ): PageSetListViewState {
         return when (action) {
-            is Action.SetAlbums -> state.copy(albums = action.albums)
+            is Action.SetPageSets -> state.copy(pageSets = action.pageSets)
+            is Action.SetAlbums -> state.copy(pageSets = action.albums)
             is Action.SetTemplates -> state.copy(templates = action.templates)
             is Action.SetDatasets -> state.copy(datasets = action.datasets)
             is Action.SetMessage -> state.copy(message = action.message)
@@ -246,3 +273,5 @@ class AlbumListViewModel(
         }
     }
 }
+
+typealias AlbumListViewModel = PageSetListViewModel

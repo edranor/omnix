@@ -26,7 +26,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
-import org.edranor.omnix.feature.reports.data.AlbumRepository
+import org.edranor.omnix.feature.reports.data.PageSetRepository
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -38,9 +38,9 @@ import kotlin.test.assertNull
 class PageElementOperationsUseCaseTest {
     private val testDispatcher = UnconfinedTestDispatcher()
     private lateinit var database: OmnixDatabase
-    private lateinit var albumRepository: AlbumRepository
+    private lateinit var pageSetRepository: PageSetRepository
     private lateinit var referenceItemsRepository: ReferenceItemsRepository
-    private lateinit var autoLayoutEngine: AlbumAutoLayoutEngine
+    private lateinit var autoLayoutEngine: PageSetAutoLayoutEngine
     private lateinit var operationsUseCase: PageElementOperationsUseCase
 
     @Before
@@ -49,16 +49,16 @@ class PageElementOperationsUseCaseTest {
         val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
         OmnixDatabase.Schema.create(driver)
         database = OmnixDatabase(driver)
-        albumRepository = AlbumRepository(database)
+        pageSetRepository = PageSetRepository(database)
         referenceItemsRepository = ReferenceItemsRepository(database, driver, testDispatcher)
-        autoLayoutEngine = AlbumAutoLayoutEngine(referenceItemsRepository)
-        operationsUseCase = PageElementOperationsUseCase(albumRepository, autoLayoutEngine)
+        autoLayoutEngine = PageSetAutoLayoutEngine(referenceItemsRepository)
+        operationsUseCase = PageElementOperationsUseCase(pageSetRepository, autoLayoutEngine)
 
         runTest(testDispatcher) {
-            val album =
-                AlbumModel(
+            val pageSet =
+                PageSetModel(
                     id = "album1",
-                    name = "Test Album",
+                    name = "Test Page Set",
                     templateFilename = null,
                     pageWidth = 215.9,
                     pageHeight = 279.4,
@@ -74,11 +74,11 @@ class PageElementOperationsUseCaseTest {
                     defaultFooter = null,
                     datasetId = null,
                 )
-            albumRepository.insertAlbum(album)
+            pageSetRepository.insertPageSet(pageSet)
             val page =
                 PageModel(
                     id = "page1",
-                    albumId = "album1",
+                    pageSetId = "album1",
                     sequence = 1L,
                     title = "Page 1",
                     header = null,
@@ -87,7 +87,7 @@ class PageElementOperationsUseCaseTest {
                     datasetId = null,
                     templateFilename = null,
                 )
-            albumRepository.insertPage(page)
+            pageSetRepository.insertPage(page)
         }
     }
 
@@ -171,8 +171,8 @@ class PageElementOperationsUseCaseTest {
     fun testApplyAutoLayout() =
         runTest(testDispatcher) {
             operationsUseCase.addItems("page1", listOf("ref1", "ref2"))
-            val album = albumRepository.getAlbumById("album1")!!
-            val laidOut = operationsUseCase.applyAutoLayout(album, "page1")
+            val pageSet = pageSetRepository.getPageSetById("album1")!!
+            val laidOut = operationsUseCase.applyAutoLayout(pageSet, "page1")
             assertEquals(2, laidOut.size)
         }
 }
