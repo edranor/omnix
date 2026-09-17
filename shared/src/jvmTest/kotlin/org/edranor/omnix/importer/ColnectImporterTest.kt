@@ -26,6 +26,7 @@ import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.junit.Test
 import java.io.File
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ColnectImporterTest {
@@ -413,5 +414,110 @@ class ColnectImporterTest {
             val item17 = items.first { it.title == "Asterix and the Couldron" }
             kotlin.test.assertEquals("17", item17.details["Iss Num"])
             kotlin.test.assertEquals("17", item17.details["IssuingNumber"])
+        }
+
+    @Test
+    fun testColnectImporter_seedsOnlyCategoryLocations() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            val database = OmnixDatabase(driver)
+            val referenceItemsRepository = ReferenceItemsRepository(database, driver)
+            val invRepo = org.edranor.omnix.feature.inventory.data.InventoryRepository(database, driver = driver)
+
+            val importer =
+                ColnectImporter(
+                    org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
+                        database,
+                        org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                    ),
+                    org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
+                    org.edranor.omnix.feature.referencedata.data.CountriesRepository(database),
+                    referenceItemsRepository,
+                    invRepo,
+                )
+
+            val csvContent =
+                """
+                "Stamps on Colnect","List exported on 2026-09-01 12:36:55 GMT+0"
+                "Launched by collector: ","Example Collector [example_collector]"
+                "This list contains 1 Stamps"
+                "For the updated list on Colnect visit: ",https://colnect.com/en/stamps/list
+
+                Name,Country,Series,"Catalog Codes","Issued on"
+                "Penny Black","United Kingdom","Definitives","Col:GB-0001",1840
+                "END of Colnect list launched on 2026-09-01 12:36:55 GMT+0"
+                """.trimIndent()
+
+            importer.importCsv(csvContent, "stamps.csv")
+
+            val locations = invRepo.getAllLocations().first()
+            assertEquals(3, locations.size)
+            assertTrue(locations.any { it.name == "Album 1" })
+            assertTrue(locations.any { it.name == "Stock Book A" })
+            assertTrue(locations.any { it.name == "Storage Box 1" })
+            assertTrue(locations.all { it.categoryId == "stamps" })
+            // Default stamps fallback locations or other category locations should NOT be seeded
+            assertTrue(locations.none { it.name == "Stamp Album 1" })
+            assertTrue(locations.none { it.name == "Stockbook A" })
+            assertTrue(locations.none { it.name == "Box 1" })
+            assertTrue(locations.none { it.name == "Coin Cabinet" })
+            assertTrue(locations.none { it.name == "2x2 Holder Box 1" })
+        }
+
+    @Test
+    fun testColnectQuickJsImporter_seedsOnlyCategoryLocations() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            val database = OmnixDatabase(driver)
+            val referenceItemsRepository = ReferenceItemsRepository(database, driver)
+            val invRepo = org.edranor.omnix.feature.inventory.data.InventoryRepository(database, driver = driver)
+            val categoriesRepo =
+                org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
+                    database,
+                    org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                )
+            val dataSourcesRepo = org.edranor.omnix.feature.referencedata.data.DataSourcesRepository(database)
+
+            val jsonImporter =
+                OmnixJsonImporter(
+                    categoriesRepo,
+                    org.edranor.omnix.feature.referencedata.data.CountriesRepository(database),
+                    org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
+                    referenceItemsRepository,
+                    dataSourcesRepo,
+                    invRepo,
+                )
+
+            val jsImporter = ColnectQuickJsImporter(jsonImporter)
+
+            val csvContent =
+                """
+                "Stamps on Colnect","List exported on 2026-09-01 12:36:55 GMT+0"
+                "Launched by collector: ","Example Collector [example_collector]"
+                "This list contains 1 Stamps"
+                "For the updated list on Colnect visit: ",https://colnect.com/en/stamps/list
+
+                Name,Country,Series,"Catalog Codes","Issued on"
+                "Penny Black","United Kingdom","Definitives","Col:GB-0001",1840
+                "END of Colnect list launched on 2026-09-01 12:36:55 GMT+0"
+                """.trimIndent()
+
+            val result = jsImporter.importCsv(csvContent, "stamps.csv")
+            kotlin.test.assertEquals(1, result.importedCount)
+
+            val locations = invRepo.getAllLocations().first()
+            assertEquals(3, locations.size)
+            assertTrue(locations.any { it.name == "Album 1" })
+            assertTrue(locations.any { it.name == "Stock Book A" })
+            assertTrue(locations.any { it.name == "Storage Box 1" })
+            assertTrue(locations.all { it.categoryId == "stamps" })
+            // Default stamps fallback locations or other category locations should NOT be seeded
+            assertTrue(locations.none { it.name == "Stamp Album 1" })
+            assertTrue(locations.none { it.name == "Stockbook A" })
+            assertTrue(locations.none { it.name == "Box 1" })
+            assertTrue(locations.none { it.name == "Coin Cabinet" })
+            assertTrue(locations.none { it.name == "2x2 Holder Box 1" })
         }
 }

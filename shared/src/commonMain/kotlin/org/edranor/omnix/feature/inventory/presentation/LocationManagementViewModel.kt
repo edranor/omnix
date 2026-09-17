@@ -50,10 +50,21 @@ class LocationManagementViewModel(
      */
     sealed interface Intent {
         /** Adds a new location under an optional parent location. */
-        data class AddLocation(val name: String, val type: String, val parentLocationId: String?) : Intent
+        data class AddLocation(
+            val name: String,
+            val type: String,
+            val parentLocationId: String?,
+            val categoryId: String? = null,
+        ) : Intent
 
         /** Updates an existing location's properties and parent hierarchy. */
-        data class UpdateLocation(val id: String, val name: String, val type: String, val parentLocationId: String?) : Intent
+        data class UpdateLocation(
+            val id: String,
+            val name: String,
+            val type: String,
+            val parentLocationId: String?,
+            val categoryId: String? = null,
+        ) : Intent
 
         /** Deletes a location by its identifier. */
         data class DeleteLocation(val id: String) : Intent
@@ -79,7 +90,7 @@ class LocationManagementViewModel(
 
     init {
         viewModelScope.launch {
-            inventoryRepository.getAllLocations().collect {
+            inventoryRepository.getAllLocationViews().collect {
                 updateState(Action.UpdateLocations(it))
             }
         }
@@ -92,8 +103,8 @@ class LocationManagementViewModel(
      */
     fun processIntent(intent: Intent) {
         when (intent) {
-            is Intent.AddLocation -> addLocation(intent.name, intent.type, intent.parentLocationId)
-            is Intent.UpdateLocation -> updateLocation(intent.id, intent.name, intent.type, intent.parentLocationId)
+            is Intent.AddLocation -> addLocation(intent.name, intent.type, intent.parentLocationId, intent.categoryId)
+            is Intent.UpdateLocation -> updateLocation(intent.id, intent.name, intent.type, intent.parentLocationId, intent.categoryId)
             is Intent.DeleteLocation -> deleteLocation(intent.id)
         }
     }
@@ -116,12 +127,14 @@ class LocationManagementViewModel(
         name: String,
         type: String,
         parentLocationId: String?,
+        categoryId: String? = null,
     ) {
         viewModelScope.launch {
             try {
                 val location =
                     LocationModel(
                         id = "loc_" + generateUuidString(),
+                        categoryId = categoryId,
                         parentLocationId = parentLocationId,
                         type = type,
                         name = name,
@@ -142,11 +155,13 @@ class LocationManagementViewModel(
         name: String,
         type: String,
         parentLocationId: String?,
+        categoryId: String? = null,
     ) {
         viewModelScope.launch {
             val location =
                 LocationModel(
                     id = id,
+                    categoryId = categoryId,
                     parentLocationId = parentLocationId,
                     type = type,
                     name = name,

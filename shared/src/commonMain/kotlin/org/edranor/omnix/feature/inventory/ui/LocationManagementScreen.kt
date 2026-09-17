@@ -25,11 +25,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.inventory.domain.LocationModel
 
+/**
+ * Editor component for viewing, creating, updating, and deleting physical inventory locations.
+ *
+ * @param locations The list of location models to display.
+ * @param onAdd Callback invoked when creating a new location.
+ * @param onEdit Callback invoked when updating an existing location.
+ * @param onDelete Callback invoked when deleting a location.
+ */
 @Composable
 fun LocationEditor(
     locations: List<LocationModel>,
-    onAdd: (name: String, type: String, parentId: String?) -> Unit,
-    onEdit: (id: String, name: String, type: String, parentId: String?) -> Unit,
+    onAdd: (name: String, type: String, parentId: String?, categoryId: String?) -> Unit,
+    onEdit: (id: String, name: String, type: String, parentId: String?, categoryId: String?) -> Unit,
     onDelete: (id: String) -> Unit,
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
@@ -39,6 +47,9 @@ fun LocationEditor(
     val columns =
         listOf(
             org.edranor.omnix.ui.components.CrudColumn<LocationModel>("Name", 2f) { Text(it.name) },
+            org.edranor.omnix.ui.components.CrudColumn<LocationModel>("Category", 1.5f) {
+                Text(it.categoryName ?: it.categoryId ?: "Global")
+            },
             org.edranor.omnix.ui.components.CrudColumn<LocationModel>("Type", 1f) { Text(it.type) },
         )
 
@@ -54,8 +65,8 @@ fun LocationEditor(
                 LocationDialog(
                     initialLocation = null,
                     onDismiss = { showAddDialog = false },
-                    onSave = { name, type, parentId ->
-                        onAdd(name, type, parentId)
+                    onSave = { name, type, parentId, categoryId ->
+                        onAdd(name, type, parentId, categoryId)
                         showAddDialog = false
                     },
                 )
@@ -66,8 +77,8 @@ fun LocationEditor(
                 LocationDialog(
                     initialLocation = currentLocToEdit,
                     onDismiss = { locationToEdit = null },
-                    onSave = { name, type, parentId ->
-                        onEdit(currentLocToEdit.id, name, type, parentId)
+                    onSave = { name, type, parentId, categoryId ->
+                        onEdit(currentLocToEdit.id, name, type, parentId, categoryId)
                         locationToEdit = null
                     },
                 )
@@ -94,14 +105,22 @@ fun LocationEditor(
     )
 }
 
+/**
+ * Dialog for creating or modifying a physical storage location.
+ *
+ * @param initialLocation The existing location being edited, or null when adding a new one.
+ * @param onDismiss Callback invoked when dismissing the dialog without saving.
+ * @param onSave Callback invoked when saving location changes.
+ */
 @Composable
 fun LocationDialog(
     initialLocation: LocationModel?,
     onDismiss: () -> Unit,
-    onSave: (name: String, type: String, parentLocationId: String?) -> Unit,
+    onSave: (name: String, type: String, parentLocationId: String?, categoryId: String?) -> Unit,
 ) {
     var name by remember { mutableStateOf(initialLocation?.name ?: "") }
     var type by remember { mutableStateOf(initialLocation?.type ?: "Box") } // Default to "Box"
+    var categoryId by remember { mutableStateOf(initialLocation?.categoryId ?: "") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -120,12 +139,17 @@ fun LocationDialog(
                     label = { Text("Location Type (e.g. Album, Box, Folder)") },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                // Hierarchy (Parent Location) could be added here later with a dropdown.
+                OutlinedTextField(
+                    value = categoryId,
+                    onValueChange = { categoryId = it },
+                    label = { Text("Category ID (e.g. stamps, coins - optional)") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { onSave(name, type, null) },
+                onClick = { onSave(name, type, null, categoryId.trim().ifBlank { null }) },
                 enabled = name.isNotBlank() && type.isNotBlank(),
             ) {
                 Text("Save")

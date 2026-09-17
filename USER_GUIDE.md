@@ -37,12 +37,12 @@ Omnix allows you to create multiple isolated environments for your collections, 
 When you create a brand new database, it acts as a completely blank slate. While you can manually create Reference Data, the recommended approach is to let the system dynamically construct it during data import:
 
 1. **Dynamic Creation on Import**: Categories, Countries, and Data Sources will be automatically created on the fly when you import data (such as via CSV or from an external source like Colnect).
-2. **Built-in Starter Data**: A brand new database is automatically seeded with sensible starter **Locations** (e.g., "Main Box", "Album 1", "Binder 1") from Omnix's compiled factory defaults, so you can start allocating inventory right away.
+2. **Clean Initial Slate**: A brand new database starts clean with no pre-defined locations.
 3. **Tailoring with Reference Data Blueprints**: Before importing, you can place a `[source]_reference_data.json` file (e.g., `colnect_reference_data.json`) in your Layouts/Blueprints directory. This file allows you to automatically tailor the imported reference data as it's created. For instance, you can:
     - Pre-assign **Default Catalogs** to specific categories or countries (preventing "N/A" codes in your views).
     - Map long country names to **Short Names** (e.g., mapping "United Kingdom of Great Britain and Northern Ireland" to "GB") to save valuable screen space in table views.
     - Set up **Denominations** and multipliers for currencies.
-    - Define the starter **Locations** seeded into new databases.
+    - Define category-specific starter **Locations** in each category object (or at top level) seeded dynamically on import.
 4. **Manual Tweaking**: If you do not use an import blueprint, you should visit the **Reference Data** menu post-import to assign a "Default Catalog" to your newly created Categories and Countries, and apply any preferred "Short Names" manually.
 
 ### Import Overrides Editor

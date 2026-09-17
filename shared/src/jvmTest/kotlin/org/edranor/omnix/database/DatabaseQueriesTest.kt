@@ -230,7 +230,7 @@ class DatabaseQueriesTest {
 
     @Test
     fun testGetInventoryItemsForLocation() {
-        queries.insertLocation("loc1", null, "ALBUM", "Album", null)
+        queries.insertLocation("loc1", null, null, "ALBUM", "Album", null)
         queries.insertInventoryItem(
             id = "inv1",
             reference_item_id = "ref1",
@@ -395,7 +395,7 @@ class DatabaseQueriesTest {
         )
 
         // Locations: 1 explicit storage box, 1 album
-        queries.insertLocation("loc_box_1", null, "BOX", "Vault Box A", null)
+        queries.insertLocation("loc_box_1", null, null, "BOX", "Vault Box A", null)
         database.albumsQueries.insertPrintableAlbum(
             id = "alb_1",
             name = "US Classics",
@@ -425,7 +425,7 @@ class DatabaseQueriesTest {
             dataset_id = null,
             template_filename = null,
         )
-        queries.insertLocation("loc_alb_1", null, "ALBUM", "Album: US Classics", "alb_1")
+        queries.insertLocation("loc_alb_1", null, null, "ALBUM", "Album: US Classics", "alb_1")
 
         // Inventory item with 2 locations (box with quantity 4, and album mount with quantity 1)
         queries.insertInventoryItem(
@@ -501,7 +501,7 @@ class DatabaseQueriesTest {
         assertEquals("", emptyItemView.locations_string)
 
         // Test location with empty name is safely retained with COALESCE in inventory_item_view
-        queries.insertLocation("loc_empty_name", null, "BOX", "", null)
+        queries.insertLocation("loc_empty_name", null, null, "BOX", "", null)
         queries.insertInventoryItem(
             id = "inv_empty_name_test",
             reference_item_id = "ref_test_1",
@@ -625,7 +625,7 @@ class DatabaseQueriesTest {
             details = "{}",
         )
 
-        queries.insertLocation("loc_storage", null, "BOX", "Storage Binder", null)
+        queries.insertLocation("loc_storage", null, null, "BOX", "Storage Binder", null)
         database.albumsQueries.insertPrintableAlbum(
             id = "alb_summary",
             name = "Summary Album",
@@ -655,7 +655,7 @@ class DatabaseQueriesTest {
             dataset_id = null,
             template_filename = null,
         )
-        queries.insertLocation("loc_alb_summary", null, "ALBUM", "Album Summary", "alb_summary")
+        queries.insertLocation("loc_alb_summary", null, null, "ALBUM", "Album Summary", "alb_summary")
 
         queries.insertInventoryItem("inv_sum_1", "ref_summary_test", null, "OWNED", 12.0, "2024-01-01", "{}")
         queries.insertOrUpdateLocationQuantity("inv_sum_1", "loc_storage", 5)
@@ -1249,9 +1249,9 @@ class DatabaseQueriesTest {
     @Test
     fun testLocationViewHierarchicalPath() {
         // Hierarchy: Room 1 -> Bookshelf A -> Box 1
-        queries.insertLocation("loc_room", null, "ROOM", "Room 1", null)
-        queries.insertLocation("loc_shelf", "loc_room", "SHELF", "Bookshelf A", null)
-        queries.insertLocation("loc_box", "loc_shelf", "BOX", "Box 1", null)
+        queries.insertLocation("loc_room", null, null, "ROOM", "Room 1", null)
+        queries.insertLocation("loc_shelf", null, "loc_room", "SHELF", "Bookshelf A", null)
+        queries.insertLocation("loc_box", null, "loc_shelf", "BOX", "Box 1", null)
 
         val allLocationViews = queries.getAllLocationViews().executeAsList()
         assertTrue(allLocationViews.size >= 3)
@@ -1295,5 +1295,39 @@ class DatabaseQueriesTest {
         assertEquals("Wanted Stamps", inventoryOnly[0].name)
         assertEquals("INVENTORY", inventoryOnly[0].target)
         assertEquals("Stamps Category", inventoryOnly[0].category_name)
+    }
+
+    @Test
+    fun testCategoryScopedLocations() {
+        queries.insertCategory("cat_stamps", "stamps", "Stamps", "[]", "[]", null)
+        queries.insertCategory("cat_coins", "coins", "Coins", "[]", "[]", null)
+
+        // Same name "Storage Box" in both categories, plus a global box
+        queries.insertLocation("loc_stamp_box", "cat_stamps", null, "BOX", "Storage Box", null)
+        queries.insertLocation("loc_coin_box", "cat_coins", null, "BOX", "Storage Box", null)
+        queries.insertLocation("loc_global_box", null, null, "BOX", "Global Box", null)
+
+        val stampsLocations = queries.getLocationsByCategoryId("cat_stamps").executeAsList()
+        assertEquals(2, stampsLocations.size)
+        assertTrue(stampsLocations.any { it.id == "loc_stamp_box" })
+        assertTrue(stampsLocations.any { it.id == "loc_global_box" })
+        assertTrue(stampsLocations.none { it.id == "loc_coin_box" })
+
+        val coinsLocations = queries.getLocationsByCategoryId("cat_coins").executeAsList()
+        assertEquals(2, coinsLocations.size)
+        assertTrue(coinsLocations.any { it.id == "loc_coin_box" })
+        assertTrue(coinsLocations.any { it.id == "loc_global_box" })
+        assertTrue(coinsLocations.none { it.id == "loc_stamp_box" })
+
+        val stampResolved = queries.getLocationByNameAndCategory("Storage Box", "cat_stamps").executeAsOne()
+        assertEquals("loc_stamp_box", stampResolved.id)
+
+        val coinResolved = queries.getLocationByNameAndCategory("Storage Box", "cat_coins").executeAsOne()
+        assertEquals("loc_coin_box", coinResolved.id)
+
+        val stampViews = queries.getLocationViewsByCategoryId("cat_stamps").executeAsList()
+        val stampBoxView = stampViews.first { it.id == "loc_stamp_box" }
+        assertEquals("Stamps", stampBoxView.category_name)
+        assertEquals("cat_stamps", stampBoxView.category_id)
     }
 }

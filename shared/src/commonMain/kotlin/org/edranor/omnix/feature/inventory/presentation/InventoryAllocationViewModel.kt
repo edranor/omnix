@@ -27,6 +27,7 @@ import org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepos
  * @property editingItem The inventory item currently loaded for editing, or null when creating a new allocation.
  * @property conditions Available condition grade definitions.
  * @property locations Available storage locations.
+ * @property categoryId Optional category ID associated with the current item.
  * @property errorMessage Error message if an operation failed, or null.
  * @property saveCompleted Whether saving has completed successfully.
  */
@@ -35,6 +36,7 @@ data class InventoryAllocationViewState(
     val editingItem: InventoryItemModel? = null,
     val conditions: List<ConditionModel> = emptyList(),
     val locations: List<LocationModel> = emptyList(),
+    val categoryId: String? = null,
     val errorMessage: String? = null,
     val saveCompleted: Boolean = false,
 )
@@ -125,18 +127,32 @@ class InventoryAllocationViewModel(
      */
     val state: StateFlow<InventoryAllocationViewState> = _state.asStateFlow()
 
+    private var locationsJob: kotlinx.coroutines.Job? = null
+
+    private fun loadLocationsForCategory(categoryId: String?) {
+        locationsJob?.cancel()
+        locationsJob =
+            viewModelScope.launch {
+                val flow =
+                    if (categoryId != null) {
+                        inventoryRepository.getLocationViewsByCategoryId(categoryId)
+                    } else {
+                        inventoryRepository.getAllLocationViews()
+                    }
+                flow.collect { list ->
+                    val locs = list.filter { it.printableAlbumId == null }
+                    _state.update { reduce(it, InventoryAllocationAction.LocationsLoaded(locs)) }
+                }
+            }
+    }
+
     init {
         viewModelScope.launch {
             conditionsRepository.getAllConditions(-1, 0).collect { conditions ->
                 _state.update { reduce(it, InventoryAllocationAction.ConditionsLoaded(conditions)) }
             }
         }
-        viewModelScope.launch {
-            inventoryRepository.getAllLocations().collect { list ->
-                val locs = list.filter { it.printableAlbumId == null }
-                _state.update { reduce(it, InventoryAllocationAction.LocationsLoaded(locs)) }
-            }
-        }
+        loadLocationsForCategory(null)
     }
 
     /**
@@ -150,6 +166,7 @@ class InventoryAllocationViewModel(
                 _state.update {
                     it.copy(
                         editingItem = null,
+                        categoryId = null,
                         errorMessage = null,
                         saveCompleted = false,
                     )
@@ -225,6 +242,8 @@ class InventoryAllocationViewModel(
         viewModelScope.launch {
             val item = referenceItemsRepository.getReferenceItemById(referenceItemId).firstOrNull()
             val catId = item?.categoryId
+            _state.update { it.copy(categoryId = catId?.value) }
+            loadLocationsForCategory(catId?.value)
             if (catId != null) {
                 val category = categoriesRepository.getCategoryById(catId.value)
                 val schemaStr = category?.inventorySchemaDefinition ?: "[]"

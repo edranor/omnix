@@ -270,7 +270,7 @@ class InventoryListScreenTest {
                 )
             referenceItemsRepository.insertReferenceItem(refItem)
 
-            database.collectiblesQueries.insertLocation("loc_album", null, "Album", "Main Album", null)
+            database.collectiblesQueries.insertLocation("loc_album", cat.id, null, "Album", "Main Album", null)
             val invItem =
                 InventoryItemModel(
                     id = "inv_wanted_item",

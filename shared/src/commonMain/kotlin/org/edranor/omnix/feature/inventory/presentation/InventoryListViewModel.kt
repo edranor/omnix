@@ -112,17 +112,25 @@ class InventoryListViewModel(
     private val _uiEvents = MutableSharedFlow<String>()
     val uiEvents: SharedFlow<String> = _uiEvents.asSharedFlow()
 
-    val locations: StateFlow<List<LocationModel>> =
-        repository?.getAllLocationViews()
-            ?.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-            ?: MutableStateFlow(emptyList())
-
     private val _state = MutableStateFlow(InventoryListViewState())
 
     /**
      * Observable state flow representing current inventory list UI state.
      */
     val state: StateFlow<InventoryListViewState> = _state.asStateFlow()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val locations: StateFlow<List<LocationModel>> =
+        _state.map { it.activeCategoryId }
+            .distinctUntilChanged()
+            .flatMapLatest { catId ->
+                if (catId != null) {
+                    repository?.getLocationViewsByCategoryId(catId) ?: flowOf(emptyList())
+                } else {
+                    repository?.getAllLocationViews() ?: flowOf(emptyList())
+                }
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val pageSize = 50L
 

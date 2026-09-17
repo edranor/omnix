@@ -31,7 +31,21 @@ object SysReferenceDataDefaults {
             {
               "name": "Stamps",
               "code": "stamps",
-              "defaultCatalog": "SG"
+              "defaultCatalog": "SG",
+              "locations": [
+                {
+                  "name": "Stamp Album 1",
+                  "type": "Album"
+                },
+                {
+                  "name": "Stockbook A",
+                  "type": "Stockbook"
+                },
+                {
+                  "name": "Box 1",
+                  "type": "Box"
+                }
+              ]
             }
           ],
           "locations": [
@@ -70,7 +84,21 @@ object SysReferenceDataDefaults {
             {
               "name": "Coins",
               "code": "coins",
-              "defaultCatalog": "KM"
+              "defaultCatalog": "KM",
+              "locations": [
+                {
+                  "name": "Coin Album 1",
+                  "type": "Album"
+                },
+                {
+                  "name": "Coin Cabinet",
+                  "type": "Cabinet"
+                },
+                {
+                  "name": "2x2 Holder Box 1",
+                  "type": "Box"
+                }
+              ]
             }
           ],
           "locations": [
@@ -105,7 +133,21 @@ object SysReferenceDataDefaults {
             {
               "name": "Banknotes",
               "code": "banknotes",
-              "defaultCatalog": "P"
+              "defaultCatalog": "P",
+              "locations": [
+                {
+                  "name": "Banknote Album 1",
+                  "type": "Album"
+                },
+                {
+                  "name": "Banknote Binder 1",
+                  "type": "Binder"
+                },
+                {
+                  "name": "Storage Box 1",
+                  "type": "Box"
+                }
+              ]
             }
           ],
           "locations": [
@@ -160,22 +202,74 @@ object SysReferenceDataDefaults {
             {
               "name": "Coins",
               "code": "coins",
-              "defaultCatalog": "WCC"
+              "defaultCatalog": "WCC",
+              "locations": [
+                {
+                  "name": "Coin Album 1",
+                  "type": "Album"
+                },
+                {
+                  "name": "Coin Cabinet",
+                  "type": "Cabinet"
+                },
+                {
+                  "name": "2x2 Holder Box 1",
+                  "type": "Box"
+                },
+                {
+                  "name": "Main Vault Box",
+                  "type": "Vault"
+                }
+              ]
             },
             {
               "name": "Stamps",
               "code": "stamps",
-              "defaultCatalog": "Sg"
+              "defaultCatalog": "Sg",
+              "locations": [
+                {
+                  "name": "Album 1",
+                  "type": "Album"
+                },
+                {
+                  "name": "Stock Book A",
+                  "type": "Stockbook"
+                },
+                {
+                  "name": "Storage Box 1",
+                  "type": "Box"
+                }
+              ]
             },
             {
               "name": "Banknotes",
               "code": "banknotes",
-              "defaultCatalog": "Wor"
+              "defaultCatalog": "Wor",
+              "locations": [
+                {
+                  "name": "Banknote Album 1",
+                  "type": "Album"
+                },
+                {
+                  "name": "Banknote Binder 1",
+                  "type": "Binder"
+                },
+                {
+                  "name": "Storage Box 1",
+                  "type": "Box"
+                }
+              ]
             },
             {
               "name": "Paper Napkins",
               "code": "paper_napkins",
-              "defaultCatalog": "Col"
+              "defaultCatalog": "Col",
+              "locations": [
+                {
+                  "name": "Storage Box 1",
+                  "type": "Box"
+                }
+              ]
             }
           ],
           "countries": [
@@ -219,36 +313,7 @@ object SysReferenceDataDefaults {
               "baseMultiplier": 12.0
             }
           ],
-          "locations": [
-            {
-              "name": "Album 1",
-              "type": "Album"
-            },
-            {
-              "name": "Stock Book A",
-              "type": "Stockbook"
-            },
-            {
-              "name": "Binder 1",
-              "type": "Binder"
-            },
-            {
-              "name": "Cabinet 1",
-              "type": "Cabinet"
-            },
-            {
-              "name": "Main Vault Box",
-              "type": "Vault"
-            },
-            {
-              "name": "Safety Deposit Box",
-              "type": "Safe"
-            },
-            {
-              "name": "Storage Box 1",
-              "type": "Box"
-            }
-          ],
+          "locations": [],
           "publishers": {},
           "catalogAliases": {}
         }

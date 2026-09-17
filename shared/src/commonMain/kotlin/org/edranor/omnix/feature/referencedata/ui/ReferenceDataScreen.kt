@@ -313,12 +313,14 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                                     name,
                                     type,
                                     parentId,
+                                    categoryId,
                                 ->
                                 vm.processIntent(
                                     org.edranor.omnix.feature.inventory.presentation.LocationManagementViewModel.Intent.AddLocation(
                                         name,
                                         type,
                                         parentId,
+                                        categoryId,
                                     ),
                                 )
                             },
@@ -327,6 +329,7 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                                     name,
                                     type,
                                     parentId,
+                                    categoryId,
                                 ->
                                 vm.processIntent(
                                     org.edranor.omnix.feature.inventory.presentation.LocationManagementViewModel.Intent.UpdateLocation(
@@ -334,6 +337,7 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                                         name,
                                         type,
                                         parentId,
+                                        categoryId,
                                     ),
                                 )
                             },

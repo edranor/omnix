@@ -75,6 +75,7 @@ class AlbumRepositoryImpl(
                 )
                 database.collectiblesQueries.insertLocation(
                     id = "loc_" + org.edranor.omnix.core.utils.generateUuidString(),
+                    category_id = null,
                     parent_location_id = null,
                     type = "Album",
                     name = entity.name,

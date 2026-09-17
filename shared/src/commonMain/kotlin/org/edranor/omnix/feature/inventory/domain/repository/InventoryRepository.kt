@@ -115,11 +115,27 @@ interface InventoryRepository {
     fun getAllLocations(): Flow<List<LocationModel>>
 
     /**
+     * Observes all locations filtered by category ID (and global locations).
+     *
+     * @param categoryId The category ID to filter by.
+     * @return Flow emitting list of [LocationModel].
+     */
+    fun getLocationsByCategoryId(categoryId: String): Flow<List<LocationModel>>
+
+    /**
      * Observes all location views with computed item counts.
      *
      * @return Flow emitting list of [LocationModel].
      */
     fun getAllLocationViews(): Flow<List<LocationModel>>
+
+    /**
+     * Observes all location views with computed item counts, filtered by category ID (and global locations).
+     *
+     * @param categoryId The category ID to filter by.
+     * @return Flow emitting list of [LocationModel].
+     */
+    fun getLocationViewsByCategoryId(categoryId: String): Flow<List<LocationModel>>
 
     /**
      * Observes a specific location view by ID.
@@ -187,6 +203,7 @@ interface InventoryRepository {
      * @param type Location type (e.g. Box, Album, Binder).
      * @param parentLocationId Optional parent location ID.
      * @param id Optional specific ID to assign if created.
+     * @param categoryId Optional category ID to scope the location to.
      * @return The ID of the existing or newly created location.
      */
     suspend fun ensureLocationExists(
@@ -194,12 +211,17 @@ interface InventoryRepository {
         type: String = "Box",
         parentLocationId: String? = null,
         id: String? = null,
+        categoryId: String? = null,
     ): String
 
     /**
      * Seeds multiple locations from seed models, ignoring any locations that already exist by name.
      *
      * @param locations List of [org.edranor.omnix.feature.referencedata.domain.LocationSeed] models to seed.
+     * @param categoryId Optional default category ID to assign to seeds that do not specify one.
      */
-    suspend fun seedLocations(locations: List<org.edranor.omnix.feature.referencedata.domain.LocationSeed>)
+    suspend fun seedLocations(
+        locations: List<org.edranor.omnix.feature.referencedata.domain.LocationSeed>,
+        categoryId: String? = null,
+    )
 }

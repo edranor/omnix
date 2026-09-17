@@ -41,6 +41,7 @@ class ReferenceDataImporterTest {
     private lateinit var importer: ReferenceDataImporter
 
     private val testDispatcher = UnconfinedTestDispatcher()
+    private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 
     @Before
     fun setup() {
@@ -142,5 +143,54 @@ class ReferenceDataImporterTest {
             val pub = database.collectiblesQueries.getPublisherByCode("SG").executeAsOneOrNull()
             kotlin.test.assertNotNull(pub)
             assertEquals("Stanley Gibbons", pub.name)
+        }
+
+    @Test
+    fun testSeedLocations_categorySpecific_seedsOnlyCategoryLocations() =
+        runTest {
+            val seededCount = importer.seedLocations("colnect_reference_data.json", category = "coins")
+            assertTrue(seededCount > 0)
+
+            val locations = inventoryRepository.getAllLocations().first()
+            assertTrue(locations.any { it.name == "Coin Album 1" && it.type == "Album" && it.categoryId == "coins" })
+            assertTrue(locations.any { it.name == "Main Vault Box" && it.type == "Vault" })
+            // Should not contain Stamps category locations
+            assertTrue(locations.none { it.name == "Stock Book A" })
+        }
+
+    @Test
+    fun testCategorySeed_deserializesLocationsInsideCategory() {
+        val jsonStr =
+            """
+            {
+              "categories": [
+                {
+                  "name": "Coins",
+                  "code": "coins",
+                  "locations": [
+                    { "name": "Coin Cabinet", "type": "Cabinet" },
+                    { "name": "Tray 1", "type": "Tray" }
+                  ]
+                }
+              ]
+            }
+            """.trimIndent()
+        val parsed = json.decodeFromString<ReferenceDataOverrides>(jsonStr)
+        assertEquals(1, parsed.categories.size)
+        val category = parsed.categories.first()
+        assertEquals("Coins", category.name)
+        assertEquals("coins", category.code)
+        assertEquals(2, category.locations.size)
+        assertEquals("Coin Cabinet", category.locations[0].name)
+        assertEquals("Cabinet", category.locations[0].type)
+        assertEquals("Tray 1", category.locations[1].name)
+        assertEquals("Tray", category.locations[1].type)
+    }
+
+    @Test
+    fun testEmptyDatabase_hasZeroLocationsByDefault() =
+        runTest {
+            val locations = inventoryRepository.getAllLocations().first()
+            assertEquals(0, locations.size)
         }
 }

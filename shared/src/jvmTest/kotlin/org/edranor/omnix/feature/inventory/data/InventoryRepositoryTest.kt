@@ -31,10 +31,12 @@ import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.inventory.domain.LocationModel
+import org.edranor.omnix.feature.referencedata.domain.LocationSeed
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -457,6 +459,7 @@ class InventoryRepositoryTest {
             )
             database.collectiblesQueries.insertLocation(
                 id = "loc_alb_mount_dup",
+                category_id = null,
                 parent_location_id = null,
                 type = "Album",
                 name = "Mount Dup Album",
@@ -1032,5 +1035,41 @@ class InventoryRepositoryTest {
             repository.deleteInventoryItems(ids)
             val remaining = repository.getAllInventoryItems().first().filter { it.id.startsWith("large_chunk_item_") }
             assertTrue(remaining.isEmpty())
+        }
+
+    @Test
+    fun testCategoryScopedLocationsAndDuplicateNames() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_stamps", "stamps", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCategory("cat_coins", "coins", "Coins", "[]", "[]", null)
+
+            // Seed locations with the same name "Big Jumble Box" in both categories
+            val stampSeed = LocationSeed(name = "Big Jumble Box", categoryId = "cat_stamps")
+            val coinSeed = LocationSeed(name = "Big Jumble Box", categoryId = "cat_coins")
+            val globalSeed = LocationSeed(name = "Global Shelf")
+
+            repository.seedLocations(listOf(stampSeed, coinSeed, globalSeed))
+
+            val stampLocs = repository.getLocationsByCategoryId("cat_stamps").first()
+            assertEquals(2, stampLocs.size)
+            assertTrue(stampLocs.any { it.categoryId == "cat_stamps" && it.name == "Big Jumble Box" })
+            assertTrue(stampLocs.any { it.categoryId == null && it.name == "Global Shelf" })
+            assertTrue(stampLocs.none { it.categoryId == "cat_coins" })
+
+            val coinLocs = repository.getLocationsByCategoryId("cat_coins").first()
+            assertEquals(2, coinLocs.size)
+            assertTrue(coinLocs.any { it.categoryId == "cat_coins" && it.name == "Big Jumble Box" })
+            assertTrue(coinLocs.any { it.categoryId == null && it.name == "Global Shelf" })
+            assertTrue(coinLocs.none { it.categoryId == "cat_stamps" })
+
+            // ensureLocationExists returns the correct category-scoped ID
+            val stampBoxId = repository.ensureLocationExists(name = "Big Jumble Box", categoryId = "cat_stamps")
+            val coinBoxId = repository.ensureLocationExists(name = "Big Jumble Box", categoryId = "cat_coins")
+            assertNotEquals(stampBoxId, coinBoxId)
+
+            // Views enriched with categoryName
+            val stampViews = repository.getLocationViewsByCategoryId("cat_stamps").first()
+            val stampBoxView = stampViews.first { it.categoryId == "cat_stamps" }
+            assertEquals("Stamps", stampBoxView.categoryName)
         }
 }

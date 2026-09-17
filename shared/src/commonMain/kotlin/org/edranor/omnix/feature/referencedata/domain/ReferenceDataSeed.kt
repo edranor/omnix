@@ -44,12 +44,14 @@ data class DenominationSeed(
  * @property name Display name of the category.
  * @property code Optional unique category code.
  * @property defaultCatalog Optional default publisher catalog code.
+ * @property locations List of seed storage locations specific to this category.
  */
 @Serializable
 data class CategorySeed(
     val name: String,
     val code: String? = null,
     val defaultCatalog: String? = null,
+    val locations: List<LocationSeed> = emptyList(),
 )
 
 /**
@@ -59,6 +61,7 @@ data class CategorySeed(
  * @property type Type description of the location (e.g. Box, Album, Binder, Drawer).
  * @property id Optional unique identifier for the location.
  * @property parentLocationId Optional parent location identifier for hierarchy.
+ * @property categoryId Optional category identifier to associate this location with.
  */
 @Serializable
 data class LocationSeed(
@@ -66,6 +69,7 @@ data class LocationSeed(
     val type: String = "Box",
     val id: String? = null,
     val parentLocationId: String? = null,
+    val categoryId: String? = null,
 )
 
 /**

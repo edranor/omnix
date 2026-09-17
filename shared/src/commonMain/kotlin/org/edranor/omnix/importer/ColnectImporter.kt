@@ -196,7 +196,28 @@ class ColnectImporter(
         val categoryOverride = overridesManager.getOverrides("${categoryId}_reference_data.json")
         val allOverrides = listOf(defaultOverrides, sourceOverride, categoryOverride) + fileOverrides
 
-        inventoryRepository?.seedLocations(allOverrides.flatMap { it.locations })
+        val colnectCatLocations =
+            sourceOverride.categories
+                .firstOrNull { it.code.equals(categoryId, ignoreCase = true) || it.name.equals(categoryName, ignoreCase = true) }
+                ?.locations ?: emptyList()
+        val catOverrideLocations =
+            categoryOverride.categories
+                .firstOrNull { it.code.equals(categoryId, ignoreCase = true) || it.name.equals(categoryName, ignoreCase = true) }
+                ?.locations ?: emptyList()
+        val colnectLocations = colnectCatLocations + sourceOverride.locations
+        val rawSeeds =
+            if (colnectLocations.isNotEmpty()) {
+                colnectLocations
+            } else {
+                catOverrideLocations + categoryOverride.locations
+            }
+        val locationsToSeed =
+            rawSeeds
+                .filter { it.name.isNotBlank() }
+                .distinctBy { it.name.trim() }
+                .map { it.copy(categoryId = it.categoryId ?: categoryId) }
+
+        inventoryRepository?.seedLocations(locationsToSeed, categoryId = categoryId)
 
         val customPublishers = allOverrides.flatMap { it.publishers.entries }.associate { it.key to it.value }
         val customAliases = allOverrides.flatMap { it.catalogAliases.entries }.associate { it.key to it.value }

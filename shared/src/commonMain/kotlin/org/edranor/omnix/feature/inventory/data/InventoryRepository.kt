@@ -206,11 +206,29 @@ class InventoryRepositoryImpl(
             }
     }
 
+    override fun getLocationsByCategoryId(categoryId: String): Flow<List<LocationModel>> {
+        return queries.getLocationsByCategoryId(categoryId)
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list ->
+                list.map { it.toDomainModel() }
+            }
+    }
+
     /**
      * Retrieves all locations enriched with their parent location names and full hierarchical path strings.
      */
     override fun getAllLocationViews(): Flow<List<LocationModel>> {
         return queries.getAllLocationViews()
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list ->
+                list.map { it.toDomainModel() }
+            }
+    }
+
+    override fun getLocationViewsByCategoryId(categoryId: String): Flow<List<LocationModel>> {
+        return queries.getLocationViewsByCategoryId(categoryId)
             .asFlow()
             .mapToList(dispatcher)
             .map { list ->
@@ -232,6 +250,7 @@ class InventoryRepositoryImpl(
         withContext(dispatcher) {
             queries.insertLocation(
                 id = location.id,
+                category_id = location.categoryId,
                 parent_location_id = location.parentLocationId,
                 type = location.type,
                 name = location.name,
@@ -243,11 +262,12 @@ class InventoryRepositoryImpl(
     override suspend fun updateLocation(location: LocationModel) {
         withContext(dispatcher) {
             queries.updateLocation(
-                id = location.id,
+                category_id = location.categoryId,
                 parent_location_id = location.parentLocationId,
                 type = location.type,
                 name = location.name,
                 printable_album_id = location.printableAlbumId,
+                id = location.id,
             )
         }
     }
@@ -419,39 +439,56 @@ class InventoryRepositoryImpl(
         type: String,
         parentLocationId: String?,
         id: String?,
+        categoryId: String?,
     ): String =
         withContext(dispatcher) {
             val trimmedName = name.trim()
             require(trimmedName.isNotBlank()) { "Location name cannot be blank" }
-            val existing = queries.getLocationByName(trimmedName).executeAsOneOrNull()
+            val existing =
+                if (categoryId != null) {
+                    queries.getLocationByNameAndCategory(trimmedName, categoryId).executeAsOneOrNull()
+                } else {
+                    queries.getLocationByName(trimmedName).executeAsOneOrNull()
+                }
             if (existing != null) return@withContext existing.id
-            val finalId = id ?: "loc_${trimmedName.hashCode().toUInt()}"
+            val finalId = id ?: "loc_${trimmedName.hashCode().toUInt()}_${categoryId ?: "global"}"
             queries.insertOrIgnoreLocation(
-                finalId,
-                parentLocationId,
-                type.trim().ifBlank { "Box" },
-                trimmedName,
-                null,
+                id = finalId,
+                category_id = categoryId,
+                parent_location_id = parentLocationId,
+                type = type.trim().ifBlank { "Box" },
+                name = trimmedName,
+                printable_album_id = null,
             )
             finalId
         }
 
-    override suspend fun seedLocations(locations: List<org.edranor.omnix.feature.referencedata.domain.LocationSeed>) {
+    override suspend fun seedLocations(
+        locations: List<org.edranor.omnix.feature.referencedata.domain.LocationSeed>,
+        categoryId: String?,
+    ) {
         withContext(dispatcher) {
             locations
                 .filter { it.name.isNotBlank() }
-                .distinctBy { it.name.trim() }
+                .distinctBy { (it.categoryId ?: categoryId ?: "") + ":" + it.name.trim() }
                 .forEach { seed ->
                     val trimmedName = seed.name.trim()
-                    val existing = queries.getLocationByName(trimmedName).executeAsOneOrNull()
+                    val targetCategoryId = seed.categoryId ?: categoryId
+                    val existing =
+                        if (targetCategoryId != null) {
+                            queries.getLocationByNameAndCategory(trimmedName, targetCategoryId).executeAsOneOrNull()
+                        } else {
+                            queries.getLocationByName(trimmedName).executeAsOneOrNull()
+                        }
                     if (existing == null) {
-                        val finalId = seed.id ?: "loc_${trimmedName.hashCode().toUInt()}"
+                        val finalId = seed.id ?: "loc_${trimmedName.hashCode().toUInt()}_${targetCategoryId ?: "global"}"
                         queries.insertOrIgnoreLocation(
-                            finalId,
-                            seed.parentLocationId,
-                            seed.type.trim().ifBlank { "Box" },
-                            trimmedName,
-                            null,
+                            id = finalId,
+                            category_id = targetCategoryId,
+                            parent_location_id = seed.parentLocationId,
+                            type = seed.type.trim().ifBlank { "Box" },
+                            name = trimmedName,
+                            printable_album_id = null,
                         )
                     }
                 }

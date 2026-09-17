@@ -87,13 +87,7 @@ class AppOrchestrator(
         val driver = app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver("jdbc:sqlite:${dbFile.absolutePath}")
         org.edranor.omnix.database.DatabaseMigrationManager().migrateIfNeeded(driver)
         currentDriver = driver
-        val db = OmnixDatabase(driver)
-        if (db.collectiblesQueries.getAllLocations().executeAsList().isEmpty()) {
-            kotlinx.coroutines.runBlocking {
-                org.edranor.omnix.feature.referencedata.domain.ReferenceDataImporter(db).seedLocations()
-            }
-        }
-        return db
+        return OmnixDatabase(driver)
     }
 
     /**

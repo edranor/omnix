@@ -79,12 +79,7 @@ class OmnixJsonImporter(
             getFallbackCategoryId()
         }
 
-        val categoryKey = exportData.categoryName.lowercase().replace(" ", "_")
-        val overridesManager = org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverridesManager()
-        val categoryOverrides = overridesManager.getOverrides("${categoryKey}_reference_data.json")
-        val defaultOverrides = overridesManager.getOverrides("reference_data.json")
-        val allSeeds = categoryOverrides.locations + defaultOverrides.locations
-        inventoryRepository?.seedLocations(allSeeds)
+        seedLocationsForExportData(exportData)
 
         var importedCount = 0
         val errors = mutableListOf<String>()
@@ -272,5 +267,48 @@ class OmnixJsonImporter(
         referenceItemsRepository.normalizeMinorVariantRoots()
 
         return ImportResult(importedCount, errors, exportData.systemSettings)
+    }
+
+    private suspend fun seedLocationsForExportData(exportData: OmnixExportData) {
+        val categoryKey = exportData.categoryName.lowercase().replace(" ", "_")
+        val overridesManager = org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverridesManager()
+        val categoryOverrides = overridesManager.getOverrides("${categoryKey}_reference_data.json")
+        val sourceOverride = overridesManager.getOverrides("colnect_reference_data.json")
+
+        val colnectCatLocations =
+            sourceOverride.categories
+                .firstOrNull { it.code.equals(categoryKey, ignoreCase = true) || it.name.equals(exportData.categoryName, ignoreCase = true) }
+                ?.locations ?: emptyList()
+        val catOverrideLocations =
+            categoryOverrides.categories
+                .firstOrNull { it.code.equals(categoryKey, ignoreCase = true) || it.name.equals(exportData.categoryName, ignoreCase = true) }
+                ?.locations ?: emptyList()
+
+        val colnectLocations = colnectCatLocations + sourceOverride.locations
+        val categoryLocations = catOverrideLocations + categoryOverrides.locations
+
+        val isColnectImport =
+            exportData.items.any {
+                it.item.sourceId?.value == "src_colnect" ||
+                    it.source?.id == "src_colnect" ||
+                    it.source?.name.equals("Colnect", ignoreCase = true)
+            }
+        val locationsToSeed =
+            if (isColnectImport) {
+                val seeds = if (colnectLocations.isNotEmpty()) colnectLocations else categoryLocations
+                seeds
+                    .filter { it.name.isNotBlank() }
+                    .distinctBy { it.name.trim() }
+                    .map { it.copy(categoryId = it.categoryId ?: categoryKey) }
+            } else {
+                val specificSeeds = categoryLocations.filter { it.name.isNotBlank() }
+                if (specificSeeds.isNotEmpty()) {
+                    specificSeeds.distinctBy { it.name.trim() }.map { it.copy(categoryId = it.categoryId ?: categoryKey) }
+                } else {
+                    val defaultOverrides = overridesManager.getOverrides("reference_data.json")
+                    defaultOverrides.locations.map { it.copy(categoryId = it.categoryId ?: categoryKey) }
+                }
+            }
+        inventoryRepository?.seedLocations(locationsToSeed, categoryId = categoryKey)
     }
 }

@@ -207,6 +207,7 @@ LEFT JOIN reference_item_variant riv_overprint ON riv_overprint.reference_item_i
 
 CREATE TABLE location (
     id TEXT PRIMARY KEY,
+    category_id TEXT REFERENCES category_schema(id) ON DELETE CASCADE,
     parent_location_id TEXT REFERENCES location(id) ON DELETE CASCADE,
     type TEXT NOT NULL,
     name TEXT NOT NULL,
@@ -455,6 +456,8 @@ GROUP BY p.id;
 CREATE VIEW location_view AS
 SELECT 
     l.id,
+    l.category_id,
+    cat.name AS category_name,
     l.parent_location_id,
     l.type,
     l.name,
@@ -467,6 +470,7 @@ SELECT
         ELSE l.name
     END AS full_path
 FROM location l
+LEFT JOIN category_schema cat ON l.category_id = cat.id
 LEFT JOIN location p1 ON l.parent_location_id = p1.id
 LEFT JOIN location p2 ON p1.parent_location_id = p2.id;
 
@@ -843,11 +847,11 @@ UPDATE inventory_item SET status = ? WHERE id IN ?;
 
 -- location queries
 insertLocation:
-INSERT INTO location (id, parent_location_id, type, name, printable_album_id)
-VALUES (?, ?, ?, ?, ?);
+INSERT INTO location (id, category_id, parent_location_id, type, name, printable_album_id)
+VALUES (?, ?, ?, ?, ?, ?);
 
 updateLocation:
-UPDATE location SET parent_location_id = ?, type = ?, name = ?, printable_album_id = ? WHERE id = ?;
+UPDATE location SET category_id = ?, parent_location_id = ?, type = ?, name = ?, printable_album_id = ? WHERE id = ?;
 
 updateLocationNameByAlbumId:
 UPDATE location SET name = ? WHERE printable_album_id = ?;
@@ -858,8 +862,14 @@ DELETE FROM location WHERE id = ?;
 getAllLocations:
 SELECT * FROM location ORDER BY name ASC;
 
+getLocationsByCategoryId:
+SELECT * FROM location WHERE category_id = :categoryId OR category_id IS NULL ORDER BY name ASC;
+
 getAllLocationViews:
 SELECT * FROM location_view ORDER BY full_path ASC;
+
+getLocationViewsByCategoryId:
+SELECT * FROM location_view WHERE category_id = :categoryId OR category_id IS NULL ORDER BY full_path ASC;
 
 getLocationViewById:
 SELECT * FROM location_view WHERE id = ?;
@@ -868,11 +878,14 @@ getLocationById:
 SELECT * FROM location WHERE id = ?;
 
 getLocationByName:
-SELECT * FROM location WHERE name = ?;
+SELECT * FROM location WHERE name = ? LIMIT 1;
+
+getLocationByNameAndCategory:
+SELECT * FROM location WHERE name = :name AND (category_id = :categoryId OR (category_id IS NULL AND :categoryId IS NULL)) LIMIT 1;
 
 insertOrIgnoreLocation:
-INSERT OR IGNORE INTO location (id, parent_location_id, type, name, printable_album_id)
-VALUES (?, ?, ?, ?, ?);
+INSERT OR IGNORE INTO location (id, category_id, parent_location_id, type, name, printable_album_id)
+VALUES (?, ?, ?, ?, ?, ?);
 
 
 

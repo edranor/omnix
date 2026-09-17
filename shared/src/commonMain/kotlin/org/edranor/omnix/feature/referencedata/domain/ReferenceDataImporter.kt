@@ -51,11 +51,13 @@ class ReferenceDataImporter(
      *
      * @param filename Specific override file to seed from, or null to seed from all available files.
      * @param customPath Optional custom blueprints directory.
+     * @param category Optional category name or code to filter seeded locations.
      * @return Number of new locations inserted.
      */
     suspend fun seedLocations(
         filename: String? = null,
         customPath: String? = null,
+        category: String? = null,
     ): Int {
         val overridesList =
             if (filename != null) {
@@ -72,42 +74,52 @@ class ReferenceDataImporter(
                         it.endsWith("_reference_data.json")
                     }
                 val fileOverrides = files.map { overridesManager.getOverrides(it, customPath) }
-                val defaultOverrides = overridesManager.getOverrides("reference_data.json", customPath)
-                val factoryOverrides =
-                    listOfNotNull(
-                        SysReferenceDataDefaults.getDefaultOverrides("colnect"),
-                        SysReferenceDataDefaults.getDefaultOverrides("stamps"),
-                        SysReferenceDataDefaults.getDefaultOverrides("coins"),
-                        SysReferenceDataDefaults.getDefaultOverrides("banknotes"),
-                    )
-                listOf(defaultOverrides) + fileOverrides + factoryOverrides
+                val colnectOverrides = overridesManager.getOverrides("colnect_reference_data.json", customPath)
+                listOf(colnectOverrides) + fileOverrides
             }
 
         var seededCount = 0
         val allLocationSeeds =
             overridesList
-                .flatMap { it.locations }
+                .flatMap { overrides ->
+                    val catLocations =
+                        if (category != null) {
+                            overrides.categories
+                                .filter { it.code.equals(category, ignoreCase = true) || it.name.equals(category, ignoreCase = true) }
+                                .flatMap { cat ->
+                                    val catId = cat.code ?: cat.name.lowercase()
+                                    cat.locations.map { loc -> loc.copy(categoryId = loc.categoryId ?: catId) }
+                                }
+                        } else {
+                            overrides.categories.flatMap { cat ->
+                                val catId = cat.code ?: cat.name.lowercase()
+                                cat.locations.map { loc -> loc.copy(categoryId = loc.categoryId ?: catId) }
+                            }
+                        }
+                    overrides.locations + catLocations
+                }
                 .filter { it.name.isNotBlank() }
-                .distinctBy { it.name.trim() }
+                .distinctBy { (it.categoryId ?: "") + ":" + it.name.trim() }
 
         if (inventoryRepository != null) {
             seededCount =
                 allLocationSeeds.count { seed ->
-                    queries.getLocationByName(seed.name.trim()).executeAsOneOrNull() == null
+                    queries.getLocationByNameAndCategory(seed.name.trim(), seed.categoryId).executeAsOneOrNull() == null
                 }
             inventoryRepository.seedLocations(allLocationSeeds)
         } else {
             allLocationSeeds.forEach { seed ->
                 val trimmedName = seed.name.trim()
-                val existing = queries.getLocationByName(trimmedName).executeAsOneOrNull()
+                val existing = queries.getLocationByNameAndCategory(trimmedName, seed.categoryId).executeAsOneOrNull()
                 if (existing == null) {
-                    val finalId = seed.id ?: "loc_${trimmedName.hashCode().toUInt()}"
+                    val finalId = seed.id ?: "loc_${trimmedName.hashCode().toUInt()}_${seed.categoryId ?: "global"}"
                     queries.insertOrIgnoreLocation(
-                        finalId,
-                        seed.parentLocationId,
-                        seed.type.trim().ifBlank { "Box" },
-                        trimmedName,
-                        null,
+                        id = finalId,
+                        category_id = seed.categoryId,
+                        parent_location_id = seed.parentLocationId,
+                        type = seed.type.trim().ifBlank { "Box" },
+                        name = trimmedName,
+                        printable_album_id = null,
                     )
                     seededCount++
                 }
@@ -124,21 +136,31 @@ class ReferenceDataImporter(
      */
     suspend fun importReferenceData(overrides: ReferenceDataOverrides) {
         // Seed locations
-        val validLocations = overrides.locations.filter { it.name.isNotBlank() }
+        val validLocations =
+            (
+                overrides.locations +
+                    overrides.categories.flatMap { cat ->
+                        val catId = cat.code ?: cat.name.lowercase()
+                        cat.locations.map { loc -> loc.copy(categoryId = loc.categoryId ?: catId) }
+                    }
+            )
+                .filter { it.name.isNotBlank() }
+                .distinctBy { (it.categoryId ?: "") + ":" + it.name.trim() }
         if (inventoryRepository != null) {
             inventoryRepository.seedLocations(validLocations)
         } else {
             validLocations.forEach { seed ->
                 val trimmedName = seed.name.trim()
-                val existing = queries.getLocationByName(trimmedName).executeAsOneOrNull()
+                val existing = queries.getLocationByNameAndCategory(trimmedName, seed.categoryId).executeAsOneOrNull()
                 if (existing == null) {
-                    val finalId = seed.id ?: "loc_${trimmedName.hashCode().toUInt()}"
+                    val finalId = seed.id ?: "loc_${trimmedName.hashCode().toUInt()}_${seed.categoryId ?: "global"}"
                     queries.insertOrIgnoreLocation(
-                        finalId,
-                        seed.parentLocationId,
-                        seed.type.trim().ifBlank { "Box" },
-                        trimmedName,
-                        null,
+                        id = finalId,
+                        category_id = seed.categoryId,
+                        parent_location_id = seed.parentLocationId,
+                        type = seed.type.trim().ifBlank { "Box" },
+                        name = trimmedName,
+                        printable_album_id = null,
                     )
                 }
             }

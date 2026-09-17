@@ -124,7 +124,7 @@ class InventoryAllocationViewModelTest {
             val refItemsRepository = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver, testDispatcher)
             refItemsRepository.insertReferenceItem(refItem)
 
-            database.collectiblesQueries.insertLocation("loc1", null, "BOX", "Box 1", null)
+            database.collectiblesQueries.insertLocation("loc1", "cat1", null, "BOX", "Box 1", null)
 
             viewModel.processIntent(
                 InventoryAllocationIntent.AllocateItem(
@@ -261,7 +261,7 @@ class InventoryAllocationViewModelTest {
                 )
             val refItemsRepository = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver, testDispatcher)
             refItemsRepository.insertReferenceItem(refItem)
-            database.collectiblesQueries.insertLocation("loc1", null, "BOX", "Box 1", null)
+            database.collectiblesQueries.insertLocation("loc1", "cat1", null, "BOX", "Box 1", null)
 
             // Attempt to allocate with status = OWNED and quantity = 0
             viewModel.processIntent(
@@ -296,7 +296,7 @@ class InventoryAllocationViewModelTest {
                 )
             val refItemsRepository = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver, testDispatcher)
             refItemsRepository.insertReferenceItem(refItem)
-            database.collectiblesQueries.insertLocation("loc1", null, "BOX", "Box 1", null)
+            database.collectiblesQueries.insertLocation("loc1", "cat1", null, "BOX", "Box 1", null)
 
             // First allocate as WANTED
             viewModel.processIntent(
@@ -368,7 +368,7 @@ class InventoryAllocationViewModelTest {
                 )
             val refItemsRepository = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver, testDispatcher)
             refItemsRepository.insertReferenceItem(refItem)
-            database.collectiblesQueries.insertLocation("loc1", null, "BOX", "Box 1", null)
+            database.collectiblesQueries.insertLocation("loc1", "cat1", null, "BOX", "Box 1", null)
 
             // Allocate as WANTED with acquisition date
             viewModel.processIntent(
@@ -440,5 +440,34 @@ class InventoryAllocationViewModelTest {
             assertEquals(false, viewModel.state.value.saveCompleted)
             assertNull(viewModel.state.value.errorMessage)
             assertNull(viewModel.state.value.editingItem)
+        }
+
+    @Test
+    fun testLocationsFilteredByCategoryInAllocationViewModel() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_stamps", "STP", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCategory("cat_coins", "COI", "Coins", "[]", "[]", null)
+
+            database.collectiblesQueries.insertLocation("loc_stamp_alb", "cat_stamps", null, "ALBUM", "Stamp Album", null)
+            database.collectiblesQueries.insertLocation("loc_coin_cab", "cat_coins", null, "CABINET", "Coin Cabinet", null)
+            advanceUntilIdle()
+
+            val refItem =
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "ref_stamp_1",
+                    categoryId = CategoryId("cat_stamps"),
+                    title = "Stamp 1",
+                    details = emptyMap<String, String>(),
+                )
+            val refItemsRepository = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver, testDispatcher)
+            refItemsRepository.insertReferenceItem(refItem)
+            advanceUntilIdle()
+
+            viewModel.processIntent(InventoryAllocationIntent.LoadSchemaForReferenceItem("ref_stamp_1"))
+            advanceUntilIdle()
+
+            val locs = viewModel.state.value.locations
+            assertTrue(locs.any { it.id == "loc_stamp_alb" })
+            assertTrue(locs.none { it.id == "loc_coin_cab" })
         }
 }
