@@ -146,7 +146,7 @@ class OmnixJsonImporter(
                                     countriesRepository.getOrCreateDenomination(
                                         countryIdToUse!!,
                                         denominationModel.name,
-                                        // Pass name as symbol to match legacy ColnectImporter behavior
+                                        // Pass name as symbol to match legacy Colnect import behavior
                                         denominationModel.name,
                                     )
                             }

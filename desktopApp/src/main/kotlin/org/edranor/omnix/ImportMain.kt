@@ -19,7 +19,6 @@
 
 package org.edranor.omnix
 
-import org.edranor.omnix.importer.ColnectImporter
 import java.io.File
 
 /**
@@ -47,8 +46,19 @@ fun main() {
     val publishersRepo = koinApp.koin.get<org.edranor.omnix.feature.catalog.data.PublishersRepository>()
     val countriesRepo = koinApp.koin.get<org.edranor.omnix.feature.referencedata.data.CountriesRepository>()
     val referenceItemsRepo = koinApp.koin.get<org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository>()
+    val dataSourcesRepo = koinApp.koin.get<org.edranor.omnix.feature.referencedata.data.DataSourcesRepository>()
+    val inventoryRepo = koinApp.koin.get<org.edranor.omnix.feature.inventory.data.InventoryRepository>()
 
-    val importer = ColnectImporter(categoriesRepo, publishersRepo, countriesRepo, referenceItemsRepo)
+    val jsonImporter =
+        org.edranor.omnix.importer.OmnixJsonImporter(
+            categoriesRepository = categoriesRepo,
+            countriesRepository = countriesRepo,
+            publishersRepository = publishersRepo,
+            referenceItemsRepository = referenceItemsRepo,
+            dataSourcesRepository = dataSourcesRepo,
+            inventoryRepository = inventoryRepo,
+        )
+    val importer = org.edranor.omnix.importer.ColnectQuickJsImporter(jsonImporter)
 
     // Locate the import-data directory (assuming script runs from project root)
     val importDir = File("import-data")

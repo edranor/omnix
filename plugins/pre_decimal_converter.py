@@ -5,34 +5,45 @@ import re
 
 def convert_pre_decimal_to_pence(face_value):
     if not face_value:
-        return None
-        
-    face_value = face_value.strip()
+        return None, False
+
+    face_value = face_value.strip().lower()
     
-    # Optional pound symbol £, followed by shillings, and pence
-    # e.g., £2/10, 2'6, 1/-, 2/-
-    match = re.match(r'^(£?)(\d+)[\'/](-|\d+)s?$', face_value)
+    # normalize fractions and typography
+    normalized = face_value.replace('½', '.5').replace('¼', '.25').replace('¾', '.75')
+    normalized = re.sub(r'[\'’‘´]', '/', normalized)
     
-    if match:
-        has_pound = match.group(1) == '£'
-        shillings = float(match.group(2))
-        pence_str = match.group(3)
+    if ' 1/2' in normalized:
+        normalized = normalized.replace(' 1/2', '.5')
+    elif normalized.startswith('1/2'):
+        normalized = normalized.replace('1/2', '.5', 1)
+    
+    number_pattern = r'(?:\d*\.\d+|\d+)'
+    
+    m = re.match(rf'^£({number_pattern})$', normalized)
+    if m: return float(m.group(1)) * 240.0, True
+
+    m = re.match(rf'^({number_pattern})d$', normalized)
+    if m: return float(m.group(1)), False
         
-        if pence_str == '-':
-            pence = 0.0
-        else:
-            pence = float(pence_str)
-            
-        total_pence = (shillings * 12.0) + pence
-        if has_pound:
-             # Wait, if it has pounds, £2/10 usually means £2, 10 shillings (0 pence).
-             # Let's adjust math if it's £2/10
-             # For £2/10: shillings=2, pence_str=10? No, that's Pounds and Shillings.
-             # If someone types £2/10, it's 2 Pounds (480d) and 10 shillings (120d) = 600d
-             total_pence = (shillings * 240.0) + (pence * 12.0)
-             
-        return total_pence, has_pound
+    m = re.match(r'^(\d+)s$', normalized)
+    if m: return float(m.group(1)) * 12.0, False
+    
+    m = re.match(r'^(\d+)/-$', normalized)
+    if m: return float(m.group(1)) * 12.0, False
+
+    m = re.match(rf'^(\d+)/({number_pattern})[sd]?$', normalized.replace(' ', ''))
+    if m: return (float(m.group(1)) * 12.0) + float(m.group(2)), False
         
+    m = re.match(rf'^(\d+)s({number_pattern})d?$', normalized.replace(' ', ''))
+    if m: return (float(m.group(1)) * 12.0) + float(m.group(2)), False
+
+    m = re.match(rf'^£(\d+)/(\d+)/({number_pattern})[sd]?$', normalized.replace(' ', ''))
+    if m: return (float(m.group(1)) * 240.0) + (float(m.group(2)) * 12.0) + float(m.group(3)), True
+
+    m = re.match(r'^£(\d+)/(\d+)s?$', normalized.replace(' ', ''))
+    if m: return (float(m.group(1)) * 240.0) + (float(m.group(2)) * 12.0), True
+
     return None, False
 
 def main():
@@ -69,23 +80,28 @@ def main():
                 "face_value_num": str(calculated_pence)
             }
             
-            # Apply our prefix and suffix overrides!
-            # If it's something like £2/10, we'll strip the £ from the string, 
-            # save it as prefix, and set suffix to 's'.
+            clean_value = re.sub(r'[\'’‘´]', '/', face_value)
+            
             if has_pound:
-                clean_value = face_value.replace("£", "").replace("s", "")
+                clean_value = clean_value.replace("£", "").strip()
                 updates["face_value"] = clean_value
                 updates["_override_currency_prefix"] = "£"
-                updates["_override_currency_suffix"] = "s"
-            else:
-                # Standard shillings/pence (e.g. 2'6 or 2/6)
-                # Convert ' to / for a cleaner standardized look
-                clean_value = face_value.replace("'", "/")
-                updates["face_value"] = clean_value
                 
-                # As requested, suppress the prefix but set the suffix to 'd' (e.g. 2/6d)
+                if "/" in clean_value and not clean_value.endswith("/-"):
+                    updates["_override_currency_suffix"] = "s"
+                else:
+                    updates["_override_currency_suffix"] = ""
+            else:
+                if clean_value.endswith("s") and ("/" in clean_value or " " in clean_value):
+                    clean_value = clean_value[:-1]
+                    
                 updates["_override_currency_prefix"] = ""
-                updates["_override_currency_suffix"] = "d"
+                if clean_value.endswith("d") or clean_value.endswith("/-") or clean_value.endswith("s"):
+                    updates["face_value"] = clean_value
+                    updates["_override_currency_suffix"] = ""
+                else:
+                    updates["face_value"] = clean_value
+                    updates["_override_currency_suffix"] = "d"
 
             bulk_updates[item_id] = updates
             converted_count += 1
