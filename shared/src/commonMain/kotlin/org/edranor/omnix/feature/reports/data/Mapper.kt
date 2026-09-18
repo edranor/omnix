@@ -27,6 +27,7 @@ fun Page_set.toDomainModel() =
         defaultSubHeader = default_sub_header,
         defaultFooter = default_footer,
         datasetId = dataset_id,
+        title = title,
     )
 
 /** Maps a domain [PageSetModel] to a [Page_set] database entity. */
@@ -34,6 +35,7 @@ fun PageSetModel.toEntity() =
     Page_set(
         id = id,
         name = name,
+        title = title,
         template_filename = templateFilename,
         page_width = pageWidth,
         page_height = pageHeight,
@@ -91,6 +93,8 @@ fun Page_element.toDomainModel() =
         width = width,
         textContent = text_content,
         textAlignment = text_alignment,
+        fontFamily = font_family,
+        fontSize = font_size,
         hPosition = h_position,
         vPosition = v_position,
     )
@@ -106,6 +110,8 @@ fun PageElementModel.toEntity() =
         width = width,
         text_content = textContent,
         text_alignment = textAlignment,
+        font_family = fontFamily,
+        font_size = fontSize,
         h_position = hPosition,
         v_position = vPosition,
     )
@@ -121,6 +127,8 @@ fun Printable_page_element_view.toDomainModel() =
         width = width,
         textContent = text_content,
         textAlignment = text_alignment,
+        fontFamily = font_family,
+        fontSize = font_size,
         hPosition = h_position,
         vPosition = v_position,
         referenceTitle = reference_title,

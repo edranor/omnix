@@ -105,11 +105,11 @@ class PageSetListViewModel(
         /** Clears the feedback message. */
         object ClearMessage : Action
 
-        /** Creates a new page set with the given name and template. */
-        data class CreatePageSet(val name: String, val templateFilename: String?) : Action
+        /** Creates a new page set with the given name, template, and title. */
+        data class CreatePageSet(val name: String, val templateFilename: String?, val title: String? = null) : Action
 
         /** Deprecated alias. */
-        data class CreateAlbum(val name: String, val templateFilename: String?) : Action
+        data class CreateAlbum(val name: String, val templateFilename: String?, val title: String? = null) : Action
 
         /** Deletes a page set by its identifier. */
         data class DeletePageSet(val id: String) : Action
@@ -141,8 +141,8 @@ class PageSetListViewModel(
             is Action.LoadPageSets, Action.LoadAlbums -> handleLoadPageSets()
             is Action.LoadTemplates -> handleLoadTemplates()
             is Action.ClearMessage -> handleClearMessage()
-            is Action.CreatePageSet -> handleCreatePageSet(action.name, action.templateFilename)
-            is Action.CreateAlbum -> handleCreatePageSet(action.name, action.templateFilename)
+            is Action.CreatePageSet -> handleCreatePageSet(action.name, action.templateFilename, action.title)
+            is Action.CreateAlbum -> handleCreatePageSet(action.name, action.templateFilename, action.title)
             is Action.DeletePageSet -> handleDeletePageSet(action.id)
             is Action.DeleteAlbum -> handleDeletePageSet(action.id)
             is Action.UpdatePageSet -> handleUpdatePageSet(action.updatedPageSet)
@@ -155,28 +155,36 @@ class PageSetListViewModel(
 
     private fun handleLoadDatasets() {
         viewModelScope.launch {
-            pageSetRepository.getAllSavedDatasets().collect { d ->
-                _state.update { reduce(it, Action.SetDatasets(d)) }
+            try {
+                val datasets = pageSetRepository.getAllSavedDatasets().first()
+                _state.update { reduce(it, Action.SetDatasets(datasets)) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // ignore
             }
         }
     }
 
     private fun handleLoadPageSets() {
         viewModelScope.launch {
-            val sets = pageSetRepository.getAllPageSets()
-            _state.update { reduce(it, Action.SetPageSets(sets)) }
+            try {
+                val pageSets = pageSetRepository.getAllPageSets()
+                _state.update { reduce(it, Action.SetPageSets(pageSets)) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                e.printStackTrace()
+                _state.update { reduce(it, Action.SetMessage("Error loading page sets: ${e.message}")) }
+            }
         }
     }
 
     private fun handleLoadTemplates() {
         viewModelScope.launch {
-            if (settingsRepository == null) return@launch
             try {
-                var path = settingsRepository.templatesLocation.first()
-                if (path.isBlank()) {
-                    path = externalToolsLauncher.getDefaultTemplatesDir()
-                }
-                if (path.isNotBlank()) {
+                val path = settingsRepository?.templatesLocation?.first()
+                if (path != null && path.isNotBlank()) {
                     val files = externalToolsLauncher.listTemplates(path)
                     _state.update { reduce(it, Action.SetTemplates(files)) }
                 } else {
@@ -197,6 +205,7 @@ class PageSetListViewModel(
     private fun handleCreatePageSet(
         name: String,
         templateFilename: String?,
+        title: String? = null,
     ) {
         viewModelScope.launch {
             try {
@@ -204,6 +213,7 @@ class PageSetListViewModel(
                     PageSetModel(
                         id = "pageset_" + generateUuidString(),
                         name = name,
+                        title = title,
                         templateFilename = templateFilename,
                         pageWidth = 215.9,
                         pageHeight = 279.4,
@@ -214,7 +224,7 @@ class PageSetListViewModel(
                         horizontalSpacing = 5.0,
                         verticalSpacing = 5.0,
                         mountBorderSize = 2.0,
-                        defaultHeader = name,
+                        defaultHeader = title ?: name,
                         defaultSubHeader = null,
                         defaultFooter = null,
                         datasetId = null,

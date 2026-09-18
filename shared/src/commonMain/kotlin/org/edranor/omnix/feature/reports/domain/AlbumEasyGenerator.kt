@@ -18,6 +18,7 @@
 package org.edranor.omnix.feature.reports.domain
 
 import kotlinx.coroutines.flow.first
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 
 /**
@@ -38,6 +39,7 @@ class AlbumEasyGenerator(
      * @param templateContent Template markup text to render.
      * @return Formatted AlbumEasy file contents as a string.
      */
+    @Suppress("CyclomaticComplexMethod")
     suspend fun generateContent(
         pageSet: PageSetModel,
         pages: List<Pair<PageModel, List<PageElementModel>>>,
@@ -51,9 +53,10 @@ class AlbumEasyGenerator(
                         var w = 40.0
                         var h = 40.0
                         var title = ""
+                        var refItem: ReferenceItemModel? = null
 
                         if (refId != null) {
-                            val refItem = referenceItemsRepository.getReferenceItemById(refId).first()
+                            refItem = referenceItemsRepository.getReferenceItemById(refId).first()
                             if (refItem != null) {
                                 title = refItem.title.replace("\"", "\\\"")
                                 try {
@@ -71,17 +74,39 @@ class AlbumEasyGenerator(
                             }
                         }
 
+                        val rawText = element.textContent ?: ""
+                        val escapedText = rawText.replace("\"", "\\\"").replace("\r\n", "\\n").replace("\n", "\\n")
+
                         mapOf(
                             "type" to element.elementType.uppercase(),
                             "title" to title,
                             "width" to w,
                             "height" to h,
-                            "text_content" to (element.textContent ?: ""),
+                            "text_content" to escapedText,
                             "text_alignment" to (element.textAlignment ?: "CENTER"),
+                            "font_family" to (element.fontFamily ?: "HN"),
+                            "font_size" to (element.fontSize ?: 10.0),
+                            "item" to refItem,
+                            "catalog_code" to (refItem?.catalogCode ?: ""),
+                            "issue_year" to (refItem?.issueYear ?: ""),
+                            "issue_date" to (refItem?.issueDate ?: ""),
+                            "face_value" to (refItem?.faceValue ?: ""),
+                            "country" to (refItem?.countryName ?: ""),
+                            "country_name" to (refItem?.countryName ?: ""),
+                            "country_short_name" to (refItem?.countryShortName ?: ""),
+                            "category_name" to (refItem?.categoryName ?: ""),
+                            "category_code" to (refItem?.categoryCode ?: ""),
+                            "default_catalog_name" to (refItem?.defaultCatalogName ?: ""),
+                            "default_catalog_full_name" to (refItem?.defaultCatalogFullName ?: ""),
+                            "source_code" to (refItem?.sourceCode ?: ""),
+                            "source_full_name" to (refItem?.sourceFullName ?: ""),
+                            "denomination_name" to (refItem?.denominationName ?: ""),
                         )
                     }
 
                 mapOf(
+                    "title" to (page.title ?: ""),
+                    "sequence" to page.sequence,
                     "header" to (page.header ?: pageSet.defaultHeader ?: ""),
                     "sub_header" to (page.subHeader ?: pageSet.defaultSubHeader ?: ""),
                     "footer" to (page.footer ?: pageSet.defaultFooter ?: ""),
@@ -91,13 +116,19 @@ class AlbumEasyGenerator(
 
         val pageSetData =
             mapOf(
-                "title" to pageSet.name,
+                "title" to (pageSet.title ?: pageSet.name),
+                "name" to pageSet.name,
                 "mount_border" to (pageSet.mountBorderSize ?: 0.0),
                 "v_spacing" to (pageSet.verticalSpacing ?: 5.0),
                 "h_spacing" to (pageSet.horizontalSpacing ?: 5.0),
                 "default_header" to (pageSet.defaultHeader ?: ""),
                 "default_sub_header" to (pageSet.defaultSubHeader ?: ""),
                 "default_footer" to (pageSet.defaultFooter ?: ""),
+                "left_margin" to (pageSet.leftMargin ?: 10.0),
+                "right_margin" to (pageSet.rightMargin ?: 10.0),
+                "top_margin" to (pageSet.topMargin ?: 10.0),
+                "bottom_margin" to (pageSet.bottomMargin ?: 10.0),
+                "template_filename" to (pageSet.templateFilename ?: ""),
             )
 
         val context =

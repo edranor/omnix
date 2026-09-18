@@ -45,7 +45,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -74,6 +73,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.reports.presentation.TemplateManagementViewModel
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.TooltipIconButton
 import org.edranor.omnix.ui.components.pageUpDownScroll
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -188,13 +188,22 @@ fun TemplateManagementScreen(
             TopAppBar(
                 title = { Text("Manage Templates") },
                 actions = {
-                    IconButton(onClick = { viewModel.processIntent(TemplateManagementViewModel.Action.LoadTemplates) }) {
+                    TooltipIconButton(
+                        text = "Refresh Templates",
+                        onClick = { viewModel.processIntent(TemplateManagementViewModel.Action.LoadTemplates) },
+                    ) {
                         Icon(imageVector = Icons.Outlined.Refresh, contentDescription = "Refresh")
                     }
-                    IconButton(onClick = { showCreateDialog = true }) {
+                    TooltipIconButton(
+                        text = "New Template",
+                        onClick = { showCreateDialog = true },
+                    ) {
                         Icon(imageVector = Icons.Outlined.Add, contentDescription = "New Template")
                     }
-                    IconButton(onClick = onBack) {
+                    TooltipIconButton(
+                        text = "Close",
+                        onClick = onBack,
+                    ) {
                         Icon(imageVector = Icons.Outlined.Close, contentDescription = "Close")
                     }
                 },
@@ -286,7 +295,8 @@ fun TemplateManagementScreen(
                                     fontWeight = FontWeight.Medium,
                                     modifier = Modifier.weight(1f),
                                 )
-                                IconButton(
+                                TooltipIconButton(
+                                    text = "Preview Template",
                                     onClick = { viewModel.processIntent(TemplateManagementViewModel.Action.GenerateSamplePdf(filename)) },
                                 ) {
                                     Icon(
@@ -295,7 +305,8 @@ fun TemplateManagementScreen(
                                         tint = MaterialTheme.colorScheme.primary,
                                     )
                                 }
-                                IconButton(
+                                TooltipIconButton(
+                                    text = "Edit Template",
                                     onClick = { viewModel.processIntent(TemplateManagementViewModel.Action.OpenTemplate(filename)) },
                                 ) {
                                     Icon(
@@ -304,7 +315,10 @@ fun TemplateManagementScreen(
                                         tint = MaterialTheme.colorScheme.primary,
                                     )
                                 }
-                                IconButton(onClick = { templateToDelete = filename }) {
+                                TooltipIconButton(
+                                    text = "Delete Template",
+                                    onClick = { templateToDelete = filename },
+                                ) {
                                     Icon(
                                         imageVector = Icons.Outlined.Delete,
                                         contentDescription = "Delete Template",

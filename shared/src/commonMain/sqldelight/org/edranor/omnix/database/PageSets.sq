@@ -19,13 +19,13 @@
 
 insertPageSet:
 INSERT INTO page_set (
-    id, name, template_filename, page_width, page_height, top_margin, bottom_margin, left_margin, right_margin,
+    id, name, title, template_filename, page_width, page_height, top_margin, bottom_margin, left_margin, right_margin,
     horizontal_spacing, vertical_spacing, mount_border_size, default_header, default_sub_header, default_footer, dataset_id
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 updatePageSet:
 UPDATE page_set SET
-    name = ?, template_filename = ?, page_width = ?, page_height = ?, top_margin = ?, bottom_margin = ?, left_margin = ?, right_margin = ?,
+    name = ?, title = ?, template_filename = ?, page_width = ?, page_height = ?, top_margin = ?, bottom_margin = ?, left_margin = ?, right_margin = ?,
     horizontal_spacing = ?, vertical_spacing = ?, mount_border_size = ?, default_header = ?, default_sub_header = ?, default_footer = ?, dataset_id = ?
 WHERE id = ?;
 
@@ -64,12 +64,12 @@ SELECT * FROM printable_page WHERE page_set_id = ? ORDER BY sequence ASC;
 
 insertPageElement:
 INSERT INTO page_element (
-    id, page_id, sequence, element_type, reference_item_id, width, text_content, text_alignment, h_position, v_position
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    id, page_id, sequence, element_type, reference_item_id, width, text_content, text_alignment, font_family, font_size, h_position, v_position
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 updatePageElement:
 UPDATE page_element SET
-    sequence = ?, element_type = ?, reference_item_id = ?, width = ?, text_content = ?, text_alignment = ?, h_position = ?, v_position = ?
+    sequence = ?, element_type = ?, reference_item_id = ?, width = ?, text_content = ?, text_alignment = ?, font_family = ?, font_size = ?, h_position = ?, v_position = ?
 WHERE id = ?;
 
 deletePageElement:

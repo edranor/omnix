@@ -19,6 +19,7 @@ package org.edranor.omnix.feature.reports.domain
  * @property defaultSubHeader Default page sub-header text.
  * @property defaultFooter Default page footer text.
  * @property datasetId Optional dataset ID associated with this page set.
+ * @property title Optional title of the page set.
  */
 data class PageSetModel(
     val id: String,
@@ -37,6 +38,7 @@ data class PageSetModel(
     val defaultSubHeader: String?,
     val defaultFooter: String?,
     val datasetId: String?,
+    val title: String? = null,
 )
 
 typealias AlbumModel = PageSetModel
@@ -82,6 +84,8 @@ data class PageModel(
  * @property textAlignment Alignment of text ("L", "C", "R").
  * @property hPosition Explicit horizontal coordinate offset in millimeters.
  * @property vPosition Explicit vertical coordinate offset in millimeters.
+ * @property fontFamily Optional font family for text elements.
+ * @property fontSize Optional font size for text elements.
  * @property referenceTitle Cached title of the referenced catalog item.
  * @property referenceYear Cached year of the referenced catalog item.
  * @property referenceDate Cached issue date of the referenced catalog item.
@@ -98,8 +102,10 @@ data class PageElementModel(
     val width: Double?,
     val textContent: String?,
     val textAlignment: String?,
-    val hPosition: Double?,
-    val vPosition: Double?,
+    val hPosition: Double? = null,
+    val vPosition: Double? = null,
+    val fontFamily: String? = null,
+    val fontSize: Double? = null,
     val referenceTitle: String? = null,
     val referenceYear: Long? = null,
     val referenceDate: String? = null,

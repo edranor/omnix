@@ -74,6 +74,8 @@ class PageElementOperationsUseCase(
      * @param width Optional custom width.
      * @param textContent Optional text content for text elements.
      * @param textAlignment Optional alignment string ("LEFT", "CENTER", "RIGHT").
+     * @param fontFamily Optional font family for text elements.
+     * @param fontSize Optional font size for text elements.
      * @return Updated list of [PageElementModel] for the page.
      */
     suspend fun addElement(
@@ -84,6 +86,8 @@ class PageElementOperationsUseCase(
         width: Double? = null,
         textContent: String? = null,
         textAlignment: String? = null,
+        fontFamily: String? = null,
+        fontSize: Double? = null,
     ): List<PageElementModel> {
         val currentSeq = currentElements.maxOfOrNull { it.sequence } ?: 0L
         val newElement =
@@ -98,6 +102,8 @@ class PageElementOperationsUseCase(
                 textAlignment = textAlignment,
                 hPosition = null,
                 vPosition = null,
+                fontFamily = fontFamily,
+                fontSize = fontSize,
             )
         pageSetRepository.insertElement(newElement)
         return pageSetRepository.getElementsForPage(pageId)

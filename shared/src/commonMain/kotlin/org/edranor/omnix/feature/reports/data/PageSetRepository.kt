@@ -62,6 +62,7 @@ open class PageSetRepository(
             queries.insertPageSet(
                 id = entity.id,
                 name = entity.name,
+                title = entity.title,
                 template_filename = entity.template_filename,
                 page_width = entity.page_width,
                 page_height = entity.page_height,
@@ -86,6 +87,7 @@ open class PageSetRepository(
             queries.updatePageSet(
                 id = entity.id,
                 name = entity.name,
+                title = entity.title,
                 template_filename = entity.template_filename,
                 page_width = entity.page_width,
                 page_height = entity.page_height,
@@ -190,6 +192,8 @@ open class PageSetRepository(
                 width = entity.width,
                 text_content = entity.text_content,
                 text_alignment = entity.text_alignment,
+                font_family = entity.font_family,
+                font_size = entity.font_size,
                 h_position = entity.h_position,
                 v_position = entity.v_position,
             )
@@ -207,6 +211,8 @@ open class PageSetRepository(
                 width = entity.width,
                 text_content = entity.text_content,
                 text_alignment = entity.text_alignment,
+                font_family = entity.font_family,
+                font_size = entity.font_size,
                 h_position = entity.h_position,
                 v_position = entity.v_position,
             )
@@ -236,6 +242,8 @@ open class PageSetRepository(
                     width = element.width,
                     text_content = element.text_content,
                     text_alignment = element.text_alignment,
+                    font_family = element.font_family,
+                    font_size = element.font_size,
                     h_position = element.h_position,
                     v_position = element.v_position,
                 )

@@ -280,23 +280,40 @@ When you generate an album, Omnix provides a powerful data model (the `context`)
 ### The Data Model
 The following variables are exposed to your template:
 
-- `album`: An object containing the album's global settings.
-  - `album.title`: The name of the album.
-  - `album.mount_border`: The default mount border size.
-  - `album.v_spacing`: The vertical spacing.
-  - `album.h_spacing`: The horizontal spacing.
-  - `album.default_header`, `album.default_sub_header`, `album.default_footer`: Default texts for the page.
+- `page_set` (also accessible as `album` for backward compatibility): An object containing the page set's global settings.
+  - `page_set.title`: The title of the page set (falls back to name if empty).
+  - `page_set.name`: The identifier name of the page set.
+  - `page_set.mount_border`: The default mount border size.
+  - `page_set.v_spacing`: The vertical spacing.
+  - `page_set.h_spacing`: The horizontal spacing.
+  - `page_set.left_margin`, `page_set.right_margin`, `page_set.top_margin`, `page_set.bottom_margin`: Page margins.
+  - `page_set.default_header`, `page_set.default_sub_header`, `page_set.default_footer`: Default texts for the page.
 
 - `pages`: A list of page objects. Each `page` contains:
-  - `page.header`, `page.sub_header`, `page.footer`: The text for this specific page (falls back to album defaults if left empty).
+  - `page.title`: The title of the page.
+  - `page.sequence`: The page sequence number.
+  - `page.header`, `page.sub_header`, `page.footer`: The text for this specific page (falls back to page set defaults if left empty).
   - `page.elements`: A list of elements on the page.
 
 - `element`: An object inside `page.elements` representing a stamp, text block, spacer, or line break.
   - `element.type`: The type of element (`ITEM`, `TEXT`, `SPACER`, `LINE_BREAK`).
   - `element.title`: The title of the collectible (only for `ITEM`).
   - `element.width`, `element.height`: The dimensions of the element (for `ITEM` or `SPACER`).
-  - `element.text_content`: The text content (for `TEXT`).
+  - `element.text_content`: The text content (for `TEXT`, with quotes and newlines escaped for AlbumEasy).
   - `element.text_alignment`: The alignment (`LEFT`, `CENTER`, `RIGHT`).
+  - `element.font_family`: Font family (defaults to `"HN"`).
+  - `element.font_size`: Font size (defaults to `10.0`).
+  - `element.item`: The full `ReferenceItemModel` object, allowing access to all item properties and details (e.g. `{{ element.item.details["Colors"] }}` or `{{ element.item.catalog_code }}`).
+  - Convenience item properties (also in snake_case):
+    - `element.catalog_code`: The item's catalog reference code.
+    - `element.issue_year`: The numerical issue year.
+    - `element.issue_date`: The issue date string.
+    - `element.face_value`: The face value.
+    - `element.country` / `element.country_name`: The country name.
+    - `element.country_short_name`: Short country code.
+    - `element.category_name`: The category name.
+    - `element.category_code`: The category code.
+    - `element.denomination_name`: The denomination name.
 
 ### Page Layout Philosophy ("Dumb Templates, Smart Data")
 To ensure your visual page preview accurately reflects the final generated PDF, Omnix encourages moving structural layout logic out of the Jinja template and into the **Page Elements** themselves. 
@@ -307,11 +324,11 @@ Instead of writing complex template logic to count items and automatically wrap 
 Here is a comprehensive example demonstrating loops, conditionals, variables, and math. You can automatically generate this file by clicking the **Manage Templates** (Document icon) button in the Top App Bar of the **Page Sets** screen, and then clicking **Create Default Template**.
 
 ```jinja
-ALBUM_TITLE ("{{ album.title }}")
+ALBUM_TITLE ("{{ page_set.title }}")
 ALBUM_AUTHOR ("Omnix")
 ALBUM_PAGES_SIZE (215.9 279.4)
-ALBUM_PAGES_MARGINS (20 20 20 20)
-ALBUM_PAGES_SPACING ({{ album.v_spacing }} {{ album.h_spacing }})
+ALBUM_PAGES_MARGINS ({{ page_set.top_margin }} {{ page_set.bottom_margin }} {{ page_set.left_margin }} {{ page_set.right_margin }})
+ALBUM_PAGES_SPACING ({{ page_set.v_spacing }} {{ page_set.h_spacing }})
 
 {% for page in pages %}
 PAGE_START
@@ -324,30 +341,51 @@ PAGE_TEXT_CENTRE (HN 14 "{{ page.header }}")
 PAGE_TEXT_CENTRE (HN 12 "{{ page.sub_header }}")
 {% endif %}
 
-{# Start the first row #}
-ROW_START_ES (HN 10 0.25 )
-
+{% set row_started = false %}
 {% for element in page.elements %}
 {% if element.type == "ITEM" %}
+{% if not row_started %}
+ROW_START_FS (HN 10 0.25 {{ page_set.h_spacing }})
+{% set row_started = true %}
+{% endif %}
 {# Add mount margin to stamp #}
-STAMP_ADD ({{ element.width + (album.mount_border * 2) }} {{ element.height + (album.mount_border * 2) }} "" "" "{{ element.title }}" "")
+STAMP_ADD ({{ element.width + (page_set.mount_border * 2) }} {{ element.height + (page_set.mount_border * 2) }} "" "" "{{ element.title }}" "")
 
 {% elseif element.type == "LINE_BREAK" %}
 {# Start a new row #}
+{% if element.text_alignment == "ES" %}
 ROW_START_ES (HN 10 0.25)
+{% elseif element.text_alignment == "LS" %}
+ROW_START_LS (HN 10 0.25 {{ page_set.h_spacing }})
+{% else %}
+ROW_START_FS (HN 10 0.25 {{ page_set.h_spacing }})
+{% endif %}
+{% set row_started = true %}
 
 {% elseif element.type == "SPACER" %}
+{% if not row_started %}
+ROW_START_FS (HN 10 0.25 {{ page_set.h_spacing }})
+{% set row_started = true %}
+{% endif %}
+{% if element.width < 0 %}
+{# Auto spacer: 0 width blank stamp allows ROW_START_ES to distribute space evenly #}
+STAMP_ADD_BLANK (0 0.1 "")
+{% else %}
 {# Add an invisible spacer stamp (no border/text) #}
 STAMP_ADD_BLANK ({{ element.width }} 0.1 "")
+{% endif %}
 
 {% elseif element.type == "TEXT" %}
+{% set font_fam = element.font_family ? element.font_family : "HN" %}
+{% set font_sz = element.font_size ? element.font_size : 10 %}
 {% if element.text_alignment == "LEFT" %}
-PAGE_TEXT_LEFT (HN 10 "{{ element.text_content }}")
+PAGE_TEXT ({{ font_fam }} {{ font_sz }} "{{ element.text_content }}")
 {% elseif element.text_alignment == "RIGHT" %}
-PAGE_TEXT_RIGHT (HN 10 "{{ element.text_content }}")
+PAGE_TEXT_RIGHT ({{ font_fam }} {{ font_sz }} "{{ element.text_content }}")
 {% else %}
-PAGE_TEXT_CENTRE (HN 10 "{{ element.text_content }}")
+PAGE_TEXT_CENTRE ({{ font_fam }} {{ font_sz }} "{{ element.text_content }}")
 {% endif %}
+{% set row_started = false %}
 {% endif %}
 {% endfor %}
 

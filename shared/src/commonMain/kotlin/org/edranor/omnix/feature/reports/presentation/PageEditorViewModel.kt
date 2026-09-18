@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
@@ -54,6 +55,7 @@ import org.edranor.omnix.feature.reports.domain.repository.PageSetRepository
  * @param albumEasyGenerator Markup generator for AlbumEasy.
  * @param albumEasyRunner Process runner for AlbumEasy.
  * @param categoriesRepository Repository for categories.
+ * @param externalToolsLauncher Platform launcher for external editors and templates.
  * @param pagePdfGenerationUseCase Use case generating page PDF documents.
  * @param pageElementOperationsUseCase Use case managing element CRUD and layout operations.
  */
@@ -66,8 +68,9 @@ class PageEditorViewModel(
     private val albumEasyGenerator: AlbumEasyGenerator,
     private val albumEasyRunner: AlbumEasyRunner,
     private val categoriesRepository: CategoriesRepository,
+    private val externalToolsLauncher: ExternalToolsLauncher = ExternalToolsLauncher(),
     private val pagePdfGenerationUseCase: GeneratePagePdfUseCase =
-        GeneratePagePdfUseCase(pageSetRepository, settingsRepository, albumEasyGenerator, albumEasyRunner),
+        GeneratePagePdfUseCase(pageSetRepository, settingsRepository, albumEasyGenerator, albumEasyRunner, externalToolsLauncher),
     private val pageElementOperationsUseCase: PageElementOperationsUseCase =
         PageElementOperationsUseCase(pageSetRepository, autoLayoutEngine),
 ) : ViewModel() {
@@ -139,6 +142,8 @@ class PageEditorViewModel(
             val width: Double? = null,
             val textContent: String? = null,
             val textAlignment: String? = null,
+            val fontFamily: String? = null,
+            val fontSize: Double? = null,
         ) : Action
 
         /** Deletes an element from the page. */
@@ -152,6 +157,21 @@ class PageEditorViewModel(
 
         /** Computes and applies automatic layout and row breaks. */
         data class ApplyAutoLayout(val pageSetId: String) : Action
+
+        /** Opens external text editor to edit active template. */
+        object EditTemplateExternal : Action
+
+        /** Opens internal dialog to edit active template. */
+        object OpenInternalTemplateEditor : Action
+
+        /** Updates text in the internal template editor dialog. */
+        data class UpdateTemplateEditorContent(val content: String) : Action
+
+        /** Saves changes made in the internal template editor. */
+        object SaveInternalTemplate : Action
+
+        /** Dismisses the internal template editor dialog. */
+        object DismissInternalTemplateEditor : Action
     }
 
     init {
@@ -186,6 +206,11 @@ class PageEditorViewModel(
             is Action.UpdateElement -> handleUpdateElement(action)
             is Action.ReorderElements -> handleReorderElements(action)
             is Action.ApplyAutoLayout -> handleApplyAutoLayout(action)
+            is Action.EditTemplateExternal -> handleEditTemplateExternal()
+            is Action.OpenInternalTemplateEditor -> handleOpenInternalTemplateEditor()
+            is Action.UpdateTemplateEditorContent -> _state.update { it.copy(templateEditorContent = action.content) }
+            is Action.SaveInternalTemplate -> handleSaveInternalTemplate()
+            is Action.DismissInternalTemplateEditor -> _state.update { it.copy(showTemplateEditorDialog = false) }
             else -> _state.update { reduce(it, action) }
         }
     }
@@ -274,9 +299,67 @@ class PageEditorViewModel(
                     width = action.width,
                     textContent = action.textContent,
                     textAlignment = action.textAlignment,
+                    fontFamily = action.fontFamily,
+                    fontSize = action.fontSize,
                 )
             _state.update { reduce(it, Action.SetElements(elems)) }
             fetchItemDetails(elems)
+        }
+    }
+
+    private fun handleEditTemplateExternal() {
+        val ps = _state.value.pageSet ?: return
+        viewModelScope.launch {
+            val editorPath = settingsRepository.textEditorPath.first()
+            var templatesLoc = settingsRepository.templatesLocation.first()
+            if (templatesLoc.isBlank()) {
+                templatesLoc = externalToolsLauncher.getDefaultTemplatesDir()
+            }
+            val filename = ps.templateFilename?.ifBlank { "default.jinja" } ?: "default.jinja"
+            val existing = externalToolsLauncher.readTextFile(templatesLoc, filename)
+            if (existing == null) {
+                externalToolsLauncher.createDefaultTemplate(templatesLoc, filename)
+            }
+            val separator = if (templatesLoc.endsWith("/") || templatesLoc.endsWith("\\")) "" else "/"
+            val fullPath = "$templatesLoc$separator$filename"
+            val launched = externalToolsLauncher.launchTextEditor(editorPath, fullPath)
+            if (!launched) {
+                _state.update { reduce(it, Action.SetMessage("Failed to open external editor for: $fullPath")) }
+            }
+        }
+    }
+
+    private fun handleOpenInternalTemplateEditor() {
+        val ps = _state.value.pageSet ?: return
+        viewModelScope.launch {
+            var templatesLoc = settingsRepository.templatesLocation.first()
+            if (templatesLoc.isBlank()) {
+                templatesLoc = externalToolsLauncher.getDefaultTemplatesDir()
+            }
+            val filename = ps.templateFilename?.ifBlank { "default.jinja" } ?: "default.jinja"
+            var content = externalToolsLauncher.readTextFile(templatesLoc, filename)
+            if (content == null) {
+                externalToolsLauncher.createDefaultTemplate(templatesLoc, filename)
+                content = externalToolsLauncher.readTextFile(templatesLoc, filename) ?: ""
+            }
+            _state.update { it.copy(showTemplateEditorDialog = true, templateEditorContent = content) }
+        }
+    }
+
+    private fun handleSaveInternalTemplate() {
+        val ps = _state.value.pageSet ?: return
+        viewModelScope.launch {
+            var templatesLoc = settingsRepository.templatesLocation.first()
+            if (templatesLoc.isBlank()) {
+                templatesLoc = externalToolsLauncher.getDefaultTemplatesDir()
+            }
+            val filename = ps.templateFilename?.ifBlank { "default.jinja" } ?: "default.jinja"
+            val success = externalToolsLauncher.writeTextFile(templatesLoc, filename, _state.value.templateEditorContent)
+            if (success) {
+                _state.update { it.copy(showTemplateEditorDialog = false, message = "Template saved successfully.") }
+            } else {
+                _state.update { it.copy(message = "Failed to save template file.") }
+            }
         }
     }
 

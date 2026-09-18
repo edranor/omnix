@@ -562,30 +562,12 @@ fun SettingsScreen(
                                     )
                                     val albumEasyOutputLocation = state.albumEasyOutputLocation
                                     androidx.compose.material3.OutlinedTextField(
-                                        value = albumEasyOutputLocation.ifEmpty { "Default (Editor Documents Location)" },
+                                        value = albumEasyOutputLocation,
+                                        placeholder = { Text("Default (Editor Documents Location)") },
                                         onValueChange = { newValue ->
                                             viewModel.processIntent(SettingsViewModel.Intent.UpdateAlbumEasyOutputLocation(newValue))
                                         },
                                         modifier = Modifier.fillMaxWidth(),
-                                        trailingIcon = {
-                                            IconButton(
-                                                onClick = {
-                                                    onSelectDirectory(
-                                                        "Select AlbumEasy Output Directory",
-                                                        albumEasyOutputLocation,
-                                                    ) { newPath ->
-                                                        viewModel.processIntent(
-                                                            SettingsViewModel.Intent.UpdateAlbumEasyOutputLocation(newPath),
-                                                        )
-                                                    }
-                                                },
-                                            ) {
-                                                androidx.compose.material3.Icon(
-                                                    Icons.Outlined.Folder,
-                                                    contentDescription = "Browse AlbumEasy Output Directory",
-                                                )
-                                            }
-                                        },
                                     )
 
                                     Text(
@@ -594,25 +576,12 @@ fun SettingsScreen(
                                     )
                                     val templatesLocation = state.templatesLocation
                                     androidx.compose.material3.OutlinedTextField(
-                                        value = templatesLocation.ifEmpty { "Default (Documents/Omnix/Templates)" },
+                                        value = templatesLocation,
+                                        placeholder = { Text("Default (Documents/Omnix/Templates)") },
                                         onValueChange = { newValue ->
                                             viewModel.processIntent(SettingsViewModel.Intent.UpdateTemplatesLocation(newValue))
                                         },
                                         modifier = Modifier.fillMaxWidth(),
-                                        trailingIcon = {
-                                            IconButton(
-                                                onClick = {
-                                                    onSelectDirectory("Select Templates Directory", templatesLocation) { newPath ->
-                                                        viewModel.processIntent(SettingsViewModel.Intent.UpdateTemplatesLocation(newPath))
-                                                    }
-                                                },
-                                            ) {
-                                                androidx.compose.material3.Icon(
-                                                    Icons.Outlined.Folder,
-                                                    contentDescription = "Browse Templates Location",
-                                                )
-                                            }
-                                        },
                                     )
 
                                     Text(

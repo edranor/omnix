@@ -772,6 +772,7 @@ class DatabaseQueriesTest {
             default_header = "Canada",
             default_sub_header = null,
             default_footer = null,
+            title = "Canada Jubilee",
             dataset_id = null,
         )
         pageSetsQueries.insertPrintablePage(
@@ -808,6 +809,8 @@ class DatabaseQueriesTest {
             width = 100.0,
             text_content = "Diamond Jubilee Issue",
             text_alignment = "CENTER",
+            font_family = "HN",
+            font_size = 10.0,
             h_position = 10.0,
             v_position = 5.0,
         )
@@ -822,6 +825,8 @@ class DatabaseQueriesTest {
             width = 35.0,
             text_content = null,
             text_alignment = null,
+            font_family = null,
+            font_size = null,
             h_position = 50.0,
             v_position = 20.0,
         )
@@ -836,6 +841,8 @@ class DatabaseQueriesTest {
             width = 50.0,
             text_content = "Page 2 element",
             text_alignment = "LEFT",
+            font_family = null,
+            font_size = null,
             h_position = 0.0,
             v_position = 0.0,
         )

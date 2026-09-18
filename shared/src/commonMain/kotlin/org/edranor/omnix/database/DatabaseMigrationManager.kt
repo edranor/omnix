@@ -57,6 +57,100 @@ class DatabaseMigrationManager {
         }
 
         ensureInventoryItemViewUpToDate(driver)
+        ensurePageSetColumnsUpToDate(driver)
+        ensurePageElementColumnsUpToDate(driver)
+    }
+
+    private fun ensurePageSetColumnsUpToDate(driver: SqlDriver) {
+        val hasTitle =
+            driver.executeQuery(
+                identifier = null,
+                sql = "PRAGMA table_info(page_set);",
+                mapper = { cursor ->
+                    var found = false
+                    while (cursor.next().value) {
+                        if (cursor.getString(1) == "title") {
+                            found = true
+                            break
+                        }
+                    }
+                    app.cash.sqldelight.db.QueryResult.Value(found)
+                },
+                parameters = 0,
+                binders = null,
+            ).value
+
+        if (!hasTitle) {
+            try {
+                driver.execute(null, "ALTER TABLE page_set ADD COLUMN title TEXT;", 0)
+            } catch (e: Exception) {
+                // Column might already exist
+            }
+        }
+    }
+
+    private fun ensurePageElementColumnsUpToDate(driver: SqlDriver) {
+        val columns =
+            driver.executeQuery(
+                identifier = null,
+                sql = "PRAGMA table_info(page_element);",
+                mapper = { cursor ->
+                    val cols = mutableSetOf<String>()
+                    while (cursor.next().value) {
+                        val name = cursor.getString(1)
+                        if (name != null) cols.add(name)
+                    }
+                    app.cash.sqldelight.db.QueryResult.Value(cols)
+                },
+                parameters = 0,
+                binders = null,
+            ).value
+
+        if (!columns.contains("font_family")) {
+            try {
+                driver.execute(null, "ALTER TABLE page_element ADD COLUMN font_family TEXT;", 0)
+            } catch (e: Exception) {
+                // ignore
+            }
+        }
+        if (!columns.contains("font_size")) {
+            try {
+                driver.execute(null, "ALTER TABLE page_element ADD COLUMN font_size REAL;", 0)
+            } catch (e: Exception) {
+                // ignore
+            }
+        }
+
+        // Recreate printable_page_element_view to ensure it selects the new columns
+        driver.execute(null, "DROP VIEW IF EXISTS printable_page_element_view;", 0)
+        driver.execute(
+            null,
+            """
+            CREATE VIEW printable_page_element_view AS
+            SELECT 
+                pe.id,
+                pe.page_id,
+                pe.sequence,
+                pe.element_type,
+                pe.reference_item_id,
+                pe.width,
+                pe.text_content,
+                pe.text_alignment,
+                pe.font_family,
+                pe.font_size,
+                pe.h_position,
+                pe.v_position,
+                ri.title AS reference_title,
+                ri.issue_year AS reference_year,
+                ri.issue_date AS reference_date,
+                ri.face_value AS reference_face_value,
+                ri.country_name AS reference_country_name,
+                ri.primary_image_path AS reference_image_path
+            FROM page_element pe
+            LEFT JOIN reference_item_view ri ON pe.reference_item_id = ri.id;
+            """.trimIndent(),
+            0,
+        )
     }
 
     private fun ensureInventoryItemViewUpToDate(driver: SqlDriver) {

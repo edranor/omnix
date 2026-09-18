@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -40,9 +41,11 @@ import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.PostAdd
+import androidx.compose.material.icons.outlined.TextFormat
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -125,6 +128,9 @@ fun PageEditorScreen(
 
     var showAddTextDialog by remember { mutableStateOf(false) }
     var newTextContent by remember { mutableStateOf("") }
+    var newTextAlignment by remember { mutableStateOf("CENTER") }
+    var newFontFamily by remember { mutableStateOf("HN") }
+    var newFontSize by remember { mutableStateOf("10.0") }
 
     var showAddLineBreakDialog by remember { mutableStateOf(false) }
     var newRowAlignment by remember { mutableStateOf("ES") }
@@ -145,27 +151,57 @@ fun PageEditorScreen(
         }
     }
 
+    if (state.showTemplateEditorDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                viewModel.processIntent(PageEditorViewModel.Action.DismissInternalTemplateEditor)
+            },
+            title = {
+                Text("Edit Template: ${pageSet?.templateFilename?.ifBlank { "default.jinja" } ?: "default.jinja"}")
+            },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedTextField(
+                        value = state.templateEditorContent,
+                        onValueChange = {
+                            viewModel.processIntent(PageEditorViewModel.Action.UpdateTemplateEditorContent(it))
+                        },
+                        modifier = Modifier.fillMaxWidth().height(350.dp),
+                        textStyle =
+                            androidx.compose.ui.text.TextStyle(
+                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                            ),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.processIntent(PageEditorViewModel.Action.SaveInternalTemplate)
+                }) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    viewModel.processIntent(PageEditorViewModel.Action.DismissInternalTemplateEditor)
+                }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+
     if (showAddItemDialog) {
         CatalogPickerDialog(
             savedDatasets = savedDatasets,
+            items = pickerItems,
             searchQuery = pickerSearchQuery,
             selectedDataset = pickerDataset,
-            items = pickerItems,
             onSearchQueryChange = { viewModel.processIntent(PageEditorViewModel.Action.SearchPickerItems(it)) },
             onDatasetSelected = { viewModel.processIntent(PageEditorViewModel.Action.SetPickerDatasetIntent(it)) },
-            onAddSelected = { selectedIds ->
-                if (editingElementId == null) {
-                    viewModel.processIntent(PageEditorViewModel.Action.AddItems(selectedIds))
-                } else {
-                    val element = elements.find { it.id == editingElementId }
-                    if (element != null && selectedIds.isNotEmpty()) {
-                        viewModel.processIntent(
-                            PageEditorViewModel.Action.UpdateElement(element.copy(referenceItemId = selectedIds.first())),
-                        )
-                    }
-                }
+            onAddSelected = { itemIds ->
+                viewModel.processIntent(PageEditorViewModel.Action.AddItems(itemIds))
                 showAddItemDialog = false
-                editingElementId = null
             },
             onLoadImageBlob = { viewModel.loadImageBlob(it) },
             onDismiss = {
@@ -183,30 +219,87 @@ fun PageEditorScreen(
             },
             title = { Text(if (editingElementId == null) "Add Text Area" else "Edit Text Area") },
             text = {
-                Column {
-                    Text("Enter text content:")
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Text Content:")
                     OutlinedTextField(
                         value = newTextContent,
                         onValueChange = { newTextContent = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 3,
+                        maxLines = 6,
                     )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedTextField(
+                            value = newFontFamily,
+                            onValueChange = { newFontFamily = it },
+                            label = { Text("Font Family") },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                        )
+                        OutlinedTextField(
+                            value = newFontSize,
+                            onValueChange = { newFontSize = it },
+                            label = { Text("Font Size") },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                        )
+                    }
+
+                    Text("Text Alignment:", style = MaterialTheme.typography.labelMedium)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        listOf("LEFT", "CENTER", "RIGHT").forEach { align ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                RadioButton(
+                                    selected = newTextAlignment == align,
+                                    onClick = { newTextAlignment = align },
+                                )
+                                Text(
+                                    when (align) {
+                                        "LEFT" -> "Left"
+                                        "CENTER" -> "Center"
+                                        "RIGHT" -> "Right"
+                                        else -> align
+                                    },
+                                )
+                            }
+                        }
+                    }
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
                     if (newTextContent.isNotBlank()) {
+                        val parsedSize = newFontSize.toDoubleOrNull() ?: 10.0
+                        val family = newFontFamily.ifBlank { "HN" }
                         if (editingElementId == null) {
                             viewModel.processIntent(
                                 PageEditorViewModel.Action.AddElement(
                                     type = "TEXT",
                                     textContent = newTextContent,
-                                    textAlignment = "CENTER",
+                                    textAlignment = newTextAlignment,
+                                    fontFamily = family,
+                                    fontSize = parsedSize,
                                 ),
                             )
                         } else {
                             val element = elements.find { it.id == editingElementId }
                             if (element != null) {
                                 viewModel.processIntent(
-                                    PageEditorViewModel.Action.UpdateElement(element.copy(textContent = newTextContent)),
+                                    PageEditorViewModel.Action.UpdateElement(
+                                        element.copy(
+                                            textContent = newTextContent,
+                                            textAlignment = newTextAlignment,
+                                            fontFamily = family,
+                                            fontSize = parsedSize,
+                                        ),
+                                    ),
                                 )
                             }
                         }
@@ -367,6 +460,16 @@ fun PageEditorScreen(
                         )
                     }
                     TooltipIconButton(
+                        text = "Edit Template (External)",
+                        onClick = { viewModel.processIntent(PageEditorViewModel.Action.EditTemplateExternal) },
+                        icon = Icons.Outlined.Edit,
+                    )
+                    TooltipIconButton(
+                        text = "Edit Template (Internal)",
+                        onClick = { viewModel.processIntent(PageEditorViewModel.Action.OpenInternalTemplateEditor) },
+                        icon = Icons.Outlined.EditNote,
+                    )
+                    TooltipIconButton(
                         text = "Generate PDF",
                         onClick = { viewModel.processIntent(PageEditorViewModel.Action.GeneratePagePdf) },
                         icon = Icons.Outlined.PictureAsPdf,
@@ -395,6 +498,11 @@ fun PageEditorScreen(
                                 text = { Text("Add Text Area") },
                                 onClick = {
                                     showAddMenu = false
+                                    editingElementId = null
+                                    newTextContent = ""
+                                    newTextAlignment = "CENTER"
+                                    newFontFamily = "HN"
+                                    newFontSize = "10.0"
                                     showAddTextDialog = true
                                 },
                             )
@@ -457,6 +565,9 @@ fun PageEditorScreen(
                                 val typeUpper = element.elementType.uppercase()
                                 if (typeUpper == "TEXT") {
                                     newTextContent = element.textContent ?: ""
+                                    newTextAlignment = element.textAlignment ?: "CENTER"
+                                    newFontFamily = element.fontFamily ?: "HN"
+                                    newFontSize = (element.fontSize ?: 10.0).toString()
                                     showAddTextDialog = true
                                 } else if (typeUpper == "SPACER") {
                                     newSpacerWidth = element.width?.toString() ?: "10.0"
@@ -514,6 +625,9 @@ fun PageEditorScreen(
                                     val typeUpper = element.elementType.uppercase()
                                     if (typeUpper == "TEXT") {
                                         newTextContent = element.textContent ?: ""
+                                        newTextAlignment = element.textAlignment ?: "CENTER"
+                                        newFontFamily = element.fontFamily ?: "HN"
+                                        newFontSize = (element.fontSize ?: 10.0).toString()
                                         showAddTextDialog = true
                                     } else if (typeUpper == "SPACER") {
                                         newSpacerWidth = element.width?.toString() ?: "10.0"
@@ -612,7 +726,7 @@ fun PageElementsList(
                             val icon =
                                 when (typeUpper) {
                                     "ITEM" -> Icons.Outlined.PostAdd
-                                    "TEXT" -> Icons.Outlined.Edit
+                                    "TEXT" -> Icons.Outlined.TextFormat
                                     "SPACER" -> Icons.AutoMirrored.Outlined.ArrowForward
                                     "LINE_BREAK" -> Icons.Outlined.ArrowDownward
                                     else -> Icons.Outlined.PostAdd

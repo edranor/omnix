@@ -249,6 +249,7 @@ CREATE INDEX idx_inventory_item_status ON inventory_item(status);
 CREATE TABLE page_set (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
+    title TEXT,
     template_filename TEXT,
     page_width REAL CHECK (page_width > 0),
     page_height REAL CHECK (page_height > 0),
@@ -288,6 +289,8 @@ CREATE TABLE page_element (
     width REAL CHECK (width >= 0),
     text_content TEXT,
     text_alignment TEXT CHECK (text_alignment IN ('LEFT', 'CENTER', 'RIGHT', 'JUSTIFY')),
+    font_family TEXT,
+    font_size REAL,
     h_position REAL CHECK (h_position >= 0),
     v_position REAL CHECK (v_position >= 0)
 );
@@ -384,6 +387,8 @@ SELECT
     pe.width,
     pe.text_content,
     pe.text_alignment,
+    pe.font_family,
+    pe.font_size,
     pe.h_position,
     pe.v_position,
     ri.title AS reference_title,

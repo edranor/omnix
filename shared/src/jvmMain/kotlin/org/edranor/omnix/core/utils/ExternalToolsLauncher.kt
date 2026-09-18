@@ -50,11 +50,11 @@ actual class ExternalToolsLauncher {
                 defaultTemplateFile.readText()
             } else {
                 """
-                ALBUM_TITLE ("{{ album.title }}")
+                ALBUM_TITLE ("{{ page_set.title }}")
                 ALBUM_AUTHOR ("Omnix")
                 ALBUM_PAGES_SIZE (215.9 279.4)
-                ALBUM_PAGES_MARGINS (20 20 20 20)
-                ALBUM_PAGES_SPACING ({{ album.v_spacing }} {{ album.h_spacing }})
+                ALBUM_PAGES_MARGINS ({{ page_set.top_margin }} {{ page_set.bottom_margin }} {{ page_set.left_margin }} {{ page_set.right_margin }})
+                ALBUM_PAGES_SPACING ({{ page_set.v_spacing }} {{ page_set.h_spacing }})
                 
                 {% for page in pages %}
                 PAGE_START
@@ -67,25 +67,32 @@ actual class ExternalToolsLauncher {
                 PAGE_TEXT_CENTRE (HN 12 "{{ page.sub_header }}")
                 {% endif %}
                 
-                {# Start the first row #}
-                ROW_START_FS (HN 10 0.25 {{ album.h_spacing }})
-                
+                {% set row_started = false %}
                 {% for element in page.elements %}
                 {% if element.type == "ITEM" %}
+                {% if not row_started %}
+                ROW_START_FS (HN 10 0.25 {{ page_set.h_spacing }})
+                {% set row_started = true %}
+                {% endif %}
                 {# Add mount margin to stamp #}
-                STAMP_ADD ({{ element.width + (album.mount_border * 2) }} {{ element.height + (album.mount_border * 2) }} "" "" "{{ element.title }}" "")
+                STAMP_ADD ({{ element.width + (page_set.mount_border * 2) }} {{ element.height + (page_set.mount_border * 2) }} "" "" "{{ element.title }}" "")
                 
                 {% elseif element.type == "LINE_BREAK" %}
                 {# Start a new row #}
                 {% if element.text_alignment == "ES" %}
                 ROW_START_ES (HN 10 0.25)
                 {% elseif element.text_alignment == "LS" %}
-                ROW_START_LS (HN 10 0.25 {{ album.h_spacing }})
+                ROW_START_LS (HN 10 0.25 {{ page_set.h_spacing }})
                 {% else %}
-                ROW_START_FS (HN 10 0.25 {{ album.h_spacing }})
+                ROW_START_FS (HN 10 0.25 {{ page_set.h_spacing }})
                 {% endif %}
+                {% set row_started = true %}
                 
                 {% elseif element.type == "SPACER" %}
+                {% if not row_started %}
+                ROW_START_FS (HN 10 0.25 {{ page_set.h_spacing }})
+                {% set row_started = true %}
+                {% endif %}
                 {% if element.width < 0 %}
                 {# Auto spacer: 0 width blank stamp allows ROW_START_ES to distribute space evenly #}
                 STAMP_ADD_BLANK (0 0.1 "")
@@ -95,13 +102,16 @@ actual class ExternalToolsLauncher {
                 {% endif %}
 
                 {% elseif element.type == "TEXT" %}
+                {% set font_fam = element.font_family ? element.font_family : "HN" %}
+                {% set font_sz = element.font_size ? element.font_size : 10 %}
                 {% if element.text_alignment == "LEFT" %}
-                PAGE_TEXT_LEFT (HN 10 "{{ element.text_content }}")
+                PAGE_TEXT ({{ font_fam }} {{ font_sz }} "{{ element.text_content }}")
                 {% elseif element.text_alignment == "RIGHT" %}
-                PAGE_TEXT_RIGHT (HN 10 "{{ element.text_content }}")
+                PAGE_TEXT_RIGHT ({{ font_fam }} {{ font_sz }} "{{ element.text_content }}")
                 {% else %}
-                PAGE_TEXT_CENTRE (HN 10 "{{ element.text_content }}")
+                PAGE_TEXT_CENTRE ({{ font_fam }} {{ font_sz }} "{{ element.text_content }}")
                 {% endif %}
+                {% set row_started = false %}
                 {% endif %}
                 {% endfor %}
 

@@ -72,6 +72,7 @@ data class CatalogReference(
  * @property images A list of all image paths or URLs associated with this item.
  * @property details Additional sparse metadata details stored as JSON.
  */
+@Suppress("VariableNaming")
 @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
 @Serializable
 data class ReferenceItemModel(
@@ -221,4 +222,19 @@ data class ReferenceItemModel(
                 code.contains("paper_money") || name.contains("paper money") || id.contains("paper_money") ||
                 code.contains("currency") || name.contains("currency")
         }
+
+    // Snake_case property aliases for Pebble template engine
+    val catalog_code: String? get() = catalogCode
+    val issue_year: Long? get() = issueYear
+    val issue_date: String? get() = issueDate
+    val face_value: String get() = displayFaceValue
+    val country_name: String? get() = countryName
+    val country_short_name: String? get() = countryShortName
+    val category_name: String? get() = categoryName
+    val category_code: String? get() = categoryCode
+    val default_catalog_name: String? get() = defaultCatalogName
+    val default_catalog_full_name: String? get() = defaultCatalogFullName
+    val source_code: String? get() = dataSourceCode
+    val source_full_name: String? get() = dataSource
+    val denomination_name: String? get() = displayDenominationName
 }

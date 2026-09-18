@@ -71,13 +71,12 @@ class GeneratePagePdfUseCase(
             return GeneratePdfResult(false, "Error: AlbumEasy Executable Path is not configured in Settings.")
         }
 
-        val templateFile = pageSetData.templateFilename
-        val templateContent =
-            if (templateFile != null && templateFile.isNotBlank()) {
-                externalToolsLauncher.readTextFile(templatesLoc, templateFile) ?: ""
-            } else {
-                ""
-            }
+        val templateFile = pageSetData.templateFilename?.ifBlank { "default.jinja" } ?: "default.jinja"
+        var templateContent = externalToolsLauncher.readTextFile(templatesLoc, templateFile) ?: ""
+        if (templateContent.isBlank()) {
+            externalToolsLauncher.createDefaultTemplate(templatesLoc, "default.jinja")
+            templateContent = externalToolsLauncher.readTextFile(templatesLoc, "default.jinja") ?: ""
+        }
 
         val page =
             pageSetRepository.getPagesForPageSet(pageSetData.id).find { it.id == pageId }
@@ -93,7 +92,8 @@ class GeneratePagePdfUseCase(
 
         val albumEasyOutLoc = settingsRepository.albumEasyOutputLocation.first()
         val tempDir = albumEasyOutLoc.ifBlank { editorLoc.ifBlank { externalToolsLauncher.getDefaultEditorTempDir() } }
-        val tempFile = "${pageSetData.name.replace(" ", "_")}_Page_${page.sequence}.txt"
+        val timestamp = io.ktor.util.date.getTimeMillis()
+        val tempFile = "${pageSetData.name.replace(" ", "_")}_Page_${page.sequence}_$timestamp.txt"
 
         externalToolsLauncher.writeTextFile(tempDir, tempFile, txtContent)
 

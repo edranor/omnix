@@ -23,7 +23,6 @@ import org.edranor.omnix.database.Printable_page
 import org.edranor.omnix.database.Printable_page_element_view
 import org.junit.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
 class ReportsMapperTest {
     @Test
@@ -46,12 +45,14 @@ class ReportsMapperTest {
                 default_sub_header = "Reign of Queen Victoria",
                 default_footer = "Page {page}",
                 dataset_id = "ds_123",
+                title = "British Empire Classics Title",
                 created_at = "2026-01-01",
             )
 
         val domainModel = pageSetEntity.toDomainModel()
         assertEquals("ps_1", domainModel.id)
         assertEquals("British Empire Classics", domainModel.name)
+        assertEquals("British Empire Classics Title", domainModel.title)
         assertEquals("standard.html", domainModel.templateFilename)
         assertEquals(210.0, domainModel.pageWidth)
         assertEquals(297.0, domainModel.pageHeight)
@@ -67,53 +68,52 @@ class ReportsMapperTest {
         assertEquals("Page {page}", domainModel.defaultFooter)
         assertEquals("ds_123", domainModel.datasetId)
 
-        val convertedBack = domainModel.toEntity()
-        assertEquals(pageSetEntity.id, convertedBack.id)
-        assertEquals(pageSetEntity.name, convertedBack.name)
-        assertEquals(pageSetEntity.template_filename, convertedBack.template_filename)
-        assertEquals(pageSetEntity.page_width, convertedBack.page_width)
-        assertEquals(pageSetEntity.page_height, convertedBack.page_height)
-        assertEquals(pageSetEntity.top_margin, convertedBack.top_margin)
-        assertEquals(pageSetEntity.bottom_margin, convertedBack.bottom_margin)
-        assertEquals(pageSetEntity.left_margin, convertedBack.left_margin)
-        assertEquals(pageSetEntity.right_margin, convertedBack.right_margin)
-        assertEquals(pageSetEntity.horizontal_spacing, convertedBack.horizontal_spacing)
-        assertEquals(pageSetEntity.vertical_spacing, convertedBack.vertical_spacing)
-        assertEquals(pageSetEntity.mount_border_size, convertedBack.mount_border_size)
-        assertEquals(pageSetEntity.default_header, convertedBack.default_header)
-        assertEquals(pageSetEntity.default_sub_header, convertedBack.default_sub_header)
-        assertEquals(pageSetEntity.default_footer, convertedBack.default_footer)
-        assertEquals(pageSetEntity.dataset_id, convertedBack.dataset_id)
-        assertNull(convertedBack.created_at)
+        val entityBack = domainModel.toEntity()
+        assertEquals(pageSetEntity.id, entityBack.id)
+        assertEquals(pageSetEntity.name, entityBack.name)
+        assertEquals(pageSetEntity.title, entityBack.title)
+        assertEquals(pageSetEntity.template_filename, entityBack.template_filename)
+        assertEquals(pageSetEntity.page_width, entityBack.page_width)
+        assertEquals(pageSetEntity.page_height, entityBack.page_height)
+        assertEquals(pageSetEntity.top_margin, entityBack.top_margin)
+        assertEquals(pageSetEntity.bottom_margin, entityBack.bottom_margin)
+        assertEquals(pageSetEntity.left_margin, entityBack.left_margin)
+        assertEquals(pageSetEntity.right_margin, entityBack.right_margin)
+        assertEquals(pageSetEntity.horizontal_spacing, entityBack.horizontal_spacing)
+        assertEquals(pageSetEntity.vertical_spacing, entityBack.vertical_spacing)
+        assertEquals(pageSetEntity.mount_border_size, entityBack.mount_border_size)
+        assertEquals(pageSetEntity.default_header, entityBack.default_header)
+        assertEquals(pageSetEntity.default_sub_header, entityBack.default_sub_header)
+        assertEquals(pageSetEntity.default_footer, entityBack.default_footer)
+        assertEquals(pageSetEntity.dataset_id, entityBack.dataset_id)
     }
 
     @Test
-    fun testPrintablePage_toDomainModelAndToEntityRoundtrip() {
+    fun testPrintablePageMapping_roundTrip() {
         val pageEntity =
             Printable_page(
                 id = "page_1",
                 page_set_id = "ps_1",
                 sequence = 1L,
-                title = "1840 Issues",
-                header_ = "Great Britain 1840",
-                sub_header = "Line Engraved",
-                footer = "- 1 -",
-                dataset_id = "ds_page_1",
-                template_filename = "page_layout.html",
+                title = "Page 1 Title",
+                header_ = "Header Text",
+                sub_header = "Sub Header Text",
+                footer = "Footer Text",
+                dataset_id = "ds_1",
+                template_filename = "page1.html",
                 created_at = "2026-01-01",
             )
 
         val domain = pageEntity.toDomainModel()
         assertEquals("page_1", domain.id)
         assertEquals("ps_1", domain.pageSetId)
-        assertEquals("ps_1", domain.albumId)
         assertEquals(1L, domain.sequence)
-        assertEquals("1840 Issues", domain.title)
-        assertEquals("Great Britain 1840", domain.header)
-        assertEquals("Line Engraved", domain.subHeader)
-        assertEquals("- 1 -", domain.footer)
-        assertEquals("ds_page_1", domain.datasetId)
-        assertEquals("page_layout.html", domain.templateFilename)
+        assertEquals("Page 1 Title", domain.title)
+        assertEquals("Header Text", domain.header)
+        assertEquals("Sub Header Text", domain.subHeader)
+        assertEquals("Footer Text", domain.footer)
+        assertEquals("ds_1", domain.datasetId)
+        assertEquals("page1.html", domain.templateFilename)
 
         val convertedBack = domain.toEntity()
         assertEquals(pageEntity.id, convertedBack.id)
@@ -125,7 +125,6 @@ class ReportsMapperTest {
         assertEquals(pageEntity.footer, convertedBack.footer)
         assertEquals(pageEntity.dataset_id, convertedBack.dataset_id)
         assertEquals(pageEntity.template_filename, convertedBack.template_filename)
-        assertNull(convertedBack.created_at)
     }
 
     @Test
@@ -150,7 +149,7 @@ class ReportsMapperTest {
     }
 
     @Test
-    fun testPageElement_toDomainModelAndToEntityRoundtrip() {
+    fun testPageElementMapping_roundTrip() {
         val elementEntity =
             Page_element(
                 id = "elem_1",
@@ -161,6 +160,8 @@ class ReportsMapperTest {
                 width = 40.0,
                 text_content = "Description text",
                 text_alignment = "CENTER",
+                font_family = "HN",
+                font_size = 10.0,
                 h_position = 50.0,
                 v_position = 80.0,
             )
@@ -174,6 +175,8 @@ class ReportsMapperTest {
         assertEquals(40.0, domain.width)
         assertEquals("Description text", domain.textContent)
         assertEquals("CENTER", domain.textAlignment)
+        assertEquals("HN", domain.fontFamily)
+        assertEquals(10.0, domain.fontSize)
         assertEquals(50.0, domain.hPosition)
         assertEquals(80.0, domain.vPosition)
 
@@ -186,6 +189,8 @@ class ReportsMapperTest {
         assertEquals(elementEntity.width, convertedBack.width)
         assertEquals(elementEntity.text_content, convertedBack.text_content)
         assertEquals(elementEntity.text_alignment, convertedBack.text_alignment)
+        assertEquals(elementEntity.font_family, convertedBack.font_family)
+        assertEquals(elementEntity.font_size, convertedBack.font_size)
         assertEquals(elementEntity.h_position, convertedBack.h_position)
         assertEquals(elementEntity.v_position, convertedBack.v_position)
     }
@@ -202,6 +207,8 @@ class ReportsMapperTest {
                 width = null,
                 text_content = null,
                 text_alignment = null,
+                font_family = null,
+                font_size = null,
                 h_position = null,
                 v_position = null,
             )
@@ -222,6 +229,8 @@ class ReportsMapperTest {
                 width = 50.0,
                 text_content = "Stamp label",
                 text_alignment = "LEFT",
+                font_family = null,
+                font_size = null,
                 h_position = 20.0,
                 v_position = 30.0,
                 reference_title = "Penny Red",

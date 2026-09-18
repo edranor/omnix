@@ -32,9 +32,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Close
@@ -96,6 +96,7 @@ fun PageSetListScreen(
 
     var showCreateDialog by remember { mutableStateOf(false) }
     var newPageSetName by remember { mutableStateOf("") }
+    var newPageSetTitle by remember { mutableStateOf("") }
 
     var pageSetToDelete by remember { mutableStateOf<String?>(null) }
     val message = state.message
@@ -124,7 +125,7 @@ fun PageSetListScreen(
             title = { Text("Create Page Set") },
             text = {
                 Column {
-                    Text("Enter a name for the new page set:")
+                    Text("Page Set Name:")
                     Spacer(modifier = Modifier.size(Dimens.spacingSmall))
                     OutlinedTextField(
                         value = newPageSetName,
@@ -134,24 +135,18 @@ fun PageSetListScreen(
                         modifier = Modifier.focusRequester(focusRequester).fillMaxWidth(),
                         keyboardOptions =
                             KeyboardOptions(
-                                imeAction = ImeAction.Done,
+                                imeAction = ImeAction.Next,
                             ),
-                        keyboardActions =
-                            KeyboardActions(
-                                onDone = {
-                                    if (newPageSetName.isNotBlank()) {
-                                        viewModel.processIntent(
-                                            PageSetListViewModel.Action.CreatePageSet(
-                                                newPageSetName,
-                                                selectedTemplate,
-                                            ),
-                                        )
-                                        showCreateDialog = false
-                                        newPageSetName = ""
-                                        selectedTemplate = null
-                                    }
-                                },
-                            ),
+                    )
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    Text("Page Set Title (used in page_set.title):")
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    OutlinedTextField(
+                        value = newPageSetTitle,
+                        onValueChange = { newPageSetTitle = it },
+                        singleLine = true,
+                        placeholder = { Text("e.g. Great Britain King George VI") },
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(modifier = Modifier.size(Dimens.spacingMedium))
                     Text("Select a Template (optional):")
@@ -202,10 +197,12 @@ fun PageSetListScreen(
                             PageSetListViewModel.Action.CreatePageSet(
                                 newPageSetName,
                                 selectedTemplate,
+                                newPageSetTitle.ifBlank { null },
                             ),
                         )
                         showCreateDialog = false
                         newPageSetName = ""
+                        newPageSetTitle = ""
                         selectedTemplate = null
                     }
                 }) {
@@ -222,6 +219,7 @@ fun PageSetListScreen(
 
     var pageSetToEdit by remember { mutableStateOf<PageSetModel?>(null) }
     var editPageSetName by remember { mutableStateOf("") }
+    var editPageSetTitle by remember { mutableStateOf("") }
     var editSelectedTemplate by remember { mutableStateOf<String?>(null) }
     var editTemplateDropdownExpanded by remember { mutableStateOf(false) }
     var editSelectedDataset by remember { mutableStateOf<String?>(null) }
@@ -255,6 +253,7 @@ fun PageSetListScreen(
     if (pageSetToEdit != null) {
         LaunchedEffect(pageSetToEdit) {
             editPageSetName = pageSetToEdit?.name ?: ""
+            editPageSetTitle = pageSetToEdit?.title ?: ""
             editSelectedTemplate = pageSetToEdit?.templateFilename
             editSelectedDataset = pageSetToEdit?.datasetId
             editHSpacing = pageSetToEdit?.horizontalSpacing?.toString() ?: "5.0"
@@ -273,6 +272,16 @@ fun PageSetListScreen(
                         onValueChange = { editPageSetName = it },
                         singleLine = true,
                         placeholder = { Text("e.g. My Stamps 2026") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    Text("Page Set Title (used in page_set.title):")
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    OutlinedTextField(
+                        value = editPageSetTitle,
+                        onValueChange = { editPageSetTitle = it },
+                        singleLine = true,
+                        placeholder = { Text("e.g. Great Britain King George VI") },
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(modifier = Modifier.size(Dimens.spacingMedium))
@@ -397,6 +406,7 @@ fun PageSetListScreen(
                             PageSetListViewModel.Action.UpdatePageSet(
                                 currentSet.copy(
                                     name = editPageSetName,
+                                    title = editPageSetTitle.ifBlank { null },
                                     templateFilename = editSelectedTemplate,
                                     datasetId = editSelectedDataset,
                                     horizontalSpacing = hSpace,
@@ -532,6 +542,13 @@ fun PageSetListScreen(
                                         text = "Template: ${pageSet.templateFilename ?: "None"}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                IconButton(onClick = { onViewPageSet(pageSet.id) }) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Outlined.List,
+                                        contentDescription = "Edit Pages",
+                                        tint = MaterialTheme.colorScheme.primary,
                                     )
                                 }
                                 IconButton(onClick = {

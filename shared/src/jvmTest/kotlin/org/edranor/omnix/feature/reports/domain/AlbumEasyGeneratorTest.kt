@@ -123,7 +123,18 @@ class AlbumEasyGeneratorTest {
 
             val elements =
                 listOf(
-                    org.edranor.omnix.feature.reports.domain.PageElementModel("e1", "p1", 1L, "TEXT", null, null, "Introduction", "LEFT", null, null),
+                    org.edranor.omnix.feature.reports.domain.PageElementModel(
+                        "e1",
+                        "p1",
+                        1L,
+                        "TEXT",
+                        null,
+                        null,
+                        "Introduction with \"quotes\"\nand newlines",
+                        "LEFT",
+                        fontFamily = "AR",
+                        fontSize = 12.0,
+                    ),
                     org.edranor.omnix.feature.reports.domain.PageElementModel("e2", "p1", 2L, "LINE_BREAK", null, null, null, null, null, null),
                     org.edranor.omnix.feature.reports.domain.PageElementModel("e3", "p1", 3L, "ITEM", "item1", null, null, null, null, null),
                     org.edranor.omnix.feature.reports.domain.PageElementModel("e4", "p1", 4L, "SPACER", null, 15.0, null, null, null, null),
@@ -131,6 +142,7 @@ class AlbumEasyGeneratorTest {
 
             val templateContent =
                 """
+                ALBUM_TITLE ("{{ page_set.title }}")
                 ALBUM_PAGES_SIZE (215.9 279.4)
                 {% for page in pages %}
                 PAGE_START
@@ -139,9 +151,9 @@ class AlbumEasyGeneratorTest {
                 ROW_START_FS (HN 5.0 5.0 5.0)
                 {% for element in page.elements %}
                 {% if element.type == "TEXT" %}
-                PAGE_TEXT_LEFT (HN 10 "{{ element.text_content }}")
+                PAGE_TEXT ({{ element.font_family }} {{ element.font_size }} "{{ element.text_content }}")
                 {% elseif element.type == "ITEM" %}
-                STAMP_ADD_BLANK ({{ element.width + album.mount_border * 2 }} {{ element.height + album.mount_border * 2 }} "{{ element.title }}")
+                STAMP_ADD_BLANK ({{ element.width + page_set.mount_border * 2 }} {{ element.height + page_set.mount_border * 2 }} "{{ element.title }}" "{{ element.catalog_code }}")
                 {% elseif element.type == "SPACER" %}
                 STAMP_ADD_BLANK ({{ element.width }} 0.1 "")
                 {% endif %}
@@ -155,15 +167,16 @@ class AlbumEasyGeneratorTest {
             val output = generator.generateContent(album, pagesWithElements, templateContent)
             println("GENERATED OUTPUT:\n" + output)
 
+            assertTrue(output.contains("ALBUM_TITLE (\"Test Album\")"))
             assertTrue(output.contains("ALBUM_PAGES_SIZE (215.9 279.4)"))
             assertTrue(output.contains("PAGE_START"))
             assertTrue(output.contains("PAGE_TEXT_CENTRE (HN 14 \"Great Britain\")"))
             assertTrue(output.contains("PAGE_TEXT_CENTRE (HN 12 \"1840\")"))
             assertTrue(output.contains("ROW_START_FS (HN 5.0 5.0 5.0)"))
-            assertTrue(output.contains("PAGE_TEXT_LEFT (HN 10 \"Introduction\")"))
+            assertTrue(output.contains("PAGE_TEXT (AR 12.0 \"Introduction with \\\"quotes\\\"\\nand newlines\")"))
 
             // Item check - w=20, h=24. Mount = 2. w = 24, h = 28.
-            assertTrue(output.contains("STAMP_ADD_BLANK (24.0 28.0 \"Penny Black\")"))
+            assertTrue(output.contains("STAMP_ADD_BLANK (24.0 28.0 \"Penny Black\" \"\")"))
 
             // Spacer check
             assertTrue(output.contains("STAMP_ADD_BLANK (40.0 0.1 \"\")"))

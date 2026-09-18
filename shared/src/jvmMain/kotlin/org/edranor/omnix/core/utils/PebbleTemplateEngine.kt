@@ -29,6 +29,7 @@ class PebbleTemplateEngine : TemplateEngine {
         PebbleEngine.Builder()
             .loader(StringLoader())
             .strictVariables(false)
+            .autoEscaping(false)
             .build()
 
     /**

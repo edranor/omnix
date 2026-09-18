@@ -35,6 +35,8 @@ import org.edranor.omnix.feature.reports.domain.PageSetModel
  * @property pickerSearchQuery Current query in the catalog item picker modal.
  * @property pickerItems Matching items currently shown in the picker.
  * @property pickerDataset Active dataset selected in the picker.
+ * @property showTemplateEditorDialog Flag indicating if the template editor dialog is shown.
+ * @property templateEditorContent Content being edited in the internal template editor dialog.
  */
 data class PageEditorViewState(
     val elements: List<PageElementModel> = emptyList(),
@@ -46,6 +48,8 @@ data class PageEditorViewState(
     val pickerSearchQuery: String = "",
     val pickerItems: List<ReferenceItemModel> = emptyList(),
     val pickerDataset: SavedDatasetModel? = null,
+    val showTemplateEditorDialog: Boolean = false,
+    val templateEditorContent: String = "",
 ) {
     /** Deprecated alias for backwards compatibility during migration. */
     val album: PageSetModel? get() = pageSet
