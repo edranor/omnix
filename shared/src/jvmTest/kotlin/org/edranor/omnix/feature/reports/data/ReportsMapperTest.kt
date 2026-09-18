@@ -170,6 +170,7 @@ class ReportsMapperTest {
                 element_type = "ITEM",
                 reference_item_id = "ref_1",
                 width = 40.0,
+                height = 25.0,
                 text_content = "Description text",
                 text_alignment = "CENTER",
                 font_family = "HN",
@@ -185,6 +186,7 @@ class ReportsMapperTest {
         assertEquals("ITEM", domain.elementType)
         assertEquals("ref_1", domain.referenceItemId)
         assertEquals(40.0, domain.width)
+        assertEquals(25.0, domain.height)
         assertEquals("Description text", domain.textContent)
         assertEquals("CENTER", domain.textAlignment)
         assertEquals("HN", domain.fontFamily)
@@ -199,6 +201,7 @@ class ReportsMapperTest {
         assertEquals(elementEntity.element_type, convertedBack.element_type)
         assertEquals(elementEntity.reference_item_id, convertedBack.reference_item_id)
         assertEquals(elementEntity.width, convertedBack.width)
+        assertEquals(elementEntity.height, convertedBack.height)
         assertEquals(elementEntity.text_content, convertedBack.text_content)
         assertEquals(elementEntity.text_alignment, convertedBack.text_alignment)
         assertEquals(elementEntity.font_family, convertedBack.font_family)
@@ -217,6 +220,7 @@ class ReportsMapperTest {
                 element_type = "TEXT",
                 reference_item_id = null,
                 width = null,
+                height = null,
                 text_content = null,
                 text_alignment = null,
                 font_family = null,
@@ -239,6 +243,7 @@ class ReportsMapperTest {
                 element_type = "IMAGE",
                 reference_item_id = "ref_10",
                 width = 50.0,
+                height = 30.0,
                 text_content = "Stamp label",
                 text_alignment = "LEFT",
                 font_family = null,
@@ -257,6 +262,8 @@ class ReportsMapperTest {
         assertEquals("view_elem_1", domain.id)
         assertEquals("page_10", domain.pageId)
         assertEquals("IMAGE", domain.elementType)
+        assertEquals(50.0, domain.width)
+        assertEquals(30.0, domain.height)
         assertEquals("Penny Red", domain.referenceTitle)
         assertEquals(1841L, domain.referenceYear)
         assertEquals("1841-02-10", domain.referenceDate)

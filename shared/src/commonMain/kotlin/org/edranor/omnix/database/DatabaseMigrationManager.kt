@@ -147,6 +147,13 @@ class DatabaseMigrationManager {
                 binders = null,
             ).value
 
+        if (!columns.contains("height")) {
+            try {
+                driver.execute(null, "ALTER TABLE page_element ADD COLUMN height REAL;", 0)
+            } catch (e: Exception) {
+                // ignore
+            }
+        }
         if (!columns.contains("font_family")) {
             try {
                 driver.execute(null, "ALTER TABLE page_element ADD COLUMN font_family TEXT;", 0)
@@ -175,6 +182,7 @@ class DatabaseMigrationManager {
                 pe.element_type,
                 pe.reference_item_id,
                 pe.width,
+                pe.height,
                 pe.text_content,
                 pe.text_alignment,
                 pe.font_family,

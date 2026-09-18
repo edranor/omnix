@@ -86,6 +86,7 @@ data class PageModel(
  * @property elementType Type of element (e.g. "ITEM", "TEXT", "SPACER", "LINE_BREAK").
  * @property referenceItemId Optional ID of the catalog reference item depicted.
  * @property width Element width in millimeters.
+ * @property height Element height or vertical spacing in millimeters.
  * @property textContent Text content if this element displays text.
  * @property textAlignment Alignment of text ("L", "C", "R").
  * @property hPosition Explicit horizontal coordinate offset in millimeters.
@@ -104,10 +105,11 @@ data class PageElementModel(
     val pageId: String,
     val sequence: Long,
     val elementType: String,
-    val referenceItemId: String?,
-    val width: Double?,
-    val textContent: String?,
-    val textAlignment: String?,
+    val referenceItemId: String? = null,
+    val width: Double? = null,
+    val height: Double? = null,
+    val textContent: String? = null,
+    val textAlignment: String? = null,
     val hPosition: Double? = null,
     val vPosition: Double? = null,
     val fontFamily: String? = null,

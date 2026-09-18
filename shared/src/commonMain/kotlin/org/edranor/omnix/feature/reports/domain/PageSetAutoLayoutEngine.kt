@@ -78,8 +78,8 @@ class PageSetAutoLayoutEngine(
                 if (elemWidth == 0.0) elemWidth = 40.0 + (mountSize * 2) // Default fallback
             } else if (typeUpper == "SPACER") {
                 elemWidth = element.width ?: 10.0
-            } else if (typeUpper == "TEXT") {
-                // Text areas usually take full width or their own line
+            } else if (typeUpper in listOf("TEXT", "VSPACER", "VERTICAL_SPACER")) {
+                // Text areas and vertical spacers take full width or their own line
                 elemWidth = usableWidth
             }
 

@@ -123,6 +123,12 @@ fun PageVisualPreview(
                             currentRow = mutableListOf()
                         }
                         rows.add(Pair("TEXT", listOf(element)))
+                    } else if (type in listOf("VSPACER", "VERTICAL_SPACER")) {
+                        if (currentRow.isNotEmpty()) {
+                            rows.add(Pair(currentAlignment, currentRow))
+                            currentRow = mutableListOf()
+                        }
+                        rows.add(Pair("VSPACER", listOf(element)))
                     } else {
                         currentRow.add(element)
                     }
@@ -136,6 +142,11 @@ fun PageVisualPreview(
                     }
 
                     val firstType = row.first().elementType.uppercase()
+                    if (firstType in listOf("VSPACER", "VERTICAL_SPACER")) {
+                        val vSpace = row.first().height ?: row.first().width ?: 10.0
+                        currentY = (currentY + vSpace).coerceAtLeast(0.0)
+                        continue
+                    }
                     if (firstType == "TEXT") {
                         val element = row.first()
                         val usableWidth = pageWidthMm - leftMargin - rightMargin

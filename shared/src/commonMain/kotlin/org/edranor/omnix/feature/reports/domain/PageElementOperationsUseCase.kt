@@ -72,6 +72,7 @@ class PageElementOperationsUseCase(
      * @param type Element type identifier ("ITEM", "TEXT", etc.).
      * @param referenceItemId Optional reference item ID.
      * @param width Optional custom width.
+     * @param height Optional custom height or vertical spacing.
      * @param textContent Optional text content for text elements.
      * @param textAlignment Optional alignment string ("LEFT", "CENTER", "RIGHT").
      * @param fontFamily Optional font family for text elements.
@@ -84,6 +85,7 @@ class PageElementOperationsUseCase(
         type: String,
         referenceItemId: String? = null,
         width: Double? = null,
+        height: Double? = null,
         textContent: String? = null,
         textAlignment: String? = null,
         fontFamily: String? = null,
@@ -98,6 +100,7 @@ class PageElementOperationsUseCase(
                 elementType = type,
                 referenceItemId = referenceItemId,
                 width = width,
+                height = height,
                 textContent = textContent,
                 textAlignment = textAlignment,
                 hPosition = null,

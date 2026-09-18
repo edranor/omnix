@@ -46,6 +46,7 @@ import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.PostAdd
+import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.TextFormat
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
@@ -151,6 +152,9 @@ fun PageEditorScreen(
 
     var showAddSpacerDialog by remember { mutableStateOf(false) }
     var newSpacerWidth by remember { mutableStateOf("10.0") }
+
+    var showAddVSpacerDialog by remember { mutableStateOf(false) }
+    var newVSpacerHeight by remember { mutableStateOf("10.0") }
 
     var editingElementId by remember { mutableStateOf<String?>(null) }
 
@@ -382,6 +386,52 @@ fun PageEditorScreen(
             dismissButton = {
                 TextButton(onClick = {
                     showAddSpacerDialog = false
+                    editingElementId = null
+                }) { Text("Cancel") }
+            },
+        )
+    }
+
+    if (showAddVSpacerDialog) {
+        AlertDialog(
+            onDismissRequest = {
+                showAddVSpacerDialog = false
+                editingElementId = null
+            },
+            title = { Text(if (editingElementId == null) "Add Vertical Spacer" else "Edit Vertical Spacer") },
+            text = {
+                Column {
+                    Text("Enter vertical space (mm):")
+                    OutlinedTextField(
+                        value = newVSpacerHeight,
+                        onValueChange = { newVSpacerHeight = it },
+                        label = { Text("Spacing (mm)") },
+                        placeholder = { Text("10.0") },
+                        singleLine = true,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val h = newVSpacerHeight.toDoubleOrNull()
+                    if (h != null) {
+                        if (editingElementId == null) {
+                            viewModel.processIntent(PageEditorViewModel.Action.AddElement(type = "VSPACER", height = h))
+                        } else {
+                            val element = elements.find { it.id == editingElementId }
+                            if (element != null) {
+                                viewModel.processIntent(PageEditorViewModel.Action.UpdateElement(element.copy(height = h)))
+                            }
+                        }
+                        newVSpacerHeight = "10.0"
+                    }
+                    showAddVSpacerDialog = false
+                    editingElementId = null
+                }) { Text(if (editingElementId == null) "Add" else "Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showAddVSpacerDialog = false
                     editingElementId = null
                 }) { Text("Cancel") }
             },
@@ -673,7 +723,18 @@ fun PageEditorScreen(
                                 text = { Text("Add Horizontal Spacer") },
                                 onClick = {
                                     showAddMenu = false
+                                    editingElementId = null
+                                    newSpacerWidth = "10.0"
                                     showAddSpacerDialog = true
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Add Vertical Spacer") },
+                                onClick = {
+                                    showAddMenu = false
+                                    editingElementId = null
+                                    newVSpacerHeight = "10.0"
+                                    showAddVSpacerDialog = true
                                 },
                             )
                             DropdownMenuItem(
@@ -739,6 +800,9 @@ fun PageEditorScreen(
                                 } else if (typeUpper == "SPACER") {
                                     newSpacerWidth = element.width?.toString() ?: "10.0"
                                     showAddSpacerDialog = true
+                                } else if (typeUpper in listOf("VSPACER", "VERTICAL_SPACER")) {
+                                    newVSpacerHeight = (element.height ?: element.width ?: 10.0).toString()
+                                    showAddVSpacerDialog = true
                                 } else if (typeUpper == "LINE_BREAK") {
                                     newRowAlignment = element.textAlignment ?: "FS"
                                     newLineBreakFontFamily = element.fontFamily ?: ""
@@ -801,6 +865,9 @@ fun PageEditorScreen(
                                     } else if (typeUpper == "SPACER") {
                                         newSpacerWidth = element.width?.toString() ?: "10.0"
                                         showAddSpacerDialog = true
+                                    } else if (typeUpper in listOf("VSPACER", "VERTICAL_SPACER")) {
+                                        newVSpacerHeight = (element.height ?: element.width ?: 10.0).toString()
+                                        showAddVSpacerDialog = true
                                     } else if (typeUpper == "LINE_BREAK") {
                                         newRowAlignment = element.textAlignment ?: "FS"
                                         newLineBreakFontFamily = element.fontFamily ?: ""
@@ -899,6 +966,7 @@ fun PageElementsList(
                                     "ITEM" -> Icons.Outlined.PostAdd
                                     "TEXT" -> Icons.Outlined.TextFormat
                                     "SPACER" -> Icons.AutoMirrored.Outlined.ArrowForward
+                                    "VSPACER", "VERTICAL_SPACER" -> Icons.Outlined.SwapVert
                                     "LINE_BREAK" -> Icons.Outlined.ArrowDownward
                                     else -> Icons.Outlined.PostAdd
                                 }
@@ -947,6 +1015,10 @@ fun PageElementsList(
                                                 Text("Width: $w mm", style = MaterialTheme.typography.bodySmall)
                                             }
                                         }
+                                        "VSPACER", "VERTICAL_SPACER" -> {
+                                            val h = element.height ?: element.width ?: 10.0
+                                            Text("Vertical Space: $h mm", style = MaterialTheme.typography.bodySmall)
+                                        }
                                         "LINE_BREAK" -> {
                                             @Suppress("ComplexCondition")
                                             val style =
@@ -961,7 +1033,7 @@ fun PageElementsList(
                                 }
                             }
 
-                            if (typeUpper in listOf("TEXT", "SPACER", "ITEM", "LINE_BREAK")) {
+                            if (typeUpper in listOf("TEXT", "SPACER", "VSPACER", "VERTICAL_SPACER", "ITEM", "LINE_BREAK")) {
                                 TooltipIconButton(
                                     text = "Edit Element",
                                     onClick = { onEdit(element) },

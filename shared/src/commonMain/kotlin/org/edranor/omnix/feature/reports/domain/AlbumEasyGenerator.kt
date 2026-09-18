@@ -50,8 +50,9 @@ class AlbumEasyGenerator(
                 val elementModels =
                     elements.map { element ->
                         val refId = element.referenceItemId
-                        var w = 40.0
-                        var h = 40.0
+                        val typeUpper = element.elementType.uppercase()
+                        var w = element.width ?: 40.0
+                        var h = element.height ?: 40.0
                         var title = ""
                         var refItem: ReferenceItemModel? = null
 
@@ -65,23 +66,28 @@ class AlbumEasyGenerator(
                                     if (sizeStr != null) {
                                         val parsed = parseDimensions(sizeStr)
                                         if (parsed != null) {
-                                            w = parsed.first
-                                            h = parsed.second
+                                            if (element.width == null) w = parsed.first
+                                            if (element.height == null) h = parsed.second
                                         }
                                     }
                                 } catch (e: Exception) {
                                 }
                             }
+                        } else if (typeUpper in listOf("VSPACER", "VERTICAL_SPACER")) {
+                            val vHeight = element.height ?: element.width ?: 10.0
+                            h = vHeight
+                            w = 0.0
                         }
 
                         val rawText = element.textContent ?: ""
                         val escapedText = rawText.replace("\"", "\\\"").replace("\r\n", "\\n").replace("\n", "\\n")
 
                         mapOf(
-                            "type" to element.elementType.uppercase(),
+                            "type" to typeUpper,
                             "title" to title,
                             "width" to w,
                             "height" to h,
+                            "v_space" to h,
                             "text_content" to escapedText,
                             "text_alignment" to (element.textAlignment ?: "CENTER"),
                             "font_family" to (element.fontFamily ?: page.fontFamily ?: "HN"),

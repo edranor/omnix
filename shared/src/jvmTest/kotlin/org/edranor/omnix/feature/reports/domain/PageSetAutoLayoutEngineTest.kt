@@ -143,11 +143,11 @@ class PageSetAutoLayoutEngineTest {
             val elements =
                 listOf(
                     // Row 1: item1 (34) + 5 + item1 (34) + 5 + item2 (64) = 137. Fits in 170.
-                    PageElementModel("e1", "p1", 1L, "ITEM", "item1", null, null, null, null, null),
-                    PageElementModel("e2", "p1", 2L, "ITEM", "item1", null, null, null, null, null),
-                    PageElementModel("e3", "p1", 3L, "ITEM", "item2", null, null, null, null, null),
+                    PageElementModel("e1", "p1", 1L, "ITEM", "item1"),
+                    PageElementModel("e2", "p1", 2L, "ITEM", "item1"),
+                    PageElementModel("e3", "p1", 3L, "ITEM", "item2"),
                     // Adding another item2 (64). 137 + 5 + 64 = 206. Greater than 170. Should wrap!
-                    PageElementModel("e4", "p1", 4L, "ITEM", "item2", null, null, null, null, null),
+                    PageElementModel("e4", "p1", 4L, "ITEM", "item2"),
                 )
 
             val layouted = engine.applyAutoLayout(pageSet, elements)
@@ -192,9 +192,9 @@ class PageSetAutoLayoutEngineTest {
 
             val elements =
                 listOf(
-                    PageElementModel("e1", "p1", 1L, "ITEM", "item1", null, null, null, null, null),
-                    PageElementModel("e2", "p1", 2L, "TEXT", null, null, "Hello", null, null, null),
-                    PageElementModel("e3", "p1", 3L, "ITEM", "item1", null, null, null, null, null),
+                    PageElementModel("e1", "p1", 1L, "ITEM", "item1"),
+                    PageElementModel("e2", "p1", 2L, "TEXT", textContent = "Hello"),
+                    PageElementModel("e3", "p1", 3L, "ITEM", "item1"),
                 )
 
             val layouted = engine.applyAutoLayout(pageSet, elements)

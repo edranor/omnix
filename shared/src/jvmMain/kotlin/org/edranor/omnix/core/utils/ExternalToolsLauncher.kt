@@ -102,6 +102,11 @@ actual class ExternalToolsLauncher {
                 STAMP_ADD_BLANK ({{ element.width }} 0.1 "")
                 {% endif %}
 
+                {% elseif element.type == "VSPACER" or element.type == "VERTICAL_SPACER" %}
+                {# Vertical spacer (mm) #}
+                PAGE_VSPACE ({{ element.height }})
+                {% set row_started = false %}
+
                 {% elseif element.type == "TEXT" %}
                 {% set font_fam = element.font_family ? element.font_family : page.font_family %}
                 {% set font_sz = element.font_size ? element.font_size : page.font_size %}

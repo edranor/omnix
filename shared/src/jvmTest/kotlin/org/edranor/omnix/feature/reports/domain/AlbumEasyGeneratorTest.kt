@@ -127,31 +127,60 @@ class AlbumEasyGeneratorTest {
             val elements =
                 listOf(
                     org.edranor.omnix.feature.reports.domain.PageElementModel(
-                        "e1",
-                        "p1",
-                        1L,
-                        "TEXT",
-                        null,
-                        null,
-                        "Introduction with \"quotes\"\nand newlines",
-                        "LEFT",
+                        id = "e1",
+                        pageId = "p1",
+                        sequence = 1L,
+                        elementType = "TEXT",
+                        referenceItemId = null,
+                        width = null,
+                        textContent = "Introduction with \"quotes\"\nand newlines",
+                        textAlignment = "LEFT",
                         fontFamily = "AR",
                         fontSize = 12.0,
                     ),
                     org.edranor.omnix.feature.reports.domain.PageElementModel(
-                        "e2",
-                        "p1",
-                        2L,
-                        "LINE_BREAK",
-                        null,
-                        null,
-                        null,
-                        null,
+                        id = "e2",
+                        pageId = "p1",
+                        sequence = 2L,
+                        elementType = "LINE_BREAK",
+                        referenceItemId = null,
+                        width = null,
+                        textContent = null,
+                        textAlignment = null,
                         fontFamily = "CD",
                         fontSize = 7.0,
                     ),
-                    org.edranor.omnix.feature.reports.domain.PageElementModel("e3", "p1", 3L, "ITEM", "item1", null, null, null, null, null),
-                    org.edranor.omnix.feature.reports.domain.PageElementModel("e4", "p1", 4L, "SPACER", null, 15.0, null, null, null, null),
+                    org.edranor.omnix.feature.reports.domain.PageElementModel(
+                        id = "e3",
+                        pageId = "p1",
+                        sequence = 3L,
+                        elementType = "ITEM",
+                        referenceItemId = "item1",
+                        width = null,
+                        textContent = null,
+                        textAlignment = null,
+                    ),
+                    org.edranor.omnix.feature.reports.domain.PageElementModel(
+                        id = "e4",
+                        pageId = "p1",
+                        sequence = 4L,
+                        elementType = "SPACER",
+                        referenceItemId = null,
+                        width = 15.0,
+                        textContent = null,
+                        textAlignment = null,
+                    ),
+                    org.edranor.omnix.feature.reports.domain.PageElementModel(
+                        id = "e5",
+                        pageId = "p1",
+                        sequence = 5L,
+                        elementType = "VSPACER",
+                        referenceItemId = null,
+                        width = null,
+                        height = 20.0,
+                        textContent = null,
+                        textAlignment = null,
+                    ),
                 )
 
             val templateContent =
@@ -172,6 +201,8 @@ class AlbumEasyGeneratorTest {
                 STAMP_ADD_BLANK ({{ element.width + page_set.mount_border * 2 }} {{ element.height + page_set.mount_border * 2 }} "{{ element.title }}" "{{ element.catalog_code }}")
                 {% elseif element.type == "SPACER" %}
                 STAMP_ADD_BLANK ({{ element.width }} 0.1 "")
+                {% elseif element.type == "VSPACER" %}
+                PAGE_VSPACE ({{ element.height }})
                 {% endif %}
                 {% endfor %}
                 PAGE_TEXT_CENTRE (HN 10 "{{ page.footer }}")
@@ -191,12 +222,13 @@ class AlbumEasyGeneratorTest {
             assertTrue(output.contains("PAGE_TEXT_CENTRE (TR 12 \"1840\")"))
             assertTrue(output.contains("PAGE_TEXT (AR 12.0 \"Introduction with \\\"quotes\\\"\\nand newlines\")"))
             assertTrue(output.contains("ROW_START_FS (CD 7.0 5.0)"))
+            assertTrue(output.contains("PAGE_VSPACE (20.0)"))
 
             // Item check - w=20, h=24. Mount = 2. w = 24, h = 28.
             assertTrue(output.contains("STAMP_ADD_BLANK (24.0 28.0 \"Penny Black\" \"\")"))
 
             // Spacer check
-            assertTrue(output.contains("STAMP_ADD_BLANK (40.0 0.1 \"\")"))
+            assertTrue(output.contains("STAMP_ADD_BLANK (15.0 0.1 \"\")"))
 
             // Footer fallback to default footer
             assertTrue(output.contains("PAGE_TEXT_CENTRE (HN 10 \"Page 1\")"))

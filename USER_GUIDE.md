@@ -298,10 +298,10 @@ The following variables are exposed to your template:
   - `page.font_size`: Default font size for elements on this page (defaults to `10.0`).
   - `page.elements`: A list of elements on the page.
 
-- `element`: An object inside `page.elements` representing a stamp, text block, spacer, or line break.
-  - `element.type`: The type of element (`ITEM`, `TEXT`, `SPACER`, `LINE_BREAK`).
+- `element`: An object inside `page.elements` representing a stamp, text block, horizontal spacer, vertical spacer, or line break.
+  - `element.type`: The type of element (`ITEM`, `TEXT`, `SPACER`, `VSPACER`, `LINE_BREAK`).
   - `element.title`: The title of the collectible (only for `ITEM`).
-  - `element.width`, `element.height`: The dimensions of the element (for `ITEM` or `SPACER`).
+  - `element.width`, `element.height`: The dimensions of the element (width for `ITEM` or horizontal `SPACER`; height for `ITEM` or vertical `VSPACER`).
   - `element.text_content`: The text content (for `TEXT`, with quotes and newlines escaped for AlbumEasy).
   - `element.text_alignment`: The alignment (`LEFT`, `CENTER`, `RIGHT`, or for `LINE_BREAK`: `FS`, `ES`, `LS`).
   - `element.font_family`: Font family (for `TEXT` or row captions on `LINE_BREAK`, defaults to page/album default).
@@ -321,7 +321,7 @@ The following variables are exposed to your template:
 ### Page Layout Philosophy ("Dumb Templates, Smart Data")
 To ensure your visual page preview accurately reflects the final generated PDF, Omnix encourages moving structural layout logic out of the Jinja template and into the **Page Elements** themselves. 
 
-Instead of writing complex template logic to count items and automatically wrap rows, you should use explicit `LINE_BREAK` and `SPACER` elements in the UI to define exactly where rows begin and end, and where gaps should appear. Your template then simply acts as a formatter that outputs a new `ROW_START_ES` block every time it encounters a `LINE_BREAK`. This guarantees that what you see in the Page Editor Preview is exactly what you get in the final AlbumEasy PDF!
+Instead of writing complex template logic to count items and automatically wrap rows, you should use explicit `LINE_BREAK`, horizontal `SPACER`, and vertical `VSPACER` elements in the UI to define exactly where rows begin and end, where horizontal gaps should appear, and where vertical spacing occurs. Your template then simply acts as a formatter that outputs a new `ROW_START_ES` block every time it encounters a `LINE_BREAK`, or `PAGE_VSPACE` when encountering a `VSPACER`. This guarantees that what you see in the Page Editor Preview is exactly what you get in the final AlbumEasy PDF!
 
 ### Example Template
 Here is a comprehensive example demonstrating loops, conditionals, variables, and math. You can automatically generate this file by clicking the **Manage Templates** (Document icon) button in the Top App Bar of the **Page Sets** screen, and then clicking **Create Default Template**.
@@ -378,6 +378,11 @@ STAMP_ADD_BLANK (0 0.1 "")
 {# Add an invisible spacer stamp (no border/text) #}
 STAMP_ADD_BLANK ({{ element.width }} 0.1 "")
 {% endif %}
+
+{% elseif element.type == "VSPACER" or element.type == "VERTICAL_SPACER" %}
+{# Vertical spacer (mm) #}
+PAGE_VSPACE ({{ element.height }})
+{% set row_started = false %}
 
 {% elseif element.type == "TEXT" %}
 {% set font_fam = element.font_family ? element.font_family : "HN" %}

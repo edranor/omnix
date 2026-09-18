@@ -813,6 +813,7 @@ class DatabaseQueriesTest {
             element_type = "TEXT",
             reference_item_id = null,
             width = 100.0,
+            height = null,
             text_content = "Diamond Jubilee Issue",
             text_alignment = "CENTER",
             font_family = "HN",
@@ -829,6 +830,7 @@ class DatabaseQueriesTest {
             element_type = "ITEM",
             reference_item_id = "ref_jubilee",
             width = 35.0,
+            height = 40.0,
             text_content = null,
             text_alignment = null,
             font_family = null,
@@ -845,6 +847,7 @@ class DatabaseQueriesTest {
             element_type = "TEXT",
             reference_item_id = null,
             width = 50.0,
+            height = null,
             text_content = "Page 2 element",
             text_alignment = "LEFT",
             font_family = null,
@@ -865,6 +868,7 @@ class DatabaseQueriesTest {
         assertEquals("ITEM", refOnly.element_type)
         assertEquals("ref_jubilee", refOnly.reference_item_id)
         assertEquals(35.0, refOnly.width)
+        assertEquals(40.0, refOnly.height)
         assertEquals("Queen Victoria Diamond Jubilee 5c", refOnly.reference_title)
         assertEquals(1897L, refOnly.reference_year)
         assertEquals("1897-06-19", refOnly.reference_date)
@@ -880,6 +884,7 @@ class DatabaseQueriesTest {
         assertEquals("TEXT", textOnly.element_type)
         kotlin.test.assertNull(textOnly.reference_item_id)
         assertEquals(100.0, textOnly.width)
+        kotlin.test.assertNull(textOnly.height)
         assertEquals("Diamond Jubilee Issue", textOnly.text_content)
         assertEquals("CENTER", textOnly.text_alignment)
         assertEquals(10.0, textOnly.h_position)
