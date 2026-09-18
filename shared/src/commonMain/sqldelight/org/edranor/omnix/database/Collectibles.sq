@@ -292,7 +292,7 @@ CREATE TABLE page_element (
     width REAL,
     height REAL,
     text_content TEXT,
-    text_alignment TEXT CHECK (text_alignment IN ('LEFT', 'CENTER', 'RIGHT', 'JUSTIFY')),
+    text_alignment TEXT CHECK (text_alignment IN ('LEFT', 'CENTER', 'RIGHT', 'JUSTIFY', 'FS', 'ES', 'LS', 'L', 'C', 'R')),
     font_family TEXT,
     font_size REAL,
     h_position REAL CHECK (h_position >= 0),

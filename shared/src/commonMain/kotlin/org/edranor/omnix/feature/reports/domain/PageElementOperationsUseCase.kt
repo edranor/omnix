@@ -74,7 +74,7 @@ class PageElementOperationsUseCase(
      * @param width Optional custom width.
      * @param height Optional custom height or vertical spacing.
      * @param textContent Optional text content for text elements.
-     * @param textAlignment Optional alignment string ("LEFT", "CENTER", "RIGHT").
+     * @param textAlignment Optional alignment string ("LEFT", "CENTER", "RIGHT", "JUSTIFY", "FS", "ES", "LS").
      * @param fontFamily Optional font family for text elements.
      * @param fontSize Optional font size for text elements.
      * @return Updated list of [PageElementModel] for the page.

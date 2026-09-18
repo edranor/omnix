@@ -88,7 +88,7 @@ data class PageModel(
  * @property width Element width in millimeters.
  * @property height Element height or vertical spacing in millimeters.
  * @property textContent Text content if this element displays text.
- * @property textAlignment Alignment of text ("L", "C", "R").
+ * @property textAlignment Alignment of text ("LEFT", "CENTER", "RIGHT", "JUSTIFY", or for LINE_BREAK: "FS", "ES", "LS").
  * @property hPosition Explicit horizontal coordinate offset in millimeters.
  * @property vPosition Explicit vertical coordinate offset in millimeters.
  * @property fontFamily Optional font family for text elements.

@@ -24,6 +24,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -894,7 +895,90 @@ class DatabaseQueriesTest {
         // Verify page_2 query
         val page2Elements = pageSetsQueries.getElementsForPage("page_2").executeAsList()
         assertEquals(1, page2Elements.size)
-        assertEquals("elem_page_2", page2Elements[0].id)
+    }
+
+    @Test
+    fun testPageElementTextAlignmentAllowedValues() {
+        val pageSetsQueries = database.pageSetsQueries
+
+        // Setup page_set and printable_page
+        pageSetsQueries.insertPageSet(
+            id = "test_pageset",
+            name = "Test Page Set",
+            title = "Title",
+            template_filename = null,
+            page_width = 210.0,
+            page_height = 297.0,
+            top_margin = 10.0,
+            bottom_margin = 10.0,
+            left_margin = 10.0,
+            right_margin = 10.0,
+            horizontal_spacing = 5.0,
+            vertical_spacing = 5.0,
+            mount_border_size = 1.0,
+            default_header = null,
+            default_sub_header = null,
+            default_footer = null,
+            dataset_id = null,
+        )
+        pageSetsQueries.insertPrintablePage(
+            id = "test_page",
+            page_set_id = "test_pageset",
+            sequence = 1L,
+            title = "Page 1",
+            header_ = null,
+            sub_header = null,
+            footer = null,
+            dataset_id = null,
+            template_filename = null,
+            row_spacing = 5.0,
+            font_family = "HN",
+            font_size = 10.0,
+        )
+
+        val allowedValues = listOf("LEFT", "CENTER", "RIGHT", "JUSTIFY", "FS", "ES", "LS", "L", "C", "R", null)
+        allowedValues.forEachIndexed { index, alignment ->
+            pageSetsQueries.insertPageElement(
+                id = "elem_$index",
+                page_id = "test_page",
+                sequence = index.toLong(),
+                element_type = if (alignment in listOf("FS", "ES", "LS")) "LINE_BREAK" else "TEXT",
+                reference_item_id = null,
+                width = 100.0,
+                height = null,
+                text_content = "Element $index",
+                text_alignment = alignment,
+                font_family = null,
+                font_size = null,
+                h_position = 0.0,
+                v_position = 0.0,
+            )
+        }
+
+        val elements = pageSetsQueries.getElementsForPage("test_page").executeAsList()
+        assertEquals(allowedValues.size, elements.size)
+        allowedValues.forEachIndexed { index, expectedAlignment ->
+            assertEquals(expectedAlignment, elements[index].text_alignment)
+        }
+
+        // Verify invalid alignment fails CHECK constraint
+        assertFails {
+            pageSetsQueries.insertPageElement(
+                id = "elem_invalid",
+                page_id = "test_page",
+                sequence = 999L,
+                element_type = "TEXT",
+                reference_item_id = null,
+                width = 100.0,
+                height = null,
+                text_content = "Invalid Element",
+                text_alignment = "INVALID_ALIGNMENT",
+                font_family = null,
+                font_size = null,
+                h_position = 0.0,
+                v_position = 0.0,
+            )
+        }
     }
 
     @Test

@@ -135,6 +135,30 @@ class PageElementOperationsUseCaseTest {
         }
 
     @Test
+    fun testAddLineBreakElementsWithRowAlignments() =
+        runTest(testDispatcher) {
+            val lineBreaks = listOf("FS", "ES", "LS")
+            var currentElements = emptyList<PageElementModel>()
+
+            lineBreaks.forEach { alignment ->
+                currentElements =
+                    operationsUseCase.addElement(
+                        pageId = "page1",
+                        currentElements = currentElements,
+                        type = "LINE_BREAK",
+                        textAlignment = alignment,
+                        fontFamily = "HN",
+                        fontSize = 12.0,
+                    )
+            }
+
+            assertEquals(3, currentElements.size)
+            assertEquals("FS", currentElements[0].textAlignment)
+            assertEquals("ES", currentElements[1].textAlignment)
+            assertEquals("LS", currentElements[2].textAlignment)
+        }
+
+    @Test
     fun testUpdateElement_successAndNotFound() =
         runTest(testDispatcher) {
             val elements =

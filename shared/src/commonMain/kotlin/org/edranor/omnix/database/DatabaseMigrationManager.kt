@@ -169,6 +169,8 @@ class DatabaseMigrationManager {
             }
         }
 
+        migratePageElementCheckConstraint(driver)
+
         // Recreate printable_page_element_view to ensure it selects the new columns
         driver.execute(null, "DROP VIEW IF EXISTS printable_page_element_view;", 0)
         driver.execute(
@@ -200,6 +202,64 @@ class DatabaseMigrationManager {
             """.trimIndent(),
             0,
         )
+    }
+
+    private fun migratePageElementCheckConstraint(driver: SqlDriver) {
+        val tableSql =
+            driver.executeQuery(
+                identifier = null,
+                sql = "SELECT sql FROM sqlite_master WHERE type='table' AND name='page_element';",
+                mapper = { cursor ->
+                    app.cash.sqldelight.db.QueryResult.Value(
+                        if (cursor.next().value) cursor.getString(0) ?: "" else "",
+                    )
+                },
+                parameters = 0,
+                binders = null,
+            ).value
+
+        if (tableSql.isNotBlank() && !tableSql.contains("'FS'")) {
+            driver.execute(null, "PRAGMA foreign_keys = OFF;", 0)
+            driver.execute(null, "DROP VIEW IF EXISTS printable_page_element_view;", 0)
+            driver.execute(
+                null,
+                """
+                CREATE TABLE page_element_new (
+                    id TEXT PRIMARY KEY,
+                    page_id TEXT REFERENCES printable_page(id) ON DELETE CASCADE,
+                    sequence INTEGER NOT NULL CHECK (sequence >= 0),
+                    element_type TEXT NOT NULL,
+                    reference_item_id TEXT REFERENCES reference_item(id) ON DELETE SET NULL,
+                    width REAL,
+                    height REAL,
+                    text_content TEXT,
+                    text_alignment TEXT CHECK (text_alignment IN ('LEFT', 'CENTER', 'RIGHT', 'JUSTIFY', 'FS', 'ES', 'LS', 'L', 'C', 'R')),
+                    font_family TEXT,
+                    font_size REAL,
+                    h_position REAL CHECK (h_position >= 0),
+                    v_position REAL CHECK (v_position >= 0)
+                );
+                """.trimIndent(),
+                0,
+            )
+            driver.execute(
+                null,
+                """
+                INSERT INTO page_element_new (
+                    id, page_id, sequence, element_type, reference_item_id, width, height,
+                    text_content, text_alignment, font_family, font_size, h_position, v_position
+                )
+                SELECT 
+                    id, page_id, sequence, element_type, reference_item_id, width, height,
+                    text_content, text_alignment, font_family, font_size, h_position, v_position
+                FROM page_element;
+                """.trimIndent(),
+                0,
+            )
+            driver.execute(null, "DROP TABLE page_element;", 0)
+            driver.execute(null, "ALTER TABLE page_element_new RENAME TO page_element;", 0)
+            driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+        }
     }
 
     private fun ensureInventoryItemViewUpToDate(driver: SqlDriver) {
