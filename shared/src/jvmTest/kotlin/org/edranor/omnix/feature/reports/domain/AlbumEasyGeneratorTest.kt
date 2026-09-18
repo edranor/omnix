@@ -233,4 +233,83 @@ class AlbumEasyGeneratorTest {
             // Footer fallback to default footer
             assertTrue(output.contains("PAGE_TEXT_CENTRE (HN 10 \"Page 1\")"))
         }
+
+    @Test
+    fun testGenerateContentAutoInjectsVSpacerWhenMissingFromTemplate() =
+        runTest {
+            setupData()
+
+            val album =
+                PageSetModel(
+                    id = "ps1",
+                    name = "Test Album",
+                    title = "Test Album",
+                    templateFilename = null,
+                    pageWidth = 215.9,
+                    pageHeight = 279.4,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 2.0,
+                    defaultHeader = null,
+                    defaultSubHeader = null,
+                    defaultFooter = null,
+                    datasetId = null,
+                )
+
+            val page =
+                PageModel(
+                    id = "p1",
+                    pageSetId = "ps1",
+                    sequence = 1L,
+                    title = "Page 1",
+                    header = null,
+                    subHeader = null,
+                    footer = null,
+                    datasetId = null,
+                    templateFilename = null,
+                )
+
+            val elements =
+                listOf(
+                    PageElementModel(
+                        id = "e1",
+                        pageId = "p1",
+                        sequence = 1L,
+                        elementType = "VSPACER",
+                        height = 15.0,
+                    ),
+                    PageElementModel(
+                        id = "e2",
+                        pageId = "p1",
+                        sequence = 2L,
+                        elementType = "TEXT",
+                        textContent = "Hello World",
+                    ),
+                )
+
+            // Legacy template without VSPACER branch
+            val legacyTemplate =
+                """
+                {% for page in pages %}
+                PAGE_START
+                {% for element in page.elements %}
+                {% if element.type == "ITEM" %}
+                STAMP_ADD (10 10 "" "" "" "")
+                {% elseif element.type == "TEXT" %}
+                PAGE_TEXT (HN 10 "{{ element.text_content }}")
+                {% endif %}
+                {% endfor %}
+                {% endfor %}
+                """.trimIndent()
+
+            val output = generator.generateContent(album, listOf(Pair(page, elements)), legacyTemplate)
+            println("LEGACY TEMPLATE OUTPUT:\n" + output)
+
+            assertTrue(output.contains("PAGE_VSPACE (15.0)"))
+            assertTrue(output.contains("PAGE_TEXT (HN 10 \"Hello World\")"))
+        }
 }

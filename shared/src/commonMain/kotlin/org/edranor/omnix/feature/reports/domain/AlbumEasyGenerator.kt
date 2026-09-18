@@ -39,7 +39,7 @@ class AlbumEasyGenerator(
      * @param templateContent Template markup text to render.
      * @return Formatted AlbumEasy file contents as a string.
      */
-    @Suppress("CyclomaticComplexMethod")
+    @Suppress("CyclomaticComplexMethod", "LongMethod")
     suspend fun generateContent(
         pageSet: PageSetModel,
         pages: List<Pair<PageModel, List<PageElementModel>>>,
@@ -148,7 +148,54 @@ class AlbumEasyGenerator(
                 "pages" to pageModels,
             )
 
-        return templateEngine.render(templateContent, context)
+        val resolvedTemplate = resolveTemplateWithVSpacerFallback(templateContent, pages)
+
+        return templateEngine.render(resolvedTemplate, context)
+    }
+
+    private fun resolveTemplateWithVSpacerFallback(
+        templateContent: String,
+        pages: List<Pair<PageModel, List<PageElementModel>>>,
+    ): String {
+        val hasVSpacers =
+            pages.any { (_, elems) ->
+                elems.any { it.elementType.uppercase() in listOf("VSPACER", "VERTICAL_SPACER") }
+            }
+        if (!hasVSpacers || templateContent.contains("VSPACER") || templateContent.contains("VERTICAL_SPACER")) {
+            return templateContent
+        }
+
+        val vspacerBlock =
+            """
+            {% elseif element.type == "VSPACER" or element.type == "VERTICAL_SPACER" %}
+            PAGE_VSPACE ({{ element.height }})
+            {% set row_started = false %}
+            """.trimIndent()
+
+        val elseIfRegex = Regex("""\{%\s*elseif\s+element\.type\s*==\s*["']TEXT["']\s*%\}""")
+        val ifRegex = Regex("""\{%\s*if\s+element\.type\s*==\s*["']TEXT["']\s*%\}""")
+
+        val elseIfMatch = elseIfRegex.find(templateContent)
+        val ifMatch = ifRegex.find(templateContent)
+
+        return if (elseIfMatch != null) {
+            templateContent.replaceRange(
+                elseIfMatch.range,
+                "$vspacerBlock\n${elseIfMatch.value}",
+            )
+        } else if (ifMatch != null) {
+            templateContent.replaceRange(
+                ifMatch.range,
+                """
+                {% if element.type == "VSPACER" or element.type == "VERTICAL_SPACER" %}
+                PAGE_VSPACE ({{ element.height }})
+                {% set row_started = false %}
+                {% elseif element.type == "TEXT" %}
+                """.trimIndent(),
+            )
+        } else {
+            templateContent
+        }
     }
 
     private fun parseDimensions(sizeString: String): Pair<Double, Double>? {
