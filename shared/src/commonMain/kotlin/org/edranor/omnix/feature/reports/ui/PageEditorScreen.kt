@@ -237,6 +237,7 @@ fun PageEditorScreen(
                             value = newFontFamily,
                             onValueChange = { newFontFamily = it },
                             label = { Text("Font Family") },
+                            placeholder = { Text("HN") },
                             modifier = Modifier.weight(1f),
                             singleLine = true,
                         )
@@ -244,6 +245,7 @@ fun PageEditorScreen(
                             value = newFontSize,
                             onValueChange = { newFontSize = it },
                             label = { Text("Font Size") },
+                            placeholder = { Text("10.0") },
                             modifier = Modifier.weight(1f),
                             singleLine = true,
                         )
