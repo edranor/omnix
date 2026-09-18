@@ -101,6 +101,9 @@ class ReportsMapperTest {
                 footer = "Footer Text",
                 dataset_id = "ds_1",
                 template_filename = "page1.html",
+                row_spacing = 6.0,
+                font_family = "HN",
+                font_size = 11.0,
                 created_at = "2026-01-01",
             )
 
@@ -114,6 +117,9 @@ class ReportsMapperTest {
         assertEquals("Footer Text", domain.footer)
         assertEquals("ds_1", domain.datasetId)
         assertEquals("page1.html", domain.templateFilename)
+        assertEquals(6.0, domain.rowSpacing)
+        assertEquals("HN", domain.fontFamily)
+        assertEquals(11.0, domain.fontSize)
 
         val convertedBack = domain.toEntity()
         assertEquals(pageEntity.id, convertedBack.id)
@@ -125,6 +131,9 @@ class ReportsMapperTest {
         assertEquals(pageEntity.footer, convertedBack.footer)
         assertEquals(pageEntity.dataset_id, convertedBack.dataset_id)
         assertEquals(pageEntity.template_filename, convertedBack.template_filename)
+        assertEquals(pageEntity.row_spacing, convertedBack.row_spacing)
+        assertEquals(pageEntity.font_family, convertedBack.font_family)
+        assertEquals(pageEntity.font_size, convertedBack.font_size)
     }
 
     @Test
@@ -140,6 +149,9 @@ class ReportsMapperTest {
                 footer = null,
                 dataset_id = null,
                 template_filename = null,
+                row_spacing = null,
+                font_family = null,
+                font_size = null,
                 created_at = null,
             )
 

@@ -785,6 +785,9 @@ class DatabaseQueriesTest {
             footer = null,
             dataset_id = null,
             template_filename = null,
+            row_spacing = null,
+            font_family = null,
+            font_size = null,
         )
         pageSetsQueries.insertPrintablePage(
             id = "page_2",
@@ -796,6 +799,9 @@ class DatabaseQueriesTest {
             footer = null,
             dataset_id = null,
             template_filename = null,
+            row_spacing = null,
+            font_family = null,
+            font_size = null,
         )
 
         // 4. Insert elements out of sequence order to test ORDER BY sequence ASC:

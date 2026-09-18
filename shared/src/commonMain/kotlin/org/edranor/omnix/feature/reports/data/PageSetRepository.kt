@@ -130,6 +130,9 @@ open class PageSetRepository(
                 footer = entity.footer,
                 dataset_id = entity.dataset_id,
                 template_filename = entity.template_filename,
+                row_spacing = entity.row_spacing,
+                font_family = entity.font_family,
+                font_size = entity.font_size,
             )
         }
     }
@@ -146,6 +149,9 @@ open class PageSetRepository(
                 footer = entity.footer,
                 dataset_id = entity.dataset_id,
                 template_filename = entity.template_filename,
+                row_spacing = entity.row_spacing,
+                font_family = entity.font_family,
+                font_size = entity.font_size,
             )
         }
     }

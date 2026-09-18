@@ -293,6 +293,9 @@ The following variables are exposed to your template:
   - `page.title`: The title of the page.
   - `page.sequence`: The page sequence number.
   - `page.header`, `page.sub_header`, `page.footer`: The text for this specific page (falls back to page set defaults if left empty).
+  - `page.row_spacing` (or `page.v_spacing`): Vertical row spacing override in millimeters (falls back to page set vertical spacing if not set).
+  - `page.font_family`: Default font family for elements on this page (defaults to `"HN"`).
+  - `page.font_size`: Default font size for elements on this page (defaults to `10.0`).
   - `page.elements`: A list of elements on the page.
 
 - `element`: An object inside `page.elements` representing a stamp, text block, spacer, or line break.
@@ -300,9 +303,9 @@ The following variables are exposed to your template:
   - `element.title`: The title of the collectible (only for `ITEM`).
   - `element.width`, `element.height`: The dimensions of the element (for `ITEM` or `SPACER`).
   - `element.text_content`: The text content (for `TEXT`, with quotes and newlines escaped for AlbumEasy).
-  - `element.text_alignment`: The alignment (`LEFT`, `CENTER`, `RIGHT`).
-  - `element.font_family`: Font family (defaults to `"HN"`).
-  - `element.font_size`: Font size (defaults to `10.0`).
+  - `element.text_alignment`: The alignment (`LEFT`, `CENTER`, `RIGHT`, or for `LINE_BREAK`: `FS`, `ES`, `LS`).
+  - `element.font_family`: Font family (for `TEXT` or row captions on `LINE_BREAK`, defaults to page/album default).
+  - `element.font_size`: Font size (for `TEXT` or row captions on `LINE_BREAK`, defaults to page/album default).
   - `element.item`: The full `ReferenceItemModel` object, allowing access to all item properties and details (e.g. `{{ element.item.details["Colors"] }}` or `{{ element.item.catalog_code }}`).
   - Convenience item properties (also in snake_case):
     - `element.catalog_code`: The item's catalog reference code.
@@ -328,24 +331,25 @@ ALBUM_TITLE ("{{ page_set.title }}")
 ALBUM_AUTHOR ("Omnix")
 ALBUM_PAGES_SIZE (215.9 279.4)
 ALBUM_PAGES_MARGINS ({{ page_set.top_margin }} {{ page_set.bottom_margin }} {{ page_set.left_margin }} {{ page_set.right_margin }})
-ALBUM_PAGES_SPACING ({{ page_set.v_spacing }} {{ page_set.h_spacing }})
+ALBUM_PAGES_SPACING ({{ page_set.h_spacing }} {{ page_set.v_spacing }})
 
 {% for page in pages %}
 PAGE_START
+ALBUM_PAGES_SPACING ({{ page_set.h_spacing }} {{ page.row_spacing }})
 
 {# Render page headers #}
 {% if page.header is not empty %}
-PAGE_TEXT_CENTRE (HN 14 "{{ page.header }}")
+PAGE_TEXT_CENTRE ({{ page.font_family }} 14 "{{ page.header }}")
 {% endif %}
 {% if page.sub_header is not empty %}
-PAGE_TEXT_CENTRE (HN 12 "{{ page.sub_header }}")
+PAGE_TEXT_CENTRE ({{ page.font_family }} 12 "{{ page.sub_header }}")
 {% endif %}
 
 {% set row_started = false %}
 {% for element in page.elements %}
 {% if element.type == "ITEM" %}
 {% if not row_started %}
-ROW_START_FS (HN 10 0.25 {{ page_set.h_spacing }})
+ROW_START_FS ({{ page.font_family }} {{ page.font_size }} 0.25 {{ page_set.h_spacing }})
 {% set row_started = true %}
 {% endif %}
 {# Add mount margin to stamp #}
@@ -354,11 +358,11 @@ STAMP_ADD ({{ element.width + (page_set.mount_border * 2) }} {{ element.height +
 {% elseif element.type == "LINE_BREAK" %}
 {# Start a new row #}
 {% if element.text_alignment == "ES" %}
-ROW_START_ES (HN 10 0.25)
+ROW_START_ES ({{ element.font_family }} {{ element.font_size }} 0.25)
 {% elseif element.text_alignment == "LS" %}
-ROW_START_LS (HN 10 0.25 {{ page_set.h_spacing }})
+ROW_START_LS ({{ element.font_family }} {{ element.font_size }} 0.25 {{ page_set.h_spacing }})
 {% else %}
-ROW_START_FS (HN 10 0.25 {{ page_set.h_spacing }})
+ROW_START_FS ({{ element.font_family }} {{ element.font_size }} 0.25 {{ page_set.h_spacing }})
 {% endif %}
 {% set row_started = true %}
 

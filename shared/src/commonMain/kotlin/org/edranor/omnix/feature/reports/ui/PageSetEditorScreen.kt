@@ -97,6 +97,9 @@ fun PageSetEditorScreen(
     var editPageHeader by remember { mutableStateOf("") }
     var editPageSubHeader by remember { mutableStateOf("") }
     var editPageFooter by remember { mutableStateOf("") }
+    var editRowSpacing by remember { mutableStateOf("") }
+    var editFontFamily by remember { mutableStateOf("") }
+    var editFontSize by remember { mutableStateOf("") }
     var editSelectedDataset by remember { mutableStateOf<String?>(null) }
     var editDatasetDropdownExpanded by remember { mutableStateOf(false) }
     var editSelectedTemplate by remember { mutableStateOf<String?>(null) }
@@ -131,6 +134,9 @@ fun PageSetEditorScreen(
             editPageHeader = pageToEdit?.header ?: ""
             editPageSubHeader = pageToEdit?.subHeader ?: ""
             editPageFooter = pageToEdit?.footer ?: ""
+            editRowSpacing = pageToEdit?.rowSpacing?.toString() ?: ""
+            editFontFamily = pageToEdit?.fontFamily ?: ""
+            editFontSize = pageToEdit?.fontSize?.toString() ?: ""
             editSelectedDataset = pageToEdit?.datasetId
             editSelectedTemplate = pageToEdit?.templateFilename
         }
@@ -167,6 +173,35 @@ fun PageSetEditorScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.spacingSmall),
                     )
+                    OutlinedTextField(
+                        value = editRowSpacing,
+                        onValueChange = { editRowSpacing = it },
+                        label = { Text("Row Spacing (mm)") },
+                        placeholder = { Text("Default (${pageSet?.verticalSpacing ?: 5.0} mm)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.spacingSmall),
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.spacingSmall),
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                    ) {
+                        OutlinedTextField(
+                            value = editFontFamily,
+                            onValueChange = { editFontFamily = it },
+                            label = { Text("Font Family") },
+                            placeholder = { Text("HN") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = editFontSize,
+                            onValueChange = { editFontSize = it },
+                            label = { Text("Font Size") },
+                            placeholder = { Text("10.0") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                     Spacer(modifier = Modifier.size(Dimens.spacingSmall))
                     Text("Select Default Dataset (optional):")
                     Spacer(modifier = Modifier.size(Dimens.spacingSmall))
@@ -255,6 +290,9 @@ fun PageSetEditorScreen(
                                     footer = editPageFooter.takeIf { t -> t.isNotBlank() },
                                     datasetId = editSelectedDataset,
                                     templateFilename = editSelectedTemplate,
+                                    rowSpacing = editRowSpacing.toDoubleOrNull(),
+                                    fontFamily = editFontFamily.takeIf { f -> f.isNotBlank() },
+                                    fontSize = editFontSize.toDoubleOrNull(),
                                 ),
                             ),
                         )

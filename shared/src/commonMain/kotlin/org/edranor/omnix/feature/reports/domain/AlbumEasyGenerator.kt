@@ -84,8 +84,8 @@ class AlbumEasyGenerator(
                             "height" to h,
                             "text_content" to escapedText,
                             "text_alignment" to (element.textAlignment ?: "CENTER"),
-                            "font_family" to (element.fontFamily ?: "HN"),
-                            "font_size" to (element.fontSize ?: 10.0),
+                            "font_family" to (element.fontFamily ?: page.fontFamily ?: "HN"),
+                            "font_size" to (element.fontSize ?: page.fontSize ?: 10.0),
                             "item" to refItem,
                             "catalog_code" to (refItem?.catalogCode ?: ""),
                             "issue_year" to (refItem?.issueYear ?: ""),
@@ -110,6 +110,10 @@ class AlbumEasyGenerator(
                     "header" to (page.header ?: pageSet.defaultHeader ?: ""),
                     "sub_header" to (page.subHeader ?: pageSet.defaultSubHeader ?: ""),
                     "footer" to (page.footer ?: pageSet.defaultFooter ?: ""),
+                    "row_spacing" to (page.rowSpacing ?: pageSet.verticalSpacing ?: 5.0),
+                    "v_spacing" to (page.rowSpacing ?: pageSet.verticalSpacing ?: 5.0),
+                    "font_family" to (page.fontFamily ?: "HN"),
+                    "font_size" to (page.fontSize ?: 10.0),
                     "elements" to elementModels,
                 )
             }

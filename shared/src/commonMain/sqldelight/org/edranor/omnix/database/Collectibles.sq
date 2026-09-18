@@ -277,6 +277,9 @@ CREATE TABLE printable_page (
     footer TEXT,
     dataset_id TEXT REFERENCES saved_dataset(id) ON DELETE SET NULL,
     template_filename TEXT,
+    row_spacing REAL,
+    font_family TEXT,
+    font_size REAL,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 

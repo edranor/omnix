@@ -65,6 +65,9 @@ fun Printable_page.toDomainModel() =
         footer = footer,
         datasetId = dataset_id,
         templateFilename = template_filename,
+        rowSpacing = row_spacing,
+        fontFamily = font_family,
+        fontSize = font_size,
     )
 
 /** Maps a domain [PageModel] to a [Printable_page] database entity. */
@@ -79,6 +82,9 @@ fun PageModel.toEntity() =
         footer = footer,
         dataset_id = datasetId,
         template_filename = templateFilename,
+        row_spacing = rowSpacing,
+        font_family = fontFamily,
+        font_size = fontSize,
         created_at = null,
     )
 

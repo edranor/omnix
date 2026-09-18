@@ -58,7 +58,48 @@ class DatabaseMigrationManager {
 
         ensureInventoryItemViewUpToDate(driver)
         ensurePageSetColumnsUpToDate(driver)
+        ensurePrintablePageColumnsUpToDate(driver)
         ensurePageElementColumnsUpToDate(driver)
+    }
+
+    private fun ensurePrintablePageColumnsUpToDate(driver: SqlDriver) {
+        val columns =
+            driver.executeQuery(
+                identifier = null,
+                sql = "PRAGMA table_info(printable_page);",
+                mapper = { cursor ->
+                    val cols = mutableSetOf<String>()
+                    while (cursor.next().value) {
+                        val name = cursor.getString(1)
+                        if (name != null) cols.add(name)
+                    }
+                    app.cash.sqldelight.db.QueryResult.Value(cols)
+                },
+                parameters = 0,
+                binders = null,
+            ).value
+
+        if (!columns.contains("row_spacing")) {
+            try {
+                driver.execute(null, "ALTER TABLE printable_page ADD COLUMN row_spacing REAL;", 0)
+            } catch (e: Exception) {
+                // ignore
+            }
+        }
+        if (!columns.contains("font_family")) {
+            try {
+                driver.execute(null, "ALTER TABLE printable_page ADD COLUMN font_family TEXT;", 0)
+            } catch (e: Exception) {
+                // ignore
+            }
+        }
+        if (!columns.contains("font_size")) {
+            try {
+                driver.execute(null, "ALTER TABLE printable_page ADD COLUMN font_size REAL;", 0)
+            } catch (e: Exception) {
+                // ignore
+            }
+        }
     }
 
     private fun ensurePageSetColumnsUpToDate(driver: SqlDriver) {

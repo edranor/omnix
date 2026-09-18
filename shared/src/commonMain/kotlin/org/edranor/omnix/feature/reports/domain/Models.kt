@@ -55,6 +55,9 @@ typealias AlbumModel = PageSetModel
  * @property footer Page footer override text.
  * @property datasetId Optional dataset ID associated with this page.
  * @property templateFilename Optional template override filename for this page.
+ * @property rowSpacing Optional vertical row spacing override in millimeters.
+ * @property fontFamily Optional default font family for elements on this page.
+ * @property fontSize Optional default font size for elements on this page.
  */
 data class PageModel(
     val id: String,
@@ -66,6 +69,9 @@ data class PageModel(
     val footer: String?,
     val datasetId: String?,
     val templateFilename: String?,
+    val rowSpacing: Double? = null,
+    val fontFamily: String? = null,
+    val fontSize: Double? = null,
 ) {
     /** Deprecated alias for backwards compatibility during migration. */
     val albumId: String get() = pageSetId

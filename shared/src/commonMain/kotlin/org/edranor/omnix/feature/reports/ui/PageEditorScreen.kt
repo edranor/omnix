@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,6 +47,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.PostAdd
 import androidx.compose.material.icons.outlined.TextFormat
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -113,6 +115,7 @@ fun PageEditorScreen(
     val elements = state.elements
     val itemDetails = state.itemDetails
     val pageSet = state.pageSet
+    val pages = state.pages
     val message = state.message
 
     val savedDatasets = state.savedDatasets
@@ -134,6 +137,17 @@ fun PageEditorScreen(
 
     var showAddLineBreakDialog by remember { mutableStateOf(false) }
     var newRowAlignment by remember { mutableStateOf("ES") }
+    var newLineBreakFontFamily by remember { mutableStateOf("") }
+    var newLineBreakFontSize by remember { mutableStateOf("") }
+
+    var showEditPageAttributesDialog by remember { mutableStateOf(false) }
+    var editPageTitle by remember { mutableStateOf("") }
+    var editPageHeader by remember { mutableStateOf("") }
+    var editPageSubHeader by remember { mutableStateOf("") }
+    var editPageFooter by remember { mutableStateOf("") }
+    var editPageRowSpacing by remember { mutableStateOf("") }
+    var editPageFontFamily by remember { mutableStateOf("") }
+    var editPageFontSize by remember { mutableStateOf("") }
 
     var showAddSpacerDialog by remember { mutableStateOf(false) }
     var newSpacerWidth by remember { mutableStateOf("10.0") }
@@ -166,7 +180,7 @@ fun PageEditorScreen(
                         onValueChange = {
                             viewModel.processIntent(PageEditorViewModel.Action.UpdateTemplateEditorContent(it))
                         },
-                        modifier = Modifier.fillMaxWidth().height(350.dp),
+                        modifier = Modifier.fillMaxWidth().height(550.dp),
                         textStyle =
                             androidx.compose.ui.text.TextStyle(
                                 fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
@@ -406,19 +420,61 @@ fun PageEditorScreen(
                         )
                         Text("Left Align")
                     }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text("Row Captions Font:", style = MaterialTheme.typography.labelMedium)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedTextField(
+                            value = newLineBreakFontFamily,
+                            onValueChange = { newLineBreakFontFamily = it },
+                            label = { Text("Font Family") },
+                            placeholder = { Text("HN") },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                        )
+                        OutlinedTextField(
+                            value = newLineBreakFontSize,
+                            onValueChange = { newLineBreakFontSize = it },
+                            label = { Text("Font Size") },
+                            placeholder = { Text("10.0") },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                        )
+                    }
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
+                    val parsedSize = newLineBreakFontSize.toDoubleOrNull()
+                    val family = newLineBreakFontFamily.takeIf { it.isNotBlank() }
                     if (editingElementId == null) {
-                        viewModel.processIntent(PageEditorViewModel.Action.AddElement(type = "LINE_BREAK", textAlignment = newRowAlignment))
+                        viewModel.processIntent(
+                            PageEditorViewModel.Action.AddElement(
+                                type = "LINE_BREAK",
+                                textAlignment = newRowAlignment,
+                                fontFamily = family,
+                                fontSize = parsedSize,
+                            ),
+                        )
                     } else {
                         val element = elements.find { it.id == editingElementId }
                         if (element != null) {
-                            viewModel.processIntent(PageEditorViewModel.Action.UpdateElement(element.copy(textAlignment = newRowAlignment)))
+                            viewModel.processIntent(
+                                PageEditorViewModel.Action.UpdateElement(
+                                    element.copy(
+                                        textAlignment = newRowAlignment,
+                                        fontFamily = family,
+                                        fontSize = parsedSize,
+                                    ),
+                                ),
+                            )
                         }
                     }
                     newRowAlignment = "FS"
+                    newLineBreakFontFamily = ""
+                    newLineBreakFontSize = ""
                     showAddLineBreakDialog = false
                     editingElementId = null
                 }) { Text(if (editingElementId == null) "Add" else "Save") }
@@ -428,6 +484,96 @@ fun PageEditorScreen(
                     showAddLineBreakDialog = false
                     editingElementId = null
                 }) { Text("Cancel") }
+            },
+        )
+    }
+
+    val currentPage = pages.find { it.id == pageId }
+    if (showEditPageAttributesDialog && currentPage != null) {
+        AlertDialog(
+            onDismissRequest = { showEditPageAttributesDialog = false },
+            title = { Text("Edit Page Attributes") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = editPageTitle,
+                        onValueChange = { editPageTitle = it },
+                        label = { Text("Page Title") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                    )
+                    OutlinedTextField(
+                        value = editPageHeader,
+                        onValueChange = { editPageHeader = it },
+                        label = { Text("Header") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                    )
+                    OutlinedTextField(
+                        value = editPageSubHeader,
+                        onValueChange = { editPageSubHeader = it },
+                        label = { Text("Sub-header") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                    )
+                    OutlinedTextField(
+                        value = editPageFooter,
+                        onValueChange = { editPageFooter = it },
+                        label = { Text("Footer") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                    )
+                    OutlinedTextField(
+                        value = editPageRowSpacing,
+                        onValueChange = { editPageRowSpacing = it },
+                        label = { Text("Row Spacing (mm)") },
+                        placeholder = { Text("Default (${pageSet?.verticalSpacing ?: 5.0} mm)") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedTextField(
+                            value = editPageFontFamily,
+                            onValueChange = { editPageFontFamily = it },
+                            label = { Text("Font Family") },
+                            placeholder = { Text("HN") },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                        )
+                        OutlinedTextField(
+                            value = editPageFontSize,
+                            onValueChange = { editPageFontSize = it },
+                            label = { Text("Font Size") },
+                            placeholder = { Text("10.0") },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.processIntent(
+                        PageEditorViewModel.Action.UpdatePage(
+                            currentPage.copy(
+                                title = editPageTitle.takeIf { it.isNotBlank() },
+                                header = editPageHeader.takeIf { it.isNotBlank() },
+                                subHeader = editPageSubHeader.takeIf { it.isNotBlank() },
+                                footer = editPageFooter.takeIf { it.isNotBlank() },
+                                rowSpacing = editPageRowSpacing.toDoubleOrNull(),
+                                fontFamily = editPageFontFamily.takeIf { it.isNotBlank() },
+                                fontSize = editPageFontSize.toDoubleOrNull(),
+                            ),
+                        ),
+                    )
+                    showEditPageAttributesDialog = false
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEditPageAttributesDialog = false }) { Text("Cancel") }
             },
         )
     }
@@ -470,6 +616,21 @@ fun PageEditorScreen(
                         text = "Edit Template (Internal)",
                         onClick = { viewModel.processIntent(PageEditorViewModel.Action.OpenInternalTemplateEditor) },
                         icon = Icons.Outlined.EditNote,
+                    )
+                    TooltipIconButton(
+                        text = "Page Attributes",
+                        onClick = {
+                            val cur = pages.find { it.id == pageId }
+                            editPageTitle = cur?.title ?: ""
+                            editPageHeader = cur?.header ?: ""
+                            editPageSubHeader = cur?.subHeader ?: ""
+                            editPageFooter = cur?.footer ?: ""
+                            editPageRowSpacing = cur?.rowSpacing?.toString() ?: ""
+                            editPageFontFamily = cur?.fontFamily ?: ""
+                            editPageFontSize = cur?.fontSize?.toString() ?: ""
+                            showEditPageAttributesDialog = true
+                        },
+                        icon = Icons.Outlined.Tune,
                     )
                     TooltipIconButton(
                         text = "Generate PDF",
@@ -519,6 +680,10 @@ fun PageEditorScreen(
                                 text = { Text("Add Line Break") },
                                 onClick = {
                                     showAddMenu = false
+                                    editingElementId = null
+                                    newRowAlignment = "FS"
+                                    newLineBreakFontFamily = ""
+                                    newLineBreakFontSize = ""
                                     showAddLineBreakDialog = true
                                 },
                             )
@@ -576,6 +741,8 @@ fun PageEditorScreen(
                                     showAddSpacerDialog = true
                                 } else if (typeUpper == "LINE_BREAK") {
                                     newRowAlignment = element.textAlignment ?: "FS"
+                                    newLineBreakFontFamily = element.fontFamily ?: ""
+                                    newLineBreakFontSize = element.fontSize?.toString() ?: ""
                                     showAddLineBreakDialog = true
                                 } else if (typeUpper == "ITEM") {
                                     showAddItemDialog = true
@@ -636,6 +803,8 @@ fun PageEditorScreen(
                                         showAddSpacerDialog = true
                                     } else if (typeUpper == "LINE_BREAK") {
                                         newRowAlignment = element.textAlignment ?: "FS"
+                                        newLineBreakFontFamily = element.fontFamily ?: ""
+                                        newLineBreakFontSize = element.fontSize?.toString() ?: ""
                                         showAddLineBreakDialog = true
                                     } else if (typeUpper == "ITEM") {
                                         showAddItemDialog = true

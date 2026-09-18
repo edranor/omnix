@@ -172,6 +172,9 @@ class PageEditorViewModel(
 
         /** Dismisses the internal template editor dialog. */
         object DismissInternalTemplateEditor : Action
+
+        /** Updates page attributes. */
+        data class UpdatePage(val page: PageModel) : Action
     }
 
     init {
@@ -211,7 +214,22 @@ class PageEditorViewModel(
             is Action.UpdateTemplateEditorContent -> _state.update { it.copy(templateEditorContent = action.content) }
             is Action.SaveInternalTemplate -> handleSaveInternalTemplate()
             is Action.DismissInternalTemplateEditor -> _state.update { it.copy(showTemplateEditorDialog = false) }
+            is Action.UpdatePage -> handleUpdatePage(action.page)
             else -> _state.update { reduce(it, action) }
+        }
+    }
+
+    private fun handleUpdatePage(page: PageModel) {
+        viewModelScope.launch {
+            try {
+                pageSetRepository.updatePage(page)
+                val updatedPages = pageSetRepository.getPagesForPageSet(page.pageSetId)
+                _state.update { reduce(it, Action.SetPages(updatedPages)) }
+                _state.update { reduce(it, Action.SetMessage("Page attributes updated")) }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                _state.update { reduce(it, Action.SetMessage("Error updating page: ${e.message}")) }
+            }
         }
     }
 

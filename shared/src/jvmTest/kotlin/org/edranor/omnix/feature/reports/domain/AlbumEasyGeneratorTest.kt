@@ -119,6 +119,9 @@ class AlbumEasyGeneratorTest {
                     footer = null,
                     datasetId = null,
                     templateFilename = null,
+                    rowSpacing = 8.0,
+                    fontFamily = "TR",
+                    fontSize = 11.0,
                 )
 
             val elements =
@@ -135,7 +138,18 @@ class AlbumEasyGeneratorTest {
                         fontFamily = "AR",
                         fontSize = 12.0,
                     ),
-                    org.edranor.omnix.feature.reports.domain.PageElementModel("e2", "p1", 2L, "LINE_BREAK", null, null, null, null, null, null),
+                    org.edranor.omnix.feature.reports.domain.PageElementModel(
+                        "e2",
+                        "p1",
+                        2L,
+                        "LINE_BREAK",
+                        null,
+                        null,
+                        null,
+                        null,
+                        fontFamily = "CD",
+                        fontSize = 7.0,
+                    ),
                     org.edranor.omnix.feature.reports.domain.PageElementModel("e3", "p1", 3L, "ITEM", "item1", null, null, null, null, null),
                     org.edranor.omnix.feature.reports.domain.PageElementModel("e4", "p1", 4L, "SPACER", null, 15.0, null, null, null, null),
                 )
@@ -146,11 +160,13 @@ class AlbumEasyGeneratorTest {
                 ALBUM_PAGES_SIZE (215.9 279.4)
                 {% for page in pages %}
                 PAGE_START
-                PAGE_TEXT_CENTRE (HN 14 "{{ page.header }}")
-                PAGE_TEXT_CENTRE (HN 12 "{{ page.sub_header }}")
-                ROW_START_FS (HN 5.0 5.0 5.0)
+                ALBUM_PAGES_SPACING ({{ page_set.h_spacing }} {{ page.row_spacing }})
+                PAGE_TEXT_CENTRE ({{ page.font_family }} {{ page.font_size }} "{{ page.header }}")
+                PAGE_TEXT_CENTRE ({{ page.font_family }} 12 "{{ page.sub_header }}")
                 {% for element in page.elements %}
-                {% if element.type == "TEXT" %}
+                {% if element.type == "LINE_BREAK" %}
+                ROW_START_FS ({{ element.font_family }} {{ element.font_size }} 5.0)
+                {% elseif element.type == "TEXT" %}
                 PAGE_TEXT ({{ element.font_family }} {{ element.font_size }} "{{ element.text_content }}")
                 {% elseif element.type == "ITEM" %}
                 STAMP_ADD_BLANK ({{ element.width + page_set.mount_border * 2 }} {{ element.height + page_set.mount_border * 2 }} "{{ element.title }}" "{{ element.catalog_code }}")
@@ -170,10 +186,11 @@ class AlbumEasyGeneratorTest {
             assertTrue(output.contains("ALBUM_TITLE (\"Test Album\")"))
             assertTrue(output.contains("ALBUM_PAGES_SIZE (215.9 279.4)"))
             assertTrue(output.contains("PAGE_START"))
-            assertTrue(output.contains("PAGE_TEXT_CENTRE (HN 14 \"Great Britain\")"))
-            assertTrue(output.contains("PAGE_TEXT_CENTRE (HN 12 \"1840\")"))
-            assertTrue(output.contains("ROW_START_FS (HN 5.0 5.0 5.0)"))
+            assertTrue(output.contains("ALBUM_PAGES_SPACING (5.0 8.0)"))
+            assertTrue(output.contains("PAGE_TEXT_CENTRE (TR 11.0 \"Great Britain\")"))
+            assertTrue(output.contains("PAGE_TEXT_CENTRE (TR 12 \"1840\")"))
             assertTrue(output.contains("PAGE_TEXT (AR 12.0 \"Introduction with \\\"quotes\\\"\\nand newlines\")"))
+            assertTrue(output.contains("ROW_START_FS (CD 7.0 5.0)"))
 
             // Item check - w=20, h=24. Mount = 2. w = 24, h = 28.
             assertTrue(output.contains("STAMP_ADD_BLANK (24.0 28.0 \"Penny Black\" \"\")"))
