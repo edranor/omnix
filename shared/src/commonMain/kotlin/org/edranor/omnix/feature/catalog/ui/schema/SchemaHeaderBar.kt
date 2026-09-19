@@ -34,7 +34,7 @@ fun SchemaHeaderBar(
     activeTab: SchemaEditorTab,
     onClose: () -> Unit,
     onReapplySchema: (() -> Unit)? = null,
-    onSaveAsBlueprint: (() -> Unit)? = null,
+    onSaveAsBlueprint: ((onSuccess: () -> Unit) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -90,23 +90,24 @@ fun SchemaHeaderBar(
             }
 
             if (onSaveAsBlueprint != null) {
-                var showBlueprintSavedFeedback by remember { mutableStateOf(false) }
+                var showBlueprintSavedFeedback by remember(activeTab) { mutableStateOf(false) }
                 val coroutineScope = rememberCoroutineScope()
 
                 TooltipIconButton(
                     text = if (showBlueprintSavedFeedback) "Saved as Blueprint" else "Save as Blueprint",
                     onClick = {
-                        onSaveAsBlueprint()
-                        coroutineScope.launch {
-                            showBlueprintSavedFeedback = true
-                            delay(2000)
-                            showBlueprintSavedFeedback = false
+                        onSaveAsBlueprint {
+                            coroutineScope.launch {
+                                showBlueprintSavedFeedback = true
+                                delay(2000)
+                                showBlueprintSavedFeedback = false
+                            }
                         }
                     },
                 ) {
                     Icon(
                         imageVector = if (showBlueprintSavedFeedback) Icons.Outlined.Check else Icons.Outlined.Save,
-                        contentDescription = "Save as Blueprint",
+                        contentDescription = if (showBlueprintSavedFeedback) "Saved as Blueprint" else "Save as Blueprint",
                         tint = if (showBlueprintSavedFeedback) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                     )
                 }

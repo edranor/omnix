@@ -241,8 +241,8 @@ fun SchemaEditorView(
                     onReapplySchema = onReapplySchema,
                     onSaveAsBlueprint =
                         activeSaveBlueprint?.let { saveBlueprint ->
-                            {
-                                saveBlueprint(currentSchema.map { it.field }) {}
+                            { onSuccess ->
+                                saveBlueprint(currentSchema.map { it.field }, onSuccess)
                             }
                         },
                 )

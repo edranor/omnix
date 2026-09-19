@@ -276,6 +276,43 @@ class SchemaEditorViewTest {
     }
 
     @Test
+    fun testSchemaEditorView_saveAsBlueprint_feedbackOnlyOnSuccess() {
+        var triggerSuccess: (() -> Unit)? = null
+        val catalogSchema = listOf(FieldDefinition(name = "Format", type = FieldDataType.TEXT))
+
+        composeTestRule.setContent {
+            SchemaEditorView(
+                schema = catalogSchema,
+                initialTab = SchemaEditorTab.CATALOG,
+                onUpdateSchema = {},
+                onSaveAsBlueprint = { _, onSuccess ->
+                    triggerSuccess = onSuccess
+                },
+                onClose = {},
+            )
+        }
+
+        // Before clicking, Save as Blueprint button exists and Saved as Blueprint does not exist
+        composeTestRule.onNodeWithContentDescription("Save as Blueprint").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Saved as Blueprint").assertDoesNotExist()
+
+        // Click Save as Blueprint (dialog opened in caller, onSuccess not invoked yet)
+        composeTestRule.onNodeWithContentDescription("Save as Blueprint").performClick()
+        composeTestRule.waitForIdle()
+
+        // Saved as Blueprint must NOT appear before onSuccess is invoked
+        composeTestRule.onNodeWithContentDescription("Saved as Blueprint").assertDoesNotExist()
+        composeTestRule.onNodeWithContentDescription("Save as Blueprint").assertIsDisplayed()
+
+        // Now trigger success callback
+        triggerSuccess?.invoke()
+        composeTestRule.waitForIdle()
+
+        // Now the Saved as Blueprint feedback icon must be displayed
+        composeTestRule.onNodeWithContentDescription("Saved as Blueprint").assertIsDisplayed()
+    }
+
+    @Test
     fun testSchemaEditorView_addSuggestedInventoryFieldPrepopulatesListType() {
         var latestInvSchema: List<FieldDefinition> = emptyList()
 
