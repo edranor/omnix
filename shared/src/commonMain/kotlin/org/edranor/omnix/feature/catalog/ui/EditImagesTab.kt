@@ -35,11 +35,12 @@ import sh.calvin.reorderable.ReorderableItem
  */
 @Composable
 fun EditImagesTab(
-    itemImages: List<org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel>,
+    itemImages: List<org.edranor.omnix.feature.catalog.domain.ItemImageModel>,
     onAddImage: (ByteArray) -> Unit,
     onSetPrimaryImage: (String) -> Unit,
     onDeleteImage: (String) -> Unit,
     onToggleAltImage: ((String, Boolean) -> Unit)? = null,
+    onCaptionChange: ((String, String?) -> Unit)? = null,
     onReorderImages: (List<String>) -> Unit,
     imageBackground: String = "white",
     onSearchReferenceItem: (suspend (String) -> List<ReferenceItemModel>)? = null,
@@ -54,7 +55,7 @@ fun EditImagesTab(
             onDrop = onAddImage,
         )
 
-    var localImages by remember { mutableStateOf(itemImages) }
+    var localImages by remember { mutableStateOf<List<org.edranor.omnix.feature.catalog.domain.ItemImageModel>>(itemImages) }
     var currentPrimaryId by remember(selectedPrimaryId) {
         mutableStateOf(
             selectedPrimaryId
@@ -124,7 +125,7 @@ fun EditImagesTab(
                                 localImages =
                                     localImages.map { img ->
                                         if (img.id == image.id) {
-                                            img.copy(isAltImage = if (newIsAlt) 1L else 0L)
+                                            img.withAltImage(if (newIsAlt) 1L else 0L)
                                         } else {
                                             img
                                         }
@@ -132,11 +133,26 @@ fun EditImagesTab(
                                 callback(image.id, newIsAlt)
                             }
                         },
+                    onCaptionChange =
+                        onCaptionChange?.let { callback ->
+                            { newCaption ->
+                                val finalCaption = newCaption.ifBlank { null }
+                                localImages =
+                                    localImages.map { img ->
+                                        if (img.id == image.id) {
+                                            img.withCaption(finalCaption)
+                                        } else {
+                                            img
+                                        }
+                                    }
+                                callback(image.id, finalCaption)
+                            }
+                        },
                     onSetPrimary = {
                         currentPrimaryId = image.id
                         localImages =
                             localImages.map { img ->
-                                img.copy(isPrimary = if (img.id == image.id) 1L else 0L)
+                                img.withPrimary(if (img.id == image.id) 1L else 0L)
                             }
                         onSetPrimaryImage(image.id)
                     },

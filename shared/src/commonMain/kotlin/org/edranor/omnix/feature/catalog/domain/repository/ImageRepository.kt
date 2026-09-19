@@ -75,6 +75,7 @@ interface ImageRepository {
      * @param itemId The reference item ID.
      * @param imageData Raw image bytes.
      * @param originalFilename Optional source filename.
+     * @param caption Optional descriptive caption.
      * @param imageId Optional explicit UUID for the image record.
      * @param isPrimary Whether this is the primary image.
      * @param isAltImage Flag indicating alternate image variant.
@@ -86,6 +87,7 @@ interface ImageRepository {
         itemId: String,
         imageData: ByteArray?,
         originalFilename: String? = null,
+        caption: String? = null,
         imageId: String? = null,
         isPrimary: Boolean = true,
         isAltImage: Long = 0L,
@@ -103,6 +105,17 @@ interface ImageRepository {
         id: String,
         originalFilename: String?,
         imageData: ByteArray?,
+    )
+
+    /**
+     * Updates the caption or note for a reference item image.
+     *
+     * @param id The image record ID.
+     * @param caption The new caption string or null.
+     */
+    suspend fun updateImageCaption(
+        id: String,
+        caption: String?,
     )
 
     /**

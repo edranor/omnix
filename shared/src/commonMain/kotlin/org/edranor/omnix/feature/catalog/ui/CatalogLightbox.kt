@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -269,6 +270,227 @@ fun CatalogLightbox(
                                             Icon(Icons.Outlined.ChevronRight, "Next Image", tint = LocalContentColor.current)
                                         }
                                     }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Visual model for images displayed inside [CatalogLightbox].
+ *
+ * @property imagePath Path or db URI of the image to display.
+ * @property provenanceBadge Text displayed in the provenance pill (e.g. "Catalog Reference" or "Owned Copy: VF • Safe").
+ * @property caption Optional descriptive caption.
+ * @property isOwned Whether this image belongs to an owned copy rather than catalog reference.
+ */
+data class GalleryLightboxItem(
+    val imagePath: String,
+    val provenanceBadge: String,
+    val caption: String? = null,
+    val isOwned: Boolean = false,
+)
+
+/**
+ * Fullscreen lightbox for inspecting unified catalog and owned copy images.
+ */
+@Composable
+fun CatalogLightbox(
+    images: List<GalleryLightboxItem>,
+    initialImageIndex: Int,
+    onDismissRequest: () -> Unit,
+    onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
+    lightboxBackgroundColor: Color? = null,
+) {
+    if (images.isEmpty()) return
+
+    val closeLightbox = { onDismissRequest() }
+
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = closeLightbox,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        val actualLightboxColor = lightboxBackgroundColor ?: MaterialTheme.colorScheme.surfaceVariant
+        val isLight = actualLightboxColor == Color.White || actualLightboxColor == Color.Transparent
+        val textColor = if (isLight) Color.Black else Color.White
+        val fittedDimensions = remember { mutableStateMapOf<String, Pair<androidx.compose.ui.unit.Dp, androidx.compose.ui.unit.Dp>>() }
+
+        val initialPage = initialImageIndex.coerceIn(0, images.size - 1)
+        val imagePagerState =
+            androidx.compose.foundation.pager.rememberPagerState(
+                initialPage = initialPage,
+                pageCount = { images.size },
+            )
+
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { closeLightbox() },
+            contentAlignment = Alignment.Center,
+        ) {
+            val currentItem = images.getOrNull(imagePagerState.currentPage) ?: images.first()
+            val currentImagePath = currentItem.imagePath
+            val currentFitted = fittedDimensions[currentImagePath]
+            val contentWidth = currentFitted?.let { (it.first + 32.dp).coerceIn(360.dp, 850.dp) }
+            val dialogWidthModifier =
+                if (contentWidth != null) {
+                    Modifier.width(contentWidth)
+                } else {
+                    Modifier.widthIn(min = 360.dp, max = 850.dp).wrapContentWidth()
+                }
+
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = actualLightboxColor,
+                contentColor = textColor,
+                modifier =
+                    Modifier
+                        .padding(24.dp)
+                        .then(dialogWidthModifier)
+                        .wrapContentHeight()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) { },
+            ) {
+                Column(
+                    modifier = Modifier.then(dialogWidthModifier).wrapContentHeight(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    val coroutineScope = rememberCoroutineScope()
+
+                    // Top Bar with Provenance & Close Button
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color =
+                                if (currentItem.isOwned) {
+                                    MaterialTheme.colorScheme.tertiaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.secondaryContainer
+                                },
+                            contentColor =
+                                if (currentItem.isOwned) {
+                                    MaterialTheme.colorScheme.onTertiaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                },
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                if (currentItem.isOwned) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.PhotoCamera,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                }
+                                Text(
+                                    text = currentItem.provenanceBadge,
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            }
+                        }
+
+                        IconButton(onClick = closeLightbox) {
+                            Icon(Icons.Outlined.Close, contentDescription = "Close", tint = LocalContentColor.current)
+                        }
+                    }
+
+                    // Pager Content
+                    androidx.compose.foundation.pager.HorizontalPager(
+                        state = imagePagerState,
+                        modifier = Modifier.fillMaxWidth().wrapContentHeight(),
+                    ) { page ->
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .wrapContentHeight()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            val itemAtPage = images[page]
+                            SingleLightboxImage(
+                                imagePath = itemAtPage.imagePath,
+                                onLoadImageBlob = onLoadImageBlob,
+                                onDimensionsCalculated = { w, h ->
+                                    fittedDimensions[itemAtPage.imagePath] = w to h
+                                },
+                            )
+                        }
+                    }
+
+                    // Caption if available
+                    if (!currentItem.caption.isNullOrBlank()) {
+                        Text(
+                            text = currentItem.caption,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = LocalContentColor.current,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        )
+                    }
+
+                    // Pager Chevrons & Indicator if multiple images
+                    if (images.size > 1) {
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 4.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            IconButton(
+                                onClick = {
+                                    coroutineScope.launch {
+                                        if (imagePagerState.currentPage > 0) {
+                                            imagePagerState.animateScrollToPage(imagePagerState.currentPage - 1)
+                                        }
+                                    }
+                                },
+                            ) {
+                                if (imagePagerState.currentPage > 0) {
+                                    Icon(Icons.Outlined.ChevronLeft, "Previous Image", tint = LocalContentColor.current)
+                                }
+                            }
+
+                            Text(
+                                text = "Image ${imagePagerState.currentPage + 1} of ${images.size}",
+                                color = LocalContentColor.current,
+                                style = MaterialTheme.typography.labelMedium,
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                            )
+
+                            IconButton(
+                                onClick = {
+                                    coroutineScope.launch {
+                                        if (imagePagerState.currentPage < images.size - 1) {
+                                            imagePagerState.animateScrollToPage(imagePagerState.currentPage + 1)
+                                        }
+                                    }
+                                },
+                            ) {
+                                if (imagePagerState.currentPage < images.size - 1) {
+                                    Icon(Icons.Outlined.ChevronRight, "Next Image", tint = LocalContentColor.current)
                                 }
                             }
                         }

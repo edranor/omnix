@@ -223,4 +223,62 @@ interface InventoryRepository {
         locations: List<org.edranor.omnix.feature.referencedata.domain.LocationSeed>,
         categoryId: String? = null,
     )
+
+    /**
+     * Observes all images associated with a given inventory item.
+     *
+     * @param inventoryItemId The inventory item ID.
+     * @return Flow emitting list of [org.edranor.omnix.feature.inventory.domain.InventoryItemImageModel].
+     */
+    fun getImagesForInventoryItem(inventoryItemId: String): Flow<List<org.edranor.omnix.feature.inventory.domain.InventoryItemImageModel>>
+
+    /**
+     * Inserts a new image for an inventory item.
+     */
+    suspend fun insertInventoryItemImage(
+        inventoryItemId: String,
+        imageData: ByteArray,
+        originalFilename: String? = null,
+        caption: String? = null,
+        isPrimary: Boolean = true,
+    ): String
+
+    /**
+     * Updates an inventory item image's caption.
+     */
+    suspend fun updateInventoryItemImageCaption(
+        imageId: String,
+        caption: String?,
+    )
+
+    /**
+     * Sets an inventory item image as primary.
+     */
+    suspend fun setInventoryItemImagePrimary(
+        inventoryItemId: String,
+        imageId: String,
+    )
+
+    /**
+     * Deletes an inventory item image.
+     */
+    suspend fun deleteInventoryItemImage(imageId: String)
+
+    /**
+     * Reorders images for an inventory item.
+     */
+    suspend fun reorderInventoryItemImages(
+        inventoryItemId: String,
+        imageIds: List<String>,
+    )
+
+    /**
+     * Observes all inventory item images associated with physical copies of a catalog reference item.
+     *
+     * @param referenceItemId The reference item ID.
+     * @return Flow emitting list of [org.edranor.omnix.feature.inventory.domain.OwnedCopyImageModel].
+     */
+    fun getInventoryImagesForReferenceItem(
+        referenceItemId: String,
+    ): Flow<List<org.edranor.omnix.feature.inventory.domain.OwnedCopyImageModel>>
 }

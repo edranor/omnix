@@ -60,6 +60,7 @@ class DatabaseMigrationManager {
         ensurePageSetColumnsUpToDate(driver)
         ensurePrintablePageColumnsUpToDate(driver)
         ensurePageElementColumnsUpToDate(driver)
+        ensureImageColumnsUpToDate(driver)
     }
 
     private fun ensurePrintablePageColumnsUpToDate(driver: SqlDriver) {
@@ -263,14 +264,14 @@ class DatabaseMigrationManager {
     }
 
     private fun ensureInventoryItemViewUpToDate(driver: SqlDriver) {
-        val hasQuantityInView =
+        val hasInventoryImageInView =
             driver.executeQuery(
                 identifier = null,
                 sql = "PRAGMA table_info(inventory_item_view);",
                 mapper = { cursor ->
                     var found = false
                     while (cursor.next().value) {
-                        if (cursor.getString(1) == "quantity") {
+                        if (cursor.getString(1) == "inventory_image_path") {
                             found = true
                             break
                         }
@@ -281,7 +282,7 @@ class DatabaseMigrationManager {
                 binders = null,
             ).value
 
-        if (!hasQuantityInView) {
+        if (!hasInventoryImageInView) {
             driver.execute(null, "DROP VIEW IF EXISTS inventory_item_view;", 0)
             driver.execute(
                 null,
@@ -303,7 +304,15 @@ class DatabaseMigrationManager {
                     riv.category_id,
                     riv.country_name,
                     riv.issue_year,
-                    riv.primary_image_path,
+                    NULLIF(COALESCE(
+                        (SELECT 'db://image/' || id FROM inventory_item_image WHERE inventory_item_id = i.id ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1),
+                        riv.primary_image_path
+                    ), '') AS primary_image_path,
+                    NULLIF((SELECT 'db://image/' || id FROM inventory_item_image WHERE inventory_item_id = i.id ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1), '') AS inventory_image_path,
+                    COALESCE(
+                        (SELECT GROUP_CONCAT('db://image/' || id, '|||') FROM (SELECT id FROM inventory_item_image WHERE inventory_item_id = i.id ORDER BY sort_order ASC, created_at ASC)),
+                        ''
+                    ) AS all_inventory_images_string,
                     riv.catalog_code,
                     riv.face_value,
                     riv.face_value_num,
@@ -335,6 +344,56 @@ class DatabaseMigrationManager {
                 """.trimIndent(),
                 0,
             )
+        }
+    }
+
+    private fun ensureImageColumnsUpToDate(driver: SqlDriver) {
+        val refCols =
+            driver.executeQuery(
+                identifier = null,
+                sql = "PRAGMA table_info(reference_item_image);",
+                mapper = { cursor ->
+                    val cols = mutableSetOf<String>()
+                    while (cursor.next().value) {
+                        val name = cursor.getString(1)
+                        if (name != null) cols.add(name)
+                    }
+                    app.cash.sqldelight.db.QueryResult.Value(cols)
+                },
+                parameters = 0,
+                binders = null,
+            ).value
+
+        if (!refCols.contains("caption")) {
+            try {
+                driver.execute(null, "ALTER TABLE reference_item_image ADD COLUMN caption TEXT;", 0)
+            } catch (_: Exception) {
+                // Ignore if already present
+            }
+        }
+
+        val invCols =
+            driver.executeQuery(
+                identifier = null,
+                sql = "PRAGMA table_info(inventory_item_image);",
+                mapper = { cursor ->
+                    val cols = mutableSetOf<String>()
+                    while (cursor.next().value) {
+                        val name = cursor.getString(1)
+                        if (name != null) cols.add(name)
+                    }
+                    app.cash.sqldelight.db.QueryResult.Value(cols)
+                },
+                parameters = 0,
+                binders = null,
+            ).value
+
+        if (!invCols.contains("caption")) {
+            try {
+                driver.execute(null, "ALTER TABLE inventory_item_image ADD COLUMN caption TEXT;", 0)
+            } catch (_: Exception) {
+                // Ignore if already present
+            }
         }
     }
 }

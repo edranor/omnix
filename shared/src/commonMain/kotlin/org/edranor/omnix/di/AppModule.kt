@@ -113,6 +113,7 @@ val appModule =
                 getOrNull(),
                 getOrNull(),
                 get(),
+                inventoryRepository = getOrNull(),
             )
         }
         factory { TransformationRulesViewModel(get(), get(), get(), get()) }

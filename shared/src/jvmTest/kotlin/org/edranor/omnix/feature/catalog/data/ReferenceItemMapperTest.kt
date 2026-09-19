@@ -235,12 +235,14 @@ class ReferenceItemMapperTest {
                 is_alt_image = 0L,
                 sort_order = 2L,
                 created_at = "2026-01-01",
+                caption = "Sample caption",
             )
 
         val domainImage = imageEntity.toDomainModel()
         assertEquals("img_1", domainImage.id)
         assertEquals("raw_1", domainImage.referenceItemId)
         assertEquals("stamp.png", domainImage.originalFilename)
+        assertEquals("Sample caption", domainImage.caption)
         assertNull(domainImage.imageData)
         assertEquals(1L, domainImage.isPrimary)
         assertEquals(0L, domainImage.isAltImage)
@@ -257,6 +259,7 @@ class ReferenceItemMapperTest {
                 reference_item_id = "raw_1",
                 image_hash = "hash123",
                 original_filename = "stamp.png",
+                caption = null,
                 image_data = dummyBytes,
                 is_primary = 1L,
                 is_alt_image = 0L,
@@ -284,6 +287,7 @@ class ReferenceItemMapperTest {
                 reference_item_id = "raw_2",
                 image_hash = "hash456",
                 original_filename = "stamp2.png",
+                caption = null,
                 image_data = dummyBytes,
                 is_primary = 0L,
                 is_alt_image = 1L,

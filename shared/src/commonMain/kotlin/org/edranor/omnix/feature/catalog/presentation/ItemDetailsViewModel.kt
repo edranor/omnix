@@ -76,6 +76,7 @@ import org.edranor.omnix.feature.referencedata.domain.repository.DataSourcesRepo
  * @param navigationUseCase Linear item list navigation use case.
  * @param variantsUseCase Variant items loader use case.
  * @param updateItemDetailsUseCase Item details update and calculation use case.
+ * @param inventoryRepository Repository for inventory items.
  */
 @Suppress("TooManyFunctions")
 class ItemDetailsViewModel(
@@ -100,6 +101,7 @@ class ItemDetailsViewModel(
         LoadItemVariantsUseCase(referenceItemsRepository),
     private val updateItemDetailsUseCase: UpdateItemDetailsUseCase =
         UpdateItemDetailsUseCase(referenceItemsRepository),
+    private val inventoryRepository: org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository? = null,
 ) : ViewModel() {
     private val imageManagementUseCases: ImageManagementUseCases =
         imageManagementUseCases ?: ImageManagementUseCases(referenceItemsRepository)
@@ -144,6 +146,9 @@ class ItemDetailsViewModel(
 
         data class SetPrimaryImage(val imageId: String) : Intent
 
+        /** Sets or updates the caption for a catalog image. */
+        data class UpdateImageCaption(val imageId: String, val caption: String?) : Intent
+
         data class ReorderImages(val imageIds: List<String>) : Intent
 
         data class UpdateCategorySchema(val newSchema: List<FieldDefinition>) : Intent
@@ -178,6 +183,9 @@ class ItemDetailsViewModel(
         data class ImageBlobLoaded(val blob: ByteArray?) : Action
 
         data class ItemImagesLoaded(val images: List<ReferenceItemImageModel>) : Action
+
+        /** Dispatched when inventory copy images are loaded. */
+        data class OwnedCopyImagesLoaded(val images: List<org.edranor.omnix.feature.inventory.domain.OwnedCopyImageModel>) : Action
 
         data class InventorySummaryLoaded(val summary: List<InventorySummaryModel>) : Action
 
@@ -220,6 +228,7 @@ class ItemDetailsViewModel(
             is Intent.ToggleAltImage -> toggleAltImage(intent.imageId, intent.isAltImage)
             is Intent.DeleteImage -> deleteImage(intent.imageId)
             is Intent.SetPrimaryImage -> setPrimaryImage(intent.imageId)
+            is Intent.UpdateImageCaption -> updateImageCaption(intent.imageId, intent.caption)
             is Intent.ReorderImages -> reorderImages(intent.imageIds)
             is Intent.UpdateCategorySchema -> updateCategorySchema(intent.newSchema)
         }
@@ -252,6 +261,7 @@ class ItemDetailsViewModel(
             is Action.OverprintVariantsLoaded -> state.copy(overprintVariants = action.variants)
             is Action.ImageBlobLoaded -> state.copy(imageBlob = action.blob)
             is Action.ItemImagesLoaded -> state.copy(itemImages = action.images)
+            is Action.OwnedCopyImagesLoaded -> state.copy(ownedCopyImages = action.images)
             is Action.InventorySummaryLoaded -> state.copy(inventorySummary = action.summary)
             is Action.ToolExecutionStarted -> state.copy(runningToolName = action.toolName)
             is Action.ToolExecutionFinished -> state.copy(runningToolName = null)
@@ -386,6 +396,15 @@ class ItemDetailsViewModel(
                     referenceItemsRepository.getImagesForReferenceItem(id).collect { images ->
                         if (activeItemId == id) {
                             dispatch(Action.ItemImagesLoaded(images))
+                        }
+                    }
+                }
+                if (inventoryRepository != null) {
+                    launch {
+                        inventoryRepository.getInventoryImagesForReferenceItem(id).collect { ownedImages ->
+                            if (activeItemId == id) {
+                                dispatch(Action.OwnedCopyImagesLoaded(ownedImages))
+                            }
                         }
                     }
                 }
@@ -535,6 +554,25 @@ class ItemDetailsViewModel(
             val currentItem = _state.value.item ?: return@launch
             imageManagementUseCases.setPrimaryImage(currentItem.id, imageId)
             DatabaseSettingsEventBus.notifyReferenceItemUpdated(currentItem.id)
+        }
+    }
+
+    private fun updateImageCaption(
+        imageId: String,
+        caption: String?,
+    ) {
+        viewModelScope.launch {
+            try {
+                imageManagementUseCases.updateImageCaption(imageId, caption)
+                val itemId = _state.value.item?.id ?: ""
+                if (itemId.isNotEmpty()) {
+                    DatabaseSettingsEventBus.notifyReferenceItemUpdated(itemId)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiEvents.emit("Failed to update image caption: ${e.message}")
+            }
         }
     }
 

@@ -16,6 +16,7 @@ fun Reference_item_image.toDomainModel(): ReferenceItemImageModel {
         isAltImage = is_alt_image,
         sortOrder = sort_order,
         createdAt = created_at,
+        caption = caption,
     )
 }
 
@@ -29,6 +30,7 @@ fun GetImagesForReferenceItem.toDomainModel(): ReferenceItemImageModel {
         isAltImage = is_alt_image,
         sortOrder = sort_order,
         createdAt = created_at,
+        caption = caption,
     )
 }
 
@@ -42,5 +44,6 @@ fun GetAllReferenceItemImages.toDomainModel(): ReferenceItemImageModel {
         isAltImage = is_alt_image,
         sortOrder = sort_order,
         createdAt = created_at,
+        caption = caption,
     )
 }

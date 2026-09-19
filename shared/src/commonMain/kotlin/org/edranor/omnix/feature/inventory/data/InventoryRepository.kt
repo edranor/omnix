@@ -25,14 +25,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.domain.query.QueryExpr
 import org.edranor.omnix.domain.query.QueryParser
 import org.edranor.omnix.feature.catalog.data.DynamicQueryBuilder
+import org.edranor.omnix.feature.inventory.domain.InventoryItemImageModel
 import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
 import org.edranor.omnix.feature.inventory.domain.LocationModel
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 import org.edranor.omnix.feature.inventory.domain.toDomainModel
+import org.edranor.omnix.util.sha256
 import org.edranor.omnix.feature.catalog.data.toDomainModel as toReferenceItemDomainModel
 
 typealias InventoryRepository = org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
@@ -347,7 +350,18 @@ class InventoryRepositoryImpl(
 
         return pagedItems.map { inventoryItem ->
             val referenceItem = inventoryItem.referenceItemId?.let { referenceItemMap[it] }
-            org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel(inventoryItem, referenceItem)
+            val effectiveReferenceItem =
+                referenceItem?.let { ref ->
+                    if (inventoryItem.inventoryImage != null) {
+                        ref.copy(
+                            primaryImage = inventoryItem.inventoryImage,
+                            images = inventoryItem.inventoryImages.ifEmpty { ref.images },
+                        )
+                    } else {
+                        ref
+                    }
+                }
+            org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel(inventoryItem, effectiveReferenceItem)
         }
     }
 
@@ -509,6 +523,98 @@ class InventoryRepositoryImpl(
                     }
                 }
         }
+    }
+
+    override fun getImagesForInventoryItem(inventoryItemId: String): Flow<List<InventoryItemImageModel>> {
+        return queries.getImagesForInventoryItem(inventoryItemId)
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list -> list.map { it.toDomainModel() } }
+    }
+
+    override suspend fun insertInventoryItemImage(
+        inventoryItemId: String,
+        imageData: ByteArray,
+        originalFilename: String?,
+        caption: String?,
+        isPrimary: Boolean,
+    ): String =
+        withContext(dispatcher) {
+            val newId = generateUuidString()
+            val hash = imageData.sha256()
+            val existingImages = queries.getImagesForInventoryItem(inventoryItemId).executeAsList()
+            val maxSort = if (existingImages.isNotEmpty()) existingImages.maxOf { it.sort_order } else 0L
+
+            queries.transactionWithResult {
+                queries.insertImageBlob(hash, imageData)
+                val makePrimary = isPrimary || existingImages.isEmpty()
+                if (makePrimary) {
+                    queries.clearInventoryItemPrimaryImages(inventoryItemId)
+                }
+                queries.insertInventoryItemImage(
+                    id = newId,
+                    inventory_item_id = inventoryItemId,
+                    image_hash = hash,
+                    original_filename = originalFilename,
+                    caption = caption,
+                    is_primary = if (makePrimary) 1L else 0L,
+                    sort_order = maxSort + 1,
+                )
+                newId
+            }
+        }
+
+    override suspend fun updateInventoryItemImageCaption(
+        imageId: String,
+        caption: String?,
+    ) = withContext(dispatcher) {
+        queries.updateInventoryItemImageCaption(caption, imageId)
+    }
+
+    override suspend fun setInventoryItemImagePrimary(
+        inventoryItemId: String,
+        imageId: String,
+    ) = withContext(dispatcher) {
+        queries.transaction {
+            queries.setPrimaryImageForInventoryItem(
+                imageId = imageId,
+                inventoryItemId = inventoryItemId,
+            )
+        }
+    }
+
+    override suspend fun deleteInventoryItemImage(imageId: String) =
+        withContext(dispatcher) {
+            queries.transaction {
+                val image = queries.getAllInventoryItemImages().executeAsList().firstOrNull { it.id == imageId }
+                queries.deleteInventoryItemImage(imageId)
+                if (image?.is_primary == 1L) {
+                    val remaining = queries.getImagesForInventoryItem(image.inventory_item_id).executeAsList()
+                    if (remaining.isNotEmpty()) {
+                        queries.setInventoryItemImagePrimary(remaining.first().id)
+                    }
+                }
+            }
+        }
+
+    override suspend fun reorderInventoryItemImages(
+        inventoryItemId: String,
+        imageIds: List<String>,
+    ) = withContext(dispatcher) {
+        queries.transaction {
+            imageIds.forEachIndexed { index, id ->
+                queries.updateInventoryImageSortOrder(index.toLong(), id)
+            }
+        }
+    }
+
+    override fun getInventoryImagesForReferenceItem(
+        referenceItemId: String,
+    ): Flow<List<org.edranor.omnix.feature.inventory.domain.OwnedCopyImageModel>> {
+        return queries.getInventoryImagesForReferenceItem(referenceItemId)
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list -> list.map { it.toDomainModel() } }
     }
 }
 

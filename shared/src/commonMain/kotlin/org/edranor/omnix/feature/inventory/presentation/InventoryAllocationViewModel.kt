@@ -25,20 +25,24 @@ import org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepos
  *
  * @property inventorySchema Dynamic schema fields for inventory items of the current category.
  * @property editingItem The inventory item currently loaded for editing, or null when creating a new allocation.
+ * @property itemImages Images attached to the inventory item.
  * @property conditions Available condition grade definitions.
  * @property locations Available storage locations.
  * @property categoryId Optional category ID associated with the current item.
  * @property errorMessage Error message if an operation failed, or null.
  * @property saveCompleted Whether saving has completed successfully.
+ * @property catalogItem Reference item in the catalog.
  */
 data class InventoryAllocationViewState(
     val inventorySchema: List<InventoryFieldDefinition> = emptyList(),
     val editingItem: InventoryItemModel? = null,
+    val itemImages: List<org.edranor.omnix.feature.inventory.domain.InventoryItemImageModel> = emptyList(),
     val conditions: List<ConditionModel> = emptyList(),
     val locations: List<LocationModel> = emptyList(),
     val categoryId: String? = null,
     val errorMessage: String? = null,
     val saveCompleted: Boolean = false,
+    val catalogItem: org.edranor.omnix.feature.catalog.domain.ReferenceItemModel? = null,
 )
 
 /**
@@ -74,6 +78,21 @@ sealed interface InventoryAllocationIntent {
         val locationQuantities: List<InventoryItemLocationQuantityModel>,
     ) : InventoryAllocationIntent
 
+    /** Adds an image to the item being edited. */
+    data class AddImage(val imageData: ByteArray, val caption: String? = null) : InventoryAllocationIntent
+
+    /** Updates the caption of an image on the item being edited. */
+    data class UpdateImageCaption(val imageId: String, val caption: String?) : InventoryAllocationIntent
+
+    /** Deletes an image attached to the item being edited. */
+    data class DeleteImage(val imageId: String) : InventoryAllocationIntent
+
+    /** Designates an image as the primary image for the item being edited. */
+    data class SetPrimaryImage(val imageId: String) : InventoryAllocationIntent
+
+    /** Reorders images for the item being edited. */
+    data class ReorderImages(val imageIds: List<String>) : InventoryAllocationIntent
+
     /** Resets the view state for a clean allocation or edit session. */
     data object Reset : InventoryAllocationIntent
 }
@@ -87,6 +106,11 @@ sealed interface InventoryAllocationAction {
 
     /** Updates the item being edited in state. */
     data class ItemLoaded(val item: InventoryItemModel?) : InventoryAllocationAction
+
+    /** Updates the images for the item being edited in state. */
+    data class ItemImagesLoaded(
+        val images: List<org.edranor.omnix.feature.inventory.domain.InventoryItemImageModel>,
+    ) : InventoryAllocationAction
 
     /** Updates the available conditions in state. */
     data class ConditionsLoaded(val conditions: List<ConditionModel>) : InventoryAllocationAction
@@ -128,6 +152,7 @@ class InventoryAllocationViewModel(
     val state: StateFlow<InventoryAllocationViewState> = _state.asStateFlow()
 
     private var locationsJob: kotlinx.coroutines.Job? = null
+    private var imagesJob: kotlinx.coroutines.Job? = null
 
     private fun loadLocationsForCategory(categoryId: String?) {
         locationsJob?.cancel()
@@ -162,9 +187,11 @@ class InventoryAllocationViewModel(
     fun processIntent(intent: InventoryAllocationIntent) {
         when (intent) {
             is InventoryAllocationIntent.Reset -> {
+                imagesJob?.cancel()
                 _state.update {
                     it.copy(
                         editingItem = null,
+                        itemImages = emptyList(),
                         categoryId = null,
                         errorMessage = null,
                         saveCompleted = false,
@@ -173,6 +200,11 @@ class InventoryAllocationViewModel(
             }
             is InventoryAllocationIntent.LoadSchemaForReferenceItem -> loadSchemaForReferenceItem(intent.referenceItemId)
             is InventoryAllocationIntent.LoadItemForEditing -> loadItemForEditing(intent.inventoryItemId)
+            is InventoryAllocationIntent.AddImage -> addImage(intent.imageData, intent.caption)
+            is InventoryAllocationIntent.UpdateImageCaption -> updateImageCaption(intent.imageId, intent.caption)
+            is InventoryAllocationIntent.DeleteImage -> deleteImage(intent.imageId)
+            is InventoryAllocationIntent.SetPrimaryImage -> setPrimaryImage(intent.imageId)
+            is InventoryAllocationIntent.ReorderImages -> reorderImages(intent.imageIds)
             is InventoryAllocationIntent.AllocateItem ->
                 viewModelScope.launch {
                     try {
@@ -228,6 +260,7 @@ class InventoryAllocationViewModel(
         return when (action) {
             is InventoryAllocationAction.SchemaLoaded -> state.copy(inventorySchema = action.schema)
             is InventoryAllocationAction.ItemLoaded -> state.copy(editingItem = action.item)
+            is InventoryAllocationAction.ItemImagesLoaded -> state.copy(itemImages = action.images)
             is InventoryAllocationAction.ConditionsLoaded -> state.copy(conditions = action.conditions)
             is InventoryAllocationAction.LocationsLoaded -> state.copy(locations = action.locations)
             is InventoryAllocationAction.SetErrorMessage -> state.copy(errorMessage = action.error)
@@ -241,7 +274,7 @@ class InventoryAllocationViewModel(
         viewModelScope.launch {
             val item = referenceItemsRepository.getReferenceItemById(referenceItemId).firstOrNull()
             val catId = item?.categoryId
-            _state.update { it.copy(categoryId = catId?.value) }
+            _state.update { it.copy(categoryId = catId?.value, catalogItem = item) }
             loadLocationsForCategory(catId?.value)
             if (catId != null) {
                 val category = categoriesRepository.getCategoryById(catId.value)
@@ -259,13 +292,21 @@ class InventoryAllocationViewModel(
     }
 
     private fun loadItemForEditing(inventoryItemId: String) {
+        imagesJob?.cancel()
         _state.update {
             it.copy(
                 editingItem = null,
+                itemImages = emptyList(),
                 errorMessage = null,
                 saveCompleted = false,
             )
         }
+        imagesJob =
+            viewModelScope.launch {
+                inventoryRepository.getImagesForInventoryItem(inventoryItemId).collect { images ->
+                    _state.update { reduce(it, InventoryAllocationAction.ItemImagesLoaded(images)) }
+                }
+            }
         viewModelScope.launch {
             val item = inventoryRepository.getInventoryItemById(inventoryItemId).firstOrNull()
             _state.update { reduce(it, InventoryAllocationAction.ItemLoaded(item)) }
@@ -357,5 +398,75 @@ class InventoryAllocationViewModel(
         } catch (e: Exception) {
             emptyMap()
         }
+    }
+
+    private fun addImage(
+        imageData: ByteArray,
+        caption: String?,
+    ) {
+        val item = _state.value.editingItem ?: return
+        viewModelScope.launch {
+            try {
+                inventoryRepository.insertInventoryItemImage(
+                    inventoryItemId = item.id,
+                    imageData = imageData,
+                    caption = caption,
+                )
+            } catch (e: Exception) {
+                _state.update { reduce(it, InventoryAllocationAction.SetErrorMessage("Failed to add image: ${e.message}")) }
+            }
+        }
+    }
+
+    private fun updateImageCaption(
+        imageId: String,
+        caption: String?,
+    ) {
+        viewModelScope.launch {
+            try {
+                inventoryRepository.updateInventoryItemImageCaption(imageId, caption)
+            } catch (e: Exception) {
+                _state.update { reduce(it, InventoryAllocationAction.SetErrorMessage("Failed to update caption: ${e.message}")) }
+            }
+        }
+    }
+
+    private fun deleteImage(imageId: String) {
+        viewModelScope.launch {
+            try {
+                inventoryRepository.deleteInventoryItemImage(imageId)
+            } catch (e: Exception) {
+                _state.update { reduce(it, InventoryAllocationAction.SetErrorMessage("Failed to delete image: ${e.message}")) }
+            }
+        }
+    }
+
+    private fun setPrimaryImage(imageId: String) {
+        val item = _state.value.editingItem ?: return
+        viewModelScope.launch {
+            try {
+                inventoryRepository.setInventoryItemImagePrimary(item.id, imageId)
+            } catch (e: Exception) {
+                _state.update { reduce(it, InventoryAllocationAction.SetErrorMessage("Failed to set primary image: ${e.message}")) }
+            }
+        }
+    }
+
+    private fun reorderImages(imageIds: List<String>) {
+        val item = _state.value.editingItem ?: return
+        viewModelScope.launch {
+            try {
+                inventoryRepository.reorderInventoryItemImages(item.id, imageIds)
+            } catch (e: Exception) {
+                _state.update { reduce(it, InventoryAllocationAction.SetErrorMessage("Failed to reorder images: ${e.message}")) }
+            }
+        }
+    }
+
+    /**
+     * Loads raw image binary blob data by its ID.
+     */
+    suspend fun loadImageBlob(id: String): ByteArray? {
+        return referenceItemsRepository.getImageBlob(id)
     }
 }

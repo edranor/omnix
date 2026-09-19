@@ -579,10 +579,66 @@ class DatabaseQueriesTest {
         queries.insertOrUpdateLocationQuantity("inv_sum_1", "loc_storage", 5)
         queries.insertOrUpdateLocationQuantity("inv_sum_1", "loc_alb_summary", 1)
 
+        queries.insertImageBlob("hash_summary_photo", byteArrayOf(10, 20, 30))
+        queries.insertInventoryItemImage("img_sum_1", "inv_sum_1", "hash_summary_photo", "copy.jpg", "Copy photo", 1L, 0L)
+
         val summary = queries.getInventorySummaryForReferenceItem("ref_summary_test").executeAsList()
         assertEquals(2, summary.size)
-        assertTrue(summary.any { it.location_name == "Storage Binder" && it.quantity == 5L })
-        assertTrue(summary.any { it.location_name == "Album Summary" && it.quantity == 1L })
+        assertTrue(
+            summary.any { it.location_name == "Storage Binder" && it.quantity == 5L && it.primary_image_hash == "hash_summary_photo" },
+        )
+        assertTrue(
+            summary.any { it.location_name == "Album Summary" && it.quantity == 1L && it.primary_image_hash == "hash_summary_photo" },
+        )
+    }
+
+    @Test
+    fun testInventoryImagesForReferenceItem() {
+        queries.insertCategory("cat_images_test", "images_test", "Images Test Category", "[]", "[]", null)
+        queries.insertReferenceItem(
+            id = "ref_images_test",
+            data_source_id = null,
+            data_source_item_id = null,
+            category_id = "cat_images_test",
+            country_id = null,
+            title = "Images Test Item",
+            issue_year = null,
+            issue_date = null,
+            issue_date_num = null,
+            face_value = null,
+            face_value_num = null,
+            denomination_id = null,
+            details = "{}",
+        )
+        queries.insertCondition(code = "VF", description = "Very Fine", category_id = "cat_images_test")
+        val condId = queries.getAllConditions(10, 0).executeAsList().first { it.code == "VF" }.id
+        queries.insertLocation("loc_box_img", null, null, "BOX", "Vault Box A")
+
+        queries.insertInventoryItem("inv_img_item", "ref_images_test", condId, "OWNED", 45.0, "2024-06-01", "{}")
+        queries.insertOrUpdateLocationQuantity("inv_img_item", "loc_box_img", 1)
+        queries.insertLocation("loc_box_img_2", null, null, "BOX", "Vault Box B")
+        queries.insertOrUpdateLocationQuantity("inv_img_item", "loc_box_img_2", 2)
+
+        queries.insertImageBlob("hash_copy_1", byteArrayOf(1, 2, 3))
+        queries.insertImageBlob("hash_copy_2", byteArrayOf(4, 5, 6))
+
+        queries.insertInventoryItemImage("inv_img_1", "inv_img_item", "hash_copy_1", "photo1.jpg", "Front view", 1L, 0L)
+        queries.insertInventoryItemImage("inv_img_2", "inv_img_item", "hash_copy_2", "photo2.jpg", "Back view", 0L, 1L)
+
+        val images = queries.getInventoryImagesForReferenceItem("ref_images_test").executeAsList()
+        assertEquals(2, images.size)
+        assertEquals("inv_img_1", images[0].id)
+        assertEquals("hash_copy_1", images[0].image_hash)
+        assertEquals("Front view", images[0].caption)
+        assertEquals("VF", images[0].condition_code)
+        assertTrue(images[0].location_name?.contains("Vault Box A") == true)
+        assertTrue(images[0].location_name?.contains("Vault Box B") == true)
+        assertEquals(1L, images[0].is_primary)
+
+        assertEquals("inv_img_2", images[1].id)
+        assertEquals("hash_copy_2", images[1].image_hash)
+        assertEquals("Back view", images[1].caption)
+        assertEquals(0L, images[1].is_primary)
     }
 
     @Test
@@ -750,6 +806,7 @@ class DatabaseQueriesTest {
             reference_item_id = "ref_jubilee",
             image_hash = "hash_jubilee",
             original_filename = "jubilee.jpg",
+            caption = null,
             is_primary = 1L,
             is_alt_image = 0L,
             sort_order = 0L,

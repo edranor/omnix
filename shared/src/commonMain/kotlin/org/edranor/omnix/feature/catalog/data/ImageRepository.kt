@@ -56,7 +56,7 @@ class ImageRepositoryImpl(
 
     override suspend fun getImageBlob(id: String): ByteArray? {
         return withContext(dispatcher) {
-            val blob = queries.getReferenceItemImageBlob(id).executeAsOneOrNull()
+            val blob = queries.getImageBlobById(id).executeAsOneOrNull()
             if (blob?.isEmpty() == true) null else blob
         }
     }
@@ -85,6 +85,7 @@ class ImageRepositoryImpl(
         itemId: String,
         imageData: ByteArray?,
         originalFilename: String?,
+        caption: String?,
         imageId: String?,
         isPrimary: Boolean,
         isAltImage: Long,
@@ -103,6 +104,7 @@ class ImageRepositoryImpl(
                 reference_item_id = itemId,
                 image_hash = hash,
                 original_filename = originalFilename,
+                caption = caption,
                 is_primary = if (isPrimary) 1 else 0,
                 is_alt_image = isAltImage,
                 sort_order = sortOrder,
@@ -123,6 +125,18 @@ class ImageRepositoryImpl(
             queries.updateReferenceItemImage(
                 image_hash = hash,
                 original_filename = originalFilename,
+                id = id,
+            )
+        }
+    }
+
+    override suspend fun updateImageCaption(
+        id: String,
+        caption: String?,
+    ) {
+        withContext(dispatcher) {
+            queries.updateReferenceItemImageCaption(
+                caption = caption,
                 id = id,
             )
         }

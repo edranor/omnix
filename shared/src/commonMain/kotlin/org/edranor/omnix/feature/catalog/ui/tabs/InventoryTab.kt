@@ -1,5 +1,6 @@
 package org.edranor.omnix.feature.catalog.ui.tabs
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,33 +12,46 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.LibraryAdd
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import org.edranor.omnix.core.utils.decodeImageBitmap
 import org.edranor.omnix.feature.catalog.ui.*
 import org.edranor.omnix.feature.catalog.ui.components.*
 import org.edranor.omnix.ui.components.pageUpDownScroll
 
+/**
+ * Tab displaying inventory instances allocated to a reference item.
+ */
 @Composable
 fun InventoryTab(
     inventorySummary: List<org.edranor.omnix.feature.inventory.domain.InventorySummaryModel>,
     onEditItem: (String) -> Unit,
     onAddToCollection: () -> Unit = {},
     onAddInstance: (() -> Unit)? = null,
+    onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
 ) {
     val handleAdd = onAddInstance ?: onAddToCollection
 
@@ -101,30 +115,103 @@ fun InventoryTab(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                 ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                            Text(
-                                "Status: ${summary.status ?: "UNKNOWN"}",
-                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                                modifier = Modifier.weight(1f),
-                            )
-                            IconButton(onClick = { onEditItem(summary.id) }) {
-                                Icon(androidx.compose.material.icons.Icons.Outlined.Edit, contentDescription = "Edit Item")
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        // Photo thumbnail preview (64dp)
+                        val imageHash = summary.primaryImageHash?.takeIf { it.isNotBlank() }
+                        if (imageHash != null) {
+                            var isLoading by remember(imageHash) { mutableStateOf(onLoadImageBlob != null) }
+                            var loadedBytes by remember(imageHash) { mutableStateOf<ByteArray?>(null) }
+                            LaunchedEffect(imageHash, onLoadImageBlob) {
+                                if (onLoadImageBlob != null) {
+                                    isLoading = true
+                                    loadedBytes = onLoadImageBlob(imageHash)
+                                    isLoading = false
+                                } else {
+                                    isLoading = false
+                                }
+                            }
+                            Surface(
+                                modifier = Modifier.size(64.dp),
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                shadowElevation = 1.dp,
+                            ) {
+                                if (isLoading) {
+                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                    }
+                                } else {
+                                    val currentBytes = loadedBytes
+                                    val bitmap =
+                                        remember(currentBytes) {
+                                            currentBytes?.let { decodeImageBitmap(it, targetSize = 128) }
+                                        }
+                                    if (bitmap != null) {
+                                        Image(
+                                            bitmap = bitmap,
+                                            contentDescription = "Inventory Copy Photo",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize(),
+                                        )
+                                    } else {
+                                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.PhotoCamera,
+                                                contentDescription = "No photo attached",
+                                                tint = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                                                modifier = Modifier.size(24.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            Surface(
+                                modifier = Modifier.size(64.dp),
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.PhotoCamera,
+                                        contentDescription = "No photo attached",
+                                        tint = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+                                        modifier = Modifier.size(24.dp),
+                                    )
+                                }
                             }
                         }
-                        if (summary.conditionCode != null) {
-                            Text("Condition: ${summary.conditionCode}")
-                        }
-                        if (summary.locationName != null) {
-                            Text("Location: ${summary.locationName} (Qty: ${summary.quantity ?: 1})")
-                        } else {
-                            Text("Location: Unassigned (Qty: ${summary.quantity ?: 1})")
-                        }
-                        if (summary.purchasePrice != null) {
-                            Text("Purchase Price: ${summary.purchasePrice}")
-                        }
-                        if (summary.acquisitionDate != null) {
-                            Text("Acquired: ${summary.acquisitionDate}")
+
+                        // Details column
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    "Status: ${summary.status ?: "UNKNOWN"}",
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                IconButton(onClick = { onEditItem(summary.id) }) {
+                                    Icon(Icons.Outlined.Edit, contentDescription = "Edit Item")
+                                }
+                            }
+                            if (summary.conditionCode != null) {
+                                Text("Condition: ${summary.conditionCode}")
+                            }
+                            if (summary.locationName != null) {
+                                Text("Location: ${summary.locationName} (Qty: ${summary.quantity ?: 1})")
+                            } else {
+                                Text("Location: Unassigned (Qty: ${summary.quantity ?: 1})")
+                            }
+                            if (summary.purchasePrice != null) {
+                                Text("Purchase Price: ${summary.purchasePrice}")
+                            }
+                            if (summary.acquisitionDate != null) {
+                                Text("Acquired: ${summary.acquisitionDate}")
+                            }
                         }
                     }
                 }

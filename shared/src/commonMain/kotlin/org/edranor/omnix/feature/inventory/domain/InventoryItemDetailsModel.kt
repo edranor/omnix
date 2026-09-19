@@ -31,6 +31,7 @@ data class InventoryItemDetailsModel(
     val inventoryItem: InventoryItemModel,
     override val referenceItem: ReferenceItemModel?,
 ) : org.edranor.omnix.feature.catalog.domain.TableRowData {
+    override val isOwnedImage: Boolean get() = inventoryItem.inventoryImage != null
     override val id: String get() = inventoryItem.id
     override val inventoryStatus: String? get() = inventoryItem.status.name
     override val purchasePrice: Double? get() = inventoryItem.purchasePrice

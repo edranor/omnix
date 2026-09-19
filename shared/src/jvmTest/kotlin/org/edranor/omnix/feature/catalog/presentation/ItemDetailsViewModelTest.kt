@@ -36,6 +36,7 @@ class ItemDetailsViewModelTest {
     private lateinit var referenceItemsRepository: ReferenceItemsRepository
     private lateinit var categoriesRepository: CategoriesRepository
     private lateinit var dataSourcesRepository: DataSourcesRepository
+    private lateinit var inventoryRepository: org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
     private lateinit var viewModel: ItemDetailsViewModel
 
     private val testDispatcher = UnconfinedTestDispatcher()
@@ -61,6 +62,7 @@ class ItemDetailsViewModelTest {
         referenceItemsRepository = ReferenceItemsRepository(database, driver, testDispatcher)
         categoriesRepository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null), null, testDispatcher)
         dataSourcesRepository = DataSourcesRepository(database, testDispatcher)
+        inventoryRepository = org.edranor.omnix.feature.inventory.data.InventoryRepository(database, testDispatcher, driver)
 
         val settings = com.russhwolf.settings.MapSettings()
         val settingsRepository = org.edranor.omnix.data.repository.SettingsRepository(settings)
@@ -70,6 +72,7 @@ class ItemDetailsViewModelTest {
                 categoriesRepository = categoriesRepository,
                 dataSourcesRepository = dataSourcesRepository,
                 coreSchemaManager = org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(org.edranor.omnix.data.repository.DatabaseSettingsRepository(database, testDispatcher), settingsRepository),
+                inventoryRepository = inventoryRepository,
             )
     }
 
@@ -105,6 +108,64 @@ class ItemDetailsViewModelTest {
             assertNotNull(loadedItem)
             assertEquals("item1", loadedItem.id)
             assertEquals("Item 1", loadedItem.title)
+        }
+
+    @Test
+    fun testLoadItem_collectsOwnedCopyImages() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat-owned-test", "code", "Category Owned", "[]", "[]", null)
+            val item =
+                ReferenceItemModel(
+                    id = "item-owned-test",
+                    categoryId = CategoryId("cat-owned-test"),
+                    categoryCode = null,
+                    categoryName = null,
+                    countryId = null,
+                    countryName = null,
+                    countryShortName = null,
+                    title = "Item Owned Test",
+                    issueYear = 2021,
+                    faceValueNum = null,
+                    denominationId = null,
+                    denominationName = null,
+                    denominationSymbol = null,
+                    denominationDisplayName = null,
+                    denominationIsSymbolPrefix = false,
+                    catalogCode = null,
+                    defaultCatalogName = null,
+                    details = emptyMap(),
+                )
+            referenceItemsRepository.insertReferenceItem(item)
+
+            val invItem =
+                org.edranor.omnix.feature.inventory.domain.InventoryItemModel(
+                    id = "inv-copy-vm-test",
+                    referenceItemId = "item-owned-test",
+                    conditionId = null,
+                    status = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED,
+                    purchasePrice = 10.0,
+                    acquisitionDate = null,
+                    customAttributes = "{}",
+                    locationQuantities = emptyList(),
+                )
+            inventoryRepository.insertInventoryItem(invItem)
+            val imgId =
+                inventoryRepository.insertInventoryItemImage(
+                    "inv-copy-vm-test",
+                    byteArrayOf(1, 2, 3),
+                    caption = "My VM Test Photo",
+                    isPrimary = true,
+                )
+
+            viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem("item-owned-test"))
+            advanceUntilIdle()
+
+            val ownedCopyImages = viewModel.state.first { it.ownedCopyImages.isNotEmpty() }.ownedCopyImages
+            assertEquals(1, ownedCopyImages.size)
+            assertEquals(imgId, ownedCopyImages[0].id)
+            assertEquals("inv-copy-vm-test", ownedCopyImages[0].inventoryItemId)
+            assertEquals("My VM Test Photo", ownedCopyImages[0].caption)
+            assertEquals(1L, ownedCopyImages[0].isPrimary)
         }
 
     @Test

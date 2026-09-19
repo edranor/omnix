@@ -1011,4 +1011,321 @@ class InventoryRepositoryTest {
             val stampBoxView = stampViews.first { it.categoryId == "cat_stamps" }
             assertEquals("Stamps", stampBoxView.categoryName)
         }
+
+    @Test
+    fun testInsertAndRetrieveInventoryItemImage() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat1", "stamps", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertReferenceItem(
+                id = "ref-item-1",
+                category_id = "cat1",
+                country_id = null,
+                title = "Catalog Specimen",
+                issue_year = 2021,
+                issue_date = "2021-01-01",
+                issue_date_num = 20210101L,
+                face_value = "1.0",
+                face_value_num = 1.0,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = "ds1",
+                details = "{}",
+            )
+
+            val invItem =
+                InventoryItemModel(
+                    id = "inv-item-1",
+                    referenceItemId = "ref-item-1",
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    purchasePrice = 25.0,
+                    acquisitionDate = "2023-01-01",
+                    customAttributes = "{}",
+                    locationQuantities = emptyList(),
+                )
+            repository.insertInventoryItem(invItem)
+
+            val bytes = byteArrayOf(10, 20, 30)
+            val imgId =
+                repository.insertInventoryItemImage(
+                    inventoryItemId = "inv-item-1",
+                    imageData = bytes,
+                    originalFilename = "my_owned_copy.jpg",
+                    caption = "Front with corner crease",
+                    isPrimary = true,
+                )
+
+            val images = repository.getImagesForInventoryItem("inv-item-1").first()
+            assertEquals(1, images.size)
+            val img = images[0]
+            assertEquals(imgId, img.id)
+            assertEquals("inv-item-1", img.inventoryItemId)
+            assertEquals("my_owned_copy.jpg", img.originalFilename)
+            assertEquals("Front with corner crease", img.caption)
+            assertEquals(1L, img.isPrimary)
+
+            val blob = database.collectiblesQueries.getImageBlobById(imgId).executeAsOneOrNull()
+            kotlin.test.assertNotNull(blob)
+            assertEquals(bytes.toList(), blob.toList())
+        }
+
+    @Test
+    fun testUpdateInventoryItemImageCaption() =
+        runTest {
+            val invItem =
+                InventoryItemModel(
+                    id = "inv-item-caption",
+                    referenceItemId = null,
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    purchasePrice = 10.0,
+                    acquisitionDate = null,
+                    customAttributes = "{}",
+                    locationQuantities = emptyList(),
+                )
+            repository.insertInventoryItem(invItem)
+
+            val imgId = repository.insertInventoryItemImage("inv-item-caption", byteArrayOf(1, 2))
+            repository.updateInventoryItemImageCaption(imgId, "Initial note")
+
+            var images = repository.getImagesForInventoryItem("inv-item-caption").first()
+            assertEquals("Initial note", images.first().caption)
+
+            repository.updateInventoryItemImageCaption(imgId, null)
+            images = repository.getImagesForInventoryItem("inv-item-caption").first()
+            kotlin.test.assertNull(images.first().caption)
+        }
+
+    @Test
+    fun testSetInventoryItemImagePrimaryAndReorder() =
+        runTest {
+            val invItem =
+                InventoryItemModel(
+                    id = "inv-item-order",
+                    referenceItemId = null,
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    purchasePrice = 10.0,
+                    acquisitionDate = null,
+                    customAttributes = "{}",
+                    locationQuantities = emptyList(),
+                )
+            repository.insertInventoryItem(invItem)
+
+            val img1 = repository.insertInventoryItemImage("inv-item-order", byteArrayOf(1), isPrimary = true)
+            val img2 = repository.insertInventoryItemImage("inv-item-order", byteArrayOf(2), isPrimary = false)
+
+            var images = repository.getImagesForInventoryItem("inv-item-order").first()
+            assertEquals(img1, images.first { it.isPrimary == 1L }.id)
+
+            // Switch primary
+            repository.setInventoryItemImagePrimary("inv-item-order", img2)
+            images = repository.getImagesForInventoryItem("inv-item-order").first()
+            assertEquals(img2, images.first { it.isPrimary == 1L }.id)
+            assertEquals(0L, images.first { it.id == img1 }.isPrimary)
+
+            // Reorder
+            repository.reorderInventoryItemImages("inv-item-order", listOf(img2, img1))
+            images = repository.getImagesForInventoryItem("inv-item-order").first()
+            assertEquals(0L, images.first { it.id == img2 }.sortOrder)
+            assertEquals(1L, images.first { it.id == img1 }.sortOrder)
+        }
+
+    @Test
+    fun testDeleteInventoryItemImageAndReassignPrimary() =
+        runTest {
+            val invItem =
+                InventoryItemModel(
+                    id = "inv-item-del",
+                    referenceItemId = null,
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    purchasePrice = 10.0,
+                    acquisitionDate = null,
+                    customAttributes = "{}",
+                    locationQuantities = emptyList(),
+                )
+            repository.insertInventoryItem(invItem)
+
+            val img1 = repository.insertInventoryItemImage("inv-item-del", byteArrayOf(1), isPrimary = true)
+            val img2 = repository.insertInventoryItemImage("inv-item-del", byteArrayOf(2), isPrimary = false)
+
+            repository.deleteInventoryItemImage(img1)
+            val images = repository.getImagesForInventoryItem("inv-item-del").first()
+            assertEquals(1, images.size)
+            assertEquals(img2, images[0].id)
+            assertEquals(1L, images[0].isPrimary, "Deleting the primary image should reassign primary to another image")
+        }
+
+    @Test
+    fun testInventoryItemViewAndDetailsModelFallback() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat1", "stamps", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertReferenceItem(
+                id = "ref-item-stock",
+                category_id = "cat1",
+                country_id = null,
+                title = "Catalog Stock Stamp",
+                issue_year = 2021,
+                issue_date = "2021-01-01",
+                issue_date_num = 20210101L,
+                face_value = "1.0",
+                face_value_num = 1.0,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = "ds_stock",
+                details = "{}",
+            )
+            // Add catalog stock image
+            val stockImgId = "stock-img-1"
+            val hash = "hash123"
+            database.collectiblesQueries.insertImageBlob(hash, byteArrayOf(99))
+            database.collectiblesQueries.insertReferenceItemImage(
+                id = stockImgId,
+                reference_item_id = "ref-item-stock",
+                image_hash = hash,
+                original_filename = "stock.jpg",
+                caption = "Stock catalog photo",
+                is_primary = 1L,
+                is_alt_image = 0L,
+                sort_order = 0L,
+            )
+
+            val invItem =
+                InventoryItemModel(
+                    id = "inv-fallback-test",
+                    referenceItemId = "ref-item-stock",
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    purchasePrice = 15.0,
+                    acquisitionDate = null,
+                    customAttributes = "{}",
+                    locationQuantities = emptyList(),
+                )
+            repository.insertInventoryItem(invItem)
+
+            // Step 1: Before adding inventory image, view and details model should point to catalog stock image
+            var items = repository.searchInventoryItemsPaged("", 10, 0)
+            var details = items.first { it.id == "inv-fallback-test" }
+            kotlin.test.assertFalse(details.isOwnedImage)
+            assertEquals("db://image/$stockImgId", details.referenceItem?.primaryImage)
+
+            // Step 2: Now attach owned inventory image
+            val ownedImgId = repository.insertInventoryItemImage("inv-fallback-test", byteArrayOf(88), isPrimary = true)
+
+            items = repository.searchInventoryItemsPaged("", 10, 0)
+            details = items.first { it.id == "inv-fallback-test" }
+            assertTrue(details.isOwnedImage)
+            assertEquals("db://image/$ownedImgId", details.referenceItem?.primaryImage)
+        }
+
+    @Test
+    fun testGetInventoryImagesForReferenceItem() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat-inv-imgs", "inv-imgs", "Inv Imgs", "[]", "[]", null)
+            database.collectiblesQueries.insertReferenceItem(
+                id = "ref-multi-copy",
+                category_id = "cat-inv-imgs",
+                title = "Item with Multiple Copies",
+                details = "{}",
+                country_id = null,
+                issue_year = 2022L,
+                issue_date = "2022-01-01",
+                issue_date_num = 20220101L,
+                face_value = "1.0",
+                face_value_num = 1.0,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = "multi_copy",
+            )
+            val locId = repository.ensureLocationExists("Vault 101", "BOX", categoryId = "cat-inv-imgs")
+            val locId2 = repository.ensureLocationExists("Safe 202", "BOX", categoryId = "cat-inv-imgs")
+            database.collectiblesQueries.insertCondition(code = "XF", description = "Extra Fine", category_id = "cat-inv-imgs")
+            val condId = database.collectiblesQueries.getAllConditions(10, 0).executeAsList().first { it.code == "XF" }.id
+
+            // Copy 1 with 2 photos and 2 locations
+            val copy1 =
+                InventoryItemModel(
+                    id = "inv-copy-1",
+                    referenceItemId = "ref-multi-copy",
+                    conditionId = condId,
+                    status = InventoryStatus.OWNED,
+                    purchasePrice = 50.0,
+                    acquisitionDate = null,
+                    customAttributes = "{}",
+                    locationQuantities =
+                        listOf(
+                            org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel(
+                                locationId = locId,
+                                locationName = "Vault 101",
+                                quantity = 1,
+                            ),
+                            org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel(
+                                locationId = locId2,
+                                locationName = "Safe 202",
+                                quantity = 2,
+                            ),
+                        ),
+                )
+            repository.insertInventoryItem(copy1)
+
+            val imgId1 =
+                repository.insertInventoryItemImage(
+                    "inv-copy-1",
+                    byteArrayOf(11, 22),
+                    originalFilename = "front.jpg",
+                    caption = "Copy 1 Front",
+                    isPrimary = true,
+                )
+            val imgId2 =
+                repository.insertInventoryItemImage(
+                    "inv-copy-1",
+                    byteArrayOf(33, 44),
+                    originalFilename = "back.jpg",
+                    caption = "Copy 1 Back",
+                    isPrimary = false,
+                )
+
+            // Copy 2 with 1 photo
+            val copy2 =
+                InventoryItemModel(
+                    id = "inv-copy-2",
+                    referenceItemId = "ref-multi-copy",
+                    conditionId = null,
+                    status = InventoryStatus.WANTED,
+                    purchasePrice = 30.0,
+                    acquisitionDate = null,
+                    customAttributes = "{}",
+                    locationQuantities = emptyList(),
+                )
+            repository.insertInventoryItem(copy2)
+            val imgId3 =
+                repository.insertInventoryItemImage(
+                    "inv-copy-2",
+                    byteArrayOf(55, 66),
+                    caption = "Copy 2 Overview",
+                    isPrimary = true,
+                )
+
+            val ownedImages = repository.getInventoryImagesForReferenceItem("ref-multi-copy").first()
+            assertEquals(3, ownedImages.size)
+
+            val firstImg = ownedImages.first { it.id == imgId1 }
+            assertEquals("inv-copy-1", firstImg.inventoryItemId)
+            assertEquals("Copy 1 Front", firstImg.caption)
+            assertEquals("XF", firstImg.conditionCode)
+            assertTrue(firstImg.locationName?.contains("Vault 101") == true)
+            assertTrue(firstImg.locationName?.contains("Safe 202") == true)
+            assertEquals(1L, firstImg.isPrimary)
+
+            val secondImg = ownedImages.first { it.id == imgId2 }
+            assertEquals("inv-copy-1", secondImg.inventoryItemId)
+            assertEquals("Copy 1 Back", secondImg.caption)
+            assertEquals(0L, secondImg.isPrimary)
+
+            val thirdImg = ownedImages.first { it.id == imgId3 }
+            assertEquals("inv-copy-2", thirdImg.inventoryItemId)
+            assertEquals("Copy 2 Overview", thirdImg.caption)
+            assertEquals(1L, thirdImg.isPrimary)
+        }
 }

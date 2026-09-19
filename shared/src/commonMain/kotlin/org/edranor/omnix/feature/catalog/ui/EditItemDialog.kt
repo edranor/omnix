@@ -41,25 +41,6 @@ import org.edranor.omnix.theme.Dimens
  * A dialog screen for creating or editing a reference item in the catalog.
  * It provides tabs for editing standard properties, dynamic category-specific details,
  * images, and catalog reference codes.
- *
- * @param item The existing ReferenceItemModel to edit, or a new empty model.
- * @param itemImages A list of images currently associated with this item.
- * @param availableDynamicKeys List of keys available for dynamic attributes based on the category.
- * @param validationRules A map defining the UI and validation schema for dynamic fields.
- * @param autocompleteValues Historical values across the catalog used for text autocompletion.
- * @param allTags Available tags in the workspace for selection.
- * @param publishers A list of catalog publishers (e.g., Michel, Scott) for mapping codes.
- * @param detailGeneralFields Ordered list of keys that belong to the "General" section.
- * @param detailSpecificsFields Ordered list of keys that belong to the "Specifics" section.
- * @param onDismiss Callback to close the dialog without saving.
- * @param onSave Callback invoked with the updated fields when the user confirms their changes.
- * @param onAddImage Callback invoked when a new image file is uploaded.
- * @param onSetPrimaryImage Callback to set a specific image as the primary cover.
- * @param onDeleteImage Callback to remove an image.
- * @param onReorderImages Callback invoked when the image order is changed via drag-and-drop.
- * @param onUpdateSchema Optional callback to update the validation schema rules.
- * @param dataSources A list of data sources for fetching reference data for variants.
- * @param onSearchReferenceItem Optional callback to search for another reference item.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -100,6 +81,7 @@ fun EditItemDialog(
     onDeleteImage: (String) -> Unit,
     onToggleAltImage: (String, Boolean) -> Unit,
     onReorderImages: (List<String>) -> Unit,
+    onCaptionChange: ((String, String?) -> Unit)? = null,
     onSearchReferenceItem: (suspend (String) -> List<ReferenceItemModel>)? = null,
 ) {
     var selectedPrimaryImageId by remember {
@@ -507,6 +489,7 @@ fun EditItemDialog(
                                         onDeleteImage = onDeleteImage,
                                         onToggleAltImage = onToggleAltImage,
                                         onReorderImages = onReorderImages,
+                                        onCaptionChange = onCaptionChange,
                                         imageBackground = "white",
                                         selectedPrimaryId = selectedPrimaryImageId,
                                     )

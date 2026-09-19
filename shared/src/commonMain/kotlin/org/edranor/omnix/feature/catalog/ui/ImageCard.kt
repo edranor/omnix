@@ -21,32 +21,73 @@ package org.edranor.omnix.feature.catalog.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.core.utils.decodeImageBitmap
 
+/**
+ * Card component for displaying and managing an individual image in a gallery.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ImageCard(
     modifier: Modifier = Modifier,
-    image: org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel,
+    image: org.edranor.omnix.feature.catalog.domain.ItemImageModel,
     isPrimary: Boolean,
     isAltImage: Boolean = false,
     onSetPrimary: () -> Unit,
     onToggleAltImage: (() -> Unit)? = null,
+    onCaptionChange: ((String) -> Unit)? = null,
     onDelete: () -> Unit,
     onMoveLeft: (() -> Unit)? = null,
     onMoveRight: (() -> Unit)? = null,
     imageBackground: String = "white",
 ) {
+    var showCaptionDialog by remember { mutableStateOf(false) }
+    var captionDraft by remember(image.caption, showCaptionDialog) { mutableStateOf(image.caption ?: "") }
+
+    if (showCaptionDialog) {
+        AlertDialog(
+            onDismissRequest = { showCaptionDialog = false },
+            title = { Text("Edit Image Caption") },
+            text = {
+                OutlinedTextField(
+                    value = captionDraft,
+                    onValueChange = { captionDraft = it },
+                    label = { Text("Caption / Note") },
+                    placeholder = { Text("e.g. My copy, Watermark detail") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onCaptionChange?.invoke(captionDraft.trim())
+                        showCaptionDialog = false
+                    },
+                ) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCaptionDialog = false }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
     Card(
         modifier = modifier.fillMaxWidth().aspectRatio(1f),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -84,6 +125,22 @@ fun ImageCard(
                     }
                 } else {
                     Text("No image data", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.align(Alignment.Center))
+                }
+
+                if (!image.caption.isNullOrBlank()) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                        shape = RoundedCornerShape(4.dp),
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp),
+                    ) {
+                        Text(
+                            text = image.caption ?: "",
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
                 }
             }
             Surface(
@@ -166,6 +223,33 @@ fun ImageCard(
                                         modifier = Modifier.scale(0.7f).size(24.dp),
                                     )
                                     Text("Primary", style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                            if (onCaptionChange != null) {
+                                TooltipBox(
+                                    positionProvider =
+                                        TooltipDefaults.rememberTooltipPositionProvider(
+                                            positioning = TooltipAnchorPosition.Above,
+                                        ),
+                                    tooltip = {
+                                        PlainTooltip(
+                                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        ) { Text("Caption") }
+                                    },
+                                    state = rememberTooltipState(),
+                                ) {
+                                    IconButton(
+                                        onClick = { showCaptionDialog = true },
+                                        modifier = Modifier.size(28.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Edit,
+                                            contentDescription = "Edit Caption",
+                                            modifier = Modifier.size(18.dp),
+                                            tint = if (!image.caption.isNullOrBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
                                 }
                             }
                             IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {

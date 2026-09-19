@@ -179,6 +179,7 @@ class BulkImageImportUseCase(private val database: OmnixDatabase) {
                                 reference_item_id = itemId,
                                 image_hash = hash,
                                 original_filename = originalFilename,
+                                caption = null,
                                 is_primary = isPrimary,
                                 is_alt_image = isAltImage,
                                 sort_order = maxSort + 1,

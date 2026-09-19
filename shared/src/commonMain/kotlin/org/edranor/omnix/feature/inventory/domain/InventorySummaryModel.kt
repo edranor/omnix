@@ -13,16 +13,18 @@ import org.edranor.omnix.database.GetInventorySummaryForReferenceItem
  * @property acquisitionDate Date when the item was acquired.
  * @property locationName Storage location name where this item is kept.
  * @property quantity Quantity of items at this location.
+ * @property primaryImageHash Hash of the primary image for the inventory item, if any.
  */
 @Serializable
 data class InventorySummaryModel(
     val id: String,
-    val conditionCode: String?,
-    val status: String?,
-    val purchasePrice: Double?,
-    val acquisitionDate: String?,
-    val locationName: String?,
-    val quantity: Double?,
+    val conditionCode: String? = null,
+    val status: String? = null,
+    val purchasePrice: Double? = null,
+    val acquisitionDate: String? = null,
+    val locationName: String? = null,
+    val quantity: Double? = null,
+    val primaryImageHash: String? = null,
 )
 
 /**
@@ -39,5 +41,6 @@ fun GetInventorySummaryForReferenceItem.toDomainModel(): InventorySummaryModel {
         acquisitionDate = acquisition_date,
         locationName = location_name,
         quantity = quantity?.toDouble(),
+        primaryImageHash = primary_image_hash?.takeIf { it.isNotBlank() },
     )
 }

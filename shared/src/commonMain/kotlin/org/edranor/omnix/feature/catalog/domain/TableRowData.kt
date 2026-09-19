@@ -25,6 +25,7 @@ interface TableRowData {
     val referenceItem: ReferenceItemModel?
 
     // Optional Inventory Fields
+    val isOwnedImage: Boolean get() = false
     val inventoryStatus: String? get() = null
     val purchasePrice: Double? get() = null
     val acquisitionDate: String? get() = null

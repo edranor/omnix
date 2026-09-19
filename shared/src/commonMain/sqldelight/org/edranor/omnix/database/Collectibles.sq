@@ -126,6 +126,7 @@ CREATE TABLE reference_item_image (
     reference_item_id TEXT NOT NULL REFERENCES reference_item(id) ON DELETE CASCADE,
     image_hash TEXT NOT NULL REFERENCES images(hash),
     original_filename TEXT,
+    caption TEXT,
     is_primary INTEGER NOT NULL DEFAULT 0 CHECK (is_primary IN (0, 1)),
     is_alt_image INTEGER NOT NULL DEFAULT 0 CHECK (is_alt_image IN (0, 1)),
     sort_order INTEGER NOT NULL DEFAULT 0 CHECK (sort_order >= 0),
@@ -137,6 +138,7 @@ CREATE TABLE inventory_item_image (
     inventory_item_id TEXT NOT NULL REFERENCES inventory_item(id) ON DELETE CASCADE,
     image_hash TEXT NOT NULL REFERENCES images(hash),
     original_filename TEXT,
+    caption TEXT,
     is_primary INTEGER NOT NULL DEFAULT 0 CHECK (is_primary IN (0, 1)),
     sort_order INTEGER NOT NULL DEFAULT 0 CHECK (sort_order >= 0),
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
@@ -331,7 +333,15 @@ SELECT
     riv.category_id,
     riv.country_name,
     riv.issue_year,
-    riv.primary_image_path,
+    NULLIF(COALESCE(
+        (SELECT 'db://image/' || id FROM inventory_item_image WHERE inventory_item_id = i.id ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1),
+        riv.primary_image_path
+    ), '') AS primary_image_path,
+    NULLIF((SELECT 'db://image/' || id FROM inventory_item_image WHERE inventory_item_id = i.id ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1), '') AS inventory_image_path,
+    COALESCE(
+        (SELECT GROUP_CONCAT('db://image/' || id, '|||') FROM (SELECT id FROM inventory_item_image WHERE inventory_item_id = i.id ORDER BY sort_order ASC, created_at ASC)),
+        ''
+    ) AS all_inventory_images_string,
     riv.catalog_code,
     riv.face_value,
     riv.face_value_num,
@@ -950,8 +960,8 @@ countImages:
 SELECT COUNT(*) FROM images;
 
 insertReferenceItemImage:
-INSERT INTO reference_item_image (id, reference_item_id, image_hash, original_filename, is_primary, is_alt_image, sort_order)
-VALUES (?, ?, ?, ?, ?, ?, ?);
+INSERT INTO reference_item_image (id, reference_item_id, image_hash, original_filename, caption, is_primary, is_alt_image, sort_order)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?);
 
 getImagesForReferenceItem:
 SELECT 
@@ -959,6 +969,7 @@ SELECT
     r.reference_item_id, 
     r.image_hash,
     r.original_filename, 
+    r.caption,
     i.image_data, 
     r.is_primary, 
     r.is_alt_image, 
@@ -981,12 +992,26 @@ FROM reference_item_image r
 JOIN images i ON r.image_hash = i.hash 
 WHERE r.id = ?;
 
+getImageBlobById:
+SELECT image_data FROM images WHERE hash = (
+    SELECT image_hash FROM reference_item_image WHERE id = :id
+    UNION ALL
+    SELECT image_hash FROM inventory_item_image WHERE id = :id
+    UNION ALL
+    SELECT hash FROM images WHERE hash = :id
+    LIMIT 1
+);
+
+getImageBlobByHash:
+SELECT image_data FROM images WHERE hash = ?;
+
 getAllReferenceItemImages:
 SELECT 
     r.id, 
     r.reference_item_id, 
     r.image_hash,
     r.original_filename, 
+    r.caption,
     i.image_data, 
     r.is_primary, 
     r.is_alt_image, 
@@ -997,6 +1022,10 @@ LEFT JOIN images i ON r.image_hash = i.hash;
 
 updateReferenceItemImage:
 UPDATE reference_item_image SET image_hash = ?, original_filename = ? WHERE id = ?;
+
+updateReferenceItemImageCaption:
+UPDATE reference_item_image SET caption = ? WHERE id = ?;
+
 deleteReferenceItemImage:
 DELETE FROM reference_item_image WHERE id = ?;
 
@@ -1011,14 +1040,114 @@ UPDATE reference_item_image SET is_alt_image = ? WHERE id = ?;
 
 updatePrimaryImage:
 UPDATE reference_item_image SET is_primary = ? WHERE id = ?;
+
 setReferenceItemImagePrimary:
 UPDATE reference_item_image SET is_primary = 1 WHERE id = ?;
+
 clearReferenceItemPrimaryImages:
 UPDATE reference_item_image SET is_primary = 0 WHERE reference_item_id = ?;
+
 setPrimaryImageForReferenceItem:
 UPDATE reference_item_image 
 SET is_primary = CASE WHEN id = :imageId THEN 1 ELSE 0 END 
 WHERE reference_item_id = :referenceItemId;
+
+-- ==============================================================================
+-- INVENTORY ITEM IMAGES
+-- ==============================================================================
+
+insertInventoryItemImage:
+INSERT INTO inventory_item_image (id, inventory_item_id, image_hash, original_filename, caption, is_primary, sort_order)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+
+getImagesForInventoryItem:
+SELECT 
+    r.id, 
+    r.inventory_item_id, 
+    r.image_hash,
+    r.original_filename, 
+    r.caption,
+    i.image_data, 
+    r.is_primary, 
+    r.sort_order, 
+    r.created_at
+FROM inventory_item_image r
+LEFT JOIN images i ON r.image_hash = i.hash
+WHERE r.inventory_item_id = ? 
+ORDER BY r.sort_order ASC, r.created_at ASC;
+
+getPrimaryImageForInventoryItem:
+SELECT * FROM inventory_item_image WHERE inventory_item_id = ? ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1;
+
+getInventoryItemImageBlob:
+SELECT i.image_data 
+FROM inventory_item_image r 
+JOIN images i ON r.image_hash = i.hash 
+WHERE r.id = ?;
+
+getAllInventoryItemImages:
+SELECT 
+    r.id, 
+    r.inventory_item_id, 
+    r.image_hash,
+    r.original_filename, 
+    r.caption,
+    i.image_data, 
+    r.is_primary, 
+    r.sort_order, 
+    r.created_at
+FROM inventory_item_image r
+LEFT JOIN images i ON r.image_hash = i.hash;
+
+updateInventoryItemImage:
+UPDATE inventory_item_image SET image_hash = ?, original_filename = ? WHERE id = ?;
+
+updateInventoryItemImageCaption:
+UPDATE inventory_item_image SET caption = ? WHERE id = ?;
+
+deleteInventoryItemImage:
+DELETE FROM inventory_item_image WHERE id = ?;
+
+deleteInventoryItemImages:
+DELETE FROM inventory_item_image WHERE inventory_item_id = ?;
+
+updateInventoryImageSortOrder:
+UPDATE inventory_item_image SET sort_order = ? WHERE id = ?;
+
+setInventoryItemImagePrimary:
+UPDATE inventory_item_image SET is_primary = 1 WHERE id = ?;
+
+clearInventoryItemPrimaryImages:
+UPDATE inventory_item_image SET is_primary = 0 WHERE inventory_item_id = ?;
+
+setPrimaryImageForInventoryItem:
+UPDATE inventory_item_image 
+SET is_primary = CASE WHEN id = :imageId THEN 1 ELSE 0 END 
+WHERE inventory_item_id = :inventoryItemId;
+
+getInventoryImagesForReferenceItem:
+SELECT 
+    img.id, 
+    img.inventory_item_id, 
+    img.image_hash, 
+    img.original_filename, 
+    img.caption, 
+    img.is_primary, 
+    img.sort_order, 
+    img.created_at,
+    inv.condition_id,
+    cond.code AS condition_code,
+    inv.status,
+    NULLIF((
+        SELECT GROUP_CONCAT(loc.location_name, ', ')
+        FROM inventory_item_location_view loc
+        WHERE loc.inventory_item_id = inv.id
+    ), '') AS location_name
+FROM inventory_item_image img
+JOIN inventory_item inv ON img.inventory_item_id = inv.id
+LEFT JOIN condition_grade cond ON inv.condition_id = cond.id
+WHERE inv.reference_item_id = :referenceItemId
+ORDER BY inv.id ASC, img.sort_order ASC, img.created_at ASC;
 
 CREATE TABLE saved_dataset (
     id TEXT PRIMARY KEY,
@@ -1120,7 +1249,14 @@ SELECT i.id,
        i.purchase_price,
        i.acquisition_date,
        loc.location_name,
-       loc.quantity
+       loc.quantity,
+       NULLIF((
+           SELECT img.image_hash 
+           FROM inventory_item_image img 
+           WHERE img.inventory_item_id = i.id 
+           ORDER BY img.is_primary DESC, img.sort_order ASC, img.created_at ASC 
+           LIMIT 1
+       ), '') AS primary_image_hash
 FROM inventory_item i
 LEFT JOIN condition_grade cond ON i.condition_id = cond.id
 LEFT JOIN inventory_item_location_view loc ON i.id = loc.inventory_item_id

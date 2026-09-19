@@ -139,4 +139,36 @@ class ImageRepositoryTest {
             assertTrue(images.isEmpty())
             assertNull(imageRepository.getImageBlob(id))
         }
+
+    @Test
+    fun testInsertImageWithCaption() =
+        runTest {
+            val imageId =
+                imageRepository.insertImage(
+                    itemId = "item1",
+                    imageData = byteArrayOf(10, 20),
+                    originalFilename = "specimen.png",
+                    caption = "Mint specimen copy",
+                )
+
+            val images = imageRepository.getImagesForReferenceItem("item1").first()
+            val image = images.first { it.id == imageId }
+            assertEquals("Mint specimen copy", image.caption)
+        }
+
+    @Test
+    fun testUpdateImageCaption() =
+        runTest {
+            val imageId = imageRepository.insertImage("item1", byteArrayOf(30), "photo.png")
+            var images = imageRepository.getImagesForReferenceItem("item1").first()
+            assertNull(images.first { it.id == imageId }.caption)
+
+            imageRepository.updateImageCaption(imageId, "Updated photo note")
+            images = imageRepository.getImagesForReferenceItem("item1").first()
+            assertEquals("Updated photo note", images.first { it.id == imageId }.caption)
+
+            imageRepository.updateImageCaption(imageId, null)
+            images = imageRepository.getImagesForReferenceItem("item1").first()
+            assertNull(images.first { it.id == imageId }.caption)
+        }
 }

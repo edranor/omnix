@@ -218,6 +218,8 @@ class InventoryItemModelTest {
                 quantity = 3.0,
                 location = "Vault",
                 locations_string = "loc1::Vault::1|||loc2::Album A::2",
+                inventory_image_path = null,
+                all_inventory_images_string = "",
             )
 
         val domain = itemView.toDomainModel()

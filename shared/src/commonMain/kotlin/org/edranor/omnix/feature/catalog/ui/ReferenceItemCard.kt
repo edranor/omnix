@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -36,7 +37,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -49,6 +54,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
@@ -295,28 +301,58 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                                 val imageWidth = minOf(desiredWidth, maxAllowedWidth)
                                 val imageHeight = imageSize.dp
 
-                                CatalogItemImage(
-                                    item = refItem,
-                                    onImageDropped = onImageDropped,
-                                    onLoadImageBlob = onLoadImageBlob,
-                                    backgroundColor = parseImageBackground(imageBackground),
+                                Box(
                                     modifier =
                                         Modifier
                                             .padding(end = imageSpacing.dp)
                                             .size(width = imageWidth, height = imageHeight),
-                                    contentScale = ContentScale.Fit,
-                                    alignment = Alignment.Center,
-                                    contentPadding =
-                                        if (effectiveAspectRatio > 1.2f) {
-                                            androidx.compose.foundation.layout.PaddingValues(4.dp)
-                                        } else {
-                                            androidx.compose.foundation.layout.PaddingValues(10.dp)
-                                        },
-                                    interactionSource = imageInteractionSource,
-                                    onImageClick = onImageClick,
-                                    onAspectRatioDetected = { detectedAspectRatio = it },
-                                    targetSize = (imageSize * 2.5f).toInt().coerceAtLeast(256),
-                                )
+                                ) {
+                                    CatalogItemImage(
+                                        item = refItem,
+                                        onImageDropped = onImageDropped,
+                                        onLoadImageBlob = onLoadImageBlob,
+                                        backgroundColor = parseImageBackground(imageBackground),
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = ContentScale.Fit,
+                                        alignment = Alignment.Center,
+                                        contentPadding =
+                                            if (effectiveAspectRatio > 1.2f) {
+                                                androidx.compose.foundation.layout.PaddingValues(4.dp)
+                                            } else {
+                                                androidx.compose.foundation.layout.PaddingValues(10.dp)
+                                            },
+                                        interactionSource = imageInteractionSource,
+                                        onImageClick = onImageClick,
+                                        onAspectRatioDetected = { detectedAspectRatio = it },
+                                        targetSize = (imageSize * 2.5f).toInt().coerceAtLeast(256),
+                                    )
+                                    if (item.isOwnedImage) {
+                                        Surface(
+                                            shape = RoundedCornerShape(topStart = 4.dp, bottomEnd = 4.dp),
+                                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f),
+                                            modifier = Modifier.align(Alignment.TopStart).padding(2.dp),
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.PhotoCamera,
+                                                    contentDescription = "Owned Copy Photo",
+                                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                    modifier = Modifier.size(11.dp),
+                                                )
+                                                Text(
+                                                    text = "Owned Copy",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontSize = 8.sp,
+                                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
 

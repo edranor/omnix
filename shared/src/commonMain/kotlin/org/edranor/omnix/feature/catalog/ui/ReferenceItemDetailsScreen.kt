@@ -313,9 +313,11 @@ fun ReferenceItemDetailsScreen(
                                     }
                                     "Images" ->
                                         ImagesTab(
-                                            currentItem,
-                                            onLoadImageBlob,
-                                            layoutState.detailSettings.imageBackground ?: layoutState.defaultImageBackground,
+                                            item = currentItem,
+                                            onLoadImageBlob = onLoadImageBlob,
+                                            imageBackground = layoutState.detailSettings.imageBackground ?: layoutState.defaultImageBackground,
+                                            ownedCopyImages = state.ownedCopyImages,
+                                            catalogImages = state.itemImages,
                                         )
                                     "Catalogs" -> CatalogsTab(currentItem)
                                     "Tags" -> {
@@ -365,6 +367,7 @@ fun ReferenceItemDetailsScreen(
                                                 editingInventoryItemId = null
                                                 showAllocationDialog = true
                                             },
+                                            onLoadImageBlob = onLoadImageBlob,
                                         )
                                 }
                             }
@@ -505,6 +508,7 @@ fun ReferenceItemDetailsScreen(
                 onDeleteImage = { onIntent(ItemDetailsViewModel.Intent.DeleteImage(it)) },
                 onToggleAltImage = { imageId, isAltImage -> onIntent(ItemDetailsViewModel.Intent.ToggleAltImage(imageId, isAltImage)) },
                 onReorderImages = { onIntent(ItemDetailsViewModel.Intent.ReorderImages(it)) },
+                onCaptionChange = { imageId, caption -> onIntent(ItemDetailsViewModel.Intent.UpdateImageCaption(imageId, caption)) },
                 onSearchReferenceItem = { query -> onSearchReferenceItem(query, currentItemForEdit.categoryId?.value) },
             )
         }

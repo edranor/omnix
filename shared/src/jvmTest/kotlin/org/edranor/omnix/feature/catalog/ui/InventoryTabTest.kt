@@ -27,6 +27,9 @@ import androidx.compose.ui.test.performClick
 import org.edranor.omnix.feature.catalog.ui.tabs.InventoryTab
 import org.edranor.omnix.feature.inventory.domain.InventorySummaryModel
 import org.junit.Rule
+import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
+import javax.imageio.ImageIO
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -90,9 +93,64 @@ class InventoryTabTest {
         composeTestRule.onNodeWithText("Add to Collection").performClick()
         assertTrue(addClicked)
 
+        composeTestRule.onNodeWithContentDescription("No photo attached").assertIsDisplayed()
+
         composeTestRule.onNodeWithContentDescription("Edit Item").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Edit Item").performClick()
         assertEquals("inv-123", editedItemId)
+    }
+
+    @Test
+    fun testInventoryTab_withPhoto_displaysPhotoThumbnail() {
+        val testImage = BufferedImage(10, 10, BufferedImage.TYPE_INT_RGB)
+        val baos = ByteArrayOutputStream()
+        ImageIO.write(testImage, "png", baos)
+        val testBytes = baos.toByteArray()
+
+        val items =
+            listOf(
+                InventorySummaryModel(
+                    id = "inv-photo",
+                    conditionCode = "VF",
+                    status = "OWNED",
+                    locationName = "Box 1",
+                    primaryImageHash = "hash-123",
+                ),
+            )
+
+        composeTestRule.setContent {
+            InventoryTab(
+                inventorySummary = items,
+                onEditItem = {},
+                onLoadImageBlob = { testBytes },
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("Inventory Copy Photo").assertIsDisplayed()
+    }
+
+    @Test
+    fun testInventoryTab_withPhotoFailedLoad_displaysFallbackIcon() {
+        val items =
+            listOf(
+                InventorySummaryModel(
+                    id = "inv-photo-missing",
+                    conditionCode = "VF",
+                    status = "OWNED",
+                    locationName = "Box 1",
+                    primaryImageHash = "hash-missing",
+                ),
+            )
+
+        composeTestRule.setContent {
+            InventoryTab(
+                inventorySummary = items,
+                onEditItem = {},
+                onLoadImageBlob = { null },
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("No photo attached").assertIsDisplayed()
     }
 
     @Test

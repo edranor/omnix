@@ -24,6 +24,7 @@ data class NavigationState(
  * @property item The reference item currently being viewed or edited.
  * @property imageBlob Raw primary image bytes.
  * @property itemImages List of associated gallery images.
+ * @property ownedCopyImages List of images attached to owned inventory copies.
  * @property dataSources Available reference data sources.
  * @property inventorySummary Inventory holdings linked to this reference item.
  * @property majorVariants Major collectible variants of this item.
@@ -42,6 +43,7 @@ data class ItemDetailsViewState(
     val item: ReferenceItemModel? = null,
     val imageBlob: ByteArray? = null,
     val itemImages: List<org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel> = emptyList(),
+    val ownedCopyImages: List<org.edranor.omnix.feature.inventory.domain.OwnedCopyImageModel> = emptyList(),
     val dataSources: List<org.edranor.omnix.feature.referencedata.domain.DataSourceModel> = emptyList(),
     val inventorySummary: List<org.edranor.omnix.feature.inventory.domain.InventorySummaryModel> = emptyList(),
     val majorVariants: List<ReferenceItemModel> = emptyList(),

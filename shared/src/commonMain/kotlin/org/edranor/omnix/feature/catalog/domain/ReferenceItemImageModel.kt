@@ -13,18 +13,26 @@ import kotlinx.serialization.Serializable
  * @property isAltImage 1 if this is an alternate/secondary image; 0 otherwise.
  * @property sortOrder Sorting order among multiple images for the same item.
  * @property createdAt Timestamp string when the image was added.
+ * @property caption Optional descriptive caption or note.
  */
 @Serializable
 data class ReferenceItemImageModel(
-    val id: String,
+    override val id: String,
     val referenceItemId: String,
-    val originalFilename: String?,
-    val imageData: ByteArray?,
-    val isPrimary: Long,
-    val isAltImage: Long,
-    val sortOrder: Long,
-    val createdAt: String?,
-) {
+    override val originalFilename: String?,
+    override val imageData: ByteArray?,
+    override val isPrimary: Long,
+    override val isAltImage: Long,
+    override val sortOrder: Long,
+    override val createdAt: String?,
+    override val caption: String? = null,
+) : ItemImageModel {
+    override fun withPrimary(isPrimary: Long): ReferenceItemImageModel = copy(isPrimary = isPrimary)
+
+    override fun withCaption(caption: String?): ReferenceItemImageModel = copy(caption = caption)
+
+    override fun withAltImage(isAltImage: Long): ReferenceItemImageModel = copy(isAltImage = isAltImage)
+
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other == null || this::class != other::class) return false
@@ -32,6 +40,7 @@ data class ReferenceItemImageModel(
         if (id != other.id) return false
         if (referenceItemId != other.referenceItemId) return false
         if (originalFilename != other.originalFilename) return false
+        if (caption != other.caption) return false
         if (isPrimary != other.isPrimary) return false
         if (isAltImage != other.isAltImage) return false
         if (sortOrder != other.sortOrder) return false
@@ -49,6 +58,7 @@ data class ReferenceItemImageModel(
         var result = id.hashCode()
         result = 31 * result + referenceItemId.hashCode()
         result = 31 * result + (originalFilename?.hashCode() ?: 0)
+        result = 31 * result + (caption?.hashCode() ?: 0)
         result = 31 * result + (imageData?.contentHashCode() ?: 0)
         result = 31 * result + isPrimary.hashCode()
         result = 31 * result + isAltImage.hashCode()

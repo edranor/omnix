@@ -145,6 +145,7 @@ private fun processImageFile(
             reference_item_id = itemId,
             image_hash = hash,
             original_filename = file.name,
+            caption = null,
             is_primary = isPrimary,
             is_alt_image = if (isAltImage) 1L else 0L,
             sort_order = newSortOrder,

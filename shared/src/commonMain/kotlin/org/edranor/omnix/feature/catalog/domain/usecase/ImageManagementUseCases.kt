@@ -17,21 +17,37 @@ class ImageManagementUseCases(
      * @param itemId The target reference item ID.
      * @param imageData Raw image bytes.
      * @param isAltImage Whether this image is an alternate/sub-variant image.
+     * @param caption Optional descriptive caption.
      */
     suspend fun addImage(
         itemId: String,
         imageData: ByteArray,
         isAltImage: Boolean,
+        caption: String? = null,
     ) {
         val images = repository.getImagesForReferenceItem(itemId).firstOrNull() ?: emptyList()
         val maxSort = if (images.isNotEmpty()) images.maxOf { it.sortOrder } else 0L
         repository.insertImage(
             itemId = itemId,
             imageData = imageData,
+            caption = caption,
             isPrimary = images.isEmpty(),
             isAltImage = if (isAltImage) 1L else 0L,
             sortOrder = maxSort + 1,
         )
+    }
+
+    /**
+     * Updates the caption for an image record.
+     *
+     * @param imageId The image ID.
+     * @param caption The new caption string or null.
+     */
+    suspend fun updateImageCaption(
+        imageId: String,
+        caption: String?,
+    ) {
+        repository.updateImageCaption(imageId, caption)
     }
 
     /**

@@ -39,6 +39,9 @@ data class InventoryItemModel(
     val locationQuantities: List<InventoryItemLocationQuantityModel> = emptyList(),
     val conditionName: String? = null,
     val conditionCode: String? = null,
+    val primaryImage: String? = null,
+    val inventoryImage: String? = null,
+    val inventoryImages: List<String> = emptyList(),
 )
 
 fun parseLocationsString(locationsString: String?): List<InventoryItemLocationQuantityModel> {
@@ -115,5 +118,8 @@ fun Inventory_item_view.toDomainModel(): InventoryItemModel {
         locationQuantities = parseLocationsString(this.locations_string),
         conditionName = this.condition_description ?: this.condition_code,
         conditionCode = this.condition_code,
+        primaryImage = this.primary_image_path,
+        inventoryImage = this.inventory_image_path,
+        inventoryImages = this.all_inventory_images_string?.split("|||")?.filter { it.isNotBlank() } ?: emptyList(),
     )
 }

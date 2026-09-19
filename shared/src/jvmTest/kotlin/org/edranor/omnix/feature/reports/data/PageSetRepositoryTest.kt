@@ -173,6 +173,7 @@ class PageSetRepositoryTest {
                 reference_item_id = "ref_repo_1",
                 image_hash = "hash_morgan",
                 original_filename = "morgan.png",
+                caption = null,
                 is_primary = 1L,
                 is_alt_image = 0L,
                 sort_order = 0L,
