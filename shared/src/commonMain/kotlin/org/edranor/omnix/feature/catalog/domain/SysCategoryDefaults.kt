@@ -552,7 +552,7 @@ object SysCategoryDefaults {
       "template": [
         {
           "name": "Images",
-          "weight": 0.5
+          "weight": 0.7085295
         },
         {
           "name": "Country",
@@ -581,7 +581,7 @@ object SysCategoryDefaults {
         {
           "name": "Issue Date",
           "alignment": "Center",
-          "weight": 0.5
+          "weight": 0.9391176
         },
         {
           "name": "Data Source Item ID",
@@ -652,7 +652,8 @@ object SysCategoryDefaults {
           "name": "Size"
         },
         {
-          "name": "Perforation"
+          "name": "Perforation",
+          "alignment": "Center"
         },
         {
           "name": "Title",
@@ -712,7 +713,8 @@ object SysCategoryDefaults {
         }
       ],
       "properties": {
-        "abbreviations": "Catalog Ref:Catalog,Issue Date:Issued,Face Value:FV"
+        "abbreviations": "Catalog Ref:Catalog,Issue Date:Issued,Face Value:FV",
+        "imageBackground": "white"
       }
     },
     {
@@ -727,7 +729,8 @@ object SysCategoryDefaults {
         },
         {
           "name": "Images",
-          "visible": false
+          "visible": false,
+          "weight": 0.7085295
         },
         {
           "name": "Country"
@@ -750,7 +753,8 @@ object SysCategoryDefaults {
         },
         {
           "name": "Issue Date",
-          "alignment": "Center"
+          "alignment": "Center",
+          "weight": 0.9391176
         },
         {
           "name": "Data Source Item ID",
@@ -815,7 +819,8 @@ object SysCategoryDefaults {
           "name": "Size"
         },
         {
-          "name": "Perforation"
+          "name": "Perforation",
+          "alignment": "Center"
         },
         {
           "name": "Watermark"
@@ -880,7 +885,8 @@ object SysCategoryDefaults {
       "template": [],
       "properties": {
         "captionFieldId": "Catalog Ref",
-        "captionFieldId2": "Issue Date"
+        "captionFieldId2": "Issue Date",
+        "itemSize": "194.16083"
       }
     },
     {
@@ -899,15 +905,521 @@ object SysCategoryDefaults {
     },
     {
       "scope": "INVENTORY_LIST_TABLE",
-      "template": []
+      "template": [
+        {
+          "name": "Images",
+          "weight": 0.43264705
+        },
+        {
+          "name": "Catalog Ref",
+          "alignment": "Center",
+          "weight": 0.56441176
+        },
+        {
+          "name": "Face Value",
+          "alignment": "Center",
+          "weight": 0.5932353
+        },
+        {
+          "name": "Colors"
+        },
+        {
+          "name": "Location",
+          "weight": 0.61382353
+        },
+        {
+          "name": "Quantity",
+          "alignment": "Center",
+          "weight": 0.63029414
+        },
+        {
+          "name": "Inventory Status",
+          "weight": 0.44911763
+        },
+        {
+          "name": "Condition Code",
+          "alignment": "Center",
+          "weight": 0.56441176
+        },
+        {
+          "name": "Title",
+          "visible": false
+        },
+        {
+          "name": "Country",
+          "visible": false
+        },
+        {
+          "name": "Country Code",
+          "visible": false
+        },
+        {
+          "name": "Short Name",
+          "visible": false
+        },
+        {
+          "name": "Issue Year",
+          "visible": false
+        },
+        {
+          "name": "Category",
+          "visible": false
+        },
+        {
+          "name": "Issue Date",
+          "visible": false
+        },
+        {
+          "name": "Data Source Item ID",
+          "visible": false
+        },
+        {
+          "name": "Item UUID",
+          "visible": false
+        },
+        {
+          "name": "Data Source",
+          "visible": false
+        },
+        {
+          "name": "Data Source Code",
+          "visible": false
+        },
+        {
+          "name": "Publisher",
+          "visible": false
+        },
+        {
+          "name": "Face Value Num",
+          "visible": false
+        },
+        {
+          "name": "Denomination",
+          "visible": false
+        },
+        {
+          "name": "Variant",
+          "visible": false
+        },
+        {
+          "name": "Major Variant",
+          "visible": false
+        },
+        {
+          "name": "Minor Variant",
+          "visible": false
+        },
+        {
+          "name": "Overprint",
+          "visible": false
+        },
+        {
+          "name": "Purchase Price",
+          "visible": false
+        },
+        {
+          "name": "Acquisition Date",
+          "visible": false
+        },
+        {
+          "name": "Condition",
+          "visible": false
+        },
+        {
+          "name": "Condition Name",
+          "visible": false
+        },
+        {
+          "name": "Notes",
+          "visible": false
+        },
+        {
+          "name": "Accuracy",
+          "visible": false
+        },
+        {
+          "name": "ColnectGroupId",
+          "visible": false
+        },
+        {
+          "name": "ColnectMajorVariantGroupId",
+          "visible": false
+        },
+        {
+          "name": "Description",
+          "visible": false
+        },
+        {
+          "name": "Emission",
+          "visible": false
+        },
+        {
+          "name": "Format",
+          "visible": false
+        },
+        {
+          "name": "Gum",
+          "visible": false
+        },
+        {
+          "name": "Height",
+          "visible": false
+        },
+        {
+          "name": "Link",
+          "visible": false
+        },
+        {
+          "name": "Ord Mi",
+          "visible": false
+        },
+        {
+          "name": "Ord Sg",
+          "visible": false
+        },
+        {
+          "name": "Ord Sn",
+          "visible": false
+        },
+        {
+          "name": "Ord Yt",
+          "visible": false
+        },
+        {
+          "name": "Overprint Variant",
+          "visible": false
+        },
+        {
+          "name": "Parent Item",
+          "visible": false
+        },
+        {
+          "name": "Perforation",
+          "visible": false
+        },
+        {
+          "name": "Print run",
+          "visible": false
+        },
+        {
+          "name": "Printers",
+          "visible": false
+        },
+        {
+          "name": "Printing",
+          "visible": false
+        },
+        {
+          "name": "Score",
+          "visible": false
+        },
+        {
+          "name": "Series",
+          "visible": false
+        },
+        {
+          "name": "Size",
+          "visible": false
+        },
+        {
+          "name": "Source",
+          "visible": false
+        },
+        {
+          "name": "Themes",
+          "visible": false
+        },
+        {
+          "name": "Watermark",
+          "visible": false
+        },
+        {
+          "name": "Width",
+          "visible": false
+        },
+        {
+          "name": "ZstStampDesigner",
+          "visible": false
+        },
+        {
+          "name": "ZstStampPrinter",
+          "visible": false
+        },
+        {
+          "name": "Centering",
+          "visible": false
+        },
+        {
+          "name": "Faults",
+          "visible": false
+        }
+      ],
+      "properties": {
+        "abbreviations": "Condition Code:Condition,Catalog Ref:Catalog,Face Value:FV"
+      }
     },
     {
       "scope": "INVENTORY_LIST_CARD",
-      "template": []
+      "template": [
+        {
+          "name": "Images",
+          "visible": false,
+          "weight": 0.43264705
+        },
+        {
+          "name": "Catalog Ref",
+          "alignment": "Center",
+          "weight": 0.56441176
+        },
+        {
+          "name": "Title"
+        },
+        {
+          "name": "Face Value",
+          "alignment": "Center",
+          "weight": 0.5932353
+        },
+        {
+          "name": "Colors"
+        },
+        {
+          "name": "Country",
+          "visible": false
+        },
+        {
+          "name": "Country Code",
+          "visible": false
+        },
+        {
+          "name": "Short Name",
+          "visible": false
+        },
+        {
+          "name": "Issue Year",
+          "visible": false
+        },
+        {
+          "name": "Category",
+          "visible": false
+        },
+        {
+          "name": "Issue Date",
+          "visible": false
+        },
+        {
+          "name": "Data Source Item ID",
+          "visible": false
+        },
+        {
+          "name": "Item UUID",
+          "visible": false
+        },
+        {
+          "name": "Data Source",
+          "visible": false
+        },
+        {
+          "name": "Data Source Code",
+          "visible": false
+        },
+        {
+          "name": "Publisher",
+          "visible": false
+        },
+        {
+          "name": "Face Value Num",
+          "visible": false
+        },
+        {
+          "name": "Denomination",
+          "visible": false
+        },
+        {
+          "name": "Variant",
+          "visible": false
+        },
+        {
+          "name": "Major Variant",
+          "visible": false
+        },
+        {
+          "name": "Minor Variant",
+          "visible": false
+        },
+        {
+          "name": "Overprint",
+          "visible": false
+        },
+        {
+          "name": "Watermark"
+        },
+        {
+          "name": "Perforation"
+        },
+        {
+          "name": "Size"
+        },
+        {
+          "name": "Location",
+          "weight": 0.61382353
+        },
+        {
+          "name": "Quantity",
+          "alignment": "Center",
+          "weight": 0.63029414
+        },
+        {
+          "name": "Inventory Status",
+          "weight": 0.44911763
+        },
+        {
+          "name": "Purchase Price",
+          "visible": false
+        },
+        {
+          "name": "Acquisition Date",
+          "visible": false
+        },
+        {
+          "name": "Condition"
+        },
+        {
+          "name": "Condition Code",
+          "visible": false,
+          "alignment": "Center",
+          "weight": 0.56441176
+        },
+        {
+          "name": "Condition Name",
+          "visible": false
+        },
+        {
+          "name": "Notes",
+          "visible": false
+        },
+        {
+          "name": "Accuracy",
+          "visible": false
+        },
+        {
+          "name": "ColnectGroupId",
+          "visible": false
+        },
+        {
+          "name": "ColnectMajorVariantGroupId",
+          "visible": false
+        },
+        {
+          "name": "Description",
+          "visible": false
+        },
+        {
+          "name": "Emission",
+          "visible": false
+        },
+        {
+          "name": "Format",
+          "visible": false
+        },
+        {
+          "name": "Gum",
+          "visible": false
+        },
+        {
+          "name": "Height",
+          "visible": false
+        },
+        {
+          "name": "Link",
+          "visible": false
+        },
+        {
+          "name": "Ord Mi",
+          "visible": false
+        },
+        {
+          "name": "Ord Sg",
+          "visible": false
+        },
+        {
+          "name": "Ord Sn",
+          "visible": false
+        },
+        {
+          "name": "Ord Yt",
+          "visible": false
+        },
+        {
+          "name": "Overprint Variant",
+          "visible": false
+        },
+        {
+          "name": "Parent Item",
+          "visible": false
+        },
+        {
+          "name": "Print run",
+          "visible": false
+        },
+        {
+          "name": "Printers",
+          "visible": false
+        },
+        {
+          "name": "Printing",
+          "visible": false
+        },
+        {
+          "name": "Score",
+          "visible": false
+        },
+        {
+          "name": "Series",
+          "visible": false
+        },
+        {
+          "name": "Source",
+          "visible": false
+        },
+        {
+          "name": "Themes",
+          "visible": false
+        },
+        {
+          "name": "Width",
+          "visible": false
+        },
+        {
+          "name": "ZstStampDesigner",
+          "visible": false
+        },
+        {
+          "name": "ZstStampPrinter",
+          "visible": false
+        },
+        {
+          "name": "Centering",
+          "visible": false
+        },
+        {
+          "name": "Faults",
+          "visible": false
+        }
+      ],
+      "properties": {
+        "titleFieldCount": "2",
+        "labelWidth": "104.26573",
+        "columnWidth": "258.01572"
+      }
     },
     {
       "scope": "INVENTORY_LIST_GALLERY",
-      "template": []
+      "template": [],
+      "properties": {
+        "captionFieldId": "${'$'}{Catalog Ref} ${'$'}{Condition Code}",
+        "captionFieldId2": "${'$'}{Status} ${'$'}{Quantity}",
+        "captionFieldId3": "${'$'}{Location}"
+      }
     },
     {
       "scope": "INVENTORY_DETAILS",
