@@ -40,10 +40,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.reports.domain.PageSetModel
 import org.edranor.omnix.feature.reports.domain.PageSizePreset
 import org.edranor.omnix.theme.Dimens
+import kotlin.jvm.JvmName
+
+/**
+ * Representation of a saved dataset entry for selection within page set settings.
+ */
+data class PageSetDatasetItem(
+    val id: String,
+    val name: String,
+)
 
 /**
  * Dialog for editing page set properties such as margins, spacing, template, and default dataset.
@@ -52,7 +60,47 @@ import org.edranor.omnix.theme.Dimens
 @Composable
 fun EditPageSetDialog(
     pageSet: PageSetModel,
-    savedDatasets: List<SavedDatasetModel>,
+    savedDatasets: List<org.edranor.omnix.feature.reports.domain.SavedDatasetModel>,
+    templates: List<String>,
+    onSave: (PageSetModel) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    EditPageSetDialogContent(
+        pageSet = pageSet,
+        savedDatasets = savedDatasets.map { PageSetDatasetItem(it.id, it.name) },
+        templates = templates,
+        onSave = onSave,
+        onDismiss = onDismiss,
+    )
+}
+
+/**
+ * Overload accepting catalog [org.edranor.omnix.feature.catalog.domain.SavedDatasetModel].
+ */
+@JvmName("EditPageSetDialogCatalog")
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EditPageSetDialog(
+    pageSet: PageSetModel,
+    savedDatasets: List<org.edranor.omnix.feature.catalog.domain.SavedDatasetModel>,
+    templates: List<String>,
+    onSave: (PageSetModel) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    EditPageSetDialogContent(
+        pageSet = pageSet,
+        savedDatasets = savedDatasets.map { PageSetDatasetItem(it.id, it.name) },
+        templates = templates,
+        onSave = onSave,
+        onDismiss = onDismiss,
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EditPageSetDialogContent(
+    pageSet: PageSetModel,
+    savedDatasets: List<PageSetDatasetItem>,
     templates: List<String>,
     onSave: (PageSetModel) -> Unit,
     onDismiss: () -> Unit,
@@ -229,44 +277,6 @@ fun EditPageSetDialog(
                 )
 
                 Spacer(modifier = Modifier.size(Dimens.spacingMedium))
-                Text("Select Default Dataset (optional):")
-                Spacer(modifier = Modifier.size(Dimens.spacingSmall))
-                ExposedDropdownMenuBox(
-                    expanded = datasetDropdownExpanded,
-                    onExpandedChange = { datasetDropdownExpanded = it },
-                ) {
-                    val datasetName = savedDatasets.find { it.id == datasetId }?.name ?: "None"
-                    OutlinedTextField(
-                        value = datasetName,
-                        onValueChange = {},
-                        readOnly = true,
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = datasetDropdownExpanded) },
-                        modifier = Modifier.menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
-                    )
-                    ExposedDropdownMenu(
-                        expanded = datasetDropdownExpanded,
-                        onDismissRequest = { datasetDropdownExpanded = false },
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("None") },
-                            onClick = {
-                                datasetId = null
-                                datasetDropdownExpanded = false
-                            },
-                        )
-                        savedDatasets.forEach { dataset ->
-                            DropdownMenuItem(
-                                text = { Text(dataset.name) },
-                                onClick = {
-                                    datasetId = dataset.id
-                                    datasetDropdownExpanded = false
-                                },
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.size(Dimens.spacingMedium))
                 Text("Select a Template (optional):")
                 Spacer(modifier = Modifier.size(Dimens.spacingSmall))
                 ExposedDropdownMenuBox(
@@ -278,7 +288,11 @@ fun EditPageSetDialog(
                         onValueChange = {},
                         readOnly = true,
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = templateDropdownExpanded) },
-                        modifier = Modifier.menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                        modifier =
+                            Modifier.menuAnchor(
+                                type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                enabled = true,
+                            ).fillMaxWidth(),
                     )
                     ExposedDropdownMenu(
                         expanded = templateDropdownExpanded,
@@ -302,25 +316,68 @@ fun EditPageSetDialog(
                         }
                     }
                 }
+
+                Spacer(modifier = Modifier.size(Dimens.spacingMedium))
+                Text("Select Default Dataset (optional):")
+                Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                ExposedDropdownMenuBox(
+                    expanded = datasetDropdownExpanded,
+                    onExpandedChange = { datasetDropdownExpanded = it },
+                ) {
+                    val datasetName = savedDatasets.find { it.id == datasetId }?.name ?: "None"
+                    OutlinedTextField(
+                        value = datasetName,
+                        onValueChange = {},
+                        readOnly = true,
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = datasetDropdownExpanded) },
+                        modifier =
+                            Modifier.menuAnchor(
+                                type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                enabled = true,
+                            ).fillMaxWidth(),
+                    )
+                    ExposedDropdownMenu(
+                        expanded = datasetDropdownExpanded,
+                        onDismissRequest = { datasetDropdownExpanded = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("None") },
+                            onClick = {
+                                datasetId = null
+                                datasetDropdownExpanded = false
+                            },
+                        )
+                        savedDatasets.forEach { dataset ->
+                            DropdownMenuItem(
+                                text = { Text(dataset.name) },
+                                onClick = {
+                                    datasetId = dataset.id
+                                    datasetDropdownExpanded = false
+                                },
+                            )
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
             TextButton(onClick = {
                 if (name.isNotBlank()) {
+                    val hSpace = hSpacing.toDoubleOrNull() ?: pageSet.horizontalSpacing
+                    val vSpace = vSpacing.toDoubleOrNull() ?: pageSet.verticalSpacing
+                    val mBorder = mountBorder.toDoubleOrNull() ?: pageSet.mountBorderSize
                     val pw = width.toDoubleOrNull() ?: pageSet.pageWidth
                     val ph = height.toDoubleOrNull() ?: pageSet.pageHeight
                     val topM = topMargin.toDoubleOrNull() ?: pageSet.topMargin
                     val botM = bottomMargin.toDoubleOrNull() ?: pageSet.bottomMargin
                     val leftM = leftMargin.toDoubleOrNull() ?: pageSet.leftMargin
                     val rightM = rightMargin.toDoubleOrNull() ?: pageSet.rightMargin
-                    val hSpace = hSpacing.toDoubleOrNull() ?: pageSet.horizontalSpacing
-                    val vSpace = vSpacing.toDoubleOrNull() ?: pageSet.verticalSpacing
-                    val mountB = mountBorder.toDoubleOrNull() ?: pageSet.mountBorderSize
-
                     onSave(
                         pageSet.copy(
                             name = name,
-                            title = title.takeIf { t -> t.isNotBlank() },
+                            title = title.ifBlank { null },
+                            templateFilename = templateFilename,
+                            datasetId = datasetId,
                             pageWidth = pw,
                             pageHeight = ph,
                             topMargin = topM,
@@ -329,9 +386,7 @@ fun EditPageSetDialog(
                             rightMargin = rightM,
                             horizontalSpacing = hSpace,
                             verticalSpacing = vSpace,
-                            mountBorderSize = mountB,
-                            templateFilename = templateFilename,
-                            datasetId = datasetId,
+                            mountBorderSize = mBorder,
                         ),
                     )
                 }

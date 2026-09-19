@@ -1,0 +1,284 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.reports.ui.components
+
+import androidx.compose.runtime.Composable
+import org.edranor.omnix.feature.reports.presentation.PageEditorViewModel
+import org.edranor.omnix.feature.reports.presentation.PageEditorViewState
+import org.edranor.omnix.feature.reports.ui.CatalogPickerDialog
+import org.edranor.omnix.feature.reports.ui.dialogs.EditPageAttributesDialog
+import org.edranor.omnix.feature.reports.ui.dialogs.EditPageSetDialog
+import org.edranor.omnix.feature.reports.ui.dialogs.PageEditorLineBreakDialog
+import org.edranor.omnix.feature.reports.ui.dialogs.PageEditorSpacerDialog
+import org.edranor.omnix.feature.reports.ui.dialogs.PageEditorTextDialog
+import org.edranor.omnix.feature.reports.ui.dialogs.PageEditorVSpacerDialog
+import org.edranor.omnix.feature.reports.ui.dialogs.TemplateEditorDialog
+
+/**
+ * Orchestrates all dialogs and modals used in [PageEditorScreen], including element insertion/editing,
+ * template editor, catalog picker, page attributes, and page set settings.
+ */
+@Suppress("LongParameterList")
+@Composable
+fun PageEditorDialogOrchestrator(
+    state: PageEditorViewState,
+    viewModel: PageEditorViewModel,
+    pageId: String,
+    showAddItemDialog: Boolean,
+    onShowAddItemDialogChange: (Boolean) -> Unit,
+    showAddTextDialog: Boolean,
+    onShowAddTextDialogChange: (Boolean) -> Unit,
+    newTextContent: String,
+    onNewTextContentChange: (String) -> Unit,
+    newTextAlignment: String,
+    onNewTextAlignmentChange: (String) -> Unit,
+    newFontFamily: String,
+    onNewFontFamilyChange: (String) -> Unit,
+    newFontSize: String,
+    onNewFontSizeChange: (String) -> Unit,
+    showAddSpacerDialog: Boolean,
+    onShowAddSpacerDialogChange: (Boolean) -> Unit,
+    newSpacerWidth: String,
+    onNewSpacerWidthChange: (String) -> Unit,
+    showAddVSpacerDialog: Boolean,
+    onShowAddVSpacerDialogChange: (Boolean) -> Unit,
+    newVSpacerHeight: String,
+    onNewVSpacerHeightChange: (String) -> Unit,
+    showAddLineBreakDialog: Boolean,
+    onShowAddLineBreakDialogChange: (Boolean) -> Unit,
+    newRowAlignment: String,
+    onNewRowAlignmentChange: (String) -> Unit,
+    newLineBreakFontFamily: String,
+    onNewLineBreakFontFamilyChange: (String) -> Unit,
+    newLineBreakFontSize: String,
+    onNewLineBreakFontSizeChange: (String) -> Unit,
+    showEditPageAttributesDialog: Boolean,
+    onShowEditPageAttributesDialogChange: (Boolean) -> Unit,
+    showEditPageSetDialog: Boolean,
+    onShowEditPageSetDialogChange: (Boolean) -> Unit,
+    editingElementId: String?,
+    onEditingElementIdChange: (String?) -> Unit,
+) {
+    val elements = state.elements
+    val pageSet = state.pageSet
+    val pages = state.pages
+    val savedDatasets = state.savedDatasets
+    val templates = state.templates
+    val pickerSearchQuery = state.pickerSearchQuery
+    val pickerDataset = state.pickerDataset
+    val pickerItems = state.pickerItems
+
+    if (state.showTemplateEditorDialog) {
+        TemplateEditorDialog(
+            templateFilename = pageSet?.templateFilename,
+            content = state.templateEditorContent,
+            onContentChange = {
+                viewModel.processIntent(PageEditorViewModel.Action.UpdateTemplateEditorContent(it))
+            },
+            onSave = {
+                viewModel.processIntent(PageEditorViewModel.Action.SaveInternalTemplate)
+            },
+            onDismiss = {
+                viewModel.processIntent(PageEditorViewModel.Action.DismissInternalTemplateEditor)
+            },
+        )
+    }
+
+    if (showAddItemDialog) {
+        CatalogPickerDialog(
+            savedDatasets = savedDatasets,
+            items = pickerItems,
+            searchQuery = pickerSearchQuery,
+            selectedDataset = pickerDataset,
+            onSearchQueryChange = { viewModel.processIntent(PageEditorViewModel.Action.SearchPickerItems(it)) },
+            onDatasetSelected = { viewModel.processIntent(PageEditorViewModel.Action.SetPickerDatasetIntent(it)) },
+            onAddSelected = { itemIds ->
+                viewModel.processIntent(PageEditorViewModel.Action.AddItems(itemIds))
+                onShowAddItemDialogChange(false)
+            },
+            onLoadImageBlob = { viewModel.loadImageBlob(it) },
+            onDismiss = {
+                onShowAddItemDialogChange(false)
+                onEditingElementIdChange(null)
+            },
+            fetchSuggestions = { field, query -> viewModel.getPickerFieldSuggestions(field, query) },
+            fetchMatchCount = { query -> viewModel.getPickerMatchCount(query) },
+        )
+    }
+
+    if (showAddTextDialog) {
+        PageEditorTextDialog(
+            isEditing = editingElementId != null,
+            initialContent = newTextContent,
+            initialAlignment = newTextAlignment,
+            initialFontFamily = newFontFamily,
+            initialFontSize = newFontSize,
+            onConfirm = { content, alignment, family, parsedSize ->
+                if (editingElementId == null) {
+                    viewModel.processIntent(
+                        PageEditorViewModel.Action.AddElement(
+                            type = "TEXT",
+                            textContent = content,
+                            textAlignment = alignment,
+                            fontFamily = family,
+                            fontSize = parsedSize,
+                        ),
+                    )
+                } else {
+                    val element = elements.find { it.id == editingElementId }
+                    if (element != null) {
+                        viewModel.processIntent(
+                            PageEditorViewModel.Action.UpdateElement(
+                                element.copy(
+                                    textContent = content,
+                                    textAlignment = alignment,
+                                    fontFamily = family,
+                                    fontSize = parsedSize,
+                                ),
+                            ),
+                        )
+                    }
+                }
+                onNewTextContentChange("")
+                onShowAddTextDialogChange(false)
+                onEditingElementIdChange(null)
+            },
+            onDismiss = {
+                onShowAddTextDialogChange(false)
+                onEditingElementIdChange(null)
+            },
+        )
+    }
+
+    if (showAddSpacerDialog) {
+        PageEditorSpacerDialog(
+            isEditing = editingElementId != null,
+            initialWidth = newSpacerWidth,
+            onConfirm = { width ->
+                if (editingElementId == null) {
+                    viewModel.processIntent(PageEditorViewModel.Action.AddElement(type = "SPACER", width = width))
+                } else {
+                    val element = elements.find { it.id == editingElementId }
+                    if (element != null) {
+                        viewModel.processIntent(PageEditorViewModel.Action.UpdateElement(element.copy(width = width)))
+                    }
+                }
+                onNewSpacerWidthChange("10.0")
+                onShowAddSpacerDialogChange(false)
+                onEditingElementIdChange(null)
+            },
+            onDismiss = {
+                onShowAddSpacerDialogChange(false)
+                onEditingElementIdChange(null)
+            },
+        )
+    }
+
+    if (showAddVSpacerDialog) {
+        PageEditorVSpacerDialog(
+            isEditing = editingElementId != null,
+            initialHeight = newVSpacerHeight,
+            onConfirm = { height ->
+                if (editingElementId == null) {
+                    viewModel.processIntent(PageEditorViewModel.Action.AddElement(type = "VSPACER", height = height))
+                } else {
+                    val element = elements.find { it.id == editingElementId }
+                    if (element != null) {
+                        viewModel.processIntent(PageEditorViewModel.Action.UpdateElement(element.copy(height = height)))
+                    }
+                }
+                onNewVSpacerHeightChange("10.0")
+                onShowAddVSpacerDialogChange(false)
+                onEditingElementIdChange(null)
+            },
+            onDismiss = {
+                onShowAddVSpacerDialogChange(false)
+                onEditingElementIdChange(null)
+            },
+        )
+    }
+
+    if (showAddLineBreakDialog) {
+        PageEditorLineBreakDialog(
+            isEditing = editingElementId != null,
+            initialAlignment = newRowAlignment,
+            initialFontFamily = newLineBreakFontFamily,
+            initialFontSize = newLineBreakFontSize,
+            onConfirm = { rowAlignment, family, parsedSize ->
+                if (editingElementId == null) {
+                    viewModel.processIntent(
+                        PageEditorViewModel.Action.AddElement(
+                            type = "LINE_BREAK",
+                            textAlignment = rowAlignment,
+                            fontFamily = family,
+                            fontSize = parsedSize,
+                        ),
+                    )
+                } else {
+                    val element = elements.find { it.id == editingElementId }
+                    if (element != null) {
+                        viewModel.processIntent(
+                            PageEditorViewModel.Action.UpdateElement(
+                                element.copy(
+                                    textAlignment = rowAlignment,
+                                    fontFamily = family,
+                                    fontSize = parsedSize,
+                                ),
+                            ),
+                        )
+                    }
+                }
+                onNewRowAlignmentChange("FS")
+                onNewLineBreakFontFamilyChange("")
+                onNewLineBreakFontSizeChange("")
+                onShowAddLineBreakDialogChange(false)
+                onEditingElementIdChange(null)
+            },
+            onDismiss = {
+                onShowAddLineBreakDialogChange(false)
+                onEditingElementIdChange(null)
+            },
+        )
+    }
+
+    val currentPage = pages.find { it.id == pageId }
+    if (showEditPageAttributesDialog && currentPage != null) {
+        EditPageAttributesDialog(
+            page = currentPage,
+            pageSet = pageSet,
+            onSave = { updatedPage ->
+                viewModel.processIntent(PageEditorViewModel.Action.UpdatePage(updatedPage))
+                onShowEditPageAttributesDialogChange(false)
+            },
+            onDismiss = { onShowEditPageAttributesDialogChange(false) },
+        )
+    }
+
+    if (showEditPageSetDialog && pageSet != null) {
+        EditPageSetDialog(
+            pageSet = pageSet,
+            savedDatasets = savedDatasets,
+            templates = templates,
+            onSave = { updatedPageSet ->
+                viewModel.processIntent(PageEditorViewModel.Action.UpdatePageSet(updatedPageSet))
+                onShowEditPageSetDialogChange(false)
+            },
+            onDismiss = { onShowEditPageSetDialogChange(false) },
+        )
+    }
+}
