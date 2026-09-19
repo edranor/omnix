@@ -17,6 +17,7 @@
 
 package org.edranor.omnix.feature.inventory.domain
 
+import org.edranor.omnix.feature.inventory.data.toDomainModel
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

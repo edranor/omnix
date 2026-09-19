@@ -123,7 +123,7 @@ fun processImportedCsv(
     kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.Default) {
         val result: org.edranor.omnix.importer.ImportResult
         if (script != null) {
-            val jsImporter = org.edranor.omnix.importer.CustomQuickJsImporter(jsonImporter, script.script_content)
+            val jsImporter = org.edranor.omnix.importer.CustomQuickJsImporter(jsonImporter, script.scriptContent)
             result = jsImporter.importCsv(content, fileName)
         } else {
             val jsImporter = org.edranor.omnix.importer.ColnectQuickJsImporter(jsonImporter)

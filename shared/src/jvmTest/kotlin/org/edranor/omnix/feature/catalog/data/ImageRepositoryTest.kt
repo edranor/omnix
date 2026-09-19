@@ -171,4 +171,32 @@ class ImageRepositoryTest {
             images = imageRepository.getImagesForReferenceItem("item1").first()
             assertNull(images.first { it.id == imageId }.caption)
         }
+
+    @Test
+    fun testGetImageByOriginalFilename() =
+        runTest {
+            assertNull(imageRepository.getImageByOriginalFilename("item1", "test.png"))
+
+            imageRepository.insertImage("item1", byteArrayOf(1), "test.png")
+            val image = imageRepository.getImageByOriginalFilename("item1", "test.png")
+            assertNotNull(image)
+            assertEquals("test.png", image.originalFilename)
+            assertEquals("item1", image.referenceItemId)
+
+            assertNull(imageRepository.getImageByOriginalFilename("item1", "other.png"))
+            assertNull(imageRepository.getImageByOriginalFilename("item999", "test.png"))
+        }
+
+    @Test
+    fun testGetImagesListForReferenceItem() =
+        runTest {
+            assertTrue(imageRepository.getImagesListForReferenceItem("item1").isEmpty())
+
+            imageRepository.insertImage("item1", byteArrayOf(1), "first.png", sortOrder = 1)
+            imageRepository.insertImage("item1", byteArrayOf(2), "second.png", sortOrder = 2)
+
+            val list = imageRepository.getImagesListForReferenceItem("item1")
+            assertEquals(2, list.size)
+            assertEquals(listOf("first.png", "second.png"), list.map { it.originalFilename })
+        }
 }

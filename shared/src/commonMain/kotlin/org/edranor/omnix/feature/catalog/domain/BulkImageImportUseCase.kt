@@ -4,18 +4,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import org.edranor.omnix.core.utils.generateUuidString
-import org.edranor.omnix.database.OmnixDatabase
-import org.edranor.omnix.util.sha256
+import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
+import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 
 enum class ImportConflictResolution {
     REPLACE,
     IGNORE,
 }
 
-class BulkImageImportUseCase(private val database: OmnixDatabase) {
+class BulkImageImportUseCase(
+    private val referenceItemsRepository: ReferenceItemsRepository,
+    private val imageRepository: ImageRepository = referenceItemsRepository,
+) {
     private val mutex = Mutex()
-    private var cachedDataSources: List<org.edranor.omnix.database.Data_source>? = null
+    private var cachedDataSources: List<DataSourceModel>? = null
     private val cachedSourceRefs = mutableMapOf<String, List<String>>()
 
     @Suppress("LongMethod", "CyclomaticComplexMethod")
@@ -38,7 +40,7 @@ class BulkImageImportUseCase(private val database: OmnixDatabase) {
 
                 // 1. Find Data Source ID by Name (Case Insensitive)
                 if (cachedDataSources == null) {
-                    cachedDataSources = database.collectiblesQueries.getAllDataSources().executeAsList()
+                    cachedDataSources = referenceItemsRepository.getAllDataSources()
                 }
                 val sourceId =
                     cachedDataSources!!.find {
@@ -48,8 +50,7 @@ class BulkImageImportUseCase(private val database: OmnixDatabase) {
                 // 2. Find matching source_refs (supporting base ref that matches multiple suffixed variants)
                 val allSourceRefs =
                     cachedSourceRefs.getOrPut(sourceId) {
-                        database.collectiblesQueries.getAllDataSourceItemIdsForDataSource(sourceId)
-                            .executeAsList().mapNotNull { it.data_source_item_id }
+                        referenceItemsRepository.getAllDataSourceItemIdsForDataSource(sourceId)
                     }
 
                 val segments = rest.split("-")
@@ -95,97 +96,83 @@ class BulkImageImportUseCase(private val database: OmnixDatabase) {
 
                 // 3. Apply the image to ALL matched Reference Items (e.g. all variants sharing the base ref)
                 for (matchedRef in matchedRefs) {
-                    val itemId =
-                        database.collectiblesQueries.getReferenceItemIdBySource(sourceId, matchedRef)
-                            .executeAsOneOrNull()
+                    val itemId = referenceItemsRepository.getReferenceItemIdBySource(sourceId, matchedRef)
 
                     if (itemId == null) {
                         lastError = "Item with ref '$matchedRef' not found"
                         continue
                     }
 
-                    database.collectiblesQueries.transaction {
-                        val existingImage =
-                            database.collectiblesQueries.getImageByOriginalFilename(
-                                itemId,
-                                originalFilename,
-                            ).executeAsOneOrNull()
+                    val existingImage = imageRepository.getImageByOriginalFilename(itemId, originalFilename)
 
-                        val hash = imageData.sha256()
-
-                        if (existingImage != null) {
-                            when (conflictResolution) {
-                                ImportConflictResolution.REPLACE -> {
-                                    database.collectiblesQueries.insertImageBlob(hash, imageData)
-                                    database.collectiblesQueries.updateReferenceItemImage(
-                                        image_hash = hash,
-                                        original_filename = originalFilename,
-                                        id = existingImage.id,
-                                    )
-                                    hasSuccess = true
-                                }
-                                ImportConflictResolution.IGNORE -> {
-                                    lastError = "Skipped (already exists)"
-                                }
+                    if (existingImage != null) {
+                        when (conflictResolution) {
+                            ImportConflictResolution.REPLACE -> {
+                                imageRepository.updateReferenceItemImage(
+                                    id = existingImage.id,
+                                    originalFilename = originalFilename,
+                                    imageData = imageData,
+                                )
+                                hasSuccess = true
                             }
-                        } else {
-                            val lowerName = originalFilename.lowercase()
-                            val isAltImage =
-                                if (lowerName.contains("watermark") || lowerName.endsWith("back") ||
-                                    lowerName.contains("-back")
-                                ) {
-                                    1L
-                                } else {
-                                    0L
+                            ImportConflictResolution.IGNORE -> {
+                                lastError = "Skipped (already exists)"
+                            }
+                        }
+                    } else {
+                        val lowerName = originalFilename.lowercase()
+                        val isAltImage =
+                            if (lowerName.contains("watermark") || lowerName.endsWith("back") ||
+                                lowerName.contains("-back")
+                            ) {
+                                1L
+                            } else {
+                                0L
+                            }
+                        val existingImages = imageRepository.getImagesListForReferenceItem(itemId)
+                        val maxSort = existingImages.maxOfOrNull { it.sortOrder } ?: -1L
+
+                        var isPrimary = if (maxSort == -1L) 1L else 0L
+
+                        if (maxSort != -1L) {
+                            val incomingRank =
+                                when {
+                                    lowerName.contains("front") -> 1
+                                    lowerName.contains("back") -> 3
+                                    lowerName.contains("watermark") || lowerName.contains("wmk") -> 2
+                                    else -> 1
                                 }
-                            val existingImages = database.collectiblesQueries.getImagesForReferenceItem(itemId).executeAsList()
-                            val maxSort = existingImages.maxOfOrNull { it.sort_order } ?: -1L
 
-                            var isPrimary = if (maxSort == -1L) 1L else 0L
-
-                            if (maxSort != -1L) {
-                                val incomingRank =
+                            val currentPrimary = existingImages.find { it.isPrimary == 1L }
+                            if (currentPrimary != null) {
+                                val currentName = currentPrimary.originalFilename?.lowercase() ?: ""
+                                val currentRank =
                                     when {
-                                        lowerName.contains("front") -> 1
-                                        lowerName.contains("back") -> 3
-                                        lowerName.contains("watermark") || lowerName.contains("wmk") -> 2
+                                        currentName.contains("front") -> 1
+                                        currentName.contains("back") -> 3
+                                        currentName.contains("watermark") || currentName.contains("wmk") -> 2
                                         else -> 1
                                     }
 
-                                val currentPrimary = existingImages.find { it.is_primary == 1L }
-                                if (currentPrimary != null) {
-                                    val currentName = currentPrimary.original_filename?.lowercase() ?: ""
-                                    val currentRank =
-                                        when {
-                                            currentName.contains("front") -> 1
-                                            currentName.contains("back") -> 3
-                                            currentName.contains("watermark") || currentName.contains("wmk") -> 2
-                                            else -> 1
-                                        }
-
-                                    if (incomingRank < currentRank) {
-                                        database.collectiblesQueries.clearReferenceItemPrimaryImages(itemId)
-                                        isPrimary = 1L
-                                    }
-                                } else {
-                                    // If for some reason there is no primary image, make this one primary
+                                if (incomingRank < currentRank) {
                                     isPrimary = 1L
                                 }
+                            } else {
+                                // If for some reason there is no primary image, make this one primary
+                                isPrimary = 1L
                             }
-
-                            database.collectiblesQueries.insertImageBlob(hash, imageData)
-                            database.collectiblesQueries.insertReferenceItemImage(
-                                id = generateUuidString(),
-                                reference_item_id = itemId,
-                                image_hash = hash,
-                                original_filename = originalFilename,
-                                caption = null,
-                                is_primary = isPrimary,
-                                is_alt_image = isAltImage,
-                                sort_order = maxSort + 1,
-                            )
-                            hasSuccess = true
                         }
+
+                        imageRepository.insertImage(
+                            itemId = itemId,
+                            imageData = imageData,
+                            originalFilename = originalFilename,
+                            caption = null,
+                            isPrimary = (isPrimary == 1L),
+                            isAltImage = isAltImage,
+                            sortOrder = maxSort + 1,
+                        )
+                        hasSuccess = true
                     }
                 }
 

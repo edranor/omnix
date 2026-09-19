@@ -39,7 +39,8 @@ class BulkImageImportUseCaseTest {
         driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
         OmnixDatabase.Schema.create(driver)
         database = OmnixDatabase(driver)
-        useCase = BulkImageImportUseCase(database)
+        val repository = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver)
+        useCase = BulkImageImportUseCase(repository)
 
         // Setup initial data for testing
 

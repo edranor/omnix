@@ -1,7 +1,8 @@
 package org.edranor.omnix.importer
 
 import org.edranor.omnix.database.OmnixDatabase
-import org.edranor.omnix.database.Custom_script as CustomScript
+import org.edranor.omnix.feature.settings.data.toDomainModel
+import org.edranor.omnix.feature.settings.domain.CustomScriptModel
 
 /**
  * Repository for managing user-defined custom JavaScript import scripts in SQLite.
@@ -10,17 +11,17 @@ interface CustomScriptRepository {
     /**
      * Retrieves all saved custom scripts.
      *
-     * @return List of [CustomScript] database records.
+     * @return List of [CustomScriptModel] records.
      */
-    fun getAllScripts(): List<CustomScript>
+    fun getAllScripts(): List<CustomScriptModel>
 
     /**
      * Retrieves a single custom script by its database ID.
      *
      * @param id The script ID.
-     * @return Matching [CustomScript], or null if not found.
+     * @return Matching [CustomScriptModel], or null if not found.
      */
-    fun getScriptById(id: Long): CustomScript?
+    fun getScriptById(id: Long): CustomScriptModel?
 
     /**
      * Inserts a new custom script.
@@ -62,12 +63,12 @@ interface CustomScriptRepository {
 class CustomScriptRepositoryImpl(
     private val database: OmnixDatabase,
 ) : CustomScriptRepository {
-    override fun getAllScripts(): List<CustomScript> {
-        return database.customScriptsQueries.selectAll().executeAsList()
+    override fun getAllScripts(): List<CustomScriptModel> {
+        return database.customScriptsQueries.selectAll().executeAsList().map { it.toDomainModel() }
     }
 
-    override fun getScriptById(id: Long): CustomScript? {
-        return database.customScriptsQueries.selectById(id).executeAsOneOrNull()
+    override fun getScriptById(id: Long): CustomScriptModel? {
+        return database.customScriptsQueries.selectById(id).executeAsOneOrNull()?.toDomainModel()
     }
 
     override fun addScript(

@@ -187,6 +187,45 @@ class ReferenceItemsRepositoryTest {
         }
 
     @Test
+    fun testGetAllDataSourceItemIdsForDataSource() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", "[]", null)
+            repository.ensureDataSourceExists("src_colnect", "Colnect")
+            repository.ensureDataSourceExists("src_other", "Other")
+
+            database.collectiblesQueries.insertReferenceItem(
+                id = "item_1",
+                category_id = "cat1", country_id = null, title = "Item 1",
+                issue_year = null, issue_date = null, issue_date_num = null,
+                face_value = null, face_value_num = null, denomination_id = null,
+                data_source_id = "src_colnect", data_source_item_id = "colnect_123", details = "{}",
+            )
+            database.collectiblesQueries.insertReferenceItem(
+                id = "item_2",
+                category_id = "cat1", country_id = null, title = "Item 2",
+                issue_year = null, issue_date = null, issue_date_num = null,
+                face_value = null, face_value_num = null, denomination_id = null,
+                data_source_id = "src_colnect", data_source_item_id = "colnect_456", details = "{}",
+            )
+            database.collectiblesQueries.insertReferenceItem(
+                id = "item_3",
+                category_id = "cat1", country_id = null, title = "Item 3",
+                issue_year = null, issue_date = null, issue_date_num = null,
+                face_value = null, face_value_num = null, denomination_id = null,
+                data_source_id = "src_other", data_source_item_id = "other_789", details = "{}",
+            )
+
+            val colnectIds = repository.getAllDataSourceItemIdsForDataSource("src_colnect")
+            assertEquals(listOf("colnect_123", "colnect_456"), colnectIds.sorted())
+
+            val otherIds = repository.getAllDataSourceItemIdsForDataSource("src_other")
+            assertEquals(listOf("other_789"), otherIds)
+
+            val emptyIds = repository.getAllDataSourceItemIdsForDataSource("nonexistent")
+            assertTrue(emptyIds.isEmpty())
+        }
+
+    @Test
     fun testInsertImage() =
         runTest {
             database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", "[]", null)

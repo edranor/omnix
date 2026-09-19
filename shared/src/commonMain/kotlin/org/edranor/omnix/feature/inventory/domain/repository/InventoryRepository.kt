@@ -214,6 +214,18 @@ interface InventoryRepository {
     ): String
 
     /**
+     * Looks up a location by its name and optional category.
+     *
+     * @param name The location name.
+     * @param categoryId Optional category ID.
+     * @return Matching [LocationModel], or null if not found.
+     */
+    fun getLocationByNameAndCategory(
+        name: String,
+        categoryId: String? = null,
+    ): LocationModel?
+
+    /**
      * Seeds multiple locations from seed models, ignoring any locations that already exist by name.
      *
      * @param locations List of [org.edranor.omnix.feature.referencedata.domain.LocationSeed] models to seed.

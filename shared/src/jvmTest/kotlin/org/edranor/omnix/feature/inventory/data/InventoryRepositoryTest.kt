@@ -38,6 +38,8 @@ import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -1010,6 +1012,33 @@ class InventoryRepositoryTest {
             val stampViews = repository.getLocationViewsByCategoryId("cat_stamps").first()
             val stampBoxView = stampViews.first { it.categoryId == "cat_stamps" }
             assertEquals("Stamps", stampBoxView.categoryName)
+        }
+
+    @Test
+    fun testGetLocationByNameAndCategory() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_stamps", "stamps", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCategory("cat_coins", "coins", "Coins", "[]", "[]", null)
+
+            repository.ensureLocationExists(name = "Album A", categoryId = "cat_stamps")
+            repository.ensureLocationExists(name = "Album A", categoryId = "cat_coins")
+            repository.ensureLocationExists(name = "Main Vault", categoryId = null)
+
+            val stampAlbum = repository.getLocationByNameAndCategory("Album A", "cat_stamps")
+            assertNotNull(stampAlbum)
+            assertEquals("cat_stamps", stampAlbum.categoryId)
+            assertEquals("Album A", stampAlbum.name)
+
+            val coinAlbum = repository.getLocationByNameAndCategory("Album A", "cat_coins")
+            assertNotNull(coinAlbum)
+            assertEquals("cat_coins", coinAlbum.categoryId)
+            assertEquals("Album A", coinAlbum.name)
+
+            val vault = repository.getLocationByNameAndCategory("Main Vault", null)
+            assertNotNull(vault)
+            assertEquals("Main Vault", vault.name)
+
+            assertNull(repository.getLocationByNameAndCategory("Nonexistent", "cat_stamps"))
         }
 
     @Test

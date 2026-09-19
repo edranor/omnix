@@ -19,6 +19,7 @@ package org.edranor.omnix.feature.catalog.domain.repository
 
 import kotlinx.coroutines.flow.Flow
 import org.edranor.omnix.feature.catalog.domain.CatalogReference
+import org.edranor.omnix.feature.catalog.domain.DataSourceModel
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
@@ -365,9 +366,17 @@ interface ReferenceItemsRepository : ImageRepository, TagRepository, VariantsRep
     /**
      * Retrieves all configured data sources.
      *
-     * @return List of data source entities.
+     * @return List of [DataSourceModel] entities.
      */
-    fun getAllDataSources(): List<org.edranor.omnix.database.Data_source>
+    fun getAllDataSources(): List<DataSourceModel>
+
+    /**
+     * Retrieves all external source item IDs associated with a specific data source.
+     *
+     * @param sourceId The data source ID.
+     * @return List of external item ID strings.
+     */
+    fun getAllDataSourceItemIdsForDataSource(sourceId: String): List<String>
 
     /**
      * Retrieves all publishers.

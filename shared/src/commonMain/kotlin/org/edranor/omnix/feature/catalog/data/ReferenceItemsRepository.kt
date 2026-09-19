@@ -38,6 +38,7 @@ import org.edranor.omnix.domain.query.QueryParser
 import org.edranor.omnix.domain.utils.FractionalMath
 import org.edranor.omnix.feature.catalog.domain.CalculatedFieldTransformer
 import org.edranor.omnix.feature.catalog.domain.CatalogReference
+import org.edranor.omnix.feature.catalog.domain.DataSourceModel
 import org.edranor.omnix.feature.catalog.domain.DerivedFieldsHelper
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.PublisherModel
@@ -47,15 +48,13 @@ import org.edranor.omnix.feature.catalog.domain.SavedDatasetViewModel
 import org.edranor.omnix.feature.catalog.domain.TransformationRule
 import org.edranor.omnix.feature.catalog.domain.parseDateToNum
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
-import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.TagRepository
 import org.edranor.omnix.feature.catalog.domain.repository.VariantsRepository
-import org.edranor.omnix.feature.catalog.domain.toDomainModel
+import org.edranor.omnix.feature.inventory.data.toDomainModel
 import org.edranor.omnix.feature.inventory.domain.InventorySummaryModel
-import org.edranor.omnix.feature.inventory.domain.toDomainModel
+import org.edranor.omnix.feature.referencedata.data.toDomainModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
-import org.edranor.omnix.feature.referencedata.domain.toDomainModel
 
 typealias ReferenceItemsRepository = org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 
@@ -690,8 +689,12 @@ class ReferenceItemsRepositoryImpl(
         queries.insertDataSource(id, name, code)
     }
 
-    override fun getAllDataSources(): List<org.edranor.omnix.database.Data_source> {
-        return queries.getAllDataSources().executeAsList()
+    override fun getAllDataSources(): List<DataSourceModel> {
+        return queries.getAllDataSources().executeAsList().map { it.toDomainModel() }
+    }
+
+    override fun getAllDataSourceItemIdsForDataSource(sourceId: String): List<String> {
+        return queries.getAllDataSourceItemIdsForDataSource(sourceId).executeAsList().mapNotNull { it.data_source_item_id }
     }
 
     override suspend fun getAllPublishers(): List<PublisherModel> = publishersRepository.getAllPublishersList()

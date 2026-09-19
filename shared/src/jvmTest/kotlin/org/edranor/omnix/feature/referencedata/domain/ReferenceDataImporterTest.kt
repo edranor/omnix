@@ -38,6 +38,7 @@ class ReferenceDataImporterTest {
     private lateinit var driver: JdbcSqliteDriver
     private lateinit var database: OmnixDatabase
     private lateinit var inventoryRepository: InventoryRepository
+    private lateinit var publishersRepository: org.edranor.omnix.feature.catalog.data.PublishersRepository
     private lateinit var importer: ReferenceDataImporter
 
     private val testDispatcher = UnconfinedTestDispatcher()
@@ -50,10 +51,11 @@ class ReferenceDataImporterTest {
         OmnixDatabase.Schema.create(driver)
         database = OmnixDatabase(driver)
         inventoryRepository = InventoryRepository(database, testDispatcher)
+        publishersRepository = org.edranor.omnix.feature.catalog.data.PublishersRepository(database)
         importer =
             ReferenceDataImporter(
-                database = database,
                 inventoryRepository = inventoryRepository,
+                publishersRepository = publishersRepository,
             )
     }
 

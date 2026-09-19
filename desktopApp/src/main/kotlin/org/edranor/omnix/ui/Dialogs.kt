@@ -187,7 +187,7 @@ fun SwitchDatabaseDialog(
 fun SelectFileDialog(
     title: String,
     availableFiles: List<String>,
-    customScripts: List<org.edranor.omnix.database.Custom_script> = emptyList(),
+    customScripts: List<org.edranor.omnix.feature.settings.domain.CustomScriptModel> = emptyList(),
     onDismiss: () -> Unit,
     onFileSelected: (List<String>, Long?) -> Unit,
 ) {

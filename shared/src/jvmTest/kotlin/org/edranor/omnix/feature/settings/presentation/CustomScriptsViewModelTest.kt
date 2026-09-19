@@ -7,32 +7,32 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import org.edranor.omnix.feature.settings.domain.CustomScriptModel
 import org.edranor.omnix.importer.CustomScriptRepository
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
-import org.edranor.omnix.database.Custom_script as CustomScript
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CustomScriptsViewModelTest {
     private val testDispatcher = StandardTestDispatcher()
 
     class FakeCustomScriptRepository(
-        initialScripts: List<CustomScript> = emptyList(),
+        initialScripts: List<CustomScriptModel> = emptyList(),
     ) : CustomScriptRepository {
         private val scripts = initialScripts.toMutableList()
         private var nextId = (initialScripts.maxOfOrNull { it.id } ?: 0L) + 1L
 
-        override fun getAllScripts(): List<CustomScript> = scripts.toList()
+        override fun getAllScripts(): List<CustomScriptModel> = scripts.toList()
 
-        override fun getScriptById(id: Long): CustomScript? = scripts.find { it.id == id }
+        override fun getScriptById(id: Long): CustomScriptModel? = scripts.find { it.id == id }
 
         override fun addScript(
             name: String,
             scriptContent: String,
         ) {
-            scripts.add(CustomScript(nextId++, name, scriptContent))
+            scripts.add(CustomScriptModel(nextId++, name, scriptContent))
         }
 
         override fun updateScript(
@@ -42,7 +42,7 @@ class CustomScriptsViewModelTest {
         ) {
             val idx = scripts.indexOfFirst { it.id == id }
             if (idx != -1) {
-                scripts[idx] = CustomScript(id, name, scriptContent)
+                scripts[idx] = CustomScriptModel(id, name, scriptContent)
             }
         }
 
@@ -66,7 +66,7 @@ class CustomScriptsViewModelTest {
         runTest(testDispatcher) {
             val fakeRepo =
                 FakeCustomScriptRepository(
-                    listOf(CustomScript(1L, "Parser 1", "content 1")),
+                    listOf(CustomScriptModel(1L, "Parser 1", "content 1")),
                 )
             val viewModel = CustomScriptsViewModel(fakeRepo)
             advanceUntilIdle()
@@ -89,7 +89,7 @@ class CustomScriptsViewModelTest {
 
             assertEquals(1, viewModel.state.value.scripts.size)
             assertEquals("New Script", viewModel.state.value.scripts[0].name)
-            assertEquals("console.log('hi');", viewModel.state.value.scripts[0].script_content)
+            assertEquals("console.log('hi');", viewModel.state.value.scripts[0].scriptContent)
         }
 
     @Test
@@ -97,7 +97,7 @@ class CustomScriptsViewModelTest {
         runTest(testDispatcher) {
             val fakeRepo =
                 FakeCustomScriptRepository(
-                    listOf(CustomScript(1L, "Original", "old content")),
+                    listOf(CustomScriptModel(1L, "Original", "old content")),
                 )
             val viewModel = CustomScriptsViewModel(fakeRepo)
             advanceUntilIdle()
@@ -107,7 +107,7 @@ class CustomScriptsViewModelTest {
 
             assertEquals(1, viewModel.state.value.scripts.size)
             assertEquals("Renamed", viewModel.state.value.scripts[0].name)
-            assertEquals("new content", viewModel.state.value.scripts[0].script_content)
+            assertEquals("new content", viewModel.state.value.scripts[0].scriptContent)
         }
 
     @Test
@@ -116,8 +116,8 @@ class CustomScriptsViewModelTest {
             val fakeRepo =
                 FakeCustomScriptRepository(
                     listOf(
-                        CustomScript(1L, "Script 1", "content 1"),
-                        CustomScript(2L, "Script 2", "content 2"),
+                        CustomScriptModel(1L, "Script 1", "content 1"),
+                        CustomScriptModel(2L, "Script 2", "content 2"),
                     ),
                 )
             val viewModel = CustomScriptsViewModel(fakeRepo)

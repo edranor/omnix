@@ -28,6 +28,8 @@ import org.edranor.omnix.database.OmnixDatabase
 import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CountriesRepositoryTest {
@@ -87,5 +89,46 @@ class CountriesRepositoryTest {
 
             val countries = repository.getAllCountries().first()
             assertEquals(0, countries.size)
+        }
+
+    @Test
+    fun testGetCountryByName() =
+        runTest {
+            assertNull(repository.getCountryByName("France"))
+
+            repository.addCountry("France", "FR", "FR")
+            val country = repository.getCountryByName("France")
+            assertNotNull(country)
+            assertEquals("France", country.name)
+            assertEquals("FR", country.code)
+        }
+
+    @Test
+    fun testGetDenominationImportRule() =
+        runTest {
+            val countryId = repository.addCountry("Germany", "DE", "DE")
+            database.collectiblesQueries.insertCategory("cat_stamps", "stamps", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCountryDenomination("den_1", countryId, "Pfennig", "pf", "Pfennig", 0, 1.0)
+            database.collectiblesQueries.insertDenominationImportRule(
+                id = "rule_1",
+                category_id = "cat_stamps",
+                country_id = countryId,
+                import_match_string = "pfg",
+                target_denomination_id = "den_1",
+                value_multiplier = 0.01,
+                as_fraction = 1L,
+            )
+
+            val rule = repository.getDenominationImportRule("cat_stamps", countryId, "pfg")
+            assertNotNull(rule)
+            assertEquals("rule_1", rule.id)
+            assertEquals("cat_stamps", rule.categoryId)
+            assertEquals(countryId, rule.countryId)
+            assertEquals("pfg", rule.importMatchString)
+            assertEquals("den_1", rule.targetDenominationId)
+            assertEquals(0.01, rule.valueMultiplier)
+            assertEquals(true, rule.asFraction)
+
+            assertNull(repository.getDenominationImportRule("cat_stamps", countryId, "unknown"))
         }
 }

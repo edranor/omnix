@@ -31,7 +31,6 @@ import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 import org.edranor.omnix.feature.referencedata.domain.CategorySummaryModel
 import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
-import org.edranor.omnix.feature.referencedata.domain.toDomainModel
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 

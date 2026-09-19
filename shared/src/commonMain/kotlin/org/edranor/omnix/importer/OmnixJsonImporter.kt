@@ -127,14 +127,14 @@ class OmnixJsonImporter(
                                     denominationModel.name,
                                 )
                             if (rule != null) {
-                                finalDenominationId = rule.target_denomination_id
+                                finalDenominationId = rule.targetDenominationId
 
                                 if (finalFaceValue != null) {
                                     val parsedValue = org.edranor.omnix.domain.utils.FractionalMath.parseToDouble(finalFaceValue!!)
                                     if (parsedValue != null) {
-                                        val newVal = parsedValue * rule.value_multiplier
+                                        val newVal = parsedValue * rule.valueMultiplier
                                         finalFaceValue =
-                                            if (rule.as_fraction == 1L) {
+                                            if (rule.asFraction) {
                                                 org.edranor.omnix.domain.utils.FractionalMath.formatFraction(newVal)
                                             } else {
                                                 newVal.toString()

@@ -28,7 +28,6 @@ import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.VariantNormalizer
 import org.edranor.omnix.feature.catalog.domain.repository.VariantsRepository
-import org.edranor.omnix.feature.catalog.domain.toDomainModel
 import org.edranor.omnix.importer.ColnectVariantNormalizer
 
 typealias VariantsRepository = org.edranor.omnix.feature.catalog.domain.repository.VariantsRepository

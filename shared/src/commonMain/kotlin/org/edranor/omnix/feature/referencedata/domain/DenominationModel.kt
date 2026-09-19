@@ -40,19 +40,3 @@ data class DenominationModel(
     val isSymbolPrefix: Boolean,
     val baseMultiplier: Double,
 )
-
-/**
- * Converts a database Country_denomination entity to a domain DenominationModel.
- *
- * @return The domain representation of the denomination.
- */
-fun org.edranor.omnix.database.Country_denomination.toDomainModel() =
-    DenominationModel(
-        id = id,
-        countryId = country_id,
-        name = name,
-        symbol = symbol,
-        displayName = display_name,
-        isSymbolPrefix = is_symbol_prefix == 1L,
-        baseMultiplier = base_multiplier,
-    )

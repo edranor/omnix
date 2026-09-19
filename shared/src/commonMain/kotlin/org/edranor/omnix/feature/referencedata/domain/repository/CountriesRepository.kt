@@ -20,12 +20,21 @@ package org.edranor.omnix.feature.referencedata.domain.repository
 import kotlinx.coroutines.flow.Flow
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.feature.referencedata.domain.CountrySummaryModel
+import org.edranor.omnix.feature.referencedata.domain.DenominationImportRuleModel
 import org.edranor.omnix.feature.referencedata.domain.DenominationModel
 
 /**
  * Domain interface for managing country and denomination reference data.
  */
 interface CountriesRepository {
+    /**
+     * Looks up an existing country by its display name.
+     *
+     * @param name Name of the country.
+     * @return Matching [CountryModel], or null if not found.
+     */
+    fun getCountryByName(name: String): CountryModel?
+
     /**
      * Retrieves an existing country by name or creates a new country record.
      *
@@ -168,7 +177,7 @@ interface CountriesRepository {
         categoryId: String,
         countryId: String,
         importMatchString: String,
-    ): org.edranor.omnix.database.Denomination_import_rule?
+    ): DenominationImportRuleModel?
 
     /**
      * Observes all denominations with pagination.

@@ -54,6 +54,17 @@ class ImageRepositoryImpl(
             .map { list -> list.map { it.toDomainModel() } }
     }
 
+    override fun getImagesListForReferenceItem(referenceItemId: String): List<ReferenceItemImageModel> {
+        return queries.getImagesForReferenceItem(referenceItemId).executeAsList().map { it.toDomainModel() }
+    }
+
+    override fun getImageByOriginalFilename(
+        itemId: String,
+        originalFilename: String,
+    ): ReferenceItemImageModel? {
+        return queries.getImageByOriginalFilename(itemId, originalFilename).executeAsOneOrNull()?.toDomainModel()
+    }
+
     override suspend fun getImageBlob(id: String): ByteArray? {
         return withContext(dispatcher) {
             val blob = queries.getImageBlobById(id).executeAsOneOrNull()

@@ -46,15 +46,3 @@ data class PublisherSummaryModel(
     val ownedCount: Long,
     val wantedCount: Long,
 )
-
-fun org.edranor.omnix.database.Publisher_summary_view.toDomainModel(): PublisherSummaryModel {
-    return PublisherSummaryModel(
-        id = id,
-        code = code,
-        name = name,
-        totalReferenceItems = total_reference_items,
-        totalInventoryItems = total_inventory_items,
-        ownedCount = owned_count,
-        wantedCount = wanted_count,
-    )
-}

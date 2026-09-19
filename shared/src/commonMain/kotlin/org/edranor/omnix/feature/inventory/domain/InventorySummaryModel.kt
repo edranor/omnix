@@ -1,7 +1,6 @@
 package org.edranor.omnix.feature.inventory.domain
 
 import kotlinx.serialization.Serializable
-import org.edranor.omnix.database.GetInventorySummaryForReferenceItem
 
 /**
  * Summary information representing allocated physical inventory for a catalog reference item.
@@ -40,28 +39,3 @@ data class InventorySummaryModel(
     val realizedGainLoss: Double? = null,
     val unrealizedGainLoss: Double? = null,
 )
-
-/**
- * Maps a SQLDelight [GetInventorySummaryForReferenceItem] query result row into an [InventorySummaryModel].
- *
- * @return Mapped [InventorySummaryModel] instance.
- */
-fun GetInventorySummaryForReferenceItem.toDomainModel(): InventorySummaryModel {
-    return InventorySummaryModel(
-        id = id,
-        conditionCode = condition_code,
-        status = status,
-        purchasePrice = purchase_price,
-        acquisitionDate = acquisition_date,
-        locationName = location_name,
-        quantity = quantity?.toDouble(),
-        primaryImageHash = primary_image_hash?.takeIf { it.isNotBlank() },
-        currentValue = current_value,
-        acquiredFrom = acquired_from,
-        soldPrice = sold_price,
-        soldDate = sold_date,
-        dispositionNotes = disposition_notes,
-        realizedGainLoss = realized_gain_loss,
-        unrealizedGainLoss = unrealized_gain_loss,
-    )
-}

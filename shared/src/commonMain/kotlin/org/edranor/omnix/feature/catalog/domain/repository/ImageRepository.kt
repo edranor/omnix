@@ -40,6 +40,26 @@ interface ImageRepository {
     fun getImagesForReferenceItem(referenceItemId: String): Flow<List<ReferenceItemImageModel>>
 
     /**
+     * Retrieves all image records associated with a given reference item.
+     *
+     * @param referenceItemId The reference item ID.
+     * @return List of [ReferenceItemImageModel].
+     */
+    fun getImagesListForReferenceItem(referenceItemId: String): List<ReferenceItemImageModel>
+
+    /**
+     * Retrieves an image for a reference item matching the given original filename.
+     *
+     * @param itemId The reference item ID.
+     * @param originalFilename The original filename to match.
+     * @return Matching [ReferenceItemImageModel], or null if not found.
+     */
+    fun getImageByOriginalFilename(
+        itemId: String,
+        originalFilename: String,
+    ): ReferenceItemImageModel?
+
+    /**
      * Retrieves binary image data for an image record ID.
      *
      * @param id The image record ID.

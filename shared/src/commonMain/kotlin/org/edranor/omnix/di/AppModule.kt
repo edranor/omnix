@@ -201,7 +201,7 @@ val repositoryModule =
         single<SettingsRepository> { org.edranor.omnix.data.repository.SettingsRepository(get()) }
         single<DatabaseSettingsRepository> { org.edranor.omnix.data.repository.DatabaseSettingsRepository(get()) }
         factory<ConditionsRepository> { org.edranor.omnix.feature.referencedata.data.ConditionsRepository(get()) }
-        factory { org.edranor.omnix.feature.catalog.domain.BulkImageImportUseCase(get()) }
+        factory { org.edranor.omnix.feature.catalog.domain.BulkImageImportUseCase(get(), get()) }
         single { TransformationRulesManager(get()) }
 
         single<org.edranor.omnix.importer.CustomScriptRepository> { org.edranor.omnix.importer.CustomScriptRepository(get()) }

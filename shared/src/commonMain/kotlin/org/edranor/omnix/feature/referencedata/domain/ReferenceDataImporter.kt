@@ -19,7 +19,6 @@ package org.edranor.omnix.feature.referencedata.domain
 
 import kotlinx.serialization.json.Json
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
-import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
@@ -29,14 +28,12 @@ import org.edranor.omnix.feature.referencedata.domain.repository.CountriesReposi
  * Service for importing, seeding, and syncing reference data (locations, categories, countries, denominations)
  * from reference data override files or factory defaults into the database.
  *
- * @param database Active SQLite database.
  * @param categoriesRepository Optional categories repository.
  * @param countriesRepository Optional countries repository.
  * @param publishersRepository Optional publishers repository.
  * @param inventoryRepository Optional inventory repository.
  */
 class ReferenceDataImporter(
-    private val database: OmnixDatabase,
     private val categoriesRepository: CategoriesRepository? = null,
     private val countriesRepository: CountriesRepository? = null,
     private val publishersRepository: PublishersRepository? = null,
@@ -44,7 +41,6 @@ class ReferenceDataImporter(
 ) {
     private val overridesManager = ReferenceDataOverridesManager()
     private val jsonParser = Json { ignoreUnknownKeys = true }
-    private val queries = database.collectiblesQueries
 
     /**
      * Seeds starter locations into the database from reference data files or defaults.
@@ -104,25 +100,9 @@ class ReferenceDataImporter(
         if (inventoryRepository != null) {
             seededCount =
                 allLocationSeeds.count { seed ->
-                    queries.getLocationByNameAndCategory(seed.name.trim(), seed.categoryId).executeAsOneOrNull() == null
+                    inventoryRepository.getLocationByNameAndCategory(seed.name.trim(), seed.categoryId) == null
                 }
             inventoryRepository.seedLocations(allLocationSeeds)
-        } else {
-            allLocationSeeds.forEach { seed ->
-                val trimmedName = seed.name.trim()
-                val existing = queries.getLocationByNameAndCategory(trimmedName, seed.categoryId).executeAsOneOrNull()
-                if (existing == null) {
-                    val finalId = seed.id ?: "loc_${trimmedName.hashCode().toUInt()}_${seed.categoryId ?: "global"}"
-                    queries.insertOrIgnoreLocation(
-                        id = finalId,
-                        category_id = seed.categoryId,
-                        parent_location_id = seed.parentLocationId,
-                        type = seed.type.trim().ifBlank { "Box" },
-                        name = trimmedName,
-                    )
-                    seededCount++
-                }
-            }
         }
         return seededCount
     }
@@ -147,34 +127,11 @@ class ReferenceDataImporter(
                 .distinctBy { (it.categoryId ?: "") + ":" + it.name.trim() }
         if (inventoryRepository != null) {
             inventoryRepository.seedLocations(validLocations)
-        } else {
-            validLocations.forEach { seed ->
-                val trimmedName = seed.name.trim()
-                val existing = queries.getLocationByNameAndCategory(trimmedName, seed.categoryId).executeAsOneOrNull()
-                if (existing == null) {
-                    val finalId = seed.id ?: "loc_${trimmedName.hashCode().toUInt()}_${seed.categoryId ?: "global"}"
-                    queries.insertOrIgnoreLocation(
-                        id = finalId,
-                        category_id = seed.categoryId,
-                        parent_location_id = seed.parentLocationId,
-                        type = seed.type.trim().ifBlank { "Box" },
-                        name = trimmedName,
-                    )
-                }
-            }
         }
 
         // Seed publishers
         overrides.publishers.forEach { (code, name) ->
-            if (publishersRepository != null) {
-                publishersRepository.getOrCreatePublisher(code, name)
-            } else {
-                val pub = queries.getPublisherByCode(code).executeAsOneOrNull()
-                if (pub == null) {
-                    val pubId = "cat_${code.hashCode().toUInt()}"
-                    queries.insertPublisher(pubId, code, name)
-                }
-            }
+            publishersRepository?.getOrCreatePublisher(code, name)
         }
 
         // Seed categories
@@ -187,7 +144,7 @@ class ReferenceDataImporter(
             countriesRepository?.getOrCreateCountry(country.name, country.code, country.shortName)
         }
         overrides.denominations.forEach { denom ->
-            val country = queries.getCountryByName(denom.countryName).executeAsOneOrNull()
+            val country = countriesRepository?.getCountryByName(denom.countryName)
             if (country != null) {
                 countriesRepository?.getOrCreateDenomination(
                     country.id,

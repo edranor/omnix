@@ -7,8 +7,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.edranor.omnix.feature.settings.domain.CustomScriptModel
 import org.edranor.omnix.importer.CustomScriptRepository
-import org.edranor.omnix.database.Custom_script as CustomScript
 
 /**
  * UI state representing the list of user-configured custom JavaScript import scripts.
@@ -16,7 +16,7 @@ import org.edranor.omnix.database.Custom_script as CustomScript
  * @property scripts The collection of active custom scripts.
  */
 data class CustomScriptsViewState(
-    val scripts: List<CustomScript> = emptyList(),
+    val scripts: List<CustomScriptModel> = emptyList(),
 )
 
 /**

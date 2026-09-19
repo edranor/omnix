@@ -12,10 +12,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import org.edranor.omnix.feature.settings.domain.CustomScriptModel
 import org.edranor.omnix.feature.settings.presentation.CustomScriptsIntent
 import org.edranor.omnix.feature.settings.presentation.CustomScriptsViewModel
 import org.koin.compose.viewmodel.koinViewModel
-import org.edranor.omnix.database.Custom_script as CustomScript
 
 /**
  * Settings panel for managing custom importer scripts.
@@ -30,7 +30,7 @@ fun CustomScriptsSettingsPanel(
 ) {
     val state = viewModel.state.collectAsState()
     val scripts = state.value.scripts
-    var editingScript by remember { mutableStateOf<CustomScript?>(null) }
+    var editingScript by remember { mutableStateOf<CustomScriptModel?>(null) }
     var isEditing by remember { mutableStateOf(false) }
 
     Column(
@@ -49,7 +49,7 @@ fun CustomScriptsSettingsPanel(
             )
             Button(
                 onClick = {
-                    editingScript = CustomScript(0, "", "")
+                    editingScript = CustomScriptModel(0, "", "")
                     isEditing = true
                 },
             ) {
@@ -108,10 +108,10 @@ fun CustomScriptsSettingsPanel(
             onDismiss = { isEditing = false },
             onSave = { updatedScript ->
                 if (updatedScript.id == 0L) {
-                    viewModel.processIntent(CustomScriptsIntent.AddScript(updatedScript.name, updatedScript.script_content))
+                    viewModel.processIntent(CustomScriptsIntent.AddScript(updatedScript.name, updatedScript.script))
                 } else {
                     viewModel.processIntent(
-                        CustomScriptsIntent.UpdateScript(updatedScript.id, updatedScript.name, updatedScript.script_content),
+                        CustomScriptsIntent.UpdateScript(updatedScript.id, updatedScript.name, updatedScript.script),
                     )
                 }
                 isEditing = false
@@ -131,13 +131,13 @@ fun CustomScriptsSettingsPanel(
  */
 @Composable
 fun CustomScriptEditorDialog(
-    script: CustomScript,
+    script: CustomScriptModel,
     onDismiss: () -> Unit,
-    onSave: (CustomScript) -> Unit,
+    onSave: (CustomScriptModel) -> Unit,
     onSelectFile: ((title: String, current: String, onSelected: (String) -> Unit) -> Unit)? = null,
 ) {
     var name by remember { mutableStateOf(script.name) }
-    var content by remember { mutableStateOf(script.script_content) }
+    var content by remember { mutableStateOf(script.script) }
     var filePath by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
@@ -248,7 +248,7 @@ fun CustomScriptEditorDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    onSave(CustomScript(script.id, name, content))
+                    onSave(CustomScriptModel(script.id, name, content))
                 },
                 enabled = name.isNotBlank() && content.isNotBlank(),
             ) {

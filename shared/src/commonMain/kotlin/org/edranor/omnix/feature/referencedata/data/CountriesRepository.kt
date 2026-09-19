@@ -26,9 +26,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
+import org.edranor.omnix.feature.referencedata.domain.DenominationImportRuleModel
 import org.edranor.omnix.feature.referencedata.domain.DenominationModel
 import org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository
-import org.edranor.omnix.feature.referencedata.domain.toDomainModel
 
 typealias CountriesRepository = org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository
 
@@ -241,6 +241,10 @@ class CountriesRepositoryImpl(
         return newId
     }
 
+    override fun getCountryByName(name: String): CountryModel? {
+        return queries.getCountryByName(name).executeAsOneOrNull()?.toDomainModel()
+    }
+
     override fun getDenominationById(id: String): org.edranor.omnix.feature.referencedata.domain.DenominationModel? {
         return queries.getDenominationById(id).executeAsOneOrNull()?.toDomainModel()
     }
@@ -249,8 +253,8 @@ class CountriesRepositoryImpl(
         categoryId: String,
         countryId: String,
         importMatchString: String,
-    ): org.edranor.omnix.database.Denomination_import_rule? {
-        return queries.getDenominationImportRule(categoryId, countryId, importMatchString).executeAsOneOrNull()
+    ): DenominationImportRuleModel? {
+        return queries.getDenominationImportRule(categoryId, countryId, importMatchString).executeAsOneOrNull()?.toDomainModel()
     }
 
     override fun getAllDenominations(

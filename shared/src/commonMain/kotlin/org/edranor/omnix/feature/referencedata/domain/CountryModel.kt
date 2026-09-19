@@ -18,7 +18,6 @@
 package org.edranor.omnix.feature.referencedata.domain
 
 import kotlinx.serialization.Serializable
-import org.edranor.omnix.database.Country
 
 /**
  * Domain model representing a country.
@@ -37,20 +36,6 @@ data class CountryModel(
 )
 
 /**
- * Converts a database Country entity to a domain CountryModel.
- *
- * @return The domain representation of the country.
- */
-fun Country.toDomainModel(): CountryModel {
-    return CountryModel(
-        id = id,
-        name = name,
-        code = code,
-        shortName = short_name,
-    )
-}
-
-/**
  * Domain model representing aggregated collection statistics for a country.
  */
 @Serializable
@@ -65,17 +50,3 @@ data class CountrySummaryModel(
     val ownedCount: Long,
     val wantedCount: Long,
 )
-
-fun org.edranor.omnix.database.Country_summary_view.toDomainModel(): CountrySummaryModel {
-    return CountrySummaryModel(
-        id = id,
-        name = name,
-        code = code,
-        shortName = short_name,
-        createdAt = created_at,
-        totalReferenceItems = total_reference_items,
-        totalInventoryItems = total_inventory_items,
-        ownedCount = owned_count,
-        wantedCount = wanted_count,
-    )
-}

@@ -17,8 +17,6 @@
 
 package org.edranor.omnix.feature.inventory.domain
 
-import org.edranor.omnix.database.Location
-
 data class LocationModel(
     val id: String,
     val parentLocationId: String?,
@@ -30,27 +28,3 @@ data class LocationModel(
     val fullPath: String? = null,
     val children: List<LocationModel> = emptyList(),
 )
-
-fun Location.toDomainModel(children: List<LocationModel> = emptyList()): LocationModel {
-    return LocationModel(
-        id = this.id,
-        parentLocationId = this.parent_location_id,
-        type = this.type,
-        name = this.name,
-        categoryId = this.category_id,
-        children = children,
-    )
-}
-
-fun org.edranor.omnix.database.Location_view.toDomainModel(): LocationModel {
-    return LocationModel(
-        id = this.id,
-        parentLocationId = this.parent_location_id,
-        type = this.type,
-        name = this.name,
-        categoryId = this.category_id,
-        categoryName = this.category_name,
-        parentName = this.parent_name,
-        fullPath = this.full_path,
-    )
-}

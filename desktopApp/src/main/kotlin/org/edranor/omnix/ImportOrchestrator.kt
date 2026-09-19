@@ -59,7 +59,7 @@ class ImportOrchestrator(
                             org.edranor.omnix.feature.referencedata.data.DataSourcesRepository(database),
                             invRepo,
                         )
-                    val jsImporter = org.edranor.omnix.importer.CustomQuickJsImporter(jsonImporter, script.script_content)
+                    val jsImporter = org.edranor.omnix.importer.CustomQuickJsImporter(jsonImporter, script.scriptContent)
                     result = jsImporter.importCsv(content, file.name)
                 } else if (file.extension == "json") {
                     val invRepo = org.edranor.omnix.feature.inventory.data.InventoryRepository(database, driver = driver)

@@ -26,7 +26,6 @@ import kotlinx.coroutines.flow.map
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.referencedata.domain.ConditionModel
 import org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepository
-import org.edranor.omnix.feature.referencedata.domain.toDomainModel
 
 typealias ConditionsRepository = org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepository
 

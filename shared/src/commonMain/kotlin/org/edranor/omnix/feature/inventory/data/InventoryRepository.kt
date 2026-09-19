@@ -34,7 +34,6 @@ import org.edranor.omnix.feature.inventory.domain.InventoryItemImageModel
 import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
 import org.edranor.omnix.feature.inventory.domain.LocationModel
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
-import org.edranor.omnix.feature.inventory.domain.toDomainModel
 import org.edranor.omnix.util.sha256
 import org.edranor.omnix.feature.catalog.data.toDomainModel as toReferenceItemDomainModel
 
@@ -508,6 +507,20 @@ class InventoryRepositoryImpl(
             )
             finalId
         }
+
+    override fun getLocationByNameAndCategory(
+        name: String,
+        categoryId: String?,
+    ): LocationModel? {
+        val trimmedName = name.trim()
+        val existing =
+            if (categoryId != null) {
+                queries.getLocationByNameAndCategory(trimmedName, categoryId).executeAsOneOrNull()
+            } else {
+                queries.getLocationByName(trimmedName).executeAsOneOrNull()
+            }
+        return existing?.toDomainModel()
+    }
 
     override suspend fun seedLocations(
         locations: List<org.edranor.omnix.feature.referencedata.domain.LocationSeed>,

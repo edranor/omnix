@@ -29,7 +29,6 @@ import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.domain.PublisherModel
 import org.edranor.omnix.feature.catalog.domain.PublisherSummaryModel
 import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
-import org.edranor.omnix.feature.catalog.domain.toDomainModel
 
 typealias PublishersRepository = org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
 
