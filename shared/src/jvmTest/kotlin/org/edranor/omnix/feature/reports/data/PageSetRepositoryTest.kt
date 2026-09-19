@@ -283,4 +283,62 @@ class PageSetRepositoryTest {
             assertEquals(1, loadedPage2.size)
             assertEquals("elem_other_page", loadedPage2[0].id)
         }
+
+    @Test
+    fun testInsertAndUpdatePageWithDimensions() =
+        runTest {
+            val pageSet =
+                PageSetModel(
+                    id = "ps_dim",
+                    name = "Dim Album",
+                    templateFilename = null,
+                    pageWidth = 215.9,
+                    pageHeight = 279.4,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 2.0,
+                    defaultHeader = null,
+                    defaultSubHeader = null,
+                    defaultFooter = null,
+                    datasetId = null,
+                )
+            repository.insertPageSet(pageSet)
+
+            val page =
+                PageModel(
+                    id = "page_dim_1",
+                    pageSetId = "ps_dim",
+                    sequence = 1L,
+                    title = "Page 1 Custom Size",
+                    header = null,
+                    subHeader = null,
+                    footer = null,
+                    datasetId = null,
+                    templateFilename = null,
+                    pageWidth = 210.0,
+                    pageHeight = 297.0,
+                )
+            repository.insertPage(page)
+
+            var pages = repository.getPagesForPageSet("ps_dim")
+            assertEquals(1, pages.size)
+            assertEquals(210.0, pages[0].pageWidth)
+            assertEquals(297.0, pages[0].pageHeight)
+
+            val updatedPage =
+                page.copy(
+                    pageWidth = 254.0,
+                    pageHeight = 292.0,
+                )
+            repository.updatePage(updatedPage)
+
+            pages = repository.getPagesForPageSet("ps_dim")
+            assertEquals(1, pages.size)
+            assertEquals(254.0, pages[0].pageWidth)
+            assertEquals(292.0, pages[0].pageHeight)
+        }
 }

@@ -287,6 +287,8 @@ CREATE TABLE printable_page (
     row_spacing REAL,
     font_family TEXT,
     font_size REAL,
+    page_width REAL CHECK (page_width > 0),
+    page_height REAL CHECK (page_height > 0),
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 

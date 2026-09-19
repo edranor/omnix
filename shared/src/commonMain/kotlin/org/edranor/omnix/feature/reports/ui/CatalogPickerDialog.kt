@@ -23,6 +23,9 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -30,10 +33,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import org.edranor.omnix.feature.catalog.domain.QueryChipHelper
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
+import org.edranor.omnix.feature.catalog.ui.AdvancedSearchDialog
+import org.edranor.omnix.feature.catalog.ui.components.CatalogSearchBar
 import org.edranor.omnix.ui.components.pageUpDownScroll
 
+/**
+ * Dialog allowing users to select items from their catalog or saved datasets to add to a report or page.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CatalogPickerDialog(
@@ -46,10 +55,25 @@ fun CatalogPickerDialog(
     onAddSelected: (List<String>) -> Unit,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     onDismiss: () -> Unit,
+    fetchSuggestions: (suspend (String, String) -> List<String>)? = null,
+    fetchMatchCount: (suspend (String) -> Long)? = null,
+    dynamicDetailFields: List<String> = emptyList(),
 ) {
     val selectedIds = remember { mutableStateListOf<String>() }
     var expanded by remember { mutableStateOf(false) }
-    val currentDatasetName = selectedDataset?.name ?: "All Items"
+    val currentDataset = savedDatasets.find { it.queryString == searchQuery && searchQuery.isNotEmpty() } ?: selectedDataset
+    val currentDatasetName = currentDataset?.name ?: "All Items"
+
+    var searchModeRawText by remember { mutableStateOf(true) }
+    var showAdvancedSearch by remember { mutableStateOf(false) }
+    val searchChips =
+        remember(searchQuery) {
+            QueryChipHelper.parseSearchChips(searchQuery)
+        }
+    val effectiveDynamicDetails =
+        remember(items, dynamicDetailFields) {
+            (dynamicDetailFields + items.flatMap { it.details.keys }).distinct().sorted()
+        }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -61,13 +85,28 @@ fun CatalogPickerDialog(
             color = MaterialTheme.colorScheme.surface,
         ) {
             Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-                Text("Select Items to Add", style = MaterialTheme.typography.titleLarge)
-                Spacer(modifier = Modifier.height(16.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Select Items to Add", style = MaterialTheme.typography.titleLarge)
 
-                Row(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(modifier = Modifier.weight(1f)) {
-                        OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
-                            Text(currentDatasetName)
+                    Box {
+                        OutlinedButton(
+                            onClick = { expanded = true },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        ) {
+                            Text(
+                                text = "Dataset: $currentDatasetName",
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Icon(
+                                imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                contentDescription = "Select Dataset",
+                                modifier = Modifier.size(18.dp),
+                            )
                         }
                         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                             DropdownMenuItem(
@@ -88,13 +127,31 @@ fun CatalogPickerDialog(
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.width(16.dp))
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = onSearchQueryChange,
-                        modifier = Modifier.weight(1f),
-                        placeholder = { Text("Search by ID or text...") },
-                        singleLine = true,
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                CatalogSearchBar(
+                    searchQuery = searchQuery,
+                    searchChips = searchChips,
+                    searchModeRawText = searchModeRawText,
+                    onSearchModeRawTextChange = { searchModeRawText = it },
+                    onSearchQueryChange = onSearchQueryChange,
+                    onShowAdvancedSearch = { showAdvancedSearch = true },
+                )
+
+                if (showAdvancedSearch) {
+                    AdvancedSearchDialog(
+                        initialQuery = searchQuery,
+                        onDismissRequest = { showAdvancedSearch = false },
+                        onApplyQuery = { queryStr ->
+                            onSearchQueryChange(queryStr)
+                            showAdvancedSearch = false
+                        },
+                        fetchSuggestions = fetchSuggestions,
+                        fetchMatchCount = fetchMatchCount,
+                        dynamicDetailFields = effectiveDynamicDetails,
+                        showInventoryFields = false,
                     )
                 }
 

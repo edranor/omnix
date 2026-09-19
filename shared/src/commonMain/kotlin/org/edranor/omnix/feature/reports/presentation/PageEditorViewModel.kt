@@ -176,6 +176,12 @@ class PageEditorViewModel(
 
         /** Updates page attributes. */
         data class UpdatePage(val page: PageModel) : Action
+
+        /** Updates page set settings. */
+        data class UpdatePageSet(val pageSet: PageSetModel) : Action
+
+        /** Reloads active template from disk. */
+        object ReloadTemplate : Action
     }
 
     init {
@@ -216,7 +222,32 @@ class PageEditorViewModel(
             is Action.SaveInternalTemplate -> handleSaveInternalTemplate()
             is Action.DismissInternalTemplateEditor -> _state.update { it.copy(showTemplateEditorDialog = false) }
             is Action.UpdatePage -> handleUpdatePage(action.page)
+            is Action.UpdatePageSet -> handleUpdatePageSet(action.pageSet)
+            is Action.ReloadTemplate -> handleReloadTemplate()
             else -> _state.update { reduce(it, action) }
+        }
+    }
+
+    private suspend fun recomputeRenderedMarkup(
+        pageSet: PageSetModel?,
+        page: PageModel?,
+        elements: List<PageElementModel>,
+        templateContent: String,
+    ) {
+        if (pageSet == null || page == null || templateContent.isBlank()) {
+            _state.update { it.copy(renderedMarkup = "") }
+            return
+        }
+        try {
+            val markup =
+                albumEasyGenerator.generateContent(
+                    pageSet,
+                    listOf(page to elements),
+                    templateContent,
+                )
+            _state.update { it.copy(renderedMarkup = markup) }
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
     }
 
@@ -226,10 +257,57 @@ class PageEditorViewModel(
                 pageSetRepository.updatePage(page)
                 val updatedPages = pageSetRepository.getPagesForPageSet(page.pageSetId)
                 _state.update { reduce(it, Action.SetPages(updatedPages)) }
+                recomputeRenderedMarkup(_state.value.pageSet, page, _state.value.elements, _state.value.templateContent)
                 _state.update { reduce(it, Action.SetMessage("Page attributes updated")) }
             } catch (e: Exception) {
                 e.printStackTrace()
                 _state.update { reduce(it, Action.SetMessage("Error updating page: ${e.message}")) }
+            }
+        }
+    }
+
+    private fun handleUpdatePageSet(pageSet: PageSetModel) {
+        viewModelScope.launch {
+            try {
+                pageSetRepository.updatePageSet(pageSet)
+                _state.update { reduce(it, Action.SetPageSet(pageSet)) }
+
+                var templatesLoc = settingsRepository.templatesLocation.first()
+                if (templatesLoc.isBlank()) {
+                    templatesLoc = externalToolsLauncher.getDefaultTemplatesDir()
+                }
+                val filename = pageSet.templateFilename?.ifBlank { "default.jinja" } ?: "default.jinja"
+                val tplContent = externalToolsLauncher.readTextFile(templatesLoc, filename) ?: ""
+                _state.update { it.copy(templateContent = tplContent) }
+
+                val curPage = _state.value.pages.find { it.id == currentPageId }
+                recomputeRenderedMarkup(pageSet, curPage, _state.value.elements, tplContent)
+                _state.update { reduce(it, Action.SetMessage("Page set settings updated")) }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                _state.update { reduce(it, Action.SetMessage("Error updating page set: ${e.message}")) }
+            }
+        }
+    }
+
+    private fun handleReloadTemplate() {
+        val ps = _state.value.pageSet ?: return
+        viewModelScope.launch {
+            try {
+                var templatesLoc = settingsRepository.templatesLocation.first()
+                if (templatesLoc.isBlank()) {
+                    templatesLoc = externalToolsLauncher.getDefaultTemplatesDir()
+                }
+                val filename = ps.templateFilename?.ifBlank { "default.jinja" } ?: "default.jinja"
+                val tplContent = externalToolsLauncher.readTextFile(templatesLoc, filename) ?: ""
+                val templatesList = externalToolsLauncher.listTemplates(templatesLoc)
+                _state.update { it.copy(templateContent = tplContent, templates = templatesList) }
+                val curPage = _state.value.pages.find { it.id == currentPageId }
+                recomputeRenderedMarkup(ps, curPage, _state.value.elements, tplContent)
+                _state.update { reduce(it, Action.SetMessage("Template reloaded: $filename")) }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                _state.update { reduce(it, Action.SetMessage("Error reloading template: ${e.message}")) }
             }
         }
     }
@@ -252,12 +330,37 @@ class PageEditorViewModel(
         }
     }
 
+    /**
+     * Retrieves autocomplete suggestions for a given field and query within the active catalog picker category.
+     */
+    suspend fun getPickerFieldSuggestions(
+        field: String,
+        query: String,
+    ): List<String> {
+        val catId = categoriesRepository.getAllCategories().firstOrNull()?.firstOrNull()?.id
+        return referenceItemsRepository.getFieldSuggestions(field, query, catId)
+    }
+
+    /**
+     * Retrieves the count of items matching the given query string for the active catalog picker category.
+     */
+    suspend fun getPickerMatchCount(query: String): Long {
+        val catId = categoriesRepository.getAllCategories().firstOrNull()?.firstOrNull()?.id
+        return if (catId != null) {
+            referenceItemsRepository.searchReferenceItemsCount(query, catId).firstOrNull() ?: 0L
+        } else {
+            0L
+        }
+    }
+
     private fun handleAddItems(action: Action.AddItems) {
         val pageId = currentPageId ?: return
         viewModelScope.launch {
             val elems = pageElementOperationsUseCase.addItems(pageId, action.referenceItemIds)
             _state.update { reduce(it, Action.SetElements(elems)) }
             fetchItemDetails(elems)
+            val curPage = _state.value.pages.find { it.id == pageId }
+            recomputeRenderedMarkup(_state.value.pageSet, curPage, elems, _state.value.templateContent)
         }
     }
 
@@ -279,13 +382,26 @@ class PageEditorViewModel(
         viewModelScope.launch {
             val ps = pageSetRepository.getPageSetById(action.pageSetId)
             _state.update { reduce(it, Action.SetPageSet(ps)) }
-            _state.update { reduce(it, Action.SetPages(pageSetRepository.getPagesForPageSet(action.pageSetId))) }
+            val pages = pageSetRepository.getPagesForPageSet(action.pageSetId)
+            _state.update { reduce(it, Action.SetPages(pages)) }
             val elems = pageSetRepository.getElementsForPage(action.pageId)
             _state.update { reduce(it, Action.SetElements(elems)) }
             fetchItemDetails(elems)
 
+            // Load template content for visual preview dimensions fallback
+            val filename = ps?.templateFilename?.ifBlank { "default.jinja" } ?: "default.jinja"
+            var templatesLoc = settingsRepository.templatesLocation.first()
+            if (templatesLoc.isBlank()) {
+                templatesLoc = externalToolsLauncher.getDefaultTemplatesDir()
+            }
+            val tplContent = externalToolsLauncher.readTextFile(templatesLoc, filename) ?: ""
+            val templatesList = externalToolsLauncher.listTemplates(templatesLoc)
+            _state.update { it.copy(templateContent = tplContent, templates = templatesList) }
+
+            val curPage = pages.find { it.id == action.pageId }
+            recomputeRenderedMarkup(ps, curPage, elems, tplContent)
+
             // Set default dataset for Add Item dialog
-            val pages = pageSetRepository.getPagesForPageSet(action.pageSetId)
             val p = pages.find { it.id == action.pageId }
             val datasetId = p?.datasetId ?: ps?.datasetId
             if (datasetId != null) {
@@ -324,6 +440,8 @@ class PageEditorViewModel(
                 )
             _state.update { reduce(it, Action.SetElements(elems)) }
             fetchItemDetails(elems)
+            val curPage = _state.value.pages.find { it.id == pageId }
+            recomputeRenderedMarkup(_state.value.pageSet, curPage, elems, _state.value.templateContent)
         }
     }
 
@@ -376,7 +494,16 @@ class PageEditorViewModel(
             val filename = ps.templateFilename?.ifBlank { "default.jinja" } ?: "default.jinja"
             val success = externalToolsLauncher.writeTextFile(templatesLoc, filename, _state.value.templateEditorContent)
             if (success) {
-                _state.update { it.copy(showTemplateEditorDialog = false, message = "Template saved successfully.") }
+                val newContent = _state.value.templateEditorContent
+                _state.update {
+                    it.copy(
+                        showTemplateEditorDialog = false,
+                        templateContent = newContent,
+                        message = "Template saved successfully.",
+                    )
+                }
+                val curPage = _state.value.pages.find { it.id == currentPageId }
+                recomputeRenderedMarkup(ps, curPage, _state.value.elements, newContent)
             } else {
                 _state.update { it.copy(message = "Failed to save template file.") }
             }
@@ -389,6 +516,8 @@ class PageEditorViewModel(
             val elems = pageElementOperationsUseCase.deleteElement(pageId, action.id)
             _state.update { reduce(it, Action.SetElements(elems)) }
             fetchItemDetails(elems)
+            val curPage = _state.value.pages.find { it.id == pageId }
+            recomputeRenderedMarkup(_state.value.pageSet, curPage, elems, _state.value.templateContent)
         }
     }
 
@@ -399,6 +528,8 @@ class PageEditorViewModel(
             if (updated != null) {
                 _state.update { reduce(it, Action.SetElements(updated)) }
                 fetchItemDetails(updated)
+                val curPage = _state.value.pages.find { it.id == pageId }
+                recomputeRenderedMarkup(_state.value.pageSet, curPage, updated, _state.value.templateContent)
             }
         }
     }
@@ -409,6 +540,8 @@ class PageEditorViewModel(
             val updated = pageElementOperationsUseCase.reorderElements(pageId, _state.value.elements, action.fromIndex, action.toIndex)
             if (updated != null) {
                 _state.update { reduce(it, Action.SetElements(updated)) }
+                val curPage = _state.value.pages.find { it.id == pageId }
+                recomputeRenderedMarkup(_state.value.pageSet, curPage, updated, _state.value.templateContent)
             }
         }
     }
@@ -420,6 +553,8 @@ class PageEditorViewModel(
             val elems = pageElementOperationsUseCase.applyAutoLayout(pageSet, pageId)
             _state.update { reduce(it, Action.SetElements(elems)) }
             fetchItemDetails(elems)
+            val curPage = _state.value.pages.find { it.id == pageId }
+            recomputeRenderedMarkup(pageSet, curPage, elems, _state.value.templateContent)
         }
     }
 

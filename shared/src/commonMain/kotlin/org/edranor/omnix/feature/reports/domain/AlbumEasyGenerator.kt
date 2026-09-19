@@ -120,6 +120,10 @@ class AlbumEasyGenerator(
                     "v_spacing" to (page.rowSpacing ?: pageSet.verticalSpacing ?: 5.0),
                     "font_family" to (page.fontFamily ?: "HN"),
                     "font_size" to (page.fontSize ?: 10.0),
+                    "page_width" to (page.pageWidth ?: pageSet.pageWidth ?: 215.9),
+                    "page_height" to (page.pageHeight ?: pageSet.pageHeight ?: 279.4),
+                    "width" to (page.pageWidth ?: pageSet.pageWidth ?: 215.9),
+                    "height" to (page.pageHeight ?: pageSet.pageHeight ?: 279.4),
                     "elements" to elementModels,
                 )
             }
@@ -139,6 +143,10 @@ class AlbumEasyGenerator(
                 "top_margin" to (pageSet.topMargin ?: 10.0),
                 "bottom_margin" to (pageSet.bottomMargin ?: 10.0),
                 "template_filename" to (pageSet.templateFilename ?: ""),
+                "page_width" to (pageSet.pageWidth ?: 215.9),
+                "page_height" to (pageSet.pageHeight ?: 279.4),
+                "width" to (pageSet.pageWidth ?: 215.9),
+                "height" to (pageSet.pageHeight ?: 279.4),
             )
 
         val context =

@@ -45,13 +45,13 @@ SELECT * FROM page_set WHERE id = ?;
 insertPrintablePage:
 INSERT INTO printable_page (
     id, page_set_id, sequence, title, header, sub_header, footer, dataset_id, template_filename,
-    row_spacing, font_family, font_size
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    row_spacing, font_family, font_size, page_width, page_height
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 updatePrintablePage:
 UPDATE printable_page SET
     sequence = ?, title = ?, header = ?, sub_header = ?, footer = ?, dataset_id = ?, template_filename = ?,
-    row_spacing = ?, font_family = ?, font_size = ?
+    row_spacing = ?, font_family = ?, font_size = ?, page_width = ?, page_height = ?
 WHERE id = ?;
 
 deletePrintablePage:

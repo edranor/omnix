@@ -33,6 +33,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
@@ -41,11 +43,13 @@ import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.PostAdd
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.TextFormat
 import androidx.compose.material.icons.outlined.Tune
@@ -56,6 +60,9 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -91,6 +98,7 @@ import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.ui.CatalogItemImage
 import org.edranor.omnix.feature.reports.domain.PageElementModel
+import org.edranor.omnix.feature.reports.domain.PageSizePreset
 import org.edranor.omnix.feature.reports.presentation.PageEditorViewModel
 import org.edranor.omnix.feature.reports.ui.components.PageVisualPreview
 import org.edranor.omnix.theme.Dimens
@@ -120,6 +128,7 @@ fun PageEditorScreen(
     val message = state.message
 
     val savedDatasets = state.savedDatasets
+    val templates = state.templates
     val pickerSearchQuery = state.pickerSearchQuery
     val pickerDataset = state.pickerDataset
     val pickerItems = state.pickerItems
@@ -149,6 +158,50 @@ fun PageEditorScreen(
     var editPageRowSpacing by remember { mutableStateOf("") }
     var editPageFontFamily by remember { mutableStateOf("") }
     var editPageFontSize by remember { mutableStateOf("") }
+    var editPageSelectedPreset by remember { mutableStateOf<PageSizePreset?>(null) }
+    var editPagePresetDropdownExpanded by remember { mutableStateOf(false) }
+    var editPageWidth by remember { mutableStateOf("") }
+    var editPageHeight by remember { mutableStateOf("") }
+
+    var showEditPageSetDialog by remember { mutableStateOf(false) }
+    var editPageSetName by remember { mutableStateOf("") }
+    var editPageSetTitle by remember { mutableStateOf("") }
+    var editPageSetSelectedPreset by remember { mutableStateOf(PageSizePreset.US_LETTER) }
+    var editPageSetPresetDropdownExpanded by remember { mutableStateOf(false) }
+    var editPageSetWidth by remember { mutableStateOf("") }
+    var editPageSetHeight by remember { mutableStateOf("") }
+    var editPageSetTopMargin by remember { mutableStateOf("") }
+    var editPageSetBottomMargin by remember { mutableStateOf("") }
+    var editPageSetLeftMargin by remember { mutableStateOf("") }
+    var editPageSetRightMargin by remember { mutableStateOf("") }
+    var editPageSetHSpacing by remember { mutableStateOf("") }
+    var editPageSetVSpacing by remember { mutableStateOf("") }
+    var editPageSetMountBorder by remember { mutableStateOf("") }
+    var editPageSetTemplate by remember { mutableStateOf<String?>(null) }
+    var editPageSetTemplateDropdownExpanded by remember { mutableStateOf(false) }
+    var editPageSetDataset by remember { mutableStateOf<String?>(null) }
+    var editPageSetDatasetDropdownExpanded by remember { mutableStateOf(false) }
+
+    LaunchedEffect(showEditPageSetDialog) {
+        if (showEditPageSetDialog) {
+            val pw = pageSet?.pageWidth ?: 215.9
+            val ph = pageSet?.pageHeight ?: 279.4
+            editPageSetName = pageSet?.name ?: ""
+            editPageSetTitle = pageSet?.title ?: ""
+            editPageSetSelectedPreset = PageSizePreset.fromDimensions(pw, ph)
+            editPageSetWidth = pw.toString()
+            editPageSetHeight = ph.toString()
+            editPageSetTopMargin = (pageSet?.topMargin ?: 20.0).toString()
+            editPageSetBottomMargin = (pageSet?.bottomMargin ?: 20.0).toString()
+            editPageSetLeftMargin = (pageSet?.leftMargin ?: 20.0).toString()
+            editPageSetRightMargin = (pageSet?.rightMargin ?: 20.0).toString()
+            editPageSetHSpacing = (pageSet?.horizontalSpacing ?: 5.0).toString()
+            editPageSetVSpacing = (pageSet?.verticalSpacing ?: 5.0).toString()
+            editPageSetMountBorder = (pageSet?.mountBorderSize ?: 2.0).toString()
+            editPageSetTemplate = pageSet?.templateFilename
+            editPageSetDataset = pageSet?.datasetId
+        }
+    }
 
     var showAddSpacerDialog by remember { mutableStateOf(false) }
     var newSpacerWidth by remember { mutableStateOf("10.0") }
@@ -226,6 +279,8 @@ fun PageEditorScreen(
                 showAddItemDialog = false
                 editingElementId = null
             },
+            fetchSuggestions = { field, query -> viewModel.getPickerFieldSuggestions(field, query) },
+            fetchMatchCount = { query -> viewModel.getPickerMatchCount(query) },
         )
     }
 
@@ -544,7 +599,10 @@ fun PageEditorScreen(
             onDismissRequest = { showEditPageAttributesDialog = false },
             title = { Text("Edit Page Attributes") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     OutlinedTextField(
                         value = editPageTitle,
                         onValueChange = { editPageTitle = it },
@@ -573,6 +631,79 @@ fun PageEditorScreen(
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                     )
+
+                    Text("Page Size (optional override):", style = MaterialTheme.typography.bodyMedium)
+                    val pageSetDefaultPreset = pageSet?.let { PageSizePreset.fromDimensions(it.pageWidth, it.pageHeight) }
+                    val defaultLabel = "Default (${pageSetDefaultPreset?.displayName ?: "US Letter"})"
+                    ExposedDropdownMenuBox(
+                        expanded = editPagePresetDropdownExpanded,
+                        onExpandedChange = { editPagePresetDropdownExpanded = it },
+                    ) {
+                        OutlinedTextField(
+                            value = editPageSelectedPreset?.displayName ?: defaultLabel,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Page Size Preset") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = editPagePresetDropdownExpanded) },
+                            modifier = Modifier.menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                        )
+                        ExposedDropdownMenu(
+                            expanded = editPagePresetDropdownExpanded,
+                            onDismissRequest = { editPagePresetDropdownExpanded = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(defaultLabel) },
+                                onClick = {
+                                    editPageSelectedPreset = null
+                                    editPageWidth = ""
+                                    editPageHeight = ""
+                                    editPagePresetDropdownExpanded = false
+                                },
+                            )
+                            PageSizePreset.entries.forEach { preset ->
+                                DropdownMenuItem(
+                                    text = { Text(preset.displayName) },
+                                    onClick = {
+                                        editPageSelectedPreset = preset
+                                        editPagePresetDropdownExpanded = false
+                                        if (preset != PageSizePreset.CUSTOM) {
+                                            editPageWidth = preset.widthMm.toString()
+                                            editPageHeight = preset.heightMm.toString()
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedTextField(
+                            value = editPageWidth,
+                            onValueChange = {
+                                editPageWidth = it
+                                editPageSelectedPreset = PageSizePreset.CUSTOM
+                            },
+                            label = { Text("Width (mm)") },
+                            placeholder = { Text(pageSet?.pageWidth?.toString() ?: "215.9") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = editPageHeight,
+                            onValueChange = {
+                                editPageHeight = it
+                                editPageSelectedPreset = PageSizePreset.CUSTOM
+                            },
+                            label = { Text("Height (mm)") },
+                            placeholder = { Text(pageSet?.pageHeight?.toString() ?: "279.4") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
                     OutlinedTextField(
                         value = editPageRowSpacing,
                         onValueChange = { editPageRowSpacing = it },
@@ -616,6 +747,8 @@ fun PageEditorScreen(
                                 rowSpacing = editPageRowSpacing.toDoubleOrNull(),
                                 fontFamily = editPageFontFamily.takeIf { it.isNotBlank() },
                                 fontSize = editPageFontSize.toDoubleOrNull(),
+                                pageWidth = editPageWidth.toDoubleOrNull(),
+                                pageHeight = editPageHeight.toDoubleOrNull(),
                             ),
                         ),
                     )
@@ -624,6 +757,278 @@ fun PageEditorScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showEditPageAttributesDialog = false }) { Text("Cancel") }
+            },
+        )
+    }
+
+    if (showEditPageSetDialog) {
+        AlertDialog(
+            onDismissRequest = { showEditPageSetDialog = false },
+            title = { Text("Page Set Settings") },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                ) {
+                    Text("Page Set Name:")
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    OutlinedTextField(
+                        value = editPageSetName,
+                        onValueChange = { editPageSetName = it },
+                        singleLine = true,
+                        placeholder = { Text("e.g. My Stamps 2026") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    Text("Page Set Title (used in page_set.title):")
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    OutlinedTextField(
+                        value = editPageSetTitle,
+                        onValueChange = { editPageSetTitle = it },
+                        singleLine = true,
+                        placeholder = { Text("e.g. Great Britain King George VI") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(modifier = Modifier.size(Dimens.spacingMedium))
+
+                    Text("Page Size Preset:")
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    ExposedDropdownMenuBox(
+                        expanded = editPageSetPresetDropdownExpanded,
+                        onExpandedChange = { editPageSetPresetDropdownExpanded = it },
+                    ) {
+                        OutlinedTextField(
+                            value = editPageSetSelectedPreset.displayName,
+                            onValueChange = {},
+                            readOnly = true,
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = editPageSetPresetDropdownExpanded) },
+                            modifier =
+                                Modifier.menuAnchor(
+                                    type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                    enabled = true,
+                                ).fillMaxWidth(),
+                        )
+                        ExposedDropdownMenu(
+                            expanded = editPageSetPresetDropdownExpanded,
+                            onDismissRequest = { editPageSetPresetDropdownExpanded = false },
+                        ) {
+                            PageSizePreset.entries.forEach { preset ->
+                                DropdownMenuItem(
+                                    text = { Text(preset.displayName) },
+                                    onClick = {
+                                        editPageSetSelectedPreset = preset
+                                        editPageSetPresetDropdownExpanded = false
+                                        if (preset != PageSizePreset.CUSTOM) {
+                                            editPageSetWidth = preset.widthMm.toString()
+                                            editPageSetHeight = preset.heightMm.toString()
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
+                        OutlinedTextField(
+                            value = editPageSetWidth,
+                            onValueChange = {
+                                editPageSetWidth = it
+                                editPageSetSelectedPreset = PageSizePreset.CUSTOM
+                            },
+                            label = { Text("Width (mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = editPageSetHeight,
+                            onValueChange = {
+                                editPageSetHeight = it
+                                editPageSetSelectedPreset = PageSizePreset.CUSTOM
+                            },
+                            label = { Text("Height (mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
+                        OutlinedTextField(
+                            value = editPageSetTopMargin,
+                            onValueChange = { editPageSetTopMargin = it },
+                            label = { Text("Top Margin (mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = editPageSetBottomMargin,
+                            onValueChange = { editPageSetBottomMargin = it },
+                            label = { Text("Bottom Margin (mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
+                        OutlinedTextField(
+                            value = editPageSetLeftMargin,
+                            onValueChange = { editPageSetLeftMargin = it },
+                            label = { Text("Left Margin (mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = editPageSetRightMargin,
+                            onValueChange = { editPageSetRightMargin = it },
+                            label = { Text("Right Margin (mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
+                        OutlinedTextField(
+                            value = editPageSetHSpacing,
+                            onValueChange = { editPageSetHSpacing = it },
+                            label = { Text("Horiz. Space (mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = editPageSetVSpacing,
+                            onValueChange = { editPageSetVSpacing = it },
+                            label = { Text("Vert. Space (mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    OutlinedTextField(
+                        value = editPageSetMountBorder,
+                        onValueChange = { editPageSetMountBorder = it },
+                        label = { Text("Mount Border (mm)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    Spacer(modifier = Modifier.size(Dimens.spacingMedium))
+                    Text("Select Default Dataset (optional):")
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    ExposedDropdownMenuBox(
+                        expanded = editPageSetDatasetDropdownExpanded,
+                        onExpandedChange = { editPageSetDatasetDropdownExpanded = it },
+                    ) {
+                        val datasetName = savedDatasets.find { it.id == editPageSetDataset }?.name ?: "None"
+                        OutlinedTextField(
+                            value = datasetName,
+                            onValueChange = {},
+                            readOnly = true,
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = editPageSetDatasetDropdownExpanded) },
+                            modifier = Modifier.menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                        )
+                        ExposedDropdownMenu(
+                            expanded = editPageSetDatasetDropdownExpanded,
+                            onDismissRequest = { editPageSetDatasetDropdownExpanded = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("None") },
+                                onClick = {
+                                    editPageSetDataset = null
+                                    editPageSetDatasetDropdownExpanded = false
+                                },
+                            )
+                            savedDatasets.forEach { dataset ->
+                                DropdownMenuItem(
+                                    text = { Text(dataset.name) },
+                                    onClick = {
+                                        editPageSetDataset = dataset.id
+                                        editPageSetDatasetDropdownExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.size(Dimens.spacingMedium))
+                    Text("Select a Template (optional):")
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    ExposedDropdownMenuBox(
+                        expanded = editPageSetTemplateDropdownExpanded,
+                        onExpandedChange = { editPageSetTemplateDropdownExpanded = it },
+                    ) {
+                        OutlinedTextField(
+                            value = editPageSetTemplate ?: "None",
+                            onValueChange = {},
+                            readOnly = true,
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = editPageSetTemplateDropdownExpanded) },
+                            modifier = Modifier.menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                        )
+                        ExposedDropdownMenu(
+                            expanded = editPageSetTemplateDropdownExpanded,
+                            onDismissRequest = { editPageSetTemplateDropdownExpanded = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("None") },
+                                onClick = {
+                                    editPageSetTemplate = null
+                                    editPageSetTemplateDropdownExpanded = false
+                                },
+                            )
+                            templates.forEach { template ->
+                                DropdownMenuItem(
+                                    text = { Text(template) },
+                                    onClick = {
+                                        editPageSetTemplate = template
+                                        editPageSetTemplateDropdownExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val current = pageSet
+                    if (editPageSetName.isNotBlank() && current != null) {
+                        val pw = editPageSetWidth.toDoubleOrNull() ?: current.pageWidth
+                        val ph = editPageSetHeight.toDoubleOrNull() ?: current.pageHeight
+                        val topM = editPageSetTopMargin.toDoubleOrNull() ?: current.topMargin
+                        val botM = editPageSetBottomMargin.toDoubleOrNull() ?: current.bottomMargin
+                        val leftM = editPageSetLeftMargin.toDoubleOrNull() ?: current.leftMargin
+                        val rightM = editPageSetRightMargin.toDoubleOrNull() ?: current.rightMargin
+                        val hSpace = editPageSetHSpacing.toDoubleOrNull() ?: current.horizontalSpacing
+                        val vSpace = editPageSetVSpacing.toDoubleOrNull() ?: current.verticalSpacing
+                        val mountB = editPageSetMountBorder.toDoubleOrNull() ?: current.mountBorderSize
+
+                        viewModel.processIntent(
+                            PageEditorViewModel.Action.UpdatePageSet(
+                                current.copy(
+                                    name = editPageSetName,
+                                    title = editPageSetTitle.takeIf { t -> t.isNotBlank() },
+                                    pageWidth = pw,
+                                    pageHeight = ph,
+                                    topMargin = topM,
+                                    bottomMargin = botM,
+                                    leftMargin = leftM,
+                                    rightMargin = rightM,
+                                    horizontalSpacing = hSpace,
+                                    verticalSpacing = vSpace,
+                                    mountBorderSize = mountB,
+                                    templateFilename = editPageSetTemplate,
+                                    datasetId = editPageSetDataset,
+                                ),
+                            ),
+                        )
+                    }
+                    showEditPageSetDialog = false
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEditPageSetDialog = false }) { Text("Cancel") }
             },
         )
     }
@@ -668,6 +1073,16 @@ fun PageEditorScreen(
                         icon = Icons.Outlined.EditNote,
                     )
                     TooltipIconButton(
+                        text = "Reload Template",
+                        onClick = { viewModel.processIntent(PageEditorViewModel.Action.ReloadTemplate) },
+                        icon = Icons.Outlined.Refresh,
+                    )
+                    TooltipIconButton(
+                        text = "Page Set Settings",
+                        onClick = { showEditPageSetDialog = true },
+                        icon = Icons.Outlined.Tune,
+                    )
+                    TooltipIconButton(
                         text = "Page Attributes",
                         onClick = {
                             val cur = pages.find { it.id == pageId }
@@ -678,9 +1093,17 @@ fun PageEditorScreen(
                             editPageRowSpacing = cur?.rowSpacing?.toString() ?: ""
                             editPageFontFamily = cur?.fontFamily ?: ""
                             editPageFontSize = cur?.fontSize?.toString() ?: ""
+                            editPageWidth = cur?.pageWidth?.toString() ?: ""
+                            editPageHeight = cur?.pageHeight?.toString() ?: ""
+                            editPageSelectedPreset =
+                                if (cur?.pageWidth != null && cur?.pageHeight != null) {
+                                    PageSizePreset.fromDimensions(cur.pageWidth, cur.pageHeight)
+                                } else {
+                                    null
+                                }
                             showEditPageAttributesDialog = true
                         },
-                        icon = Icons.Outlined.Tune,
+                        icon = Icons.Outlined.Description,
                     )
                     TooltipIconButton(
                         text = "Generate PDF",
@@ -817,9 +1240,11 @@ fun PageEditorScreen(
                     }
                     PageVisualPreview(
                         pageSet = pageSet,
+                        page = pages.find { it.id == pageId },
                         elements = elements,
                         itemDetails = itemDetails,
                         onLoadImageBlob = { viewModel.loadImageBlob(it) },
+                        templateContent = state.renderedMarkup.ifBlank { state.templateContent },
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
                 }
@@ -841,9 +1266,11 @@ fun PageEditorScreen(
                         if (showPreview) {
                             PageVisualPreview(
                                 pageSet = pageSet,
+                                page = pages.find { it.id == pageId },
                                 elements = elements,
                                 itemDetails = itemDetails,
                                 onLoadImageBlob = { viewModel.loadImageBlob(it) },
+                                templateContent = state.renderedMarkup.ifBlank { state.templateContent },
                                 modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium),
                             )
                         } else {

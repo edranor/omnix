@@ -29,6 +29,13 @@ This manual will guide you through the core features of the application.
    - [Bulk Image Import](#bulk-image-import)
 5. [Dynamic Data Mapping: Category Schema vs. Transformation Rules](#5-dynamic-data-mapping-category-schema-vs-transformation-rules)
 6. [Page Sets & Printing](#6-page-sets--printing)
+   - [Templating Engine (Jinja/Pebble)](#templating-engine-jinjapebble)
+   - [The Data Model](#the-data-model)
+   - [Page Dimensions, Presets & Resolution Precedence](#page-dimensions-presets--resolution-precedence)
+   - [Page Layout Philosophy & Footer Positioning](#page-layout-philosophy--footer-positioning)
+   - [Catalog Item Picker & Advanced Search](#catalog-item-picker--advanced-search)
+   - [Example Template](#example-template)
+   - [Managing Templates](#managing-templates)
 7. [Inventory Allocation, Lifecycle & Physical Locations](#7-inventory-allocation-lifecycle--physical-locations)
    - [Inventory Bulk Operations & Schema Customization](#inventory-bulk-operations--schema-customization)
 8. [Settings & External Tools](#8-settings--external-tools)
@@ -358,58 +365,123 @@ The following variables are exposed to your template:
 - `page_set` (also accessible as `album` for backward compatibility): An object containing the page set's global settings.
   - `page_set.title`: The title of the page set (falls back to name if empty).
   - `page_set.name`: The identifier name of the page set.
-  - `page_set.mount_border`: The default mount border size.
-  - `page_set.v_spacing`: The vertical spacing.
-  - `page_set.h_spacing`: The horizontal spacing.
-  - `page_set.left_margin`, `page_set.right_margin`, `page_set.top_margin`, `page_set.bottom_margin`: Page margins.
-  - `page_set.default_header`, `page_set.default_sub_header`, `page_set.default_footer`: Default texts for the page.
+  - `page_set.page_width` (or `page_set.width`): Global page width in millimeters (defaults to `215.9`).
+  - `page_set.page_height` (or `page_set.height`): Global page height in millimeters (defaults to `279.4`).
+  - `page_set.mount_border`: The default mount border size in millimeters.
+  - `page_set.v_spacing`: The vertical row spacing in millimeters.
+  - `page_set.h_spacing`: The horizontal item spacing in millimeters.
+  - `page_set.left_margin`, `page_set.right_margin`, `page_set.top_margin`, `page_set.bottom_margin`: Page margins in millimeters (defaults to `10.0` mm).
+  - `page_set.default_header`, `page_set.default_sub_header`, `page_set.default_footer`: Default header, sub-header, and footer text for all pages in the set.
+  - `page_set.template_filename`: The selected `.jinja` template filename.
 
 - `pages`: A list of page objects. Each `page` contains:
   - `page.title`: The title of the page.
-  - `page.sequence`: The page sequence number.
-  - `page.header`, `page.sub_header`, `page.footer`: The text for this specific page (falls back to page set defaults if left empty).
-  - `page.row_spacing` (or `page.v_spacing`): Vertical row spacing override in millimeters (falls back to page set vertical spacing if not set).
+  - `page.sequence`: The page sequence number (1-based index).
+  - `page.header`, `page.sub_header`, `page.footer`: The header, sub-header, and footer for this specific page (falls back to page set defaults if left blank).
+  - `page.page_width` (or `page.width`): Page-specific width in millimeters (falls back to `page_set.page_width` if not overridden).
+  - `page.page_height` (or `page.height`): Page-specific height in millimeters (falls back to `page_set.page_height` if not overridden).
+  - `page.row_spacing` (or `page.v_spacing`): Vertical row spacing override in millimeters (falls back to `page_set.v_spacing` if not set).
   - `page.font_family`: Default font family for elements on this page (defaults to `"HN"`).
   - `page.font_size`: Default font size for elements on this page (defaults to `10.0`).
-  - `page.elements`: A list of elements on the page.
+  - `page.elements`: A list of visual elements placed on the page.
 
-- `element`: An object inside `page.elements` representing a stamp, text block, horizontal spacer, vertical spacer, or line break.
-  - `element.type`: The type of element (`ITEM`, `TEXT`, `SPACER`, `VSPACER`, `LINE_BREAK`).
-  - `element.title`: The title of the collectible (only for `ITEM`).
-  - `element.width`, `element.height`: The dimensions of the element (width for `ITEM` or horizontal `SPACER`; height for `ITEM` or vertical `VSPACER`).
-  - `element.text_content`: The text content (for `TEXT`, with quotes and newlines escaped for AlbumEasy).
-  - `element.text_alignment`: The alignment (`LEFT`, `CENTER`, `RIGHT`, or for `LINE_BREAK`: `FS`, `ES`, `LS`).
-  - `element.font_family`: Font family (for `TEXT` or row captions on `LINE_BREAK`, defaults to page/album default).
-  - `element.font_size`: Font size (for `TEXT` or row captions on `LINE_BREAK`, defaults to page/album default).
-  - `element.item`: The full `ReferenceItemModel` object, allowing access to all item properties and details (e.g. `{{ element.item.details["Colors"] }}` or `{{ element.item.catalog_code }}`).
-  - Convenience item properties (also in snake_case):
-    - `element.catalog_code`: The item's catalog reference code.
+- `element`: An object inside `page.elements` representing a collectible stamp, text block, horizontal spacer, vertical spacer, or line break:
+  - `element.type`: The element type (`ITEM`, `TEXT`, `SPACER`, `VSPACER`, or `LINE_BREAK`).
+  - `element.title`: The title of the collectible (for `ITEM`).
+  - `element.width`: The width in millimeters (for `ITEM` mounts or horizontal `SPACER`).
+  - `element.height` (or `element.v_space`): The height in millimeters (for `ITEM` mounts or vertical `VSPACER`).
+  - `element.text_content`: The text content (for `TEXT`, automatically escaped for AlbumEasy).
+  - `element.text_alignment`: The alignment (`LEFT`, `CENTER`, `RIGHT`, or for `LINE_BREAK`: `FS` for full spacing, `ES` for equal spacing, `LS` for left spacing).
+  - `element.font_family`: Font family (for `TEXT` or row captions on `LINE_BREAK`, defaults to page/page-set default).
+  - `element.font_size`: Font size (for `TEXT` or row captions on `LINE_BREAK`, defaults to page/page-set default).
+  - `element.item`: The full `ReferenceItemModel` object, allowing access to custom dynamic properties via `{{ element.item.details["FieldName"] }}`.
+  - Convenience item properties (accessible directly on `element` in snake_case):
+    - `element.catalog_code`: The item's primary catalog reference code.
     - `element.issue_year`: The numerical issue year.
-    - `element.issue_date`: The issue date string.
+    - `element.issue_date`: The full issue date string.
     - `element.face_value`: The face value.
     - `element.country` / `element.country_name`: The country name.
-    - `element.country_short_name`: Short country code.
+    - `element.country_short_name`: Short ISO / country code.
     - `element.category_name`: The category name.
     - `element.category_code`: The category code.
-    - `element.denomination_name`: The denomination name.
+    - `element.default_catalog_name`: Primary catalog identifier name.
+    - `element.default_catalog_full_name`: Full catalog name.
+    - `element.source_code`: The source importer identifier.
+    - `element.source_full_name`: Full source publisher name.
+    - `element.denomination_name`: Denomination name.
 
-### Page Layout Philosophy ("Dumb Templates, Smart Data")
-To ensure your visual page preview accurately reflects the final generated PDF, Omnix encourages moving structural layout logic out of the Jinja template and into the **Page Elements** themselves. 
+### Page Dimensions, Presets & Resolution Precedence
 
-Instead of writing complex template logic to count items and automatically wrap rows, you should use explicit `LINE_BREAK`, horizontal `SPACER`, and vertical `VSPACER` elements in the UI to define exactly where rows begin and end, where horizontal gaps should appear, and where vertical spacing occurs. Your template then simply acts as a formatter that outputs a new `ROW_START_ES` block every time it encounters a `LINE_BREAK`, or `PAGE_VSPACE` when encountering a `VSPACER`. This guarantees that what you see in the Page Editor Preview is exactly what you get in the final AlbumEasy PDF!
+Omnix provides full control over physical sheet dimensions both globally across an entire Page Set and individually per page.
+
+#### Standard Page Size Presets
+When editing Page Set settings or individual page attributes, you can select from industry-standard presets or enter custom dimensions:
+- **US Letter:** 8.5" × 11" (215.9 × 279.4 mm) — North American standard.
+- **A4:** 210 × 297 mm — International standard.
+- **US Legal:** 8.5" × 14" (215.9 × 355.6 mm).
+- **Scott Specialty:** 10" × 11.5" (254.0 × 292.0 mm) — Standard three-ring binder album sheets.
+- **Lighthouse / Leuchtturm:** 270.0 × 297.0 mm — Turn-bar and springback album sheets.
+- **Custom:** Unlocks manual entry of custom Width (mm) and Height (mm).
+
+#### Page Dimension Resolution Precedence
+When rendering a page in the visual preview or generating AlbumEasy commands, dimensions are resolved hierarchically:
+1. **Page-Level Override (`page.page_width` / `page.page_height`):** Defined in the **Edit Page Attributes** dialog. If set, this overrides all global settings for that specific page.
+2. **Page Set Global Setting (`page_set.page_width` / `page_set.page_height`):** Configured in the **Page Set Settings** dialog (Tune icon).
+3. **Template-Defined Dimensions (`ALBUM_PAGES_SIZE (width height)`):** Parsed from the template header if no database overrides are specified.
+4. **Default Fallback:** US Letter (215.9 × 279.4 mm).
+
+#### Margin Resolution Precedence
+Page margins control the printable content area:
+1. **Page Set Margins (`left_margin`, `right_margin`, `top_margin`, `bottom_margin`):** Configured in the Page Set Settings dialog.
+2. **Template-Defined Margins (`ALBUM_PAGES_MARGINS (left right top bottom)`):** Parsed directly from the active template or rendered markup if set.
+3. **Default Fallback:** `10.0 mm` on all four edges (standard AlbumEasy default).
+
+#### Page Editor Toolbar & Live Template Evaluation
+The Page Editor Top App Bar provides immediate control over template markup and layout settings:
+- **Page Set Settings (Tune icon):** Configure the page set name, title, physical page dimensions (standard presets or custom width/height), margins, item spacing, mount border, and template selection directly in the Page Editor without leaving your page.
+- **Reload Template (Refresh icon):** Instantly reloads the active template from disk and recomputes the rendered layout, immediately updating the visual preview with changes made in external text editors.
+- **Page Attributes (Description icon):** Configure page-level overrides for title, header, sub-header, footer, custom sheet dimensions, and row spacing.
+- **Edit Template (External & Internal):** Open the active template in your configured external text editor or edit it directly within Omnix.
+
+### Page Layout Philosophy & Footer Positioning
+
+#### "Dumb Templates, Smart Data"
+To guarantee that what you see in the Omnix Page Editor Visual Preview precisely matches the final generated AlbumEasy PDF, Omnix follows a **"Dumb Templates, Smart Data"** design:
+- Layout structure (row starts, spacers, and breaks) is managed through visual elements in the editor, rather than rigid, brittle loop counters inside template files.
+- Templates simply translate elements into AlbumEasy commands: `LINE_BREAK` becomes `ROW_START_ES` or `ROW_START_FS`, horizontal `SPACER` becomes `STAMP_ADD_BLANK`, and vertical `VSPACER` becomes `PAGE_VSPACE`.
+
+#### Top-to-Bottom Sequential Layout & Footer Placement
+AlbumEasy processes elements sequentially from top to bottom within each page:
+1. **Page Header & Sub-Header:** Positioned at the top margin.
+2. **Page Elements:** Rows of stamps, text blocks, and spacers flow downward in element order.
+3. **Footer Anchoring & Bottom Vertical Spacers (`VSPACER`):**
+   - **Default Behavior (No Trailing Spacer):** If no bottom spacer is added, the footer automatically anchors to the bottom margin of the page.
+   - **Fixed Footer Positioning (`VSPACER` at End of Page):** If a `VSPACER` is added as the final element following your stamps or text, AlbumEasy positions the footer at that exact vertical distance below the preceding content. In the Visual Preview, this directly controls the space between your lowest content and the footer, giving you precise control over bottom margins and spacing.
+
+#### Single-Line vs. Multi-Line Footers and Headers
+In AlbumEasy, `PAGE_TEXT_CENTRE` renders strings on a single horizontal line. Omnix's visual preview mirrors this behavior: single-line footers and headers are never soft-wrapped or vertically clipped, ensuring complete visual fidelity between the on-screen preview and the compiled PDF. If a multi-line footer or header is required, explicit newline characters can be included.
+
+### Catalog Item Picker & Advanced Search
+
+When designing pages in the Page Editor, clicking **Add Items** opens the **Catalog Picker Dialog**, equipped with high-efficiency curation tools:
+- **Prominent Dataset Switcher:** Located at the top of the dialog, allowing you to instantly switch between active datasets (e.g. *Great Britain Definitive 1937–1952*) or browse *All Items*.
+- **Structured Search Bar & Chips:** Filter items using interactive filter chips or raw search queries.
+- **Advanced Query Builder:** Clicking the filter slider button opens the Query Builder with field autocomplete suggestions, operator selection (`=`, `!=`, `CONTAINS`, `>`, `<`), live item match counts, and dynamic custom field support.
+- **Multi-Selection Grid:** Quickly select individual items or batch add stamps to the current page. Selected items maintain their original catalog metadata and dimensions.
 
 ### Example Template
-Here is a comprehensive example demonstrating loops, conditionals, variables, and math. You can automatically generate this file by clicking the **Manage Templates** (Document icon) button in the Top App Bar of the **Page Sets** screen, and then clicking **Create Default Template**.
+Here is a comprehensive example demonstrating dynamic page dimensions, loops, conditionals, spacers, and footers. You can automatically generate this file by clicking the **Manage Templates** (Document icon) button in the Top App Bar of the **Page Sets** screen, and then clicking **Create Default Template**.
 
 ```jinja
 ALBUM_TITLE ("{{ page_set.title }}")
 ALBUM_AUTHOR ("Omnix")
-ALBUM_PAGES_SIZE (215.9 279.4)
-ALBUM_PAGES_MARGINS ({{ page_set.top_margin }} {{ page_set.bottom_margin }} {{ page_set.left_margin }} {{ page_set.right_margin }})
+ALBUM_PAGES_SIZE ({{ page_set.page_width }} {{ page_set.page_height }})
+ALBUM_PAGES_MARGINS ({{ page_set.left_margin }} {{ page_set.right_margin }} {{ page_set.top_margin }} {{ page_set.bottom_margin }})
 ALBUM_PAGES_SPACING ({{ page_set.h_spacing }} {{ page_set.v_spacing }})
 
 {% for page in pages %}
 PAGE_START
+ALBUM_PAGES_SIZE ({{ page.page_width }} {{ page.page_height }})
 ALBUM_PAGES_SPACING ({{ page_set.h_spacing }} {{ page.row_spacing }})
 
 {# Render page headers #}

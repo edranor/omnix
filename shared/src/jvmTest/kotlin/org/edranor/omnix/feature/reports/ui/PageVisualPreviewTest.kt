@@ -1,0 +1,435 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.reports.ui
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import org.edranor.omnix.feature.reports.domain.PageElementModel
+import org.edranor.omnix.feature.reports.domain.PageModel
+import org.edranor.omnix.feature.reports.domain.PageSetModel
+import org.edranor.omnix.feature.reports.ui.components.PageVisualPreview
+import org.edranor.omnix.feature.reports.ui.components.parseAlbumHeader
+import org.edranor.omnix.feature.reports.ui.components.parseHasBorder
+import org.edranor.omnix.feature.reports.ui.components.parseTemplateFooterFont
+import org.edranor.omnix.feature.reports.ui.components.parseTemplateMargins
+import org.edranor.omnix.feature.reports.ui.components.parseTemplatePageSize
+import org.edranor.omnix.feature.reports.ui.components.parseTemplateSpacing
+import org.edranor.omnix.feature.reports.ui.components.resolvePageLayout
+import org.edranor.omnix.feature.reports.ui.components.resolvePreviewFontFamily
+import org.edranor.omnix.feature.reports.ui.components.resolvePreviewFontStyle
+import org.edranor.omnix.feature.reports.ui.components.resolvePreviewFontWeight
+import org.junit.Rule
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalTestApi::class)
+class PageVisualPreviewTest {
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    private val samplePageSet =
+
+        PageSetModel(
+            id = "pset_1",
+            name = "Stamps of 1920",
+            title = "Stamps of 1920",
+            templateFilename = null,
+            pageWidth = 215.9,
+            pageHeight = 279.4,
+            topMargin = 20.0,
+            bottomMargin = 20.0,
+            leftMargin = 20.0,
+            rightMargin = 20.0,
+            horizontalSpacing = 5.0,
+            verticalSpacing = 5.0,
+            mountBorderSize = 2.0,
+            defaultHeader = null,
+            defaultSubHeader = null,
+            defaultFooter = null,
+            datasetId = null,
+        )
+
+    private val samplePage =
+        PageModel(
+            id = "page_1",
+            pageSetId = "pset_1",
+            sequence = 1L,
+            title = "Page 1",
+            header = "Album Header",
+            subHeader = "Commemorative Series",
+            footer = "Page 1 of 10",
+            datasetId = null,
+            templateFilename = null,
+            rowSpacing = 6.0,
+            fontFamily = "HN",
+            fontSize = 10.0,
+        )
+
+    @Test
+    fun testPageVisualPreview_displaysTextAreaAsFirstItem() {
+        val firstTextArea =
+            PageElementModel(
+                id = "elem_text_1",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "TEXT",
+                textContent = "First Item Text Area Description\nWith multiple lines of content",
+                textAlignment = "CENTER",
+                fontSize = 12.0,
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = null,
+                elements = listOf(firstTextArea),
+                itemDetails = emptyMap(),
+            )
+        }
+
+        // Verify the text content is rendered and displayed without clipping
+        composeTestRule
+            .onNodeWithText("First Item Text Area Description\nWith multiple lines of content")
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun testPageVisualPreview_rendersHeadersAndFooters() {
+        val firstTextArea =
+            PageElementModel(
+                id = "elem_text_1",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "TEXT",
+                textContent = "Introduction paragraph",
+                textAlignment = "LEFT",
+                fontSize = 10.0,
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(firstTextArea),
+                itemDetails = emptyMap(),
+            )
+        }
+
+        // Header, subheader, footer, and text area are all rendered and visible
+        composeTestRule.onNodeWithText("Album Header").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Commemorative Series").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Page 1 of 10").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Introduction paragraph").assertIsDisplayed()
+    }
+
+    @Test
+    fun testPageVisualPreview_rendersMultiLineFooter() {
+        val pageWithMultiLineFooter =
+            samplePage.copy(
+                footer = "Volume 1 • Chapter 3\nPublished by Omnix Philatelic Archive • Page 1",
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = pageWithMultiLineFooter,
+                elements = emptyList(),
+                itemDetails = emptyMap(),
+            )
+        }
+
+        composeTestRule
+            .onNodeWithText("Volume 1 • Chapter 3\nPublished by Omnix Philatelic Archive • Page 1")
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun testPageVisualPreview_usesPageDimensionOverrides() {
+        val pageWithCustomDimensions =
+            samplePage.copy(
+                pageWidth = 210.0,
+                pageHeight = 297.0,
+                footer = "A4 Format Page",
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = pageWithCustomDimensions,
+                elements = emptyList(),
+                itemDetails = emptyMap(),
+            )
+        }
+
+        composeTestRule.onNodeWithText("A4 Format Page").assertIsDisplayed()
+    }
+
+    @Test
+    fun testPageVisualPreview_rendersFooterWithBottomVSpacer() {
+        val bottomVSpacer =
+            PageElementModel(
+                id = "elem_spacer_1",
+                pageId = "page_1",
+                sequence = 2L,
+                elementType = "VSPACER",
+                height = 30.0,
+            )
+
+        val pageWithFooter =
+            samplePage.copy(
+                footer = "Dynamic Positioned Footer",
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = pageWithFooter,
+                elements = listOf(bottomVSpacer),
+                itemDetails = emptyMap(),
+            )
+        }
+
+        composeTestRule.onNodeWithText("Dynamic Positioned Footer").assertIsDisplayed()
+    }
+
+    @Test
+    fun testParseTemplatePageSizeAndMargins() {
+        val template =
+            """
+            ALBUM_TITLE ("My Album")
+            ALBUM_PAGES_SIZE (210.0 297.0)
+            ALBUM_PAGES_MARGINS (20.0 25.0 15.0 18.0)
+            """.trimIndent()
+
+        val dims = parseTemplatePageSize(template)
+        assertNotNull(dims)
+        assertEquals(210.0, dims.first)
+        assertEquals(297.0, dims.second)
+
+        val margins = parseTemplateMargins(template)
+        assertNotNull(margins)
+        assertEquals(20.0, margins[0]) // left
+        assertEquals(25.0, margins[1]) // right
+        assertEquals(15.0, margins[2]) // top
+        assertEquals(18.0, margins[3]) // bottom
+    }
+
+    @Test
+    fun testParseAlbumHeaderAndSpacingAndBorder() {
+        val template =
+            """
+            ALBUM_PAGES_HEADER (TB 24 C "Canada")
+            ALBUM_PAGES_HEADER_PAD (8.0)
+            ALBUM_PAGES_SPACING (6.0 7.5)
+            ALBUM_PAGES_BORDER (0.5 0.1 0.0 1.0)
+            """.trimIndent()
+
+        val header = parseAlbumHeader(template)
+        assertNotNull(header)
+        assertEquals("Canada", header.text)
+        assertEquals("TB", header.fontFamily)
+        assertEquals(24.0, header.fontSizePt)
+        assertEquals("C", header.alignment)
+        assertEquals(8.0, header.padMm)
+
+        val spacing = parseTemplateSpacing(template)
+        assertNotNull(spacing)
+        assertEquals(6.0, spacing.first)
+        assertEquals(7.5, spacing.second)
+
+        val hasBorder = parseHasBorder(template)
+        assertTrue(hasBorder)
+    }
+
+    @Test
+    fun testResolvePageLayoutPrecedence() {
+        val template =
+            """
+            ALBUM_PAGES_SIZE (210.0 297.0)
+            ALBUM_PAGES_MARGINS (25.0 25.0 15.0 15.0)
+            ALBUM_PAGES_SPACING (6.0 8.0)
+            ALBUM_PAGES_HEADER (TB 24 C "Canada")
+            ALBUM_PAGES_HEADER_PAD (8.0)
+            ALBUM_PAGES_BORDER (0.5 0.1 0.0 1.0)
+            """.trimIndent()
+
+        // Page with page-level overrides
+        val pageWithOverrides =
+            samplePage.copy(
+                pageWidth = 220.0,
+                pageHeight = 310.0,
+                rowSpacing = 12.0,
+            )
+
+        val layout = resolvePageLayout(samplePageSet, pageWithOverrides, template)
+        // Page overrides should take precedence for width, height, and vSpacing
+        assertEquals(220.0, layout.pageWidthMm)
+        assertEquals(310.0, layout.pageHeightMm)
+        assertEquals(12.0, layout.vSpacingMm)
+        // Margins come from template ALBUM_PAGES_MARGINS (left right top bottom)
+        assertEquals(25.0, layout.leftMarginMm)
+        assertEquals(25.0, layout.rightMarginMm)
+        assertEquals(15.0, layout.topMarginMm)
+        assertEquals(15.0, layout.bottomMarginMm)
+        assertEquals(6.0, layout.hSpacingMm)
+        assertEquals("Canada", layout.albumHeader?.text)
+        assertEquals(8.0, layout.albumHeader?.padMm)
+        assertTrue(layout.hasBorder)
+    }
+
+    @Test
+    fun testPageVisualPreview_usesTemplateDimensionsWhenPageSetDimensionsNull() {
+        val pageSetWithoutDims = samplePageSet.copy(pageWidth = null, pageHeight = null)
+        val template =
+            """
+            ALBUM_PAGES_SIZE (297.0 210.0)
+            ALBUM_PAGES_MARGINS (10.0 10.0 10.0 10.0)
+            """.trimIndent()
+
+        val pageWithFooter = samplePage.copy(pageWidth = null, pageHeight = null, footer = "Template Defined Page Size")
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = pageSetWithoutDims,
+                page = pageWithFooter,
+                elements = emptyList(),
+                itemDetails = emptyMap(),
+                templateContent = template,
+            )
+        }
+
+        composeTestRule.onNodeWithText("Template Defined Page Size").assertIsDisplayed()
+    }
+
+    @Test
+    fun testPageVisualPreview_rendersSingleLineFooterWithoutClipping() {
+        val longSingleLineFooter = "Omnix Philatelic Archive • Comprehensive Series 1920-1925 • Page 1 of 12"
+        val page = samplePage.copy(footer = longSingleLineFooter)
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = page,
+                elements = emptyList(),
+                itemDetails = emptyMap(),
+            )
+        }
+
+        composeTestRule.onNodeWithText(longSingleLineFooter).assertIsDisplayed()
+    }
+
+    @Test
+    fun testParseTemplateFooterFont_parsesPageTextAndAlbumFooter() {
+        val pageTextTemplate =
+            """
+            PAGE_TEXT_CENTRE (HN 8.0 "{{ page.footer }}")
+            """.trimIndent()
+        val parsedPageText = parseTemplateFooterFont(pageTextTemplate)
+        assertNotNull(parsedPageText)
+        assertEquals("HN", parsedPageText.first)
+        assertEquals(8.0, parsedPageText.second)
+
+        val albumFooterTemplate =
+            """
+            ALBUM_PAGES_FOOTER (TI 9.5 C "Sample")
+            """.trimIndent()
+        val parsedAlbumFooter = parseTemplateFooterFont(albumFooterTemplate)
+        assertNotNull(parsedAlbumFooter)
+        assertEquals("TI", parsedAlbumFooter.first)
+        assertEquals(9.5, parsedAlbumFooter.second)
+    }
+
+    @Test
+    fun testResolvePreviewFontProperties_mapsAlbumEasyCodes() {
+        assertEquals(FontFamily.Serif, resolvePreviewFontFamily("TB"))
+        assertEquals(FontFamily.Serif, resolvePreviewFontFamily("TN"))
+        assertEquals(FontFamily.SansSerif, resolvePreviewFontFamily("HN"))
+        assertEquals(FontFamily.SansSerif, resolvePreviewFontFamily("HB"))
+        assertEquals(FontFamily.Monospace, resolvePreviewFontFamily("CN"))
+
+        assertEquals(FontWeight.Bold, resolvePreviewFontWeight("TB"))
+        assertEquals(FontWeight.Bold, resolvePreviewFontWeight("HB"))
+        assertEquals(FontWeight.Normal, resolvePreviewFontWeight("HN"))
+        assertEquals(FontWeight.Normal, resolvePreviewFontWeight("TN"))
+
+        assertEquals(FontStyle.Italic, resolvePreviewFontStyle("TI"))
+        assertEquals(FontStyle.Italic, resolvePreviewFontStyle("HI"))
+        assertEquals(FontStyle.Normal, resolvePreviewFontStyle("HN"))
+        assertEquals(FontStyle.Normal, resolvePreviewFontStyle("TB"))
+    }
+
+    @Test
+    fun testPageVisualPreview_renders114CharFooterAndAlbumHeaderAboveBorder() {
+        val full114CharFooter =
+            "Recess-printed (intaglio) by Waterlow & Sons on paper watermarked with the Royal Cypher (Imperial Crown over G VI R)."
+        val template =
+            """
+            ALBUM_TITLE ("Great Britain")
+            ALBUM_PAGES_SIZE (210.0 297.0)
+            ALBUM_PAGES_MARGINS (20.0 20.0 20.0 20.0)
+            ALBUM_PAGES_SPACING (5.0 5.0)
+            ALBUM_PAGES_HEADER (TB 24 C "Great Britain")
+            ALBUM_PAGES_HEADER_PAD (8)
+            ALBUM_PAGES_BORDER (0.5 0.1 0.0 1.0)
+            PAGE_TEXT_CENTRE (HN 8 "{{ page.footer }}")
+            """.trimIndent()
+
+        val a4Page =
+            samplePage.copy(
+                header = "High Value Definitives",
+                subHeader = "'Arms' 1939 - 1948",
+                footer = full114CharFooter,
+            )
+
+        val introText =
+            PageElementModel(
+                id = "elem_intro",
+                pageId = a4Page.id,
+                sequence = 1L,
+                elementType = "TEXT",
+                textContent =
+                    "Designed by Edmund Dulac (head) and George Kruger Gray (heraldic frames and arms), this series " +
+                        "replaced the longstanding King George V \"Seahorses\" design.",
+                textAlignment = "CENTER",
+                fontFamily = "HN",
+                fontSize = 10.0,
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet.copy(pageWidth = 210.0, pageHeight = 297.0),
+                page = a4Page,
+                elements = listOf(introText),
+                itemDetails = emptyMap(),
+                templateContent = template,
+            )
+        }
+
+        composeTestRule.onNodeWithText("Great Britain").assertIsDisplayed()
+        composeTestRule.onNodeWithText("High Value Definitives").assertIsDisplayed()
+        composeTestRule.onNodeWithText("'Arms' 1939 - 1948").assertIsDisplayed()
+        composeTestRule.onNodeWithText(full114CharFooter).assertIsDisplayed()
+    }
+}

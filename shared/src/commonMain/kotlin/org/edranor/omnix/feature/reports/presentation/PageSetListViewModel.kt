@@ -105,11 +105,37 @@ class PageSetListViewModel(
         /** Clears the feedback message. */
         object ClearMessage : Action
 
-        /** Creates a new page set with the given name, template, and title. */
-        data class CreatePageSet(val name: String, val templateFilename: String?, val title: String? = null) : Action
+        /** Creates a new page set with the given name, template, title, dimensions, and margins. */
+        data class CreatePageSet(
+            val name: String,
+            val templateFilename: String?,
+            val title: String? = null,
+            val pageWidth: Double? = null,
+            val pageHeight: Double? = null,
+            val topMargin: Double? = null,
+            val bottomMargin: Double? = null,
+            val leftMargin: Double? = null,
+            val rightMargin: Double? = null,
+            val horizontalSpacing: Double? = null,
+            val verticalSpacing: Double? = null,
+            val mountBorderSize: Double? = null,
+        ) : Action
 
         /** Deprecated alias. */
-        data class CreateAlbum(val name: String, val templateFilename: String?, val title: String? = null) : Action
+        data class CreateAlbum(
+            val name: String,
+            val templateFilename: String?,
+            val title: String? = null,
+            val pageWidth: Double? = null,
+            val pageHeight: Double? = null,
+            val topMargin: Double? = null,
+            val bottomMargin: Double? = null,
+            val leftMargin: Double? = null,
+            val rightMargin: Double? = null,
+            val horizontalSpacing: Double? = null,
+            val verticalSpacing: Double? = null,
+            val mountBorderSize: Double? = null,
+        ) : Action
 
         /** Deletes a page set by its identifier. */
         data class DeletePageSet(val id: String) : Action
@@ -141,8 +167,36 @@ class PageSetListViewModel(
             is Action.LoadPageSets, Action.LoadAlbums -> handleLoadPageSets()
             is Action.LoadTemplates -> handleLoadTemplates()
             is Action.ClearMessage -> handleClearMessage()
-            is Action.CreatePageSet -> handleCreatePageSet(action.name, action.templateFilename, action.title)
-            is Action.CreateAlbum -> handleCreatePageSet(action.name, action.templateFilename, action.title)
+            is Action.CreatePageSet ->
+                handleCreatePageSet(
+                    name = action.name,
+                    templateFilename = action.templateFilename,
+                    title = action.title,
+                    pageWidth = action.pageWidth,
+                    pageHeight = action.pageHeight,
+                    topMargin = action.topMargin,
+                    bottomMargin = action.bottomMargin,
+                    leftMargin = action.leftMargin,
+                    rightMargin = action.rightMargin,
+                    horizontalSpacing = action.horizontalSpacing,
+                    verticalSpacing = action.verticalSpacing,
+                    mountBorderSize = action.mountBorderSize,
+                )
+            is Action.CreateAlbum ->
+                handleCreatePageSet(
+                    name = action.name,
+                    templateFilename = action.templateFilename,
+                    title = action.title,
+                    pageWidth = action.pageWidth,
+                    pageHeight = action.pageHeight,
+                    topMargin = action.topMargin,
+                    bottomMargin = action.bottomMargin,
+                    leftMargin = action.leftMargin,
+                    rightMargin = action.rightMargin,
+                    horizontalSpacing = action.horizontalSpacing,
+                    verticalSpacing = action.verticalSpacing,
+                    mountBorderSize = action.mountBorderSize,
+                )
             is Action.DeletePageSet -> handleDeletePageSet(action.id)
             is Action.DeleteAlbum -> handleDeletePageSet(action.id)
             is Action.UpdatePageSet -> handleUpdatePageSet(action.updatedPageSet)
@@ -202,10 +256,20 @@ class PageSetListViewModel(
         _state.update { reduce(it, Action.SetMessage(null)) }
     }
 
+    @Suppress("LongParameterList")
     private fun handleCreatePageSet(
         name: String,
         templateFilename: String?,
         title: String? = null,
+        pageWidth: Double? = null,
+        pageHeight: Double? = null,
+        topMargin: Double? = null,
+        bottomMargin: Double? = null,
+        leftMargin: Double? = null,
+        rightMargin: Double? = null,
+        horizontalSpacing: Double? = null,
+        verticalSpacing: Double? = null,
+        mountBorderSize: Double? = null,
     ) {
         viewModelScope.launch {
             try {
@@ -215,15 +279,15 @@ class PageSetListViewModel(
                         name = name,
                         title = title,
                         templateFilename = templateFilename,
-                        pageWidth = 215.9,
-                        pageHeight = 279.4,
-                        topMargin = 20.0,
-                        bottomMargin = 20.0,
-                        leftMargin = 20.0,
-                        rightMargin = 20.0,
-                        horizontalSpacing = 5.0,
-                        verticalSpacing = 5.0,
-                        mountBorderSize = 2.0,
+                        pageWidth = pageWidth ?: 215.9,
+                        pageHeight = pageHeight ?: 279.4,
+                        topMargin = topMargin ?: 20.0,
+                        bottomMargin = bottomMargin ?: 20.0,
+                        leftMargin = leftMargin ?: 20.0,
+                        rightMargin = rightMargin ?: 20.0,
+                        horizontalSpacing = horizontalSpacing ?: 5.0,
+                        verticalSpacing = verticalSpacing ?: 5.0,
+                        mountBorderSize = mountBorderSize ?: 2.0,
                         defaultHeader = title ?: name,
                         defaultSubHeader = null,
                         defaultFooter = null,

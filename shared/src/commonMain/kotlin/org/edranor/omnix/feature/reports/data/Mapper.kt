@@ -68,6 +68,8 @@ fun Printable_page.toDomainModel() =
         rowSpacing = row_spacing,
         fontFamily = font_family,
         fontSize = font_size,
+        pageWidth = page_width,
+        pageHeight = page_height,
     )
 
 /** Maps a domain [PageModel] to a [Printable_page] database entity. */
@@ -85,6 +87,8 @@ fun PageModel.toEntity() =
         row_spacing = rowSpacing,
         font_family = fontFamily,
         font_size = fontSize,
+        page_width = pageWidth,
+        page_height = pageHeight,
         created_at = null,
     )
 

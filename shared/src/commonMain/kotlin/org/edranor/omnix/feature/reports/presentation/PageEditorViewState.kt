@@ -37,6 +37,9 @@ import org.edranor.omnix.feature.reports.domain.PageSetModel
  * @property pickerDataset Active dataset selected in the picker.
  * @property showTemplateEditorDialog Flag indicating if the template editor dialog is shown.
  * @property templateEditorContent Content being edited in the internal template editor dialog.
+ * @property templateContent Active template content for fallback layout dimension resolution.
+ * @property renderedMarkup Generated AlbumEasy markup evaluating template directives.
+ * @property templates Available template filenames in the templates directory.
  */
 data class PageEditorViewState(
     val elements: List<PageElementModel> = emptyList(),
@@ -50,6 +53,9 @@ data class PageEditorViewState(
     val pickerDataset: SavedDatasetModel? = null,
     val showTemplateEditorDialog: Boolean = false,
     val templateEditorContent: String = "",
+    val templateContent: String = "",
+    val renderedMarkup: String = "",
+    val templates: List<String> = emptyList(),
 ) {
     /** Deprecated alias for backwards compatibility during migration. */
     val album: PageSetModel? get() = pageSet

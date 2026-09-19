@@ -102,34 +102,66 @@ class DatabaseMigrationManager {
                 // ignore
             }
         }
+        if (!columns.contains("page_width")) {
+            try {
+                driver.execute(null, "ALTER TABLE printable_page ADD COLUMN page_width REAL;", 0)
+            } catch (e: Exception) {
+                // ignore
+            }
+        }
+        if (!columns.contains("page_height")) {
+            try {
+                driver.execute(null, "ALTER TABLE printable_page ADD COLUMN page_height REAL;", 0)
+            } catch (e: Exception) {
+                // ignore
+            }
+        }
     }
 
     private fun ensurePageSetColumnsUpToDate(driver: SqlDriver) {
-        val hasTitle =
+        val columns =
             driver.executeQuery(
                 identifier = null,
                 sql = "PRAGMA table_info(page_set);",
                 mapper = { cursor ->
-                    var found = false
+                    val cols = mutableSetOf<String>()
                     while (cursor.next().value) {
-                        if (cursor.getString(1) == "title") {
-                            found = true
-                            break
-                        }
+                        val name = cursor.getString(1)
+                        if (name != null) cols.add(name)
                     }
-                    app.cash.sqldelight.db.QueryResult.Value(found)
+                    app.cash.sqldelight.db.QueryResult.Value(cols)
                 },
                 parameters = 0,
                 binders = null,
             ).value
 
-        if (!hasTitle) {
-            try {
-                driver.execute(null, "ALTER TABLE page_set ADD COLUMN title TEXT;", 0)
-            } catch (e: Exception) {
-                // Column might already exist
+        fun addCol(
+            name: String,
+            def: String,
+        ) {
+            if (!columns.contains(name)) {
+                try {
+                    driver.execute(null, "ALTER TABLE page_set ADD COLUMN $name $def;", 0)
+                } catch (_: Exception) {
+                    // Column might already exist
+                }
             }
         }
+
+        addCol("title", "TEXT")
+        addCol("page_width", "REAL")
+        addCol("page_height", "REAL")
+        addCol("top_margin", "REAL")
+        addCol("bottom_margin", "REAL")
+        addCol("left_margin", "REAL")
+        addCol("right_margin", "REAL")
+        addCol("horizontal_spacing", "REAL")
+        addCol("vertical_spacing", "REAL")
+        addCol("mount_border_size", "REAL")
+        addCol("default_header", "TEXT")
+        addCol("default_sub_header", "TEXT")
+        addCol("default_footer", "TEXT")
+        addCol("dataset_id", "TEXT")
     }
 
     private fun ensurePageElementColumnsUpToDate(driver: SqlDriver) {

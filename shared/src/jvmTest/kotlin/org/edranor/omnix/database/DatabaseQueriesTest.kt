@@ -876,6 +876,8 @@ class DatabaseQueriesTest {
             row_spacing = null,
             font_family = null,
             font_size = null,
+            page_width = null,
+            page_height = null,
         )
         pageSetsQueries.insertPrintablePage(
             id = "page_2",
@@ -890,6 +892,8 @@ class DatabaseQueriesTest {
             row_spacing = null,
             font_family = null,
             font_size = null,
+            page_width = null,
+            page_height = null,
         )
 
         // 4. Insert elements out of sequence order to test ORDER BY sequence ASC:
@@ -1021,6 +1025,8 @@ class DatabaseQueriesTest {
             row_spacing = 5.0,
             font_family = "HN",
             font_size = 10.0,
+            page_width = null,
+            page_height = null,
         )
 
         val allowedValues = listOf("LEFT", "CENTER", "RIGHT", "JUSTIFY", "FS", "ES", "LS", "L", "C", "R", null)

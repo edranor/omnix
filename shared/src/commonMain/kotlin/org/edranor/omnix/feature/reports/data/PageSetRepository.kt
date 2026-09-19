@@ -133,6 +133,8 @@ open class PageSetRepository(
                 row_spacing = entity.row_spacing,
                 font_family = entity.font_family,
                 font_size = entity.font_size,
+                page_width = entity.page_width,
+                page_height = entity.page_height,
             )
         }
     }
@@ -152,6 +154,8 @@ open class PageSetRepository(
                 row_spacing = entity.row_spacing,
                 font_family = entity.font_family,
                 font_size = entity.font_size,
+                page_width = entity.page_width,
+                page_height = entity.page_height,
             )
         }
     }

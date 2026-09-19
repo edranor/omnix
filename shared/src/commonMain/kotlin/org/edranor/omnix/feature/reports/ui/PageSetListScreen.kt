@@ -32,7 +32,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.Add
@@ -75,6 +77,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.reports.domain.PageSetModel
+import org.edranor.omnix.feature.reports.domain.PageSizePreset
 import org.edranor.omnix.feature.reports.presentation.PageSetListViewModel
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.pageUpDownScroll
@@ -97,6 +100,17 @@ fun PageSetListScreen(
     var showCreateDialog by remember { mutableStateOf(false) }
     var newPageSetName by remember { mutableStateOf("") }
     var newPageSetTitle by remember { mutableStateOf("") }
+    var selectedPreset by remember { mutableStateOf(PageSizePreset.US_LETTER) }
+    var presetDropdownExpanded by remember { mutableStateOf(false) }
+    var newPageWidth by remember { mutableStateOf("215.9") }
+    var newPageHeight by remember { mutableStateOf("279.4") }
+    var newTopMargin by remember { mutableStateOf("20.0") }
+    var newBottomMargin by remember { mutableStateOf("20.0") }
+    var newLeftMargin by remember { mutableStateOf("20.0") }
+    var newRightMargin by remember { mutableStateOf("20.0") }
+    var newHSpacing by remember { mutableStateOf("5.0") }
+    var newVSpacing by remember { mutableStateOf("5.0") }
+    var newMountBorder by remember { mutableStateOf("2.0") }
 
     var pageSetToDelete by remember { mutableStateOf<String?>(null) }
     val message = state.message
@@ -124,7 +138,9 @@ fun PageSetListScreen(
             onDismissRequest = { showCreateDialog = false },
             title = { Text("Create Page Set") },
             text = {
-                Column {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                ) {
                     Text("Page Set Name:")
                     Spacer(modifier = Modifier.size(Dimens.spacingSmall))
                     OutlinedTextField(
@@ -148,6 +164,132 @@ fun PageSetListScreen(
                         placeholder = { Text("e.g. Great Britain King George VI") },
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    Spacer(modifier = Modifier.size(Dimens.spacingMedium))
+
+                    Text("Page Size Preset:")
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    ExposedDropdownMenuBox(
+                        expanded = presetDropdownExpanded,
+                        onExpandedChange = { presetDropdownExpanded = it },
+                    ) {
+                        OutlinedTextField(
+                            value = selectedPreset.displayName,
+                            onValueChange = {},
+                            readOnly = true,
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = presetDropdownExpanded) },
+                            modifier =
+                                Modifier.menuAnchor(
+                                    type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                    enabled = true,
+                                ).fillMaxWidth(),
+                        )
+                        ExposedDropdownMenu(
+                            expanded = presetDropdownExpanded,
+                            onDismissRequest = { presetDropdownExpanded = false },
+                        ) {
+                            PageSizePreset.entries.forEach { preset ->
+                                DropdownMenuItem(
+                                    text = { Text(preset.displayName) },
+                                    onClick = {
+                                        selectedPreset = preset
+                                        presetDropdownExpanded = false
+                                        if (preset != PageSizePreset.CUSTOM) {
+                                            newPageWidth = preset.widthMm.toString()
+                                            newPageHeight = preset.heightMm.toString()
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
+                        OutlinedTextField(
+                            value = newPageWidth,
+                            onValueChange = {
+                                newPageWidth = it
+                                selectedPreset = PageSizePreset.CUSTOM
+                            },
+                            label = { Text("Width (mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = newPageHeight,
+                            onValueChange = {
+                                newPageHeight = it
+                                selectedPreset = PageSizePreset.CUSTOM
+                            },
+                            label = { Text("Height (mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
+                        OutlinedTextField(
+                            value = newTopMargin,
+                            onValueChange = { newTopMargin = it },
+                            label = { Text("Top Margin (mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = newBottomMargin,
+                            onValueChange = { newBottomMargin = it },
+                            label = { Text("Bottom Margin (mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
+                        OutlinedTextField(
+                            value = newLeftMargin,
+                            onValueChange = { newLeftMargin = it },
+                            label = { Text("Left Margin (mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = newRightMargin,
+                            onValueChange = { newRightMargin = it },
+                            label = { Text("Right Margin (mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
+                        OutlinedTextField(
+                            value = newHSpacing,
+                            onValueChange = { newHSpacing = it },
+                            label = { Text("Horiz. Space (mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = newVSpacing,
+                            onValueChange = { newVSpacing = it },
+                            label = { Text("Vert. Space (mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    OutlinedTextField(
+                        value = newMountBorder,
+                        onValueChange = { newMountBorder = it },
+                        label = { Text("Mount Border (mm)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
                     Spacer(modifier = Modifier.size(Dimens.spacingMedium))
                     Text("Select a Template (optional):")
                     Spacer(modifier = Modifier.size(Dimens.spacingSmall))
@@ -193,17 +335,45 @@ fun PageSetListScreen(
             confirmButton = {
                 androidx.compose.material3.Button(onClick = {
                     if (newPageSetName.isNotBlank()) {
+                        val w = newPageWidth.toDoubleOrNull() ?: selectedPreset.widthMm
+                        val h = newPageHeight.toDoubleOrNull() ?: selectedPreset.heightMm
+                        val topM = newTopMargin.toDoubleOrNull() ?: 20.0
+                        val botM = newBottomMargin.toDoubleOrNull() ?: 20.0
+                        val leftM = newLeftMargin.toDoubleOrNull() ?: 20.0
+                        val rightM = newRightMargin.toDoubleOrNull() ?: 20.0
+                        val hSpace = newHSpacing.toDoubleOrNull() ?: 5.0
+                        val vSpace = newVSpacing.toDoubleOrNull() ?: 5.0
+                        val mBorder = newMountBorder.toDoubleOrNull() ?: 2.0
                         viewModel.processIntent(
                             PageSetListViewModel.Action.CreatePageSet(
-                                newPageSetName,
-                                selectedTemplate,
-                                newPageSetTitle.ifBlank { null },
+                                name = newPageSetName,
+                                templateFilename = selectedTemplate,
+                                title = newPageSetTitle.ifBlank { null },
+                                pageWidth = w,
+                                pageHeight = h,
+                                topMargin = topM,
+                                bottomMargin = botM,
+                                leftMargin = leftM,
+                                rightMargin = rightM,
+                                horizontalSpacing = hSpace,
+                                verticalSpacing = vSpace,
+                                mountBorderSize = mBorder,
                             ),
                         )
                         showCreateDialog = false
                         newPageSetName = ""
                         newPageSetTitle = ""
                         selectedTemplate = null
+                        selectedPreset = PageSizePreset.US_LETTER
+                        newPageWidth = "215.9"
+                        newPageHeight = "279.4"
+                        newTopMargin = "20.0"
+                        newBottomMargin = "20.0"
+                        newLeftMargin = "20.0"
+                        newRightMargin = "20.0"
+                        newHSpacing = "5.0"
+                        newVSpacing = "5.0"
+                        newMountBorder = "2.0"
                     }
                 }) {
                     Text("Create")
@@ -220,6 +390,14 @@ fun PageSetListScreen(
     var pageSetToEdit by remember { mutableStateOf<PageSetModel?>(null) }
     var editPageSetName by remember { mutableStateOf("") }
     var editPageSetTitle by remember { mutableStateOf("") }
+    var editSelectedPreset by remember { mutableStateOf(PageSizePreset.US_LETTER) }
+    var editPresetDropdownExpanded by remember { mutableStateOf(false) }
+    var editPageWidth by remember { mutableStateOf("") }
+    var editPageHeight by remember { mutableStateOf("") }
+    var editTopMargin by remember { mutableStateOf("") }
+    var editBottomMargin by remember { mutableStateOf("") }
+    var editLeftMargin by remember { mutableStateOf("") }
+    var editRightMargin by remember { mutableStateOf("") }
     var editSelectedTemplate by remember { mutableStateOf<String?>(null) }
     var editTemplateDropdownExpanded by remember { mutableStateOf(false) }
     var editSelectedDataset by remember { mutableStateOf<String?>(null) }
@@ -252,8 +430,17 @@ fun PageSetListScreen(
 
     if (pageSetToEdit != null) {
         LaunchedEffect(pageSetToEdit) {
+            val pw = pageSetToEdit?.pageWidth ?: 215.9
+            val ph = pageSetToEdit?.pageHeight ?: 279.4
             editPageSetName = pageSetToEdit?.name ?: ""
             editPageSetTitle = pageSetToEdit?.title ?: ""
+            editSelectedPreset = PageSizePreset.fromDimensions(pw, ph)
+            editPageWidth = pw.toString()
+            editPageHeight = ph.toString()
+            editTopMargin = (pageSetToEdit?.topMargin ?: 20.0).toString()
+            editBottomMargin = (pageSetToEdit?.bottomMargin ?: 20.0).toString()
+            editLeftMargin = (pageSetToEdit?.leftMargin ?: 20.0).toString()
+            editRightMargin = (pageSetToEdit?.rightMargin ?: 20.0).toString()
             editSelectedTemplate = pageSetToEdit?.templateFilename
             editSelectedDataset = pageSetToEdit?.datasetId
             editHSpacing = pageSetToEdit?.horizontalSpacing?.toString() ?: "5.0"
@@ -264,7 +451,9 @@ fun PageSetListScreen(
             onDismissRequest = { pageSetToEdit = null },
             title = { Text("Edit Page Set") },
             text = {
-                Column {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                ) {
                     Text("Page Set Name:")
                     Spacer(modifier = Modifier.size(Dimens.spacingSmall))
                     OutlinedTextField(
@@ -286,6 +475,104 @@ fun PageSetListScreen(
                     )
                     Spacer(modifier = Modifier.size(Dimens.spacingMedium))
 
+                    Text("Page Size Preset:")
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    ExposedDropdownMenuBox(
+                        expanded = editPresetDropdownExpanded,
+                        onExpandedChange = { editPresetDropdownExpanded = it },
+                    ) {
+                        OutlinedTextField(
+                            value = editSelectedPreset.displayName,
+                            onValueChange = {},
+                            readOnly = true,
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = editPresetDropdownExpanded) },
+                            modifier =
+                                Modifier.menuAnchor(
+                                    type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                    enabled = true,
+                                ).fillMaxWidth(),
+                        )
+                        ExposedDropdownMenu(
+                            expanded = editPresetDropdownExpanded,
+                            onDismissRequest = { editPresetDropdownExpanded = false },
+                        ) {
+                            PageSizePreset.entries.forEach { preset ->
+                                DropdownMenuItem(
+                                    text = { Text(preset.displayName) },
+                                    onClick = {
+                                        editSelectedPreset = preset
+                                        editPresetDropdownExpanded = false
+                                        if (preset != PageSizePreset.CUSTOM) {
+                                            editPageWidth = preset.widthMm.toString()
+                                            editPageHeight = preset.heightMm.toString()
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
+                        OutlinedTextField(
+                            value = editPageWidth,
+                            onValueChange = {
+                                editPageWidth = it
+                                editSelectedPreset = PageSizePreset.CUSTOM
+                            },
+                            label = { Text("Width (mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = editPageHeight,
+                            onValueChange = {
+                                editPageHeight = it
+                                editSelectedPreset = PageSizePreset.CUSTOM
+                            },
+                            label = { Text("Height (mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
+                        OutlinedTextField(
+                            value = editTopMargin,
+                            onValueChange = { editTopMargin = it },
+                            label = { Text("Top Margin (mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = editBottomMargin,
+                            onValueChange = { editBottomMargin = it },
+                            label = { Text("Bottom Margin (mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
+                        OutlinedTextField(
+                            value = editLeftMargin,
+                            onValueChange = { editLeftMargin = it },
+                            label = { Text("Left Margin (mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = editRightMargin,
+                            onValueChange = { editRightMargin = it },
+                            label = { Text("Right Margin (mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
                     Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
                         OutlinedTextField(
                             value = editHSpacing,
@@ -402,6 +689,12 @@ fun PageSetListScreen(
                         val hSpace = editHSpacing.toDoubleOrNull() ?: currentSet.horizontalSpacing
                         val vSpace = editVSpacing.toDoubleOrNull() ?: currentSet.verticalSpacing
                         val mBorder = editMountBorder.toDoubleOrNull() ?: currentSet.mountBorderSize
+                        val pw = editPageWidth.toDoubleOrNull() ?: currentSet.pageWidth
+                        val ph = editPageHeight.toDoubleOrNull() ?: currentSet.pageHeight
+                        val topM = editTopMargin.toDoubleOrNull() ?: currentSet.topMargin
+                        val botM = editBottomMargin.toDoubleOrNull() ?: currentSet.bottomMargin
+                        val leftM = editLeftMargin.toDoubleOrNull() ?: currentSet.leftMargin
+                        val rightM = editRightMargin.toDoubleOrNull() ?: currentSet.rightMargin
                         viewModel.processIntent(
                             PageSetListViewModel.Action.UpdatePageSet(
                                 currentSet.copy(
@@ -409,6 +702,12 @@ fun PageSetListScreen(
                                     title = editPageSetTitle.ifBlank { null },
                                     templateFilename = editSelectedTemplate,
                                     datasetId = editSelectedDataset,
+                                    pageWidth = pw,
+                                    pageHeight = ph,
+                                    topMargin = topM,
+                                    bottomMargin = botM,
+                                    leftMargin = leftM,
+                                    rightMargin = rightM,
                                     horizontalSpacing = hSpace,
                                     verticalSpacing = vSpace,
                                     mountBorderSize = mBorder,

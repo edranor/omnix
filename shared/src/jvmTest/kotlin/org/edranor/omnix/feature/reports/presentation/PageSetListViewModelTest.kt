@@ -108,4 +108,42 @@ class PageSetListViewModelTest {
             val pageSetsAfter = viewModel.state.first().pageSets
             assertTrue(pageSetsAfter.isEmpty())
         }
+
+    @Test
+    fun testCreatePageSetWithCustomDimensionsAndMargins() =
+        runTest {
+            viewModel.processIntent(
+                PageSetListViewModel.Action.CreatePageSet(
+                    name = "A4 Page Set",
+                    templateFilename = "custom.jinja",
+                    title = "My A4 Album",
+                    pageWidth = 210.0,
+                    pageHeight = 297.0,
+                    topMargin = 15.0,
+                    bottomMargin = 15.0,
+                    leftMargin = 25.0,
+                    rightMargin = 25.0,
+                    horizontalSpacing = 4.0,
+                    verticalSpacing = 6.0,
+                    mountBorderSize = 1.0,
+                ),
+            )
+            testDispatcher.scheduler.advanceUntilIdle()
+
+            val pageSets = viewModel.state.first().pageSets
+            assertEquals(1, pageSets.size)
+            val created = pageSets[0]
+            assertEquals("A4 Page Set", created.name)
+            assertEquals("My A4 Album", created.title)
+            assertEquals("custom.jinja", created.templateFilename)
+            assertEquals(210.0, created.pageWidth)
+            assertEquals(297.0, created.pageHeight)
+            assertEquals(15.0, created.topMargin)
+            assertEquals(15.0, created.bottomMargin)
+            assertEquals(25.0, created.leftMargin)
+            assertEquals(25.0, created.rightMargin)
+            assertEquals(4.0, created.horizontalSpacing)
+            assertEquals(6.0, created.verticalSpacing)
+            assertEquals(1.0, created.mountBorderSize)
+        }
 }

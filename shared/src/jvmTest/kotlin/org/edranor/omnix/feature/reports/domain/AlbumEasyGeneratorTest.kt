@@ -312,4 +312,139 @@ class AlbumEasyGeneratorTest {
             assertTrue(output.contains("PAGE_VSPACE (15.0)"))
             assertTrue(output.contains("PAGE_TEXT (HN 10 \"Hello World\")"))
         }
+
+    @Test
+    fun testGenerateContentWithDynamicPageDimensionsAndMargins() =
+        runTest {
+            setupData()
+
+            val album =
+                PageSetModel(
+                    id = "ps_a4",
+                    name = "A4 Album",
+                    title = "A4 European Stamps",
+                    templateFilename = null,
+                    pageWidth = 210.0,
+                    pageHeight = 297.0,
+                    topMargin = 15.0,
+                    bottomMargin = 15.0,
+                    leftMargin = 25.0,
+                    rightMargin = 25.0,
+                    horizontalSpacing = 4.0,
+                    verticalSpacing = 6.0,
+                    mountBorderSize = 1.0,
+                    defaultHeader = "Header",
+                    defaultSubHeader = null,
+                    defaultFooter = null,
+                    datasetId = null,
+                )
+
+            val page =
+                PageModel(
+                    id = "p1",
+                    pageSetId = "ps_a4",
+                    sequence = 1L,
+                    title = "Page 1",
+                    header = null,
+                    subHeader = null,
+                    footer = null,
+                    datasetId = null,
+                    templateFilename = null,
+                )
+
+            val template =
+                """
+                ALBUM_TITLE ("{{ page_set.title }}")
+                ALBUM_PAGES_SIZE ({{ page_set.page_width }} {{ page_set.page_height }})
+                ALBUM_PAGES_MARGINS ({{ page_set.top_margin }} {{ page_set.bottom_margin }} {{ page_set.left_margin }} {{ page_set.right_margin }})
+                {% for page in pages %}
+                PAGE_START
+                {% endfor %}
+                """.trimIndent()
+
+            val output = generator.generateContent(album, listOf(Pair(page, emptyList())), template)
+
+            assertTrue(output.contains("ALBUM_TITLE (\"A4 European Stamps\")"))
+            assertTrue(output.contains("ALBUM_PAGES_SIZE (210.0 297.0)"))
+            assertTrue(output.contains("ALBUM_PAGES_MARGINS (15.0 15.0 25.0 25.0)"))
+            assertTrue(output.contains("PAGE_START"))
+        }
+
+    @Test
+    fun testPageLevelDimensionOverrides() =
+        runTest {
+            setupData()
+
+            val album =
+                PageSetModel(
+                    id = "ps_letter",
+                    name = "Letter Album",
+                    title = "US Stamps",
+                    templateFilename = null,
+                    pageWidth = 215.9,
+                    pageHeight = 279.4,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 1.0,
+                    defaultHeader = null,
+                    defaultSubHeader = null,
+                    defaultFooter = null,
+                    datasetId = null,
+                )
+
+            val pageDefault =
+                PageModel(
+                    id = "p1",
+                    pageSetId = "ps_letter",
+                    sequence = 1L,
+                    title = "Page 1",
+                    header = null,
+                    subHeader = null,
+                    footer = null,
+                    datasetId = null,
+                    templateFilename = null,
+                    pageWidth = null,
+                    pageHeight = null,
+                )
+
+            val pageOverride =
+                PageModel(
+                    id = "p2",
+                    pageSetId = "ps_letter",
+                    sequence = 2L,
+                    title = "Page 2 A4 Override",
+                    header = null,
+                    subHeader = null,
+                    footer = null,
+                    datasetId = null,
+                    templateFilename = null,
+                    pageWidth = 210.0,
+                    pageHeight = 297.0,
+                )
+
+            val template =
+                """
+                ALBUM_PAGES_SIZE ({{ page_set.page_width }} {{ page_set.page_height }})
+                {% for page in pages %}
+                PAGE_START
+                {% if page.page_width != page_set.page_width or page.page_height != page_set.page_height %}
+                ALBUM_PAGES_SIZE ({{ page.page_width }} {{ page.page_height }})
+                {% endif %}
+                {% endfor %}
+                """.trimIndent()
+
+            val output =
+                generator.generateContent(
+                    album,
+                    listOf(Pair(pageDefault, emptyList()), Pair(pageOverride, emptyList())),
+                    template,
+                )
+
+            assertTrue(output.contains("ALBUM_PAGES_SIZE (215.9 279.4)"))
+            assertTrue(output.contains("ALBUM_PAGES_SIZE (210.0 297.0)"))
+        }
 }

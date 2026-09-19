@@ -44,6 +44,50 @@ data class PageSetModel(
 typealias AlbumModel = PageSetModel
 
 /**
+ * Standard page size presets with dimensions in millimeters.
+ *
+ * @property displayName Human-readable name of the preset.
+ * @property widthMm Width in millimeters.
+ * @property heightMm Height in millimeters.
+ */
+enum class PageSizePreset(
+    val displayName: String,
+    val widthMm: Double,
+    val heightMm: Double,
+) {
+    A4("A4 (210 × 297 mm)", 210.0, 297.0),
+    US_LETTER("US Letter (8.5\" × 11\" / 215.9 × 279.4 mm)", 215.9, 279.4),
+    US_LEGAL("US Legal (8.5\" × 14\" / 215.9 × 355.6 mm)", 215.9, 355.6),
+    SCOTT_SPECIALTY("Scott Specialty (10\" × 11.5\" / 254 × 292 mm)", 254.0, 292.0),
+    LIGHTHOUSE("Lighthouse / Leuchtturm (270 × 297 mm)", 270.0, 297.0),
+    CUSTOM("Custom", 0.0, 0.0),
+    ;
+
+    companion object {
+        private const val EPSILON = 0.5
+
+        /**
+         * Finds a matching [PageSizePreset] for given dimensions, or returns [CUSTOM].
+         *
+         * @param width Width in millimeters.
+         * @param height Height in millimeters.
+         * @return Matching [PageSizePreset] or [CUSTOM].
+         */
+        fun fromDimensions(
+            width: Double?,
+            height: Double?,
+        ): PageSizePreset {
+            if (width == null || height == null) return US_LETTER
+            return entries.firstOrNull { preset ->
+                preset != CUSTOM &&
+                    kotlin.math.abs(preset.widthMm - width) < EPSILON &&
+                    kotlin.math.abs(preset.heightMm - height) < EPSILON
+            } ?: CUSTOM
+        }
+    }
+}
+
+/**
  * Domain model representing a single page within a page set.
  *
  * @property id Unique identifier of the page.
@@ -58,6 +102,8 @@ typealias AlbumModel = PageSetModel
  * @property rowSpacing Optional vertical row spacing override in millimeters.
  * @property fontFamily Optional default font family for elements on this page.
  * @property fontSize Optional default font size for elements on this page.
+ * @property pageWidth Optional page width override in millimeters.
+ * @property pageHeight Optional page height override in millimeters.
  */
 data class PageModel(
     val id: String,
@@ -72,6 +118,8 @@ data class PageModel(
     val rowSpacing: Double? = null,
     val fontFamily: String? = null,
     val fontSize: Double? = null,
+    val pageWidth: Double? = null,
+    val pageHeight: Double? = null,
 ) {
     /** Deprecated alias for backwards compatibility during migration. */
     val albumId: String get() = pageSetId

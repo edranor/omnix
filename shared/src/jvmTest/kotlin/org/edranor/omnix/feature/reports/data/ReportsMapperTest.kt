@@ -104,6 +104,8 @@ class ReportsMapperTest {
                 row_spacing = 6.0,
                 font_family = "HN",
                 font_size = 11.0,
+                page_width = 210.0,
+                page_height = 297.0,
                 created_at = "2026-01-01",
             )
 
@@ -120,6 +122,8 @@ class ReportsMapperTest {
         assertEquals(6.0, domain.rowSpacing)
         assertEquals("HN", domain.fontFamily)
         assertEquals(11.0, domain.fontSize)
+        assertEquals(210.0, domain.pageWidth)
+        assertEquals(297.0, domain.pageHeight)
 
         val convertedBack = domain.toEntity()
         assertEquals(pageEntity.id, convertedBack.id)
@@ -134,6 +138,8 @@ class ReportsMapperTest {
         assertEquals(pageEntity.row_spacing, convertedBack.row_spacing)
         assertEquals(pageEntity.font_family, convertedBack.font_family)
         assertEquals(pageEntity.font_size, convertedBack.font_size)
+        assertEquals(pageEntity.page_width, convertedBack.page_width)
+        assertEquals(pageEntity.page_height, convertedBack.page_height)
     }
 
     @Test
@@ -152,12 +158,16 @@ class ReportsMapperTest {
                 row_spacing = null,
                 font_family = null,
                 font_size = null,
+                page_width = null,
+                page_height = null,
                 created_at = null,
             )
 
         val domain = pageEntity.toDomainModel()
         assertEquals("", domain.pageSetId)
         assertEquals("", domain.albumId)
+        assertEquals(null, domain.pageWidth)
+        assertEquals(null, domain.pageHeight)
     }
 
     @Test
