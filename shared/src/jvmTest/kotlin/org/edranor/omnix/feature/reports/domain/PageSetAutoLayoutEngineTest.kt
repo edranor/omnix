@@ -154,11 +154,11 @@ class PageSetAutoLayoutEngineTest {
 
             // Output should be: e1, e2, e3, LINE_BREAK, e4
             assertEquals(5, layouted.size)
-            assertEquals("ITEM", layouted[0].elementType)
-            assertEquals("ITEM", layouted[1].elementType)
-            assertEquals("ITEM", layouted[2].elementType)
-            assertEquals("LINE_BREAK", layouted[3].elementType)
-            assertEquals("ITEM", layouted[4].elementType)
+            assertEquals(PageElementType.ITEM, layouted[0].elementType)
+            assertEquals(PageElementType.ITEM, layouted[1].elementType)
+            assertEquals(PageElementType.ITEM, layouted[2].elementType)
+            assertEquals(PageElementType.LINE_BREAK, layouted[3].elementType)
+            assertEquals(PageElementType.ITEM, layouted[4].elementType)
 
             // Sequences should be fixed
             assertEquals(1L, layouted[0].sequence)
@@ -204,10 +204,10 @@ class PageSetAutoLayoutEngineTest {
             // e2 takes full width, so wrap before e3.
 
             assertEquals(5, layouted.size)
-            assertEquals("ITEM", layouted[0].elementType) // e1
-            assertEquals("LINE_BREAK", layouted[1].elementType) // Wrap for TEXT
-            assertEquals("TEXT", layouted[2].elementType) // e2
-            assertEquals("LINE_BREAK", layouted[3].elementType) // Wrap after TEXT
-            assertEquals("ITEM", layouted[4].elementType) // e3
+            assertEquals(PageElementType.ITEM, layouted[0].elementType) // e1
+            assertEquals(PageElementType.LINE_BREAK, layouted[1].elementType) // Wrap for TEXT
+            assertEquals(PageElementType.TEXT, layouted[2].elementType) // e2
+            assertEquals(PageElementType.LINE_BREAK, layouted[3].elementType) // Wrap after TEXT
+            assertEquals(PageElementType.ITEM, layouted[4].elementType) // e3
         }
 }

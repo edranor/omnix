@@ -33,13 +33,16 @@ import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
+import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
 import org.edranor.omnix.feature.reports.domain.AlbumEasyGenerator
 import org.edranor.omnix.feature.reports.domain.AlbumEasyRunner
 import org.edranor.omnix.feature.reports.domain.GeneratePagePdfUseCase
+import org.edranor.omnix.feature.reports.domain.PageElementAlignment
 import org.edranor.omnix.feature.reports.domain.PageElementModel
 import org.edranor.omnix.feature.reports.domain.PageElementOperationsUseCase
+import org.edranor.omnix.feature.reports.domain.PageElementType
 import org.edranor.omnix.feature.reports.domain.PageModel
 import org.edranor.omnix.feature.reports.domain.PageSetAutoLayoutEngine
 import org.edranor.omnix.feature.reports.domain.PageSetModel
@@ -58,6 +61,7 @@ import org.edranor.omnix.feature.reports.domain.repository.PageSetRepository
  * @param externalToolsLauncher Platform launcher for external editors and templates.
  * @param pagePdfGenerationUseCase Use case generating page PDF documents.
  * @param pageElementOperationsUseCase Use case managing element CRUD and layout operations.
+ * @param imageRepository Optional repository for querying image blobs.
  */
 @Suppress("TooManyFunctions")
 class PageEditorViewModel(
@@ -73,7 +77,11 @@ class PageEditorViewModel(
         GeneratePagePdfUseCase(pageSetRepository, settingsRepository, albumEasyGenerator, albumEasyRunner, externalToolsLauncher),
     private val pageElementOperationsUseCase: PageElementOperationsUseCase =
         PageElementOperationsUseCase(pageSetRepository, autoLayoutEngine),
+    imageRepository: ImageRepository? = null,
 ) : ViewModel() {
+    private val imageRepository: ImageRepository? =
+        imageRepository ?: (referenceItemsRepository as? ImageRepository)
+
     private val _state = MutableStateFlow(PageEditorViewState())
 
     /**
@@ -137,15 +145,35 @@ class PageEditorViewModel(
 
         /** Adds a new visual element to the page. */
         data class AddElement(
-            val type: String,
+            val type: PageElementType,
             val referenceItemId: String? = null,
             val width: Double? = null,
             val height: Double? = null,
             val textContent: String? = null,
-            val textAlignment: String? = null,
+            val textAlignment: PageElementAlignment? = null,
             val fontFamily: String? = null,
             val fontSize: Double? = null,
-        ) : Action
+        ) : Action {
+            constructor(
+                type: String,
+                referenceItemId: String? = null,
+                width: Double? = null,
+                height: Double? = null,
+                textContent: String? = null,
+                textAlignment: String? = null,
+                fontFamily: String? = null,
+                fontSize: Double? = null,
+            ) : this(
+                type = PageElementType.fromString(type),
+                referenceItemId = referenceItemId,
+                width = width,
+                height = height,
+                textContent = textContent,
+                textAlignment = PageElementAlignment.fromString(textAlignment),
+                fontFamily = fontFamily,
+                fontSize = fontSize,
+            )
+        }
 
         /** Deletes an element from the page. */
         data class DeleteElement(val id: String) : Action
@@ -576,7 +604,7 @@ class PageEditorViewModel(
     }
 
     suspend fun loadImageBlob(id: String): ByteArray? {
-        return referenceItemsRepository.getImageBlob(id)
+        return imageRepository?.getImageBlob(id)
     }
 
     private fun reduce(

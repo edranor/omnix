@@ -42,7 +42,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.reports.domain.PageElementAlignment
 import org.edranor.omnix.feature.reports.domain.PageElementModel
+import org.edranor.omnix.feature.reports.domain.PageElementType
 import org.edranor.omnix.feature.reports.domain.PageModel
 import org.edranor.omnix.feature.reports.domain.PageSetModel
 
@@ -468,27 +470,31 @@ fun PageVisualPreview(
                 var currentAlignment = "FS"
 
                 for (element in elements) {
-                    val type = element.elementType.uppercase()
-                    if (type == "LINE_BREAK") {
-                        if (currentRow.isNotEmpty()) {
-                            rows.add(Pair(currentAlignment, currentRow))
-                            currentRow = mutableListOf()
+                    when (element.elementType) {
+                        PageElementType.LINE_BREAK -> {
+                            if (currentRow.isNotEmpty()) {
+                                rows.add(Pair(currentAlignment, currentRow))
+                                currentRow = mutableListOf()
+                            }
+                            currentAlignment = element.textAlignment?.code ?: "FS"
                         }
-                        currentAlignment = element.textAlignment ?: "FS"
-                    } else if (type == "TEXT") {
-                        if (currentRow.isNotEmpty()) {
-                            rows.add(Pair(currentAlignment, currentRow))
-                            currentRow = mutableListOf()
+                        PageElementType.TEXT -> {
+                            if (currentRow.isNotEmpty()) {
+                                rows.add(Pair(currentAlignment, currentRow))
+                                currentRow = mutableListOf()
+                            }
+                            rows.add(Pair("TEXT", listOf(element)))
                         }
-                        rows.add(Pair("TEXT", listOf(element)))
-                    } else if (type in listOf("VSPACER", "VERTICAL_SPACER")) {
-                        if (currentRow.isNotEmpty()) {
-                            rows.add(Pair(currentAlignment, currentRow))
-                            currentRow = mutableListOf()
+                        PageElementType.VSPACER -> {
+                            if (currentRow.isNotEmpty()) {
+                                rows.add(Pair(currentAlignment, currentRow))
+                                currentRow = mutableListOf()
+                            }
+                            rows.add(Pair("VSPACER", listOf(element)))
                         }
-                        rows.add(Pair("VSPACER", listOf(element)))
-                    } else {
-                        currentRow.add(element)
+                        PageElementType.ITEM, PageElementType.SPACER -> {
+                            currentRow.add(element)
+                        }
                     }
                 }
                 if (currentRow.isNotEmpty()) {
@@ -501,13 +507,13 @@ fun PageVisualPreview(
                         continue
                     }
 
-                    val firstType = row.first().elementType.uppercase()
-                    if (firstType in listOf("VSPACER", "VERTICAL_SPACER")) {
+                    val firstType = row.first().elementType
+                    if (firstType == PageElementType.VSPACER) {
                         val vSpace = row.first().height ?: row.first().width ?: 10.0
                         currentY = (currentY + vSpace).coerceAtLeast(0.0)
                         continue
                     }
-                    if (firstType == "TEXT") {
+                    if (firstType == PageElementType.TEXT) {
                         val element = row.first()
                         val textStr = element.textContent ?: ""
                         val fontCode = element.fontFamily ?: page?.fontFamily ?: "HN"
@@ -534,11 +540,10 @@ fun PageVisualPreview(
                             )
                         val textHeightMm = maxOf(calculatedHeightMm, 6.0)
 
-                        val alignUpper = element.textAlignment?.uppercase() ?: "CENTER"
                         val (boxAlignment, textAlignment) =
-                            when (alignUpper) {
-                                "LEFT" -> Alignment.TopStart to TextAlign.Start
-                                "RIGHT" -> Alignment.TopEnd to TextAlign.End
+                            when (element.textAlignment) {
+                                PageElementAlignment.LEFT -> Alignment.TopStart to TextAlign.Start
+                                PageElementAlignment.RIGHT -> Alignment.TopEnd to TextAlign.End
                                 else -> Alignment.TopCenter to TextAlign.Center
                             }
 
@@ -568,29 +573,34 @@ fun PageVisualPreview(
                             row.map { element ->
                                 var w = 0.0
                                 var h = 0.0
-                                val type = element.elementType.uppercase()
-                                if (type == "ITEM") {
-                                    val item = itemDetails[element.referenceItemId]
-                                    var baseW = element.width ?: 40.0
-                                    var baseH = element.height ?: 40.0
-                                    if (item != null) {
-                                        val sizeStr =
-                                            item.details["Size"]
-                                                ?: item.details["Format"]
-                                        if (sizeStr != null) {
-                                            val regex = Regex("""([\d.]+)\s*x\s*([\d.]+)""")
-                                            val match = regex.find(sizeStr)
-                                            if (match != null) {
-                                                if (element.width == null) baseW = match.groupValues[1].toDoubleOrNull() ?: 40.0
-                                                if (element.height == null) baseH = match.groupValues[2].toDoubleOrNull() ?: 40.0
+                                when (element.elementType) {
+                                    PageElementType.ITEM -> {
+                                        val item = itemDetails[element.referenceItemId]
+                                        var baseW = element.width ?: 40.0
+                                        var baseH = element.height ?: 40.0
+                                        if (item != null) {
+                                            val sizeStr =
+                                                item.details["Size"]
+                                                    ?: item.details["Format"]
+                                            if (sizeStr != null) {
+                                                val regex = Regex("""([\d.]+)\s*x\s*([\d.]+)""")
+                                                val match = regex.find(sizeStr)
+                                                if (match != null) {
+                                                    if (element.width == null) baseW = match.groupValues[1].toDoubleOrNull() ?: 40.0
+                                                    if (element.height == null) baseH = match.groupValues[2].toDoubleOrNull() ?: 40.0
+                                                }
                                             }
                                         }
+                                        w = baseW + (mountBorder * 2)
+                                        h = baseH + (mountBorder * 2)
                                     }
-                                    w = baseW + (mountBorder * 2)
-                                    h = baseH + (mountBorder * 2)
-                                } else if (type == "SPACER") {
-                                    w = element.width ?: 10.0
-                                    if (w < 0) w = 0.0 // Auto spacer acts as a 0-width item
+                                    PageElementType.SPACER -> {
+                                        w = element.width ?: 10.0
+                                        if (w < 0) w = 0.0 // Auto spacer acts as a 0-width item
+                                    }
+                                    PageElementType.TEXT, PageElementType.VSPACER, PageElementType.LINE_BREAK -> {
+                                        // Handled in separate rows
+                                    }
                                 }
                                 if (h > rowMaxHeight) rowMaxHeight = h
                                 Pair(w, h)
@@ -623,9 +633,8 @@ fun PageVisualPreview(
 
                         row.forEachIndexed { index, element ->
                             val (w, h) = itemDimensions[index]
-                            val type = element.elementType.uppercase()
 
-                            if (type == "ITEM") {
+                            if (element.elementType == PageElementType.ITEM) {
                                 val refId = element.referenceItemId
                                 val item = itemDetails[refId]
                                 val textStr = element.sequence.toString()
@@ -666,9 +675,9 @@ fun PageVisualPreview(
                 if (!footer.isNullOrBlank()) {
                     val hasBottomVSpacer =
                         elements
-                            .filter { it.elementType.uppercase() != "LINE_BREAK" }
+                            .filter { it.elementType != PageElementType.LINE_BREAK }
                             .lastOrNull()
-                            ?.let { it.elementType.uppercase() in listOf("VSPACER", "VERTICAL_SPACER") } == true
+                            ?.let { it.elementType == PageElementType.VSPACER } == true
 
                     val footerFontPt = layout.footerFontSizePt
                     val footerFontMm = footerFontPt * 0.3528 * 0.94

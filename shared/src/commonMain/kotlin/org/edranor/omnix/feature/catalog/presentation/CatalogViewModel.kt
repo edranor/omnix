@@ -48,7 +48,9 @@ import org.edranor.omnix.feature.catalog.domain.QueryChipHelper
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.ToolExecutor
 import org.edranor.omnix.feature.catalog.domain.VariantType
+import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.domain.repository.VariantsRepository
 import org.edranor.omnix.feature.catalog.domain.usecase.CategorySchemaUseCases
 import org.edranor.omnix.feature.catalog.domain.usecase.DeleteCatalogItemsUseCase
 import org.edranor.omnix.feature.catalog.domain.usecase.ExecuteToolUseCase
@@ -79,6 +81,9 @@ import org.edranor.omnix.ui.components.table.LayoutMode
  * @param executeToolUseCase Use case orchestrating custom tool execution and database updates.
  * @param categorySchemaUseCases Use cases managing dynamic category schemas and blueprint templates.
  * @param deleteCatalogItemsUseCase Use case executing single or batch item deletion.
+ * @param inventoryRepository Repository for storage location lookup.
+ * @param variantsRepository Repository for querying variant hierarchies.
+ * @param imageRepository Repository for loading image blobs.
  */
 @Suppress("TooManyFunctions")
 class CatalogViewModel(
@@ -91,14 +96,25 @@ class CatalogViewModel(
     private val toolExecutor: ToolExecutor? = null,
     private val customToolsManager: CustomToolsManager? = null,
     val coreSchemaManager: CoreSchemaManager,
-    private val executeToolUseCase: ExecuteToolUseCase? =
-        if (toolExecutor != null && repository != null) ExecuteToolUseCase(toolExecutor, repository) else null,
+    executeToolUseCase: ExecuteToolUseCase? = null,
     private val categorySchemaUseCases: CategorySchemaUseCases =
         CategorySchemaUseCases(categoriesRepository, coreSchemaManager, repository),
     private val deleteCatalogItemsUseCase: DeleteCatalogItemsUseCase? =
         if (repository != null) DeleteCatalogItemsUseCase(repository) else null,
     private val inventoryRepository: InventoryRepository? = null,
+    variantsRepository: VariantsRepository? = null,
+    imageRepository: ImageRepository? = null,
 ) : ViewModel() {
+    private val variantsRepository: VariantsRepository? =
+        variantsRepository ?: (repository as? VariantsRepository)
+    private val imageRepository: ImageRepository? =
+        imageRepository ?: (repository as? ImageRepository)
+    private val executeToolUseCase: ExecuteToolUseCase? =
+        executeToolUseCase ?: if (toolExecutor != null && repository != null) {
+            ExecuteToolUseCase(toolExecutor, repository, this.imageRepository)
+        } else {
+            null
+        }
     private val _state = MutableStateFlow(CatalogViewState())
     val state: StateFlow<CatalogViewState> = _state.asStateFlow()
 
@@ -255,11 +271,11 @@ class CatalogViewModel(
                     intent.type,
                     intent.sourceId,
                     intent.sourceRef,
-                ) { s1, s2 ->
+                ) { sourceId, sourceRef ->
                     when (intent.type) {
-                        VariantType.MAJOR -> repository?.getMajorVariants(s1, s2)
-                        VariantType.MINOR -> repository?.getMinorVariants(s1, s2)
-                        VariantType.OVERPRINT -> repository?.getOverprintVariants(s1, s2)
+                        VariantType.MAJOR -> variantsRepository?.getMajorVariants(sourceId, sourceRef)
+                        VariantType.MINOR -> variantsRepository?.getMinorVariants(sourceId, sourceRef)
+                        VariantType.OVERPRINT -> variantsRepository?.getOverprintVariants(sourceId, sourceRef)
                     }
                 }
             is CatalogIntent.LoadMajorVariants ->
@@ -267,19 +283,19 @@ class CatalogViewModel(
                     VariantType.MAJOR,
                     intent.sourceId,
                     intent.sourceRef,
-                ) { s1, s2 -> repository?.getMajorVariants(s1, s2) }
+                ) { sourceId, sourceRef -> variantsRepository?.getMajorVariants(sourceId, sourceRef) }
             is CatalogIntent.LoadMinorVariants ->
                 handleLoadVariants(
                     VariantType.MINOR,
                     intent.sourceId,
                     intent.sourceRef,
-                ) { s1, s2 -> repository?.getMinorVariants(s1, s2) }
+                ) { sourceId, sourceRef -> variantsRepository?.getMinorVariants(sourceId, sourceRef) }
             is CatalogIntent.LoadOverprintVariants ->
                 handleLoadVariants(
                     VariantType.OVERPRINT,
                     intent.sourceId,
                     intent.sourceRef,
-                ) { s1, s2 -> repository?.getOverprintVariants(s1, s2) }
+                ) { sourceId, sourceRef -> variantsRepository?.getOverprintVariants(sourceId, sourceRef) }
             is CatalogIntent.SaveImage -> handleSaveImage(intent.itemId, intent.imageData)
             is CatalogIntent.DeleteReferenceItem -> handleDeleteReferenceItem(intent.id, intent.onError)
             is CatalogIntent.DeleteAllMatchingItems -> handleDeleteAllMatchingItems(intent.onSuccess, intent.onError)
@@ -660,7 +676,7 @@ class CatalogViewModel(
     ) = processIntent(CatalogIntent.SaveImage(itemId, imageData))
 
     /** Loads raw image binary blob data by its hash or identifier. */
-    suspend fun loadImageBlob(id: String): ByteArray? = repository?.getImageBlob(id)
+    suspend fun loadImageBlob(id: String): ByteArray? = imageRepository?.getImageBlob(id)
 
     private fun handleDeleteReferenceItem(
         id: String,

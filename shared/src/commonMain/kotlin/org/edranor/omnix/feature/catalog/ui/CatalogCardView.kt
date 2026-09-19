@@ -44,9 +44,9 @@ import org.edranor.omnix.ui.components.table.TableColumn
  * @param items The list of [ReferenceItemModel] to display.
  * @param onNextPage Callback invoked to load the next page of items.
  * @param variantCache Cache containing loaded variants.
- * @param onLoadMajorVariants Callback to load major variants for a given root ID.
- * @param onLoadMinorVariants Callback to load minor variants for a given root ID.
- * @param onLoadOverprintVariants Callback to load overprint variants for a given root ID.
+ * @param onLoadMajorVariants Callback to load major variants by sourceId and sourceRef.
+ * @param onLoadMinorVariants Callback to load minor variants by sourceId and sourceRef.
+ * @param onLoadOverprintVariants Callback to load overprint variants by sourceId and sourceRef.
  * @param cardColumnSpacing The spacing between columns within the card layout.
  * @param cardImageSpacing The spacing between the image and the first column.
  * @param cardImageSize The size of the image in the card layout.
@@ -65,7 +65,7 @@ import org.edranor.omnix.ui.components.table.TableColumn
  * @param onViewReferenceItem Callback invoked when the user selects to view an item's details.
  * @param listState The state object to be used to control or observe the list's state.
  */
-@Suppress("FunctionName", "ktlint:standard:function-naming")
+@Suppress("FunctionName", "ktlint:standard:function-naming", "OutdatedDocumentation")
 @Composable
 fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> CatalogCardView(
     items: List<T>,
@@ -73,9 +73,9 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> CatalogCardView(
     columnAbbreviations: Map<String, String> = emptyMap(),
     onNextPage: () -> Unit,
     variantCache: Map<String, List<ReferenceItemModel>>,
-    onLoadMajorVariants: (String, String) -> Unit,
-    onLoadMinorVariants: (String, String) -> Unit,
-    onLoadOverprintVariants: (String, String) -> Unit,
+    onLoadMajorVariants: (sourceId: String, sourceRef: String) -> Unit,
+    onLoadMinorVariants: (sourceId: String, sourceRef: String) -> Unit,
+    onLoadOverprintVariants: (sourceId: String, sourceRef: String) -> Unit,
     cardColumnSpacing: Float,
     cardImageSpacing: Float,
     cardImageSize: Float,

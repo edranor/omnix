@@ -4,7 +4,9 @@ import org.edranor.omnix.database.Page_element
 import org.edranor.omnix.database.Page_set
 import org.edranor.omnix.database.Printable_page
 import org.edranor.omnix.database.Printable_page_element_view
+import org.edranor.omnix.feature.reports.domain.PageElementAlignment
 import org.edranor.omnix.feature.reports.domain.PageElementModel
+import org.edranor.omnix.feature.reports.domain.PageElementType
 import org.edranor.omnix.feature.reports.domain.PageModel
 import org.edranor.omnix.feature.reports.domain.PageSetModel
 
@@ -98,12 +100,12 @@ fun Page_element.toDomainModel() =
         id = id,
         pageId = page_id ?: "",
         sequence = sequence,
-        elementType = element_type,
+        elementType = PageElementType.fromString(element_type),
         referenceItemId = reference_item_id,
         width = width,
         height = height,
         textContent = text_content,
-        textAlignment = text_alignment,
+        textAlignment = PageElementAlignment.fromString(text_alignment),
         fontFamily = font_family,
         fontSize = font_size,
         hPosition = h_position,
@@ -116,12 +118,12 @@ fun PageElementModel.toEntity() =
         id = id,
         page_id = pageId,
         sequence = sequence,
-        element_type = elementType,
+        element_type = elementType.name,
         reference_item_id = referenceItemId,
         width = width,
         height = height,
         text_content = textContent,
-        text_alignment = textAlignment,
+        text_alignment = textAlignment?.code,
         font_family = fontFamily,
         font_size = fontSize,
         h_position = hPosition,
@@ -134,12 +136,12 @@ fun Printable_page_element_view.toDomainModel() =
         id = id,
         pageId = page_id ?: "",
         sequence = sequence,
-        elementType = element_type,
+        elementType = PageElementType.fromString(element_type),
         referenceItemId = reference_item_id,
         width = width,
         height = height,
         textContent = text_content,
-        textAlignment = text_alignment,
+        textAlignment = PageElementAlignment.fromString(text_alignment),
         fontFamily = font_family,
         fontSize = font_size,
         hPosition = h_position,

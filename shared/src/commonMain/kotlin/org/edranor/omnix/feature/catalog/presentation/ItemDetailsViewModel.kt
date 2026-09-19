@@ -42,7 +42,10 @@ import org.edranor.omnix.feature.catalog.domain.PublisherModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.ToolExecutor
+import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.domain.repository.TagRepository
+import org.edranor.omnix.feature.catalog.domain.repository.VariantsRepository
 import org.edranor.omnix.feature.catalog.domain.usecase.CategorySchemaUseCases
 import org.edranor.omnix.feature.catalog.domain.usecase.ExecuteToolUseCase
 import org.edranor.omnix.feature.catalog.domain.usecase.ImageManagementUseCases
@@ -77,6 +80,9 @@ import org.edranor.omnix.feature.referencedata.domain.repository.DataSourcesRepo
  * @param variantsUseCase Variant items loader use case.
  * @param updateItemDetailsUseCase Item details update and calculation use case.
  * @param inventoryRepository Repository for inventory items.
+ * @param imageRepository Segregated repository for image operations.
+ * @param tagRepository Segregated repository for tag operations.
+ * @param variantsRepository Segregated repository for variant operations.
  */
 @Suppress("TooManyFunctions")
 class ItemDetailsViewModel(
@@ -93,18 +99,38 @@ class ItemDetailsViewModel(
         CategorySchemaUseCases(categoriesRepository, coreSchemaManager, referenceItemsRepository),
     private val autocompleteUseCase: ItemDetailsAutocompleteUseCase =
         ItemDetailsAutocompleteUseCase(referenceItemsRepository, categoriesRepository, coreSchemaManager),
-    private val executeToolUseCase: ExecuteToolUseCase? =
-        if (toolExecutor != null) ExecuteToolUseCase(toolExecutor, referenceItemsRepository) else null,
+    executeToolUseCase: ExecuteToolUseCase? = null,
     private val navigationUseCase: ItemDetailsNavigationUseCase =
         ItemDetailsNavigationUseCase(referenceItemsRepository),
-    private val variantsUseCase: LoadItemVariantsUseCase =
-        LoadItemVariantsUseCase(referenceItemsRepository),
+    variantsUseCase: LoadItemVariantsUseCase? = null,
     private val updateItemDetailsUseCase: UpdateItemDetailsUseCase =
         UpdateItemDetailsUseCase(referenceItemsRepository),
     private val inventoryRepository: org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository? = null,
+    imageRepository: ImageRepository? = null,
+    tagRepository: TagRepository? = null,
+    variantsRepository: VariantsRepository? = null,
 ) : ViewModel() {
-    private val imageManagementUseCases: ImageManagementUseCases =
-        imageManagementUseCases ?: ImageManagementUseCases(referenceItemsRepository)
+    private val imageRepository: ImageRepository? =
+        imageRepository ?: (referenceItemsRepository as? ImageRepository)
+
+    private val tagRepository: TagRepository? =
+        tagRepository ?: (referenceItemsRepository as? TagRepository)
+
+    private val variantsRepository: VariantsRepository? =
+        variantsRepository ?: (referenceItemsRepository as? VariantsRepository)
+
+    private val executeToolUseCase: ExecuteToolUseCase? =
+        executeToolUseCase ?: if (toolExecutor != null) {
+            ExecuteToolUseCase(toolExecutor, referenceItemsRepository, this.imageRepository)
+        } else {
+            null
+        }
+
+    private val imageManagementUseCases: ImageManagementUseCases? =
+        imageManagementUseCases ?: this.imageRepository?.let { ImageManagementUseCases(it) }
+
+    private val variantsUseCase: LoadItemVariantsUseCase? =
+        variantsUseCase ?: this.variantsRepository?.let { LoadItemVariantsUseCase(it) }
 
     /**
      * User intents supported by the item details and editing view model.
@@ -280,7 +306,7 @@ class ItemDetailsViewModel(
             }
         }
         viewModelScope.launch {
-            referenceItemsRepository.getAllTags().collect { tags ->
+            tagRepository?.getAllTags()?.collect { tags ->
                 dispatch(Action.TagsLoaded(tags))
             }
         }
@@ -393,7 +419,7 @@ class ItemDetailsViewModel(
                     }
                 }
                 launch {
-                    referenceItemsRepository.getImagesForReferenceItem(id).collect { images ->
+                    imageRepository?.getImagesForReferenceItem(id)?.collect { images ->
                         if (activeItemId == id) {
                             dispatch(Action.ItemImagesLoaded(images))
                         }
@@ -419,7 +445,7 @@ class ItemDetailsViewModel(
     }
 
     private fun CoroutineScope.loadVariants(item: ReferenceItemModel?) {
-        variantsUseCase.getMajorVariants(item)?.let { flow ->
+        variantsUseCase?.getMajorVariants(item)?.let { flow ->
             launch {
                 flow.collect { variants ->
                     dispatch(Action.MajorVariantsLoaded(variants))
@@ -427,7 +453,7 @@ class ItemDetailsViewModel(
             }
         }
 
-        variantsUseCase.getMinorVariants(item)?.let { flow ->
+        variantsUseCase?.getMinorVariants(item)?.let { flow ->
             launch {
                 flow.collect { variants ->
                     dispatch(Action.MinorVariantsLoaded(variants))
@@ -435,7 +461,7 @@ class ItemDetailsViewModel(
             }
         }
 
-        variantsUseCase.getOverprintVariants(item)?.let { flow ->
+        variantsUseCase?.getOverprintVariants(item)?.let { flow ->
             launch {
                 flow.collect { variants ->
                     dispatch(Action.OverprintVariantsLoaded(variants))
@@ -446,14 +472,14 @@ class ItemDetailsViewModel(
 
     /** Loads raw image binary blob data by its hash or identifier. */
     suspend fun loadImageBlob(id: String): ByteArray? {
-        return referenceItemsRepository.getImageBlob(id)
+        return imageRepository?.getImageBlob(id)
     }
 
     private fun updateItemDetails(intent: Intent.UpdateItemDetails) {
         val currentItem = _state.value.item ?: return
         viewModelScope.launch {
             intent.primaryImageId?.let { primaryId ->
-                imageManagementUseCases.setPrimaryImage(currentItem.id, primaryId)
+                imageManagementUseCases?.setPrimaryImage(currentItem.id, primaryId)
             }
             val updated =
                 updateItemDetailsUseCase.updateItemDetails(
@@ -509,7 +535,7 @@ class ItemDetailsViewModel(
         val currentItem = _state.value.item ?: return
         viewModelScope.launch {
             try {
-                imageManagementUseCases.addImage(currentItem.id, imageData, isAltImage)
+                imageManagementUseCases?.addImage(currentItem.id, imageData, isAltImage)
                 loadItem(currentItem.id)
                 DatabaseSettingsEventBus.notifyReferenceItemUpdated(currentItem.id)
             } catch (e: CancellationException) {
@@ -526,7 +552,7 @@ class ItemDetailsViewModel(
     ) {
         viewModelScope.launch {
             try {
-                imageManagementUseCases.toggleAltImage(imageId, isAltImage)
+                imageManagementUseCases?.toggleAltImage(imageId, isAltImage)
                 val itemId = _state.value.item?.id ?: ""
                 if (itemId.isNotEmpty()) {
                     DatabaseSettingsEventBus.notifyReferenceItemUpdated(itemId)
@@ -541,7 +567,7 @@ class ItemDetailsViewModel(
 
     private fun deleteImage(imageId: String) {
         viewModelScope.launch {
-            imageManagementUseCases.deleteImage(imageId)
+            imageManagementUseCases?.deleteImage(imageId)
             _state.value.item?.id?.let {
                 loadItem(it)
                 DatabaseSettingsEventBus.notifyReferenceItemUpdated(it)
@@ -552,7 +578,7 @@ class ItemDetailsViewModel(
     private fun setPrimaryImage(imageId: String) {
         viewModelScope.launch {
             val currentItem = _state.value.item ?: return@launch
-            imageManagementUseCases.setPrimaryImage(currentItem.id, imageId)
+            imageManagementUseCases?.setPrimaryImage(currentItem.id, imageId)
             DatabaseSettingsEventBus.notifyReferenceItemUpdated(currentItem.id)
         }
     }
@@ -563,7 +589,7 @@ class ItemDetailsViewModel(
     ) {
         viewModelScope.launch {
             try {
-                imageManagementUseCases.updateImageCaption(imageId, caption)
+                imageManagementUseCases?.updateImageCaption(imageId, caption)
                 val itemId = _state.value.item?.id ?: ""
                 if (itemId.isNotEmpty()) {
                     DatabaseSettingsEventBus.notifyReferenceItemUpdated(itemId)
@@ -579,7 +605,7 @@ class ItemDetailsViewModel(
     private fun reorderImages(imageIds: List<String>) {
         viewModelScope.launch {
             val currentItem = _state.value.item ?: return@launch
-            imageManagementUseCases.reorderImages(currentItem.id, imageIds)
+            imageManagementUseCases?.reorderImages(currentItem.id, imageIds)
             loadItem(currentItem.id)
             DatabaseSettingsEventBus.notifyReferenceItemUpdated(currentItem.id)
         }

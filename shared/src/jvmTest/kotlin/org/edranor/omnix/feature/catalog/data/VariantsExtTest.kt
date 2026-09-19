@@ -17,7 +17,7 @@ import kotlin.test.assertNotNull
 
 class VariantsExtTest {
     private lateinit var database: OmnixDatabase
-    private lateinit var repository: ReferenceItemsRepository
+    private lateinit var repository: ReferenceItemsRepositoryImpl
 
     @BeforeTest
     fun setup() {

@@ -23,6 +23,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
@@ -38,11 +39,11 @@ import kotlin.io.encoding.ExperimentalEncodingApi
  * Root data transfer object representing an exported Omnix JSON catalog archive.
  *
  * @property source Application identifier signature ("Omnix").
- * @property version Export data format version.
- * @property dbSchemaVersion Database schema version at the time of export.
- * @property categoryName Primary category name exported.
- * @property systemSettings Optional system settings key-value pairs included in the export.
- * @property items Collection of exported catalog items with enriched reference data.
+ * @property version Data interchange format version.
+ * @property dbSchemaVersion Database migration level when exported.
+ * @property categoryName Categorization label of exported items.
+ * @property systemSettings Optional snapshot of system configuration key-values.
+ * @property items Ordered collection of exported items.
  */
 @Serializable
 data class OmnixExportData(
@@ -100,7 +101,11 @@ class JsonExporter(
     private val publishersRepository: PublishersRepository,
     private val databaseSettingsRepository: DatabaseSettingsRepository,
     private val referenceItemsRepository: ReferenceItemsRepository,
+    imageRepository: ImageRepository? = null,
 ) {
+    private val imageRepository: ImageRepository? =
+        imageRepository ?: (referenceItemsRepository as? ImageRepository)
+
     /**
      * Exports reference items to a JSON string formatted for Omnix import.
      *
@@ -180,7 +185,7 @@ class JsonExporter(
         includeImages: Boolean,
     ): List<ExportImageModel>? {
         if (!includeImages) return null
-        val dbImages = referenceItemsRepository.getAllReferenceItemImages().filter { it.referenceItemId == item.id }
+        val dbImages = imageRepository?.getAllReferenceItemImages()?.filter { it.referenceItemId == item.id } ?: emptyList()
         return dbImages.mapNotNull { dbImg ->
             val bytes = dbImg.imageData
             if (bytes != null && bytes.isNotEmpty()) {

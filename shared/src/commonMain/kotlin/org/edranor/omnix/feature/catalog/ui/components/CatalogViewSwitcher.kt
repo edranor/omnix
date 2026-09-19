@@ -15,6 +15,7 @@ import org.edranor.omnix.ui.components.table.LayoutMode
 import org.edranor.omnix.ui.components.table.LayoutState
 import org.edranor.omnix.ui.components.table.TableColumn
 
+@Suppress("UndocumentedPublicFunction")
 @Composable
 fun CatalogViewSwitcher(
     layoutMode: LayoutMode,
@@ -30,9 +31,9 @@ fun CatalogViewSwitcher(
     gridState: LazyGridState = rememberLazyGridState(),
     onNextPage: () -> Unit,
     variantCache: Map<String, List<ReferenceItemModel>>,
-    onLoadMajorVariants: (String, String) -> Unit,
-    onLoadMinorVariants: (String, String) -> Unit,
-    onLoadOverprintVariants: (String, String) -> Unit,
+    onLoadMajorVariants: (sourceId: String, sourceRef: String) -> Unit,
+    onLoadMinorVariants: (sourceId: String, sourceRef: String) -> Unit,
+    onLoadOverprintVariants: (sourceId: String, sourceRef: String) -> Unit,
     tableTitleFieldCount: Int,
     tableRepeatedTitleColumnIds: Set<String>,
     tableColumnSpacing: Float,

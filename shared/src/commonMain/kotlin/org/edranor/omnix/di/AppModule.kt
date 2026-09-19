@@ -67,20 +67,23 @@ val appModule =
         }
 
         factory { org.edranor.omnix.feature.catalog.domain.usecase.ImageManagementUseCases(get()) }
+        factory { org.edranor.omnix.feature.catalog.domain.usecase.LoadItemVariantsUseCase(get()) }
         factory { org.edranor.omnix.feature.catalog.domain.usecase.SearchUseCases(get()) }
         factory { CatalogLayoutViewModel(getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull()) }
         factory {
             CatalogViewModel(
-                getOrNull(),
-                getOrNull(),
-                getOrNull(),
-                getOrNull(),
-                getOrNull(),
-                getOrNull(),
-                getOrNull(),
-                getOrNull(),
-                get(),
+                repository = getOrNull(),
+                categoriesRepository = getOrNull(),
+                settingsRepository = getOrNull(),
+                exportUseCases = getOrNull(),
+                searchUseCases = getOrNull(),
+                imageManagementUseCases = getOrNull(),
+                toolExecutor = getOrNull(),
+                customToolsManager = getOrNull(),
+                coreSchemaManager = get(),
                 inventoryRepository = getOrNull(),
+                variantsRepository = getOrNull(),
+                imageRepository = getOrNull(),
             )
         }
         factory { org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel(getOrNull()) }
@@ -104,20 +107,32 @@ val appModule =
         factory { org.edranor.omnix.feature.catalog.presentation.BlueprintManagerViewModel(getOrNull(), getOrNull(), getOrNull()) }
         factory {
             org.edranor.omnix.feature.catalog.presentation.ItemDetailsViewModel(
-                get(),
-                getOrNull(),
-                getOrNull(),
-                getOrNull(),
-                getOrNull(),
-                getOrNull(),
-                getOrNull(),
-                getOrNull(),
-                get(),
+                referenceItemsRepository = get(),
+                categoriesRepository = getOrNull(),
+                dataSourcesRepository = getOrNull(),
+                customToolsManager = getOrNull(),
+                toolExecutor = getOrNull(),
+                databaseSettingsRepository = getOrNull(),
+                imageManagementUseCases = getOrNull(),
+                searchUseCases = getOrNull(),
+                coreSchemaManager = get(),
                 inventoryRepository = getOrNull(),
+                imageRepository = getOrNull(),
+                tagRepository = getOrNull(),
+                variantsRepository = getOrNull(),
+                variantsUseCase = getOrNull(),
             )
         }
         factory { TransformationRulesViewModel(get(), get(), get(), get()) }
-        factory { org.edranor.omnix.feature.inventory.presentation.InventoryAllocationViewModel(get(), get(), get(), get()) }
+        factory {
+            org.edranor.omnix.feature.inventory.presentation.InventoryAllocationViewModel(
+                inventoryRepository = get(),
+                conditionsRepository = get(),
+                referenceItemsRepository = get(),
+                categoriesRepository = get(),
+                imageRepository = getOrNull(),
+            )
+        }
         factory { org.edranor.omnix.feature.inventory.presentation.LocationManagementViewModel(get()) }
         factory { org.edranor.omnix.exporter.InventoryExporter() }
         factory {
@@ -131,6 +146,7 @@ val appModule =
                 settingsRepository = getOrNull(),
                 toolExecutor = getOrNull(),
                 customToolsManager = getOrNull(),
+                imageRepository = getOrNull(),
             )
         }
         factory {
@@ -150,13 +166,14 @@ val appModule =
         factory { org.edranor.omnix.feature.reports.domain.PageSetAutoLayoutEngine(get()) }
         factory {
             org.edranor.omnix.feature.reports.presentation.PageEditorViewModel(
-                get(),
-                get(),
-                get(),
-                get(),
-                get(),
-                get(),
-                get(),
+                pageSetRepository = get(),
+                autoLayoutEngine = get(),
+                referenceItemsRepository = get(),
+                settingsRepository = get(),
+                albumEasyGenerator = get(),
+                albumEasyRunner = get(),
+                categoriesRepository = get(),
+                imageRepository = getOrNull(),
             )
         }
     }

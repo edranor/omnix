@@ -71,9 +71,9 @@ import org.edranor.omnix.ui.components.table.TableColumn
  * @param visibleColumns The list of columns configured to be visible.
  * @param modifier The modifier to be applied to the card.
  * @param variantCache Cache containing loaded variants.
- * @param onLoadMajorVariants Callback to load major variants.
- * @param onLoadMinorVariants Callback to load minor variants.
- * @param onLoadOverprintVariants Callback to load overprint variants.
+ * @param onLoadMajorVariants Callback to load major variants by sourceId and sourceRef.
+ * @param onLoadMinorVariants Callback to load minor variants by sourceId and sourceRef.
+ * @param onLoadOverprintVariants Callback to load overprint variants by sourceId and sourceRef.
  * @param columnSpacing The spacing between body columns within the card.
  * @param imageSpacing The spacing between the image and the first body column.
  * @param imageSize The size of the image.
@@ -93,7 +93,7 @@ import org.edranor.omnix.ui.components.table.TableColumn
  */
 
 @OptIn(ExperimentalFoundationApi::class)
-@Suppress("FunctionName", "ktlint:standard:function-naming")
+@Suppress("FunctionName", "ktlint:standard:function-naming", "OutdatedDocumentation")
 @Composable
 fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCard(
     item: T,
@@ -103,9 +103,9 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
     fieldReserveSpaces: Map<String, Boolean> = emptyMap(),
     modifier: Modifier = Modifier,
     variantCache: Map<String, List<ReferenceItemModel>>,
-    onLoadMajorVariants: ((String, String) -> Unit)? = null,
-    onLoadMinorVariants: ((String, String) -> Unit)? = null,
-    onLoadOverprintVariants: ((String, String) -> Unit)? = null,
+    onLoadMajorVariants: ((sourceId: String, sourceRef: String) -> Unit)? = null,
+    onLoadMinorVariants: ((sourceId: String, sourceRef: String) -> Unit)? = null,
+    onLoadOverprintVariants: ((sourceId: String, sourceRef: String) -> Unit)? = null,
     columnSpacing: Float = 32f,
     imageSpacing: Float = 16f,
     imageSize: Float = 120f,

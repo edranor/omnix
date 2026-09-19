@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.generateUuidString
+import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.inventory.domain.InventoryFieldDefinition
 import org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel
@@ -145,13 +146,18 @@ sealed interface InventoryAllocationAction {
  * @param conditionsRepository Repository for condition grading definitions.
  * @param referenceItemsRepository Repository for catalog reference items.
  * @param categoriesRepository Repository for category definitions and schema configurations.
+ * @param imageRepository Optional repository for querying image blobs.
  */
 class InventoryAllocationViewModel(
     private val inventoryRepository: InventoryRepository,
     private val conditionsRepository: ConditionsRepository,
     private val referenceItemsRepository: ReferenceItemsRepository,
     private val categoriesRepository: CategoriesRepository,
+    imageRepository: ImageRepository? = null,
 ) : ViewModel() {
+    private val imageRepository: ImageRepository? =
+        imageRepository ?: (referenceItemsRepository as? ImageRepository)
+
     private val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 
     private val _state = MutableStateFlow(InventoryAllocationViewState())
@@ -517,6 +523,6 @@ class InventoryAllocationViewModel(
      * Loads raw image binary blob data by its ID.
      */
     suspend fun loadImageBlob(id: String): ByteArray? {
-        return referenceItemsRepository.getImageBlob(id)
+        return imageRepository?.getImageBlob(id)
     }
 }

@@ -812,6 +812,7 @@ class ReferenceItemsRepositoryImpl(
  * @param publishersRepository Repository for managing publishers.
  * @return Fully configured [ReferenceItemsRepository].
  */
+@Suppress("FunctionNaming", "ktlint:standard:function-naming")
 fun ReferenceItemsRepository(
     database: OmnixDatabase,
     driver: app.cash.sqldelight.db.SqlDriver,
@@ -820,7 +821,7 @@ fun ReferenceItemsRepository(
     tagRepository: TagRepository = TagRepository(database, dispatcher),
     variantsRepository: VariantsRepository = VariantsRepository(database, dispatcher),
     publishersRepository: PublishersRepository = PublishersRepository(database, dispatcher),
-): ReferenceItemsRepository =
+): ReferenceItemsRepositoryImpl =
     ReferenceItemsRepositoryImpl(
         database = database,
         driver = driver,

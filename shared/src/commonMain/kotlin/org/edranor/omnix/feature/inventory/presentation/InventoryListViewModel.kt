@@ -32,6 +32,7 @@ import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.QueryChipHelper
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.ToolExecutor
+import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.usecase.CategorySchemaUseCases
 import org.edranor.omnix.feature.catalog.domain.usecase.ExecuteToolUseCase
@@ -85,6 +86,7 @@ data class InventoryListViewState(
  * @param settingsRepository Optional repository managing active database settings.
  * @param toolExecutor Engine for launching external custom tools or plugins.
  * @param customToolsManager Manager of configured custom tools.
+ * @param imageRepository Optional repository for querying image blobs.
  */
 class InventoryListViewModel(
     private val repository: InventoryRepository?,
@@ -96,7 +98,11 @@ class InventoryListViewModel(
     private val settingsRepository: SettingsRepository? = null,
     toolExecutor: ToolExecutor? = null,
     private val customToolsManager: CustomToolsManager? = null,
+    imageRepository: ImageRepository? = null,
 ) : ViewModel() {
+    private val imageRepository: ImageRepository? =
+        imageRepository ?: (referenceItemsRepository as? ImageRepository)
+
     private val categorySchemaUseCases: CategorySchemaUseCases? =
         categorySchemaUseCases ?: coreSchemaManager?.let {
             CategorySchemaUseCases(categoriesRepository, it, referenceItemsRepository)
@@ -104,7 +110,7 @@ class InventoryListViewModel(
 
     private val executeToolUseCase: ExecuteToolUseCase? =
         if (toolExecutor != null && referenceItemsRepository != null) {
-            ExecuteToolUseCase(toolExecutor, referenceItemsRepository)
+            ExecuteToolUseCase(toolExecutor, referenceItemsRepository, this.imageRepository)
         } else {
             null
         }
@@ -495,7 +501,7 @@ class InventoryListViewModel(
      * @return Byte array containing image data, or null if not found.
      */
     suspend fun loadImageBlob(id: String): ByteArray? {
-        return referenceItemsRepository?.getImageBlob(id)
+        return imageRepository?.getImageBlob(id)
     }
 
     private suspend fun getAllItemsForExport(): List<InventoryItemDetailsModel> {

@@ -19,8 +19,10 @@ package org.edranor.omnix.importer
 
 import kotlinx.serialization.json.Json
 import org.edranor.omnix.exporter.OmnixExportData
+import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.domain.repository.VariantsRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.DataSourcesRepository
@@ -39,7 +41,14 @@ class OmnixJsonImporter(
     private val referenceItemsRepository: ReferenceItemsRepository,
     private val dataSourcesRepository: DataSourcesRepository,
     private val inventoryRepository: org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository? = null,
+    variantsRepository: VariantsRepository? = null,
+    imageRepository: ImageRepository? = null,
 ) {
+    private val variantsRepository: VariantsRepository? =
+        variantsRepository ?: (referenceItemsRepository as? VariantsRepository)
+    private val imageRepository: ImageRepository? =
+        imageRepository ?: (referenceItemsRepository as? ImageRepository)
+
     private val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 
     /**
@@ -247,7 +256,7 @@ class OmnixJsonImporter(
 
                     exportItem.images?.forEach { img ->
                         val bytes = Base64.decode(img.base64Data)
-                        referenceItemsRepository.insertImage(
+                        imageRepository?.insertImage(
                             itemId = itemToInsert.id,
                             imageData = bytes,
                             // optional: keep the same ID or generate new
@@ -264,7 +273,7 @@ class OmnixJsonImporter(
             }
         }
 
-        referenceItemsRepository.normalizeMinorVariantRoots()
+        variantsRepository?.normalizeMinorVariantRoots()
 
         return ImportResult(importedCount, errors, exportData.systemSettings)
     }

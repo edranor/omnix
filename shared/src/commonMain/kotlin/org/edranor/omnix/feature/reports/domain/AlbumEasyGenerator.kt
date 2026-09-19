@@ -50,7 +50,7 @@ class AlbumEasyGenerator(
                 val elementModels =
                     elements.map { element ->
                         val refId = element.referenceItemId
-                        val typeUpper = element.elementType.uppercase()
+                        val typeUpper = element.elementType.name
                         var w = element.width ?: 40.0
                         var h = element.height ?: 40.0
                         var title = ""
@@ -73,7 +73,7 @@ class AlbumEasyGenerator(
                                 } catch (e: Exception) {
                                 }
                             }
-                        } else if (typeUpper in listOf("VSPACER", "VERTICAL_SPACER")) {
+                        } else if (element.elementType == PageElementType.VSPACER) {
                             val vHeight = element.height ?: element.width ?: 10.0
                             h = vHeight
                             w = 0.0
@@ -89,7 +89,7 @@ class AlbumEasyGenerator(
                             "height" to h,
                             "v_space" to h,
                             "text_content" to escapedText,
-                            "text_alignment" to (element.textAlignment ?: "CENTER"),
+                            "text_alignment" to (element.textAlignment?.code ?: "CENTER"),
                             "font_family" to (element.fontFamily ?: page.fontFamily ?: "HN"),
                             "font_size" to (element.fontSize ?: page.fontSize ?: 10.0),
                             "item" to refItem,
@@ -167,7 +167,7 @@ class AlbumEasyGenerator(
     ): String {
         val hasVSpacers =
             pages.any { (_, elems) ->
-                elems.any { it.elementType.uppercase() in listOf("VSPACER", "VERTICAL_SPACER") }
+                elems.any { it.elementType == PageElementType.VSPACER }
             }
         if (!hasVSpacers || templateContent.contains("VSPACER") || templateContent.contains("VERTICAL_SPACER")) {
             return templateContent

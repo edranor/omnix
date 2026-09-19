@@ -51,20 +51,20 @@ import org.edranor.omnix.theme.Dimens
  * @param item The [ReferenceItemModel] whose variants are to be displayed.
  * @param modifier The modifier to be applied to the row.
  * @param variantCache Cache containing loaded variants.
- * @param onLoadMajorVariants Callback to load major variants.
- * @param onLoadMinorVariants Callback to load minor variants.
- * @param onLoadOverprintVariants Callback to load overprint variants.
+ * @param onLoadMajorVariants Callback to load major variants by sourceId and sourceRef.
+ * @param onLoadMinorVariants Callback to load minor variants by sourceId and sourceRef.
+ * @param onLoadOverprintVariants Callback to load overprint variants by sourceId and sourceRef.
  */
-@Suppress("FunctionName")
+@Suppress("FunctionName", "OutdatedDocumentation")
 @Composable
 fun VariantBadges(
     item: ReferenceItemModel,
     modifier: Modifier = Modifier,
     fallbackText: String? = null,
     variantCache: Map<String, List<ReferenceItemModel>> = emptyMap(),
-    onLoadMajorVariants: ((String, String) -> Unit)? = null,
-    onLoadMinorVariants: ((String, String) -> Unit)? = null,
-    onLoadOverprintVariants: ((String, String) -> Unit)? = null,
+    onLoadMajorVariants: ((sourceId: String, sourceRef: String) -> Unit)? = null,
+    onLoadMinorVariants: ((sourceId: String, sourceRef: String) -> Unit)? = null,
+    onLoadOverprintVariants: ((sourceId: String, sourceRef: String) -> Unit)? = null,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall), modifier = modifier) {
         val isDark = androidx.compose.foundation.isSystemInDarkTheme()

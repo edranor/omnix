@@ -21,6 +21,8 @@ import org.edranor.omnix.database.Page_element
 import org.edranor.omnix.database.Page_set
 import org.edranor.omnix.database.Printable_page
 import org.edranor.omnix.database.Printable_page_element_view
+import org.edranor.omnix.feature.reports.domain.PageElementAlignment
+import org.edranor.omnix.feature.reports.domain.PageElementType
 import org.junit.Test
 import kotlin.test.assertEquals
 
@@ -193,12 +195,12 @@ class ReportsMapperTest {
         assertEquals("elem_1", domain.id)
         assertEquals("page_1", domain.pageId)
         assertEquals(1L, domain.sequence)
-        assertEquals("ITEM", domain.elementType)
+        assertEquals(PageElementType.ITEM, domain.elementType)
         assertEquals("ref_1", domain.referenceItemId)
         assertEquals(40.0, domain.width)
         assertEquals(25.0, domain.height)
         assertEquals("Description text", domain.textContent)
-        assertEquals("CENTER", domain.textAlignment)
+        assertEquals(PageElementAlignment.CENTER, domain.textAlignment)
         assertEquals("HN", domain.fontFamily)
         assertEquals(10.0, domain.fontSize)
         assertEquals(50.0, domain.hPosition)
@@ -250,7 +252,7 @@ class ReportsMapperTest {
                 id = "view_elem_1",
                 page_id = "page_10",
                 sequence = 1L,
-                element_type = "IMAGE",
+                element_type = "ITEM",
                 reference_item_id = "ref_10",
                 width = 50.0,
                 height = 30.0,
@@ -271,7 +273,8 @@ class ReportsMapperTest {
         val domain = view.toDomainModel()
         assertEquals("view_elem_1", domain.id)
         assertEquals("page_10", domain.pageId)
-        assertEquals("IMAGE", domain.elementType)
+        assertEquals(PageElementType.ITEM, domain.elementType)
+        assertEquals(PageElementAlignment.LEFT, domain.textAlignment)
         assertEquals(50.0, domain.width)
         assertEquals(30.0, domain.height)
         assertEquals("Penny Red", domain.referenceTitle)

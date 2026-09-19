@@ -5,6 +5,7 @@ import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.ToolExecutor
 import org.edranor.omnix.feature.catalog.domain.ToolUpdateHelper
+import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
@@ -14,10 +15,12 @@ import kotlin.io.encoding.ExperimentalEncodingApi
  *
  * @property toolExecutor Service for invoking external tools.
  * @property repository Repository for updating modified catalog items.
+ * @property imageRepository Optional repository for storing images created by tools.
  */
 class ExecuteToolUseCase(
     private val toolExecutor: ToolExecutor,
     private val repository: ReferenceItemsRepository,
+    private val imageRepository: ImageRepository? = repository as? ImageRepository,
 ) {
     /**
      * Executes a tool against an individual reference item and updates the item if instructed.
@@ -140,7 +143,7 @@ class ExecuteToolUseCase(
         return try {
             @OptIn(ExperimentalEncodingApi::class)
             val imageBytes = Base64.decode(newImageBase64)
-            repository.insertImage(
+            imageRepository?.insertImage(
                 itemId = intermediateItem.id,
                 imageData = imageBytes,
                 isPrimary = false,

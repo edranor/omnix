@@ -14,8 +14,11 @@ enum class ImportConflictResolution {
 
 class BulkImageImportUseCase(
     private val referenceItemsRepository: ReferenceItemsRepository,
-    private val imageRepository: ImageRepository = referenceItemsRepository,
+    imageRepository: ImageRepository? = null,
 ) {
+    private val imageRepository: ImageRepository =
+        imageRepository ?: (referenceItemsRepository as? ImageRepository)
+            ?: throw IllegalArgumentException("ImageRepository must be provided")
     private val mutex = Mutex()
     private var cachedDataSources: List<DataSourceModel>? = null
     private val cachedSourceRefs = mutableMapOf<String, List<String>>()

@@ -40,7 +40,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReferenceItemsRepositoryTest {
     private lateinit var database: OmnixDatabase
-    private lateinit var repository: ReferenceItemsRepository
+    private lateinit var repository: ReferenceItemsRepositoryImpl
     private lateinit var categoriesRepository: CategoriesRepository
 
     @Before

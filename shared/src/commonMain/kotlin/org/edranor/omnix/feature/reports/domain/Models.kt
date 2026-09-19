@@ -126,17 +126,82 @@ data class PageModel(
 }
 
 /**
- * Domain model representing a visual element positioned on a page set page.
+ * Visual element types supported on printable album pages.
+ */
+enum class PageElementType {
+    ITEM,
+    TEXT,
+    SPACER,
+    VSPACER,
+    LINE_BREAK,
+    ;
+
+    companion object {
+        /**
+         * Resolves a [PageElementType] from a string name, handling casing and aliases.
+         * Falls back to [ITEM] for unknown, null, or blank types.
+         */
+        fun fromString(value: String?): PageElementType {
+            if (value.isNullOrBlank()) return ITEM
+            return when (value.trim().uppercase()) {
+                "ITEM" -> ITEM
+                "TEXT" -> TEXT
+                "SPACER" -> SPACER
+                "VSPACER", "VERTICAL_SPACER", "V_SPACER" -> VSPACER
+                "LINE_BREAK", "LINEBREAK" -> LINE_BREAK
+                else -> ITEM
+            }
+        }
+    }
+}
+
+/**
+ * Text and row justification alignments for album page elements.
+ *
+ * @property code Database storage and template serialization code.
+ */
+enum class PageElementAlignment(val code: String) {
+    LEFT("LEFT"),
+    CENTER("CENTER"),
+    RIGHT("RIGHT"),
+    JUSTIFY("JUSTIFY"),
+    FIXED_SPACING("FS"),
+    EQUAL_SPACING("ES"),
+    LEFT_SPACING("LS"),
+    ;
+
+    companion object {
+        /**
+         * Resolves a [PageElementAlignment] from a string code or name, handling casing and aliases.
+         */
+        fun fromString(value: String?): PageElementAlignment? {
+            if (value.isNullOrBlank()) return null
+            return when (value.trim().uppercase()) {
+                "LEFT", "L" -> LEFT
+                "CENTER", "C" -> CENTER
+                "RIGHT", "R" -> RIGHT
+                "JUSTIFY", "JUSTIFIED", "J" -> JUSTIFY
+                "FS", "FIXED_SPACING", "FULL_SPACING" -> FIXED_SPACING
+                "ES", "EQUAL_SPACING" -> EQUAL_SPACING
+                "LS", "LEFT_SPACING" -> LEFT_SPACING
+                else -> null
+            }
+        }
+    }
+}
+
+/**
+ * Domain representation of a visual element placed on a printable album page.
  *
  * @property id Unique identifier of the page element.
  * @property pageId ID of the parent page.
  * @property sequence Ordering sequence of the element on the page.
- * @property elementType Type of element (e.g. "ITEM", "TEXT", "SPACER", "LINE_BREAK").
+ * @property elementType Type of element ([PageElementType]).
  * @property referenceItemId Optional ID of the catalog reference item depicted.
  * @property width Element width in millimeters.
  * @property height Element height or vertical spacing in millimeters.
  * @property textContent Text content if this element displays text.
- * @property textAlignment Alignment of text ("LEFT", "CENTER", "RIGHT", "JUSTIFY", or for LINE_BREAK: "FS", "ES", "LS").
+ * @property textAlignment Alignment of text or row justification ([PageElementAlignment]).
  * @property hPosition Explicit horizontal coordinate offset in millimeters.
  * @property vPosition Explicit vertical coordinate offset in millimeters.
  * @property fontFamily Optional font family for text elements.
@@ -152,12 +217,12 @@ data class PageElementModel(
     val id: String,
     val pageId: String,
     val sequence: Long,
-    val elementType: String,
+    val elementType: PageElementType,
     val referenceItemId: String? = null,
     val width: Double? = null,
     val height: Double? = null,
     val textContent: String? = null,
-    val textAlignment: String? = null,
+    val textAlignment: PageElementAlignment? = null,
     val hPosition: Double? = null,
     val vPosition: Double? = null,
     val fontFamily: String? = null,
@@ -168,4 +233,49 @@ data class PageElementModel(
     val referenceFaceValue: String? = null,
     val referenceCountryName: String? = null,
     val referenceImagePath: String? = null,
-)
+) {
+    /**
+     * Secondary constructor accepting string representations for [elementType] and [textAlignment].
+     */
+    constructor(
+        id: String,
+        pageId: String,
+        sequence: Long,
+        elementType: String,
+        referenceItemId: String? = null,
+        width: Double? = null,
+        height: Double? = null,
+        textContent: String? = null,
+        textAlignment: String? = null,
+        hPosition: Double? = null,
+        vPosition: Double? = null,
+        fontFamily: String? = null,
+        fontSize: Double? = null,
+        referenceTitle: String? = null,
+        referenceYear: Long? = null,
+        referenceDate: String? = null,
+        referenceFaceValue: String? = null,
+        referenceCountryName: String? = null,
+        referenceImagePath: String? = null,
+    ) : this(
+        id = id,
+        pageId = pageId,
+        sequence = sequence,
+        elementType = PageElementType.fromString(elementType),
+        referenceItemId = referenceItemId,
+        width = width,
+        height = height,
+        textContent = textContent,
+        textAlignment = PageElementAlignment.fromString(textAlignment),
+        hPosition = hPosition,
+        vPosition = vPosition,
+        fontFamily = fontFamily,
+        fontSize = fontSize,
+        referenceTitle = referenceTitle,
+        referenceYear = referenceYear,
+        referenceDate = referenceDate,
+        referenceFaceValue = referenceFaceValue,
+        referenceCountryName = referenceCountryName,
+        referenceImagePath = referenceImagePath,
+    )
+}

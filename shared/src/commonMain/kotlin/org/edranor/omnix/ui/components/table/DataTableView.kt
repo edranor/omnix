@@ -62,7 +62,7 @@ import org.edranor.omnix.ui.components.pageUpDownScroll
  * @param onDeleteReferenceItem Callback invoked to delete an item.
  * @param onViewReferenceItem Callback invoked to view an item.
  */
-@Suppress("FunctionName", "ktlint:standard:function-naming")
+@Suppress("FunctionName", "ktlint:standard:function-naming", "OutdatedDocumentation")
 @Composable
 fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> DataTableView(
     items: List<T>,
@@ -73,9 +73,9 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> DataTableView(
     listState: LazyListState = rememberLazyListState(),
     onNextPage: () -> Unit,
     variantCache: Map<String, List<ReferenceItemModel>>,
-    onLoadMajorVariants: (String, String) -> Unit,
-    onLoadMinorVariants: (String, String) -> Unit,
-    onLoadOverprintVariants: (String, String) -> Unit,
+    onLoadMajorVariants: (sourceId: String, sourceRef: String) -> Unit,
+    onLoadMinorVariants: (sourceId: String, sourceRef: String) -> Unit,
+    onLoadOverprintVariants: (sourceId: String, sourceRef: String) -> Unit,
     tableTitleFieldCount: Int = 0,
     tableRepeatedTitleColumnIds: Set<String> = emptySet(),
     tableColumnSpacing: Float = 16f,

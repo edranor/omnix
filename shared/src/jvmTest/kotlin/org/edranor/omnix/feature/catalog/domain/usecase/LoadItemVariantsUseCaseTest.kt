@@ -27,6 +27,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepositoryImpl
 import org.edranor.omnix.feature.catalog.domain.CategoryId
 import org.edranor.omnix.feature.catalog.domain.DataSourceId
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
@@ -42,7 +43,7 @@ import kotlin.test.assertTrue
 class LoadItemVariantsUseCaseTest {
     private val testDispatcher = UnconfinedTestDispatcher()
     private lateinit var database: OmnixDatabase
-    private lateinit var repository: ReferenceItemsRepository
+    private lateinit var repository: ReferenceItemsRepositoryImpl
     private lateinit var variantsUseCase: LoadItemVariantsUseCase
 
     @Before

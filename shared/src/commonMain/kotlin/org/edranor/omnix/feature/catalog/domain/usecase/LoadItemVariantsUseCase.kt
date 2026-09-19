@@ -20,7 +20,7 @@ package org.edranor.omnix.feature.catalog.domain.usecase
 import kotlinx.coroutines.flow.Flow
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.VariantType
-import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.domain.repository.VariantsRepository
 
 /**
  * Use case resolving and observing major, minor, and overprint variants for a given item.
@@ -28,7 +28,7 @@ import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsReposit
  * @property repository Repository providing variant queries.
  */
 class LoadItemVariantsUseCase(
-    private val repository: ReferenceItemsRepository,
+    private val repository: VariantsRepository,
 ) {
     /**
      * Observes major variants linked to the item's major root reference.

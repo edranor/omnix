@@ -30,7 +30,7 @@ import org.edranor.omnix.feature.inventory.domain.InventorySummaryModel
  * Domain interface for managing collectible reference items.
  */
 @Suppress("TooManyFunctions")
-interface ReferenceItemsRepository : ImageRepository, TagRepository, VariantsRepository {
+interface ReferenceItemsRepository {
     /**
      * Retrieves a paged list of reference items.
      *

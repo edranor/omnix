@@ -39,7 +39,7 @@ class JsonExporterTest {
     private lateinit var driver: SqlDriver
     private lateinit var exporter: JsonExporter
     private lateinit var categoriesRepository: CategoriesRepository
-    private lateinit var referenceItemsRepository: org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
+    private lateinit var referenceItemsRepository: org.edranor.omnix.feature.catalog.data.ReferenceItemsRepositoryImpl
 
     @BeforeTest
     fun setup() {

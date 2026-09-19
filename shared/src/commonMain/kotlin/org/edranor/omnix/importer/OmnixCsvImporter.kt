@@ -23,6 +23,7 @@ import kotlinx.serialization.json.put
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.domain.repository.VariantsRepository
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.feature.referencedata.domain.DataSourceModel
@@ -45,7 +46,11 @@ class OmnixCsvImporter(
     private val publishersRepository: PublishersRepository,
     private val referenceItemsRepository: ReferenceItemsRepository,
     private val dataSourcesRepository: DataSourcesRepository,
+    variantsRepository: VariantsRepository? = null,
 ) {
+    private val variantsRepository: VariantsRepository? =
+        variantsRepository ?: (referenceItemsRepository as? VariantsRepository)
+
     @Suppress("CyclomaticComplexMethod")
     private val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 
@@ -330,7 +335,7 @@ class OmnixCsvImporter(
             }
         }
 
-        referenceItemsRepository.normalizeMinorVariantRoots()
+        variantsRepository?.normalizeMinorVariantRoots()
 
         return ImportResult(importedCount, errors, settingsMap)
     }

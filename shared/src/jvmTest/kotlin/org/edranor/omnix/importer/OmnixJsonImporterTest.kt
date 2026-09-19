@@ -25,6 +25,7 @@ import kotlinx.coroutines.test.runTest
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.PublishersRepository
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepositoryImpl
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.edranor.omnix.feature.referencedata.data.CountriesRepository
 import org.edranor.omnix.feature.referencedata.data.DataSourcesRepository
@@ -37,7 +38,7 @@ class OmnixJsonImporterTest {
     private lateinit var database: OmnixDatabase
     private lateinit var driver: SqlDriver
     private lateinit var importer: OmnixJsonImporter
-    private lateinit var referenceItemsRepository: ReferenceItemsRepository
+    private lateinit var referenceItemsRepository: ReferenceItemsRepositoryImpl
 
     @BeforeTest
     fun setup() {

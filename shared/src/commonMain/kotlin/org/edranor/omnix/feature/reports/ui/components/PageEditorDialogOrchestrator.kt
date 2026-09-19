@@ -18,6 +18,8 @@
 package org.edranor.omnix.feature.reports.ui.components
 
 import androidx.compose.runtime.Composable
+import org.edranor.omnix.feature.reports.domain.PageElementAlignment
+import org.edranor.omnix.feature.reports.domain.PageElementType
 import org.edranor.omnix.feature.reports.presentation.PageEditorViewModel
 import org.edranor.omnix.feature.reports.presentation.PageEditorViewState
 import org.edranor.omnix.feature.reports.ui.CatalogPickerDialog
@@ -132,9 +134,9 @@ fun PageEditorDialogOrchestrator(
                 if (editingElementId == null) {
                     viewModel.processIntent(
                         PageEditorViewModel.Action.AddElement(
-                            type = "TEXT",
+                            type = PageElementType.TEXT,
                             textContent = content,
-                            textAlignment = alignment,
+                            textAlignment = PageElementAlignment.fromString(alignment),
                             fontFamily = family,
                             fontSize = parsedSize,
                         ),
@@ -146,7 +148,7 @@ fun PageEditorDialogOrchestrator(
                             PageEditorViewModel.Action.UpdateElement(
                                 element.copy(
                                     textContent = content,
-                                    textAlignment = alignment,
+                                    textAlignment = PageElementAlignment.fromString(alignment),
                                     fontFamily = family,
                                     fontSize = parsedSize,
                                 ),
@@ -171,7 +173,12 @@ fun PageEditorDialogOrchestrator(
             initialWidth = newSpacerWidth,
             onConfirm = { width ->
                 if (editingElementId == null) {
-                    viewModel.processIntent(PageEditorViewModel.Action.AddElement(type = "SPACER", width = width))
+                    viewModel.processIntent(
+                        PageEditorViewModel.Action.AddElement(
+                            type = PageElementType.SPACER,
+                            width = width,
+                        ),
+                    )
                 } else {
                     val element = elements.find { it.id == editingElementId }
                     if (element != null) {
@@ -195,7 +202,12 @@ fun PageEditorDialogOrchestrator(
             initialHeight = newVSpacerHeight,
             onConfirm = { height ->
                 if (editingElementId == null) {
-                    viewModel.processIntent(PageEditorViewModel.Action.AddElement(type = "VSPACER", height = height))
+                    viewModel.processIntent(
+                        PageEditorViewModel.Action.AddElement(
+                            type = PageElementType.VSPACER,
+                            height = height,
+                        ),
+                    )
                 } else {
                     val element = elements.find { it.id == editingElementId }
                     if (element != null) {
@@ -223,8 +235,8 @@ fun PageEditorDialogOrchestrator(
                 if (editingElementId == null) {
                     viewModel.processIntent(
                         PageEditorViewModel.Action.AddElement(
-                            type = "LINE_BREAK",
-                            textAlignment = rowAlignment,
+                            type = PageElementType.LINE_BREAK,
+                            textAlignment = PageElementAlignment.fromString(rowAlignment),
                             fontFamily = family,
                             fontSize = parsedSize,
                         ),
@@ -235,7 +247,7 @@ fun PageEditorDialogOrchestrator(
                         viewModel.processIntent(
                             PageEditorViewModel.Action.UpdateElement(
                                 element.copy(
-                                    textAlignment = rowAlignment,
+                                    textAlignment = PageElementAlignment.fromString(rowAlignment),
                                     fontFamily = family,
                                     fontSize = parsedSize,
                                 ),

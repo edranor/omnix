@@ -153,9 +153,9 @@ class PageElementOperationsUseCaseTest {
             }
 
             assertEquals(3, currentElements.size)
-            assertEquals("FS", currentElements[0].textAlignment)
-            assertEquals("ES", currentElements[1].textAlignment)
-            assertEquals("LS", currentElements[2].textAlignment)
+            assertEquals(PageElementAlignment.FIXED_SPACING, currentElements[0].textAlignment)
+            assertEquals(PageElementAlignment.EQUAL_SPACING, currentElements[1].textAlignment)
+            assertEquals(PageElementAlignment.LEFT_SPACING, currentElements[2].textAlignment)
         }
 
     @Test

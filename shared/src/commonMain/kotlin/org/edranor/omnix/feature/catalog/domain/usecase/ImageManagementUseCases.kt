@@ -1,7 +1,7 @@
 package org.edranor.omnix.feature.catalog.domain.usecase
 
 import kotlinx.coroutines.flow.firstOrNull
-import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 
 /**
  * Use case coordinator for attaching, modifying, reordering, and removing images on catalog items.
@@ -9,7 +9,7 @@ import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsReposit
  * @property repository Repository for managing catalog image records.
  */
 class ImageManagementUseCases(
-    private val repository: ReferenceItemsRepository,
+    private val repository: ImageRepository,
 ) {
     /**
      * Adds an image to a reference item, automatically appending to the sort order and setting primary if first.

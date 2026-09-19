@@ -16,6 +16,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepositoryImpl
 import org.edranor.omnix.feature.catalog.domain.CategoryId
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
@@ -33,7 +34,7 @@ import kotlin.test.assertTrue
 class ItemDetailsViewModelTest {
     private lateinit var driver: JdbcSqliteDriver
     private lateinit var database: OmnixDatabase
-    private lateinit var referenceItemsRepository: ReferenceItemsRepository
+    private lateinit var referenceItemsRepository: ReferenceItemsRepositoryImpl
     private lateinit var categoriesRepository: CategoriesRepository
     private lateinit var dataSourcesRepository: DataSourcesRepository
     private lateinit var inventoryRepository: org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository

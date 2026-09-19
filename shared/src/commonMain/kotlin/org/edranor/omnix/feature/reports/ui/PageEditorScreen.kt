@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.reports.domain.PageElementModel
+import org.edranor.omnix.feature.reports.domain.PageElementType
 import org.edranor.omnix.feature.reports.presentation.PageEditorViewModel
 import org.edranor.omnix.feature.reports.ui.components.PageEditorDialogOrchestrator
 import org.edranor.omnix.feature.reports.ui.components.PageEditorTopAppBar
@@ -148,29 +149,29 @@ fun PageEditorScreen(
 
     val handleEditElement: (PageElementModel) -> Unit = { element ->
         editingElementId = element.id
-        when (element.elementType.uppercase()) {
-            "TEXT" -> {
+        when (element.elementType) {
+            PageElementType.TEXT -> {
                 newTextContent = element.textContent ?: ""
-                newTextAlignment = element.textAlignment ?: "CENTER"
+                newTextAlignment = element.textAlignment?.code ?: "CENTER"
                 newFontFamily = element.fontFamily ?: "HN"
                 newFontSize = (element.fontSize ?: 10.0).toString()
                 showAddTextDialog = true
             }
-            "SPACER" -> {
+            PageElementType.SPACER -> {
                 newSpacerWidth = element.width?.toString() ?: "10.0"
                 showAddSpacerDialog = true
             }
-            "VSPACER", "VERTICAL_SPACER" -> {
+            PageElementType.VSPACER -> {
                 newVSpacerHeight = (element.height ?: element.width ?: 10.0).toString()
                 showAddVSpacerDialog = true
             }
-            "LINE_BREAK" -> {
-                newRowAlignment = element.textAlignment ?: "FS"
+            PageElementType.LINE_BREAK -> {
+                newRowAlignment = element.textAlignment?.code ?: "FS"
                 newLineBreakFontFamily = element.fontFamily ?: ""
                 newLineBreakFontSize = element.fontSize?.toString() ?: ""
                 showAddLineBreakDialog = true
             }
-            "ITEM" -> {
+            PageElementType.ITEM -> {
                 showAddItemDialog = true
             }
         }

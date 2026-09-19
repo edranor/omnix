@@ -51,7 +51,7 @@ class PageElementOperationsUseCase(
                     id = "el_" + generateUuidString(),
                     pageId = pageId,
                     sequence = nextSeq++,
-                    elementType = "ITEM",
+                    elementType = PageElementType.ITEM,
                     referenceItemId = refId,
                     width = null,
                     textContent = null,
@@ -69,12 +69,12 @@ class PageElementOperationsUseCase(
      *
      * @param pageId Target page ID.
      * @param currentElements Current element list.
-     * @param type Element type identifier ("ITEM", "TEXT", etc.).
+     * @param type Element type identifier ([PageElementType]).
      * @param referenceItemId Optional reference item ID.
      * @param width Optional custom width.
      * @param height Optional custom height or vertical spacing.
      * @param textContent Optional text content for text elements.
-     * @param textAlignment Optional alignment string ("LEFT", "CENTER", "RIGHT", "JUSTIFY", "FS", "ES", "LS").
+     * @param textAlignment Optional alignment ([PageElementAlignment]).
      * @param fontFamily Optional font family for text elements.
      * @param fontSize Optional font size for text elements.
      * @return Updated list of [PageElementModel] for the page.
@@ -82,12 +82,12 @@ class PageElementOperationsUseCase(
     suspend fun addElement(
         pageId: String,
         currentElements: List<PageElementModel>,
-        type: String,
+        type: PageElementType,
         referenceItemId: String? = null,
         width: Double? = null,
         height: Double? = null,
         textContent: String? = null,
-        textAlignment: String? = null,
+        textAlignment: PageElementAlignment? = null,
         fontFamily: String? = null,
         fontSize: Double? = null,
     ): List<PageElementModel> {
@@ -111,6 +111,34 @@ class PageElementOperationsUseCase(
         pageSetRepository.insertElement(newElement)
         return pageSetRepository.getElementsForPage(pageId)
     }
+
+    /**
+     * Backwards-compatible overload for [addElement] accepting string type and alignment.
+     */
+    suspend fun addElement(
+        pageId: String,
+        currentElements: List<PageElementModel>,
+        type: String,
+        referenceItemId: String? = null,
+        width: Double? = null,
+        height: Double? = null,
+        textContent: String? = null,
+        textAlignment: String? = null,
+        fontFamily: String? = null,
+        fontSize: Double? = null,
+    ): List<PageElementModel> =
+        addElement(
+            pageId = pageId,
+            currentElements = currentElements,
+            type = PageElementType.fromString(type),
+            referenceItemId = referenceItemId,
+            width = width,
+            height = height,
+            textContent = textContent,
+            textAlignment = PageElementAlignment.fromString(textAlignment),
+            fontFamily = fontFamily,
+            fontSize = fontSize,
+        )
 
     /**
      * Deletes a page element from a page.

@@ -27,6 +27,7 @@ import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.reports.domain.PageElementModel
+import org.edranor.omnix.feature.reports.domain.PageElementType
 import org.edranor.omnix.feature.reports.domain.PageModel
 import org.edranor.omnix.feature.reports.domain.PageSetModel
 import org.edranor.omnix.feature.reports.domain.repository.PageSetRepository
@@ -344,7 +345,7 @@ class AddToPageSetViewModel(
                     id = "elem_" + generateUuidString(),
                     pageId = pageId,
                     sequence = currentSeq + 1,
-                    elementType = "item",
+                    elementType = PageElementType.ITEM,
                     referenceItemId = referenceItemId,
                     width = 0.0,
                     textContent = null,
@@ -398,7 +399,7 @@ class AddToPageSetViewModel(
                         id = "elem_" + generateUuidString(),
                         pageId = pageId,
                         sequence = currentSeq,
-                        elementType = "item",
+                        elementType = PageElementType.ITEM,
                         referenceItemId = refId,
                         width = 0.0,
                         textContent = null,

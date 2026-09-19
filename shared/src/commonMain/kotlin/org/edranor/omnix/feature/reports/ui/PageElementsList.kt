@@ -61,7 +61,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.ui.CatalogItemImage
+import org.edranor.omnix.feature.reports.domain.PageElementAlignment
 import org.edranor.omnix.feature.reports.domain.PageElementModel
+import org.edranor.omnix.feature.reports.domain.PageElementType
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.pageUpDownScroll
 import sh.calvin.reorderable.ReorderableItem
@@ -140,17 +142,15 @@ fun PageElementsList(
                                         .draggableHandle(),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            val typeUpper = element.elementType.uppercase()
                             val icon =
-                                when (typeUpper) {
-                                    "ITEM" -> Icons.Outlined.PostAdd
-                                    "TEXT" -> Icons.Outlined.TextFormat
-                                    "SPACER" -> Icons.AutoMirrored.Outlined.ArrowForward
-                                    "VSPACER", "VERTICAL_SPACER" -> Icons.Outlined.SwapVert
-                                    "LINE_BREAK" -> Icons.Outlined.ArrowDownward
-                                    else -> Icons.Outlined.PostAdd
+                                when (element.elementType) {
+                                    PageElementType.ITEM -> Icons.Outlined.PostAdd
+                                    PageElementType.TEXT -> Icons.Outlined.TextFormat
+                                    PageElementType.SPACER -> Icons.AutoMirrored.Outlined.ArrowForward
+                                    PageElementType.VSPACER -> Icons.Outlined.SwapVert
+                                    PageElementType.LINE_BREAK -> Icons.Outlined.ArrowDownward
                                 }
-                            val catalogItem = if (typeUpper == "ITEM") itemDetails[element.referenceItemId] else null
+                            val catalogItem = if (element.elementType == PageElementType.ITEM) itemDetails[element.referenceItemId] else null
                             if (catalogItem != null) {
                                 CatalogItemImage(
                                     item = catalogItem,
@@ -168,7 +168,7 @@ fun PageElementsList(
                                 )
                             }
                             Column(modifier = Modifier.weight(1f)) {
-                                if (typeUpper == "ITEM") {
+                                if (element.elementType == PageElementType.ITEM) {
                                     val item = itemDetails[element.referenceItemId]
                                     Text(
                                         text = "${element.sequence}. Item: ${item?.catalogCode ?: "Unknown"}",
@@ -181,13 +181,17 @@ fun PageElementsList(
                                     )
                                 } else {
                                     Text(
-                                        text = "${element.sequence}. ${element.elementType}",
+                                        text = "${element.sequence}. ${element.elementType.name}",
                                         style = MaterialTheme.typography.bodyLarge,
                                         fontWeight = FontWeight.Medium,
                                     )
-                                    when (typeUpper) {
-                                        "TEXT" -> Text("Text: ${element.textContent ?: ""}", style = MaterialTheme.typography.bodySmall)
-                                        "SPACER" -> {
+                                    when (element.elementType) {
+                                        PageElementType.TEXT ->
+                                            Text(
+                                                text = "Text: ${element.textContent ?: ""}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                            )
+                                        PageElementType.SPACER -> {
                                             val w = element.width ?: 10.0
                                             if (w < 0) {
                                                 Text("Auto Center (Fill Space)", style = MaterialTheme.typography.bodySmall)
@@ -195,33 +199,33 @@ fun PageElementsList(
                                                 Text("Width: $w mm", style = MaterialTheme.typography.bodySmall)
                                             }
                                         }
-                                        "VSPACER", "VERTICAL_SPACER" -> {
+                                        PageElementType.VSPACER -> {
                                             val h = element.height ?: element.width ?: 10.0
                                             Text("Vertical Space: $h mm", style = MaterialTheme.typography.bodySmall)
                                         }
-                                        "LINE_BREAK" -> {
-                                            @Suppress("ComplexCondition")
+                                        PageElementType.LINE_BREAK -> {
                                             val style =
                                                 when (element.textAlignment) {
-                                                    "ES" -> "Spread Equally"
-                                                    "LS" -> "Left Align"
+                                                    PageElementAlignment.EQUAL_SPACING -> "Spread Equally"
+                                                    PageElementAlignment.LEFT_SPACING -> "Left Align"
                                                     else -> "Center (Fixed Gap)"
                                                 }
                                             Text("Start a new line ($style)", style = MaterialTheme.typography.bodySmall)
+                                        }
+                                        PageElementType.ITEM -> {
+                                            // Handled above
                                         }
                                     }
                                 }
                             }
 
-                            if (typeUpper in listOf("TEXT", "SPACER", "VSPACER", "VERTICAL_SPACER", "ITEM", "LINE_BREAK")) {
-                                ElementTooltipIconButton(
-                                    text = "Edit Element",
-                                    onClick = { onEdit(element) },
-                                    icon = Icons.Outlined.Edit,
-                                )
-                            }
+                            ElementTooltipIconButton(
+                                text = "Edit Element",
+                                onClick = { onEdit(element) },
+                                icon = Icons.Outlined.Edit,
+                            )
 
-                            if (typeUpper == "ITEM") {
+                            if (element.elementType == PageElementType.ITEM) {
                                 ElementTooltipIconButton(
                                     text = "View Catalog Item Details",
                                     onClick = { element.referenceItemId?.let { onViewItemDetail(it) } },

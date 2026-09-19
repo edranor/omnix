@@ -441,27 +441,27 @@ fun CatalogScreen(
                             onNextPage = onNextPage,
                             variantCache = variantCache,
                             onLoadMajorVariants = {
-                                    s1,
-                                    s2,
+                                    sourceId,
+                                    sourceRef,
                                 ->
                                 viewModel.processIntent(
-                                    org.edranor.omnix.feature.catalog.presentation.CatalogIntent.LoadMajorVariants(s1, s2),
+                                    org.edranor.omnix.feature.catalog.presentation.CatalogIntent.LoadMajorVariants(sourceId, sourceRef),
                                 )
                             },
                             onLoadMinorVariants = {
-                                    s1,
-                                    s2,
+                                    sourceId,
+                                    sourceRef,
                                 ->
                                 viewModel.processIntent(
-                                    org.edranor.omnix.feature.catalog.presentation.CatalogIntent.LoadMinorVariants(s1, s2),
+                                    org.edranor.omnix.feature.catalog.presentation.CatalogIntent.LoadMinorVariants(sourceId, sourceRef),
                                 )
                             },
                             onLoadOverprintVariants = {
-                                    s1,
-                                    s2,
+                                    sourceId,
+                                    sourceRef,
                                 ->
                                 viewModel.processIntent(
-                                    org.edranor.omnix.feature.catalog.presentation.CatalogIntent.LoadOverprintVariants(s1, s2),
+                                    org.edranor.omnix.feature.catalog.presentation.CatalogIntent.LoadOverprintVariants(sourceId, sourceRef),
                                 )
                             },
                             tableTitleFieldCount = tableTitleFieldCount,
