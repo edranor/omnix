@@ -258,4 +258,71 @@ class CoreFieldResolverTest {
         assertEquals("VF", CoreFieldResolver.getInventoryValue(detailsModel, "condition_code"))
         assertEquals("Very Fine", CoreFieldResolver.getInventoryValue(detailsModel, "condition_name"))
     }
+
+    @Test
+    fun testFinancialTrackingFieldResolution() {
+        val invItem =
+            org.edranor.omnix.feature.inventory.domain.InventoryItemModel(
+                id = "inv_fin",
+                referenceItemId = baseItem.id,
+                conditionId = null,
+                status = org.edranor.omnix.feature.inventory.domain.InventoryStatus.SOLD,
+                purchasePrice = 100.0,
+                acquisitionDate = "2024-01-01",
+                customAttributes = "{}",
+                currentValue = 150.0,
+                acquiredFrom = "Mystic Stamp Co",
+                soldPrice = 175.0,
+                soldDate = "2024-08-15",
+                dispositionNotes = "Sold via auction",
+                realizedGainLoss = 75.0,
+                unrealizedGainLoss = 50.0,
+            )
+        val detailsModel =
+            org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel(
+                inventoryItem = invItem,
+                referenceItem = baseItem,
+            )
+
+        // currentValue aliases
+        assertEquals("150.0", CoreFieldResolver.getInventoryValue(detailsModel, "current_value"))
+        assertEquals("150.0", CoreFieldResolver.getInventoryValue(detailsModel, "current value"))
+        assertEquals("150.0", CoreFieldResolver.getInventoryValue(detailsModel, "catalog_value"))
+        assertEquals("150.0", CoreFieldResolver.getInventoryValue(detailsModel, "estimated_value"))
+        assertEquals("150.0", CoreFieldResolver.getInventoryValue(detailsModel, "value"))
+
+        // acquiredFrom aliases
+        assertEquals("Mystic Stamp Co", CoreFieldResolver.getInventoryValue(detailsModel, "acquired_from"))
+        assertEquals("Mystic Stamp Co", CoreFieldResolver.getInventoryValue(detailsModel, "acquired from"))
+        assertEquals("Mystic Stamp Co", CoreFieldResolver.getInventoryValue(detailsModel, "vendor"))
+        assertEquals("Mystic Stamp Co", CoreFieldResolver.getInventoryValue(detailsModel, "seller"))
+        assertEquals("Mystic Stamp Co", CoreFieldResolver.getInventoryValue(detailsModel, "source"))
+
+        // soldPrice aliases
+        assertEquals("175.0", CoreFieldResolver.getInventoryValue(detailsModel, "sold_price"))
+        assertEquals("175.0", CoreFieldResolver.getInventoryValue(detailsModel, "sold price"))
+        assertEquals("175.0", CoreFieldResolver.getInventoryValue(detailsModel, "realized_value"))
+
+        // soldDate aliases
+        assertEquals("2024-08-15", CoreFieldResolver.getInventoryValue(detailsModel, "sold_date"))
+        assertEquals("2024-08-15", CoreFieldResolver.getInventoryValue(detailsModel, "sold date"))
+        assertEquals("2024-08-15", CoreFieldResolver.getInventoryValue(detailsModel, "disposition_date"))
+
+        // dispositionNotes aliases
+        assertEquals("Sold via auction", CoreFieldResolver.getInventoryValue(detailsModel, "disposition_notes"))
+        assertEquals("Sold via auction", CoreFieldResolver.getInventoryValue(detailsModel, "disposition notes"))
+        assertEquals("Sold via auction", CoreFieldResolver.getInventoryValue(detailsModel, "buyer"))
+
+        // realizedGainLoss aliases
+        assertEquals("75.0", CoreFieldResolver.getInventoryValue(detailsModel, "realized_gain_loss"))
+        assertEquals("75.0", CoreFieldResolver.getInventoryValue(detailsModel, "realized gain loss"))
+        assertEquals("75.0", CoreFieldResolver.getInventoryValue(detailsModel, "gain_loss"))
+        assertEquals("75.0", CoreFieldResolver.getInventoryValue(detailsModel, "profit"))
+
+        // unrealizedGainLoss aliases
+        assertEquals("50.0", CoreFieldResolver.getInventoryValue(detailsModel, "unrealized_gain_loss"))
+        assertEquals("50.0", CoreFieldResolver.getInventoryValue(detailsModel, "unrealized gain loss"))
+        assertEquals("50.0", CoreFieldResolver.getInventoryValue(detailsModel, "unrealized gain"))
+        assertEquals("50.0", CoreFieldResolver.getInventoryValue(detailsModel, "appreciation"))
+    }
 }

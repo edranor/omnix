@@ -196,4 +196,44 @@ class InventoryTabTest {
         composeTestRule.onNodeWithText("Add to Collection").performClick()
         assertTrue(addInstanceClicked)
     }
+
+    @Test
+    fun testInventoryTab_withFinancialsAndRealizedDisposition_displaysAllDetails() {
+        val items =
+            listOf(
+                InventorySummaryModel(
+                    id = "inv-sold-item",
+                    conditionCode = "VF",
+                    status = "SOLD",
+                    purchasePrice = 50.0,
+                    acquisitionDate = "2023-01-10",
+                    locationName = "Archive Box",
+                    quantity = 1.0,
+                    currentValue = 120.0,
+                    acquiredFrom = "Dealer Bob",
+                    soldPrice = 110.0,
+                    soldDate = "2024-04-15",
+                    dispositionNotes = "Sold to Alice",
+                    realizedGainLoss = 60.0,
+                    unrealizedGainLoss = 70.0,
+                ),
+            )
+
+        composeTestRule.setContent {
+            InventoryTab(
+                inventorySummary = items,
+                onEditItem = {},
+                onAddToCollection = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("Status: SOLD").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Purchase Price: 50.0").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Current Value: 120.0").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Source: Dealer Bob").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Sold Price: 110.0").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Sold Date: 2024-04-15").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Disposition: Sold to Alice").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Realized Gain/Loss: +60.0").assertIsDisplayed()
+    }
 }

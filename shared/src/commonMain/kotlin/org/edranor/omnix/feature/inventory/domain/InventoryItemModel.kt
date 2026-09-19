@@ -20,7 +20,7 @@ package org.edranor.omnix.feature.inventory.domain
 import org.edranor.omnix.database.Inventory_item
 import org.edranor.omnix.database.Inventory_item_view
 
-enum class InventoryStatus { OWNED, WANTED, SOLD, IN_TRANSIT }
+enum class InventoryStatus { OWNED, WANTED, SOLD, TRADED, IN_TRANSIT }
 
 data class InventoryItemLocationQuantityModel(
     val locationId: String,
@@ -42,6 +42,13 @@ data class InventoryItemModel(
     val primaryImage: String? = null,
     val inventoryImage: String? = null,
     val inventoryImages: List<String> = emptyList(),
+    val currentValue: Double? = null,
+    val acquiredFrom: String? = null,
+    val soldPrice: Double? = null,
+    val soldDate: String? = null,
+    val dispositionNotes: String? = null,
+    val realizedGainLoss: Double? = null,
+    val unrealizedGainLoss: Double? = null,
 )
 
 fun parseLocationsString(locationsString: String?): List<InventoryItemLocationQuantityModel> {
@@ -94,6 +101,8 @@ fun parseLocationsString(locationsString: String?): List<InventoryItemLocationQu
 }
 
 fun Inventory_item.toDomainModel(locationQuantities: List<InventoryItemLocationQuantityModel> = emptyList()): InventoryItemModel {
+    val realized = if (this.sold_price != null && this.purchase_price != null) this.sold_price - this.purchase_price else null
+    val unrealized = if (this.current_value != null && this.purchase_price != null) this.current_value - this.purchase_price else null
     return InventoryItemModel(
         id = this.id,
         referenceItemId = this.reference_item_id,
@@ -103,6 +112,13 @@ fun Inventory_item.toDomainModel(locationQuantities: List<InventoryItemLocationQ
         acquisitionDate = this.acquisition_date,
         customAttributes = this.custom_attributes ?: "{}",
         locationQuantities = locationQuantities,
+        currentValue = this.current_value,
+        acquiredFrom = this.acquired_from,
+        soldPrice = this.sold_price,
+        soldDate = this.sold_date,
+        dispositionNotes = this.disposition_notes,
+        realizedGainLoss = realized,
+        unrealizedGainLoss = unrealized,
     )
 }
 
@@ -121,5 +137,12 @@ fun Inventory_item_view.toDomainModel(): InventoryItemModel {
         primaryImage = this.primary_image_path,
         inventoryImage = this.inventory_image_path,
         inventoryImages = this.all_inventory_images_string?.split("|||")?.filter { it.isNotBlank() } ?: emptyList(),
+        currentValue = this.current_value,
+        acquiredFrom = this.acquired_from,
+        soldPrice = this.sold_price,
+        soldDate = this.sold_date,
+        dispositionNotes = this.disposition_notes,
+        realizedGainLoss = this.realized_gain_loss,
+        unrealizedGainLoss = this.unrealized_gain_loss,
     )
 }

@@ -140,6 +140,11 @@ class DatabaseQueriesTest {
             purchase_price = null,
             acquisition_date = null,
             custom_attributes = "{}",
+            current_value = null,
+            acquired_from = null,
+            sold_price = null,
+            sold_date = null,
+            disposition_notes = null,
         )
         queries.insertInventoryItem(
             id = "inv2",
@@ -149,6 +154,11 @@ class DatabaseQueriesTest {
             purchase_price = null,
             acquisition_date = null,
             custom_attributes = "{}",
+            current_value = null,
+            acquired_from = null,
+            sold_price = null,
+            sold_date = null,
+            disposition_notes = null,
         )
 
         val items = queries.getInventoryItemsByIds(listOf("inv1", "inv2")).executeAsList()
@@ -240,6 +250,11 @@ class DatabaseQueriesTest {
             purchase_price = null,
             acquisition_date = null,
             custom_attributes = "{}",
+            current_value = null,
+            acquired_from = null,
+            sold_price = null,
+            sold_date = null,
+            disposition_notes = null,
         )
         queries.insertOrUpdateLocationQuantity("inv1", "loc1", 5)
 
@@ -409,6 +424,11 @@ class DatabaseQueriesTest {
             purchase_price = 1500.0,
             acquisition_date = "2023-05-01",
             custom_attributes = "{\"grade\":95}",
+            current_value = null,
+            acquired_from = null,
+            sold_price = null,
+            sold_date = null,
+            disposition_notes = null,
         )
         queries.insertOrUpdateLocationQuantity("inv_full", "loc_box_1", 4)
         queries.insertOrUpdateLocationQuantity("inv_full", "loc_page_1", 1)
@@ -443,6 +463,11 @@ class DatabaseQueriesTest {
             purchase_price = null,
             acquisition_date = null,
             custom_attributes = "{}",
+            current_value = null,
+            acquired_from = null,
+            sold_price = null,
+            sold_date = null,
+            disposition_notes = null,
         )
         val emptyItemView = queries.getInventoryItemById("inv_empty_loc").executeAsOne()
         assertEquals("", emptyItemView.locations_string)
@@ -457,6 +482,11 @@ class DatabaseQueriesTest {
             purchase_price = null,
             acquisition_date = null,
             custom_attributes = "{}",
+            current_value = null,
+            acquired_from = null,
+            sold_price = null,
+            sold_date = null,
+            disposition_notes = null,
         )
         queries.insertOrUpdateLocationQuantity("inv_empty_name_test", "loc_empty_name", 2)
         val emptyNameItemView = queries.getInventoryItemById("inv_empty_name_test").executeAsOne()
@@ -499,9 +529,9 @@ class DatabaseQueriesTest {
             details = "{}",
         )
 
-        queries.insertInventoryItem("inv_s1", "ref_stamp_1", null, "OWNED", 10.0, null, "{}")
-        queries.insertInventoryItem("inv_c1", "ref_coin_1", null, "OWNED", 25.0, null, "{}")
-        queries.insertInventoryItem("inv_standalone", null, null, "OWNED", null, null, "{}")
+        queries.insertInventoryItem("inv_s1", "ref_stamp_1", null, "OWNED", 10.0, null, "{}", null, null, null, null, null)
+        queries.insertInventoryItem("inv_c1", "ref_coin_1", null, "OWNED", 25.0, null, "{}", null, null, null, null, null)
+        queries.insertInventoryItem("inv_standalone", null, null, "OWNED", null, null, "{}", null, null, null, null, null)
 
         // Search by query matching title
         val stampResults =
@@ -575,7 +605,7 @@ class DatabaseQueriesTest {
         queries.insertLocation("loc_storage", null, null, "BOX", "Storage Binder")
         queries.insertLocation("loc_alb_summary", null, null, "ALBUM", "Album Summary")
 
-        queries.insertInventoryItem("inv_sum_1", "ref_summary_test", null, "OWNED", 12.0, "2024-01-01", "{}")
+        queries.insertInventoryItem("inv_sum_1", "ref_summary_test", null, "OWNED", 12.0, "2024-01-01", "{}", null, null, null, null, null)
         queries.insertOrUpdateLocationQuantity("inv_sum_1", "loc_storage", 5)
         queries.insertOrUpdateLocationQuantity("inv_sum_1", "loc_alb_summary", 1)
 
@@ -614,7 +644,7 @@ class DatabaseQueriesTest {
         val condId = queries.getAllConditions(10, 0).executeAsList().first { it.code == "VF" }.id
         queries.insertLocation("loc_box_img", null, null, "BOX", "Vault Box A")
 
-        queries.insertInventoryItem("inv_img_item", "ref_images_test", condId, "OWNED", 45.0, "2024-06-01", "{}")
+        queries.insertInventoryItem("inv_img_item", "ref_images_test", condId, "OWNED", 45.0, "2024-06-01", "{}", null, null, null, null, null)
         queries.insertOrUpdateLocationQuantity("inv_img_item", "loc_box_img", 1)
         queries.insertLocation("loc_box_img_2", null, null, "BOX", "Vault Box B")
         queries.insertOrUpdateLocationQuantity("inv_img_item", "loc_box_img_2", 2)
@@ -724,11 +754,11 @@ class DatabaseQueriesTest {
             details = "{}",
         )
 
-        queries.insertInventoryItem("inv_1", "ref_full_1", null, "OWNED", 10.0, "2024-01-01", "{}")
-        queries.insertInventoryItem("inv_2", "ref_full_1", null, "OWNED", 15.0, "2024-01-02", "{}")
-        queries.insertInventoryItem("inv_3", "ref_full_2", null, "WANTED", 20.0, "2024-01-03", "{}")
-        queries.insertInventoryItem("inv_4", "ref_full_2", null, "SOLD", 25.0, "2024-01-04", "{}")
-        queries.insertInventoryItem("inv_5", "ref_full_3", null, "TRADED", 30.0, "2024-01-05", "{}")
+        queries.insertInventoryItem("inv_1", "ref_full_1", null, "OWNED", 10.0, "2024-01-01", "{}", null, null, null, null, null)
+        queries.insertInventoryItem("inv_2", "ref_full_1", null, "OWNED", 15.0, "2024-01-02", "{}", null, null, null, null, null)
+        queries.insertInventoryItem("inv_3", "ref_full_2", null, "WANTED", 20.0, "2024-01-03", "{}", null, null, null, null, null)
+        queries.insertInventoryItem("inv_4", "ref_full_2", null, "SOLD", 25.0, "2024-01-04", "{}", null, null, null, null, null)
+        queries.insertInventoryItem("inv_5", "ref_full_3", null, "TRADED", 30.0, "2024-01-05", "{}", null, null, null, null, null)
 
         val allSummaries = queries.getAllCategorySummaries().executeAsList()
         assertEquals(3, allSummaries.size)
@@ -763,7 +793,7 @@ class DatabaseQueriesTest {
         kotlin.test.assertNull(nullByCode)
 
         // Dynamic mutation: update status of inv_1 from OWNED to WANTED
-        queries.updateInventoryItem(null, "WANTED", 10.0, "2024-01-01", "{}", "inv_1")
+        queries.updateInventoryItem(null, "WANTED", 10.0, "2024-01-01", "{}", null, null, null, null, null, "inv_1")
         val updatedSummary = queries.getCategorySummaryById("cat_full").executeAsOne()
         assertEquals(3L, updatedSummary.total_reference_items)
         assertEquals(5L, updatedSummary.total_inventory_items)
@@ -1076,8 +1106,8 @@ class DatabaseQueriesTest {
             details = "{}",
         )
 
-        queries.insertInventoryItem("inv_us_1", "ref_us_1", null, "OWNED", 10.0, "2024-01-01", "{}")
-        queries.insertInventoryItem("inv_us_2", "ref_us_1", null, "WANTED", 20.0, "2024-01-02", "{}")
+        queries.insertInventoryItem("inv_us_1", "ref_us_1", null, "OWNED", 10.0, "2024-01-01", "{}", null, null, null, null, null)
+        queries.insertInventoryItem("inv_us_2", "ref_us_1", null, "WANTED", 20.0, "2024-01-02", "{}", null, null, null, null, null)
 
         // UK: 1 reference item with 1 OWNED inventory item
         queries.insertReferenceItem(
@@ -1095,7 +1125,7 @@ class DatabaseQueriesTest {
             data_source_item_id = null,
             details = "{}",
         )
-        queries.insertInventoryItem("inv_uk_1", "ref_uk_1", null, "OWNED", 100.0, "2024-01-01", "{}")
+        queries.insertInventoryItem("inv_uk_1", "ref_uk_1", null, "OWNED", 100.0, "2024-01-01", "{}", null, null, null, null, null)
 
         // Germany: 0 items
 
@@ -1167,8 +1197,8 @@ class DatabaseQueriesTest {
         queries.insertPublisherCode("ref_pub_2", "pub_scott", "SC#101")
         queries.insertPublisherCode("ref_pub_2", "pub_michel", "MI#200")
 
-        queries.insertInventoryItem("inv_pub_1", "ref_pub_1", null, "OWNED", 15.0, null, "{}")
-        queries.insertInventoryItem("inv_pub_2", "ref_pub_2", null, "WANTED", 25.0, null, "{}")
+        queries.insertInventoryItem("inv_pub_1", "ref_pub_1", null, "OWNED", 15.0, null, "{}", null, null, null, null, null)
+        queries.insertInventoryItem("inv_pub_2", "ref_pub_2", null, "WANTED", 25.0, null, "{}", null, null, null, null, null)
 
         val summaries = queries.getAllPublisherSummaries().executeAsList()
         assertTrue(summaries.size >= 3)
@@ -1278,5 +1308,62 @@ class DatabaseQueriesTest {
         val stampBoxView = stampViews.first { it.id == "loc_stamp_box" }
         assertEquals("Stamps", stampBoxView.category_name)
         assertEquals("cat_stamps", stampBoxView.category_id)
+    }
+
+    @Test
+    fun testInventorySummaryFinancialsAndStatusValues() {
+        queries.insertCategory("cat_summary_fin", "CSF", "Summary Fin Cat", "[]", "[]", null)
+        queries.insertReferenceItem(
+            id = "ref_summary_fin",
+            data_source_id = null,
+            data_source_item_id = null,
+            category_id = "cat_summary_fin",
+            country_id = null,
+            title = "Summary Fin Item",
+            issue_year = 2020,
+            issue_date = null,
+            issue_date_num = null,
+            face_value = null,
+            face_value_num = null,
+            denomination_id = null,
+            details = "{}",
+        )
+
+        // Test inserting all valid status values: OWNED, WANTED, SOLD, TRADED, IN_TRANSIT
+        val statuses = listOf("OWNED", "WANTED", "SOLD", "TRADED", "IN_TRANSIT")
+        statuses.forEachIndexed { index, status ->
+            queries.insertInventoryItem(
+                id = "inv_status_$index",
+                reference_item_id = "ref_summary_fin",
+                condition_id = null,
+                status = status,
+                purchase_price = 100.0,
+                acquisition_date = "2024-01-01",
+                custom_attributes = "{}",
+                current_value = 150.0,
+                acquired_from = "Vendor $index",
+                sold_price = if (status == "SOLD" || status == "TRADED") 180.0 else null,
+                sold_date = if (status == "SOLD" || status == "TRADED") "2024-06-01" else null,
+                disposition_notes = if (status == "SOLD" || status == "TRADED") "Buyer $index" else null,
+            )
+        }
+
+        val summaries = queries.getInventorySummaryForReferenceItem("ref_summary_fin").executeAsList()
+        assertEquals(5, summaries.size)
+
+        val soldSummary = summaries.first { it.status == "SOLD" }
+        assertEquals(100.0, soldSummary.purchase_price)
+        assertEquals(150.0, soldSummary.current_value)
+        assertEquals(180.0, soldSummary.sold_price)
+        assertEquals("2024-06-01", soldSummary.sold_date)
+        assertEquals("Buyer 2", soldSummary.disposition_notes)
+        assertEquals(80.0, soldSummary.realized_gain_loss) // 180 - 100
+        assertEquals(50.0, soldSummary.unrealized_gain_loss) // 150 - 100
+
+        val inTransitSummary = summaries.first { it.status == "IN_TRANSIT" }
+        assertEquals("IN_TRANSIT", inTransitSummary.status)
+        assertEquals(50.0, inTransitSummary.unrealized_gain_loss)
+        kotlin.test.assertNull(inTransitSummary.sold_price)
+        kotlin.test.assertNull(inTransitSummary.realized_gain_loss)
     }
 }

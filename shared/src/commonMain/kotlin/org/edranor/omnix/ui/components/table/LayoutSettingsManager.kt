@@ -57,6 +57,13 @@ class LayoutSettingsManager(
             "quantity" -> allColMap["Quantity"]
             "inventory_status", "status" -> allColMap["Inventory Status"]
             "purchase_price" -> allColMap["Purchase Price"]
+            "current_value" -> allColMap["Current Value"]
+            "acquired_from" -> allColMap["Acquired From"]
+            "sold_price" -> allColMap["Sold Price"]
+            "sold_date" -> allColMap["Sold Date"]
+            "disposition_notes" -> allColMap["Disposition Notes"]
+            "realized_gain_loss", "gain_loss" -> allColMap["Gain / Loss"]
+            "unrealized_gain_loss" -> allColMap["Unrealized Gain / Loss"]
             "acquisition_date" -> allColMap["Acquisition Date"]
             else -> null
         }
@@ -81,6 +88,13 @@ class LayoutSettingsManager(
             "quantity" -> "Quantity"
             "inventory_status", "status" -> "Inventory Status"
             "purchase_price" -> "Purchase Price"
+            "current_value" -> "Current Value"
+            "acquired_from" -> "Acquired From"
+            "sold_price" -> "Sold Price"
+            "sold_date" -> "Sold Date"
+            "disposition_notes" -> "Disposition Notes"
+            "realized_gain_loss", "gain_loss" -> "Gain / Loss"
+            "unrealized_gain_loss" -> "Unrealized Gain / Loss"
             "acquisition_date" -> "Acquisition Date"
             else -> base
         }

@@ -227,11 +227,16 @@ CREATE TABLE inventory_item (
     id TEXT PRIMARY KEY,
     reference_item_id TEXT REFERENCES reference_item(id),
     condition_id INTEGER REFERENCES condition_grade(id),
-    status TEXT DEFAULT 'OWNED' CHECK (status IN ('OWNED', 'WANTED', 'SOLD', 'TRADED')),
+    status TEXT DEFAULT 'OWNED' CHECK (status IN ('OWNED', 'WANTED', 'SOLD', 'TRADED', 'IN_TRANSIT')),
     purchase_price REAL CHECK (purchase_price >= 0),
     acquisition_date TEXT,
     custom_attributes TEXT DEFAULT '{}',
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    current_value REAL CHECK (current_value >= 0),
+    acquired_from TEXT,
+    sold_price REAL CHECK (sold_price >= 0),
+    sold_date TEXT,
+    disposition_notes TEXT
 );
 
 CREATE TABLE inventory_item_location_quantity (
@@ -326,6 +331,19 @@ SELECT
     i.acquisition_date,
     i.custom_attributes,
     i.created_at,
+    i.current_value,
+    i.acquired_from,
+    i.sold_price,
+    i.sold_date,
+    i.disposition_notes,
+    CASE
+        WHEN i.sold_price IS NOT NULL AND i.purchase_price IS NOT NULL THEN i.sold_price - i.purchase_price
+        ELSE NULL
+    END AS realized_gain_loss,
+    CASE
+        WHEN i.current_value IS NOT NULL AND i.purchase_price IS NOT NULL THEN i.current_value - i.purchase_price
+        ELSE NULL
+    END AS unrealized_gain_loss,
     cond.code AS condition_code,
     cond.code AS condition_grade,
     cond.description AS condition_description,
@@ -767,8 +785,8 @@ deleteReferenceItem:
 DELETE FROM reference_item WHERE id = ?;
 
 insertInventoryItem:
-INSERT INTO inventory_item (id, reference_item_id, condition_id, status, purchase_price, acquisition_date, custom_attributes)
-VALUES (?, ?, ?, ?, ?, ?, ?);
+INSERT INTO inventory_item (id, reference_item_id, condition_id, status, purchase_price, acquisition_date, custom_attributes, current_value, acquired_from, sold_price, sold_date, disposition_notes)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 getInventoryItemsForReferenceItem:
 SELECT *
@@ -798,7 +816,8 @@ WHERE ((:categoryId IS NULL OR category_id = :categoryId) AND (
     title LIKE '%' || :query || '%' OR
     catalog_code LIKE '%' || :query || '%' OR
     country_name LIKE '%' || :query || '%' OR
-    issue_year LIKE '%' || :query || '%'
+    issue_year LIKE '%' || :query || '%' OR
+    acquired_from LIKE '%' || :query || '%'
 ))
 ORDER BY id ASC
 LIMIT :limit OFFSET :offset;
@@ -812,12 +831,13 @@ WHERE ((:categoryId IS NULL OR category_id = :categoryId) AND (
     title LIKE '%' || :query || '%' OR
     catalog_code LIKE '%' || :query || '%' OR
     country_name LIKE '%' || :query || '%' OR
-    issue_year LIKE '%' || :query || '%'
+    issue_year LIKE '%' || :query || '%' OR
+    acquired_from LIKE '%' || :query || '%'
 ));
 
 updateInventoryItem:
 UPDATE inventory_item 
-SET condition_id = ?, status = ?, purchase_price = ?, acquisition_date = ?, custom_attributes = ?
+SET condition_id = ?, status = ?, purchase_price = ?, acquisition_date = ?, custom_attributes = ?, current_value = ?, acquired_from = ?, sold_price = ?, sold_date = ?, disposition_notes = ?
 WHERE id = ?;
 
 deleteInventoryItem:
@@ -1256,7 +1276,20 @@ SELECT i.id,
            WHERE img.inventory_item_id = i.id 
            ORDER BY img.is_primary DESC, img.sort_order ASC, img.created_at ASC 
            LIMIT 1
-       ), '') AS primary_image_hash
+       ), '') AS primary_image_hash,
+       i.current_value,
+       i.acquired_from,
+       i.sold_price,
+       i.sold_date,
+       i.disposition_notes,
+       CASE
+           WHEN i.sold_price IS NOT NULL AND i.purchase_price IS NOT NULL THEN i.sold_price - i.purchase_price
+           ELSE NULL
+       END AS realized_gain_loss,
+       CASE
+           WHEN i.current_value IS NOT NULL AND i.purchase_price IS NOT NULL THEN i.current_value - i.purchase_price
+           ELSE NULL
+       END AS unrealized_gain_loss
 FROM inventory_item i
 LEFT JOIN condition_grade cond ON i.condition_id = cond.id
 LEFT JOIN inventory_item_location_view loc ON i.id = loc.inventory_item_id

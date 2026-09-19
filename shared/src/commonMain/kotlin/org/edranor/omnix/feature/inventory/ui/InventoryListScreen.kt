@@ -387,6 +387,7 @@ fun InventoryListScreen(
                                 org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED -> "Owned"
                                 org.edranor.omnix.feature.inventory.domain.InventoryStatus.WANTED -> "Wanted"
                                 org.edranor.omnix.feature.inventory.domain.InventoryStatus.SOLD -> "Sold"
+                                org.edranor.omnix.feature.inventory.domain.InventoryStatus.TRADED -> "Traded"
                                 org.edranor.omnix.feature.inventory.domain.InventoryStatus.IN_TRANSIT -> "In Transit"
                             }
                         Row(

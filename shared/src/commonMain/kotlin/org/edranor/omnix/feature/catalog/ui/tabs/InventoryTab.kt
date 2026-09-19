@@ -209,6 +209,39 @@ fun InventoryTab(
                             if (summary.purchasePrice != null) {
                                 Text("Purchase Price: ${summary.purchasePrice}")
                             }
+                            if (summary.currentValue != null) {
+                                Text("Current Value: ${summary.currentValue}")
+                            }
+                            if (summary.acquiredFrom != null) {
+                                Text("Source: ${summary.acquiredFrom}")
+                            }
+                            if (summary.soldPrice != null) {
+                                val label = if (summary.status == "TRADED") "Trade Credit" else "Sold Price"
+                                Text("$label: ${summary.soldPrice}")
+                            }
+                            if (summary.soldDate != null) {
+                                val label = if (summary.status == "TRADED") "Trade Date" else "Sold Date"
+                                Text("$label: ${summary.soldDate}")
+                            }
+                            if (summary.dispositionNotes != null) {
+                                val label = if (summary.status == "TRADED") "Trade Details" else "Disposition"
+                                Text("$label: ${summary.dispositionNotes}")
+                            }
+                            if (summary.realizedGainLoss != null) {
+                                val isGain = summary.realizedGainLoss >= 0
+                                Text(
+                                    "Realized Gain/Loss: ${if (isGain) "+" else ""}${((summary.realizedGainLoss * 100).toInt() / 100.0)}",
+                                    color = if (isGain) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            } else if (summary.unrealizedGainLoss != null) {
+                                val isGain = summary.unrealizedGainLoss >= 0
+                                Text(
+                                    "Unrealized Gain/Loss: ${if (isGain) "+" else ""}${((summary.unrealizedGainLoss * 100).toInt() / 100.0)}",
+                                    color = if (isGain) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                            }
                             if (summary.acquisitionDate != null) {
                                 Text("Acquired: ${summary.acquisitionDate}")
                             }

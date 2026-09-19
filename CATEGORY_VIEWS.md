@@ -139,3 +139,30 @@ These recommendations serve as the blueprint for Omnix's compiled factory defaul
 - **Distribution**
 - **Themes** / **Tags**
 - **Description**
+
+---
+
+## Inventory & Copy Views (All Categories)
+
+Beyond reference catalog data, physical specimen tracking benefits from standard lifecycle, financial, and condition fields across all categories:
+
+### Inventory Table / Card View
+- **Specimen Photo** (Thumbnail preview from `inventory_item_image`)
+- **Catalog Ref** & **Title**
+- **Condition Grade** (e.g., MNH, VF, XF, Proof)
+- **Status** (`Owned`, `Wanted`, `In Transit`, `Sold`, `Traded`)
+- **Location** (Full storage path, e.g. `Safe > Box 2 > Tray A`)
+- **Quantity**
+- **Purchase Price**
+- **Current Value** (Market replacement valuation)
+- **Unrealized Gain / Loss** (Auto-computed: `Current Value - Purchase Price`)
+- **Acquired From** (Vendor, dealer, auction house)
+- **Realized Disposition Fields** (When status is `Sold` or `Traded`):
+  - **Sold Price / Trade Credit**
+  - **Sold / Trade Date**
+  - **Realized Gain / Loss** (Auto-computed: `Sold Price - Purchase Price`)
+  - **Buyer / Counterparty Notes**
+
+### Item Details Multi-Layer View
+- **Images Tab**: Displays both official catalog reference photos and owned copy photos side-by-side with segmented filter chips (`All`, `Catalog Reference`, `Owned Copies`), provenance badges (`Catalog Reference` vs `Owned Copy: [Condition] • [Location]`), image captions, and full-screen lightbox zoom/pan inspection.
+- **Inventory Tab**: Card-based list of all owned, wanted, and disposed physical copies with specimen photo thumbnails, condition grades, locations, acquisition sources, and color-coded gain/loss badges.

@@ -84,6 +84,11 @@ class InventoryRepositoryImpl(
                     purchase_price = item.purchasePrice,
                     acquisition_date = item.acquisitionDate,
                     custom_attributes = item.customAttributes,
+                    current_value = item.currentValue,
+                    acquired_from = item.acquiredFrom,
+                    sold_price = item.soldPrice,
+                    sold_date = item.soldDate,
+                    disposition_notes = item.dispositionNotes,
                 )
 
                 item.locationQuantities.forEach { locationQuantity ->
@@ -111,6 +116,11 @@ class InventoryRepositoryImpl(
                             purchase_price = item.purchasePrice,
                             acquisition_date = item.acquisitionDate,
                             custom_attributes = item.customAttributes,
+                            current_value = item.currentValue,
+                            acquired_from = item.acquiredFrom,
+                            sold_price = item.soldPrice,
+                            sold_date = item.soldDate,
+                            disposition_notes = item.dispositionNotes,
                         )
 
                         item.locationQuantities.forEach { locationQuantity ->
@@ -136,6 +146,11 @@ class InventoryRepositoryImpl(
                     purchase_price = item.purchasePrice,
                     acquisition_date = item.acquisitionDate,
                     custom_attributes = item.customAttributes,
+                    current_value = item.currentValue,
+                    acquired_from = item.acquiredFrom,
+                    sold_price = item.soldPrice,
+                    sold_date = item.soldDate,
+                    disposition_notes = item.dispositionNotes,
                 )
 
                 queries.deleteAllLocationMappingsForInventoryItem(item.id)

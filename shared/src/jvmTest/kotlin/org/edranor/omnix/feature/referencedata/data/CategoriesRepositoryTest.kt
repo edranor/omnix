@@ -126,8 +126,8 @@ class CategoriesRepositoryTest {
                 denomination_id = null,
                 details = "{}",
             )
-            queries.insertInventoryItem("inv_1", "ref_1", null, "OWNED", 100.0, "2024-01-01", "{}")
-            queries.insertInventoryItem("inv_2", "ref_1", null, "WANTED", 0.0, "2024-01-02", "{}")
+            queries.insertInventoryItem("inv_1", "ref_1", null, "OWNED", 100.0, "2024-01-01", "{}", null, null, null, null, null)
+            queries.insertInventoryItem("inv_2", "ref_1", null, "WANTED", 0.0, "2024-01-02", "{}", null, null, null, null, null)
 
             val summaries = repository.getAllCategorySummaries().first()
             assertEquals(1, summaries.size)

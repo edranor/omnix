@@ -56,6 +56,7 @@ class DatabaseMigrationManager {
             driver.execute(null, "PRAGMA user_version = $schemaVer", 0)
         }
 
+        ensureInventoryItemColumnsUpToDate(driver)
         ensureInventoryItemViewUpToDate(driver)
         ensurePageSetColumnsUpToDate(driver)
         ensurePrintablePageColumnsUpToDate(driver)
@@ -263,26 +264,92 @@ class DatabaseMigrationManager {
         }
     }
 
-    private fun ensureInventoryItemViewUpToDate(driver: SqlDriver) {
-        val hasInventoryImageInView =
+    private fun ensureInventoryItemColumnsUpToDate(driver: SqlDriver) {
+        val columns =
             driver.executeQuery(
                 identifier = null,
-                sql = "PRAGMA table_info(inventory_item_view);",
+                sql = "PRAGMA table_info(inventory_item);",
                 mapper = { cursor ->
-                    var found = false
+                    val cols = mutableSetOf<String>()
                     while (cursor.next().value) {
-                        if (cursor.getString(1) == "inventory_image_path") {
-                            found = true
-                            break
-                        }
+                        val name = cursor.getString(1)
+                        if (name != null) cols.add(name)
                     }
-                    app.cash.sqldelight.db.QueryResult.Value(found)
+                    app.cash.sqldelight.db.QueryResult.Value(cols)
                 },
                 parameters = 0,
                 binders = null,
             ).value
 
-        if (!hasInventoryImageInView) {
+        if (!columns.contains("current_value")) {
+            try {
+                driver.execute(null, "ALTER TABLE inventory_item ADD COLUMN current_value REAL CHECK (current_value >= 0);", 0)
+            } catch (_: Exception) {
+                try {
+                    driver.execute(null, "ALTER TABLE inventory_item ADD COLUMN current_value REAL;", 0)
+                } catch (_: Exception) {
+                    // ignore
+                }
+            }
+        }
+        if (!columns.contains("acquired_from")) {
+            try {
+                driver.execute(null, "ALTER TABLE inventory_item ADD COLUMN acquired_from TEXT;", 0)
+            } catch (_: Exception) {
+                // ignore
+            }
+        }
+        if (!columns.contains("sold_price")) {
+            try {
+                driver.execute(null, "ALTER TABLE inventory_item ADD COLUMN sold_price REAL CHECK (sold_price >= 0);", 0)
+            } catch (_: Exception) {
+                try {
+                    driver.execute(null, "ALTER TABLE inventory_item ADD COLUMN sold_price REAL;", 0)
+                } catch (_: Exception) {
+                    // ignore
+                }
+            }
+        }
+        if (!columns.contains("sold_date")) {
+            try {
+                driver.execute(null, "ALTER TABLE inventory_item ADD COLUMN sold_date TEXT;", 0)
+            } catch (_: Exception) {
+                // ignore
+            }
+        }
+        if (!columns.contains("disposition_notes")) {
+            try {
+                driver.execute(null, "ALTER TABLE inventory_item ADD COLUMN disposition_notes TEXT;", 0)
+            } catch (_: Exception) {
+                // ignore
+            }
+        }
+    }
+
+    private fun ensureInventoryItemViewUpToDate(driver: SqlDriver) {
+        val hasCurrentValueInView =
+            try {
+                driver.executeQuery(
+                    identifier = null,
+                    sql = "PRAGMA table_info(inventory_item_view);",
+                    mapper = { cursor ->
+                        var found = false
+                        while (cursor.next().value) {
+                            if (cursor.getString(1) == "current_value") {
+                                found = true
+                                break
+                            }
+                        }
+                        app.cash.sqldelight.db.QueryResult.Value(found)
+                    },
+                    parameters = 0,
+                    binders = null,
+                ).value
+            } catch (_: Exception) {
+                false
+            }
+
+        if (!hasCurrentValueInView) {
             driver.execute(null, "DROP VIEW IF EXISTS inventory_item_view;", 0)
             driver.execute(
                 null,
@@ -297,6 +364,19 @@ class DatabaseMigrationManager {
                     i.acquisition_date,
                     i.custom_attributes,
                     i.created_at,
+                    i.current_value,
+                    i.acquired_from,
+                    i.sold_price,
+                    i.sold_date,
+                    i.disposition_notes,
+                    CASE
+                        WHEN i.sold_price IS NOT NULL AND i.purchase_price IS NOT NULL THEN i.sold_price - i.purchase_price
+                        ELSE NULL
+                    END AS realized_gain_loss,
+                    CASE
+                        WHEN i.current_value IS NOT NULL AND i.purchase_price IS NOT NULL THEN i.current_value - i.purchase_price
+                        ELSE NULL
+                    END AS unrealized_gain_loss,
                     cond.code AS condition_code,
                     cond.code AS condition_grade,
                     cond.description AS condition_description,

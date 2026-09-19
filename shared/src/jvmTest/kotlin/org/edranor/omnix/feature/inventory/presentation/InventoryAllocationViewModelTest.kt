@@ -470,4 +470,198 @@ class InventoryAllocationViewModelTest {
             assertTrue(locs.any { it.id == "loc_stamp_alb" })
             assertTrue(locs.none { it.id == "loc_coin_cab" })
         }
+
+    @Test
+    fun testAllocateItem_withCollectorFinancialFields() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_fin", "FIN", "Financials", "[]", "[]", null)
+            val refItem =
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "ref_fin_1",
+                    categoryId = CategoryId("cat_fin"),
+                    title = "Rare Coin",
+                    details = emptyMap(),
+                )
+            val refItemsRepository = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver, testDispatcher)
+            refItemsRepository.insertReferenceItem(refItem)
+            database.collectiblesQueries.insertLocation("loc_fin_vault", "cat_fin", null, "VAULT", "Main Vault")
+
+            viewModel.processIntent(
+                InventoryAllocationIntent.AllocateItem(
+                    referenceItemId = "ref_fin_1",
+                    status = InventoryStatus.OWNED,
+                    conditionId = null,
+                    purchasePrice = 120.0,
+                    acquisitionDate = "2024-03-01",
+                    customAttributesMap = emptyMap(),
+                    locationQuantities =
+                        listOf(
+                            InventoryItemLocationQuantityModel("loc_fin_vault", "Main Vault", 1),
+                        ),
+                    currentValue = 250.0,
+                    acquiredFrom = "Heritage Auctions",
+                ),
+            )
+            advanceUntilIdle()
+
+            assertTrue(viewModel.state.value.saveCompleted)
+            assertNull(viewModel.state.value.errorMessage)
+
+            val summary = refItemsRepository.getInventorySummaryForReferenceItem("ref_fin_1").first()
+            assertEquals(1, summary.size)
+            assertEquals(120.0, summary[0].purchasePrice)
+            assertEquals(250.0, summary[0].currentValue)
+            assertEquals("Heritage Auctions", summary[0].acquiredFrom)
+            assertEquals(130.0, summary[0].unrealizedGainLoss)
+            assertNull(summary[0].soldPrice)
+            assertNull(summary[0].realizedGainLoss)
+        }
+
+    @Test
+    fun testAllocateItem_soldAndTradedStatus_allowsWithoutLocation() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_disp", "DSP", "Dispositions", "[]", "[]", null)
+            val refItem =
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "ref_disp_1",
+                    categoryId = CategoryId("cat_disp"),
+                    title = "Disposed Item",
+                    details = emptyMap(),
+                )
+            val refItemsRepository = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver, testDispatcher)
+            refItemsRepository.insertReferenceItem(refItem)
+
+            // 1. Allocate SOLD without location
+            viewModel.processIntent(
+                InventoryAllocationIntent.AllocateItem(
+                    referenceItemId = "ref_disp_1",
+                    status = InventoryStatus.SOLD,
+                    conditionId = null,
+                    purchasePrice = 30.0,
+                    acquisitionDate = "2023-01-01",
+                    customAttributesMap = emptyMap(),
+                    locationQuantities = emptyList(),
+                    currentValue = 80.0,
+                    acquiredFrom = "Antique Shop",
+                    soldPrice = 75.0,
+                    soldDate = "2024-05-10",
+                    dispositionNotes = "Sold to John Doe",
+                ),
+            )
+            advanceUntilIdle()
+
+            assertTrue(viewModel.state.value.saveCompleted)
+            assertNull(viewModel.state.value.errorMessage)
+
+            // 2. Allocate TRADED without location
+            viewModel.processIntent(InventoryAllocationIntent.Reset)
+            advanceUntilIdle()
+
+            viewModel.processIntent(
+                InventoryAllocationIntent.AllocateItem(
+                    referenceItemId = "ref_disp_1",
+                    status = InventoryStatus.TRADED,
+                    conditionId = null,
+                    purchasePrice = 40.0,
+                    acquisitionDate = "2023-02-01",
+                    customAttributesMap = emptyMap(),
+                    locationQuantities = emptyList(),
+                    currentValue = 90.0,
+                    acquiredFrom = "Online Trader",
+                    soldPrice = 85.0,
+                    soldDate = "2024-06-15",
+                    dispositionNotes = "Traded for silver dollar",
+                ),
+            )
+            advanceUntilIdle()
+
+            assertTrue(viewModel.state.value.saveCompleted)
+            assertNull(viewModel.state.value.errorMessage)
+
+            val summaries = refItemsRepository.getInventorySummaryForReferenceItem("ref_disp_1").first()
+            assertEquals(2, summaries.size)
+            val soldSummary = summaries.first { it.status == "SOLD" }
+            assertEquals(75.0, soldSummary.soldPrice)
+            assertEquals("2024-05-10", soldSummary.soldDate)
+            assertEquals("Sold to John Doe", soldSummary.dispositionNotes)
+            assertEquals(45.0, soldSummary.realizedGainLoss) // 75 - 30
+
+            val tradedSummary = summaries.first { it.status == "TRADED" }
+            assertEquals(85.0, tradedSummary.soldPrice)
+            assertEquals("2024-06-15", tradedSummary.soldDate)
+            assertEquals("Traded for silver dollar", tradedSummary.dispositionNotes)
+            assertEquals(45.0, tradedSummary.realizedGainLoss) // 85 - 40
+        }
+
+    @Test
+    fun testUpdateItem_toSoldStatus_savesFinancialsAndLoadsForEditing() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_upd", "UPD", "Updates", "[]", "[]", null)
+            val refItem =
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "ref_upd_1",
+                    categoryId = CategoryId("cat_upd"),
+                    title = "Update Item",
+                    details = emptyMap(),
+                )
+            val refItemsRepository = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver, testDispatcher)
+            refItemsRepository.insertReferenceItem(refItem)
+            database.collectiblesQueries.insertLocation("loc_upd", "cat_upd", null, "CABINET", "Cabinet 1")
+
+            // Allocate initial OWNED item
+            viewModel.processIntent(
+                InventoryAllocationIntent.AllocateItem(
+                    referenceItemId = "ref_upd_1",
+                    status = InventoryStatus.OWNED,
+                    conditionId = null,
+                    purchasePrice = 50.0,
+                    acquisitionDate = "2024-01-01",
+                    customAttributesMap = emptyMap(),
+                    locationQuantities = listOf(InventoryItemLocationQuantityModel("loc_upd", "Cabinet 1", 1)),
+                    currentValue = 100.0,
+                    acquiredFrom = "Local Dealer",
+                ),
+            )
+            advanceUntilIdle()
+
+            val summary = refItemsRepository.getInventorySummaryForReferenceItem("ref_upd_1").first()
+            val itemId = summary[0].id
+
+            // Update to SOLD
+            viewModel.processIntent(
+                InventoryAllocationIntent.UpdateItem(
+                    inventoryItemId = itemId,
+                    referenceItemId = "ref_upd_1",
+                    status = InventoryStatus.SOLD,
+                    conditionId = null,
+                    purchasePrice = 50.0,
+                    acquisitionDate = "2024-01-01",
+                    customAttributesMap = emptyMap(),
+                    locationQuantities = emptyList(),
+                    currentValue = 110.0,
+                    acquiredFrom = "Local Dealer",
+                    soldPrice = 125.0,
+                    soldDate = "2024-08-20",
+                    dispositionNotes = "Sold to private collector",
+                ),
+            )
+            advanceUntilIdle()
+            assertTrue(viewModel.state.value.saveCompleted)
+
+            // Load item for editing and verify state
+            viewModel.processIntent(InventoryAllocationIntent.LoadItemForEditing(itemId))
+            advanceUntilIdle()
+
+            val editingItem = viewModel.state.value.editingItem
+            assertNotNull(editingItem)
+            assertEquals(InventoryStatus.SOLD, editingItem.status)
+            assertEquals(50.0, editingItem.purchasePrice)
+            assertEquals(110.0, editingItem.currentValue)
+            assertEquals("Local Dealer", editingItem.acquiredFrom)
+            assertEquals(125.0, editingItem.soldPrice)
+            assertEquals("2024-08-20", editingItem.soldDate)
+            assertEquals("Sold to private collector", editingItem.dispositionNotes)
+            assertEquals(75.0, editingItem.realizedGainLoss)
+            assertEquals(60.0, editingItem.unrealizedGainLoss)
+        }
 }

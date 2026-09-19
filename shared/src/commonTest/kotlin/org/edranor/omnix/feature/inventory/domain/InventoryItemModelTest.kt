@@ -94,6 +94,11 @@ class InventoryItemModelTest {
                 acquisition_date = null,
                 custom_attributes = null,
                 created_at = null,
+                current_value = null,
+                acquired_from = null,
+                sold_price = null,
+                sold_date = null,
+                disposition_notes = null,
             )
 
         val model = dbEntity.toDomainModel()
@@ -120,6 +125,11 @@ class InventoryItemModelTest {
                 acquisition_date = "2023-10-01",
                 custom_attributes = "{\"notes\":\"Test\"}",
                 created_at = null,
+                current_value = 25.0,
+                acquired_from = "eBay",
+                sold_price = 30.0,
+                sold_date = "2024-05-01",
+                disposition_notes = "Sold on forum",
             )
 
         val locationQuantities =
@@ -135,6 +145,13 @@ class InventoryItemModelTest {
         assertEquals("{\"notes\":\"Test\"}", model.customAttributes)
         assertEquals(1, model.locationQuantities.size)
         assertEquals("Album 1", model.locationQuantities[0].locationName)
+        assertEquals(25.0, model.currentValue)
+        assertEquals("eBay", model.acquiredFrom)
+        assertEquals(30.0, model.soldPrice)
+        assertEquals("2024-05-01", model.soldDate)
+        assertEquals("Sold on forum", model.dispositionNotes)
+        assertEquals(14.50, model.realizedGainLoss)
+        assertEquals(9.50, model.unrealizedGainLoss)
     }
 
     @Test
@@ -220,6 +237,13 @@ class InventoryItemModelTest {
                 locations_string = "loc1::Vault::1|||loc2::Album A::2",
                 inventory_image_path = null,
                 all_inventory_images_string = "",
+                current_value = 60.0,
+                acquired_from = "Local Shop",
+                sold_price = 70.0,
+                sold_date = "2024-03-01",
+                disposition_notes = "Traded to friend",
+                realized_gain_loss = 25.0,
+                unrealized_gain_loss = 15.0,
             )
 
         val domain = itemView.toDomainModel()
@@ -239,5 +263,12 @@ class InventoryItemModelTest {
         assertEquals(2, domain.locationQuantities[1].quantity)
         assertEquals("VF", domain.conditionCode)
         assertEquals("Very Fine", domain.conditionName)
+        assertEquals(60.0, domain.currentValue)
+        assertEquals("Local Shop", domain.acquiredFrom)
+        assertEquals(70.0, domain.soldPrice)
+        assertEquals("2024-03-01", domain.soldDate)
+        assertEquals("Traded to friend", domain.dispositionNotes)
+        assertEquals(25.0, domain.realizedGainLoss)
+        assertEquals(15.0, domain.unrealizedGainLoss)
     }
 }

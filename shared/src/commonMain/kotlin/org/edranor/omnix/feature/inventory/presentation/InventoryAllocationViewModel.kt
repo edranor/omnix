@@ -64,6 +64,11 @@ sealed interface InventoryAllocationIntent {
         val acquisitionDate: String?,
         val customAttributesMap: Map<String, String>,
         val locationQuantities: List<InventoryItemLocationQuantityModel>,
+        val currentValue: Double? = null,
+        val acquiredFrom: String? = null,
+        val soldPrice: Double? = null,
+        val soldDate: String? = null,
+        val dispositionNotes: String? = null,
     ) : InventoryAllocationIntent
 
     /** Updates an existing inventory item. */
@@ -76,6 +81,11 @@ sealed interface InventoryAllocationIntent {
         val acquisitionDate: String?,
         val customAttributesMap: Map<String, String>,
         val locationQuantities: List<InventoryItemLocationQuantityModel>,
+        val currentValue: Double? = null,
+        val acquiredFrom: String? = null,
+        val soldPrice: Double? = null,
+        val soldDate: String? = null,
+        val dispositionNotes: String? = null,
     ) : InventoryAllocationIntent
 
     /** Adds an image to the item being edited. */
@@ -216,6 +226,11 @@ class InventoryAllocationViewModel(
                             intent.acquisitionDate,
                             intent.customAttributesMap,
                             intent.locationQuantities,
+                            intent.currentValue,
+                            intent.acquiredFrom,
+                            intent.soldPrice,
+                            intent.soldDate,
+                            intent.dispositionNotes,
                         )
                         _state.update {
                             reduce(
@@ -239,6 +254,11 @@ class InventoryAllocationViewModel(
                             intent.acquisitionDate,
                             intent.customAttributesMap,
                             intent.locationQuantities,
+                            intent.currentValue,
+                            intent.acquiredFrom,
+                            intent.soldPrice,
+                            intent.soldDate,
+                            intent.dispositionNotes,
                         )
                         _state.update {
                             reduce(
@@ -322,8 +342,18 @@ class InventoryAllocationViewModel(
         acquisitionDate: String?,
         customAttributesMap: Map<String, String>,
         locationQuantities: List<InventoryItemLocationQuantityModel>,
+        currentValue: Double? = null,
+        acquiredFrom: String? = null,
+        soldPrice: Double? = null,
+        soldDate: String? = null,
+        dispositionNotes: String? = null,
     ) {
-        require(status == InventoryStatus.WANTED || locationQuantities.any { it.locationId.isNotBlank() && it.quantity > 0 }) {
+        require(
+            status == InventoryStatus.WANTED ||
+                status == InventoryStatus.SOLD ||
+                status == InventoryStatus.TRADED ||
+                locationQuantities.any { it.locationId.isNotBlank() && it.quantity > 0 },
+        ) {
             "Location is required when allocating inventory item"
         }
         val customAttributesJson = serializeAttributes(customAttributesMap)
@@ -337,6 +367,11 @@ class InventoryAllocationViewModel(
                 acquisitionDate = acquisitionDate,
                 customAttributes = customAttributesJson,
                 locationQuantities = locationQuantities,
+                currentValue = currentValue,
+                acquiredFrom = acquiredFrom,
+                soldPrice = soldPrice,
+                soldDate = soldDate,
+                dispositionNotes = dispositionNotes,
             )
         inventoryRepository.insertInventoryItem(newItem)
     }
@@ -350,8 +385,18 @@ class InventoryAllocationViewModel(
         acquisitionDate: String?,
         customAttributesMap: Map<String, String>,
         locationQuantities: List<InventoryItemLocationQuantityModel>,
+        currentValue: Double? = null,
+        acquiredFrom: String? = null,
+        soldPrice: Double? = null,
+        soldDate: String? = null,
+        dispositionNotes: String? = null,
     ) {
-        require(status == InventoryStatus.WANTED || locationQuantities.any { it.locationId.isNotBlank() && it.quantity > 0 }) {
+        require(
+            status == InventoryStatus.WANTED ||
+                status == InventoryStatus.SOLD ||
+                status == InventoryStatus.TRADED ||
+                locationQuantities.any { it.locationId.isNotBlank() && it.quantity > 0 },
+        ) {
             "Location is required when allocating inventory item"
         }
         val customAttributesJson = serializeAttributes(customAttributesMap)
@@ -365,6 +410,11 @@ class InventoryAllocationViewModel(
                 acquisitionDate = acquisitionDate,
                 customAttributes = customAttributesJson,
                 locationQuantities = locationQuantities,
+                currentValue = currentValue,
+                acquiredFrom = acquiredFrom,
+                soldPrice = soldPrice,
+                soldDate = soldDate,
+                dispositionNotes = dispositionNotes,
             )
         inventoryRepository.updateInventoryItem(updatedItem)
     }

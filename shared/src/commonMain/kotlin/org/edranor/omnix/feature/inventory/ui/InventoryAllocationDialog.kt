@@ -38,6 +38,7 @@ import org.edranor.omnix.feature.inventory.presentation.InventoryAllocationInten
 import org.edranor.omnix.feature.inventory.presentation.InventoryAllocationViewModel
 import org.edranor.omnix.theme.Dimens
 import org.koin.compose.viewmodel.koinViewModel
+import kotlin.math.roundToInt
 
 /**
  * Dialog for creating, editing, or viewing inventory item allocations.
@@ -68,6 +69,11 @@ fun InventoryAllocationDialog(
 
     var selectedConditionId by remember { mutableStateOf<Long?>(null) }
     var purchasePriceStr by remember { mutableStateOf("") }
+    var currentValueStr by remember { mutableStateOf("") }
+    var acquiredFromStr by remember { mutableStateOf("") }
+    var soldPriceStr by remember { mutableStateOf("") }
+    var soldDateStr by remember { mutableStateOf("") }
+    var dispositionNotesStr by remember { mutableStateOf("") }
     var quantityStr by remember { mutableStateOf("1") }
     var selectedLocationId by remember { mutableStateOf<String?>(null) }
     var conditionExpanded by remember { mutableStateOf(false) }
@@ -102,6 +108,11 @@ fun InventoryAllocationDialog(
             }
             selectedConditionId = item.conditionId
             purchasePriceStr = item.purchasePrice?.toString() ?: ""
+            currentValueStr = item.currentValue?.toString() ?: ""
+            acquiredFromStr = item.acquiredFrom ?: ""
+            soldPriceStr = item.soldPrice?.toString() ?: ""
+            soldDateStr = item.soldDate ?: ""
+            dispositionNotesStr = item.dispositionNotes ?: ""
 
             dynamicValues.clear()
             val attributesMap = viewModel.parseCustomAttributes(item.customAttributes)
@@ -246,6 +257,7 @@ fun InventoryAllocationDialog(
                                     InventoryStatus.OWNED -> "Owned"
                                     InventoryStatus.WANTED -> "Wanted"
                                     InventoryStatus.SOLD -> "Sold"
+                                    InventoryStatus.TRADED -> "Traded"
                                     InventoryStatus.IN_TRANSIT -> "In Transit"
                                 },
                             onValueChange = {},
@@ -268,6 +280,7 @@ fun InventoryAllocationDialog(
                                         InventoryStatus.OWNED -> "Owned"
                                         InventoryStatus.WANTED -> "Wanted"
                                         InventoryStatus.SOLD -> "Sold"
+                                        InventoryStatus.TRADED -> "Traded"
                                         InventoryStatus.IN_TRANSIT -> "In Transit"
                                     }
                                 DropdownMenuItem(
@@ -341,7 +354,22 @@ fun InventoryAllocationDialog(
                             "price",
                             "acquisition_date",
                             "date",
+                            "current_value",
+                            "current value",
+                            "acquired_from",
+                            "acquired from",
+                            "vendor",
+                            "source",
+                            "sold_price",
+                            "sold price",
+                            "sold_date",
+                            "sold date",
+                            "disposition_notes",
+                            "disposition notes",
+                            "realized_gain_loss",
+                            "unrealized_gain_loss",
                         )
+
                     val dynamicSchemaFields =
                         state.value.inventorySchema.filter { field ->
                             val mapping = field.core_mapping?.lowercase()?.trim()
@@ -431,17 +459,9 @@ fun InventoryAllocationDialog(
                         }
                     }
 
-                    // Price Input
-                    OutlinedTextField(
-                        value = purchasePriceStr,
-                        onValueChange = { purchasePriceStr = it },
-                        label = { Text(if (selectedStatus == InventoryStatus.WANTED) "Max Price" else "Purchase Price") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-
                     // If adding to collection, ask for Location and Quantity
-                    val isLocationRequired = selectedStatus != InventoryStatus.WANTED
+                    val isDisposed = selectedStatus == InventoryStatus.SOLD || selectedStatus == InventoryStatus.TRADED
+                    val isLocationRequired = selectedStatus != InventoryStatus.WANTED && !isDisposed
                     val isLocationSelected = !selectedLocationId.isNullOrBlank()
 
                     if (selectedStatus != InventoryStatus.WANTED) {
@@ -493,7 +513,9 @@ fun InventoryAllocationDialog(
 
                         val parsedQty = quantityStr.toIntOrNull()
                         val isQuantityValid =
-                            if (selectedStatus != InventoryStatus.WANTED) {
+                            if (selectedStatus != InventoryStatus.WANTED && !isDisposed) {
+                                parsedQty != null && parsedQty > 0
+                            } else if (isDisposed && isLocationSelected) {
                                 parsedQty != null && parsedQty > 0
                             } else {
                                 true
@@ -515,6 +537,137 @@ fun InventoryAllocationDialog(
                         )
                     }
 
+                    // Financials (Purchase Price & Current Value)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+                    ) {
+                        OutlinedTextField(
+                            value = purchasePriceStr,
+                            onValueChange = { purchasePriceStr = it },
+                            label = { Text(if (selectedStatus == InventoryStatus.WANTED) "Max Price" else "Purchase Price") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f),
+                        )
+
+                        OutlinedTextField(
+                            value = currentValueStr,
+                            onValueChange = { currentValueStr = it },
+                            label = { Text("Current Value") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    val purchaseVal = purchasePriceStr.toDoubleOrNull()
+                    val currentVal = currentValueStr.toDoubleOrNull()
+                    if (purchaseVal != null && currentVal != null && !isDisposed) {
+                        val unrealized = currentVal - purchaseVal
+                        val isGain = unrealized >= 0
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    "Unrealized Gain / Loss:",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                                Text(
+                                    "${if (isGain) "+" else ""}${((unrealized * 100).roundToInt() / 100.0)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isGain) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                                )
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = acquiredFromStr,
+                        onValueChange = { acquiredFromStr = it },
+                        label = { Text("Acquired From (Vendor / Source)") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    // Realized Disposition Fields (SOLD / TRADED)
+                    if (isDisposed) {
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                        Text(
+                            if (selectedStatus == InventoryStatus.TRADED) "Trade Disposition" else "Sale Disposition",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                        )
+
+                        OutlinedTextField(
+                            value = soldPriceStr,
+                            onValueChange = { soldPriceStr = it },
+                            label = {
+                                Text(
+                                    if (selectedStatus == InventoryStatus.TRADED) "Trade Credit / Realized Value" else "Sold Price",
+                                )
+                            },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+
+                        val soldVal = soldPriceStr.toDoubleOrNull()
+                        if (purchaseVal != null && soldVal != null) {
+                            val realized = soldVal - purchaseVal
+                            val isGain = realized >= 0
+                            Surface(
+                                color = if (isGain) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        "Realized Gain / Loss:",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium,
+                                    )
+                                    Text(
+                                        "${if (isGain) "+" else ""}${((realized * 100).roundToInt() / 100.0)}",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isGain) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                                    )
+                                }
+                            }
+                        }
+
+                        OutlinedTextField(
+                            value = soldDateStr,
+                            onValueChange = { soldDateStr = it },
+                            label = {
+                                Text(
+                                    if (selectedStatus == InventoryStatus.TRADED) "Trade Date (YYYY-MM-DD)" else "Sold Date (YYYY-MM-DD)",
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+
+                        OutlinedTextField(
+                            value = dispositionNotesStr,
+                            onValueChange = { dispositionNotesStr = it },
+                            label = {
+                                Text(
+                                    if (selectedStatus == InventoryStatus.TRADED) "Trade Details / Counterparty" else "Buyer / Disposition Notes",
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
                     state.value.errorMessage?.let { errorMsg ->
                         Text(
                             text = errorMsg,
@@ -531,11 +684,14 @@ fun InventoryAllocationDialog(
                     Text("Done")
                 }
             } else {
-                val isLocationRequired = selectedStatus != InventoryStatus.WANTED
+                val isDisposed = selectedStatus == InventoryStatus.SOLD || selectedStatus == InventoryStatus.TRADED
+                val isLocationRequired = selectedStatus != InventoryStatus.WANTED && !isDisposed
                 val isLocationSelected = !selectedLocationId.isNullOrBlank()
                 val parsedQty = quantityStr.toIntOrNull()
                 val isQuantityValid =
-                    if (selectedStatus != InventoryStatus.WANTED) {
+                    if (selectedStatus != InventoryStatus.WANTED && !isDisposed) {
+                        parsedQty != null && parsedQty > 0
+                    } else if (isDisposed && isLocationSelected) {
                         parsedQty != null && parsedQty > 0
                     } else {
                         true
@@ -546,6 +702,11 @@ fun InventoryAllocationDialog(
                     enabled = isSaveEnabled,
                     onClick = {
                         val price = purchasePriceStr.toDoubleOrNull()
+                        val currVal = currentValueStr.toDoubleOrNull()
+                        val acqFrom = acquiredFromStr.takeIf { it.isNotBlank() }
+                        val soldVal = soldPriceStr.toDoubleOrNull()
+                        val sDate = soldDateStr.takeIf { it.isNotBlank() }
+                        val dispNotes = dispositionNotesStr.takeIf { it.isNotBlank() }
                         val qty = quantityStr.toIntOrNull() ?: 1
                         val locationQuantities =
                             if (selectedStatus != InventoryStatus.WANTED) {
@@ -569,6 +730,11 @@ fun InventoryAllocationDialog(
                                         acquisitionDate = state.value.editingItem?.acquisitionDate,
                                         customAttributesMap = dynamicValues.toMap(),
                                         locationQuantities = locationQuantities,
+                                        currentValue = currVal,
+                                        acquiredFrom = acqFrom,
+                                        soldPrice = soldVal,
+                                        soldDate = sDate,
+                                        dispositionNotes = dispNotes,
                                     ),
                                 )
                             } else {
@@ -581,6 +747,11 @@ fun InventoryAllocationDialog(
                                         acquisitionDate = null,
                                         customAttributesMap = dynamicValues.toMap(),
                                         locationQuantities = locationQuantities,
+                                        currentValue = currVal,
+                                        acquiredFrom = acqFrom,
+                                        soldPrice = soldVal,
+                                        soldDate = sDate,
+                                        dispositionNotes = dispNotes,
                                     ),
                                 )
                             }

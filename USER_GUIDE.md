@@ -13,20 +13,20 @@ This manual will guide you through the core features of the application.
 ---
 
 ## Table of Contents
-1. [Databases (Workspaces)](#databases-workspaces)
-2. [Reference Data](#reference-data)
-3. [Catalog & Items](#catalog--items)
-4. [Data Export & Import (JSON & CSV)](#data-export--import-json--csv)
+1. [Databases (Workspaces)](#1-databases-workspaces)
+2. [Reference Data](#2-reference-data)
+3. [Catalog & Items](#3-catalog--items)
+4. [Data Transfer & Security (Import/Export vs Backup/Restore)](#4-data-transfer--security-importexport-vs-backuprestore)
 5. [Dynamic Data Mapping: Category Schema vs. Transformation Rules](#5-dynamic-data-mapping-category-schema-vs-transformation-rules)
 6. [Page Sets & Printing](#6-page-sets--printing)
-7. [Page Sets & Hierarchical Physical Locations](#7-page-sets--hierarchical-physical-locations)
-8. [Settings](#8-settings)
-9. [Appendix: Database Design Architecture](#appendix-database-design-architecture)
-10. [Appendix: Formula Engine](#appendix-formula-engine)
+7. [Inventory Allocation, Lifecycle & Physical Locations](#7-inventory-allocation-lifecycle--physical-locations)
+8. [Settings & External Tools](#8-settings--external-tools)
+9. [Appendix: Database Design Architecture](#9-appendix-database-design-architecture)
+10. [Appendix: Formula Engine](#10-appendix-formula-engine)
 
 ---
 
-## Databases (Workspaces)
+## 1. Databases (Workspaces)
 
 Omnix allows you to create multiple isolated environments for your collections, known as **Databases**. Each database is stored locally as an independent SQLite `.db` file on your device.
 
@@ -53,7 +53,7 @@ When multiple sources define the same location name, the first one wins: your `r
 
 ---
 
-## Reference Data
+## 2. Reference Data
 
 To maintain a clean and standardized catalog, Omnix uses **Reference Data**. Reference Data acts as building blocks for your collection items. You can manage Reference Data in their respective tabs.
 
@@ -68,7 +68,7 @@ To maintain a clean and standardized catalog, Omnix uses **Reference Data**. Ref
 
 ---
 
-## Catalog & Items
+## 3. Catalog & Items
 
 The **Catalog** is where you store your actual collection. 
 
@@ -108,7 +108,7 @@ From here, you can:
   - **Title Field Controls**: Choose how many fields appear in the title row and whether specific title fields should repeat in the card body.
 - **Gallery View Specifics**:
   - **Three Caption Slots**: Configure a **Primary**, **Secondary**, and **Tertiary** caption shown under each gallery thumbnail. Each can be "None", any available column, or a **Custom Expression…** built with the formula editor.
-  - **Caption Formulas**: Captions support `${Field}` interpolation with pipe fallbacks, e.g. `${Catalog Ref} - ${Location|Unassigned} (Qty: ${Quantity|1})`. Both catalog fields (Catalog Ref, Title, …) and inventory fields (Location, Quantity, Condition, Status, Purchase Price, …) resolve automatically.
+  - **Caption Formulas**: Captions support `${Field}` interpolation with pipe fallbacks, e.g. `${Catalog Ref} - ${Location|Unassigned} (Qty: ${Quantity|1})` or `${Condition} • ${Current Value|$0.00}`. Both catalog fields (Catalog Ref, Title, …) and inventory fields (Location, Quantity, Condition, Status, Purchase Price, Current Value, Acquired From, Sold Price, Sold Date, Realized Gain / Loss, Unrealized Gain / Loss) resolve automatically.
   - **Item Size & Appearance**: Adjust the thumbnail size slider, force square aspect ratio, and toggle image display.
 
 **2. Details and Edit View Editors** (Accessed from inside an Item's Detail screen or Edit Dialog)
@@ -144,17 +144,30 @@ If your external blueprint JSON only specifies certain views (e.g., custom detai
 > Because your Local DB Overrides take absolute precedence, manually editing a Blueprint JSON file externally will *not* change a category you have already tweaked in the app. Blueprints are primarily invoked to cleanly seed the layout when a new category is imported or created.
 
 ### Viewing and Editing Items
-You can view an item's details by clicking on it in the catalog, or by opening its context menu (via the three-dots icon) and selecting **Detail**. This opens the **Item Details Screen**, providing a comprehensive view of the item across several tabs:
-- **Details**: Displays properties formatted sequentially based on your custom Detail Layout (complete with Sections and Spacers).
-- **Images**: View and manage images associated with the item.
-- **Tags**: Assign and remove custom tags to organize your collection.
+You can view an item's details by clicking on it in the catalog, or by opening its context menu (via the three-dots icon) and selecting **Detail**. This opens the **Item Details Screen**, providing a comprehensive view of the item across several dedicated tabs:
+
+- **Details**: Displays reference catalog properties formatted sequentially based on your custom Detail Layout (complete with Sections and Spacers).
+- **Images (Unified Dual-Layer Gallery)**: Omnix features a unified image viewing experience that combines official catalog reference photos and high-resolution photos of your actual physical copies in one place:
+  - **Segmented Filter Chips**: Quickly filter the gallery with chips for **All** (total count), **Catalog Reference**, and **Owned Copies**.
+  - **Provenance Badges**: Every photo card clearly indicates its origin using prominent provenance badges: `Catalog Reference` for official reference images, or `Owned Copy: [Condition] • [Location]` (e.g., `Owned Copy: VF • Safe Box 1`) for physical copy photos.
+  - **Image Captions**: Both reference images and physical copy photos support rich captions describing specifics (e.g. centering notes, cancel details, or certificate info).
+  - **Interactive Lightbox**: Clicking any image opens a full-screen Lightbox inspector with smooth zooming, panning, image rotation, keyboard navigation, and caption/provenance overlays.
+- **Inventory (Physical Copies & Financials)**: Displays all physical copies and instances allocated to this reference item:
+  - **Copy Photo Thumbnails**: Each copy card displays a 64dp thumbnail preview of the copy's primary photo (or a camera placeholder if none has been attached yet).
+  - **Lifecycle & Financial Summary**: Shows the item's current status (`Owned`, `Wanted`, `Sold`, `Traded`, `In Transit`), condition grade, storage location, quantity, acquisition date, acquisition vendor/source (`acquired_from`), purchase price, and current market valuation (`current_value`).
+  - **Gain / Loss Displays**: Color-coded badges automatically display **Unrealized Gain / Loss** for active holdings or **Realized Gain / Loss** for disposed (`Sold`/`Traded`) items.
+  - **Quick Actions**: Add another copy with **"Add to Collection"** or tap the Edit icon on any instance to open its allocation dialog.
+- **Catalogs**: Displays all catalog reference numbers and publisher codes linked to the item (e.g., Scott, Michel, Stanley Gibbons, Yvert).
+- **Tags**: Assign and remove custom tags to organize your collection into custom thematic groups.
 - **Variants**: Explore related items (major, minor, and overprint variants). When a variant group's base item is missing from your database, Omnix will explicitly indicate that the root item could not be found to help explain flat hierarchies.
 
-To maintain a clean and focused interface, editing is accessed exclusively from within the detailed view. You can edit an item by clicking the Edit (pencil) icon in the header of the Item Details Screen. The **Edit Item Dialog** allows you to seamlessly modify item properties (using its own dedicated Layout configuration), upload or delete images, manage catalog references, and organize tags. It features built-in validation based on the category schema to ensure data integrity, along with intelligent dynamic autocompletion (for countries, publishers, and denominations) to accelerate repetitive data entry.
+To maintain a clean and focused interface, editing is accessed exclusively from within the detailed view:
+- **Edit Item Dialog**: Accessed by clicking the Edit (pencil) icon in the header of the Item Details Screen. Allows you to modify catalog reference properties (using its dedicated Edit Layout configuration), upload, delete, reorder, or caption catalog reference images (`reference_item_image`), manage publisher catalog codes, and organize tags. It features built-in validation based on the category schema and intelligent autocompletion.
+- **Inventory Allocation Dialog**: Accessed via "Add to Collection" / "Add to Wishlist" or by editing a specific inventory copy. Manages physical instance properties, financial tracking, storage allocation, disposition details, and dedicated specimen photos (`inventory_item_image`).
 
 ---
 
-## Data Transfer & Security (Import/Export vs Backup/Restore)
+## 4. Data Transfer & Security (Import/Export vs Backup/Restore)
 
 Omnix handles your data through two distinct paradigms: **Backup/Restore** and **Data Import/Export**. Understanding the difference is key to keeping your data safe and shareable.
 
@@ -413,15 +426,84 @@ PAGE_TEXT_CENTRE (HN 10 "{{ page.footer }}")
 
 ---
 
-## 7. Settings
+## 7. Inventory Allocation, Lifecycle & Physical Locations
+
+Omnix provides a comprehensive system for managing your physical collection, tracking condition grades, recording financial metrics, managing storage locations, and curating photos of your actual specimens. Omnix completely decouples physical inventory storage from digital album layout templates (**Page Sets**).
+
+### Digital Page Sets vs. Physical Storage
+
+- **Page Sets (Digital Layout Templates):** Page Sets are digital templates used to lay out catalog reference items on pages and compile printable PDFs using AlbumEasy. Digital page elements represent catalog items (`referenceItemId`), not physical inventory items. Designing pages does not create or alter physical locations.
+- **Physical Hierarchical Locations:** Physical storage is managed independently in the **Manage Locations** screen. You can organize your storage into hierarchical trees (e.g., `Lighthouse Album 1 > Page 12 > Row 3` or `Storage Safe > Box A`).
+  - When creating or editing locations, you can set a **Parent Location** (or "None (Top Level)").
+  - Quick type presets are available: **Album**, **Page**, **Binder**, **Stockbook**, **Box**, **Shelf**, **Safe**.
+  - Hierarchical paths are automatically resolved and displayed throughout the app (e.g. `Album 1 > Page 5`).
+
+### Allocating & Managing Inventory Items (`InventoryAllocationDialog`)
+
+When you add a physical item to your collection (via **"Add to Collection"**, **"Add to Wishlist"**, or by editing an existing copy in the **Inventory** tab or **Inventory screen**), Omnix presents the **Inventory Allocation Dialog**.
+
+The dialog provides two primary views:
+1. **Details**: Configure lifecycle status, grading, physical storage, acquisition provenance, and complete financial metrics.
+2. **Item Photos**: When editing an existing allocated copy (or after saving an initial allocation), a dedicated **Item Photos** tab appears to manage high-resolution photos of your specific physical specimen with live side-by-side comparison against the catalog reference standard.
+
+#### Collector Lifecycle Statuses
+Omnix supports five distinct lifecycle statuses for physical specimens:
+- **`Owned`**: Actively owned items in your collection.
+- **`Wanted`**: Wishlist items you are searching for or plan to acquire.
+- **`In Transit`**: Items purchased or incoming, not yet placed into final physical storage.
+- **`Sold`**: Items permanently disposed of through a sale.
+- **`Traded`**: Items permanently exchanged or traded with another collector.
+
+#### Storage Location & Quantity Validation Rules
+- **Active Physical Copies (`Owned`, `In Transit`)**: A storage **Location** (e.g., a stockbook, box, or album page) and a **Quantity** greater than zero are **strictly required**. Omnix validates this before saving to ensure your physical catalog never contains orphaned stock.
+- **Wishlist Entries (`Wanted`)**: Location is not required, as you do not yet physically possess the item.
+- **Disposed Copies (`Sold`, `Traded`)**: Physical storage location is **optional**. Once an item is sold or traded, its physical slot may be vacated while historical financial records are preserved.
+
+#### Financial Tracking & Unrealized Equity
+For all active collection items, Omnix tracks both cost basis and current market valuation:
+- **Purchase Price**: Record what you paid for the copy (or "Max Price" for wishlist targets).
+- **Current Value**: Record the estimated current market replacement value or catalog valuation (`current_value`).
+- **Unrealized Gain / Loss**: Omnix automatically calculates and displays the unrealized equity:
+  $$\text{Unrealized Gain / Loss} = \text{Current Value} - \text{Purchase Price}$$
+  The dialog renders a real-time summary badge with clear positive (`+` green) or negative (`-` red) indicators.
+
+#### Acquisition Source / Vendor (`acquired_from`)
+Record exactly where the copy came from via the **Acquired From (Vendor / Source)** field:
+- Record vendors, auction houses (e.g., Cherrystone, Heritage, Siegel), local stamp/coin dealers, fairs, or private collectors.
+- Helps track provenance, verify receipts, and analyze dealer pricing trends over time.
+
+#### Realized Disposition Tracking (`Sold` and `Traded`)
+When an item is sold or exchanged, switching its status to **`Sold`** or **`Traded`** dynamically reveals dedicated disposition tracking fields:
+- **Sold Price / Trade Credit**: Enter the realized sale price (`sold_price`) or trade credit / realized value.
+- **Sold Date / Trade Date**: Record the date of transaction (`sold_date`) in standard `YYYY-MM-DD` format.
+- **Buyer / Disposition Notes**: Record buyer details, auction lot numbers, transaction IDs, or exchange counterparty notes (`disposition_notes`).
+- **Realized Gain / Loss**: Omnix immediately calculates the realized profit or loss on the transaction:
+  $$\text{Realized Gain / Loss} = \text{Sold Price} - \text{Purchase Price}$$
+  This is highlighted with a prominent container badge in the dialog, on the copy card in the Item Details Inventory tab, and across inventory views.
+
+#### Dedicated Specimen Photos & Comparison View (`Item Photos` Tab)
+Unlike catalog reference photos (which represent the ideal standard or stock image of an issue), collectors often need high-resolution photos of their specific physical copies to document centering, gum condition, cancel clarity, coin toning, or flaws.
+
+- **Specimen Photos (`inventory_item_image`)**: Attach multiple photos directly to the inventory copy. Upload images, select the primary photo, reorder images, delete images, and add custom image captions.
+- **Catalog Reference Preview Banner**: At the top of the "Item Photos" tab, Omnix displays an official reference preview banner showing the catalog reference photo and title. This allows immediate **specimen-to-standard visual comparison** directly while curating photos or grading the copy—without flipping back and forth between screens!
+- **Thumbnail Previews in Lists**: The primary specimen photo automatically renders as a 64dp thumbnail preview on the copy's card in the **Inventory** tab of Item Details, as well as in the main Inventory browsing views.
+
+### Adding Catalog Items to Page Sets ("Add to Page Set")
+
+To place catalog reference items onto digital pages for printing:
+- Open the context menu (three-dots icon) on any item in the catalog **Table or Card view**, or on any row in the **Inventory** list, and choose **"Add to Page Set"**.
+- The first time, a dialog asks you to select the target **Page Set** and **Page**.
+- **One-Tap Confirm Mode**: Omnix remembers your last-used page set and page. Next time, the dialog simply shows "Add item to: *Page Set / Page*" for a single-click confirmation; use **"Change Page Set/Page"** to pick a different destination.
+- In the Inventory screen, you can also select multiple items and choose **"Bulk Add to Page Set..."** from the action menu.
+
+---
+
+## 8. Settings & External Tools
 
 The **Settings** menu lets you configure application-wide preferences. 
 - **Auto-save**: Customize how frequently Omnix saves your workspace state.
 - **Theme**: Customize the visual appearance of your application.
 - **Default Grading & Columns**: Manage the 'factory' default templates used when new categories are created. *(Note: To clarify, these 'factory' default settings only come into effect when a category is created, either manually or via import. Once a category exists, these defaults are only used if you explicitly trigger a reset for that category).*
-
----
-
 
 ### External Tools & Plugins
 Omnix supports an advanced **Two-Way Plugin Architecture**, allowing you to execute external scripts, applications, and web searches seamlessly from any item's detail view without bloating the core application. 
@@ -443,37 +525,9 @@ You can configure tools via **Settings > Tools**:
 
 To trigger a tool, click the **Wrench Icon** in the top-right corner of the Item Details screen.
 
-
-## 7. Page Sets & Hierarchical Physical Locations
-
-Omnix decouples digital page layout templates (**Page Sets**) from physical inventory storage and locations.
-
-### Digital Page Sets vs. Physical Storage
-
-- **Page Sets (Digital Layout Templates):** Page Sets are digital templates used to lay out catalog reference items on pages and compile printable PDFs using AlbumEasy. Digital page elements represent catalog items (`referenceItemId`), not physical inventory items. Designing pages does not create or alter physical locations.
-- **Physical Hierarchical Locations:** Physical storage is managed independently in the **Manage Locations** screen. You can organize your storage into hierarchical trees (e.g., `Lighthouse Album 1 > Page 12 > Row 3` or `Storage Safe > Box A`).
-  - When creating or editing locations, you can set a **Parent Location** (or "None (Top Level)").
-  - Quick type presets are available: **Album**, **Page**, **Binder**, **Stockbook**, **Box**, **Shelf**, **Safe**.
-  - Hierarchical paths are automatically resolved and displayed throughout the app (e.g. `Album 1 > Page 5`).
-
-### Allocating Inventory Items (Locations Required)
-When you add a physical item to your collection (via **"Add to Collection"**, **"Add to Wishlist"**, or by editing an existing inventory item), the allocation dialog lets you pick a **Status** (Owned, Wanted, Sold, In Transit), a condition grade, a quantity, a purchase price, and any custom fields from the category's **Inventory Schema**.
-
-- For any status other than **Wanted**, a **Location** (e.g., a stockbook, box, or album page) and a quantity greater than zero are **required** — Omnix will flag the field and block the save otherwise.
-- **Wishlist** entries (status *Wanted*) don't need a location, since you don't physically own them yet.
-- Locations can be nested to any depth and organized via the Location Manager.
-
-### Adding Catalog Items to Page Sets ("Add to Page Set")
-
-To place catalog reference items onto digital pages for printing:
-- Open the context menu (three-dots icon) on any item in the catalog **Table or Card view**, or on any row in the **Inventory** list, and choose **"Add to Page Set"**.
-- The first time, a dialog asks you to select the target **Page Set** and **Page**.
-- **One-Tap Confirm Mode**: Omnix remembers your last-used page set and page. Next time, the dialog simply shows "Add item to: *Page Set / Page*" for a single-click confirmation; use **"Change Page Set/Page"** to pick a different destination.
-- In the Inventory screen, you can also select multiple items and choose **"Bulk Add to Page Set..."** from the action menu.
-
 ---
 
-## Appendix: Database Design Architecture
+## 9. Appendix: Database Design Architecture
 
 This document outlines the architectural decisions and design patterns used in the Omnix database (`Collectibles.sq`), which is powered by SQLDelight in a Kotlin Multiplatform environment.
 
@@ -490,8 +544,8 @@ To avoid the classic **Entity-Attribute-Value (EAV)** anti-pattern—which leads
 Category-specific and highly variable attributes are stored as JSON blobs in a standard SQLite `TEXT` column (e.g., the `details` column in `reference_item` and `custom_attributes` in `inventory_item`).
 
 #### Rules for the Hybrid Model
-1. **Searchable/Common Fields are Relational:** Fields that apply to almost all items and are frequently used for filtering or sorting (like `issue_year`, `title`, `face_value`) are promoted to standard, structured database columns.
-2. **Category Quirks are Documents:** Everything else is packed into the JSON `details` column.
+1. **Searchable/Common Fields are Relational:** Fields that apply to almost all items and are frequently used for filtering, financial tracking, or sorting (like `issue_year`, `title`, `face_value`, `purchase_price`, `current_value`, `acquired_from`, `sold_price`, `sold_date`, `disposition_notes`) are promoted to standard, structured database columns.
+2. **Category Quirks are Documents:** Dynamic, category-specific properties (e.g. gum condition, coin luster, grading certifications) are packed into the JSON `details` or `custom_attributes` columns.
 3. **Targeted JSON Extraction:** When a specific dynamic field is needed frequently (e.g., sorting by year from a JSON blob), SQLite's `json_extract` function is used, optionally backed by an index (like `idx_reference_item_year`).
 
 ### 2. "Loose References" for Variants
@@ -509,37 +563,50 @@ If strict `FOREIGN KEY` constraints were enforced, SQLite would reject the varia
 #### Indexing Strategy
 Even though the references are loose, they are heavily indexed (e.g., `idx_reference_item_minor_variant`). This guarantees that when an item *is* present in the local database, looking up its variants remains instantaneous and avoids O(n) full table scans.
 
-### 3. Schema Layering Strategy
+### 3. Schema Layering Strategy & Dual-Layer Image Architecture
 
-The database is logically divided into four distinct layers to enforce separation of concerns:
+The database is logically divided into five distinct layers to enforce separation of concerns:
 
-1. **Catalog Layer:** The abstract definitions and rules. This represents the global master reference catalog (e.g., `reference_item`, `country`, `category_schema`). While acting as the foundation, users still retain full control to edit schemas and customize catalog data.
-2. **Inventory Layer:** The user's actual, physical collections. This tracks ownership, condition, purchase price, and location (`inventory_item`, `location`).
-3. **Presentation Layer:** The Page Set Engine. This manages layout templates for printable pages and PDF generation (`page_set`, `printable_page`, `page_element`).
-4. **Settings Layer (Hybrid Architecture):** Omnix splits settings into two domains. Data-driven configurations (like transformation rules and UI layouts) are saved in the `system_settings` database table so they travel securely with your data. Local, device-specific settings (like the active database name and window bounds) are intentionally kept *outside* the database using the native OS preferences API:
-    - **Windows:** Registry (`HKEY_CURRENT_USER\Software\JavaSoft\Prefs\omnix_settings`)
-    - **macOS:** `~/Library/Preferences/com.apple.java.util.prefs.plist`
-    - **Linux:** `~/.java/.userPrefs/omnix_settings/prefs.xml`
+1. **Catalog Layer:** The abstract definitions and master reference catalog (`reference_item`, `country`, `category_schema`, `publisher`, `reference_item_publisher_code`).
+   - Official reference imagery is stored in `reference_item_image` (`id`, `reference_item_id`, `image_hash`, `original_filename`, `caption`, `is_primary`, `is_alt_image`, `sort_order`, `created_at`).
+2. **Inventory Layer:** The user's actual physical holdings (`inventory_item`, `inventory_item_location_quantity`, `location`, `condition_grade`).
+   - Physical copy items (`inventory_item`) store lifecycle and financial data: `purchase_price`, `acquisition_date`, `current_value`, `acquired_from`, `sold_price`, `sold_date`, `disposition_notes`, and dynamic `custom_attributes`.
+   - Dedicated physical copy imagery is stored in `inventory_item_image` (`id`, `inventory_item_id`, `image_hash`, `original_filename`, `caption`, `is_primary`, `sort_order`, `created_at`).
+3. **Shared Deduplicated Image Store:** Both catalog reference photos and inventory copy photos link their `image_hash` to a single SHA-256 deduplicated blob table `images` (`hash`, `image_data`, `created_at`). If an inventory photo matches an existing catalog or duplicate image binary, the binary payload is stored only once.
+4. **Presentation Layer:** The Page Set Engine (`page_set`, `printable_page`, `page_element`), completely decoupled from physical inventory.
+5. **Settings Layer (Hybrid Architecture):** Data-driven configurations (transformation rules, UI blueprints) live in `system_settings`, while device-specific preferences live in OS-native storage.
 
 ### 4. High-Performance SQL Views
 
 To eliminate redundant SQL joins and simplify query execution across screens, the database schema provides specialized, pre-compiled SQL views:
-- **`reference_item_view`**: Joins reference items with category schemas, countries, publisher codes, catalog names, variant links, and derives primary image paths.
+- **`reference_item_view`**: Joins reference items with category schemas, countries, publisher codes, catalog names, variant links, and derives `primary_image_path`.
 - **`inventory_item_location_view`**: Connects physical items and quantities directly with their physical storage locations.
-- **`inventory_item_view`**: Connects physical items with their condition grades, reference item metadata (including catalog code, face value, and dynamic details), and computes total `quantity`, primary `location`, and a formatted `locations_string` aggregating physical storage locations.
-- **`category_summary_view`**: Summarizes total items, owned inventory, and wanted items per category schema.
+- **`inventory_item_view`**: The master inventory browsing projection. Joins `inventory_item` with `condition_grade` and `reference_item_view`. Exposes financial metrics (`current_value`, `acquired_from`, `sold_price`, `sold_date`, `disposition_notes`) and calculates:
+  - **`realized_gain_loss`**: Evaluated as `CASE WHEN sold_price IS NOT NULL AND purchase_price IS NOT NULL THEN sold_price - purchase_price ELSE NULL END`.
+  - **`unrealized_gain_loss`**: Evaluated as `CASE WHEN current_value IS NOT NULL AND purchase_price IS NOT NULL THEN current_value - purchase_price ELSE NULL END`.
+  - **`primary_image_path`**: Prioritizes the copy's own primary photo (`inventory_item_image`), falling back to the catalog reference image (`riv.primary_image_path`).
+  - **`inventory_image_path`**: Path to the primary copy photo specifically (`db://image/{id}`).
+  - **`all_inventory_images_string`**: Pipe-delimited list of all copy image URIs for fast list-level rendering.
+  - Aggregated `quantity`, primary `location`, and a formatted `locations_string` (`location_id::location_name::quantity` delimited by `|||`).
+- **`category_summary_view`**: Summarizes total reference items, inventory items, owned counts, and wanted counts grouped per category.
 - **`printable_page_element_view`**: Denormalizes digital page elements with catalog reference item details for visual preview and AlbumEasy PDF generation.
-- **`country_summary_view`**: Computes total reference items, inventory counts, owned items, and wanted items grouped per country.
+- **`country_summary_view`**: Computes item counts and owned/wanted inventory statistics grouped per country.
 - **`publisher_summary_view`**: Computes item counts and owned/wanted inventory statistics grouped per catalog publisher.
 - **`location_view`**: Recursively resolves parent-child relationships into a full human-readable hierarchy path (`full_path`).
 - **`saved_dataset_view`**: Pairs saved search queries with category names and codes.
+
+### 5. Self-Healing Schema & View Migrations
+
+To ensure seamless upgrades across app versions without corrupting pre-existing databases, Omnix utilizes a self-healing runtime migration strategy in `DatabaseMigrationManager`:
+- **Dynamic Table Verification**: Queries SQLite `PRAGMA table_info()` at runtime. If columns such as `current_value`, `acquired_from`, `sold_price`, `sold_date`, or `disposition_notes` are missing from `inventory_item`, or if `caption` is missing from `reference_item_image` or `inventory_item_image`, they are safely added via `ALTER TABLE ... ADD COLUMN`.
+- **Automatic View Re-creation**: Because SQLite views are not version-tracked by standard table migrations, `DatabaseMigrationManager` inspects `inventory_item_view`'s column metadata on boot. If any computed columns (such as `current_value` or `realized_gain_loss`) are missing, the view is automatically dropped and cleanly rebuilt using the latest canonical definition.
 
 ### Summary
 The Omnix database deliberately trades some traditional strict relational normalization (like absolute referential integrity and strict column definitions) for the flexibility required to build an offline-capable, incrementally synced app dealing with highly heterogeneous data types. (Note: While item data uses flexible JSON, the category schemas themselves are strictly enforced to prevent runaway data pollution.)
 
 ---
 
-## Appendix: Formula Engine
+## 10. Appendix: Formula Engine
 
 The Formula Engine allows you to create dynamically calculated fields across your catalog by using interpolation expressions like `${Field Name}`. The engine automatically maps your readable input variables directly into the internal SQL database model properties.
 
@@ -594,6 +661,33 @@ To make formula creation intuitive, you do not need to memorize the internal mod
 #### Sources
 - `${Source}` or `${Source Name}` or `${Data Source}` → `sourceFullName`
 - `${Source Ref}` → `sourceRef`
+
+### Inventory & Financial Variable Aliases
+
+When building gallery captions, card templates, or viewing physical inventory data, the expression resolver (`CoreFieldResolver`) provides natural aliases that dynamically extract physical copy properties and computed metrics:
+
+#### Valuations & Equity
+- `${Current Value}` or `${Catalog Value}` or `${Estimated Value}` or `${Value}` → Replacement / market valuation
+- `${Purchase Price}` or `${Price}` → Acquisition cost basis
+- `${Unrealized Gain / Loss}` or `${Unrealized Gain}` or `${Appreciation}` → Auto-computed equity (`current_value - purchase_price`)
+
+#### Realized Dispositions
+- `${Sold Price}` or `${Realized Value}` → Sale price or realized trade credit
+- `${Sold Date}` or `${Disposition Date}` → Transaction date (`YYYY-MM-DD`)
+- `${Disposition Notes}` or `${Buyer}` or `${Buyer Notes}` → Counterparty notes or lot reference
+- `${Gain / Loss}` or `${Realized Gain / Loss}` or `${Realized Gain}` or `${Profit}` → Auto-computed realized gain/loss (`sold_price - purchase_price`)
+
+#### Provenance & Acquisition
+- `${Acquired From}` or `${Vendor}` or `${Seller}` → Dealer, auction house, or vendor source
+- `${Acquisition Date}` or `${Date}` → Date specimen was acquired
+
+#### Storage & Condition
+- `${Location}` → Primary physical storage location path
+- `${Quantity}` or `${Qty}` → Total copy quantity
+- `${Status}` or `${Inventory Status}` → Lifecycle status (`OWNED`, `WANTED`, `IN_TRANSIT`, `SOLD`, `TRADED`)
+- `${Condition}` or `${Grade}` or `${Condition Name}` → Condition grade description
+- `${Condition Code}` or `${Grade Code}` → Abbreviated grade code (e.g., `MNH`, `VF`)
+- `${Notes}` or `${Remarks}` → Physical inventory notes
 
 ### Evaluating Formulas
 

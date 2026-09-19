@@ -69,6 +69,20 @@ object CoreFieldResolver {
             "id", "uuid", "item_uuid", "item uuid", "item id", "item_id" -> item.id
             "inventory_status", "status" -> item.inventoryStatus
             "purchase_price", "price" -> item.purchasePrice?.toString()
+            "current_value", "current value", "catalog_value", "catalog value", "estimated_value", "estimated value", "value" ->
+                item.currentValue?.toString()
+            "acquired_from", "acquired from", "vendor", "seller", "source" ->
+                item.acquiredFrom
+            "sold_price", "sold price", "realized_value", "realized value" ->
+                item.soldPrice?.toString()
+            "sold_date", "sold date", "disposition_date", "disposition date" ->
+                item.soldDate
+            "disposition_notes", "disposition notes", "buyer", "buyer notes" ->
+                item.dispositionNotes
+            "realized_gain_loss", "realized gain loss", "gain_loss", "gain loss", "gain / loss", "gain/loss", "realized gain", "profit" ->
+                item.realizedGainLoss?.toString()
+            "unrealized_gain_loss", "unrealized gain loss", "unrealized gain", "appreciation" ->
+                item.unrealizedGainLoss?.toString()
             "acquisition_date", "date" -> item.acquisitionDate
             "quantity", "qty" -> item.inventoryQuantity?.toString()
             "location" -> item.locationSummaries

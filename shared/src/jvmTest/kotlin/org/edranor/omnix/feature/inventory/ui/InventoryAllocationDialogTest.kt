@@ -357,4 +357,106 @@ class InventoryAllocationDialogTest {
             composeTestRule.onAllNodesWithText("Location *").assertCountEquals(0)
             composeTestRule.onNodeWithText("Save").assertIsEnabled()
         }
+
+    @Test
+    fun testInventoryAllocationDialog_statusSwitchToSoldAndTraded_showsDispositionFieldsAndAllowsSaveWithoutLocation() =
+        runTest {
+            val invSchemaJson = "[]"
+            database.collectiblesQueries.insertCategory("cat_stamps", "STP", "Stamps", "[]", invSchemaJson, null)
+            val refItem =
+                ReferenceItemModel(
+                    id = "ref_switch_to_sold",
+                    categoryId = CategoryId("cat_stamps"),
+                    title = "Switch To Sold Stamp",
+                )
+            referenceItemsRepository.insertReferenceItem(refItem)
+            advanceUntilIdle()
+
+            viewModel.processIntent(InventoryAllocationIntent.LoadSchemaForReferenceItem("ref_switch_to_sold"))
+            advanceUntilIdle()
+
+            composeTestRule.setContent {
+                MaterialTheme {
+                    InventoryAllocationDialog(
+                        referenceItemId = "ref_switch_to_sold",
+                        initialStatus = InventoryStatus.OWNED,
+                        onDismiss = {},
+                        viewModel = viewModel,
+                    )
+                }
+            }
+
+            // Initially OWNED: location is required, Save disabled
+            composeTestRule.onNodeWithText("Location *").assertIsDisplayed()
+            composeTestRule.onNodeWithText("Save").assertIsNotEnabled()
+
+            // Switch to SOLD
+            composeTestRule.onNodeWithText("Owned").performClick()
+            composeTestRule.onNodeWithText("Sold").performClick()
+
+            // Disposed items don't require location; Save should be enabled
+            composeTestRule.onAllNodesWithText("Location (Optional)").assertCountEquals(1)
+            composeTestRule.onAllNodesWithText("Sale Disposition").assertCountEquals(1)
+            composeTestRule.onAllNodesWithText("Sold Price").assertCountEquals(1)
+            composeTestRule.onAllNodesWithText("Sold Date (YYYY-MM-DD)").assertCountEquals(1)
+            composeTestRule.onAllNodesWithText("Buyer / Disposition Notes").assertCountEquals(1)
+            composeTestRule.onNodeWithText("Save").assertIsEnabled()
+
+            // Switch to TRADED
+            composeTestRule.onNodeWithText("Sold").performClick()
+            composeTestRule.onNodeWithText("Traded").performClick()
+
+            composeTestRule.onAllNodesWithText("Trade Disposition").assertCountEquals(1)
+            composeTestRule.onAllNodesWithText("Trade Credit / Realized Value").assertCountEquals(1)
+            composeTestRule.onAllNodesWithText("Trade Date (YYYY-MM-DD)").assertCountEquals(1)
+            composeTestRule.onAllNodesWithText("Trade Details / Counterparty").assertCountEquals(1)
+            composeTestRule.onNodeWithText("Save").assertIsEnabled()
+        }
+
+    @Test
+    fun testInventoryAllocationDialog_gainLossBadgesDisplayCorrectly() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_gainloss", "GL", "GainLoss Cat", "[]", "[]", null)
+            val refItem =
+                ReferenceItemModel(
+                    id = "ref_gainloss_test",
+                    categoryId = CategoryId("cat_gainloss"),
+                    title = "Gain Loss Test Stamp",
+                )
+            referenceItemsRepository.insertReferenceItem(refItem)
+            advanceUntilIdle()
+
+            viewModel.processIntent(InventoryAllocationIntent.LoadSchemaForReferenceItem("ref_gainloss_test"))
+            advanceUntilIdle()
+
+            composeTestRule.setContent {
+                MaterialTheme {
+                    InventoryAllocationDialog(
+                        referenceItemId = "ref_gainloss_test",
+                        initialStatus = InventoryStatus.OWNED,
+                        onDismiss = {},
+                        viewModel = viewModel,
+                    )
+                }
+            }
+
+            // Enter purchase price and current value
+            composeTestRule.onNodeWithText("Purchase Price").performTextInput("100")
+            composeTestRule.onNodeWithText("Current Value").performTextInput("150")
+
+            // Unrealized gain badge should appear (+50.0)
+            composeTestRule.onAllNodesWithText("Unrealized Gain / Loss:").assertCountEquals(1)
+            composeTestRule.onAllNodesWithText("+50.0").assertCountEquals(1)
+
+            // Switch to SOLD
+            composeTestRule.onNodeWithText("Owned").performClick()
+            composeTestRule.onNodeWithText("Sold").performClick()
+
+            // Enter sold price
+            composeTestRule.onNodeWithText("Sold Price").performTextInput("180")
+
+            // Realized gain badge should appear (+80.0)
+            composeTestRule.onAllNodesWithText("Realized Gain / Loss:").assertCountEquals(1)
+            composeTestRule.onAllNodesWithText("+80.0").assertCountEquals(1)
+        }
 }

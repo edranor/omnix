@@ -131,16 +131,17 @@ The local database (`Collectibles.sq`) is the beating heart of Omnix. It uses a 
 
 The database is strictly divided into logical domains:
 
-* **Catalog (Reference Data):** `reference_item`, `category_schema`, `country`. This is the global encyclopedia of items.
-* **Inventory (User Data):** `inventory_item`, `location`. This tracks what the user physically owns, their purchase prices, and physical condition.
+* **Catalog (Reference Data):** `reference_item`, `category_schema`, `country`, `publisher`, `reference_item_publisher_code`. This is the global encyclopedia of items. Official catalog reference imagery is stored in `reference_item_image` (with `image_hash`, `caption`, `is_primary`, `is_alt_image`, `sort_order`).
+* **Inventory (User Data):** `inventory_item`, `inventory_item_location_quantity`, `location`, `condition_grade`. This tracks what the user physically owns, condition grades, acquisition vendor (`acquired_from`), valuation metrics (`purchase_price`, `current_value`), and disposition records (`sold_price`, `sold_date`, `disposition_notes`). Dedicated physical specimen photos are stored in `inventory_item_image` (with `image_hash`, `caption`, `is_primary`, `sort_order`).
+* **Shared Media Storage:** The `images` table (`hash TEXT PRIMARY KEY`, `image_data BLOB`, `created_at`) provides SHA-256 content-addressable binary storage shared by both `reference_item_image` and `inventory_item_image`, preventing duplicate binary image bloat across catalog and inventory entries.
 * **Presentation:** `page_set`, `printable_page`, `page_element`. The visual layout templates used for PDF generation.
 
 ### Handling Dynamic Attributes
 
 Because a Stamp has a "Watermark" but a Coin has a "Weight", we do not create thousands of sparse columns. Instead:
 
-* Standard, searchable properties (Title, Year, Face Value) are standard SQLite columns.
-* Highly variable, category-specific properties are serialized and stored in a single JSON `TEXT` blob (`details` in `reference_item`).
+* Standard, searchable properties (Title, Year, Face Value, Purchase Price, Current Value, Sold Price) are standard SQLite columns.
+* Highly variable, category-specific properties are serialized and stored in a single JSON `TEXT` blob (`details` in `reference_item`, `custom_attributes` in `inventory_item`).
 * SQLite's `json_extract()` is used when these dynamic fields need to be queried or indexed.
 
 ### Hybrid Settings Architecture
@@ -159,7 +160,13 @@ To avoid expensive repeated joins, complex Kotlin-side projections, and N+1 quer
 
 1. **`reference_item_view`**: The master projection for catalog reference items. Joins `reference_item` with `category_schema`, `country`, `reference_item_publisher_code`, `publisher`, `reference_item_variant`, and `reference_item_image` (deriving `primary_image_path`). Eliminates separate queries for catalog codes, publisher names, and images.
 2. **`inventory_item_location_view`**: Projects physical stock locations by joining `inventory_item_location_quantity` with `location`.
-3. **`inventory_item_view`**: The primary inventory browsing projection. Joins `inventory_item` with `condition_grade` and `reference_item_view` (exposing `catalog_code`, `face_value`, `issue_date`, and the `details` JSON blob), and computes `quantity` (sum across locations), `location` (first location name alphabetically), and a formatted `locations_string` (`location_id::location_name::quantity` joined by `|||`) via correlated subqueries over `inventory_item_location_view`.
+3. **`inventory_item_view`**: The primary inventory browsing projection. Joins `inventory_item` with `condition_grade` and `reference_item_view` (exposing `catalog_code`, `face_value`, `issue_date`, and the `details` JSON blob). Exposes financial and disposition columns (`current_value`, `acquired_from`, `sold_price`, `sold_date`, `disposition_notes`) and calculates:
+   - **`realized_gain_loss`**: Evaluated as `CASE WHEN i.sold_price IS NOT NULL AND i.purchase_price IS NOT NULL THEN i.sold_price - i.purchase_price ELSE NULL END`.
+   - **`unrealized_gain_loss`**: Evaluated as `CASE WHEN i.current_value IS NOT NULL AND i.purchase_price IS NOT NULL THEN i.current_value - i.purchase_price ELSE NULL END`.
+   - **`primary_image_path`**: Prioritizes the copy's own primary photo (`inventory_item_image`), falling back to the catalog reference image (`riv.primary_image_path`).
+   - **`inventory_image_path`**: The URI of the copy's primary photo (`db://image/{id}`).
+   - **`all_inventory_images_string`**: Concatenation of all image URIs attached to the physical copy (`db://image/{id}|||...`).
+   - Aggregated `quantity` (sum across locations), `location` (first location name alphabetically), and a formatted `locations_string` (`location_id::location_name::quantity` joined by `|||`) via correlated subqueries over `inventory_item_location_view`.
 4. **`category_summary_view`**: Pre-aggregates total reference items, inventory items, owned counts (`status = 'OWNED'`), and wanted counts (`status = 'WANTED'`) grouped by category schema. Powers the high-performance reference data dashboard.
 5. **`printable_page_element_view`**: Denormalizes page set elements by joining `page_element` with `reference_item_view`, simplifying the Page Editor UI and AlbumEasy PDF generation.
 6. **`country_summary_view`**: Computes total reference items, inventory counts, owned items, and wanted items grouped per country.
@@ -167,9 +174,12 @@ To avoid expensive repeated joins, complex Kotlin-side projections, and N+1 quer
 8. **`location_view`**: Performs hierarchical self-joins on `location` to resolve parent/grandparent relationships and generate a human-readable `full_path` string (e.g., `"Main Cabinet > Binder 1 > Page 3"`).
 9. **`saved_dataset_view`**: Joins `saved_dataset` with `category_schema` to resolve human-readable category names and codes alongside dataset queries.
 
-### Self-Healing View Migrations (`DatabaseMigrationManager`)
+### Self-Healing View & Schema Migrations (`DatabaseMigrationManager`)
 
-Because SQLite views are not automatically recreated by SQLDelight's version-based migrations, `DatabaseMigrationManager.migrateIfNeeded()` ends with `ensureInventoryItemViewUpToDate(driver)`. It inspects `PRAGMA table_info(inventory_item_view)` and, if expected columns (e.g., `quantity`) are missing, drops and recreates the view from the canonical definition. When adding computed columns to a view, extend this check so pre-existing databases heal themselves independently of `PRAGMA user_version`.
+Because SQLite views are not automatically recreated by SQLDelight's version-based migrations, and dynamic schema evolution occurs between releases, `DatabaseMigrationManager.migrateIfNeeded(driver)` performs robust runtime self-healing:
+1. **Inventory Table Columns (`ensureInventoryItemColumnsUpToDate`)**: Inspects `PRAGMA table_info(inventory_item)`. If missing, it adds `current_value`, `acquired_from`, `sold_price`, `sold_date`, and `disposition_notes` via `ALTER TABLE inventory_item ADD COLUMN ...`.
+2. **Image Caption Columns (`ensureImageColumnsUpToDate`)**: Inspects `PRAGMA table_info(reference_item_image)` and `PRAGMA table_info(inventory_item_image)` to verify the presence of `caption TEXT`, adding it dynamically if missing.
+3. **View Recreation (`ensureInventoryItemViewUpToDate`)**: Inspects `PRAGMA table_info(inventory_item_view)`. If expected computed columns (`current_value`, `realized_gain_loss`, etc.) are missing, drops and recreates `inventory_item_view` from the canonical SQL definition independently of `PRAGMA user_version`. When adding computed columns to a view, always extend this check so pre-existing databases heal themselves automatically.
 
 ---
 
@@ -201,6 +211,7 @@ Alongside the catalog schema, every category owns an **inventory schema** stored
 - **UI**: `SchemaEditorView` renders a `TabRow` driven by `enum class SchemaEditorTab { CATALOG, INVENTORY }`. The Inventory screen opens the editor with `initialTab = INVENTORY`; Catalog opens on `CATALOG`. "Re-apply Schema to All Items" is catalog-only.
 - **`InventoryFieldDefinition`** is a lighter serializable model with bidirectional converters `toFieldDefinition()` / `toInventoryFieldDefinition()`.
 - **`InventoryLayoutViewModel.getCategoryFields()`** appends inventory schema fields to catalog fields (distinct by lowercase name) so they become selectable layout columns.
+- **Core Financial Columns**: In addition to dynamic inventory schema fields, fixed core financial columns (`Current Value`, `Acquired From`, `Sold Price`, `Sold Date`, `Disposition Notes`, `Gain / Loss`, `Unrealized Gain / Loss`) are natively registered in `TableColumn.availableInventoryColumns`, mapped in `LayoutSettingsManager`, and dynamically resolved by `CoreFieldResolver` for captions, card views, and table layouts.
 
 ### Inventory Dynamic Querying
 
@@ -226,6 +237,66 @@ Gallery cards support **three caption slots** — `captionFieldId` (primary), `c
 - Each caption accepts either a plain field id/name or a **formula expression** containing `${...}` tokens with pipe fallbacks (e.g., `"${Catalog Ref} - ${Location|Unassigned} (Qty: ${Quantity|1})"`).
 - Evaluation lives in `CatalogGalleryView.kt`: `evaluateGalleryCaption(...)` handles template interpolation and `resolveGalleryFieldValue(...)` resolves tokens against table columns, `CoreFieldResolver` inventory mappings, `inventoryCustomAttributes`, and `referenceItem.details` (in that order).
 - Configuration UI: `ColumnSettingsPanel` (gallery section) provides Primary/Secondary/Tertiary dropdowns with "None", "Custom Expression…" (opens `FormulaEditorDialog`), and all available columns; intents flow through `LayoutIntent.SetGalleryCaptionFieldId/2/3`.
+
+---
+
+## 6e. Dual-Layer Image Architecture & Gallery System
+
+Omnix implements a dual-layer image management architecture that cleanly separates ideal catalog reference standards from user-owned physical specimen photos:
+
+### Schema & Data Models
+1. **Catalog Reference Imagery (`reference_item_image`)**: Stores official or stock reference images associated with a `reference_item` (`id`, `reference_item_id`, `image_hash`, `original_filename`, `caption`, `is_primary`, `is_alt_image`, `sort_order`, `created_at`). Managed via `EditImagesTab.kt` within the `EditItemDialog`.
+2. **Physical Specimen Imagery (`inventory_item_image`)**: Stores individual photos of the physical copy owned by the collector (`id`, `inventory_item_id`, `image_hash`, `original_filename`, `caption`, `is_primary`, `sort_order`, `created_at`). Mapped to `InventoryItemImageModel` in the domain layer and managed within the "Item Photos" tab of `InventoryAllocationDialog`.
+3. **Content-Addressable Image Blob Store (`images`)**: Both reference and inventory image records point to `images(hash, image_data, created_at)`. The SHA-256 hash deduplication ensures that duplicate images (such as using a reference image as a starting placeholder for an inventory copy) do not consume duplicate storage.
+
+### Unified Presentation Layer (`ImagesTab.kt`)
+In the Item Details view, the "Images" tab provides a unified view of both layers using the `UnifiedGalleryImage` sealed interface:
+- **`UnifiedGalleryImage.Catalog`**: Wraps `ReferenceItemImageModel`. Badged as `"Catalog Reference"` with `isOwned = false`.
+- **`UnifiedGalleryImage.OwnedCopy`**: Wraps `OwnedCopyImageModel`, combining copy image metadata with the copy's condition code and storage location. Dynamically generates provenance badges formatted as `"Owned Copy: [Condition] • [Location]"` (e.g., `"Owned Copy: VF • Safe"`).
+- **Segmented Filter Chips (`ImageFilterTab`)**: The tab exposes a filter chip bar (`ALL`, `CATALOG`, `OWNED`) allowing collectors to filter images instantly by source with real-time count badges.
+- **Lightbox Inspection (`CatalogLightbox.kt`)**: Clicking any image opens a full-screen Compose lightbox supporting double-tap and pinch-to-zoom, pan gestures, image rotation, prev/next keyboard navigation, image captions, and provenance pill overlays.
+
+### Specimen-to-Standard Comparison (`InventoryAllocationDialog`)
+When managing or grading physical items in `InventoryAllocationDialog`, the "Item Photos" tab displays:
+- A prominent **Catalog Reference Preview Banner** featuring the official catalog reference image (`catalogItem.primaryImage`), catalog code, and title.
+- Direct click-to-inspect action on the reference banner to open it in a lightbox for specimen-to-standard comparison.
+- Full photo curation controls for the copy (`onAddImage`, `onSetPrimaryImage`, `onDeleteImage`, `onCaptionChange`, `onReorderImages`).
+
+### Copy List Thumbnail Previews (`InventoryTab.kt`)
+In the Item Details "Inventory" tab and inventory table/cards, physical copies render 64dp thumbnail previews of the primary copy photo (decoded via `decodeImageBitmap(targetSize = 128)` with a fallback camera placeholder when unphotographed).
+
+---
+
+## 6f. Collector Lifecycle & Financial Tracking Engine
+
+Omnix treats collectibles not merely as static catalog entries, but as financial and physical assets with complete lifecycle tracking:
+
+### Lifecycle Statuses (`InventoryStatus`)
+- `OWNED`: Actively owned specimen in user collection.
+- `WANTED`: Target wishlist item.
+- `IN_TRANSIT`: Purchased or traded item awaiting physical receipt.
+- `SOLD`: Disposed copy sold to a buyer or auction.
+- `TRADED`: Disposed copy exchanged with a counterparty.
+
+### Data Layer & Relational Financial Fields
+The `inventory_item` table and `InventoryItemModel` track:
+- `purchase_price` (`REAL`): Acquisition price or maximum target price.
+- `acquisition_date` (`TEXT`): Date of purchase/acquisition.
+- `acquired_from` (`TEXT`): Vendor, dealer, auction house, or seller source.
+- `current_value` (`REAL`): Current market or replacement valuation.
+- `sold_price` (`REAL`): Realized sale price or trade valuation credit.
+- `sold_date` (`TEXT`): Date of sale/disposition (`YYYY-MM-DD`).
+- `disposition_notes` (`TEXT`): Counterparty details, buyer notes, auction lot references.
+
+### Realized & Unrealized Calculations
+Calculated directly in the SQLite projection `inventory_item_view` and mapped to domain models:
+- **Unrealized Gain / Loss**: `current_value - purchase_price` (evaluated whenever both values are present). Displayed in the UI for active holdings (`OWNED`, `IN_TRANSIT`).
+- **Realized Gain / Loss**: `sold_price - purchase_price` (evaluated whenever both values are present). Displayed in the UI for disposed holdings (`SOLD`, `TRADED`).
+
+### Storage Location Validation Logic
+Validation enforced in `InventoryAllocationDialog.kt`:
+- For active holdings (`OWNED`, `IN_TRANSIT`), a valid `location_id` and `quantity > 0` are mandatory (`isLocationRequired = true`).
+- For wishlist targets (`WANTED`) and disposed holdings (`SOLD`, `TRADED`), location selection is optional (`isLocationRequired = false`). This allows collectors to preserve historical transaction records and profit calculations without holding phantom items in physical storage boxes or album pages.
 
 ---
 

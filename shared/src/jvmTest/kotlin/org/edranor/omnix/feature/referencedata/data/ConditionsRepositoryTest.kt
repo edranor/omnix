@@ -96,6 +96,11 @@ class ConditionsRepositoryTest {
                 purchase_price = null,
                 acquisition_date = null,
                 custom_attributes = "{}",
+                current_value = null,
+                acquired_from = null,
+                sold_price = null,
+                sold_date = null,
+                disposition_notes = null,
             )
 
             val count = repository.countConditionItems(id)

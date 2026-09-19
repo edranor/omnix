@@ -1315,7 +1315,7 @@ class InventoryRepositoryTest {
             assertEquals("Copy 1 Front", firstImg.caption)
             assertEquals("XF", firstImg.conditionCode)
             assertTrue(firstImg.locationName?.contains("Vault 101") == true)
-            assertTrue(firstImg.locationName?.contains("Safe 202") == true)
+            assertTrue(firstImg.locationName.contains("Safe 202"))
             assertEquals(1L, firstImg.isPrimary)
 
             val secondImg = ownedImages.first { it.id == imgId2 }
@@ -1327,5 +1327,83 @@ class InventoryRepositoryTest {
             assertEquals("inv-copy-2", thirdImg.inventoryItemId)
             assertEquals("Copy 2 Overview", thirdImg.caption)
             assertEquals(1L, thirdImg.isPrimary)
+        }
+
+    @Test
+    fun testCollectorInventoryFinancialTracking() =
+        runTest {
+            val item =
+                InventoryItemModel(
+                    id = "inv-financial-1",
+                    referenceItemId = null,
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    purchasePrice = 120.0,
+                    acquisitionDate = "2024-01-15",
+                    customAttributes = "{}",
+                    locationQuantities = emptyList(),
+                    currentValue = 180.0,
+                    acquiredFrom = "Local Coin Shop",
+                    soldPrice = null,
+                    soldDate = null,
+                    dispositionNotes = null,
+                )
+
+            repository.insertInventoryItem(item)
+
+            val retrieved = repository.getInventoryItemById("inv-financial-1").first()
+            kotlin.test.assertNotNull(retrieved)
+            assertEquals(120.0, retrieved.purchasePrice)
+            assertEquals(180.0, retrieved.currentValue)
+            assertEquals("Local Coin Shop", retrieved.acquiredFrom)
+            assertEquals(60.0, retrieved.unrealizedGainLoss)
+            kotlin.test.assertNull(retrieved.soldPrice)
+            kotlin.test.assertNull(retrieved.realizedGainLoss)
+
+            // Update item to SOLD
+            val soldItem =
+                retrieved.copy(
+                    status = InventoryStatus.SOLD,
+                    soldPrice = 200.0,
+                    soldDate = "2024-06-01",
+                    dispositionNotes = "Sold to private buyer",
+                )
+            repository.updateInventoryItem(soldItem)
+
+            val updated = repository.getInventoryItemById("inv-financial-1").first()
+            kotlin.test.assertNotNull(updated)
+            assertEquals(InventoryStatus.SOLD, updated.status)
+            assertEquals(200.0, updated.soldPrice)
+            assertEquals("2024-06-01", updated.soldDate)
+            assertEquals("Sold to private buyer", updated.dispositionNotes)
+            assertEquals(80.0, updated.realizedGainLoss) // 200.0 - 120.0
+            assertEquals(60.0, updated.unrealizedGainLoss) // 180.0 - 120.0
+
+            // Test TRADED status item
+            val tradedItem =
+                InventoryItemModel(
+                    id = "inv-traded-1",
+                    referenceItemId = null,
+                    conditionId = null,
+                    status = InventoryStatus.TRADED,
+                    purchasePrice = 50.0,
+                    acquisitionDate = "2024-02-01",
+                    customAttributes = "{}",
+                    locationQuantities = emptyList(),
+                    currentValue = 90.0,
+                    acquiredFrom = "Heritage Auctions",
+                    soldPrice = 75.0,
+                    soldDate = "2024-07-10",
+                    dispositionNotes = "Traded for 1909-S VDB",
+                )
+            repository.insertInventoryItem(tradedItem)
+
+            val retrievedTraded = repository.getInventoryItemById("inv-traded-1").first()
+            kotlin.test.assertNotNull(retrievedTraded)
+            assertEquals(InventoryStatus.TRADED, retrievedTraded.status)
+            assertEquals(75.0, retrievedTraded.soldPrice)
+            assertEquals(25.0, retrievedTraded.realizedGainLoss) // 75.0 - 50.0
+            assertEquals(40.0, retrievedTraded.unrealizedGainLoss) // 90.0 - 50.0
+            assertEquals("Heritage Auctions", retrievedTraded.acquiredFrom)
         }
 }

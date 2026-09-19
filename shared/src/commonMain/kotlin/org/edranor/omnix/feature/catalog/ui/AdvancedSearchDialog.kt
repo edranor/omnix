@@ -337,7 +337,7 @@ fun AdvancedSearchDialog(
                                 Spacer(modifier = Modifier.weight(2f))
                             } else if (field == "status") {
                                 SimpleDropdown(
-                                    options = listOf("OWNED", "WANTED", "SOLD", "IN_TRANSIT"),
+                                    options = listOf("OWNED", "WANTED", "SOLD", "TRADED", "IN_TRANSIT"),
                                     selected = condition.value.ifBlank { "OWNED" },
                                     onSelected = { newVal ->
                                         conditions = conditions.toMutableList().apply { this[index] = condition.copy(value = newVal) }

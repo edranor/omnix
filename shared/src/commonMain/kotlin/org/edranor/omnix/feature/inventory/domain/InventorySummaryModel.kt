@@ -14,6 +14,13 @@ import org.edranor.omnix.database.GetInventorySummaryForReferenceItem
  * @property locationName Storage location name where this item is kept.
  * @property quantity Quantity of items at this location.
  * @property primaryImageHash Hash of the primary image for the inventory item, if any.
+ * @property currentValue Estimated or replacement value of the inventory item.
+ * @property acquiredFrom Acquisition source or vendor.
+ * @property soldPrice Realized sold price or trade credit.
+ * @property soldDate Date of sale or trade disposition.
+ * @property dispositionNotes Buyer or trade details notes.
+ * @property realizedGainLoss Realized profit or loss upon disposition.
+ * @property unrealizedGainLoss Unrealized equity appreciation or loss.
  */
 @Serializable
 data class InventorySummaryModel(
@@ -25,6 +32,13 @@ data class InventorySummaryModel(
     val locationName: String? = null,
     val quantity: Double? = null,
     val primaryImageHash: String? = null,
+    val currentValue: Double? = null,
+    val acquiredFrom: String? = null,
+    val soldPrice: Double? = null,
+    val soldDate: String? = null,
+    val dispositionNotes: String? = null,
+    val realizedGainLoss: Double? = null,
+    val unrealizedGainLoss: Double? = null,
 )
 
 /**
@@ -42,5 +56,12 @@ fun GetInventorySummaryForReferenceItem.toDomainModel(): InventorySummaryModel {
         locationName = location_name,
         quantity = quantity?.toDouble(),
         primaryImageHash = primary_image_hash?.takeIf { it.isNotBlank() },
+        currentValue = current_value,
+        acquiredFrom = acquired_from,
+        soldPrice = sold_price,
+        soldDate = sold_date,
+        dispositionNotes = disposition_notes,
+        realizedGainLoss = realized_gain_loss,
+        unrealizedGainLoss = unrealized_gain_loss,
     )
 }

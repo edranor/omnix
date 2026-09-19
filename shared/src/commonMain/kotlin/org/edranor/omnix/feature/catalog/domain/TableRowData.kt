@@ -28,6 +28,13 @@ interface TableRowData {
     val isOwnedImage: Boolean get() = false
     val inventoryStatus: String? get() = null
     val purchasePrice: Double? get() = null
+    val currentValue: Double? get() = null
+    val acquiredFrom: String? get() = null
+    val soldPrice: Double? get() = null
+    val soldDate: String? get() = null
+    val dispositionNotes: String? get() = null
+    val realizedGainLoss: Double? get() = null
+    val unrealizedGainLoss: Double? get() = null
     val acquisitionDate: String? get() = null
     val inventoryQuantity: Int? get() = null
     val locationSummaries: String? get() = null

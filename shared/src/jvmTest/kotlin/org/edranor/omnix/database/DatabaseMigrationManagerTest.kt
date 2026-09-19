@@ -186,4 +186,118 @@ class DatabaseMigrationManagerTest {
         assertEquals("FS", updatedElements[2].text_alignment)
         assertEquals("LS", updatedElements[3].text_alignment)
     }
+
+    @Test
+    fun testMigrateInventoryItemFinancialColumnsAndView() {
+        // 1. Create full schema
+        OmnixDatabase.Schema.create(driver)
+
+        // 2. Drop view and recreate legacy inventory_item without financial columns
+        driver.execute(null, "DROP VIEW IF EXISTS inventory_item_view;", 0)
+        driver.execute(null, "DROP TABLE inventory_item;", 0)
+        driver.execute(
+            null,
+            """
+            CREATE TABLE inventory_item (
+                id TEXT PRIMARY KEY,
+                reference_item_id TEXT REFERENCES reference_item(id) ON DELETE CASCADE,
+                condition_id INTEGER REFERENCES condition_grade(id) ON DELETE SET NULL,
+                status TEXT NOT NULL DEFAULT 'OWNED' CHECK (status IN ('OWNED', 'WANTED', 'SOLD', 'TRADED', 'IN_TRANSIT')),
+                purchase_price REAL,
+                acquisition_date TEXT,
+                custom_attributes TEXT NOT NULL DEFAULT '{}',
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            );
+            """.trimIndent(),
+            0,
+        )
+
+        // Recreate legacy view without financial columns
+        driver.execute(
+            null,
+            """
+            CREATE VIEW inventory_item_view AS
+            SELECT 
+                ii.id,
+                ii.reference_item_id,
+                ii.condition_id,
+                ii.status,
+                ii.purchase_price,
+                ii.acquisition_date,
+                ii.custom_attributes,
+                ii.created_at,
+                c.code AS condition_code,
+                c.description AS condition_description,
+                c.code AS condition_grade,
+                ri.title,
+                ri.category_id,
+                ri.country_name,
+                ri.issue_year,
+                ri.primary_image_path,
+                ri.catalog_code,
+                ri.face_value,
+                ri.face_value_num,
+                ri.issue_date,
+                ri.issue_date_num,
+                ri.details,
+                NULL AS quantity,
+                NULL AS location,
+                '' AS locations_string,
+                NULL AS inventory_image_path,
+                '' AS all_inventory_images_string
+            FROM inventory_item ii
+            LEFT JOIN condition_grade c ON ii.condition_id = c.id
+            LEFT JOIN reference_item_view ri ON ii.reference_item_id = ri.id;
+            """.trimIndent(),
+            0,
+        )
+
+        // Insert legacy item
+        driver.execute(
+            null,
+            """
+            INSERT INTO inventory_item (id, status, purchase_price, acquisition_date)
+            VALUES ('inv_legacy_1', 'OWNED', 50.0, '2023-01-01');
+            """.trimIndent(),
+            0,
+        )
+
+        // 3. Run migration
+        DatabaseMigrationManager().migrateIfNeeded(driver)
+
+        // 4. Verify existing record survived and can be queried with new view
+        val database = OmnixDatabase(driver)
+        val migratedItem = database.collectiblesQueries.getInventoryItemById("inv_legacy_1").executeAsOne()
+        assertEquals("inv_legacy_1", migratedItem.id)
+        assertEquals("OWNED", migratedItem.status)
+        assertEquals(50.0, migratedItem.purchase_price)
+        kotlin.test.assertNull(migratedItem.current_value)
+        kotlin.test.assertNull(migratedItem.acquired_from)
+        kotlin.test.assertNull(migratedItem.sold_price)
+
+        // 5. Update legacy record with new financial values and status TRADED
+        database.collectiblesQueries.updateInventoryItem(
+            condition_id = null,
+            status = "TRADED",
+            purchase_price = 50.0,
+            acquisition_date = "2023-01-01",
+            custom_attributes = "{}",
+            current_value = 80.0,
+            acquired_from = "Trade Night",
+            sold_price = 70.0,
+            sold_date = "2024-05-15",
+            disposition_notes = "Traded to Bob",
+            id = "inv_legacy_1",
+        )
+
+        val updatedItem = database.collectiblesQueries.getInventoryItemById("inv_legacy_1").executeAsOne()
+        assertEquals("TRADED", updatedItem.status)
+        assertEquals(80.0, updatedItem.current_value)
+        assertEquals("Trade Night", updatedItem.acquired_from)
+        assertEquals(70.0, updatedItem.sold_price)
+        assertEquals("2024-05-15", updatedItem.sold_date)
+        assertEquals("Traded to Bob", updatedItem.disposition_notes)
+        assertEquals(20.0, updatedItem.realized_gain_loss) // 70.0 - 50.0
+        assertEquals(30.0, updatedItem.unrealized_gain_loss) // 80.0 - 50.0
+    }
 }
