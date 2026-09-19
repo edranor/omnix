@@ -2,6 +2,11 @@
 
 Omnix supports an advanced **Two-Way Plugin Architecture**, allowing you to execute external scripts seamlessly from any item's detail view, or in bulk across multiple selected items.
 
+> [!NOTE]
+> **Two-Way Local Plugins vs. Custom Importer Plugins**:
+> - **Two-Way Local Plugins** (described in this document) run as standalone external OS processes (Python, Node.js, Shell, etc.) communicating via `stdin`/`stdout` JSON pipes. They are used to enrich, inspect, or bulk-update existing catalog items.
+> - **Custom Importer Plugins** (configured in **Settings > Importers**) are lightweight JavaScript scripts executed directly within Omnix's embedded **QuickJS runtime** to parse arbitrary CSV files into Omnix JSON during dataset imports.
+
 Plugins can be written in any language (Python, Node.js, Bash, Rust, Go, etc.) as long as they can read JSON from standard input (`stdin`) and write a JSON response to standard output (`stdout`).
 
 ## The Data Protocol

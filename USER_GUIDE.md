@@ -13,26 +13,69 @@ This manual will guide you through the core features of the application.
 ---
 
 ## Table of Contents
-1. [Databases (Workspaces)](#1-databases-workspaces)
+1. [Databases (Workspaces) & Application Navigation](#1-databases-workspaces--application-navigation)
+   - [Application Navigation & Drawer Hierarchy](#application-navigation--drawer-hierarchy)
+   - [Best Practices for Setting Up a New Database](#best-practices-for-setting-up-a-new-database)
+   - [Import Overrides Editor](#import-overrides-editor)
 2. [Reference Data](#2-reference-data)
 3. [Catalog & Items](#3-catalog--items)
+   - [Catalog Extension Menu & Bulk Operations](#catalog-extension-menu--bulk-operations)
+   - [Advanced Search & Grouping](#advanced-search--grouping)
+   - [View-Specific Layout Editors (Catalog vs Inventory)](#view-specific-layout-editors-catalog-vs-inventory)
+   - [Layout Blueprints (Sharing & Syncing Layouts)](#layout-blueprints-sharing--syncing-layouts)
+   - [Viewing and Editing Items](#view-editing-items)
 4. [Data Transfer & Security (Import/Export vs Backup/Restore)](#4-data-transfer--security-importexport-vs-backuprestore)
+   - [Embedded QuickJS & Custom Importer Plugins](#embedded-quickjs--custom-importer-plugins)
+   - [Bulk Image Import](#bulk-image-import)
 5. [Dynamic Data Mapping: Category Schema vs. Transformation Rules](#5-dynamic-data-mapping-category-schema-vs-transformation-rules)
 6. [Page Sets & Printing](#6-page-sets--printing)
 7. [Inventory Allocation, Lifecycle & Physical Locations](#7-inventory-allocation-lifecycle--physical-locations)
+   - [Inventory Bulk Operations & Schema Customization](#inventory-bulk-operations--schema-customization)
 8. [Settings & External Tools](#8-settings--external-tools)
+   - [General, Locations, and AlbumEasy Settings](#general-locations-and-albumeasy-settings)
+   - [External Tools & Custom Plugins](#external-tools--custom-plugins)
+   - [Custom Importer Scripts Manager](#custom-importer-scripts-manager)
 9. [Appendix: Database Design Architecture](#9-appendix-database-design-architecture)
 10. [Appendix: Formula Engine](#10-appendix-formula-engine)
 
 ---
 
-## 1. Databases (Workspaces)
+## 1. Databases (Workspaces) & Application Navigation
 
 Omnix allows you to create multiple isolated environments for your collections, known as **Databases**. Each database is stored locally as an independent SQLite `.db` file on your device.
 
 - **Create Database**: Click the **New Database** button, enter a name (press *Enter* to save), and Omnix will generate a fresh environment.
 - **Switch Database**: You can seamlessly switch between different databases at any time. When opening the app, it automatically reconnects to the last used database.
 - **Delete Database**: From the database selection screen, you can permanently delete a database to free up space. (Note: Deleting a database permanently removes all data within it).
+
+### Application Navigation & Drawer Hierarchy
+
+Omnix organizes its features into a clean, collapsible side navigation drawer accessible via the hamburger menu icon (☰) in the top-left corner of the main app bar:
+
+| Menu Section | Destination / Action | Description |
+| :--- | :--- | :--- |
+| **Catalog** | Main Catalog Screen | Master encyclopedia and reference browsing (table, card, and gallery views). |
+| **Inventory** | Inventory Screen | Master physical specimen registry, financial valuation, and stock allocations. |
+| **Page Sets & Reports** | ▾ *Collapsible* | |
+| ↳ *Page Sets* | Page Sets Screen | Create and curate digital album pages and compile printable PDFs via AlbumEasy. |
+| ↳ *Page Templates* | Templates Screen | Manage Jinja/Pebble page layout templates for custom album styling. |
+| **Database** | ▾ *Collapsible* | |
+| ↳ *Import Data...* | File Picker / Import Dialog | Non-destructive import of Omnix JSON, CSV, or QuickJS-parsed data. |
+| ↳ *Bulk Import Images...* | Bulk Image Picker | Multi-threaded bulk matcher and importer for local image folders. |
+| ↳ *Export Data...* | Export Dialog | Export active collections to standalone JSON (with images) or CSV. |
+| ↳ *Backup Database...* | Save Dialog | Create a full 1:1 security backup copy of the active SQLite database file. |
+| ↳ *Restore Database...* | File Picker | Overwrite active workspace state from a previously saved backup file. |
+| ↳ *Switch Database...* | Database Selection | Switch to another collection workspace without quitting the app. |
+| ↳ *Delete Database...* | Confirmation Dialog | Permanently remove a database file from your device. |
+| **Configuration** | ▾ *Collapsible* | |
+| ↳ *Reference Data* | Reference Data Editor | Centrally curate Categories, Countries, Conditions, and Catalog Publishers. |
+| ↳ *Grading Schemas* | Grading Editor | Configure per-category condition codes and custom advanced grading fields. |
+| ↳ *Import/Export Blueprints* | Blueprints Manager | Share and synchronize layout blueprint JSON files across workspaces. |
+| ↳ *Core Fields Default Schema...* | Core Schema Dialog | Customize display labels and default system column mappings. |
+| ↳ *Import Overrides (Global)...* | Import Overrides Editor | Tailor `*_reference_data.json` profile mappings for automated seeding. |
+| **Settings** | Application Settings | Configure General, Locations, AlbumEasy, Tools, and Importers. |
+| **About** | About Dialog | App version info, license agreements, and system diagnostics. |
+| **Exit Omnix** | Exit Action | Safely flush database buffers and exit the application. |
 
 ### Best Practices for Setting Up a New Database
 When you create a brand new database, it acts as a completely blank slate. While you can manually create Reference Data, the recommended approach is to let the system dynamically construct it during data import:
@@ -78,6 +121,15 @@ The **Catalog** is where you store your actual collection.
 You can easily navigate through your catalog using the intuitive list and table views, sorting and filtering items based on their properties.
 - **Advanced Sort Builder**: Create complex, multi-field sorting rules with the visual Sort Builder. It automatically handles both standard properties and dynamic custom fields.
 - **Datasets**: Save your current Search and Sort queries as a "Dataset" so you can instantly return to a specific view of your collection later. 
+
+### Catalog Extension Menu & Bulk Operations
+
+The top app bar in the Catalog screen provides an extension action menu (accessible via the three-dots icon `⋮`) with powerful batch workflows:
+
+- **Bulk Add to Inventory...**: Select multiple reference items (using checkboxes in the Table view or selecting rows) and add them in bulk to your inventory. The dialog allows you to specify a shared **Condition Grade**, default **Quantity** per item, and target **Storage Location**, rapidly populating your physical collection from catalog search results.
+- **Bulk Add to Wishlist...**: Add selected reference items directly to your Wishlist with status `WANTED`, optionally setting priority or target purchase price parameters without requiring physical storage locations.
+- **Bulk Run Custom Tool / Plugin**: Execute any registered two-way JSON plugin or external tool across all selected items simultaneously. Omnix batches the selected item metadata into a single array payload for high-throughput batch processing (e.g., automated stamp identification or catalog pricing lookups).
+- **Bulk Delete...**: Safely delete multiple selected catalog reference items and their associated records after a confirmation prompt.
 
 ### Advanced Search & Grouping
 Omnix supports powerful querying using both a visual **Advanced Search Dialog** and a text-based **Search Bar**.
@@ -198,8 +250,18 @@ When you export a category to a CSV, Omnix writes all standard properties along 
 - **Metadata**: Omnix seamlessly embeds its own JSON serialization representations of your Reference Data right into the CSV. These columns are grouped at the very end of the row so they don't clutter your view when editing in Excel. 
 
 #### Importing Data
+Omnix provides an intelligent, multi-engine import pipeline:
+
 - **Omnix JSON & CSV**: When you import a native Omnix file, the app intelligently scans the metadata tags and rebuilds the exact database structure. If your categories, countries, or default catalogs don't exist in the current database, Omnix will recreate them perfectly. You will also be prompted to optionally import any custom **System Settings** found in the file.
-- **Colnect CSVs**: If you have exported data from Colnect, you can import that CSV directly. Omnix will detect that it is not a native file and map the fields accordingly.
+- **Built-in Colnect Importer (QuickJS)**: If you export CSV records from Colnect, Omnix uses its integrated embedded **QuickJS engine** to parse the raw CSV in-memory and convert it into high-fidelity catalog items, standardizing variant groups, publishers, and images automatically without external dependencies.
+- **Custom JavaScript Importers (QuickJS)**: Omnix allows collectors to import data from *any* external source, spreadsheet format, or auction export by writing lightweight JavaScript parsing scripts. When you click **Import Data...**, a dropdown lets you select from your registered **Custom Importer Scripts** (configured in **Settings > Importers**). QuickJS executes the script safely in a background coroutine, parsing each CSV row and transforming it into Omnix's canonical JSON schema.
+
+### Embedded QuickJS & Custom Importer Plugins
+Under the hood, Omnix embeds the ultra-fast QuickJS JavaScript runtime directly within the application:
+1. **Zero External Runtime**: You do not need Node.js, Python, or external interpreters installed to run custom importer scripts.
+2. **Standard Entry Points**: An importer script defines a global JavaScript function `processCsvContents(csvString)` (or `processColnectCsvContents(csvString)`).
+3. **Structured Return Schema**: The function parses the input CSV string and returns a JSON string containing an array of normalized item objects with categories, countries, publisher catalog codes, and dynamic custom attributes.
+4. **Interactive Editor**: You can create, edit, paste, or load script files from disk inside **Settings > Importers**, test them against your collection exports, and reuse them across imports.
 
 ### Bulk Image Import
 Omnix features a powerful, multi-threaded Bulk Image Importer to help you quickly associate local image files with your catalog items. 
@@ -488,6 +550,17 @@ Unlike catalog reference photos (which represent the ideal standard or stock ima
 - **Catalog Reference Preview Banner**: At the top of the "Item Photos" tab, Omnix displays an official reference preview banner showing the catalog reference photo and title. This allows immediate **specimen-to-standard visual comparison** directly while curating photos or grading the copy—without flipping back and forth between screens!
 - **Thumbnail Previews in Lists**: The primary specimen photo automatically renders as a 64dp thumbnail preview on the copy's card in the **Inventory** tab of Item Details, as well as in the main Inventory browsing views.
 
+### Inventory Bulk Operations & Schema Customization
+
+In the main **Inventory Screen**, collectors can manage large volumes of allocated specimens using bulk actions and category schemas:
+
+- **Inventory Extension Menu (`⋮`)**: When one or more inventory items are selected, open the header action menu to perform operations in bulk:
+  - **Bulk Change Status...**: Move selected items between lifecycle states (`OWNED`, `WANTED`, `SOLD`, `TRADED`, `IN_TRANSIT`) simultaneously.
+  - **Bulk Transfer Location...**: Reassign selected copies from one physical storage location to another (e.g., relocating an album box or transferring incoming items from `In Transit` into a designated `Vault` or `Safe`).
+  - **Bulk Add to Page Set...**: Mount all selected specimens' reference catalog items into a chosen AlbumEasy page set in one operation.
+  - **Bulk Delete...**: Remove selected inventory copy records from the database after a confirmation prompt.
+- **Category Inventory Schema Editor**: Click the Schema Editor icon in the Inventory screen header to jump directly into the category's **Inventory Schema** tab. Define custom attributes tracked on your physical specimens (such as *Grading Company*, *Certification Number*, *Centering*, or *Die Variety*), configure autocomplete options, and persist configurations via **"Save as Blueprint"**.
+
 ### Adding Catalog Items to Page Sets ("Add to Page Set")
 
 To place catalog reference items onto digital pages for printing:
@@ -500,19 +573,36 @@ To place catalog reference items onto digital pages for printing:
 
 ## 8. Settings & External Tools
 
-The **Settings** menu lets you configure application-wide preferences. 
-- **Auto-save**: Customize how frequently Omnix saves your workspace state.
-- **Theme**: Customize the visual appearance of your application.
-- **Default Grading & Columns**: Manage the 'factory' default templates used when new categories are created. *(Note: To clarify, these 'factory' default settings only come into effect when a category is created, either manually or via import. Once a category exists, these defaults are only used if you explicitly trigger a reset for that category).*
+The **Settings** screen (accessible via the navigation drawer or top menu) lets you configure application-wide preferences across five dedicated tabs:
 
-### External Tools & Plugins
+### General, Locations, and AlbumEasy Settings
+
+#### 1. General Settings
+- **Theme**: Toggle between Dark, Light, or System default appearance.
+- **Auto-Save Interval**: Configure how frequently Omnix automatically saves workspace states and layout preferences.
+- **UI Font Scaling**: Adjust the global font scale multiplier to increase or decrease text sizing across all screens.
+- **Default Formatting Rules**: Reapply system formatting rules to normalize strings, dates, and currency representations.
+
+#### 2. Locations Settings
+Configure default filesystem directories for all data operations:
+- **Transfer Directory**: Working folder where imported CSVs, exported files, and temporary plugin payloads are staged.
+- **Database Directory**: Root filesystem location where collection SQLite `.db` files are stored.
+- **Backup Directory**: Default folder for creating and restoring full SQLite snapshot backups.
+
+#### 3. AlbumEasy Settings
+Configure the integration with the external AlbumEasy typesetting engine:
+- **AlbumEasy Executable Path**: Path to the local `albumeasy` or `AlbumEasy.exe` binary.
+- **Default PDF Output Directory**: Directory where compiled PDF album pages are saved.
+- **PDF Viewer Command**: Custom command or application path used to preview generated PDF files automatically.
+
+### External Tools & Custom Plugins
 Omnix supports an advanced **Two-Way Plugin Architecture**, allowing you to execute external scripts, applications, and web searches seamlessly from any item's detail view without bloating the core application. 
 
 You can configure tools via **Settings > Tools**:
 
 1. **Web URL Tools**: Launch a web search using placeholders. Example: `https://ebay.com/search?q={title}`. (Supported on both Desktop and Mobile).
 2. **Local App Tools**: Execute local binaries. Example: Launching an external image editor or a PDF generator, passing the `{id}` or `{image_path}` as a command-line argument. (Desktop only).
-3. **Local Plugins (Two-Way JSON Pipeline)**: Power-user feature! Omnix will spawn a background script (e.g., a Python script using OpenCV for Stamp Identification) and pipe the item's complete metadata to it as JSON. If the script outputs a formatted `PluginResponse`, Omnix will instantly intercept it and update the item in the database. (Desktop only).
+3. **Local Plugins (Two-Way JSON Pipeline)**: Power-user feature! Omnix will spawn a background script (e.g., a Python script using OpenCV for Stamp Identification) and pipe the item's complete metadata to it as JSON over standard input (`stdin`). If the script outputs a formatted `PluginResponse` to standard output (`stdout`), Omnix will instantly intercept it and update the item in the database. (Desktop only).
     - Check out the officially supported [Mobile Capture Plugin](plugins/mobile_bridge/README.md) which uses this architecture to let you capture and auto-crop items directly with your phone camera!
 
 **Available Placeholders:**
@@ -523,7 +613,13 @@ You can configure tools via **Settings > Tools**:
 - `{reference_item.country_id}`: Raw internal country ID
 - `{reference_item.details.X}`: Fetches any dynamic schema field (e.g., `{reference_item.details.color}`)
 
-To trigger a tool, click the **Wrench Icon** in the top-right corner of the Item Details screen.
+To trigger a tool, click the **Wrench Icon** in the top-right corner of the Item Details screen, or select it from the Catalog bulk actions menu.
+
+### Custom Importer Scripts Manager
+The **Importers** tab allows you to configure custom JavaScript importer scripts powered by the embedded QuickJS engine:
+- **Add / Edit Scripts**: Create new importer definitions with a human-readable name and JavaScript code.
+- **File or Inline**: Write your script directly in the integrated editor or browse to load an external `.js` file from disk.
+- **Execution in Imports**: Any script defined here immediately becomes selectable in the **Import Data...** dialog, allowing you to parse proprietary spreadsheet schemas, club auction sheets, or custom catalog exports with full control.
 
 ---
 

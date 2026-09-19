@@ -1,5 +1,16 @@
-# TODO LIST
+# Omnix Roadmap & TODO List
 
-Ranked by Priority:
+## Active / Prospective Roadmap (Ranked by Priority)
 
-- [ ] **Investigate** Visual Image Search: Use OpenCV (JavaCV) feature matching (ORB/SIFT) to allow users to search the database using a phone photo of an item. Pre-calculate and store image feature descriptors in the SQLite database during import for fast matching.
+- [ ] **Investigate Visual Image Search**: Use OpenCV (JavaCV) feature matching (ORB/SIFT) to allow users to search the database using a phone photo of an item. Pre-calculate and store image feature descriptors in the SQLite database during import for fast matching.
+- [ ] **Mobile Sync Engine**: Evaluate lightweight peer-to-peer / local network sync between desktop workspace databases and mobile clients (see `MOBILE_SYNC_PROPOSAL.md`).
+- [ ] **Static Website Publishing**: Static Markdown / Astro collection exporter for public web showcase (see `STATIC_WEB_PUBLISHING_PROPOSAL.md`).
+
+## Completed Milestones
+
+- [x] **Collector Inventory Lifecycle & Financials**: Added `current_value`, `acquired_from`, `sold_price`, `sold_date`, `disposition_notes`, unrealized gain/loss, and realized gain/loss calculations.
+- [x] **Unified Dual-Layer Image Architecture**: Unified gallery viewing with filter chips (`All`, `Catalog Reference`, `Owned Copies`), provenance badges, captions, lightbox inspection, and specimen-to-standard comparison.
+- [x] **Embedded QuickJS Importer Engine**: Integrated QuickJS runtime for custom user JavaScript parsing scripts and built-in Colnect CSV preprocessing.
+- [x] **Page Sets Engine Decoupling**: Printable album generation decoupled from physical storage locations into flexible Page Sets with Jinja/Pebble templating, vertical spacers, and row alignment.
+- [x] **Bulk Operations & Extension Menus**: Batch additions to inventory/wishlists, bulk status transitions, bulk location transfers, and bulk plugin execution.
+- [x] **View-Specific Layout Editors & Blueprints**: Fine-grained column settings, card label widths, vertical colon alignment, and 3-tier blueprint hierarchy.

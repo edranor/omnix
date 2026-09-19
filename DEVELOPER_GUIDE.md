@@ -217,6 +217,15 @@ Alongside the catalog schema, every category owns an **inventory schema** stored
 
 `InventoryRepositoryImpl` optionally receives the `SqlDriver` (injected in `repositoryModule`). When present, `searchInventoryItemsPaged`/`searchInventoryItemsCount` build SQL dynamically over `inventory_item_view` using the same `QueryParser` + `DynamicQueryBuilder` pipeline as the catalog (ids first with LIMIT/OFFSET, then `getInventoryItemsByIds`), falling back to static SQLDelight queries when the driver is null or on SQL errors. Inventory search also matches `catalog_code`.
 
+### Catalog & Inventory Bulk Operations Architecture
+
+Both `CatalogViewModel` and `InventoryListViewModel` support scalable bulk execution:
+- **`CatalogViewModel.bulkAddToInventory(itemIds, conditionId, quantity, locationId)`**: Creates and allocates multiple `inventory_item` records and corresponding location quantities within a single database transaction.
+- **`CatalogViewModel.bulkAddToWishlist(itemIds, priority, notes)`**: Creates multiple wishlist `inventory_item` entries with status `WANTED` without requiring storage location foreign keys.
+- **`InventoryListViewModel.bulkUpdateStatus(status)`**: Updates the lifecycle status of multiple selected inventory items in bulk, safely resetting location requirements if moving to `SOLD` or `TRADED`.
+- **`InventoryListViewModel.bulkUpdateLocation(locationId)`**: Transfers selected inventory items to a new storage location, updating `inventory_item_location_quantity` entries atomically.
+- **`InventoryListViewModel.bulkDelete(ids)`**: Removes multiple inventory records and associated copy images in a single transaction.
+
 ---
 
 ## 6c. Add to Page Set Flow
@@ -297,6 +306,46 @@ Calculated directly in the SQLite projection `inventory_item_view` and mapped to
 Validation enforced in `InventoryAllocationDialog.kt`:
 - For active holdings (`OWNED`, `IN_TRANSIT`), a valid `location_id` and `quantity > 0` are mandatory (`isLocationRequired = true`).
 - For wishlist targets (`WANTED`) and disposed holdings (`SOLD`, `TRADED`), location selection is optional (`isLocationRequired = false`). This allows collectors to preserve historical transaction records and profit calculations without holding phantom items in physical storage boxes or album pages.
+
+---
+
+## 6g. QuickJS Embedded Importer Architecture
+
+Omnix incorporates an embedded JavaScript runtime powered by **QuickJS** (`io.github.dokar3:quickjs-kt`) to parse, transform, and normalize external datasets (such as Colnect CSVs or proprietary collector spreadsheets) directly inside the application process without external Node.js or Python runtimes.
+
+### Component Structure
+1. **`CustomScriptRepository` (`importer/CustomScriptRepository.kt`)**: Manages user-registered importer scripts stored in the `custom_script` table (`id`, `name`, `script_content`). Exposed through Koin DI.
+2. **`ColnectQuickJsImporter` (`importer/ColnectQuickJsImporter.kt`)**: Executes the canonical built-in Colnect parsing logic compiled into the application (`ColnectScript.kt`).
+3. **`CustomQuickJsImporter` (`importer/CustomQuickJsImporter.kt`)**: Executes arbitrary user-defined JavaScript parsing scripts stored in `CustomScriptRepository`.
+4. **`OmnixJsonImporter` (`importer/OmnixJsonImporter.kt`)**: The downstream ingestion engine that deserializes the normalized JSON payload returned by QuickJS and stages reference data, catalog items, publisher codes, variants, and dynamic schemas into the SQLite database.
+
+### The JavaScript Importer Contract
+Every QuickJS importer script must define at least one canonical global entry point function:
+```javascript
+function processCsvContents(csvString) {
+    // 1. Parse CSV string into rows/records
+    // 2. Map source columns into canonical Omnix fields
+    // 3. Return JSON string matching Omnix schema
+    return JSON.stringify({
+        categories: [...],
+        countries: [...],
+        publishers: [...],
+        items: [...]
+    });
+}
+```
+*Note: For backward compatibility with legacy scripts, Omnix also supports `processColnectCsvContents(csvString)` as an alternative entry point.*
+
+### Critical Synchronization Requirement
+Whenever changes are made to the Colnect import parsing or transformation logic, you **MUST** update both:
+1. **External Standalone Script**: `tools/colnect_to_omnix.js`
+2. **Internal Embedded Script**: `shared/src/commonMain/kotlin/org/edranor/omnix/importer/ColnectScript.kt`
+
+Both entry points (`processColnectCsvContents` and `processCsvContents`) must always remain in sync. Automated unit tests (`CustomQuickJsImporterTest.kt`) verify that both files exist and parse test datasets identically.
+
+### Concurrency & Lifecycle
+- QuickJS instances are instantiated on `Dispatchers.Default` using `QuickJs.create(Dispatchers.Default)`.
+- Because QuickJS requires isolated single-threaded execution per instance, each import job instantiates its own `QuickJs` context wrapped in a `try / finally { js.close() }` block to prevent native memory leaks.
 
 ---
 
