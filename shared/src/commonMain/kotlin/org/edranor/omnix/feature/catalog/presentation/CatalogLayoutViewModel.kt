@@ -19,10 +19,10 @@ import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepos
  */
 @Suppress("TooManyFunctions")
 class CatalogLayoutViewModel(
-    settingsRepository: SettingsRepository?,
-    databaseSettingsRepository: DatabaseSettingsRepository?,
-    repository: ReferenceItemsRepository?,
-    categoriesRepository: CategoriesRepository?,
+    settingsRepository: SettingsRepository,
+    databaseSettingsRepository: DatabaseSettingsRepository,
+    repository: ReferenceItemsRepository,
+    categoriesRepository: CategoriesRepository,
     coreSchemaManager: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager? = null,
 ) : BaseLayoutViewModel(
         settingsRepository,

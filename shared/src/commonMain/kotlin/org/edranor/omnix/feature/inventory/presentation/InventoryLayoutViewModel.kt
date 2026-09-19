@@ -20,10 +20,10 @@ import org.edranor.omnix.ui.components.table.TableColumn
  * @param coreSchemaManager Manager resolving core schema fields and rules.
  */
 class InventoryLayoutViewModel(
-    settingsRepository: SettingsRepository?,
-    databaseSettingsRepository: DatabaseSettingsRepository?,
-    repository: ReferenceItemsRepository?,
-    categoriesRepository: CategoriesRepository?,
+    settingsRepository: SettingsRepository,
+    databaseSettingsRepository: DatabaseSettingsRepository,
+    repository: ReferenceItemsRepository,
+    categoriesRepository: CategoriesRepository,
     coreSchemaManager: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager? = null,
 ) : BaseLayoutViewModel(
         settingsRepository,

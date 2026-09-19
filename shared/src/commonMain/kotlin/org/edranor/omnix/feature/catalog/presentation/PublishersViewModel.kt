@@ -8,7 +8,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -37,7 +36,7 @@ data class PublishersViewState(
  * @param defaultDispatcher Coroutine dispatcher used for background operations.
  */
 class PublishersViewModel(
-    private val repository: PublishersRepository?,
+    private val repository: PublishersRepository,
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     /**
@@ -96,7 +95,7 @@ class PublishersViewModel(
     /**
      * Flow of all available publishers/catalogs from the repository.
      */
-    val catalogs = repository?.getAllPublishers() ?: flowOf(emptyList())
+    val catalogs = repository.getAllPublishers()
 
     /**
      * Processes a [PublishersViewModel.Intent] to trigger state mutations or database operations.
@@ -146,7 +145,7 @@ class PublishersViewModel(
 
     private fun attemptDeletePublisher(catalog: PublisherModel) {
         viewModelScope.launch {
-            val count = withContext(defaultDispatcher) { repository?.countReferenceItems(catalog.id) ?: 0 }
+            val count = withContext(defaultDispatcher) { repository.countReferenceItems(catalog.id) }
             if (count > 0) {
                 updateState(Action.SetAppError("Cannot delete: This catalog is used by $count item(s)."))
             } else {
@@ -159,7 +158,7 @@ class PublishersViewModel(
         _state.value.deletingCatalog?.let { cat ->
             viewModelScope.launch {
                 withContext(defaultDispatcher) {
-                    repository?.deletePublisher(cat.id)
+                    repository.deletePublisher(cat.id)
                 }
                 updateState(Action.SetDeletingPublisher(null))
             }
@@ -178,10 +177,10 @@ class PublishersViewModel(
             try {
                 withContext(defaultDispatcher) {
                     if (_state.value.isAddingCatalog) {
-                        repository?.addPublisher(code, name)
+                        repository.addPublisher(code, name)
                     } else {
                         _state.value.editingCatalog?.let { cat ->
-                            repository?.updatePublisher(cat.id, code, name)
+                            repository.updatePublisher(cat.id, code, name)
                         }
                     }
                 }

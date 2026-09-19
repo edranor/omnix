@@ -60,7 +60,7 @@ typealias AlbumListViewState = PageSetListViewState
  */
 class PageSetListViewModel(
     private val pageSetRepository: PageSetRepository,
-    private val settingsRepository: SettingsRepository? = null,
+    private val settingsRepository: SettingsRepository,
 ) : ViewModel() {
     private val externalToolsLauncher = ExternalToolsLauncher()
 
@@ -237,7 +237,7 @@ class PageSetListViewModel(
     private fun handleLoadTemplates() {
         viewModelScope.launch {
             try {
-                val path = settingsRepository?.templatesLocation?.first()
+                val path = settingsRepository.templatesLocation.first()
                 if (path != null && path.isNotBlank()) {
                     val files = externalToolsLauncher.listTemplates(path)
                     _state.update { reduce(it, Action.SetTemplates(files)) }

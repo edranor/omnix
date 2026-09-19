@@ -7,7 +7,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -41,9 +40,9 @@ data class CountriesViewState(
  * @param categoriesRepository Repository for category definitions.
  */
 class CountriesViewModel(
-    private val repository: CountriesRepository?,
-    private val publishersRepository: PublishersRepository?,
-    private val categoriesRepository: CategoriesRepository?,
+    private val repository: CountriesRepository,
+    private val publishersRepository: PublishersRepository,
+    private val categoriesRepository: CategoriesRepository,
 ) : ViewModel() {
     /**
      * User intents supported by [CountriesViewModel].
@@ -104,13 +103,13 @@ class CountriesViewModel(
     val state: StateFlow<CountriesViewState> = _state.asStateFlow()
 
     /** Flow of all countries available in the repository. */
-    val countries = repository?.getAllCountries() ?: flowOf(emptyList())
+    val countries = repository.getAllCountries()
 
     /** Flow of all catalogs available in the repository. */
-    val catalogs = publishersRepository?.getAllPublishers() ?: flowOf(emptyList())
+    val catalogs = publishersRepository.getAllPublishers()
 
     /** Flow of all categories available in the repository. */
-    val categories = categoriesRepository?.getAllCategories() ?: flowOf(emptyList())
+    val categories = categoriesRepository.getAllCategories()
 
     /**
      * Processes a [CountriesViewModel.Intent] to execute country operations.
@@ -167,7 +166,7 @@ class CountriesViewModel(
      */
     private fun attemptDeleteCountry(country: CountryModel) {
         viewModelScope.launch {
-            val count = withContext(Dispatchers.Default) { repository?.countCountryItems(country.id) ?: 0 }
+            val count = withContext(Dispatchers.Default) { repository.countCountryItems(country.id) }
             if (count > 0) {
                 updateState(Action.SetAppError("Cannot delete: This country is assigned to $count item(s)."))
             } else {
@@ -181,7 +180,7 @@ class CountriesViewModel(
         _state.value.deletingCountry?.let { country ->
             viewModelScope.launch {
                 withContext(Dispatchers.Default) {
-                    repository?.deleteCountry(country.id)
+                    repository.deleteCountry(country.id)
                 }
                 updateState(Action.SetDeletingCountry(null))
             }
@@ -195,7 +194,7 @@ class CountriesViewModel(
 
     /** Returns a map of category IDs to their default catalog IDs for the specified country. */
     fun getCountryDefaultPublishers(countryId: String): Map<String, String> {
-        return repository?.getCountryDefaultPublishers(countryId) ?: emptyMap()
+        return repository.getCountryDefaultPublishers(countryId)
     }
 
     /**
@@ -217,14 +216,14 @@ class CountriesViewModel(
                 withContext(Dispatchers.Default) {
                     val countryId =
                         if (_state.value.isAddingCountry) {
-                            repository?.addCountry(
+                            repository.addCountry(
                                 name,
                                 code.takeIf { it.isNotBlank() },
                                 shortName.takeIf { it.isNotBlank() },
                             )
                         } else {
                             _state.value.editingCountry?.let { country ->
-                                repository?.updateCountry(
+                                repository.updateCountry(
                                     country.id,
                                     name,
                                     code.takeIf { it.isNotBlank() },
@@ -234,7 +233,7 @@ class CountriesViewModel(
                             }
                         }
 
-                    if (countryId != null && repository != null) {
+                    if (countryId != null) {
                         defaultCatalogs.forEach { (categoryId, catalogId) ->
                             repository.setCountryDefaultPublisher(countryId, categoryId, catalogId)
                         }

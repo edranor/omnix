@@ -87,20 +87,20 @@ import org.edranor.omnix.ui.components.table.LayoutMode
  */
 @Suppress("TooManyFunctions")
 class CatalogViewModel(
-    private val repository: ReferenceItemsRepository?,
-    private val categoriesRepository: CategoriesRepository?,
-    private val settingsRepository: SettingsRepository?,
-    private val exportUseCases: ExportUseCases?,
-    private val searchUseCases: SearchUseCases?,
-    private val imageManagementUseCases: ImageManagementUseCases?,
+    private val repository: ReferenceItemsRepository,
+    private val categoriesRepository: CategoriesRepository,
+    private val settingsRepository: SettingsRepository,
+    private val exportUseCases: ExportUseCases? = null,
+    private val searchUseCases: SearchUseCases? = null,
+    imageManagementUseCases: ImageManagementUseCases? = null,
     private val toolExecutor: ToolExecutor? = null,
     private val customToolsManager: CustomToolsManager? = null,
     val coreSchemaManager: CoreSchemaManager,
     executeToolUseCase: ExecuteToolUseCase? = null,
     private val categorySchemaUseCases: CategorySchemaUseCases =
         CategorySchemaUseCases(categoriesRepository, coreSchemaManager, repository),
-    private val deleteCatalogItemsUseCase: DeleteCatalogItemsUseCase? =
-        if (repository != null) DeleteCatalogItemsUseCase(repository) else null,
+    private val deleteCatalogItemsUseCase: DeleteCatalogItemsUseCase =
+        DeleteCatalogItemsUseCase(repository),
     private val inventoryRepository: InventoryRepository? = null,
     variantsRepository: VariantsRepository? = null,
     imageRepository: ImageRepository? = null,
@@ -109,8 +109,10 @@ class CatalogViewModel(
         variantsRepository ?: (repository as? VariantsRepository)
     private val imageRepository: ImageRepository? =
         imageRepository ?: (repository as? ImageRepository)
+    private val imageManagementUseCases: ImageManagementUseCases? =
+        imageManagementUseCases ?: this.imageRepository?.let { ImageManagementUseCases(it) }
     private val executeToolUseCase: ExecuteToolUseCase? =
-        executeToolUseCase ?: if (toolExecutor != null && repository != null) {
+        executeToolUseCase ?: if (toolExecutor != null) {
             ExecuteToolUseCase(toolExecutor, repository, this.imageRepository)
         } else {
             null
@@ -143,16 +145,16 @@ class CatalogViewModel(
         setupSearchPipeline()
 
         viewModelScope.launch {
-            val totalCount = repository?.getReferenceItemsCount(null)?.firstOrNull() ?: 0L
+            val totalCount = repository.getReferenceItemsCount(null).firstOrNull() ?: 0L
             if (totalCount > 0L) {
                 // Restore previous category and queries if available
-                settingsRepository?.lastActiveCategoryId?.value?.takeIf { it.isNotBlank() }?.let {
+                settingsRepository.lastActiveCategoryId.value.takeIf { it.isNotBlank() }?.let {
                     processIntent(CatalogIntent.SetActiveCategory(it))
                 }
-                settingsRepository?.lastSearchQuery?.value?.takeIf { it.isNotBlank() }?.let {
+                settingsRepository.lastSearchQuery.value.takeIf { it.isNotBlank() }?.let {
                     processIntent(CatalogIntent.SetSearchQuery(it))
                 }
-                settingsRepository?.lastSortQuery?.value?.takeIf { it.isNotBlank() }?.let {
+                settingsRepository.lastSortQuery.value.takeIf { it.isNotBlank() }?.let {
                     processIntent(CatalogIntent.SetSortQuery(it))
                 }
             }
@@ -173,7 +175,7 @@ class CatalogViewModel(
             }
         }
         viewModelScope.launch {
-            categoriesRepository?.getAllCategories()?.collect { cats ->
+            categoriesRepository.getAllCategories().collect { cats ->
                 reduce(CatalogAction.CategoriesUpdated(cats))
                 val currentCat = _state.value.activeCategoryId
                 if (currentCat != null && cats.isNotEmpty() && cats.none { it.id == currentCat }) {
@@ -182,7 +184,7 @@ class CatalogViewModel(
             }
         }
         viewModelScope.launch {
-            settingsRepository?.activeDatabaseName?.collect { dbName ->
+            settingsRepository.activeDatabaseName.collect { dbName ->
                 reduce(CatalogAction.ActiveDatabaseNameUpdated(dbName.removeSuffix(".db")))
             }
         }
@@ -192,7 +194,7 @@ class CatalogViewModel(
             }
         }
         viewModelScope.launch {
-            repository?.getReferenceItemsCount(null)?.collect { count ->
+            repository.getReferenceItemsCount(null).collect { count ->
                 reduce(CatalogAction.DatabaseTotalItemsUpdated(count))
                 if (count == 0L) {
                     resetFiltersIfPresent()
@@ -211,7 +213,7 @@ class CatalogViewModel(
         viewModelScope.launch {
             _state.map { Pair(it.searchQuery, it.activeCategoryId) }.distinctUntilChanged()
                 .flatMapLatest { (query, categoryId) ->
-                    repository?.searchReferenceItemsCount(query, categoryId) ?: flowOf(0L)
+                    repository.searchReferenceItemsCount(query, categoryId)
                 }.collect { count ->
                     reduce(CatalogAction.TotalItemsUpdated(count))
                 }
@@ -234,9 +236,9 @@ class CatalogViewModel(
                 _state.map { it.currentPage }.distinctUntilChanged().map { page ->
                     val offset = page * pageSize
                     val newItems =
-                        repository?.searchReferenceItemsPaged(
+                        repository.searchReferenceItemsPaged(
                             searchState.query, pageSize, offset, searchState.categoryId, searchState.sortQuery,
-                        )?.firstOrNull() ?: emptyList()
+                        ).firstOrNull() ?: emptyList()
                     Pair(page, newItems)
                 }.scan(emptyList<ReferenceItemModel>()) { acc, (page, newItems) ->
                     if (page == 0) newItems else acc + newItems
@@ -256,11 +258,11 @@ class CatalogViewModel(
         when (intent) {
             is CatalogIntent.SetActiveCategory -> handleSetActiveCategory(intent.categoryId)
             is CatalogIntent.SetSortQuery -> {
-                settingsRepository?.updateLastSortQuery(intent.query)
+                settingsRepository.updateLastSortQuery(intent.query)
                 reduce(CatalogAction.SortQuerySet(intent.query))
             }
             is CatalogIntent.SetSearchQuery -> {
-                settingsRepository?.updateLastSearchQuery(intent.query)
+                settingsRepository.updateLastSearchQuery(intent.query)
                 reduce(CatalogAction.SearchQuerySet(intent.query))
             }
             is CatalogIntent.SetPage -> reduce(CatalogAction.PageSet(intent.page))
@@ -393,7 +395,7 @@ class CatalogViewModel(
 
     private fun handleSetActiveCategory(categoryId: String?) {
         if (_state.value.activeCategoryId != categoryId) {
-            settingsRepository?.updateLastActiveCategoryId(categoryId ?: "")
+            settingsRepository.updateLastActiveCategoryId(categoryId ?: "")
             reduce(CatalogAction.ActiveCategorySet(categoryId))
         }
     }
@@ -410,8 +412,7 @@ class CatalogViewModel(
     /** Returns total matching items count for the query within the active category. */
     suspend fun getMatchCount(query: String): Long {
         val categoryId = _state.value.activeCategoryId
-        val repo = repository ?: return 0L
-        return repo.searchReferenceItemsCount(query, categoryId).firstOrNull() ?: 0L
+        return repository.searchReferenceItemsCount(query, categoryId).firstOrNull() ?: 0L
     }
 
     private fun handleExecuteTool(
@@ -473,7 +474,7 @@ class CatalogViewModel(
         queryString: String,
     ): List<String> {
         val categoryId = _state.value.activeCategoryId
-        return repository?.getFieldSuggestions(field, queryString, categoryId) ?: emptyList()
+        return repository.getFieldSuggestions(field, queryString, categoryId)
     }
 
     private fun handleLoadVariants(
@@ -524,12 +525,9 @@ class CatalogViewModel(
         val query = _state.value.searchQuery
         viewModelScope.launch {
             try {
-                val deleteUseCase = deleteCatalogItemsUseCase
-                if (deleteUseCase != null) {
-                    deleteUseCase.deleteAllMatching(catId, query)
-                    refreshTrigger.value += 1
-                    onSuccess?.invoke()
-                }
+                deleteCatalogItemsUseCase.deleteAllMatching(catId, query)
+                refreshTrigger.value += 1
+                onSuccess?.invoke()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -554,7 +552,7 @@ class CatalogViewModel(
         val invRepo = inventoryRepository ?: return
         viewModelScope.launch {
             try {
-                val allItems = repository?.searchReferenceItemsPaged(query, Long.MAX_VALUE, 0, catId)?.firstOrNull() ?: emptyList()
+                val allItems = repository.searchReferenceItemsPaged(query, Long.MAX_VALUE, 0, catId).firstOrNull() ?: emptyList()
                 if (allItems.isEmpty()) {
                     onSuccess?.invoke()
                     return@launch
@@ -599,7 +597,7 @@ class CatalogViewModel(
         val invRepo = inventoryRepository ?: return
         viewModelScope.launch {
             try {
-                val allItems = repository?.searchReferenceItemsPaged(query, Long.MAX_VALUE, 0, catId)?.firstOrNull() ?: emptyList()
+                val allItems = repository.searchReferenceItemsPaged(query, Long.MAX_VALUE, 0, catId).firstOrNull() ?: emptyList()
                 if (allItems.isEmpty()) {
                     onSuccess?.invoke()
                     return@launch
@@ -684,7 +682,7 @@ class CatalogViewModel(
     ) {
         viewModelScope.launch {
             try {
-                deleteCatalogItemsUseCase?.deleteReferenceItem(id)
+                deleteCatalogItemsUseCase.deleteReferenceItem(id)
                 refreshTrigger.value += 1
             } catch (e: CancellationException) {
                 throw e

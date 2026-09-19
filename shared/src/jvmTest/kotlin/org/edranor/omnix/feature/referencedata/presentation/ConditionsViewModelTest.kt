@@ -65,7 +65,14 @@ class ConditionsViewModelTest {
         database = OmnixDatabase(driver)
 
         repository = ConditionsRepository(database, testDispatcher)
-        viewModel = ConditionsViewModel(repository, null, testDispatcher)
+        val categoriesRepository =
+            org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
+                database,
+                org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                null,
+                testDispatcher,
+            )
+        viewModel = ConditionsViewModel(repository, categoriesRepository, testDispatcher)
     }
 
     @After

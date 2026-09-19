@@ -7,7 +7,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -40,8 +39,8 @@ data class ConditionsViewState(
  * @param defaultDispatcher Coroutine dispatcher for background operations.
  */
 class ConditionsViewModel(
-    private val repository: ConditionsRepository?,
-    private val categoriesRepository: CategoriesRepository?,
+    private val repository: ConditionsRepository,
+    private val categoriesRepository: CategoriesRepository,
     private val defaultDispatcher: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.Default,
 ) : ViewModel() {
     /**
@@ -102,10 +101,10 @@ class ConditionsViewModel(
     val state: StateFlow<ConditionsViewState> = _state.asStateFlow()
 
     /** Flow of all conditions available in the repository. */
-    val conditions = repository?.getAllConditions() ?: flowOf(emptyList())
+    val conditions = repository.getAllConditions()
 
     /** Flow of all categories available for associating with conditions. */
-    val categories = categoriesRepository?.getAllCategories() ?: flowOf(emptyList())
+    val categories = categoriesRepository.getAllCategories()
 
     /**
      * Processes a [ConditionsViewModel.Intent] to execute condition operations.
@@ -162,7 +161,7 @@ class ConditionsViewModel(
      */
     private fun attemptDeleteCondition(condition: ConditionModel) {
         viewModelScope.launch {
-            val count = withContext(defaultDispatcher) { repository?.countConditionItems(condition.id) ?: 0 }
+            val count = withContext(defaultDispatcher) { repository.countConditionItems(condition.id) }
             if (count > 0) {
                 updateState(Action.SetAppError("Cannot delete: This condition is used by $count item(s)."))
             } else {
@@ -176,7 +175,7 @@ class ConditionsViewModel(
         _state.value.deletingCondition?.let { condition ->
             viewModelScope.launch {
                 withContext(defaultDispatcher) {
-                    repository?.deleteCondition(condition.id)
+                    repository.deleteCondition(condition.id)
                 }
                 updateState(Action.SetDeletingCondition(null))
             }
@@ -204,10 +203,10 @@ class ConditionsViewModel(
             try {
                 withContext(defaultDispatcher) {
                     if (_state.value.isAddingCondition) {
-                        repository?.addCondition(code, description.takeIf { it.isNotBlank() }, categoryId)
+                        repository.addCondition(code, description.takeIf { it.isNotBlank() }, categoryId)
                     } else {
                         _state.value.editingCondition?.let { condition ->
-                            repository?.updateCondition(condition.id, code, description.takeIf { it.isNotBlank() }, categoryId)
+                            repository.updateCondition(condition.id, code, description.takeIf { it.isNotBlank() }, categoryId)
                         }
                     }
                 }

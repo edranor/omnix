@@ -69,32 +69,32 @@ val appModule =
         factory { org.edranor.omnix.feature.catalog.domain.usecase.ImageManagementUseCases(get()) }
         factory { org.edranor.omnix.feature.catalog.domain.usecase.LoadItemVariantsUseCase(get()) }
         factory { org.edranor.omnix.feature.catalog.domain.usecase.SearchUseCases(get()) }
-        factory { CatalogLayoutViewModel(getOrNull(), getOrNull(), getOrNull(), getOrNull(), getOrNull()) }
+        factory { CatalogLayoutViewModel(get(), get(), get(), get(), get()) }
         factory {
             CatalogViewModel(
-                repository = getOrNull(),
-                categoriesRepository = getOrNull(),
-                settingsRepository = getOrNull(),
-                exportUseCases = getOrNull(),
-                searchUseCases = getOrNull(),
-                imageManagementUseCases = getOrNull(),
+                repository = get(),
+                categoriesRepository = get(),
+                settingsRepository = get(),
+                exportUseCases = get(),
+                searchUseCases = get(),
+                imageManagementUseCases = get(),
                 toolExecutor = getOrNull(),
                 customToolsManager = getOrNull(),
                 coreSchemaManager = get(),
-                inventoryRepository = getOrNull(),
-                variantsRepository = getOrNull(),
-                imageRepository = getOrNull(),
+                inventoryRepository = get(),
+                variantsRepository = get(),
+                imageRepository = get(),
             )
         }
-        factory { org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel(getOrNull()) }
-        factory { org.edranor.omnix.feature.catalog.presentation.CategorySchemaViewModel(getOrNull()) }
+        factory { org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel(get()) }
+        factory { org.edranor.omnix.feature.catalog.presentation.CategorySchemaViewModel(get()) }
         factory { org.edranor.omnix.feature.catalog.presentation.AddToPageSetViewModel(get(), get()) }
-        factory { PublishersViewModel(getOrNull()) }
-        factory { CategoriesViewModel(get(), get(), get(), coreSchemaManager = getOrNull()) }
+        factory { PublishersViewModel(get()) }
+        factory { CategoriesViewModel(get(), get(), get(), coreSchemaManager = get()) }
         factory { org.edranor.omnix.feature.referencedata.presentation.ImportOverridesViewModel() }
-        factory { ConditionsViewModel(getOrNull(), getOrNull()) }
+        factory { ConditionsViewModel(get(), get()) }
         factory { org.edranor.omnix.feature.referencedata.presentation.SchemaEditorViewModel(get()) }
-        factory { CountriesViewModel(getOrNull(), getOrNull(), getOrNull()) }
+        factory { CountriesViewModel(get(), get(), get()) }
         // DataSourcesViewModel and DenominationsViewModel take non-nullable params — use get()
         factory { DataSourcesViewModel(get()) }
         factory { DenominationsViewModel(get(), get(), get()) }
@@ -104,23 +104,23 @@ val appModule =
         factory { org.edranor.omnix.feature.settings.presentation.CustomScriptsViewModel(get()) }
         factory { org.edranor.omnix.feature.catalog.domain.ToolExecutor(get()) }
         factory { org.edranor.omnix.feature.settings.presentation.DefaultGradingViewModel(get()) }
-        factory { org.edranor.omnix.feature.catalog.presentation.BlueprintManagerViewModel(getOrNull(), getOrNull(), getOrNull()) }
+        factory { org.edranor.omnix.feature.catalog.presentation.BlueprintManagerViewModel(get(), get(), get()) }
         factory {
             org.edranor.omnix.feature.catalog.presentation.ItemDetailsViewModel(
                 referenceItemsRepository = get(),
-                categoriesRepository = getOrNull(),
-                dataSourcesRepository = getOrNull(),
+                categoriesRepository = get(),
+                dataSourcesRepository = get(),
                 customToolsManager = getOrNull(),
                 toolExecutor = getOrNull(),
                 databaseSettingsRepository = getOrNull(),
-                imageManagementUseCases = getOrNull(),
-                searchUseCases = getOrNull(),
+                imageManagementUseCases = get(),
+                searchUseCases = get(),
                 coreSchemaManager = get(),
-                inventoryRepository = getOrNull(),
-                imageRepository = getOrNull(),
-                tagRepository = getOrNull(),
-                variantsRepository = getOrNull(),
-                variantsUseCase = getOrNull(),
+                inventoryRepository = get(),
+                imageRepository = get(),
+                tagRepository = get(),
+                variantsRepository = get(),
+                variantsUseCase = get(),
             )
         }
         factory { TransformationRulesViewModel(get(), get(), get(), get()) }
@@ -130,38 +130,37 @@ val appModule =
                 conditionsRepository = get(),
                 referenceItemsRepository = get(),
                 categoriesRepository = get(),
-                imageRepository = getOrNull(),
+                imageRepository = get(),
             )
         }
         factory { org.edranor.omnix.feature.inventory.presentation.LocationManagementViewModel(get()) }
         factory { org.edranor.omnix.exporter.InventoryExporter() }
         factory {
             org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel(
-                repository = getOrNull(),
-                categoriesRepository = getOrNull(),
-                referenceItemsRepository = getOrNull(),
+                repository = get(),
+                categoriesRepository = get(),
+                referenceItemsRepository = get(),
+                settingsRepository = get(),
+                coreSchemaManager = get(),
                 exporter = getOrNull(),
-                coreSchemaManager = getOrNull(),
-                categorySchemaUseCases = getOrNull(),
-                settingsRepository = getOrNull(),
                 toolExecutor = getOrNull(),
                 customToolsManager = getOrNull(),
-                imageRepository = getOrNull(),
+                imageRepository = get(),
             )
         }
         factory {
             org.edranor.omnix.feature.inventory.presentation.InventoryLayoutViewModel(
-                getOrNull(),
-                getOrNull(),
-                getOrNull(),
-                getOrNull(),
-                getOrNull(),
+                get(),
+                get(),
+                get(),
+                get(),
+                get(),
             )
         }
         factory { org.edranor.omnix.feature.reports.domain.AlbumEasyRunner() }
         factory { org.edranor.omnix.feature.reports.domain.AlbumEasyGenerator(get(), get()) }
         factory { org.edranor.omnix.feature.reports.presentation.TemplateManagementViewModel(get(), get(), get()) }
-        factory { org.edranor.omnix.feature.reports.presentation.PageSetListViewModel(get(), getOrNull()) }
+        factory { org.edranor.omnix.feature.reports.presentation.PageSetListViewModel(get(), get()) }
         factory { org.edranor.omnix.feature.reports.presentation.PageSetEditorViewModel(get(), get(), get(), get()) }
         factory { org.edranor.omnix.feature.reports.domain.PageSetAutoLayoutEngine(get()) }
         factory {
@@ -173,7 +172,7 @@ val appModule =
                 albumEasyGenerator = get(),
                 albumEasyRunner = get(),
                 categoriesRepository = get(),
-                imageRepository = getOrNull(),
+                imageRepository = get(),
             )
         }
     }
@@ -211,7 +210,7 @@ val repositoryModule =
         factory<InventoryRepository> { org.edranor.omnix.feature.inventory.data.InventoryRepository(get(), driver = get()) }
         single { org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(get()) }
         factory<CategoriesRepository> {
-            org.edranor.omnix.feature.referencedata.data.CategoriesRepository(get(), get(), getOrNull<DatabaseSettingsRepository>())
+            org.edranor.omnix.feature.referencedata.data.CategoriesRepository(get(), get(), get())
         }
         factory<CountriesRepository> { org.edranor.omnix.feature.referencedata.data.CountriesRepository(get()) }
         factory<DataSourcesRepository> { org.edranor.omnix.feature.referencedata.data.DataSourcesRepository(get()) }

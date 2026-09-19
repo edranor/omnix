@@ -112,9 +112,9 @@ sealed interface BlueprintManagerAction {
  * @param databaseSettingsRepository Repository for database-backed settings.
  */
 class BlueprintManagerViewModel(
-    private val categoriesRepository: CategoriesRepository?,
-    private val settingsRepository: SettingsRepository?,
-    private val databaseSettingsRepository: DatabaseSettingsRepository?,
+    private val categoriesRepository: CategoriesRepository,
+    private val settingsRepository: SettingsRepository,
+    private val databaseSettingsRepository: DatabaseSettingsRepository,
 ) : ViewModel() {
     private val settingsManager = LayoutSettingsManager(settingsRepository, databaseSettingsRepository)
     private val defaultsManager = LayoutDefaultsManager()
@@ -129,7 +129,7 @@ class BlueprintManagerViewModel(
 
     init {
         viewModelScope.launch {
-            categoriesRepository?.getAllCategories()?.collect { cats ->
+            categoriesRepository.getAllCategories().collect { cats ->
                 processIntent(BlueprintManagerIntent.CategoriesUpdated(cats))
             }
         }
@@ -327,7 +327,7 @@ class BlueprintManagerViewModel(
             val category = _state.value.categories.find { it.id == categoryId } ?: return@launch
 
             if (selection.includeSchema && !layouts.schemaDefinition.isNullOrBlank()) {
-                categoriesRepository?.updateCategory(
+                categoriesRepository.updateCategory(
                     id = category.id,
                     code = category.code,
                     name = category.name,

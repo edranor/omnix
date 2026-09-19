@@ -62,7 +62,8 @@ class PageSetListViewModelTest {
         database = OmnixDatabase(driver)
 
         repository = PageSetRepository(database, UnconfinedTestDispatcher(testDispatcher.scheduler))
-        viewModel = PageSetListViewModel(repository)
+        val settingsRepository = org.edranor.omnix.data.repository.SettingsRepository(com.russhwolf.settings.MapSettings())
+        viewModel = PageSetListViewModel(repository, settingsRepository)
     }
 
     @After

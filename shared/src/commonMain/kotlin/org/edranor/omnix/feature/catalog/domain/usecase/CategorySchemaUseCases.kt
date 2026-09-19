@@ -35,7 +35,7 @@ import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepos
  * @property referenceItemsRepository Optional repository for reference items schema migration.
  */
 class CategorySchemaUseCases(
-    private val categoriesRepository: CategoriesRepository?,
+    private val categoriesRepository: CategoriesRepository,
     private val coreSchemaManager: CoreSchemaManager,
     private val referenceItemsRepository: ReferenceItemsRepository? = null,
 ) {
@@ -47,7 +47,7 @@ class CategorySchemaUseCases(
      */
     fun getCategorySchema(categoryId: String?): List<FieldDefinition> {
         if (categoryId == null) return emptyList()
-        val category = categoriesRepository?.getCategoryById(categoryId) ?: return emptyList()
+        val category = categoriesRepository.getCategoryById(categoryId) ?: return emptyList()
         return try {
             if (category.schemaDefinition.isNotBlank()) {
                 val raw = coreSchemaManager.parseSchema(category.schemaDefinition)
@@ -73,7 +73,7 @@ class CategorySchemaUseCases(
         newSchema: List<FieldDefinition>,
     ) {
         if (categoryId == null) return
-        val category = categoriesRepository?.getCategoryById(categoryId) ?: return
+        val category = categoriesRepository.getCategoryById(categoryId) ?: return
 
         val newSchemaStr =
             Json.encodeToString(
@@ -113,7 +113,7 @@ class CategorySchemaUseCases(
      */
     fun getInventorySchema(categoryId: String?): List<FieldDefinition> {
         if (categoryId == null) return emptyList()
-        val category = categoriesRepository?.getCategoryById(categoryId) ?: return emptyList()
+        val category = categoriesRepository.getCategoryById(categoryId) ?: return emptyList()
         return try {
             val schemaStr = category.inventorySchemaDefinition
             val raw =
@@ -141,7 +141,7 @@ class CategorySchemaUseCases(
         newSchema: List<FieldDefinition>,
     ) {
         if (categoryId == null) return
-        val category = categoriesRepository?.getCategoryById(categoryId) ?: return
+        val category = categoriesRepository.getCategoryById(categoryId) ?: return
 
         val newSchemaStr =
             Json.encodeToString(
@@ -182,7 +182,7 @@ class CategorySchemaUseCases(
      */
     fun getSuggestedInventoryFields(categoryId: String?): List<String> {
         if (categoryId == null) return listOf("Certification Number", "Grading Company", "Provenance", "Comments")
-        val category = categoriesRepository?.getCategoryById(categoryId) ?: return listOf("Certification Number", "Grading Company", "Provenance", "Comments")
+        val category = categoriesRepository.getCategoryById(categoryId) ?: return listOf("Certification Number", "Grading Company", "Provenance", "Comments")
         val code = category.code?.lowercase() ?: ""
         return when {
             code.contains("stamp") -> listOf("Gum", "Centering", "Faults", "Certification Number", "Grading Company")
@@ -198,7 +198,7 @@ class CategorySchemaUseCases(
      */
     suspend fun triggerReapplySchema(categoryId: String?) {
         if (categoryId == null) return
-        val category = categoriesRepository?.getCategoryById(categoryId) ?: return
+        val category = categoriesRepository.getCategoryById(categoryId) ?: return
         val schemaStr = category.schemaDefinition
         val schema =
             try {
@@ -227,7 +227,7 @@ class CategorySchemaUseCases(
         withContext(Dispatchers.Default) {
             if (categoryId == null) return@withContext emptyList()
             val allKeys = referenceItemsRepository?.getDynamicKeysForCategory(categoryId) ?: emptySet()
-            val category = categoriesRepository?.getCategoryById(categoryId) ?: return@withContext emptyList()
+            val category = categoriesRepository.getCategoryById(categoryId) ?: return@withContext emptyList()
             val existingKeys =
                 try {
                     if (category.schemaDefinition.isNotBlank() && category.schemaDefinition != "[]") {
@@ -258,7 +258,7 @@ class CategorySchemaUseCases(
     }
 
     private fun valCategoryKeys(categoryId: String): List<String> {
-        val category = categoriesRepository?.getCategoryById(categoryId) ?: return emptyList()
+        val category = categoriesRepository.getCategoryById(categoryId) ?: return emptyList()
         if (category.schemaDefinition.isBlank() || category.schemaDefinition == "[]") return emptyList()
         return try {
             val schemaFields = coreSchemaManager.parseSchema(category.schemaDefinition).map { it.name }

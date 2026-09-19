@@ -45,6 +45,7 @@ class InventoryListViewModelTest {
     private lateinit var inventoryRepository: InventoryRepository
     private lateinit var categoriesRepository: CategoriesRepository
     private lateinit var referenceItemsRepository: ReferenceItemsRepository
+    private lateinit var settingsRepository: org.edranor.omnix.domain.repository.SettingsRepository
     private lateinit var coreSchemaManager: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager
 
     @Before
@@ -70,9 +71,9 @@ class InventoryListViewModelTest {
         inventoryRepository = InventoryRepository(database, dispatcher = testDispatcher, driver = driver)
         categoriesRepository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null), null, testDispatcher)
         referenceItemsRepository = ReferenceItemsRepository(database, driver, testDispatcher)
-        val settings = org.edranor.omnix.data.repository.SettingsRepository(com.russhwolf.settings.MapSettings())
+        settingsRepository = org.edranor.omnix.data.repository.SettingsRepository(com.russhwolf.settings.MapSettings())
         val dbSettings = org.edranor.omnix.data.repository.DatabaseSettingsRepository(database, testDispatcher)
-        coreSchemaManager = org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(dbSettings, settings)
+        coreSchemaManager = org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(dbSettings, settingsRepository)
     }
 
     @After
@@ -80,10 +81,26 @@ class InventoryListViewModelTest {
         Dispatchers.resetMain()
     }
 
+    private fun createViewModel(
+        repository: InventoryRepository = inventoryRepository,
+        categories: CategoriesRepository = categoriesRepository,
+        referenceItems: ReferenceItemsRepository = referenceItemsRepository,
+        settings: org.edranor.omnix.domain.repository.SettingsRepository = settingsRepository,
+        schemaManager: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager = coreSchemaManager,
+    ): InventoryListViewModel {
+        return InventoryListViewModel(
+            repository = repository,
+            categoriesRepository = categories,
+            referenceItemsRepository = referenceItems,
+            settingsRepository = settings,
+            coreSchemaManager = schemaManager,
+        )
+    }
+
     @Test
     fun testInitializationAndSearch() =
         runTest {
-            val viewModel = InventoryListViewModel(inventoryRepository, categoriesRepository, referenceItemsRepository)
+            val viewModel = createViewModel()
 
             // Initial state should have no items because database is empty
             assertEquals("", viewModel.state.value.searchQuery)
@@ -105,7 +122,7 @@ class InventoryListViewModelTest {
     @Test
     fun testSetActiveCategoryAndCategories() =
         runTest {
-            val viewModel = InventoryListViewModel(inventoryRepository, categoriesRepository, referenceItemsRepository)
+            val viewModel = createViewModel()
 
             categoriesRepository.addCategory("Stamps", "[]", null)
             advanceUntilIdle()
@@ -122,7 +139,7 @@ class InventoryListViewModelTest {
     @Test
     fun testSaveDataset() =
         runTest {
-            val viewModel = InventoryListViewModel(inventoryRepository, categoriesRepository, referenceItemsRepository)
+            val viewModel = createViewModel()
             categoriesRepository.addCategory("Stamps", "[]", null)
             advanceUntilIdle()
 
@@ -137,7 +154,7 @@ class InventoryListViewModelTest {
     @Test
     fun testDatasetOperations() =
         runTest {
-            val viewModel = InventoryListViewModel(inventoryRepository, categoriesRepository, referenceItemsRepository)
+            val viewModel = createViewModel()
             categoriesRepository.addCategory("Stamps", "[]", null)
             advanceUntilIdle()
 
@@ -173,7 +190,7 @@ class InventoryListViewModelTest {
     @Test
     fun testInventoryListViewModel_totalItemsAndLoads() =
         runTest {
-            val viewModel = InventoryListViewModel(inventoryRepository, categoriesRepository, referenceItemsRepository)
+            val viewModel = createViewModel()
             viewModel.processIntent(InventoryListViewModel.Intent.SetSearchQuery("qty > 0"))
             runCurrent()
 
@@ -197,7 +214,7 @@ class InventoryListViewModelTest {
                     inventoryRepository,
                     categoriesRepository,
                     referenceItemsRepository,
-                    null,
+                    settingsRepository,
                     coreSchemaManager,
                 )
             viewModel.processIntent(InventoryListViewModel.Intent.SetActiveCategory(cat.id))
@@ -249,6 +266,7 @@ class InventoryListViewModelTest {
                     categoriesRepository = categoriesRepository,
                     referenceItemsRepository = referenceItemsRepository,
                     settingsRepository = settingsRepo,
+                    coreSchemaManager = coreSchemaManager,
                 )
             advanceUntilIdle()
 
@@ -287,7 +305,7 @@ class InventoryListViewModelTest {
     @Test
     fun testSortChipsAndSearchChipsParsing() =
         runTest {
-            val viewModel = InventoryListViewModel(inventoryRepository, categoriesRepository, referenceItemsRepository)
+            val viewModel = createViewModel()
 
             // Initially empty chips
             assertTrue(viewModel.state.value.sortChips.isEmpty())
@@ -311,7 +329,7 @@ class InventoryListViewModelTest {
     @Test
     fun testItemsSortingThroughViewModel() =
         runTest {
-            val viewModel = InventoryListViewModel(inventoryRepository, categoriesRepository, referenceItemsRepository)
+            val viewModel = createViewModel()
 
             categoriesRepository.addCategory("Stamps", "[]", null)
             advanceUntilIdle()
@@ -362,7 +380,7 @@ class InventoryListViewModelTest {
     @Test
     fun testDeleteInventoryItem() =
         runTest {
-            val viewModel = InventoryListViewModel(inventoryRepository, categoriesRepository, referenceItemsRepository)
+            val viewModel = createViewModel()
 
             val invItem =
                 org.edranor.omnix.feature.inventory.domain.InventoryItemModel(
@@ -388,7 +406,7 @@ class InventoryListViewModelTest {
     @Test
     fun testDeleteAllMatchingItems() =
         runTest {
-            val viewModel = InventoryListViewModel(inventoryRepository, categoriesRepository, referenceItemsRepository)
+            val viewModel = createViewModel()
 
             categoriesRepository.addCategory("BulkCat", "[]", null)
             advanceUntilIdle()
@@ -430,7 +448,7 @@ class InventoryListViewModelTest {
     @Test
     fun testBulkUpdateStatus() =
         runTest {
-            val viewModel = InventoryListViewModel(inventoryRepository, categoriesRepository, referenceItemsRepository)
+            val viewModel = createViewModel()
 
             categoriesRepository.addCategory("StatusCat", "[]", null)
             advanceUntilIdle()
@@ -469,7 +487,7 @@ class InventoryListViewModelTest {
     @Test
     fun testBulkUpdateLocation() =
         runTest {
-            val viewModel = InventoryListViewModel(inventoryRepository, categoriesRepository, referenceItemsRepository)
+            val viewModel = createViewModel()
 
             val loc =
                 org.edranor.omnix.feature.inventory.domain.LocationModel(

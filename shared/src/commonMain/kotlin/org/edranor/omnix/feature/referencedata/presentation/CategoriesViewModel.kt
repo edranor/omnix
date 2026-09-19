@@ -24,7 +24,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -61,9 +60,9 @@ data class CategoriesViewState(
  * @param coreSchemaManager Manager resolving core schema rules.
  */
 class CategoriesViewModel(
-    private val repository: CategoriesRepository?,
-    private val publishersRepository: PublishersRepository?,
-    private val referenceItemsRepository: ReferenceItemsRepository?,
+    private val repository: CategoriesRepository,
+    private val publishersRepository: PublishersRepository,
+    private val referenceItemsRepository: ReferenceItemsRepository,
     private val defaultDispatcher: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.Default,
     private val coreSchemaManager: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager? = null,
 ) : ViewModel() {
@@ -133,10 +132,10 @@ class CategoriesViewModel(
     val state: StateFlow<CategoriesViewState> = _state.asStateFlow()
 
     /** Flow of all categories available in the repository. */
-    val categories = repository?.getAllCategories() ?: flowOf(emptyList())
+    val categories = repository.getAllCategories()
 
     /** Flow of all catalogs available in the repository. */
-    val catalogs = publishersRepository?.getAllPublishers() ?: flowOf(emptyList())
+    val catalogs = publishersRepository.getAllPublishers()
 
     /**
      * Processes a [CategoriesViewModel.Intent] to execute category management operations.
@@ -210,7 +209,7 @@ class CategoriesViewModel(
      */
     private fun attemptDeleteCategory(category: CategoryModel) {
         viewModelScope.launch {
-            val count = withContext(defaultDispatcher) { repository?.countCategoryItems(category.id) ?: 0 }
+            val count = withContext(defaultDispatcher) { repository.countCategoryItems(category.id) }
             if (count > 0) {
                 updateState(Action.SetAppError("Cannot delete: This category is assigned to $count item(s)."))
             } else {
@@ -224,7 +223,7 @@ class CategoriesViewModel(
         _state.value.deletingCategory?.let { category ->
             viewModelScope.launch {
                 withContext(defaultDispatcher) {
-                    repository?.deleteCategory(category.id)
+                    repository.deleteCategory(category.id)
                 }
                 updateState(Action.SetDeletingCategory(null))
             }
@@ -245,10 +244,10 @@ class CategoriesViewModel(
      */
     suspend fun getOrphanKeys(categoryId: String): List<String> =
         withContext(defaultDispatcher) {
-            val allKeys = referenceItemsRepository?.getDynamicKeysForCategory(categoryId) ?: emptySet()
+            val allKeys = referenceItemsRepository.getDynamicKeysForCategory(categoryId)
 
             val category =
-                repository?.getCategoryById(categoryId) ?: return@withContext emptyList<String>()
+                repository.getCategoryById(categoryId) ?: return@withContext emptyList<String>()
 
             val existingKeys =
                 try {
@@ -294,7 +293,7 @@ class CategoriesViewModel(
             try {
                 withContext(defaultDispatcher) {
                     if (_state.value.isAddingCategory) {
-                        repository?.addCategory(
+                        repository.addCategory(
                             code,
                             name,
                             schemaDefinition.takeIf { it.isNotBlank() },
@@ -302,7 +301,7 @@ class CategoriesViewModel(
                         )
                     } else {
                         _state.value.editingCategory?.let { category ->
-                            repository?.updateCategory(
+                            repository.updateCategory(
                                 id = category.id,
                                 code = code,
                                 name = name,
@@ -328,11 +327,11 @@ class CategoriesViewModel(
 
     private fun triggerReapplySchema(categoryId: String) {
         viewModelScope.launch {
-            val category = repository?.getCategoryById(categoryId) ?: return@launch
+            val category = repository.getCategoryById(categoryId) ?: return@launch
             val schemaStr = category.schemaDefinition
             val schema = coreSchemaManager?.parseSchema(schemaStr) ?: emptyList()
 
-            referenceItemsRepository?.reapplySchemaToCategory(categoryId, schema)
+            referenceItemsRepository.reapplySchemaToCategory(categoryId, schema)
         }
     }
 
@@ -341,7 +340,7 @@ class CategoriesViewModel(
         currentSchema: String,
     ): String {
         return kotlinx.coroutines.withContext(defaultDispatcher) {
-            val keys = referenceItemsRepository?.inferSchemaKeysFromData(categoryId) ?: emptyList()
+            val keys = referenceItemsRepository.inferSchemaKeysFromData(categoryId)
             if (keys.isEmpty()) return@withContext currentSchema
 
             val currentFields = coreSchemaManager?.parseSchema(currentSchema) ?: emptyList()

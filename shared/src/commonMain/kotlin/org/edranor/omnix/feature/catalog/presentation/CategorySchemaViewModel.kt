@@ -28,7 +28,7 @@ data class CategorySchemaViewState(
  * @param categoriesRepository Repository providing access to category definitions.
  */
 class CategorySchemaViewModel(
-    private val categoriesRepository: CategoriesRepository?,
+    private val categoriesRepository: CategoriesRepository,
 ) : ViewModel() {
     /**
      * User intents supported by [CategorySchemaViewModel].
@@ -101,7 +101,6 @@ class CategorySchemaViewModel(
         categoryId: String,
         newSchema: List<FieldDefinition>,
     ) {
-        if (categoriesRepository == null) return
         val category = categoriesRepository.getCategoryById(categoryId) ?: return
 
         categoriesRepository.updateCategorySchema(
@@ -118,7 +117,6 @@ class CategorySchemaViewModel(
         newSchema: List<FieldDefinition>,
         onSuccess: () -> Unit = {},
     ) {
-        if (categoriesRepository == null) return
         val category = categoriesRepository.getCategoryById(categoryId) ?: return
 
         categoriesRepository.updateCategorySchema(

@@ -52,8 +52,8 @@ data class ItemDetailsEnrichment(
  */
 class ItemDetailsAutocompleteUseCase(
     private val referenceItemsRepository: ReferenceItemsRepository,
-    private val categoriesRepository: CategoriesRepository?,
-    private val coreSchemaManager: CoreSchemaManager?,
+    private val categoriesRepository: CategoriesRepository,
+    private val coreSchemaManager: CoreSchemaManager,
 ) {
     /**
      * Gathers country, publisher, denomination, and dynamic field autocomplete suggestions for the given item.
@@ -86,15 +86,15 @@ class ItemDetailsAutocompleteUseCase(
             item?.categoryId?.value
                 ?: return ItemDetailsEnrichment(countryList, publisherList, emptyList(), baseAutocompleteMap)
 
-        val category = categoriesRepository?.getCategoryById(categoryId)
+        val category = categoriesRepository.getCategoryById(categoryId)
         val schemaStr = category?.schemaDefinition
         if (schemaStr.isNullOrBlank() || schemaStr == "[]") {
             return ItemDetailsEnrichment(countryList, publisherList, emptyList(), baseAutocompleteMap)
         }
 
         return try {
-            val rawRules = coreSchemaManager?.parseSchema(schemaStr) ?: emptyList()
-            val rules = coreSchemaManager?.normalizeCategorySchema(rawRules) ?: rawRules
+            val rawRules = coreSchemaManager.parseSchema(schemaStr)
+            val rules = coreSchemaManager.normalizeCategorySchema(rawRules)
             val autocompleteMap =
                 buildCategoryAutocompleteMap(
                     rules = rules,

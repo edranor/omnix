@@ -66,6 +66,7 @@ class SegregatedRepositoryViewModelTest {
     private lateinit var tagRepo: TagRepositoryInterface
     private lateinit var categoriesRepo: CategoriesRepository
     private lateinit var dataSourcesRepo: DataSourcesRepository
+    private lateinit var settingsRepo: org.edranor.omnix.domain.repository.SettingsRepository
     private lateinit var coreSchemaManager: CoreSchemaManager
 
     @BeforeTest
@@ -82,7 +83,7 @@ class SegregatedRepositoryViewModelTest {
 
         categoriesRepo = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null), null, testDispatcher)
         dataSourcesRepo = DataSourcesRepository(database, testDispatcher)
-        val settingsRepo = org.edranor.omnix.data.repository.SettingsRepository(MapSettings())
+        settingsRepo = org.edranor.omnix.data.repository.SettingsRepository(MapSettings())
         val dbSettingsRepo = org.edranor.omnix.data.repository.DatabaseSettingsRepository(database, testDispatcher)
         coreSchemaManager = CoreSchemaManager(dbSettingsRepo, settingsRepo)
     }
@@ -107,7 +108,7 @@ class SegregatedRepositoryViewModelTest {
                 CatalogViewModel(
                     repository = pureRepo,
                     categoriesRepository = categoriesRepo,
-                    settingsRepository = null,
+                    settingsRepository = settingsRepo,
                     exportUseCases = null,
                     searchUseCases = null,
                     imageManagementUseCases = null,

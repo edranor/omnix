@@ -87,13 +87,13 @@ import org.edranor.omnix.feature.referencedata.domain.repository.DataSourcesRepo
 @Suppress("TooManyFunctions")
 class ItemDetailsViewModel(
     private val referenceItemsRepository: ReferenceItemsRepository,
-    private val categoriesRepository: CategoriesRepository? = null,
-    private val dataSourcesRepository: DataSourcesRepository? = null,
+    private val categoriesRepository: CategoriesRepository,
+    private val dataSourcesRepository: DataSourcesRepository,
     private val customToolsManager: CustomToolsManager? = null,
     private val toolExecutor: ToolExecutor? = null,
     private val databaseSettingsRepository: DatabaseSettingsRepository? = null,
     imageManagementUseCases: ImageManagementUseCases? = null,
-    private val searchUseCases: SearchUseCases? = null,
+    private val searchUseCases: SearchUseCases = SearchUseCases(referenceItemsRepository),
     private val coreSchemaManager: CoreSchemaManager,
     private val categorySchemaUseCases: CategorySchemaUseCases =
         CategorySchemaUseCases(categoriesRepository, coreSchemaManager, referenceItemsRepository),
@@ -301,7 +301,7 @@ class ItemDetailsViewModel(
             }
         }
         viewModelScope.launch {
-            dataSourcesRepository?.getAllDataSources()?.collect { dataSources ->
+            dataSourcesRepository.getAllDataSources().collect { dataSources ->
                 dispatch(Action.DataSourcesLoaded(dataSources))
             }
         }
@@ -352,7 +352,7 @@ class ItemDetailsViewModel(
         query: String,
         categoryId: String?,
     ): List<ReferenceItemModel> {
-        return searchUseCases?.searchReferenceItems(query, categoryId) ?: emptyList()
+        return searchUseCases.searchReferenceItems(query, categoryId)
     }
 
     private fun initNavigation(

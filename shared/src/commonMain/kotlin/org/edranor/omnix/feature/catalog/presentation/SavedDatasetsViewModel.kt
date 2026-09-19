@@ -28,7 +28,7 @@ data class SavedDatasetsViewState(
  * @param repository Repository for persisting and retrieving saved datasets.
  */
 class SavedDatasetsViewModel(
-    private val repository: ReferenceItemsRepository?,
+    private val repository: ReferenceItemsRepository,
 ) : ViewModel() {
     /**
      * User intents supported by [SavedDatasetsViewModel].
@@ -104,7 +104,7 @@ class SavedDatasetsViewModel(
     val savedDatasets: StateFlow<List<SavedDatasetModel>> =
         _state.flatMapLatest { state ->
             val categoryId = state.activeCategoryId
-            if (categoryId != null && repository != null) {
+            if (categoryId != null) {
                 repository.getSavedDatasets(categoryId, listOf("CATALOG"))
             } else {
                 flowOf(emptyList())
@@ -117,14 +117,12 @@ class SavedDatasetsViewModel(
         sortQuery: String? = null,
     ) {
         val categoryId = _state.value.activeCategoryId ?: return
-        if (repository == null) return
         viewModelScope.launch {
             repository.saveDataset(categoryId, name, query, sortQuery)
         }
     }
 
     private fun deleteDataset(id: String) {
-        if (repository == null) return
         viewModelScope.launch {
             repository.deleteDataset(id)
         }
@@ -135,7 +133,6 @@ class SavedDatasetsViewModel(
         query: String,
         sortQuery: String? = null,
     ) {
-        if (repository == null) return
         viewModelScope.launch {
             repository.updateDataset(id, query, sortQuery)
         }
@@ -145,7 +142,6 @@ class SavedDatasetsViewModel(
         id: String,
         newName: String,
     ) {
-        if (repository == null) return
         viewModelScope.launch {
             repository.renameDataset(id, newName)
         }

@@ -80,22 +80,23 @@ data class InventoryListViewState(
  * @param repository Repository for querying physical inventory items.
  * @param categoriesRepository Repository for category management.
  * @param referenceItemsRepository Repository for catalog reference items.
- * @param exporter Exporter for generating CSV, HTML, and Markdown reports.
+ * @param settingsRepository Repository managing active database settings.
  * @param coreSchemaManager Manager resolving core schema fields and rules.
- * @param categorySchemaUseCases Optional use case coordinator for category schema management.
- * @param settingsRepository Optional repository managing active database settings.
+ * @param exporter Optional exporter for generating CSV, HTML, and Markdown reports.
+ * @param categorySchemaUseCases Use case coordinator for category schema management.
  * @param toolExecutor Engine for launching external custom tools or plugins.
  * @param customToolsManager Manager of configured custom tools.
  * @param imageRepository Optional repository for querying image blobs.
  */
 class InventoryListViewModel(
-    private val repository: InventoryRepository?,
-    private val categoriesRepository: CategoriesRepository?,
-    private val referenceItemsRepository: ReferenceItemsRepository? = null,
+    private val repository: InventoryRepository,
+    private val categoriesRepository: CategoriesRepository,
+    private val referenceItemsRepository: ReferenceItemsRepository,
+    private val settingsRepository: SettingsRepository,
+    private val coreSchemaManager: CoreSchemaManager,
     private val exporter: org.edranor.omnix.exporter.InventoryExporter? = null,
-    private val coreSchemaManager: CoreSchemaManager? = null,
-    categorySchemaUseCases: CategorySchemaUseCases? = null,
-    private val settingsRepository: SettingsRepository? = null,
+    private val categorySchemaUseCases: CategorySchemaUseCases =
+        CategorySchemaUseCases(categoriesRepository, coreSchemaManager, referenceItemsRepository),
     toolExecutor: ToolExecutor? = null,
     private val customToolsManager: CustomToolsManager? = null,
     imageRepository: ImageRepository? = null,
@@ -103,13 +104,8 @@ class InventoryListViewModel(
     private val imageRepository: ImageRepository? =
         imageRepository ?: (referenceItemsRepository as? ImageRepository)
 
-    private val categorySchemaUseCases: CategorySchemaUseCases? =
-        categorySchemaUseCases ?: coreSchemaManager?.let {
-            CategorySchemaUseCases(categoriesRepository, it, referenceItemsRepository)
-        }
-
     private val executeToolUseCase: ExecuteToolUseCase? =
-        if (toolExecutor != null && referenceItemsRepository != null) {
+        if (toolExecutor != null) {
             ExecuteToolUseCase(toolExecutor, referenceItemsRepository, this.imageRepository)
         } else {
             null
@@ -131,9 +127,9 @@ class InventoryListViewModel(
             .distinctUntilChanged()
             .flatMapLatest { catId ->
                 if (catId != null) {
-                    repository?.getLocationViewsByCategoryId(catId) ?: flowOf(emptyList())
+                    repository.getLocationViewsByCategoryId(catId)
                 } else {
-                    repository?.getAllLocationViews() ?: flowOf(emptyList())
+                    repository.getAllLocationViews()
                 }
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -148,7 +144,7 @@ class InventoryListViewModel(
             .distinctUntilChanged()
             .flatMapLatest {
                 flow {
-                    val count = repository?.searchInventoryItemsCount("", null) ?: 0L
+                    val count = repository.searchInventoryItemsCount("", null)
                     emit(count)
                 }
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0L)
@@ -159,12 +155,12 @@ class InventoryListViewModel(
     @OptIn(ExperimentalCoroutinesApi::class)
     val savedDatasets: StateFlow<List<org.edranor.omnix.feature.catalog.domain.SavedDatasetModel>> =
         _state.map { it.activeCategoryId }.filterNotNull().distinctUntilChanged().flatMapLatest { categoryId ->
-            referenceItemsRepository?.getSavedDatasets(categoryId, listOf("CATALOG", "INVENTORY")) ?: flowOf(emptyList())
+            referenceItemsRepository.getSavedDatasets(categoryId, listOf("CATALOG", "INVENTORY"))
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     init {
         viewModelScope.launch {
-            categoriesRepository?.getAllCategories()?.collect { cats ->
+            categoriesRepository.getAllCategories().collect { cats ->
                 _state.value = _state.value.copy(categories = cats)
                 if (_state.value.activeCategoryId == null && cats.isNotEmpty()) {
                     processIntent(
@@ -174,7 +170,7 @@ class InventoryListViewModel(
             }
         }
         viewModelScope.launch {
-            settingsRepository?.activeDatabaseName?.collect { dbName ->
+            settingsRepository.activeDatabaseName.collect { dbName ->
                 _state.update { it.copy(activeDatabaseName = dbName.removeSuffix(".db")) }
             }
         }
@@ -185,7 +181,7 @@ class InventoryListViewModel(
         }
         viewModelScope.launch {
             _state.map { it.activeCategoryId }.distinctUntilChanged().collect { categoryId ->
-                val keys = if (categoryId != null) referenceItemsRepository?.getDistinctDetailKeys(categoryId) ?: emptyList() else emptyList()
+                val keys = if (categoryId != null) referenceItemsRepository.getDistinctDetailKeys(categoryId) else emptyList()
                 processIntent(org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.DynamicDetailsDiscovered(keys))
             }
         }
@@ -210,7 +206,7 @@ class InventoryListViewModel(
     ) {
         val categoryId = _state.value.activeCategoryId ?: return
         viewModelScope.launch {
-            referenceItemsRepository?.saveDataset(categoryId, name, query, sortQuery)
+            referenceItemsRepository.saveDataset(categoryId, name, query, sortQuery)
         }
     }
 
@@ -221,7 +217,7 @@ class InventoryListViewModel(
      */
     fun deleteDataset(id: String) {
         viewModelScope.launch {
-            referenceItemsRepository?.deleteDataset(id)
+            referenceItemsRepository.deleteDataset(id)
         }
     }
 
@@ -238,7 +234,7 @@ class InventoryListViewModel(
         sortQuery: String?,
     ) {
         viewModelScope.launch {
-            referenceItemsRepository?.updateDataset(id, query, sortQuery)
+            referenceItemsRepository.updateDataset(id, query, sortQuery)
         }
     }
 
@@ -253,7 +249,7 @@ class InventoryListViewModel(
         newName: String,
     ) {
         viewModelScope.launch {
-            referenceItemsRepository?.renameDataset(id, newName)
+            referenceItemsRepository.renameDataset(id, newName)
         }
     }
 
@@ -285,13 +281,13 @@ class InventoryListViewModel(
 
                 val newItems =
                     try {
-                        repository?.searchInventoryItemsPaged(
+                        repository.searchInventoryItemsPaged(
                             queryState.query,
                             pageSize,
                             offset,
                             queryState.categoryId,
                             queryState.sortQuery,
-                        ) ?: emptyList<InventoryItemDetailsModel>()
+                        )
                     } catch (e: kotlinx.coroutines.CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -307,12 +303,11 @@ class InventoryListViewModel(
         query: String,
         categoryId: String?,
     ): Long {
-        val repo = repository ?: return 0L
         if (query.isBlank()) {
-            return repo.searchInventoryItemsCount(query, categoryId)
+            return repository.searchInventoryItemsCount(query, categoryId)
         }
         return try {
-            repo.searchInventoryItemsCount(query, categoryId)
+            repository.searchInventoryItemsCount(query, categoryId)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -511,10 +506,10 @@ class InventoryListViewModel(
         val limit = Long.MAX_VALUE
 
         return if (query.isBlank()) {
-            repository?.searchInventoryItemsPaged(query, limit, 0, catId, sort) ?: emptyList()
+            repository.searchInventoryItemsPaged(query, limit, 0, catId, sort)
         } else {
             try {
-                repository?.searchInventoryItemsPaged(query, limit, 0, catId, sort) ?: emptyList()
+                repository.searchInventoryItemsPaged(query, limit, 0, catId, sort)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -538,7 +533,7 @@ class InventoryListViewModel(
     ) {
         viewModelScope.launch {
             try {
-                repository?.deleteInventoryItem(id)
+                repository.deleteInventoryItem(id)
                 _state.value = _state.value.copy(refreshTrigger = _state.value.refreshTrigger + 1)
                 _uiEvents.emit("Item deleted")
                 onSuccess?.invoke()
@@ -562,7 +557,7 @@ class InventoryListViewModel(
                 val allItems = getAllItemsForExport()
                 if (allItems.isNotEmpty()) {
                     val ids = allItems.map { it.inventoryItem.id }
-                    repository?.deleteInventoryItems(ids)
+                    repository.deleteInventoryItems(ids)
                     _state.value = _state.value.copy(refreshTrigger = _state.value.refreshTrigger + 1)
                     _uiEvents.emit("Removed ${ids.size} items")
                 }
@@ -588,7 +583,7 @@ class InventoryListViewModel(
                 val allItems = getAllItemsForExport()
                 if (allItems.isNotEmpty()) {
                     val ids = allItems.map { it.inventoryItem.id }
-                    repository?.updateInventoryItemsStatus(ids, status)
+                    repository.updateInventoryItemsStatus(ids, status)
                     _state.value = _state.value.copy(refreshTrigger = _state.value.refreshTrigger + 1)
                     _uiEvents.emit("Updated status for ${ids.size} items")
                 }
@@ -614,7 +609,7 @@ class InventoryListViewModel(
                 val allItems = getAllItemsForExport()
                 if (allItems.isNotEmpty()) {
                     val ids = allItems.map { it.inventoryItem.id }
-                    repository?.updateInventoryItemsLocation(ids, locationId)
+                    repository.updateInventoryItemsLocation(ids, locationId)
                     _state.value = _state.value.copy(refreshTrigger = _state.value.refreshTrigger + 1)
                     _uiEvents.emit("Transferred ${ids.size} items to location")
                 }
@@ -723,21 +718,21 @@ class InventoryListViewModel(
         query: String,
     ): List<String> {
         val catId = _state.value.activeCategoryId
-        return referenceItemsRepository?.getFieldSuggestions(field, query, catId) ?: emptyList()
+        return referenceItemsRepository.getFieldSuggestions(field, query, catId)
     }
 
     /**
      * Retrieves json keys present in items that are not in the active category schema.
      */
-    suspend fun getOrphanKeys(): List<String> = categorySchemaUseCases?.getOrphanKeys(_state.value.activeCategoryId) ?: emptyList()
+    suspend fun getOrphanKeys(): List<String> = categorySchemaUseCases.getOrphanKeys(_state.value.activeCategoryId)
 
     /**
      * Retrieves the active category's field definitions list.
      */
-    fun getCategorySchema(): List<FieldDefinition> = categorySchemaUseCases?.getCategorySchema(_state.value.activeCategoryId) ?: emptyList()
+    fun getCategorySchema(): List<FieldDefinition> = categorySchemaUseCases.getCategorySchema(_state.value.activeCategoryId)
 
     private fun handleUpdateCategorySchema(newSchema: List<FieldDefinition>) {
-        categorySchemaUseCases?.updateCategorySchema(_state.value.activeCategoryId, newSchema)
+        categorySchemaUseCases.updateCategorySchema(_state.value.activeCategoryId, newSchema)
     }
 
     /**
@@ -749,7 +744,7 @@ class InventoryListViewModel(
 
     private fun handleTriggerReapplySchema() {
         viewModelScope.launch {
-            categorySchemaUseCases?.triggerReapplySchema(_state.value.activeCategoryId)
+            categorySchemaUseCases.triggerReapplySchema(_state.value.activeCategoryId)
         }
     }
 
@@ -763,7 +758,7 @@ class InventoryListViewModel(
         onSuccess: () -> Unit,
     ) {
         viewModelScope.launch {
-            categorySchemaUseCases?.saveCategorySchemaAsBlueprint(_state.value.activeCategoryId, newSchema)
+            categorySchemaUseCases.saveCategorySchemaAsBlueprint(_state.value.activeCategoryId, newSchema)
             delay(100)
             onSuccess()
         }
@@ -783,17 +778,15 @@ class InventoryListViewModel(
     /**
      * Retrieves the active category's inventory field definitions list.
      */
-    fun getInventorySchema(): List<FieldDefinition> =
-        categorySchemaUseCases?.getInventorySchema(_state.value.activeCategoryId) ?: emptyList()
+    fun getInventorySchema(): List<FieldDefinition> = categorySchemaUseCases.getInventorySchema(_state.value.activeCategoryId)
 
     /**
      * Suggests category-specific inventory fields based on the active category.
      */
-    fun getSuggestedInventoryFields(): List<String> =
-        categorySchemaUseCases?.getSuggestedInventoryFields(_state.value.activeCategoryId) ?: emptyList()
+    fun getSuggestedInventoryFields(): List<String> = categorySchemaUseCases.getSuggestedInventoryFields(_state.value.activeCategoryId)
 
     private fun handleUpdateCategoryInventorySchema(newSchema: List<FieldDefinition>) {
-        categorySchemaUseCases?.updateInventorySchema(_state.value.activeCategoryId, newSchema)
+        categorySchemaUseCases.updateInventorySchema(_state.value.activeCategoryId, newSchema)
     }
 
     /**
@@ -810,7 +803,7 @@ class InventoryListViewModel(
         onSuccess: () -> Unit,
     ) {
         viewModelScope.launch {
-            categorySchemaUseCases?.saveInventorySchemaAsBlueprint(_state.value.activeCategoryId, newSchema)
+            categorySchemaUseCases.saveInventorySchemaAsBlueprint(_state.value.activeCategoryId, newSchema)
             delay(100)
             onSuccess()
         }

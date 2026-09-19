@@ -32,10 +32,10 @@ import org.edranor.omnix.ui.components.table.TableColumn
  */
 @Suppress("TooManyFunctions")
 abstract class BaseLayoutViewModel(
-    protected val settingsRepository: SettingsRepository?,
-    protected val databaseSettingsRepository: DatabaseSettingsRepository?,
-    protected val repository: ReferenceItemsRepository?,
-    protected val categoriesRepository: CategoriesRepository?,
+    protected val settingsRepository: SettingsRepository,
+    protected val databaseSettingsRepository: DatabaseSettingsRepository,
+    protected val repository: ReferenceItemsRepository,
+    protected val categoriesRepository: CategoriesRepository,
     protected val coreSchemaManager: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager? = null,
 ) : ViewModel() {
     protected val settingsManager = LayoutSettingsManager(settingsRepository, databaseSettingsRepository)
@@ -96,7 +96,7 @@ abstract class BaseLayoutViewModel(
     protected fun loadSettingsForCategory() {
         try {
             val catId = activeCategoryId.value
-            val category = catId?.let { categoriesRepository?.getCategoryById(it) }
+            val category = catId?.let { categoriesRepository.getCategoryById(it) }
 
             var schemaAvailable: List<String>? = null
             var schemaDefaultTable: List<String>? = null
@@ -164,34 +164,34 @@ abstract class BaseLayoutViewModel(
                     catId,
                     listCardScope,
                     allCols,
-                    activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it)?.code },
+                    activeCategoryId.value?.let { categoriesRepository.getCategoryById(it)?.code },
                 )
             val tableSettings =
                 settingsManager.loadTableSettings(
                     catId,
                     listTableScope,
                     allCols,
-                    activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it)?.code },
+                    activeCategoryId.value?.let { categoriesRepository.getCategoryById(it)?.code },
                 )
             val detailSettings =
                 settingsManager.loadDetailSettings(
                     catId,
                     detailsScope,
                     allCols,
-                    activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it)?.code },
+                    activeCategoryId.value?.let { categoriesRepository.getCategoryById(it)?.code },
                 )
             val editSettings =
                 settingsManager.loadEditSettings(
                     catId,
                     editScope,
                     allCols,
-                    activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it)?.code },
+                    activeCategoryId.value?.let { categoriesRepository.getCategoryById(it)?.code },
                 )
             val gallerySettings =
                 settingsManager.loadGallerySettings(
                     catId,
                     listGalleryScope,
-                    activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it)?.code },
+                    activeCategoryId.value?.let { categoriesRepository.getCategoryById(it)?.code },
                 )
             val layoutMode = settingsManager.loadLayoutMode(catId)
 
@@ -203,13 +203,13 @@ abstract class BaseLayoutViewModel(
                         settingsManager.loadAlignments(
                             catId,
                             listTableScope,
-                            activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it)?.code },
+                            activeCategoryId.value?.let { categoriesRepository.getCategoryById(it)?.code },
                         ),
                     columnWeights =
                         settingsManager.loadWeights(
                             catId,
                             listTableScope,
-                            activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it)?.code },
+                            activeCategoryId.value?.let { categoriesRepository.getCategoryById(it)?.code },
                         ),
                     columnWraps = cardSettings.fieldWraps,
                     columnReserveSpaces = cardSettings.fieldReserveSpaces,
@@ -235,78 +235,77 @@ abstract class BaseLayoutViewModel(
      * @param onComplete Callback receiving the total count of discovered keys and the count of newly added columns.
      */
     fun discoverDynamicFields(onComplete: (total: Int, new: Int) -> Unit = { _, _ -> }) {
-        repository?.let { repo ->
-            viewModelScope.launch {
-                _state.update { it.copy(isDiscoveringFields = true) }
+        val repo = repository
+        viewModelScope.launch {
+            _state.update { it.copy(isDiscoveringFields = true) }
 
-                var ignoredKeys = emptySet<String>()
-                var schemaDynamicAliases = emptyMap<String, List<String>>()
-                var schemaLabels = emptyMap<String, String>()
-                try {
-                    val category = activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it) }
-                    val schemaStr = category?.schemaDefinition ?: "[]"
-                    val fields = coreSchemaManager?.parseSchema(schemaStr) ?: emptyList()
-                    ignoredKeys = fields.filter { it.ignored }.map { it.name }.toSet() + fields.flatMap { it.import_aliases ?: emptyList() }.toSet()
-                    schemaDynamicAliases = fields.associate { it.name to (it.import_aliases ?: emptyList()) }
-                    schemaLabels = fields.associate { it.name to (it.label ?: it.name) }
-                } catch (e: kotlinx.coroutines.CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                }
-
-                val dynamicKeys = repo.getDistinctDetailKeys(activeCategoryId.value)
-                val newDynamicColumns =
-                    dynamicKeys.filter { it !in ignoredKeys }.map {
-                        TableColumn.DynamicDetail(it, aliases = schemaDynamicAliases[it] ?: emptyList(), label = schemaLabels[it] ?: it)
-                    }
-
-                val currentAll = _state.value.allColumns
-                val updatedAll =
-                    currentAll.map { existingCol ->
-                        if (existingCol is TableColumn.DynamicDetail) newDynamicColumns.find { it.id == existingCol.id } ?: existingCol else existingCol
-                    }
-
-                val unseenDynamic = newDynamicColumns.filterNot { updatedAll.contains(it) }
-                val unseenStatic =
-                    (TableColumn.availableStaticColumns + extraAvailableStaticColumns).filterNot {
-                        updatedAll.contains(
-                            it,
-                        )
-                    }
-
-                if (unseenDynamic.isNotEmpty() || unseenStatic.isNotEmpty() || currentAll != updatedAll) {
-                    val finalAll = (updatedAll + unseenStatic + unseenDynamic).distinctBy { it.id }.distinctBy { it.displayTitle }
-
-                    val newCardCols = _state.value.cardSettings.visibleColumns.mapNotNull { col -> finalAll.find { it.id == col.id } }
-                    val newTableCols = _state.value.tableSettings.visibleColumns.mapNotNull { col -> finalAll.find { it.id == col.id } }
-                    val newEditSettings =
-                        settingsManager.loadEditSettings(
-                            activeCategoryId.value,
-                            editScope,
-                            finalAll,
-                            activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it)?.code },
-                        )
-                    val newDetailSettings =
-                        settingsManager.loadDetailSettings(
-                            activeCategoryId.value,
-                            detailsScope,
-                            finalAll,
-                            activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it)?.code },
-                        )
-
-                    _state.update {
-                        it.copy(
-                            allColumns = finalAll,
-                            cardSettings = it.cardSettings.copy(visibleColumns = newCardCols),
-                            tableSettings = it.tableSettings.copy(visibleColumns = newTableCols),
-                            editSettings = newEditSettings,
-                            detailSettings = newDetailSettings,
-                        )
-                    }
-                }
-                _state.update { it.copy(isDiscoveringFields = false) }
-                onComplete(dynamicKeys.size, unseenDynamic.size)
+            var ignoredKeys = emptySet<String>()
+            var schemaDynamicAliases = emptyMap<String, List<String>>()
+            var schemaLabels = emptyMap<String, String>()
+            try {
+                val category = activeCategoryId.value?.let { categoriesRepository.getCategoryById(it) }
+                val schemaStr = category?.schemaDefinition ?: "[]"
+                val fields = coreSchemaManager?.parseSchema(schemaStr) ?: emptyList()
+                ignoredKeys = fields.filter { it.ignored }.map { it.name }.toSet() + fields.flatMap { it.import_aliases ?: emptyList() }.toSet()
+                schemaDynamicAliases = fields.associate { it.name to (it.import_aliases ?: emptyList()) }
+                schemaLabels = fields.associate { it.name to (it.label ?: it.name) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
             }
+
+            val dynamicKeys = repo.getDistinctDetailKeys(activeCategoryId.value)
+            val newDynamicColumns =
+                dynamicKeys.filter { it !in ignoredKeys }.map {
+                    TableColumn.DynamicDetail(it, aliases = schemaDynamicAliases[it] ?: emptyList(), label = schemaLabels[it] ?: it)
+                }
+
+            val currentAll = _state.value.allColumns
+            val updatedAll =
+                currentAll.map { existingCol ->
+                    if (existingCol is TableColumn.DynamicDetail) newDynamicColumns.find { it.id == existingCol.id } ?: existingCol else existingCol
+                }
+
+            val unseenDynamic = newDynamicColumns.filterNot { updatedAll.contains(it) }
+            val unseenStatic =
+                (TableColumn.availableStaticColumns + extraAvailableStaticColumns).filterNot {
+                    updatedAll.contains(
+                        it,
+                    )
+                }
+
+            if (unseenDynamic.isNotEmpty() || unseenStatic.isNotEmpty() || currentAll != updatedAll) {
+                val finalAll = (updatedAll + unseenStatic + unseenDynamic).distinctBy { it.id }.distinctBy { it.displayTitle }
+
+                val newCardCols = _state.value.cardSettings.visibleColumns.mapNotNull { col -> finalAll.find { it.id == col.id } }
+                val newTableCols = _state.value.tableSettings.visibleColumns.mapNotNull { col -> finalAll.find { it.id == col.id } }
+                val newEditSettings =
+                    settingsManager.loadEditSettings(
+                        activeCategoryId.value,
+                        editScope,
+                        finalAll,
+                        activeCategoryId.value?.let { categoriesRepository.getCategoryById(it)?.code },
+                    )
+                val newDetailSettings =
+                    settingsManager.loadDetailSettings(
+                        activeCategoryId.value,
+                        detailsScope,
+                        finalAll,
+                        activeCategoryId.value?.let { categoriesRepository.getCategoryById(it)?.code },
+                    )
+
+                _state.update {
+                    it.copy(
+                        allColumns = finalAll,
+                        cardSettings = it.cardSettings.copy(visibleColumns = newCardCols),
+                        tableSettings = it.tableSettings.copy(visibleColumns = newTableCols),
+                        editSettings = newEditSettings,
+                        detailSettings = newDetailSettings,
+                    )
+                }
+            }
+            _state.update { it.copy(isDiscoveringFields = false) }
+            onComplete(dynamicKeys.size, unseenDynamic.size)
         }
     }
 
@@ -326,7 +325,7 @@ abstract class BaseLayoutViewModel(
             return
         }
         viewModelScope.launch(Dispatchers.Default) {
-            val category = categoriesRepository?.getCategoryById(catId) ?: return@launch
+            val category = categoriesRepository.getCategoryById(catId) ?: return@launch
 
             val defaultsManager = org.edranor.omnix.feature.catalog.domain.LayoutDefaultsManager()
 
@@ -340,7 +339,7 @@ abstract class BaseLayoutViewModel(
                 settingsManager.loadLayout(
                     catId,
                     org.edranor.omnix.feature.catalog.domain.LayoutScope.INVENTORY_LIST_TABLE,
-                    activeCategoryId.value?.let { categoriesRepository?.getCategoryById(it)?.code },
+                    activeCategoryId.value?.let { categoriesRepository.getCategoryById(it)?.code },
                 )
             val invCardLayout = settingsManager.loadLayout(catId, org.edranor.omnix.feature.catalog.domain.LayoutScope.INVENTORY_LIST_CARD)
             val invGalleryLayout =
