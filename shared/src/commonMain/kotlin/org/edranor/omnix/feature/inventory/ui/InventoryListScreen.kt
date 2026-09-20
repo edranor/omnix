@@ -405,6 +405,24 @@ fun InventoryListScreen(
                         },
                         onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
                         onDeleteInventoryItem = { id -> viewModel.deleteInventoryItem(id) },
+                        onExcludeFromView = { id ->
+                            viewModel.processIntent(
+                                InventoryListViewModel.Intent.ExcludeFromView(id),
+                            )
+                            coroutineScope.launch {
+                                val result =
+                                    snackbarHostState.showSnackbar(
+                                        message = "Excluded item from view",
+                                        actionLabel = "Undo",
+                                        duration = androidx.compose.material3.SnackbarDuration.Short,
+                                    )
+                                if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
+                                    viewModel.processIntent(
+                                        InventoryListViewModel.Intent.UndoExcludeFromView(id),
+                                    )
+                                }
+                            }
+                        },
                         onOpenInventoryItem = onOpenInventoryItem,
                         onTransferToOwned = onTransferToOwned,
                         onTransferToWishlist = onTransferToWishlist,

@@ -59,6 +59,12 @@ sealed interface CatalogIntent {
 
     data class DeleteReferenceItem(val id: String, val onError: ((String) -> Unit)?) : CatalogIntent
 
+    /** Intent to exclude a specific reference item from view by appending to the search query. */
+    data class ExcludeFromView(val itemId: String) : CatalogIntent
+
+    /** Intent to restore a previously excluded reference item by removing it from the search query. */
+    data class UndoExcludeFromView(val itemId: String) : CatalogIntent
+
     data class DeleteAllMatchingItems(val onSuccess: (() -> Unit)?, val onError: ((String) -> Unit)?) : CatalogIntent
 
     /**

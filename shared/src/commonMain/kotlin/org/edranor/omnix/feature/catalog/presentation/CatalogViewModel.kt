@@ -300,6 +300,14 @@ class CatalogViewModel(
                 ) { sourceId, sourceRef -> variantsRepository?.getOverprintVariants(sourceId, sourceRef) }
             is CatalogIntent.SaveImage -> handleSaveImage(intent.itemId, intent.imageData)
             is CatalogIntent.DeleteReferenceItem -> handleDeleteReferenceItem(intent.id, intent.onError)
+            is CatalogIntent.ExcludeFromView -> {
+                val newQuery = org.edranor.omnix.domain.query.QueryExclusionHelper.appendExclusion(_state.value.searchQuery, intent.itemId)
+                processIntent(CatalogIntent.SetSearchQuery(newQuery))
+            }
+            is CatalogIntent.UndoExcludeFromView -> {
+                val newQuery = org.edranor.omnix.domain.query.QueryExclusionHelper.removeExclusion(_state.value.searchQuery, intent.itemId)
+                processIntent(CatalogIntent.SetSearchQuery(newQuery))
+            }
             is CatalogIntent.DeleteAllMatchingItems -> handleDeleteAllMatchingItems(intent.onSuccess, intent.onError)
             is CatalogIntent.BulkAddToInventory -> handleBulkAddToInventory(intent.locationId, intent.onSuccess, intent.onError)
             is CatalogIntent.BulkAddToWishlist -> handleBulkAddToWishlist(intent.onSuccess, intent.onError)

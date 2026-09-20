@@ -23,7 +23,7 @@ def convert_pre_decimal_to_pence(face_value):
     m = re.match(rf'^£({number_pattern})$', normalized)
     if m: return float(m.group(1)) * 240.0, True
 
-    m = re.match(rf'^({number_pattern})d$', normalized)
+    m = re.match(rf'^({number_pattern})[dp]$', normalized)
     if m: return float(m.group(1)), False
         
     m = re.match(r'^(\d+)s$', normalized)
@@ -93,6 +93,8 @@ def main():
                     updates["_override_currency_suffix"] = ""
             else:
                 if clean_value.endswith("s") and ("/" in clean_value or " " in clean_value):
+                    clean_value = clean_value[:-1]
+                elif clean_value.lower().endswith("p") and "/" not in clean_value:
                     clean_value = clean_value[:-1]
                     
                 updates["_override_currency_prefix"] = ""

@@ -57,6 +57,7 @@ fun CatalogViewSwitcher(
     cardLabelWidth: Float = 80f,
     cardLabelColumnWidth: Float? = null,
     cardColumnWidth: Float = 230f,
+    onExcludeFromView: ((String) -> Unit)? = null,
 ) {
     when (layoutMode) {
         LayoutMode.TABLE -> {
@@ -83,6 +84,7 @@ fun CatalogViewSwitcher(
                 onAddToInventory = { id -> onSetAllocationItemId(id, InventoryStatus.OWNED) },
                 onAddToWishlist = { id -> onSetAllocationItemId(id, InventoryStatus.WANTED) },
                 onAddToAlbum = { id -> onSetAddToAlbumItemId(id) },
+                onExcludeFromView = onExcludeFromView,
                 tools = tools,
                 onExecuteTool = onExecuteTool,
             )
@@ -118,6 +120,7 @@ fun CatalogViewSwitcher(
                 onAddToInventory = { id -> onSetAllocationItemId(id, InventoryStatus.OWNED) },
                 onAddToWishlist = { id -> onSetAllocationItemId(id, InventoryStatus.WANTED) },
                 onAddToAlbum = { id -> onSetAddToAlbumItemId(id) },
+                onExcludeFromView = onExcludeFromView,
                 tools = tools,
                 onExecuteTool = onExecuteTool,
                 listState = listState,

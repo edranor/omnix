@@ -1,0 +1,130 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.catalog.ui
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class SearchBuilderHelperTest {
+    private val fieldGroups = SearchBuilderHelper.getFieldGroups()
+
+    @Test
+    fun testParseExclusionQueryResolvesToItemAndId() {
+        val query = "id NOT IN ('uuid1', 'uuid2')"
+        val conditions = SearchBuilderHelper.parseQueryToConditions(query, fieldGroups)
+
+        assertEquals(1, conditions.size)
+        val cond = conditions[0]
+        assertEquals("Item", cond.entity)
+        assertEquals("ID", cond.attribute)
+        assertEquals("NOT IN", cond.operator)
+        assertEquals("uuid1, uuid2", cond.value)
+    }
+
+    @Test
+    fun testParseCompoundExclusionQuery() {
+        val query = "country = GB AND id NOT IN ('uuid1')"
+        val conditions = SearchBuilderHelper.parseQueryToConditions(query, fieldGroups)
+
+        assertEquals(2, conditions.size)
+        assertEquals("Country", conditions[0].entity)
+        assertEquals("Name", conditions[0].attribute)
+        assertEquals("=", conditions[0].operator)
+        assertEquals("GB", conditions[0].value)
+        assertEquals("AND", conditions[0].logicalOp)
+
+        assertEquals("Item", conditions[1].entity)
+        assertEquals("ID", conditions[1].attribute)
+        assertEquals("NOT IN", conditions[1].operator)
+        assertEquals("uuid1", conditions[1].value)
+    }
+
+    @Test
+    fun testParseUuidAliasResolvesToItemAndId() {
+        val query = "uuid NOT IN ('uuid-test')"
+        val conditions = SearchBuilderHelper.parseQueryToConditions(query, fieldGroups)
+
+        assertEquals(1, conditions.size)
+        assertEquals("Item", conditions[0].entity)
+        assertEquals("ID", conditions[0].attribute)
+        assertEquals("NOT IN", conditions[0].operator)
+        assertEquals("uuid-test", conditions[0].value)
+    }
+
+    @Test
+    fun testBuildQueryStringWithNotIn() {
+        val conditions =
+            listOf(
+                SearchCondition(
+                    entity = "Item",
+                    attribute = "ID",
+                    operator = "NOT IN",
+                    value = "uuid1, uuid2",
+                ),
+            )
+        val query = SearchBuilderHelper.buildQueryString(conditions, fieldGroups)
+        assertEquals("id NOT IN ('uuid1', 'uuid2')", query)
+    }
+
+    @Test
+    fun testBuildQueryStringWithCompoundConditions() {
+        val conditions =
+            listOf(
+                SearchCondition(
+                    entity = "Country",
+                    attribute = "Name",
+                    operator = "=",
+                    value = "GB",
+                    logicalOp = "AND",
+                ),
+                SearchCondition(
+                    entity = "Item",
+                    attribute = "ID",
+                    operator = "NOT IN",
+                    value = "uuid1",
+                ),
+            )
+        val query = SearchBuilderHelper.buildQueryString(conditions, fieldGroups)
+        assertEquals("country.name = GB AND id NOT IN ('uuid1')", query)
+    }
+
+    @Test
+    fun testBuildQueryStringWithInOperator() {
+        val conditions =
+            listOf(
+                SearchCondition(
+                    entity = "Item",
+                    attribute = "Year",
+                    operator = "IN",
+                    value = "1937, 1938",
+                ),
+            )
+        val query = SearchBuilderHelper.buildQueryString(conditions, fieldGroups)
+        assertEquals("year IN ('1937', '1938')", query)
+    }
+
+    @Test
+    fun testParseEmptyQueryReturnsDefaultCondition() {
+        val conditions = SearchBuilderHelper.parseQueryToConditions("", fieldGroups)
+        assertEquals(1, conditions.size)
+        assertEquals("Item", conditions[0].entity)
+        assertEquals("Title", conditions[0].attribute)
+        assertEquals("=", conditions[0].operator)
+        assertEquals("", conditions[0].value)
+    }
+}

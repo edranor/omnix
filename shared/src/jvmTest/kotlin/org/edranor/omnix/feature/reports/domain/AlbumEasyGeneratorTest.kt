@@ -447,4 +447,128 @@ class AlbumEasyGeneratorTest {
             assertTrue(output.contains("ALBUM_PAGES_SIZE (215.9 279.4)"))
             assertTrue(output.contains("ALBUM_PAGES_SIZE (210.0 297.0)"))
         }
+
+    @Test
+    fun testGenerateContent_faceValueIncludesCurrencySymbol() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_stamps", "stamps", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co_gb", "Great Britain", "GB", "GB")
+
+            database.collectiblesQueries.insertCountryDenomination("den_d", "co_gb", "Penny", "d", "Penny", 0L, 1.0)
+            database.collectiblesQueries.insertCountryDenomination("den_s", "co_gb", "Shilling", "s", "Shilling", 0L, 12.0)
+            database.collectiblesQueries.insertCountryDenomination("den_dollar", "co_gb", "Dollar", "$", "Dollar", 1L, 1.0)
+
+            repository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = "item_2_6d",
+                    categoryId = CategoryId("cat_stamps"),
+                    countryId = CountryId("co_gb"),
+                    title = "King George VI 2/6d",
+                    faceValue = "2/6",
+                    faceValueNum = 2.5,
+                    denominationId = DenominationId("den_d"),
+                ),
+            )
+            repository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = "item_10s",
+                    categoryId = CategoryId("cat_stamps"),
+                    countryId = CountryId("co_gb"),
+                    title = "King George VI 10s",
+                    faceValue = "10",
+                    faceValueNum = 10.0,
+                    denominationId = DenominationId("den_s"),
+                ),
+            )
+            repository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = "item_dollar",
+                    categoryId = CategoryId("cat_stamps"),
+                    countryId = CountryId("co_gb"),
+                    title = "One Dollar",
+                    faceValue = "1",
+                    faceValueNum = 1.0,
+                    denominationId = DenominationId("den_dollar"),
+                ),
+            )
+
+            val album =
+                PageSetModel(
+                    id = "album_face_val",
+                    name = "Album",
+                    title = "Album",
+                    templateFilename = null,
+                    pageWidth = 215.9,
+                    pageHeight = 279.4,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 2.0,
+                    defaultHeader = null,
+                    defaultSubHeader = null,
+                    defaultFooter = null,
+                    datasetId = null,
+                )
+
+            val page =
+                PageModel(
+                    id = "page_face_val",
+                    pageSetId = "album_face_val",
+                    sequence = 1L,
+                    title = "Stamps",
+                    header = null,
+                    subHeader = null,
+                    footer = null,
+                    datasetId = null,
+                    templateFilename = null,
+                )
+
+            val elements =
+                listOf(
+                    PageElementModel(
+                        id = "el_1",
+                        pageId = "page_face_val",
+                        sequence = 1L,
+                        elementType = "ITEM",
+                        referenceItemId = "item_2_6d",
+                        width = 25.0,
+                        height = 30.0,
+                    ),
+                    PageElementModel(
+                        id = "el_2",
+                        pageId = "page_face_val",
+                        sequence = 2L,
+                        elementType = "ITEM",
+                        referenceItemId = "item_10s",
+                        width = 25.0,
+                        height = 30.0,
+                    ),
+                    PageElementModel(
+                        id = "el_3",
+                        pageId = "page_face_val",
+                        sequence = 3L,
+                        elementType = "ITEM",
+                        referenceItemId = "item_dollar",
+                        width = 25.0,
+                        height = 30.0,
+                    ),
+                )
+
+            val template =
+                """
+                {% for page in pages %}
+                {% for element in page.elements %}
+                STAMP_ADD ({{ element.width }} {{ element.height }} "" "" "{{ element.face_value }}" "raw:{{ element.raw_face_value }}")
+                {% endfor %}
+                {% endfor %}
+                """.trimIndent()
+
+            val output = generator.generateContent(album, listOf(Pair(page, elements)), template)
+            assertTrue(output.contains("""STAMP_ADD (25.0 30.0 "" "" "2/6d" "raw:2/6")"""))
+            assertTrue(output.contains("""STAMP_ADD (25.0 30.0 "" "" "10s" "raw:10")"""))
+            assertTrue(output.contains("""STAMP_ADD (25.0 30.0 "" "" "$1" "raw:1")"""))
+        }
 }

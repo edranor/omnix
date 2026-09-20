@@ -147,7 +147,7 @@ While the Markdown export format is SSG-agnostic (working equally well with Hugo
   2. User clicks **Bulk Actions -> Export to Web Showcase**.
   3. Omnix passes the items via `stdin` JSON to the plugin.
   4. The plugin writes Markdown files and copies images to the configured Astro project path.
-  5. *Optional:* The plugin executes `git add . && git commit -m "Update collection" && git push` to automatically trigger a continuous deployment build on Cloudflare Pages or GitHub Actions!
+  5. *Optional:* The plugin executes `git add . && git commit -m "Update collection" && git push` to automatically trigger a continuous deployment build on Cloudflare Pages or GitHub Actions.
 
 ### Approach B: As a First-Class Native Exporter in `shared`
 * Implemented alongside `CsvExporter` and `JsonExporter` in `org.edranor.omnix.exporter`.

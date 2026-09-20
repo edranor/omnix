@@ -187,7 +187,7 @@ Because SQLite views are not automatically recreated by SQLDelight's version-bas
 
 Reference data (locations, categories, countries, denominations, publishers, catalog aliases) can be seeded from three sources, orchestrated by **`ReferenceDataImporter`** (`feature/referencedata/domain/ReferenceDataImporter.kt`):
 
-1. **User override files**: `*_reference_data.json` files in the Blueprints/Layouts directory (resolved via `ExternalToolsLauncher.getLayoutsDir()`), read by `ReferenceDataOverridesManager`.
+1. **User override files**: `*_reference_data.json` files in the Blueprints/Layouts directory (resolved via `ExternalToolsLauncher.getLayoutsDir()`, defaulting to `~/Documents/Omnix/Blueprints/`), read by `ReferenceDataOverridesManager`. The project provides `<project_root>/blueprints/colnect_reference_data.json` as the canonical reference data blueprint for Colnect, which should be copied to the local `Omnix/Blueprints` folder prior to importing Colnect CSV files.
 2. **Compiled factory defaults**: `SysReferenceDataDefaults` (`feature/referencedata/domain/SysReferenceDataDefaults.kt`) embeds canonical JSON blueprints (`STAMPS_REFERENCE_DATA`, `COINS_REFERENCE_DATA`, `BANKNOTES_REFERENCE_DATA`, `COLNECT_REFERENCE_DATA`, `GENERIC_REFERENCE_DATA`) mapped via `FACTORY_REFERENCE_DATA` (keys normalize both bare names like `"colnect"` and filenames like `"colnect_reference_data.json"`).
 3. **Bundled resources**: `shared/src/commonMain/composeResources/files/reference_data.json` and `colnect_reference_data.json` ship as starter templates.
 
@@ -346,6 +346,16 @@ Both entry points (`processColnectCsvContents` and `processCsvContents`) must al
 ### Concurrency & Lifecycle
 - QuickJS instances are instantiated on `Dispatchers.Default` using `QuickJs.create(Dispatchers.Default)`.
 - Because QuickJS requires isolated single-threaded execution per instance, each import job instantiates its own `QuickJs` context wrapped in a `try / finally { js.close() }` block to prevent native memory leaks.
+
+### Reference Data Setup for Colnect Imports
+Omnix provides `<project_root>/blueprints/colnect_reference_data.json` containing standardized publisher catalog definitions, catalog aliases, default catalogs per category/country, short country name mappings, and starter inventory locations. Before importing Colnect CSV files, this file should be copied to the local user's `Omnix/Blueprints` folder (`~/Documents/Omnix/Blueprints/colnect_reference_data.json`).
+
+### Pre-Decimal Currency Converter Plugin (`pre_decimal_converter.py`)
+For Colnect imports of British (GB) stamps, face values frequently appear with irregular notations (e.g., `2'6s`, `6p`, `10/-`, `1/2`, `£1`). The primary purpose of `<project_root>/plugins/pre_decimal_converter.py` (which should be copied to `~/Documents/Omnix/Plugins/pre_decimal_converter.py`) is to fix non-standard face values such as `2'6s` &rarr; `2/6d` and pre-decimal `6p` &rarr; `6d`.
+- **Purpose**:
+  1. **Malformed String & Suffix Normalization**: Cleans irregular apostrophes and suffixes (converting `2'6s` into `2/6` with `d` suffix, and pre-decimal `6p` into `6` with `d` suffix). Injects `_override_currency_prefix` and `_override_currency_suffix` along with cleaned `face_value` into the item's details. This guarantees `ReferenceItemModel.displayFaceValue` formats items with their proper currency symbols (`2/6d`, `10s`, `6d`, `£1`) in cards, tables, the page editor, and AlbumEasy template output.
+  2. **Numeric Pence Calculation (`face_value_num`)**: Normalizes typography and fractions (`½`, `¼`, `¾`, `1/2`), computing total pence as a floating-point number (12d per shilling, 240d per pound: e.g., `2/6` = 30.0d, `10s` = 120.0d). This enables correct numeric sorting by face value across all pre-decimal items.
+- **Protocol**: Operates over Omnix's standard two-way JSON stdio pipeline, supporting both single-item processing and high-throughput batch operations (`"action": "UPDATE_ITEMS"` with `bulkUpdates`).
 
 ---
 

@@ -1,6 +1,6 @@
 # Contributing to Omnix
 
-First off, thank you for considering contributing to Omnix! It's people like you that make Omnix such a great tool for collectors.
+First off, thank you for considering contributing to Omnix. It's people like you that make Omnix such a great tool for collectors.
 
 ## Contributor License Agreement (CLA)
 
@@ -20,7 +20,7 @@ By submitting a Pull Request to this repository, you agree to grant the project 
 4. Ensure the test suite passes (`./gradlew :shared:jvmTest`).
 5. Ensure code styling and static analysis pass (`./gradlew ktlintCheck detekt` or `./gradlew ktlintFormat`).
 6. If you've changed APIs, architecture, or features, update `README.md`, `DEVELOPER_GUIDE.md`, and `USER_GUIDE.md`.
-7. Issue that pull request!
+7. Issue that pull request.
 
 ## Setting up the Development Environment
 

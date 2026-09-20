@@ -89,11 +89,19 @@ When you create a brand new database, it acts as a completely blank slate. While
 
 1. **Dynamic Creation on Import**: Categories, Countries, and Data Sources will be automatically created on the fly when you import data (such as via CSV or from an external source like Colnect).
 2. **Clean Initial Slate**: A brand new database starts clean with no pre-defined locations.
-3. **Tailoring with Reference Data Blueprints**: Before importing, you can place a `[source]_reference_data.json` file (e.g., `colnect_reference_data.json`) in your Layouts/Blueprints directory. This file allows you to automatically tailor the imported reference data as it's created. For instance, you can:
+3. **Tailoring with Reference Data Blueprints**: Before importing, you can place a `[source]_reference_data.json` file (e.g., `colnect_reference_data.json`) in your Layouts/Blueprints directory (`~/Documents/Omnix/Blueprints/`). This file allows you to automatically tailor the imported reference data as it's created. For instance, you can:
     - Pre-assign **Default Catalogs** to specific categories or countries (preventing "N/A" codes in your views).
     - Map long country names to **Short Names** (e.g., mapping "United Kingdom of Great Britain and Northern Ireland" to "GB") to save valuable screen space in table views.
     - Set up **Denominations** and multipliers for currencies.
     - Define category-specific starter **Locations** in each category object (or at top level) seeded dynamically on import.
+
+> [!IMPORTANT]
+> **Colnect Reference Data & Plugin Setup**:
+> 1. **Reference Data Blueprint**: A comprehensive Colnect reference data profile is provided at `<project_root>/blueprints/colnect_reference_data.json`. Copy this file into your local `Omnix/Blueprints` folder (by default `~/Documents/Omnix/Blueprints/colnect_reference_data.json`) before importing Colnect CSV files. This guarantees that publishers, default catalogs, short country names, denominations, and starter inventory locations are automatically configured during the import.
+> 2. **Pre-decimal GB Stamps Converter Plugin**: For British (GB) stamps, Colnect often exports face values with irregular apostrophe, shilling, or pence notations (e.g., `2'6s`, `6p`, `10/-`, `1/2`, `£1`). The primary purpose of the `pre_decimal_converter.py` plugin is to fix face values like `2'6s` &rarr; `2/6d` and pre-decimal `6p` &rarr; `6d`. Copy `<project_root>/plugins/pre_decimal_converter.py` into your local `Omnix/Plugins` folder (`~/Documents/Omnix/Plugins/pre_decimal_converter.py`). In Omnix, register it under **Settings > Tools** as a Local Plugin (`python3` with argument `pre_decimal_converter.py`). Running this plugin against imported GB items:
+>    - Fixes malformed strings (e.g., `2'6s` &rarr; `2/6d`, `6p` &rarr; `6d`) and injects explicit currency symbol prefix/suffix overrides (`_override_currency_prefix`, `_override_currency_suffix`), ensuring values display with their proper currency symbols (`2/6d`, `10s`, `6d`, `£1`) in cards, tables, the page editor, and AlbumEasy exports.
+>    - Accurately computes the total numeric value in pence (`face_value_num`, converting 12d per shilling, 240d per pound, and fractions like `½` or `1/2`), allowing items to sort correctly by face value in catalog and inventory views.
+
 4. **Manual Tweaking**: If you do not use an import blueprint, you should visit the **Reference Data** menu post-import to assign a "Default Catalog" to your newly created Categories and Countries, and apply any preferred "Short Names" manually.
 
 ### Import Overrides Editor
@@ -113,8 +121,6 @@ To maintain a clean and standardized catalog, Omnix uses **Reference Data**. Ref
 - **Conditions & Grading**: Standardize overall item conditions (e.g., Mint Never Hinged, Used, Fine). For specific categories like Stamps and Coins, Omnix also supports **Advanced Grading Schemas** (e.g., specific dropdowns for Gum, Centering, or Strike) which are automatically seeded as factory defaults and dynamically appear when allocating inventory. *(Note: To clarify, the 'factory' default settings only come into effect when a category is created, either manually or via import. Once a category exists, the defaults are only used for a reset.)*
 - **Data Sources**: Record where you acquired the data or items.
 - **Catalogs/Publishers**: Keep track of official reference catalogs (e.g., Michel, Yvert et Tellier).
-
-*Tip: When creating or editing Reference Data, the first input field is focused automatically. You can quickly save changes by pressing the **Enter** key!*
 
 ---
 
@@ -144,7 +150,7 @@ Omnix supports powerful querying using both a visual **Advanced Search Dialog** 
 - **Visual Query Builder**: Clicking the advanced search icon opens a visual builder where you can add conditions row by row (e.g., `Year >= 1950`, `Face Value IS NULL`).
 - **Grouping Limitation**: The visual query builder creates a *flat* list of conditions sequentially (`A AND B OR C`). It does **not** currently support nested logic or parentheses grouping.
 - **Declarative Query Engine & Natural Aliases**: Under the hood, Omnix's `DynamicQueryBuilder` uses a declarative column registry (`QueryColumnRegistry`) to map intuitive field names (such as `country`, `year`, `face_value`, `publisher`, `format`, `series`, `color`, `composition`, `watermark`, `perforation`, `status`, `location`) directly to database columns and dynamic JSON paths, allowing natural queries without memorizing internal database column names.
-- **Power User Text Queries**: If you need complex nested logic, you can type it directly into the main search text bar using parentheses! For example: `face_value IS NULL AND (catalog.code != "GB 504d" OR catalog.code IS NULL)`.
+- **Power User Text Queries**: If you need complex nested logic, you can type it directly into the main search text bar using parentheses. For example: `face_value IS NULL AND (catalog.code != "GB 504d" OR catalog.code IS NULL)`.
   - *Warning*: If you type a parenthesized query in the text bar and then open the visual query builder, the visual builder will flatten your query and strip the parentheses. Use the text bar exclusively for complex grouped queries.
 - **Inventory Search Too**: The Inventory screen uses the same query engine, so advanced search, natural field aliases, and the Sort Builder all work there as well — including inventory-specific fields like `location`, `quantity`, `status`, and `catalog_code`.
 
@@ -179,7 +185,7 @@ By clicking the Layout Settings icon while viewing or editing a specific item, y
 - **Drag and Drop**: Drag fields and directives up and down to construct your perfect form layout sequentially.
 - **Schema Access**: If you need to add brand new data fields to your database, you can click "Open Global Schema Editor" directly from these view editors.
 
-*Note: Visual elements like Spacers, Sections, and Images are purely view-related. They only exist in your Layout Settings, leaving your underlying database schema clean and strictly focused on raw data!*
+*Note: Visual elements like Spacers, Sections, and Images are purely view-related. They only exist in your Layout Settings, leaving your underlying database schema clean and strictly focused on raw data.*
 
 ### Layout Blueprints (Sharing & Syncing Layouts)
 If you spend time perfectly arranging your table columns, gallery card sizes, and the exact arrangement of Sections and Fields inside the Item Details editor, you can save those settings as a **Layout Blueprint**. 
@@ -196,10 +202,10 @@ Layouts in Omnix aren't just one-time templates used at creation. Every time you
 3. **Compiled Factory Blueprints (Tier 3)**: If no JSON file exists in the Blueprints folder, it falls safely back to the smart built-in factory defaults compiled into the application (`SysCategoryDefaults.FACTORY_LAYOUT_BLUEPRINTS` for Stamps, Coins, Banknotes, and Generic).
 
 **Smart Fallback Merging:**
-If your external blueprint JSON only specifies certain views (e.g., custom details view) or lacks a schema definition, Omnix's `LayoutDefaultsManager` automatically performs a non-destructive merge—preserving your customized views while automatically backfilling missing views or schemas from the built-in factory defaults!
+If your external blueprint JSON only specifies certain views (e.g., custom details view) or lacks a schema definition, Omnix's `LayoutDefaultsManager` automatically performs a non-destructive merge—preserving your customized views while automatically backfilling missing views or schemas from the built-in factory defaults.
 
 > [!TIP]
-> **Blueprints are for Seeding!**
+> **Blueprints are for Seeding**
 > Because your Local DB Overrides take absolute precedence, manually editing a Blueprint JSON file externally will *not* change a category you have already tweaked in the app. Blueprints are primarily invoked to cleanly seed the layout when a new category is imported or created.
 
 ### Viewing and Editing Items
@@ -246,14 +252,14 @@ Omnix handles your data through two distinct paradigms: **Backup/Restore** and *
 
 #### Exporting to JSON (Highly Recommended)
 JSON is the native and most powerful format for data transfers in Omnix.
-- **Images Included**: Unlike CSVs, exporting to JSON seamlessly embeds all your item images directly into the file. When you or a friend imports this JSON, the images are automatically recreated and linked!
+- **Images Included**: Unlike CSVs, exporting to JSON seamlessly embeds all your item images directly into the file. When you import this JSON, the images are automatically recreated and linked.
 - **System Settings**: Your custom rules and table layouts are automatically embedded within the file structure.
 - **Data Integrity**: JSON perfectly preserves complex hierarchical structures (like Reference Data) without any risk of spreadsheet formatting errors.
 
 #### Exporting to CSV
 When you export a category to a CSV, Omnix writes all standard properties along with all dynamic details defined by your UI schemas.
 - **Images Not Included**: Due to format limitations, CSV exports cannot contain your item images.
-- **System Settings**: Custom rules and table layouts are embedded as a JSON string in the CSV header. (Tip: You can even export an *empty* dataset just to share your custom settings!)
+- **System Settings**: Custom rules and table layouts configured for the category are embedded in the CSV header. For sharing or backing up layout configurations independently of collection data, using **Layout Blueprints** is the recommended approach.
 - **Metadata**: Omnix seamlessly embeds its own JSON serialization representations of your Reference Data right into the CSV. These columns are grouped at the very end of the row so they don't clutter your view when editing in Excel. 
 
 #### Importing Data
@@ -261,6 +267,10 @@ Omnix provides an intelligent, multi-engine import pipeline:
 
 - **Omnix JSON & CSV**: When you import a native Omnix file, the app intelligently scans the metadata tags and rebuilds the exact database structure. If your categories, countries, or default catalogs don't exist in the current database, Omnix will recreate them perfectly. You will also be prompted to optionally import any custom **System Settings** found in the file.
 - **Built-in Colnect Importer (QuickJS)**: If you export CSV records from Colnect, Omnix uses its integrated embedded **QuickJS engine** to parse the raw CSV in-memory and convert it into high-fidelity catalog items, standardizing variant groups, publishers, and images automatically without external dependencies.
+  > [!TIP]
+  > **Pre-import Setup for Colnect**:
+  > - **Blueprints**: Copy `<project_root>/blueprints/colnect_reference_data.json` to your local `Omnix/Blueprints` folder (`~/Documents/Omnix/Blueprints/colnect_reference_data.json`). This ensures that default catalogs, short country names, currency denominations, and starter inventory locations are automatically and accurately seeded during CSV import.
+  > - **Pre-decimal GB Stamps Plugin**: For British stamps, copy `<project_root>/plugins/pre_decimal_converter.py` into your `Omnix/Plugins` folder (`~/Documents/Omnix/Plugins/pre_decimal_converter.py`). The main point of this plugin is to fix face values like `2'6s` &rarr; `2/6d` and pre-decimal `6p` &rarr; `6d`, ensuring proper currency symbol display in AlbumEasy and the page editor, as well as calculating exact numeric pence for proper face value sorting.
 - **Custom JavaScript Importers (QuickJS)**: Omnix allows collectors to import data from *any* external source, spreadsheet format, or auction export by writing lightweight JavaScript parsing scripts. When you click **Import Data...**, a dropdown lets you select from your registered **Custom Importer Scripts** (configured in **Settings > Importers**). QuickJS executes the script safely in a background coroutine, parsing each CSV row and transforming it into Omnix's canonical JSON schema.
 
 ### Embedded QuickJS & Custom Importer Plugins
@@ -313,7 +323,7 @@ You want to display a unified "Size" field, but your database only stores "Width
 In your Category Schema, you can create a derived field template:
 `"{Width} x {Height} {Units|mm}"`
 
-When an item is loaded, Omnix will instantly calculate this string. Notice the `|mm` syntax! This is a smart fallback: if the item does not have a "Units" property, it will automatically inject "mm". If the item has a "Units" property (e.g. "cm"), it will use that instead.
+When an item is loaded, Omnix will instantly calculate this string. Notice the `|mm` syntax: this is a smart fallback where if the item does not have a "Units" property, it will automatically inject "mm". If the item has a "Units" property (e.g. "cm"), it will use that instead.
 
 **When to use Category Schema (Derived Fields):**
 - When you want to combine or format data *just for display purposes* without altering the underlying database.
@@ -355,7 +365,7 @@ Omnix integrates directly with AlbumEasy to generate professional, printable PDF
 Because AlbumEasy uses simple text files to generate its layouts, Omnix acts as a dynamic templating engine that automatically injects your collection data into those files.
 
 ### Templating Engine (Jinja/Pebble)
-Omnix uses the Pebble templating engine (which uses standard Jinja syntax) to render your templates. This means you have full control over logic, loops, conditionals, and math directly inside your `.jinja` template files!
+Omnix uses the Pebble templating engine (which uses standard Jinja syntax) to render your templates. This means you have full control over logic, loops, conditionals, and math directly inside your `.jinja` template files.
 
 When you generate an album, Omnix provides a powerful data model (the `context`) to the template engine. You can access these variables using double curly braces `{{ }}` and execute logic using `{% %}`.
 
@@ -619,7 +629,7 @@ When an item is sold or exchanged, switching its status to **`Sold`** or **`Trad
 Unlike catalog reference photos (which represent the ideal standard or stock image of an issue), collectors often need high-resolution photos of their specific physical copies to document centering, gum condition, cancel clarity, coin toning, or flaws.
 
 - **Specimen Photos (`inventory_item_image`)**: Attach multiple photos directly to the inventory copy. Upload images, select the primary photo, reorder images, delete images, and add custom image captions.
-- **Catalog Reference Preview Banner**: At the top of the "Item Photos" tab, Omnix displays an official reference preview banner showing the catalog reference photo and title. This allows immediate **specimen-to-standard visual comparison** directly while curating photos or grading the copy—without flipping back and forth between screens!
+- **Catalog Reference Preview Banner**: At the top of the "Item Photos" tab, Omnix displays an official reference preview banner showing the catalog reference photo and title. This allows immediate **specimen-to-standard visual comparison** directly while curating photos or grading the copy—without flipping back and forth between screens.
 - **Thumbnail Previews in Lists**: The primary specimen photo automatically renders as a 64dp thumbnail preview on the copy's card in the **Inventory** tab of Item Details, as well as in the main Inventory browsing views.
 
 ### Inventory Bulk Operations & Schema Customization
@@ -674,8 +684,9 @@ You can configure tools via **Settings > Tools**:
 
 1. **Web URL Tools**: Launch a web search using placeholders. Example: `https://ebay.com/search?q={title}`. (Supported on both Desktop and Mobile).
 2. **Local App Tools**: Execute local binaries. Example: Launching an external image editor or a PDF generator, passing the `{id}` or `{image_path}` as a command-line argument. (Desktop only).
-3. **Local Plugins (Two-Way JSON Pipeline)**: Power-user feature! Omnix will spawn a background script (e.g., a Python script using OpenCV for Stamp Identification) and pipe the item's complete metadata to it as JSON over standard input (`stdin`). If the script outputs a formatted `PluginResponse` to standard output (`stdout`), Omnix will instantly intercept it and update the item in the database. (Desktop only).
-    - Check out the officially supported [Mobile Capture Plugin](plugins/mobile_bridge/README.md) which uses this architecture to let you capture and auto-crop items directly with your phone camera!
+3. **Local Plugins (Two-Way JSON Pipeline)**: Omnix can spawn a background script (e.g., a Python script using OpenCV for Stamp Identification) and pipe the item's complete metadata to it as JSON over standard input (`stdin`). If the script outputs a formatted `PluginResponse` to standard output (`stdout`), Omnix will intercept it and update the item in the database (Desktop only).
+    - See the [Mobile Capture Plugin](plugins/mobile_bridge/README.md), which uses this architecture to capture and auto-crop items directly with a phone camera.
+    - **Pre-Decimal Currency Converter (`pre_decimal_converter.py`)**: Included at `<project_root>/plugins/pre_decimal_converter.py`. Copy it into your local `Omnix/Plugins` folder (`~/Documents/Omnix/Plugins/pre_decimal_converter.py`) and configure it under **Settings > Tools** as a Local Plugin (`python3` with argument `pre_decimal_converter.py`). The primary point of this plugin is to fix face values like `2'6s` &rarr; `2/6d` and pre-decimal `6p` &rarr; `6d`. It normalizes apostrophes and compound notation, calculates total numeric pence for accurate collection sorting, and sets currency symbol prefix/suffix overrides so items display properly (`2/6d`, `10s`, `6d`, `£1`) in cards, tables, the page editor, and AlbumEasy exports. Can be executed on single items or in batch via **Bulk Run Custom Tool / Plugin**.
 
 **Available Placeholders:**
 - `{reference_item.id}`: Internal UUID
@@ -865,4 +876,4 @@ If the formula requests a field that does not map to a core property (for exampl
 
 ---
 
-*Thank you for using Omnix!*
+*Thank you for using Omnix.*

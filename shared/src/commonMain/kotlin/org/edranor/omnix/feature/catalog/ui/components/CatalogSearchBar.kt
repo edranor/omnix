@@ -170,6 +170,8 @@ fun CatalogSearchBar(
                                                     item.value.toLong().toString()
                                                 } else if (item.value is Float && item.value % 1.0f == 0.0f) {
                                                     item.value.toLong().toString()
+                                                } else if (item.value is List<*>) {
+                                                    item.value.joinToString(", ", "(", ")")
                                                 } else {
                                                     item.value.toString()
                                                 }

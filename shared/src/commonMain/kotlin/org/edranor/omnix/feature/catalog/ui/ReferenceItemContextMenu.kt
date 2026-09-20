@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -60,6 +61,7 @@ import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
  * @param onAddToInventory Callback invoked when the user selects the "Add to Inventory" action.
  * @param onAddToWishlist Callback invoked when the user selects the "Add to Wishlist" action.
  * @param onAddToAlbum Callback invoked when the user selects the "Add to Album" action.
+ * @param onExcludeFromView Callback invoked when the user selects the "Exclude from View" action.
  * @param tools List of custom tools available for the item.
  * @param onExecuteTool Callback invoked when a custom tool is executed.
  * @param addToInventoryText Display label for the add to inventory menu item.
@@ -78,6 +80,7 @@ fun ReferenceItemContextMenu(
     onAddToInventory: (() -> Unit)? = null,
     onAddToWishlist: (() -> Unit)? = null,
     onAddToAlbum: (() -> Unit)? = null,
+    onExcludeFromView: (() -> Unit)? = null,
     tools: List<org.edranor.omnix.core.domain.tools.CustomTool> = emptyList(),
     onExecuteTool: ((org.edranor.omnix.core.domain.tools.CustomTool) -> Unit)? = null,
     addToInventoryText: String = "Add to Inventory",
@@ -125,6 +128,22 @@ fun ReferenceItemContextMenu(
                     onClick = {
                         expanded = false
                         onView()
+                    },
+                )
+            }
+
+            if (onExcludeFromView != null) {
+                DropdownMenuItem(
+                    text = { Text("Exclude from View") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.VisibilityOff,
+                            contentDescription = null,
+                        )
+                    },
+                    onClick = {
+                        expanded = false
+                        onExcludeFromView()
                     },
                 )
             }

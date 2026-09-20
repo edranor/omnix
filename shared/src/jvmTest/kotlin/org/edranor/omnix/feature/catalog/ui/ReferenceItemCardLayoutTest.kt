@@ -1146,15 +1146,17 @@ class ReferenceItemCardLayoutTest {
         composeTestRule.onNodeWithText("Owned").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Owned Copy Photo").assertIsDisplayed()
         composeTestRule.onAllNodesWithText("Owned Copy").assertCountEquals(0)
+        composeTestRule.onAllNodesWithText("Catalog").assertCountEquals(0)
     }
 
     @Test
-    fun testReferenceItemCard_isOwnedImageFalse_doesNotRenderOwnedBadge() {
+    fun testReferenceItemCard_catalogItem_isOwnedImageFalse_doesNotRenderAnyImageBadge() {
         val dummyItem = createDummyItem(title = "King George VI 2/6d")
         val tableRowItem =
             object : org.edranor.omnix.feature.catalog.domain.TableRowData {
                 override val id: String get() = dummyItem.id
                 override val referenceItem: ReferenceItemModel get() = dummyItem
+                override val isInventoryItem: Boolean get() = false
                 override val isOwnedImage: Boolean get() = false
             }
 
@@ -1171,15 +1173,73 @@ class ReferenceItemCardLayoutTest {
 
         composeTestRule.onAllNodesWithText("Owned").assertCountEquals(0)
         composeTestRule.onAllNodesWithText("Owned Copy").assertCountEquals(0)
+        composeTestRule.onAllNodesWithText("Catalog").assertCountEquals(0)
     }
 
     @Test
-    fun testReferenceItemCard_isOwnedImageTrue_cardShowImagesFalse_doesNotRenderOwnedBadge() {
+    fun testReferenceItemCard_inventoryItem_isOwnedImageTrue_rendersOwnedBadgeInHeader() {
         val dummyItem = createDummyItem(title = "King George VI 2/6d")
         val tableRowItem =
             object : org.edranor.omnix.feature.catalog.domain.TableRowData {
                 override val id: String get() = dummyItem.id
                 override val referenceItem: ReferenceItemModel get() = dummyItem
+                override val isInventoryItem: Boolean get() = true
+                override val isOwnedImage: Boolean get() = true
+            }
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                ReferenceItemCard(
+                    item = tableRowItem,
+                    visibleColumns = listOf(TableColumn.CoreDetail("title", "Title")),
+                    variantCache = emptyMap(),
+                    cardShowImages = true,
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Owned").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Owned Copy Photo").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Owned Copy").assertCountEquals(0)
+        composeTestRule.onAllNodesWithText("Catalog").assertCountEquals(0)
+    }
+
+    @Test
+    fun testReferenceItemCard_inventoryItem_isOwnedImageFalse_rendersCatalogBadgeInHeader() {
+        val dummyItem = createDummyItem(title = "King George VI 2/6d")
+        val tableRowItem =
+            object : org.edranor.omnix.feature.catalog.domain.TableRowData {
+                override val id: String get() = dummyItem.id
+                override val referenceItem: ReferenceItemModel get() = dummyItem
+                override val isInventoryItem: Boolean get() = true
+                override val isOwnedImage: Boolean get() = false
+            }
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                ReferenceItemCard(
+                    item = tableRowItem,
+                    visibleColumns = listOf(TableColumn.CoreDetail("title", "Title")),
+                    variantCache = emptyMap(),
+                    cardShowImages = true,
+                )
+            }
+        }
+
+        composeTestRule.onAllNodesWithText("Owned").assertCountEquals(0)
+        composeTestRule.onAllNodesWithText("Owned Copy").assertCountEquals(0)
+        composeTestRule.onNodeWithText("Catalog").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Catalog Image").assertIsDisplayed()
+    }
+
+    @Test
+    fun testReferenceItemCard_isOwnedImageTrue_cardShowImagesFalse_doesNotRenderBadges() {
+        val dummyItem = createDummyItem(title = "King George VI 2/6d")
+        val tableRowItem =
+            object : org.edranor.omnix.feature.catalog.domain.TableRowData {
+                override val id: String get() = dummyItem.id
+                override val referenceItem: ReferenceItemModel get() = dummyItem
+                override val isInventoryItem: Boolean get() = true
                 override val isOwnedImage: Boolean get() = true
             }
 
@@ -1196,14 +1256,43 @@ class ReferenceItemCardLayoutTest {
 
         composeTestRule.onAllNodesWithText("Owned").assertCountEquals(0)
         composeTestRule.onAllNodesWithText("Owned Copy").assertCountEquals(0)
+        composeTestRule.onAllNodesWithText("Catalog").assertCountEquals(0)
     }
 
     @Test
-    fun testReferenceItemCard_isOwnedImageTrue_referenceItemNull_doesNotRenderOwnedBadge() {
+    fun testReferenceItemCard_isOwnedImageFalse_cardShowImagesFalse_doesNotRenderBadges() {
+        val dummyItem = createDummyItem(title = "King George VI 2/6d")
+        val tableRowItem =
+            object : org.edranor.omnix.feature.catalog.domain.TableRowData {
+                override val id: String get() = dummyItem.id
+                override val referenceItem: ReferenceItemModel get() = dummyItem
+                override val isInventoryItem: Boolean get() = true
+                override val isOwnedImage: Boolean get() = false
+            }
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                ReferenceItemCard(
+                    item = tableRowItem,
+                    visibleColumns = listOf(TableColumn.CoreDetail("title", "Title")),
+                    variantCache = emptyMap(),
+                    cardShowImages = false,
+                )
+            }
+        }
+
+        composeTestRule.onAllNodesWithText("Owned").assertCountEquals(0)
+        composeTestRule.onAllNodesWithText("Owned Copy").assertCountEquals(0)
+        composeTestRule.onAllNodesWithText("Catalog").assertCountEquals(0)
+    }
+
+    @Test
+    fun testReferenceItemCard_isOwnedImageTrue_referenceItemNull_doesNotRenderBadges() {
         val tableRowItem =
             object : org.edranor.omnix.feature.catalog.domain.TableRowData {
                 override val id: String get() = "no-ref-card"
                 override val referenceItem: ReferenceItemModel? get() = null
+                override val isInventoryItem: Boolean get() = true
                 override val isOwnedImage: Boolean get() = true
             }
 
@@ -1220,5 +1309,32 @@ class ReferenceItemCardLayoutTest {
 
         composeTestRule.onAllNodesWithText("Owned").assertCountEquals(0)
         composeTestRule.onAllNodesWithText("Owned Copy").assertCountEquals(0)
+        composeTestRule.onAllNodesWithText("Catalog").assertCountEquals(0)
+    }
+
+    @Test
+    fun testReferenceItemCard_isOwnedImageFalse_referenceItemNull_doesNotRenderBadges() {
+        val tableRowItem =
+            object : org.edranor.omnix.feature.catalog.domain.TableRowData {
+                override val id: String get() = "no-ref-card"
+                override val referenceItem: ReferenceItemModel? get() = null
+                override val isInventoryItem: Boolean get() = true
+                override val isOwnedImage: Boolean get() = false
+            }
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                ReferenceItemCard(
+                    item = tableRowItem,
+                    visibleColumns = listOf(TableColumn.CoreDetail("title", "Title")),
+                    variantCache = emptyMap(),
+                    cardShowImages = true,
+                )
+            }
+        }
+
+        composeTestRule.onAllNodesWithText("Owned").assertCountEquals(0)
+        composeTestRule.onAllNodesWithText("Owned Copy").assertCountEquals(0)
+        composeTestRule.onAllNodesWithText("Catalog").assertCountEquals(0)
     }
 }

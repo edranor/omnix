@@ -288,25 +288,14 @@ class QueryParser(private val input: String) {
             return expr
         }
 
-        // Check for Condition: IDENTIFIER (OPERATOR | IN) VALUE
+        // Check for Condition: IDENTIFIER (OPERATOR | IN | NOT IN) VALUE
         if (peek().type == TokenType.IDENTIFIER) {
             val savedPos = pos
             val field = next().value
-
-            if (peek().type == TokenType.OPERATOR || peek().type == TokenType.IN) {
-                val opToken = next()
-                val op = if (opToken.type == TokenType.IN) "IN" else opToken.value
-
-                if (op == "IS NULL" || op == "IS NOT NULL") {
-                    return QueryExpr.Condition(field, op, "")
-                }
-
-                val value = parseValue(op == "IN")
-                if (value != null) {
-                    return QueryExpr.Condition(field, op, value)
-                }
+            val condition = parseCondition(field)
+            if (condition != null) {
+                return condition
             }
-
             // Backtrack if not a valid condition
             pos = savedPos
         }
@@ -318,6 +307,35 @@ class QueryParser(private val input: String) {
         }
 
         return null
+    }
+
+    private fun parseCondition(field: String): QueryExpr? {
+        val isNotIn =
+            peek().type == TokenType.IDENTIFIER &&
+                peek().value.equals("NOT", ignoreCase = true) &&
+                pos + 1 < tokens.size &&
+                tokens[pos + 1].type == TokenType.IN
+
+        if (peek().type != TokenType.OPERATOR && peek().type != TokenType.IN && !isNotIn) {
+            return null
+        }
+
+        val op =
+            if (isNotIn) {
+                next()
+                next()
+                "NOT IN"
+            } else {
+                val opToken = next()
+                if (opToken.type == TokenType.IN) "IN" else opToken.value
+            }
+
+        if (op == "IS NULL" || op == "IS NOT NULL") {
+            return QueryExpr.Condition(field, op, "")
+        }
+
+        val value = parseValue(op == "IN" || op == "NOT IN") ?: return null
+        return QueryExpr.Condition(field, op, value)
     }
 
     private fun parseValue(isIn: Boolean): Any? {

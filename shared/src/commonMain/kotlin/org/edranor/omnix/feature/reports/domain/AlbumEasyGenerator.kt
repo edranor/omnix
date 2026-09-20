@@ -81,6 +81,13 @@ class AlbumEasyGenerator(
 
                         val rawText = element.textContent ?: ""
                         val escapedText = rawText.replace("\"", "\\\"").replace("\r\n", "\\n").replace("\n", "\\n")
+                        val formattedFaceValue =
+                            if (refItem == null || refItem.faceValue.isNullOrBlank()) {
+                                element.referenceFaceValue ?: ""
+                            } else {
+                                refItem.displayFaceValue.takeIf { it != "Unknown" }
+                                    ?: (element.referenceFaceValue ?: refItem.faceValue ?: "")
+                            }
 
                         mapOf(
                             "type" to typeUpper,
@@ -96,7 +103,9 @@ class AlbumEasyGenerator(
                             "catalog_code" to (refItem?.catalogCode ?: ""),
                             "issue_year" to (refItem?.issueYear ?: ""),
                             "issue_date" to (refItem?.issueDate ?: ""),
-                            "face_value" to (refItem?.faceValue ?: ""),
+                            "face_value" to formattedFaceValue,
+                            "raw_face_value" to (refItem?.faceValue ?: ""),
+                            "display_face_value" to formattedFaceValue,
                             "country" to (refItem?.countryName ?: ""),
                             "country_name" to (refItem?.countryName ?: ""),
                             "country_short_name" to (refItem?.countryShortName ?: ""),

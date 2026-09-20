@@ -44,6 +44,7 @@ fun InventoryViewSwitcher(
     onTransferToWishlist: (String) -> Unit,
     onAddToAlbum: (String) -> Unit,
     onExecuteTool: (CustomTool, ReferenceItemModel) -> Unit,
+    onExcludeFromView: ((String) -> Unit)? = null,
 ) {
     when (layoutMode) {
         LayoutMode.TABLE -> {
@@ -77,6 +78,7 @@ fun InventoryViewSwitcher(
                 onAddToInventory = onTransferToOwned,
                 onAddToWishlist = onTransferToWishlist,
                 onAddToAlbum = onAddToAlbum,
+                onExcludeFromView = onExcludeFromView,
                 tools = customTools,
                 onExecuteTool = onExecuteTool,
             )
@@ -126,6 +128,7 @@ fun InventoryViewSwitcher(
                 onAddToInventory = onTransferToOwned,
                 onAddToWishlist = onTransferToWishlist,
                 onAddToAlbum = onAddToAlbum,
+                onExcludeFromView = onExcludeFromView,
                 tools = customTools,
                 onExecuteTool = onExecuteTool,
             )

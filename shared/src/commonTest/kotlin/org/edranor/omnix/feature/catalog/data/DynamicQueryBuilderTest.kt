@@ -69,6 +69,34 @@ class DynamicQueryBuilderTest {
     }
 
     @Test
+    fun testBuildWhereClauseNotIn() {
+        val builder = DynamicQueryBuilder()
+        val ast = QueryExpr.Condition("id", "NOT IN", listOf("uuid1", "uuid2"))
+        val sql = builder.buildWhereClause(ast, null)
+        assertTrue(sql.contains("id NOT IN (?, ?)"))
+        assertEquals("uuid1", builder.binds[0])
+        assertEquals("uuid2", builder.binds[1])
+    }
+
+    @Test
+    fun testBuildWhereClauseNotInEmptyList() {
+        val builder = DynamicQueryBuilder()
+        val ast = QueryExpr.Condition("id", "NOT IN", emptyList<String>())
+        val sql = builder.buildWhereClause(ast, null)
+        assertTrue(sql.contains("1=1"))
+        assertTrue(builder.binds.isEmpty())
+    }
+
+    @Test
+    fun testBuildWhereClauseNotInNullableColumn() {
+        val builder = DynamicQueryBuilder()
+        val ast = QueryExpr.Condition("country", "NOT IN", listOf("GB"))
+        val sql = builder.buildWhereClause(ast, null)
+        assertTrue(sql.contains("(country_name NOT IN (?) OR country_name IS NULL)"))
+        assertEquals("GB", builder.binds[0])
+    }
+
+    @Test
     fun testBuildWhereClauseTextSearch() {
         val builder = DynamicQueryBuilder()
         val ast = QueryExpr.TextSearch("1937")

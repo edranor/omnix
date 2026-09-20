@@ -88,7 +88,20 @@ class DynamicQueryBuilder {
                     return
                 }
 
-                if (expr.operator.equals("IN", ignoreCase = true) && expr.value is List<*>) {
+                val isListIn = expr.operator.equals("IN", ignoreCase = true) && expr.value is List<*>
+                val isListNotIn = expr.operator.equals("NOT IN", ignoreCase = true) && expr.value is List<*>
+
+                if (isListNotIn && expr.value is List<*>) {
+                    val list = expr.value
+                    if (list.isEmpty()) {
+                        sql.append("1=1")
+                    } else {
+                        sql.append("(").append(column).append(" NOT IN (")
+                        sql.append(list.joinToString(", ") { "?" })
+                        binds.addAll(list.filterNotNull())
+                        sql.append(") OR ").append(column).append(" IS NULL)")
+                    }
+                } else if (isListIn && expr.value is List<*>) {
                     sql.append(column).append(" IN (")
                     val list = expr.value
                     if (list.isEmpty()) {

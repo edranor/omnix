@@ -128,6 +128,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
     onAddToInventory: (() -> Unit)? = null,
     onAddToWishlist: (() -> Unit)? = null,
     onAddToAlbum: (() -> Unit)? = null,
+    onExcludeFromView: (() -> Unit)? = null,
     tools: List<org.edranor.omnix.core.domain.tools.CustomTool> = emptyList(),
     onExecuteTool: ((org.edranor.omnix.core.domain.tools.CustomTool) -> Unit)? = null,
     onImageClick: (() -> Unit)? = null,
@@ -199,13 +200,15 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                 val hasTitle = titleColumns.isNotEmpty()
                 val hasHeaderActions = item.referenceItem != null
                 val showOwnedBadge = cardShowImages && item.referenceItem != null && item.isOwnedImage
-                if (hasTitle || hasHeaderActions || showOwnedBadge) {
+                val showCatalogBadge = cardShowImages && item.referenceItem != null && !item.isOwnedImage && item.isInventoryItem
+                val showImageBadge = showOwnedBadge || showCatalogBadge
+                if (hasTitle || hasHeaderActions || showImageBadge) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.Top,
                     ) {
-                        if (hasTitle || showOwnedBadge) {
+                        if (hasTitle || showImageBadge) {
                             Row(
                                 modifier = Modifier.weight(1f).padding(end = 16.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -251,6 +254,8 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                                 }
                                 if (showOwnedBadge) {
                                     OwnedCopyBadge()
+                                } else if (showCatalogBadge) {
+                                    CatalogImageBadge()
                                 }
                             }
                         } else {
@@ -289,6 +294,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                                         onAddToInventory = if (isOwned) null else onAddToInventory,
                                         onAddToWishlist = if (isWanted) null else onAddToWishlist,
                                         onAddToAlbum = onAddToAlbum,
+                                        onExcludeFromView = onExcludeFromView,
                                         tools = tools,
                                         onExecuteTool = onExecuteTool,
                                         addToInventoryText = if (isWanted) "Transfer to Owned" else "Add to Inventory",

@@ -151,4 +151,44 @@ class QueryParserTest {
         assertEquals("color", right.field)
         assertEquals("Red", right.value)
     }
+
+    @Test
+    fun testParseNotInOperator() {
+        val parser = QueryParser("id NOT IN ('uuid1', 'uuid2')")
+        val ast = parser.parse()
+        assertNotNull(ast)
+        assertIs<QueryExpr.Condition>(ast)
+        assertEquals("id", ast.field)
+        assertEquals("NOT IN", ast.operator)
+        assertIs<List<*>>(ast.value)
+        assertEquals(listOf("uuid1", "uuid2"), ast.value)
+    }
+
+    @Test
+    fun testParseNotInOperatorUnquoted() {
+        val parser = QueryParser("id NOT IN (uuid1, uuid2)")
+        val ast = parser.parse()
+        assertNotNull(ast)
+        assertIs<QueryExpr.Condition>(ast)
+        assertEquals("id", ast.field)
+        assertEquals("NOT IN", ast.operator)
+        assertIs<List<*>>(ast.value)
+        assertEquals(listOf("uuid1", "uuid2"), ast.value)
+    }
+
+    @Test
+    fun testParseCompoundQueryWithNotIn() {
+        val parser = QueryParser("country = GB AND id NOT IN ('uuid1')")
+        val ast = parser.parse()
+        assertNotNull(ast)
+        assertIs<QueryExpr.And>(ast)
+        val left = ast.left as QueryExpr.Condition
+        val right = ast.right as QueryExpr.Condition
+        assertEquals("country", left.field)
+        assertEquals("=", left.operator)
+        assertEquals("GB", left.value)
+        assertEquals("id", right.field)
+        assertEquals("NOT IN", right.operator)
+        assertEquals(listOf("uuid1"), right.value)
+    }
 }

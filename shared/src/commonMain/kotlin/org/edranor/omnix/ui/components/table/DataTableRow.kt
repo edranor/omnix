@@ -90,10 +90,11 @@ data class ResolvedTableColumn(
  * @param onLoadImageBlob Callback to fetch image blob data from the local database or storage.
  * @param onDelete Callback invoked when the user selects to delete the item.
  * @param onView Callback invoked when the user selects to view the item details.
+ * @param onExcludeFromView Callback invoked when the user selects to exclude the item from view.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-@Suppress("FunctionName", "ktlint:standard:function-naming")
+@Suppress("FunctionName", "ktlint:standard:function-naming", "OutdatedDocumentation")
 fun DataTableRow(
     isHeader: Boolean = false,
     item: org.edranor.omnix.feature.catalog.domain.TableRowData? = null,
@@ -118,6 +119,7 @@ fun DataTableRow(
     onAddToInventory: (() -> Unit)? = null,
     onAddToWishlist: (() -> Unit)? = null,
     onAddToAlbum: (() -> Unit)? = null,
+    onExcludeFromView: (() -> Unit)? = null,
     onImageClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     columnSpacing: Float = 16f,
@@ -384,6 +386,7 @@ fun DataTableRow(
                         onAddToInventory = if (isOwned) null else onAddToInventory,
                         onAddToWishlist = if (isWanted) null else onAddToWishlist,
                         onAddToAlbum = onAddToAlbum,
+                        onExcludeFromView = onExcludeFromView,
                         tools = tools,
                         onExecuteTool = onExecuteTool,
                         addToInventoryText = if (isWanted) "Transfer to Owned" else "Add to Inventory",

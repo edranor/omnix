@@ -98,6 +98,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> CatalogCardView(
     onAddToInventory: ((String) -> Unit)? = null,
     onAddToWishlist: ((String) -> Unit)? = null,
     onAddToAlbum: ((String) -> Unit)? = null,
+    onExcludeFromView: ((String) -> Unit)? = null,
     tools: List<org.edranor.omnix.core.domain.tools.CustomTool> = emptyList(),
     onExecuteTool: (
         (
@@ -161,6 +162,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> CatalogCardView(
                     onAddToInventory = onAddToInventory?.let { { it(item.id) } },
                     onAddToWishlist = onAddToWishlist?.let { { it(item.id) } },
                     onAddToAlbum = onAddToAlbum?.let { { it(item.id) } },
+                    onExcludeFromView = onExcludeFromView?.let { { it(item.id) } },
                     tools = tools,
                     onExecuteTool = { tool -> item.referenceItem?.let { ref -> onExecuteTool?.invoke(tool, ref) } },
                     onImageClick = { lightboxItemIndex = index },

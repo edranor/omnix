@@ -79,157 +79,22 @@ fun AdvancedSearchDialog(
 ) {
     val fieldGroups =
         remember(dynamicDetailFields, showInventoryFields) {
-            val detailsMap = dynamicDetailFields.distinct().sorted().associateWith { it }
-
-            val groups =
-                mutableMapOf(
-                    "Item" to
-                        mapOf(
-                            "Title" to "title",
-                            "Year" to "year",
-                            "Issued" to "issued",
-                            "Face Value" to "face_value",
-                            "Face Value Num" to "face_value_num",
-                            "Catalog Code" to "catalog.code",
-                        ),
-                    "Country" to
-                        mapOf(
-                            "Name" to "country.name",
-                            "Code" to "country.code",
-                            "Short Name" to "country.short_name",
-                        ),
-                    "Source" to
-                        mapOf(
-                            "Name" to "source.name",
-                            "Code" to "source.code",
-                            "Source Ref" to "source.ref",
-                        ),
-                    "Details" to detailsMap,
-                )
-
-            if (showInventoryFields) {
-                groups["Inventory"] =
-                    mapOf(
-                        "Status" to "status",
-                        "Purchase Price" to "purchase_price",
-                        "Acquisition Date" to "acquisition_date",
-                        "Quantity" to "quantity",
-                        "Location" to "location_name",
-                        "Condition" to "condition_code",
-                        "Condition Code" to "condition_code",
-                        "Condition Name" to "condition_name",
-                    )
-            }
-
-            groups.toMap()
+            SearchBuilderHelper.getFieldGroups(dynamicDetailFields, showInventoryFields)
         }
 
-    val operators = listOf("=", "!=", "<", ">", "<=", ">=", "LIKE", "STARTSWITH", "ENDSWITH", "INCLUDES", "IN", "IS NULL", "IS NOT NULL")
-    val logicalOps = listOf("AND", "OR")
+    val operators = SearchBuilderHelper.OPERATORS
+    val logicalOps = SearchBuilderHelper.LOGICAL_OPS
 
     val initialConditions =
         remember(initialQuery) {
-            if (initialQuery.isBlank()) {
-                listOf(SearchCondition())
-            } else {
-                try {
-                    val ast =
-                        org.edranor.omnix.domain.query.QueryParser(initialQuery).parse()
-                            ?: return@remember listOf(SearchCondition())
-
-                    fun flattenToConditions(
-                        expr: org.edranor.omnix.domain.query.QueryExpr,
-                        logOp: String = "",
-                    ): List<SearchCondition> {
-                        return when (expr) {
-                            is org.edranor.omnix.domain.query.QueryExpr.And ->
-                                flattenToConditions(expr.left, "AND") + flattenToConditions(expr.right, logOp)
-                            is org.edranor.omnix.domain.query.QueryExpr.Or ->
-                                flattenToConditions(expr.left, "OR") + flattenToConditions(expr.right, logOp)
-                            is org.edranor.omnix.domain.query.QueryExpr.Condition -> {
-                                var foundEntity = "Item"
-                                var foundAttr = "Title"
-                                for ((entity, attrs) in fieldGroups) {
-                                    for ((attr, field) in attrs) {
-                                        val normalizedExprField = expr.field.replace("`", "").trim()
-                                        if (field.equals(normalizedExprField, ignoreCase = true) ||
-                                            attr.equals(normalizedExprField, ignoreCase = true)
-                                        ) {
-                                            foundEntity = entity
-                                            foundAttr = attr
-                                            break
-                                        }
-                                    }
-                                    if (foundAttr != "Title") break // Stop if found
-                                }
-                                val displayValue =
-                                    if (expr.value is Double && expr.value % 1.0 == 0.0) {
-                                        expr.value.toLong().toString()
-                                    } else if (expr.value is Float && expr.value % 1.0f == 0.0f) {
-                                        expr.value.toLong().toString()
-                                    } else {
-                                        expr.value.toString()
-                                    }
-                                listOf(
-                                    SearchCondition(
-                                        entity = foundEntity,
-                                        attribute = foundAttr,
-                                        operator = expr.operator,
-                                        value = displayValue,
-                                        logicalOp =
-                                            logOp.ifEmpty {
-                                                "AND"
-                                            },
-                                    ),
-                                )
-                            }
-                            is org.edranor.omnix.domain.query.QueryExpr.TextSearch -> {
-                                listOf(
-                                    SearchCondition(
-                                        entity = "Item",
-                                        attribute = "Title",
-                                        operator = "INCLUDES",
-                                        value = expr.query,
-                                        logicalOp =
-                                            logOp.ifEmpty {
-                                                "AND"
-                                            },
-                                    ),
-                                )
-                            }
-                        }
-                    }
-
-                    val parsed = flattenToConditions(ast)
-                    if (parsed.isNotEmpty()) parsed else listOf(SearchCondition())
-                } catch (e: Exception) {
-                    listOf(SearchCondition())
-                }
-            }
+            SearchBuilderHelper.parseQueryToConditions(initialQuery, fieldGroups)
         }
 
     var conditions by remember(initialConditions) { mutableStateOf(initialConditions) }
 
     val currentQueryStr =
         remember(conditions) {
-            conditions.filter { it.value.isNotBlank() || it.operator == "IS NULL" || it.operator == "IS NOT NULL" }.joinToString(
-                " ",
-            ) { cond ->
-                val rawField = cond.attribute
-                val actualField = if (rawField.contains(" ")) "`$rawField`" else rawField
-                val isLast = conditions.last() == cond
-                val opPart = if (isLast) "" else cond.logicalOp
-
-                if (cond.operator == "IS NULL" || cond.operator == "IS NOT NULL") {
-                    "$actualField ${cond.operator} $opPart".trim()
-                } else {
-                    val isStringOp = cond.operator in listOf("LIKE", "STARTSWITH", "ENDSWITH", "INCLUDES")
-                    val isLikeOrHasSpace = cond.value.contains(Regex("[\\s'\"]")) || isStringOp
-                    val isNotIn = cond.operator != "IN"
-                    val valueStr = if (isLikeOrHasSpace && isNotIn) "\"${cond.value.replace("\"", "")}\"" else cond.value
-                    "$actualField ${cond.operator} $valueStr $opPart".trim()
-                }
-            }.trim()
+            SearchBuilderHelper.buildQueryString(conditions, fieldGroups)
         }
 
     var matchCount by remember { mutableStateOf<Long?>(null) }
@@ -323,7 +188,8 @@ fun AdvancedSearchDialog(
                                 previousConditions.joinToString(" ") { cond ->
                                     val rawField = cond.attribute
                                     val field = if (rawField.contains(" ")) "`$rawField`" else rawField
-                                    val v = if (cond.operator == "IN") "(${cond.value})" else "\"${cond.value}\""
+                                    val isListOp = cond.operator == "IN" || cond.operator == "NOT IN"
+                                    val v = if (isListOp) "(${cond.value})" else "\"${cond.value}\""
                                     val conditionStr =
                                         if (cond.operator == "IS NULL" || cond.operator == "IS NOT NULL") {
                                             "$field ${cond.operator}"
@@ -353,7 +219,7 @@ fun AdvancedSearchDialog(
                                     field = field,
                                     previousConditionsStr = previousQueryString,
                                     fetchSuggestions = fetchSuggestions,
-                                    placeholder = if (condition.operator == "IN") "(Val1, Val2)" else "Value",
+                                    placeholder = if (condition.operator == "IN" || condition.operator == "NOT IN") "(Val1, Val2)" else "Value",
                                     modifier = Modifier.weight(2f),
                                 )
                             }

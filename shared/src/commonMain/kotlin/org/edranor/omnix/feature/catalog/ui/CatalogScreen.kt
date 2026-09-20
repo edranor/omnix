@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.launch
 import omnix.shared.generated.resources.*
+import org.edranor.omnix.feature.catalog.presentation.CatalogIntent
 import org.edranor.omnix.feature.catalog.presentation.CatalogLayoutViewModel
 import org.edranor.omnix.feature.catalog.presentation.CatalogViewModel
 import org.edranor.omnix.feature.catalog.ui.components.CatalogSettingsSidePanel
@@ -480,6 +481,24 @@ fun CatalogScreen(
                                         coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
                                     }),
                                 )
+                            },
+                            onExcludeFromView = { id ->
+                                viewModel.processIntent(
+                                    CatalogIntent.ExcludeFromView(id),
+                                )
+                                coroutineScope.launch {
+                                    val result =
+                                        snackbarHostState.showSnackbar(
+                                            message = "Excluded item from view",
+                                            actionLabel = "Undo",
+                                            duration = androidx.compose.material3.SnackbarDuration.Short,
+                                        )
+                                    if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
+                                        viewModel.processIntent(
+                                            CatalogIntent.UndoExcludeFromView(id),
+                                        )
+                                    }
+                                }
                             },
                             onViewItem = onViewItem,
                             onSetAllocationItemId = { id, status ->
