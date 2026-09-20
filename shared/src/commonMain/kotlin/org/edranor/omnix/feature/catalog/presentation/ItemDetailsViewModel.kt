@@ -198,6 +198,7 @@ class ItemDetailsViewModel(
             val navigationState: NavigationState,
             val validationRules: List<FieldDefinition>? = null,
             val autocompleteValues: Map<String, List<String>>? = null,
+            val inventorySchema: List<FieldDefinition>? = null,
         ) : Action
 
         data class MajorVariantsLoaded(val variants: List<ReferenceItemModel>) : Action
@@ -280,6 +281,7 @@ class ItemDetailsViewModel(
                     item = action.item,
                     navigationState = action.navigationState,
                     validationRules = action.validationRules ?: state.validationRules,
+                    inventorySchema = action.inventorySchema ?: state.inventorySchema,
                     autocompleteValues = action.autocompleteValues ?: state.autocompleteValues,
                 )
             is Action.MajorVariantsLoaded -> state.copy(majorVariants = action.variants)
@@ -398,6 +400,7 @@ class ItemDetailsViewModel(
                         val newNavState = navigationUseCase.updateCurrentIndex(navState, item?.id)
 
                         val enrichment = autocompleteUseCase.enrichItem(item)
+                        val invSchema = categorySchemaUseCases.getInventorySchema(item?.categoryId?.value)
                         if (activeItemId == id) {
                             dispatch(
                                 Action.ItemLoaded(
@@ -405,6 +408,7 @@ class ItemDetailsViewModel(
                                     navigationState = newNavState,
                                     validationRules = enrichment.validationRules,
                                     autocompleteValues = enrichment.autocompleteValues,
+                                    inventorySchema = invSchema,
                                 ),
                             )
                             dispatch(Action.CountriesLoaded(enrichment.countries))
@@ -617,4 +621,12 @@ class ItemDetailsViewModel(
         categorySchemaUseCases.updateCategorySchema(categoryId, newSchema)
         loadItem(currentItem.id)
     }
+
+    /**
+     * Retrieves the category inventory field schema for dynamic attribute rendering.
+     */
+    fun getInventorySchema(): List<FieldDefinition> =
+        _state.value.inventorySchema.ifEmpty {
+            categorySchemaUseCases.getInventorySchema(_state.value.item?.categoryId?.value)
+        }
 }

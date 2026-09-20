@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,13 +35,9 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,7 +53,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import org.edranor.omnix.feature.catalog.domain.TableRowData
 import org.edranor.omnix.ui.components.pageUpDownScroll
@@ -294,32 +288,13 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
                             onAspectRatioDetected = { detectedAspectRatio = it },
                             targetSize = 512,
                         )
-                        if (item.isOwnedImage) {
-                            Surface(
-                                shape = RoundedCornerShape(topStart = 4.dp, bottomEnd = 4.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f),
-                                modifier = Modifier.align(Alignment.TopStart).padding(4.dp),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.PhotoCamera,
-                                        contentDescription = "Owned Copy Photo",
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.size(12.dp),
-                                    )
-                                    Text(
-                                        text = "Owned Copy",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontSize = 9.sp,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    )
-                                }
-                            }
-                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(4.dp))
+                    if (item.isOwnedImage) {
+                        OwnedCopyBadge()
+                    } else {
+                        CatalogImageBadge()
                     }
                 }
             }

@@ -1,9 +1,31 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
 package org.edranor.omnix.feature.catalog.ui.tabs
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,6 +33,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -34,24 +57,39 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.core.utils.decodeImageBitmap
+import org.edranor.omnix.feature.catalog.domain.FieldDefinition
+import org.edranor.omnix.feature.catalog.domain.matches
 import org.edranor.omnix.feature.catalog.ui.*
 import org.edranor.omnix.feature.catalog.ui.components.*
+import org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel
+import org.edranor.omnix.feature.inventory.domain.InventorySummaryModel
+import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.pageUpDownScroll
+import kotlin.math.roundToInt
 
 /**
  * Tab displaying inventory instances allocated to a reference item.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun InventoryTab(
-    inventorySummary: List<org.edranor.omnix.feature.inventory.domain.InventorySummaryModel>,
+    inventorySummary: List<InventorySummaryModel>,
     onEditItem: (String) -> Unit,
     onAddToCollection: () -> Unit = {},
     onAddInstance: (() -> Unit)? = null,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
+    inventorySchema: List<FieldDefinition> = emptyList(),
+    onImageClick: ((primaryImageHash: String, inventoryItemId: String) -> Unit)? = null,
 ) {
     val handleAdd = onAddInstance ?: onAddToCollection
 
@@ -59,15 +97,19 @@ fun InventoryTab(
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
             ) {
-                Text("No inventory items found.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    text = "No inventory items found.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Button(onClick = handleAdd) {
                     Icon(
                         imageVector = Icons.Outlined.LibraryAdd,
                         contentDescription = "Add to Collection",
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(Dimens.paddingSmall))
                     Text("Add to Collection")
                 }
             }
@@ -76,35 +118,42 @@ fun InventoryTab(
     }
 
     val listState = rememberLazyListState()
+    var lightboxItem by remember { mutableStateOf<Pair<String, String>?>(null) }
     Column(
         modifier =
             Modifier
                 .fillMaxSize()
-                .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(Dimens.paddingLarge),
+        verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Text(
+                text = "INVENTORY INSTANCES (${inventorySummary.size})",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                letterSpacing = TextUnit(1.5f, TextUnitType.Sp),
+            )
             Button(onClick = handleAdd) {
                 Icon(
                     imageVector = Icons.Outlined.LibraryAdd,
                     contentDescription = "Add to Collection",
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(Dimens.paddingSmall))
                 Text("Add to Collection")
             }
         }
-        androidx.compose.foundation.lazy.LazyColumn(
+        LazyColumn(
             state = listState,
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .weight(1f)
                     .pageUpDownScroll(listState),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
         ) {
             items(
                 count = inventorySummary.size,
@@ -114,141 +163,458 @@ fun InventoryTab(
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    elevation = CardDefaults.cardElevation(defaultElevation = Dimens.cardElevation),
+                    shape = MaterialTheme.shapes.medium,
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(Dimens.paddingLarge),
+                        verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
                     ) {
-                        // Photo thumbnail preview (64dp)
-                        val imageHash = summary.primaryImageHash?.takeIf { it.isNotBlank() }
-                        if (imageHash != null) {
-                            var isLoading by remember(imageHash) { mutableStateOf(onLoadImageBlob != null) }
-                            var loadedBytes by remember(imageHash) { mutableStateOf<ByteArray?>(null) }
-                            LaunchedEffect(imageHash, onLoadImageBlob) {
-                                if (onLoadImageBlob != null) {
-                                    isLoading = true
-                                    loadedBytes = onLoadImageBlob(imageHash)
-                                    isLoading = false
-                                } else {
-                                    isLoading = false
-                                }
+                        val customAttrs =
+                            remember(summary.customAttributes) {
+                                InventoryItemDetailsModel.parseCustomAttributes(summary.customAttributes)
                             }
-                            Surface(
-                                modifier = Modifier.size(64.dp),
-                                shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.surface,
-                                shadowElevation = 1.dp,
+
+                        // Card Header Row: Copy #, Status Badge, and Edit Button
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
                             ) {
-                                if (isLoading) {
-                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                Text(
+                                    text = "COPY #${index + 1}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    letterSpacing = TextUnit(1.5f, TextUnitType.Sp),
+                                )
+                                val statusUpper = summary.status?.uppercase() ?: "UNKNOWN"
+                                val (statusContainerColor, statusContentColor) =
+                                    when (statusUpper) {
+                                        "OWNED" ->
+                                            MaterialTheme.colorScheme.primaryContainer to
+                                                MaterialTheme.colorScheme.onPrimaryContainer
+                                        "FOR_SALE", "FOR SALE" ->
+                                            MaterialTheme.colorScheme.tertiaryContainer to
+                                                MaterialTheme.colorScheme.onTertiaryContainer
+                                        "SOLD", "TRADED" ->
+                                            MaterialTheme.colorScheme.secondaryContainer to
+                                                MaterialTheme.colorScheme.onSecondaryContainer
+                                        "WANTED" ->
+                                            MaterialTheme.colorScheme.tertiaryContainer to
+                                                MaterialTheme.colorScheme.onTertiaryContainer
+                                        else ->
+                                            MaterialTheme.colorScheme.surfaceContainerHighest to
+                                                MaterialTheme.colorScheme.onSurfaceVariant
                                     }
-                                } else {
-                                    val currentBytes = loadedBytes
-                                    val bitmap =
-                                        remember(currentBytes) {
-                                            currentBytes?.let { decodeImageBitmap(it, targetSize = 128) }
-                                        }
-                                    if (bitmap != null) {
-                                        Image(
-                                            bitmap = bitmap,
-                                            contentDescription = "Inventory Copy Photo",
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier.fillMaxSize(),
-                                        )
-                                    } else {
-                                        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.PhotoCamera,
-                                                contentDescription = "No photo attached",
-                                                tint = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
-                                                modifier = Modifier.size(24.dp),
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        } else {
-                            Surface(
-                                modifier = Modifier.size(64.dp),
-                                shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f),
-                            ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.PhotoCamera,
-                                        contentDescription = "No photo attached",
-                                        tint = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
-                                        modifier = Modifier.size(24.dp),
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = statusContainerColor,
+                                    contentColor = statusContentColor,
+                                ) {
+                                    Text(
+                                        text = "Status: ${summary.status ?: "UNKNOWN"}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier =
+                                            Modifier.padding(
+                                                horizontal = Dimens.paddingSmall,
+                                                vertical = Dimens.badgePaddingVertical,
+                                            ),
                                     )
+                                }
+                            }
+                            IconButton(
+                                onClick = { onEditItem(summary.id) },
+                                modifier = Modifier.size(32.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Edit,
+                                    contentDescription = "Edit Item",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+
+                        // Content Row: Thumbnail and Details Grid
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            // Photo thumbnail preview (80dp, framed, fit scale, clean background)
+                            val imageHash = summary.primaryImageHash?.takeIf { it.isNotBlank() }
+                            if (imageHash != null) {
+                                var isLoading by remember(imageHash) { mutableStateOf(onLoadImageBlob != null) }
+                                var loadedBytes by remember(imageHash) { mutableStateOf<ByteArray?>(null) }
+                                LaunchedEffect(imageHash, onLoadImageBlob) {
+                                    if (onLoadImageBlob != null) {
+                                        isLoading = true
+                                        loadedBytes = onLoadImageBlob(imageHash)
+                                        isLoading = false
+                                    } else {
+                                        isLoading = false
+                                    }
+                                }
+                                val currentBytes = loadedBytes
+                                val bitmap =
+                                    remember(currentBytes) {
+                                        currentBytes?.let { decodeImageBitmap(it, targetSize = 160) }
+                                    }
+
+                                Surface(
+                                    modifier =
+                                        Modifier
+                                            .size(80.dp)
+                                            .clickable {
+                                                if (onImageClick != null) {
+                                                    onImageClick(imageHash, summary.id)
+                                                } else {
+                                                    val details =
+                                                        listOfNotNull(summary.conditionCode, summary.locationName)
+                                                            .filter { it.isNotBlank() }
+                                                            .joinToString(" • ")
+                                                    val badge = if (details.isNotEmpty()) "Inv: $details" else "Inv."
+                                                    lightboxItem = imageHash to badge
+                                                }
+                                            },
+                                    shape = RoundedCornerShape(8.dp),
+                                    color =
+                                        if (bitmap != null) {
+                                            MaterialTheme.colorScheme.surface
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                                        },
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                                    shadowElevation = if (bitmap != null) 1.dp else 0.dp,
+                                ) {
+                                    Box(modifier = Modifier.fillMaxSize()) {
+                                        if (isLoading) {
+                                            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                            }
+                                        } else if (bitmap != null) {
+                                            Image(
+                                                bitmap = bitmap,
+                                                contentDescription = "Inventory Copy Photo",
+                                                contentScale = ContentScale.Fit,
+                                                modifier = Modifier.fillMaxSize().padding(4.dp),
+                                            )
+                                        } else {
+                                            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.PhotoCamera,
+                                                    contentDescription = "No photo attached",
+                                                    tint = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                                                    modifier = Modifier.size(24.dp),
+                                                )
+                                            }
+                                        }
+
+                                        if (summary.imageCount > 1) {
+                                            Surface(
+                                                modifier =
+                                                    Modifier
+                                                        .align(Alignment.BottomEnd)
+                                                        .padding(4.dp),
+                                                shape = RoundedCornerShape(4.dp),
+                                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f),
+                                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            ) {
+                                                Text(
+                                                    text = "📷 ${summary.imageCount}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
+                                Surface(
+                                    modifier = Modifier.size(80.dp),
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.PhotoCamera,
+                                            contentDescription = "No photo attached",
+                                            tint = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                                            modifier = Modifier.size(24.dp),
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Details Grid
+                            BoxWithConstraints(modifier = Modifier.weight(1f)) {
+                                val totalWidth = maxWidth
+                                val columns =
+                                    when {
+                                        totalWidth >= 540.dp -> 3
+                                        totalWidth >= 340.dp -> 2
+                                        else -> 1
+                                    }
+                                val columnSpacing = Dimens.paddingLarge
+                                val itemWidth =
+                                    if (columns > 1) {
+                                        (totalWidth - columnSpacing * (columns - 1)) / columns
+                                    } else {
+                                        totalWidth
+                                    }
+
+                                val conditionText =
+                                    remember(summary.conditionCode, summary.conditionName) {
+                                        val code = summary.conditionCode?.trim()?.takeIf { it.isNotBlank() }
+                                        val name = summary.conditionName?.trim()?.takeIf { it.isNotBlank() }
+                                        when {
+                                            code != null && name != null -> {
+                                                if (code.equals(name, ignoreCase = true)) code else "$code • $name"
+                                            }
+                                            code != null -> code
+                                            name != null -> name
+                                            else -> null
+                                        }
+                                    }
+
+                                val dynamicFields =
+                                    remember(inventorySchema, customAttrs) {
+                                        if (inventorySchema.isEmpty() || customAttrs.isEmpty()) {
+                                            emptyList()
+                                        } else {
+                                            inventorySchema.mapNotNull { field ->
+                                                if (field.ignored) return@mapNotNull null
+                                                val norm = field.name.trim().lowercase().replace(" ", "_").replace("-", "_")
+                                                val isNoteField =
+                                                    norm in listOf("note", "notes", "collector_note", "collector_notes", "remarks") ||
+                                                        field.core_mapping in listOf("notes", "note", "collector_notes", "collector_note")
+                                                if (isNoteField) {
+                                                    null
+                                                } else {
+                                                    val value =
+                                                        customAttrs[field.name]?.takeIf { it.isNotBlank() }
+                                                            ?: customAttrs.entries.firstOrNull { (k, v) ->
+                                                                (field.matches(k) || k.equals(field.name, ignoreCase = true)) && v.isNotBlank()
+                                                            }?.value
+                                                    if (value != null) {
+                                                        val displayLabel = field.label?.takeIf { it.isNotBlank() } ?: field.name
+                                                        displayLabel to value
+                                                    } else {
+                                                        null
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(columnSpacing),
+                                    verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+                                ) {
+                                    if (conditionText != null) {
+                                        InventoryFieldItem(
+                                            label = "Condition",
+                                            value = conditionText,
+                                            modifier = Modifier.width(itemWidth),
+                                        )
+                                    }
+                                    val locationValue =
+                                        if (summary.locationName != null) {
+                                            "${summary.locationName} (Qty: ${summary.quantity ?: 1})"
+                                        } else {
+                                            "Unassigned (Qty: ${summary.quantity ?: 1})"
+                                        }
+                                    InventoryFieldItem(
+                                        label = "Location",
+                                        value = locationValue,
+                                        modifier = Modifier.width(itemWidth),
+                                    )
+                                    if (summary.purchasePrice != null) {
+                                        InventoryFieldItem(
+                                            label = "Purchase Price",
+                                            value = summary.purchasePrice.toString(),
+                                            modifier = Modifier.width(itemWidth),
+                                        )
+                                    }
+                                    if (summary.currentValue != null) {
+                                        InventoryFieldItem(
+                                            label = "Current Value",
+                                            value = summary.currentValue.toString(),
+                                            modifier = Modifier.width(itemWidth),
+                                        )
+                                    }
+                                    if (summary.acquiredFrom != null) {
+                                        InventoryFieldItem(
+                                            label = "Source",
+                                            value = summary.acquiredFrom,
+                                            modifier = Modifier.width(itemWidth),
+                                        )
+                                    }
+                                    if (summary.acquisitionDate != null) {
+                                        InventoryFieldItem(
+                                            label = "Acquired",
+                                            value = summary.acquisitionDate,
+                                            modifier = Modifier.width(itemWidth),
+                                        )
+                                    }
+                                    if (summary.soldPrice != null) {
+                                        val label = if (summary.status == "TRADED") "Trade Credit" else "Sold Price"
+                                        InventoryFieldItem(
+                                            label = label,
+                                            value = summary.soldPrice.toString(),
+                                            modifier = Modifier.width(itemWidth),
+                                        )
+                                    }
+                                    if (summary.soldDate != null) {
+                                        val label = if (summary.status == "TRADED") "Trade Date" else "Sold Date"
+                                        InventoryFieldItem(
+                                            label = label,
+                                            value = summary.soldDate,
+                                            modifier = Modifier.width(itemWidth),
+                                        )
+                                    }
+                                    if (summary.realizedGainLoss != null) {
+                                        val isGain = summary.realizedGainLoss >= 0
+                                        val valueStr = formatGainLossWithRoi(summary.realizedGainLoss, summary.purchasePrice)
+                                        InventoryFieldItem(
+                                            label = "Realized Gain/Loss",
+                                            value = valueStr,
+                                            valueColor =
+                                                if (isGain) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    MaterialTheme.colorScheme.error
+                                                },
+                                            valueWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.width(itemWidth),
+                                        )
+                                    } else if (summary.unrealizedGainLoss != null) {
+                                        val isGain = summary.unrealizedGainLoss >= 0
+                                        val valueStr = formatGainLossWithRoi(summary.unrealizedGainLoss, summary.purchasePrice)
+                                        InventoryFieldItem(
+                                            label = "Unrealized Gain/Loss",
+                                            value = valueStr,
+                                            valueColor =
+                                                if (isGain) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    MaterialTheme.colorScheme.error
+                                                },
+                                            valueWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.width(itemWidth),
+                                        )
+                                    }
+                                    dynamicFields.forEach { (label, value) ->
+                                        InventoryFieldItem(
+                                            label = label,
+                                            value = value,
+                                            modifier = Modifier.width(itemWidth),
+                                        )
+                                    }
+                                    if (summary.dispositionNotes != null) {
+                                        val label = if (summary.status == "TRADED") "Trade Details" else "Disposition"
+                                        InventoryFieldItem(
+                                            label = label,
+                                            value = summary.dispositionNotes,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                    }
                                 }
                             }
                         }
 
-                        // Details column
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                                Text(
-                                    "Status: ${summary.status ?: "UNKNOWN"}",
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                IconButton(onClick = { onEditItem(summary.id) }) {
-                                    Icon(Icons.Outlined.Edit, contentDescription = "Edit Item")
-                                }
+                        val collectorNote =
+                            remember(customAttrs) {
+                                customAttrs.entries.firstOrNull { (k, v) ->
+                                    val norm = k.trim().lowercase().replace(" ", "_").replace("-", "_")
+                                    (norm == "note" || norm == "notes" || norm == "collector_note" || norm == "collector_notes") && v.isNotBlank()
+                                }?.value
                             }
-                            if (summary.conditionCode != null) {
-                                Text("Condition: ${summary.conditionCode}")
-                            }
-                            if (summary.locationName != null) {
-                                Text("Location: ${summary.locationName} (Qty: ${summary.quantity ?: 1})")
-                            } else {
-                                Text("Location: Unassigned (Qty: ${summary.quantity ?: 1})")
-                            }
-                            if (summary.purchasePrice != null) {
-                                Text("Purchase Price: ${summary.purchasePrice}")
-                            }
-                            if (summary.currentValue != null) {
-                                Text("Current Value: ${summary.currentValue}")
-                            }
-                            if (summary.acquiredFrom != null) {
-                                Text("Source: ${summary.acquiredFrom}")
-                            }
-                            if (summary.soldPrice != null) {
-                                val label = if (summary.status == "TRADED") "Trade Credit" else "Sold Price"
-                                Text("$label: ${summary.soldPrice}")
-                            }
-                            if (summary.soldDate != null) {
-                                val label = if (summary.status == "TRADED") "Trade Date" else "Sold Date"
-                                Text("$label: ${summary.soldDate}")
-                            }
-                            if (summary.dispositionNotes != null) {
-                                val label = if (summary.status == "TRADED") "Trade Details" else "Disposition"
-                                Text("$label: ${summary.dispositionNotes}")
-                            }
-                            if (summary.realizedGainLoss != null) {
-                                val isGain = summary.realizedGainLoss >= 0
-                                Text(
-                                    "Realized Gain/Loss: ${if (isGain) "+" else ""}${((summary.realizedGainLoss * 100).toInt() / 100.0)}",
-                                    color = if (isGain) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                            } else if (summary.unrealizedGainLoss != null) {
-                                val isGain = summary.unrealizedGainLoss >= 0
-                                Text(
-                                    "Unrealized Gain/Loss: ${if (isGain) "+" else ""}${((summary.unrealizedGainLoss * 100).toInt() / 100.0)}",
-                                    color = if (isGain) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                            }
-                            if (summary.acquisitionDate != null) {
-                                Text("Acquired: ${summary.acquisitionDate}")
-                            }
+                        if (collectorNote != null) {
+                            InventoryFieldItem(
+                                label = "Notes",
+                                value = collectorNote,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
                         }
                     }
                 }
             }
         }
     }
+
+    lightboxItem?.let { (hash, badge) ->
+        CatalogLightbox(
+            images =
+                listOf(
+                    GalleryLightboxItem(
+                        imagePath = hash,
+                        provenanceBadge = badge,
+                        isOwned = true,
+                    ),
+                ),
+            initialImageIndex = 0,
+            onDismissRequest = { lightboxItem = null },
+            onLoadImageBlob = onLoadImageBlob,
+        )
+    }
+}
+
+private fun formatGainLossWithRoi(
+    gainLoss: Double,
+    purchasePrice: Double?,
+): String {
+    val isGain = gainLoss >= 0
+    val roundedAmount = (kotlin.math.abs(gainLoss) * 100).roundToInt() / 100.0
+    val amountStr = "${if (isGain) "+" else "-"}$roundedAmount"
+    return if (purchasePrice != null && purchasePrice > 0) {
+        val roi = (gainLoss / purchasePrice) * 100.0
+        val roundedRoi = (kotlin.math.abs(roi) * 10).roundToInt() / 10.0
+        val roundedRoiStr = if (roundedRoi % 1.0 == 0.0) "${roundedRoi.toLong()}.0" else "$roundedRoi"
+        val roiSign = if (roi >= 0) "+" else "-"
+        "$amountStr ($roiSign$roundedRoiStr%)"
+    } else {
+        amountStr
+    }
+}
+
+@Composable
+private fun InventoryFieldItem(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    valueColor: Color = MaterialTheme.colorScheme.onSurface,
+    valueWeight: FontWeight = FontWeight.Medium,
+) {
+    Text(
+        text =
+            buildAnnotatedString {
+                withStyle(
+                    SpanStyle(
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontWeight = FontWeight.Normal,
+                    ),
+                ) {
+                    append("$label: ")
+                }
+                withStyle(
+                    SpanStyle(
+                        color = valueColor,
+                        fontWeight = valueWeight,
+                    ),
+                ) {
+                    append(value)
+                }
+            },
+        style = MaterialTheme.typography.bodyMedium,
+        modifier = modifier,
+    )
 }

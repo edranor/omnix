@@ -32,6 +32,7 @@ data class NavigationState(
  * @property overprintVariants Overprint variants of this item.
  * @property allTags All existing category tags for autocomplete chips.
  * @property validationRules Category field schema definitions and validation rules.
+ * @property inventorySchema Category inventory field schema definitions.
  * @property autocompleteValues Cached values for auto-completing field inputs.
  * @property publishers List of catalog publishers for catalog references.
  * @property countries List of countries for geographic attribution.
@@ -51,6 +52,7 @@ data class ItemDetailsViewState(
     val overprintVariants: List<ReferenceItemModel> = emptyList(),
     val allTags: List<String> = emptyList(),
     val validationRules: List<FieldDefinition> = emptyList(),
+    val inventorySchema: List<FieldDefinition> = emptyList(),
     val autocompleteValues: Map<String, List<String>> = emptyMap(),
     val publishers: List<org.edranor.omnix.feature.catalog.domain.PublisherModel> = emptyList(),
     val countries: List<org.edranor.omnix.feature.referencedata.domain.CountryModel> = emptyList(),

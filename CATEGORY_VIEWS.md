@@ -164,5 +164,5 @@ Beyond reference catalog data, physical specimen tracking benefits from standard
   - **Buyer / Counterparty Notes**
 
 ### Item Details Multi-Layer View
-- **Images Tab**: Displays both official catalog reference photos and owned copy photos side-by-side with segmented filter chips (`All`, `Catalog Reference`, `Owned Copies`), provenance badges (`Catalog Reference` vs `Owned Copy: [Condition] • [Location]`), image captions, and full-screen lightbox zoom/pan inspection.
+- **Images Tab**: Displays both official catalog reference photos and owned copy photos side-by-side with segmented filter chips (`All`, `Catalog`, `Inventory`), provenance badges (`Cat.` vs `Inv: [Condition] • [Location]`), image captions, and full-screen lightbox zoom/pan inspection.
 - **Inventory Tab**: Card-based list of all owned, wanted, and disposed physical copies with specimen photo thumbnails, condition grades, locations, acquisition sources, and color-coded gain/loss badges.

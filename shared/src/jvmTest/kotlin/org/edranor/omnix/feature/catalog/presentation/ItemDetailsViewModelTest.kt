@@ -112,6 +112,53 @@ class ItemDetailsViewModelTest {
         }
 
     @Test
+    fun testLoadItem_loadsCategoryInventorySchemaIntoState() =
+        runTest {
+            val invSchemaJson =
+                """[{"name":"centering","label":"Centering Grade","type":"TEXT"},{"name":"cert_no","label":"Cert #","type":"TEXT"}]"""
+            database.collectiblesQueries.insertCategory(
+                id = "cat_schema_test",
+                code = "cat_sch",
+                name = "Category with Schema",
+                schema_definition = "[]",
+                inventory_schema_definition = invSchemaJson,
+                default_publisher_id = null,
+            )
+
+            val item =
+                ReferenceItemModel(
+                    id = "item_sch_1",
+                    categoryId = CategoryId("cat_schema_test"),
+                    categoryCode = null,
+                    categoryName = null,
+                    countryId = null,
+                    countryName = null,
+                    countryShortName = null,
+                    title = "Schema Stamp",
+                    issueYear = 2022,
+                    faceValueNum = null,
+                    denominationId = null,
+                    denominationName = null,
+                    denominationSymbol = null,
+                    denominationDisplayName = null,
+                    denominationIsSymbolPrefix = false,
+                    catalogCode = null,
+                    defaultCatalogName = null,
+                    details = emptyMap(),
+                )
+            referenceItemsRepository.insertReferenceItem(item)
+
+            viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem("item_sch_1"))
+            advanceUntilIdle()
+
+            val state = viewModel.state.first { it.item != null }
+            assertEquals("item_sch_1", state.item?.id)
+            assertTrue(state.inventorySchema.any { it.name == "centering" && it.label == "Centering Grade" })
+            assertTrue(state.inventorySchema.any { it.name == "cert_no" && it.label == "Cert #" })
+            assertEquals(state.inventorySchema, viewModel.getInventorySchema())
+        }
+
+    @Test
     fun testLoadItem_collectsOwnedCopyImages() =
         runTest {
             database.collectiblesQueries.insertCategory("cat-owned-test", "code", "Category Owned", "[]", "[]", null)

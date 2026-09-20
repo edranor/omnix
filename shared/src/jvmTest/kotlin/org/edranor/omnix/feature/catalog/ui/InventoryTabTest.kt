@@ -24,6 +24,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.ui.tabs.InventoryTab
 import org.edranor.omnix.feature.inventory.domain.InventorySummaryModel
 import org.junit.Rule
@@ -234,6 +235,277 @@ class InventoryTabTest {
         composeTestRule.onNodeWithText("Sold Price: 110.0").assertIsDisplayed()
         composeTestRule.onNodeWithText("Sold Date: 2024-04-15").assertIsDisplayed()
         composeTestRule.onNodeWithText("Disposition: Sold to Alice").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Realized Gain/Loss: +60.0").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Realized Gain/Loss: +60.0 (+120.0%)").assertIsDisplayed()
+    }
+
+    @Test
+    fun testInventoryTab_conditionFormatting_bothCodeAndName_distinct() {
+        val items =
+            listOf(
+                InventorySummaryModel(
+                    id = "inv-cond-1",
+                    conditionCode = "VF",
+                    conditionName = "Very Fine",
+                    status = "OWNED",
+                ),
+            )
+
+        composeTestRule.setContent {
+            InventoryTab(
+                inventorySummary = items,
+                onEditItem = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("Condition: VF • Very Fine").assertIsDisplayed()
+    }
+
+    @Test
+    fun testInventoryTab_conditionFormatting_bothCodeAndName_identical() {
+        val items =
+            listOf(
+                InventorySummaryModel(
+                    id = "inv-cond-2",
+                    conditionCode = "Mint",
+                    conditionName = "Mint",
+                    status = "OWNED",
+                ),
+            )
+
+        composeTestRule.setContent {
+            InventoryTab(
+                inventorySummary = items,
+                onEditItem = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("Condition: Mint").assertIsDisplayed()
+    }
+
+    @Test
+    fun testInventoryTab_conditionFormatting_onlyConditionName() {
+        val items =
+            listOf(
+                InventorySummaryModel(
+                    id = "inv-cond-3",
+                    conditionCode = null,
+                    conditionName = "Near Mint",
+                    status = "OWNED",
+                ),
+            )
+
+        composeTestRule.setContent {
+            InventoryTab(
+                inventorySummary = items,
+                onEditItem = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("Condition: Near Mint").assertIsDisplayed()
+    }
+
+    @Test
+    fun testInventoryTab_dynamicAttributes_rendersMatchingNonBlankSchemaFields() {
+        val items =
+            listOf(
+                InventorySummaryModel(
+                    id = "inv-dyn-1",
+                    status = "OWNED",
+                    customAttributes = """{"centering":"95/100","cert_no":"CERT-8842","empty_field":""}""",
+                ),
+            )
+
+        val schema =
+            listOf(
+                FieldDefinition(name = "centering", label = "Centering Grade"),
+                FieldDefinition(name = "cert_no", label = "Certificate Number"),
+                FieldDefinition(name = "empty_field", label = "Empty Field"),
+                FieldDefinition(name = "missing_field", label = "Missing Field"),
+            )
+
+        composeTestRule.setContent {
+            InventoryTab(
+                inventorySummary = items,
+                inventorySchema = schema,
+                onEditItem = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("Centering Grade: 95/100").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Certificate Number: CERT-8842").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Empty Field:").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Missing Field:").assertDoesNotExist()
+    }
+
+    @Test
+    fun testInventoryTab_collectorNotes_rendersAtBottomFullWidth() {
+        val items =
+            listOf(
+                InventorySummaryModel(
+                    id = "inv-notes-1",
+                    status = "OWNED",
+                    customAttributes = """{"notes":"Acquired from private collector in Zurich"}""",
+                ),
+                InventorySummaryModel(
+                    id = "inv-notes-2",
+                    status = "OWNED",
+                    customAttributes = """{"NOTE":"Passed down through family estate"}""",
+                ),
+            )
+
+        composeTestRule.setContent {
+            InventoryTab(
+                inventorySummary = items,
+                onEditItem = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("Notes: Acquired from private collector in Zurich").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Notes: Passed down through family estate").assertIsDisplayed()
+    }
+
+    @Test
+    fun testInventoryTab_multiPhotoIndicator_displaysBadgeAndTriggersOnImageClick() {
+        val testImage = BufferedImage(10, 10, BufferedImage.TYPE_INT_RGB)
+        val baos = ByteArrayOutputStream()
+        ImageIO.write(testImage, "png", baos)
+        val testBytes = baos.toByteArray()
+
+        var clickedImageHash: String? = null
+        var clickedItemId: String? = null
+
+        val items =
+            listOf(
+                InventorySummaryModel(
+                    id = "inv-multi-photos",
+                    status = "OWNED",
+                    primaryImageHash = "hash-multi-1",
+                    imageCount = 4L,
+                ),
+            )
+
+        composeTestRule.setContent {
+            InventoryTab(
+                inventorySummary = items,
+                onEditItem = {},
+                onLoadImageBlob = { testBytes },
+                onImageClick = { hash, id ->
+                    clickedImageHash = hash
+                    clickedItemId = id
+                },
+            )
+        }
+
+        // Multi-photo count indicator overlay pill
+        composeTestRule.onNodeWithText("📷 4").assertIsDisplayed()
+
+        // Thumbnail is clickable
+        composeTestRule.onNodeWithContentDescription("Inventory Copy Photo").performClick()
+        assertEquals("hash-multi-1", clickedImageHash)
+        assertEquals("inv-multi-photos", clickedItemId)
+    }
+
+    @Test
+    fun testInventoryTab_financialRoi_unrealizedAndLoss() {
+        val items =
+            listOf(
+                InventorySummaryModel(
+                    id = "inv-unrealized",
+                    status = "OWNED",
+                    purchasePrice = 100.0,
+                    currentValue = 150.0,
+                    unrealizedGainLoss = 50.0,
+                ),
+                InventorySummaryModel(
+                    id = "inv-loss",
+                    status = "SOLD",
+                    purchasePrice = 200.0,
+                    soldPrice = 150.0,
+                    realizedGainLoss = -50.0,
+                ),
+                InventorySummaryModel(
+                    id = "inv-zero-purchase",
+                    status = "OWNED",
+                    purchasePrice = 0.0,
+                    currentValue = 80.0,
+                    unrealizedGainLoss = 80.0,
+                ),
+            )
+
+        composeTestRule.setContent {
+            InventoryTab(
+                inventorySummary = items,
+                onEditItem = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("Unrealized Gain/Loss: +50.0 (+50.0%)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Realized Gain/Loss: -50.0 (-25.0%)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Unrealized Gain/Loss: +80.0").assertIsDisplayed()
+    }
+
+    @Test
+    fun testInventoryTab_financialRoi_fractionalCentsAndRoundingPrecision() {
+        val items =
+            listOf(
+                InventorySummaryModel(
+                    id = "inv-precision-gain",
+                    status = "OWNED",
+                    purchasePrice = 100.0,
+                    currentValue = 129.99,
+                    unrealizedGainLoss = 29.99,
+                ),
+                InventorySummaryModel(
+                    id = "inv-precision-loss",
+                    status = "SOLD",
+                    purchasePrice = 100.0,
+                    soldPrice = 70.01,
+                    realizedGainLoss = -29.99,
+                ),
+            )
+
+        composeTestRule.setContent {
+            InventoryTab(
+                inventorySummary = items,
+                onEditItem = {},
+            )
+        }
+
+        // Must accurately format 29.99 without floating point truncation to 29.98
+        composeTestRule.onNodeWithText("Unrealized Gain/Loss: +29.99 (+30.0%)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Realized Gain/Loss: -29.99 (-30.0%)").assertIsDisplayed()
+    }
+
+    @Test
+    fun testInventoryTab_dynamicAttributes_spaceUnderscoreMatchingAndIgnoredFields() {
+        val items =
+            listOf(
+                InventorySummaryModel(
+                    id = "inv-dyn-space",
+                    status = "OWNED",
+                    customAttributes = """{"grading company":"NGC","cert_no":"5678","secret_key":"hidden123"}""",
+                ),
+            )
+
+        val schema =
+            listOf(
+                FieldDefinition(name = "grading_company", label = "Grading Company"),
+                // blank label falls back to name
+                FieldDefinition(name = "cert_no", label = ""),
+                FieldDefinition(name = "secret_key", label = "Secret Key", ignored = true),
+            )
+
+        composeTestRule.setContent {
+            InventoryTab(
+                inventorySummary = items,
+                inventorySchema = schema,
+                onEditItem = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("Grading Company: NGC").assertIsDisplayed()
+        composeTestRule.onNodeWithText("cert_no: 5678").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Secret Key:").assertDoesNotExist()
+        composeTestRule.onNodeWithText("hidden123").assertDoesNotExist()
     }
 }

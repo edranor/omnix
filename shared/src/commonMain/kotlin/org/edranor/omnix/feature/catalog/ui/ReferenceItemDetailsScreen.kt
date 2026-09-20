@@ -51,6 +51,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.matches
 import org.edranor.omnix.feature.catalog.presentation.ItemDetailsViewModel
+import org.edranor.omnix.feature.catalog.ui.components.ItemDetailsHeader
 import org.edranor.omnix.feature.catalog.ui.tabs.*
 import org.edranor.omnix.theme.Dimens
 
@@ -252,7 +253,8 @@ fun ReferenceItemDetailsScreen(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 // Header
-                org.edranor.omnix.feature.catalog.ui.components.ItemDetailsHeader(
+                ItemDetailsHeader(
+                    item = item,
                     onAddToCollectionClicked = {
                         allocationStatus = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED
                         editingInventoryItemId = null
@@ -368,6 +370,7 @@ fun ReferenceItemDetailsScreen(
                                                 showAllocationDialog = true
                                             },
                                             onLoadImageBlob = onLoadImageBlob,
+                                            inventorySchema = state.inventorySchema,
                                         )
                                 }
                             }

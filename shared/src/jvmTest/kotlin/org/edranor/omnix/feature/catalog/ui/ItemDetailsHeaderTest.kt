@@ -22,7 +22,9 @@ package org.edranor.omnix.feature.catalog.ui
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.ui.components.ItemDetailsHeader
 import org.junit.Rule
 import kotlin.test.Test
@@ -97,5 +99,256 @@ class ItemDetailsHeaderTest {
 
         composeTestRule.onNodeWithContentDescription("Back").performClick()
         assertTrue(backClicked)
+    }
+
+    @Test
+    fun testItemDetailsHeader_nullItem_displaysFallbackTitle() {
+        composeTestRule.setContent {
+            ItemDetailsHeader(
+                item = null,
+                onAddToCollectionClicked = {},
+                onWishlistClicked = {},
+                onEditClicked = {},
+                onSettingsClicked = {},
+                onBackClicked = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("Item Details").assertIsDisplayed()
+    }
+
+    @Test
+    fun testItemDetailsHeader_fullItem_displaysCodeTitleAndSubtitle() {
+        val testItem =
+            ReferenceItemModel(
+                id = "item-1",
+                title = "King George VI",
+                catalogCode = "GB 476",
+                countryName = "Great Britain",
+                issueYear = 1939L,
+                faceValue = "2/6d Brown",
+            )
+
+        composeTestRule.setContent {
+            ItemDetailsHeader(
+                item = testItem,
+                onAddToCollectionClicked = {},
+                onWishlistClicked = {},
+                onEditClicked = {},
+                onSettingsClicked = {},
+                onBackClicked = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("GB 476 - King George VI").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Great Britain • 1939 • 2/6d Brown").assertIsDisplayed()
+    }
+
+    @Test
+    fun testItemDetailsHeader_titleOnly_displaysTitleWithoutHyphen() {
+        val testItem =
+            ReferenceItemModel(
+                id = "item-2",
+                title = "King George VI",
+                catalogCode = null,
+            )
+
+        composeTestRule.setContent {
+            ItemDetailsHeader(
+                item = testItem,
+                onAddToCollectionClicked = {},
+                onWishlistClicked = {},
+                onEditClicked = {},
+                onSettingsClicked = {},
+                onBackClicked = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("King George VI").assertIsDisplayed()
+    }
+
+    @Test
+    fun testItemDetailsHeader_catalogCodeOnly_displaysCatalogCode() {
+        val testItem =
+            ReferenceItemModel(
+                id = "item-3",
+                title = "",
+                catalogCode = "GB 476",
+            )
+
+        composeTestRule.setContent {
+            ItemDetailsHeader(
+                item = testItem,
+                onAddToCollectionClicked = {},
+                onWishlistClicked = {},
+                onEditClicked = {},
+                onSettingsClicked = {},
+                onBackClicked = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("GB 476").assertIsDisplayed()
+    }
+
+    @Test
+    fun testItemDetailsHeader_issueDateFallback_displaysIssueDateInSubtitle() {
+        val testItem =
+            ReferenceItemModel(
+                id = "item-4",
+                title = "Washington",
+                catalogCode = "US 100",
+                countryName = "United States",
+                issueYear = null,
+                issueDate = "1923-01-15",
+                faceValue = "2c",
+            )
+
+        composeTestRule.setContent {
+            ItemDetailsHeader(
+                item = testItem,
+                onAddToCollectionClicked = {},
+                onWishlistClicked = {},
+                onEditClicked = {},
+                onSettingsClicked = {},
+                onBackClicked = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("US 100 - Washington").assertIsDisplayed()
+        composeTestRule.onNodeWithText("United States • 1923-01-15 • 2c").assertIsDisplayed()
+    }
+
+    @Test
+    fun testItemDetailsHeader_countryShortNameFallback_displaysShortName() {
+        val testItem =
+            ReferenceItemModel(
+                id = "item-5",
+                title = "Penny Black",
+                catalogCode = "GB 1",
+                countryName = null,
+                countryShortName = "UK",
+                issueYear = 1840L,
+            )
+
+        composeTestRule.setContent {
+            ItemDetailsHeader(
+                item = testItem,
+                onAddToCollectionClicked = {},
+                onWishlistClicked = {},
+                onEditClicked = {},
+                onSettingsClicked = {},
+                onBackClicked = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("GB 1 - Penny Black").assertIsDisplayed()
+        composeTestRule.onNodeWithText("UK • 1840").assertIsDisplayed()
+    }
+
+    @Test
+    fun testItemDetailsHeader_denominationFormattedFaceValue_displaysFormattedValue() {
+        val testItem =
+            ReferenceItemModel(
+                id = "item-6",
+                title = "Lincoln Memorial",
+                catalogCode = "US 123",
+                countryName = "United States",
+                issueYear = 1959L,
+                faceValue = "5",
+                denominationSymbol = "$",
+                denominationIsSymbolPrefix = true,
+            )
+
+        composeTestRule.setContent {
+            ItemDetailsHeader(
+                item = testItem,
+                onAddToCollectionClicked = {},
+                onWishlistClicked = {},
+                onEditClicked = {},
+                onSettingsClicked = {},
+                onBackClicked = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("US 123 - Lincoln Memorial").assertIsDisplayed()
+        composeTestRule.onNodeWithText("United States • 1959 • $5").assertIsDisplayed()
+    }
+
+    @Test
+    fun testItemDetailsHeader_blankTitleAndBlankCatalogCode_displaysItemDetailsFallback() {
+        val testItem =
+            ReferenceItemModel(
+                id = "item-7",
+                title = "   ",
+                catalogCode = "   ",
+            )
+
+        composeTestRule.setContent {
+            ItemDetailsHeader(
+                item = testItem,
+                onAddToCollectionClicked = {},
+                onWishlistClicked = {},
+                onEditClicked = {},
+                onSettingsClicked = {},
+                onBackClicked = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("Item Details").assertIsDisplayed()
+    }
+
+    @Test
+    fun testItemDetailsHeader_whitespaceTrimming_displaysTrimmedTitleAndCode() {
+        val testItem =
+            ReferenceItemModel(
+                id = "item-8",
+                title = "  Trimmed Title  ",
+                catalogCode = "  CODE 99  ",
+                countryName = "  Country  ",
+                faceValue = "  10c  ",
+            )
+
+        composeTestRule.setContent {
+            ItemDetailsHeader(
+                item = testItem,
+                onAddToCollectionClicked = {},
+                onWishlistClicked = {},
+                onEditClicked = {},
+                onSettingsClicked = {},
+                onBackClicked = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("CODE 99 - Trimmed Title").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Country • 10c").assertIsDisplayed()
+    }
+
+    @Test
+    fun testItemDetailsHeader_noMetadata_omitsSubtitle() {
+        val testItem =
+            ReferenceItemModel(
+                id = "item-9",
+                title = "Item Without Metadata",
+                catalogCode = "NOMETA",
+                countryName = null,
+                countryShortName = null,
+                issueYear = null,
+                issueDate = null,
+                faceValue = null,
+            )
+
+        composeTestRule.setContent {
+            ItemDetailsHeader(
+                item = testItem,
+                onAddToCollectionClicked = {},
+                onWishlistClicked = {},
+                onEditClicked = {},
+                onSettingsClicked = {},
+                onBackClicked = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("NOMETA - Item Without Metadata").assertIsDisplayed()
+        composeTestRule.onNodeWithText("•").assertDoesNotExist()
     }
 }

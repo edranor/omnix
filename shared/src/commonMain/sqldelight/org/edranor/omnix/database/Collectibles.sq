@@ -1267,6 +1267,7 @@ SELECT * FROM system_settings;
 getInventorySummaryForReferenceItem:
 SELECT i.id,
        cond.code AS condition_code,
+       cond.description AS condition_name,
        i.status,
        i.purchase_price,
        i.acquisition_date,
@@ -1279,6 +1280,8 @@ SELECT i.id,
            ORDER BY img.is_primary DESC, img.sort_order ASC, img.created_at ASC 
            LIMIT 1
        ), '') AS primary_image_hash,
+       (SELECT COUNT(*) FROM inventory_item_image img WHERE img.inventory_item_id = i.id) AS image_count,
+       i.custom_attributes,
        i.current_value,
        i.acquired_from,
        i.sold_price,

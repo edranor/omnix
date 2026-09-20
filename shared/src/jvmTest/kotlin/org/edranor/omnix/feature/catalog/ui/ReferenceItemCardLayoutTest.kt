@@ -1121,4 +1121,104 @@ class ReferenceItemCardLayoutTest {
         // exactly matching the position from the first card regardless of field content length.
         assertEquals(278.dp, variantNoteBounds.left)
     }
+
+    @Test
+    fun testReferenceItemCard_isOwnedImageTrue_rendersOwnedBadgeInHeader() {
+        val dummyItem = createDummyItem(title = "King George VI 2/6d")
+        val tableRowItem =
+            object : org.edranor.omnix.feature.catalog.domain.TableRowData {
+                override val id: String get() = dummyItem.id
+                override val referenceItem: ReferenceItemModel get() = dummyItem
+                override val isOwnedImage: Boolean get() = true
+            }
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                ReferenceItemCard(
+                    item = tableRowItem,
+                    visibleColumns = listOf(TableColumn.CoreDetail("title", "Title")),
+                    variantCache = emptyMap(),
+                    cardShowImages = true,
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Owned").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Owned Copy Photo").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("Owned Copy").assertCountEquals(0)
+    }
+
+    @Test
+    fun testReferenceItemCard_isOwnedImageFalse_doesNotRenderOwnedBadge() {
+        val dummyItem = createDummyItem(title = "King George VI 2/6d")
+        val tableRowItem =
+            object : org.edranor.omnix.feature.catalog.domain.TableRowData {
+                override val id: String get() = dummyItem.id
+                override val referenceItem: ReferenceItemModel get() = dummyItem
+                override val isOwnedImage: Boolean get() = false
+            }
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                ReferenceItemCard(
+                    item = tableRowItem,
+                    visibleColumns = listOf(TableColumn.CoreDetail("title", "Title")),
+                    variantCache = emptyMap(),
+                    cardShowImages = true,
+                )
+            }
+        }
+
+        composeTestRule.onAllNodesWithText("Owned").assertCountEquals(0)
+        composeTestRule.onAllNodesWithText("Owned Copy").assertCountEquals(0)
+    }
+
+    @Test
+    fun testReferenceItemCard_isOwnedImageTrue_cardShowImagesFalse_doesNotRenderOwnedBadge() {
+        val dummyItem = createDummyItem(title = "King George VI 2/6d")
+        val tableRowItem =
+            object : org.edranor.omnix.feature.catalog.domain.TableRowData {
+                override val id: String get() = dummyItem.id
+                override val referenceItem: ReferenceItemModel get() = dummyItem
+                override val isOwnedImage: Boolean get() = true
+            }
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                ReferenceItemCard(
+                    item = tableRowItem,
+                    visibleColumns = listOf(TableColumn.CoreDetail("title", "Title")),
+                    variantCache = emptyMap(),
+                    cardShowImages = false,
+                )
+            }
+        }
+
+        composeTestRule.onAllNodesWithText("Owned").assertCountEquals(0)
+        composeTestRule.onAllNodesWithText("Owned Copy").assertCountEquals(0)
+    }
+
+    @Test
+    fun testReferenceItemCard_isOwnedImageTrue_referenceItemNull_doesNotRenderOwnedBadge() {
+        val tableRowItem =
+            object : org.edranor.omnix.feature.catalog.domain.TableRowData {
+                override val id: String get() = "no-ref-card"
+                override val referenceItem: ReferenceItemModel? get() = null
+                override val isOwnedImage: Boolean get() = true
+            }
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                ReferenceItemCard(
+                    item = tableRowItem,
+                    visibleColumns = listOf(TableColumn.CoreDetail("title", "Title")),
+                    variantCache = emptyMap(),
+                    cardShowImages = true,
+                )
+            }
+        }
+
+        composeTestRule.onAllNodesWithText("Owned").assertCountEquals(0)
+        composeTestRule.onAllNodesWithText("Owned Copy").assertCountEquals(0)
+    }
 }

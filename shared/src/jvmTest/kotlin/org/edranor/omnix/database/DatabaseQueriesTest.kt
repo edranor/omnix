@@ -20,6 +20,7 @@
 package org.edranor.omnix.database
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import org.edranor.omnix.feature.inventory.data.toDomainModel
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -620,6 +621,78 @@ class DatabaseQueriesTest {
         assertTrue(
             summary.any { it.location_name == "Album Summary" && it.quantity == 1L && it.primary_image_hash == "hash_summary_photo" },
         )
+        assertTrue(summary.all { it.image_count == 1L })
+    }
+
+    @Test
+    fun testGetInventorySummaryForReferenceItem_withConditionCustomAttributesAndMultipleImages() {
+        queries.insertCategory("cat_sum_enhanced", "sum_enh", "Summary Enhanced Category", "[]", "[]", null)
+        queries.insertReferenceItem(
+            id = "ref_sum_enh",
+            data_source_id = "src1",
+            data_source_item_id = "ds_enh",
+            category_id = "cat_sum_enhanced",
+            country_id = null,
+            title = "Enhanced Summary Item",
+            issue_date = null,
+            issue_date_num = null,
+            issue_year = null,
+            face_value = null,
+            face_value_num = null,
+            denomination_id = null,
+            details = "{}",
+        )
+        queries.insertCondition(code = "XF", description = "Extra Fine", category_id = "cat_sum_enhanced")
+        val condId = queries.getAllConditions(10, 0).executeAsList().first { it.code == "XF" }.id
+        queries.insertLocation("loc_enh_vault", null, null, "VAULT", "Main Vault")
+
+        val customJson = """{"notes":"Acquired at auction","grade_notes":"Superb centering"}"""
+        queries.insertInventoryItem(
+            id = "inv_sum_enh_1",
+            reference_item_id = "ref_sum_enh",
+            condition_id = condId,
+            status = "OWNED",
+            purchase_price = 100.0,
+            acquisition_date = "2024-06-01",
+            custom_attributes = customJson,
+            current_value = 250.0,
+            acquired_from = "Christie's",
+            sold_price = null,
+            sold_date = null,
+            disposition_notes = null,
+        )
+        queries.insertOrUpdateLocationQuantity("inv_sum_enh_1", "loc_enh_vault", 1)
+
+        queries.insertImageBlob("hash_enh_1", byteArrayOf(1, 2, 3))
+        queries.insertImageBlob("hash_enh_2", byteArrayOf(4, 5, 6))
+        queries.insertInventoryItemImage("img_enh_1", "inv_sum_enh_1", "hash_enh_1", "front.jpg", "Front", 1L, 0L)
+        queries.insertInventoryItemImage("img_enh_2", "inv_sum_enh_1", "hash_enh_2", "back.jpg", "Back", 0L, 1L)
+
+        val summaryList = queries.getInventorySummaryForReferenceItem("ref_sum_enh").executeAsList()
+        assertEquals(1, summaryList.size)
+        val entity = summaryList.first()
+        assertEquals("inv_sum_enh_1", entity.id)
+        assertEquals("XF", entity.condition_code)
+        assertEquals("Extra Fine", entity.condition_name)
+        assertEquals("OWNED", entity.status)
+        assertEquals(100.0, entity.purchase_price)
+        assertEquals("2024-06-01", entity.acquisition_date)
+        assertEquals("Main Vault", entity.location_name)
+        assertEquals(1L, entity.quantity)
+        assertEquals("hash_enh_1", entity.primary_image_hash)
+        assertEquals(2L, entity.image_count)
+        assertEquals(customJson, entity.custom_attributes)
+        assertEquals(250.0, entity.current_value)
+        assertEquals("Christie's", entity.acquired_from)
+        assertEquals(150.0, entity.unrealized_gain_loss)
+
+        // Verify domain mapping via InventoryMapper
+        val domain = entity.toDomainModel()
+        assertEquals("XF", domain.conditionCode)
+        assertEquals("Extra Fine", domain.conditionName)
+        assertEquals(2L, domain.imageCount)
+        assertEquals(customJson, domain.customAttributes)
+        assertEquals(150.0, domain.unrealizedGainLoss)
     }
 
     @Test

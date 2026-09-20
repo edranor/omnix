@@ -207,8 +207,8 @@ You can view an item's details by clicking on it in the catalog, or by opening i
 
 - **Details**: Displays reference catalog properties formatted sequentially based on your custom Detail Layout (complete with Sections and Spacers).
 - **Images (Unified Dual-Layer Gallery)**: Omnix features a unified image viewing experience that combines official catalog reference photos and high-resolution photos of your actual physical copies in one place:
-  - **Segmented Filter Chips**: Quickly filter the gallery with chips for **All** (total count), **Catalog Reference**, and **Owned Copies**.
-  - **Provenance Badges**: Every photo card clearly indicates its origin using prominent provenance badges: `Catalog Reference` for official reference images, or `Owned Copy: [Condition] • [Location]` (e.g., `Owned Copy: VF • Safe Box 1`) for physical copy photos.
+  - **Segmented Filter Chips**: Quickly filter the gallery with chips for **All** (total count), **Catalog**, and **Inventory**.
+  - **Provenance Badges**: Every photo card clearly indicates its origin using compact provenance badges: `Cat.` for official reference images, or `Inv: [Condition] • [Location]` (e.g., `Inv: VF • Safe Box 1`, or `Inv.` when no details are specified) for physical copy photos.
   - **Image Captions**: Both reference images and physical copy photos support rich captions describing specifics (e.g. centering notes, cancel details, or certificate info).
   - **Interactive Lightbox**: Clicking any image opens a full-screen Lightbox inspector with smooth zooming, panning, image rotation, keyboard navigation, and caption/provenance overlays.
 - **Inventory (Physical Copies & Financials)**: Displays all physical copies and instances allocated to this reference item:

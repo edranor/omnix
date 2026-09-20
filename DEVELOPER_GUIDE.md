@@ -260,8 +260,8 @@ Omnix implements a dual-layer image management architecture that cleanly separat
 
 ### Unified Presentation Layer (`ImagesTab.kt`)
 In the Item Details view, the "Images" tab provides a unified view of both layers using the `UnifiedGalleryImage` sealed interface:
-- **`UnifiedGalleryImage.Catalog`**: Wraps `ReferenceItemImageModel`. Badged as `"Catalog Reference"` with `isOwned = false`.
-- **`UnifiedGalleryImage.OwnedCopy`**: Wraps `OwnedCopyImageModel`, combining copy image metadata with the copy's condition code and storage location. Dynamically generates provenance badges formatted as `"Owned Copy: [Condition] • [Location]"` (e.g., `"Owned Copy: VF • Safe"`).
+- **`UnifiedGalleryImage.Catalog`**: Wraps `ReferenceItemImageModel`. Badged as `"Cat."` with `isOwned = false`.
+- **`UnifiedGalleryImage.OwnedCopy`**: Wraps `OwnedCopyImageModel`, combining copy image metadata with the copy's condition code and storage location. Dynamically generates provenance badges formatted as `"Inv: [Condition] • [Location]"` (e.g., `"Inv: VF • Safe"`), or `"Inv."` if neither is specified.
 - **Segmented Filter Chips (`ImageFilterTab`)**: The tab exposes a filter chip bar (`ALL`, `CATALOG`, `OWNED`) allowing collectors to filter images instantly by source with real-time count badges.
 - **Lightbox Inspection (`CatalogLightbox.kt`)**: Clicking any image opens a full-screen Compose lightbox supporting double-tap and pinch-to-zoom, pan gestures, image rotation, prev/next keyboard navigation, image captions, and provenance pill overlays.
 

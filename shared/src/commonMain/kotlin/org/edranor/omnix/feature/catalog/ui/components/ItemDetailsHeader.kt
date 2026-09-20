@@ -2,6 +2,7 @@ package org.edranor.omnix.feature.catalog.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,13 +26,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.ui.WishlistAddIcon
 import org.edranor.omnix.theme.Dimens
 
+/**
+ * Header composable for item details displaying item identity and action buttons.
+ *
+ * @param item The reference item model to display, or null if not yet loaded.
+ * @param onAddToCollectionClicked Invoked when clicking the add to collection button.
+ * @param onWishlistClicked Invoked when clicking the wishlist button.
+ * @param onEditClicked Invoked when clicking the edit button.
+ * @param onSettingsClicked Invoked when clicking the settings button.
+ * @param onBackClicked Invoked when clicking the back button.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ItemDetailsHeader(
+    item: ReferenceItemModel? = null,
     onAddToCollectionClicked: () -> Unit,
     onWishlistClicked: () -> Unit,
     onEditClicked: () -> Unit,
@@ -52,12 +66,54 @@ fun ItemDetailsHeader(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            "Item Details",
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
-        )
+        Column(modifier = Modifier.weight(1f, fill = false)) {
+            val titleText =
+                if (item != null) {
+                    val code = item.catalogCode?.trim()?.takeIf { it.isNotEmpty() }
+                    val title = item.title.trim().takeIf { it.isNotEmpty() }
+                    when {
+                        code != null && title != null -> "$code - $title"
+                        title != null -> title
+                        code != null -> code
+                        else -> "Item Details"
+                    }
+                } else {
+                    "Item Details"
+                }
+
+            Text(
+                text = titleText,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            val subtitleParts =
+                if (item != null) {
+                    listOfNotNull(
+                        item.countryName?.trim()?.takeIf { it.isNotEmpty() }
+                            ?: item.countryShortName?.trim()?.takeIf { it.isNotEmpty() },
+                        (item.issueYear?.toString() ?: item.issueDate)?.trim()?.takeIf { it.isNotEmpty() },
+                        item.displayFaceValue.trim().takeIf { it != "Unknown" && it.isNotEmpty() }
+                            ?: item.faceValue?.trim()?.takeIf { it.isNotEmpty() },
+                    )
+                } else {
+                    emptyList()
+                }
+
+            val subtitleText = subtitleParts.joinToString(" • ").takeIf { it.isNotEmpty() }
+            if (subtitleText != null) {
+                Text(
+                    text = subtitleText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             TooltipBox(
                 positionProvider =

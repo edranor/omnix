@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -197,45 +198,61 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
             Column(modifier = Modifier.fillMaxWidth()) {
                 val hasTitle = titleColumns.isNotEmpty()
                 val hasHeaderActions = item.referenceItem != null
-                if (hasTitle || hasHeaderActions) {
+                val showOwnedBadge = cardShowImages && item.referenceItem != null && item.isOwnedImage
+                if (hasTitle || hasHeaderActions || showOwnedBadge) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.Top,
                     ) {
-                        if (hasTitle) {
-                            val titleText =
-                                titleColumns.mapNotNull { column ->
-                                    if (column is TableColumn.DynamicDetail) {
-                                        item.referenceItem?.details?.get(column.jsonKey)
-                                            ?: column.aliases.firstNotNullOfOrNull {
-                                                item.referenceItem?.details?.get(it)
-                                            }
-                                    } else {
-                                        if ((((column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName) == "title")) {
-                                            item.referenceItem?.title
-                                        } else {
-                                            item.referenceItem?.let {
-                                                org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(
-                                                    it,
-                                                    (column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName,
-                                                )
-                                            }
-                                        }?.takeIf { it.isNotBlank() }
-                                    }
-                                }.joinToString(" - ")
-
-                            Text(
-                                text = titleText.ifBlank { "Untitled" },
-                                style = MaterialTheme.typography.titleMedium,
-                                fontSize = androidx.compose.ui.unit.TextUnit(titleFontSize, androidx.compose.ui.unit.TextUnitType.Sp),
-                                lineHeight =
-                                    androidx.compose.ui.unit.TextUnit(
-                                        titleFontSize * 1.2f,
-                                        androidx.compose.ui.unit.TextUnitType.Sp,
-                                    ),
+                        if (hasTitle || showOwnedBadge) {
+                            Row(
                                 modifier = Modifier.weight(1f).padding(end = 16.dp),
-                            )
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                if (hasTitle) {
+                                    val titleText =
+                                        titleColumns.mapNotNull { column ->
+                                            if (column is TableColumn.DynamicDetail) {
+                                                item.referenceItem?.details?.get(column.jsonKey)
+                                                    ?: column.aliases.firstNotNullOfOrNull {
+                                                        item.referenceItem?.details?.get(it)
+                                                    }
+                                            } else {
+                                                if ((((column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName) == "title")) {
+                                                    item.referenceItem?.title
+                                                } else {
+                                                    item.referenceItem?.let {
+                                                        org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.getReferenceValue(
+                                                            it,
+                                                            (column as? org.edranor.omnix.ui.components.table.TableColumn.CoreDetail)?.coreMapping ?: column.internalName,
+                                                        )
+                                                    }
+                                                }?.takeIf { it.isNotBlank() }
+                                            }
+                                        }.joinToString(" - ")
+
+                                    Text(
+                                        text = titleText.ifBlank { "Untitled" },
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontSize =
+                                            androidx.compose.ui.unit.TextUnit(
+                                                titleFontSize,
+                                                androidx.compose.ui.unit.TextUnitType.Sp,
+                                            ),
+                                        lineHeight =
+                                            androidx.compose.ui.unit.TextUnit(
+                                                titleFontSize * 1.2f,
+                                                androidx.compose.ui.unit.TextUnitType.Sp,
+                                            ),
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                }
+                                if (showOwnedBadge) {
+                                    OwnedCopyBadge()
+                                }
+                            }
                         } else {
                             Spacer(modifier = Modifier.weight(1f))
                         }
@@ -326,32 +343,6 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> ReferenceItemCar
                                         onAspectRatioDetected = { detectedAspectRatio = it },
                                         targetSize = (imageSize * 2.5f).toInt().coerceAtLeast(256),
                                     )
-                                    if (item.isOwnedImage) {
-                                        Surface(
-                                            shape = RoundedCornerShape(topStart = 4.dp, bottomEnd = 4.dp),
-                                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f),
-                                            modifier = Modifier.align(Alignment.TopStart).padding(2.dp),
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Outlined.PhotoCamera,
-                                                    contentDescription = "Owned Copy Photo",
-                                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                    modifier = Modifier.size(11.dp),
-                                                )
-                                                Text(
-                                                    text = "Owned Copy",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    fontSize = 8.sp,
-                                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                )
-                                            }
-                                        }
-                                    }
                                 }
                             }
                         }
@@ -484,6 +475,68 @@ private fun CardField(
                         hasVisualOverflow = true
                     }
                 },
+            )
+        }
+    }
+}
+
+/**
+ * Compact badge indicating that the displayed image represents an owned inventory copy rather than a stock catalog image.
+ */
+@Composable
+fun OwnedCopyBadge(modifier: Modifier = Modifier) {
+    Surface(
+        shape = RoundedCornerShape(4.dp),
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f),
+        modifier = modifier,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.PhotoCamera,
+                contentDescription = "Owned Copy Photo",
+                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(11.dp),
+            )
+            Text(
+                text = "Owned",
+                style = MaterialTheme.typography.labelSmall,
+                fontSize = 9.sp,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        }
+    }
+}
+
+/**
+ * Compact badge indicating that the displayed image represents a stock catalog image rather than an owned inventory copy.
+ */
+@Composable
+fun CatalogImageBadge(modifier: Modifier = Modifier) {
+    Surface(
+        shape = RoundedCornerShape(4.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.9f),
+        modifier = modifier,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.MenuBook,
+                contentDescription = "Catalog Image",
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.size(11.dp),
+            )
+            Text(
+                text = "Catalog",
+                style = MaterialTheme.typography.labelSmall,
+                fontSize = 9.sp,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
             )
         }
     }

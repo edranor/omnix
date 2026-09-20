@@ -73,7 +73,7 @@ sealed interface UnifiedGalleryImage {
         override val isPrimary: Boolean,
     ) : UnifiedGalleryImage {
         override val isOwned: Boolean get() = false
-        override val provenanceBadge: String get() = "Catalog Reference"
+        override val provenanceBadge: String get() = "Cat."
     }
 
     /** Wrapper for inventory owned copy images. */
@@ -87,9 +87,11 @@ sealed interface UnifiedGalleryImage {
         override val isOwned: Boolean get() = true
         override val provenanceBadge: String
             get() {
-                val cond = model.conditionCode ?: "Owned"
-                val loc = model.locationName?.let { " • $it" } ?: ""
-                return "Owned Copy: $cond$loc"
+                val details =
+                    listOfNotNull(model.conditionCode, model.locationName)
+                        .filter { it.isNotBlank() }
+                        .joinToString(" • ")
+                return if (details.isNotEmpty()) "Inv: $details" else "Inv."
             }
     }
 }
@@ -184,12 +186,12 @@ fun ImagesTab(
             FilterChip(
                 selected = selectedFilter == ImageFilterTab.CATALOG,
                 onClick = { selectedFilter = ImageFilterTab.CATALOG },
-                label = { Text("Catalog Reference (${resolvedCatalogImages.size})") },
+                label = { Text("Catalog (${resolvedCatalogImages.size})") },
             )
             FilterChip(
                 selected = selectedFilter == ImageFilterTab.OWNED,
                 onClick = { selectedFilter = ImageFilterTab.OWNED },
-                label = { Text("Owned Copies (${resolvedOwnedImages.size})") },
+                label = { Text("Inventory (${resolvedOwnedImages.size})") },
             )
         }
 
