@@ -29,6 +29,8 @@ compose.desktop {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "org.edranor.omnix"
             packageVersion = "1.0.0"
+
+            modules("java.sql")
         }
     }
 }
