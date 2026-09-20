@@ -66,13 +66,16 @@ class CountriesViewModel(
         /** Cancels pending country deletion. */
         data object CancelDeleteCountry : Intent
 
-        /** Saves a country with its name, code, short name, and category default catalogs. */
+        /** Saves a country with its name, code, display name, and category default catalogs. */
         data class SaveCountry(
             val name: String,
             val code: String,
-            val shortName: String,
+            val displayName: String,
             val defaultCatalogs: Map<String, String?>,
-        ) : Intent
+        ) : Intent {
+            /** Backward compatibility alias for [displayName]. */
+            val shortName: String get() = displayName
+        }
     }
 
     /**
@@ -124,7 +127,7 @@ class CountriesViewModel(
             is Intent.AttemptDeleteCountry -> attemptDeleteCountry(intent.country)
             is Intent.ConfirmDeleteCountry -> confirmDeleteCountry()
             is Intent.CancelDeleteCountry -> cancelDeleteCountry()
-            is Intent.SaveCountry -> saveCountry(intent.name, intent.code, intent.shortName, intent.defaultCatalogs)
+            is Intent.SaveCountry -> saveCountry(intent.name, intent.code, intent.displayName, intent.defaultCatalogs)
         }
     }
 
@@ -202,13 +205,13 @@ class CountriesViewModel(
      *
      * @param name The name of the country.
      * @param code The country code.
-     * @param shortName The short name of the country.
+     * @param displayName The display name of the country.
      * @param defaultCatalogs A map assigning default catalog IDs to category IDs for this country.
      */
     private fun saveCountry(
         name: String,
         code: String,
-        shortName: String,
+        displayName: String,
         defaultCatalogs: Map<String, String?>,
     ) {
         viewModelScope.launch {
@@ -219,7 +222,7 @@ class CountriesViewModel(
                             repository.addCountry(
                                 name,
                                 code.takeIf { it.isNotBlank() },
-                                shortName.takeIf { it.isNotBlank() },
+                                displayName.takeIf { it.isNotBlank() },
                             )
                         } else {
                             _state.value.editingCountry?.let { country ->
@@ -227,7 +230,7 @@ class CountriesViewModel(
                                     country.id,
                                     name,
                                     code.takeIf { it.isNotBlank() },
-                                    shortName.takeIf { it.isNotBlank() },
+                                    displayName.takeIf { it.isNotBlank() },
                                 )
                                 country.id
                             }

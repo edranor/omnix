@@ -52,6 +52,12 @@ class QueryColumnRegistryTest {
         assertEquals("country_code", QueryColumnRegistry.resolveColumn("country_code"))
         assertEquals("country_code", QueryColumnRegistry.resolveColumn("country code"))
 
+        assertEquals("country_display_name", QueryColumnRegistry.resolveColumn("country.display_name"))
+        assertEquals("country_display_name", QueryColumnRegistry.resolveColumn("country_display_name"))
+        assertEquals("country_display_name", QueryColumnRegistry.resolveColumn("display name"))
+        assertEquals("country_display_name", QueryColumnRegistry.resolveColumn("country.short_name"))
+        assertEquals("country_display_name", QueryColumnRegistry.resolveColumn("country_short_name"))
+
         assertEquals("issue_year", QueryColumnRegistry.resolveColumn("year"))
         assertEquals("issue_year", QueryColumnRegistry.resolveColumn("issue_year"))
         assertEquals("issue_year", QueryColumnRegistry.resolveColumn("issue year"))

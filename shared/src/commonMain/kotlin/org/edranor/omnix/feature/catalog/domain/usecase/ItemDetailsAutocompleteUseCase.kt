@@ -63,24 +63,35 @@ class ItemDetailsAutocompleteUseCase(
      */
     suspend fun enrichItem(item: ReferenceItemModel?): ItemDetailsEnrichment {
         val countryList = referenceItemsRepository.getAllCountries()
-        val countryNames = countryList.map { it.name }.filter { it.isNotBlank() }.distinct().sorted()
+        val countryNames =
+            countryList.mapNotNull {
+                it.displayName?.takeIf {
+                        d ->
+                    d.isNotBlank()
+                } ?: it.name
+            }.filter { it.isNotBlank() }.distinct().sorted()
 
         val publisherList = referenceItemsRepository.getAllPublishers()
         val publisherNames = publisherList.map { it.name }.filter { it.isNotBlank() }.distinct().sorted()
 
-        val baseAutocompleteMap = mutableMapOf<String, List<String>>()
-        AutocompleteSource.COUNTRY.aliases.forEach { baseAutocompleteMap[it] = countryNames }
-        AutocompleteSource.PUBLISHER.aliases.forEach { baseAutocompleteMap[it] = publisherNames }
-
-        val denoms =
+        val allDenoms = referenceItemsRepository.getAllDenominations()
+        val countryDenoms =
             if (item?.countryId != null) {
                 referenceItemsRepository.getDenominationsByCountryId(item.countryId.value)
             } else {
                 emptyList()
             }
-        if (item?.countryId != null) {
-            AutocompleteSource.DENOMINATION.aliases.forEach { baseAutocompleteMap[it] = denoms }
-        }
+        val denoms =
+            if (countryDenoms.isNotEmpty()) {
+                countryDenoms
+            } else {
+                allDenoms
+            }
+
+        val baseAutocompleteMap = mutableMapOf<String, List<String>>()
+        AutocompleteSource.COUNTRY.aliases.forEach { baseAutocompleteMap[it] = countryNames }
+        AutocompleteSource.PUBLISHER.aliases.forEach { baseAutocompleteMap[it] = publisherNames }
+        AutocompleteSource.DENOMINATION.aliases.forEach { baseAutocompleteMap[it] = denoms }
 
         val categoryId =
             item?.categoryId?.value
@@ -124,9 +135,20 @@ class ItemDetailsAutocompleteUseCase(
         val map = baseMap.toMutableMap()
         for (rule in rules) {
             when (AutocompleteSource.matchSource(rule.select_list, rule.name, rule.core_mapping)) {
-                AutocompleteSource.COUNTRY -> map[rule.name] = countryNames
-                AutocompleteSource.PUBLISHER -> map[rule.name] = publisherNames
-                AutocompleteSource.DENOMINATION -> map[rule.name] = denoms
+                AutocompleteSource.COUNTRY -> {
+                    map[rule.name] = countryNames
+                    rule.label?.let { map[it] = countryNames }
+                }
+                AutocompleteSource.PUBLISHER -> {
+                    map[rule.name] = publisherNames
+                    rule.label?.let { map[it] = publisherNames }
+                }
+                AutocompleteSource.DENOMINATION -> {
+                    map[rule.name] = denoms
+                    rule.label?.let { map[it] = denoms }
+                    map["denomination"] = denoms
+                    map["Denomination"] = denoms
+                }
                 null -> resolveCustomAutocomplete(rule, categoryId)?.let { map[rule.name] = it }
             }
         }

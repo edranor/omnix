@@ -367,6 +367,7 @@ function processColnectCsvContents(inputContentsStr) {
                     "id": `co_${'$'}{md5(countryName).substring(0, 8)}`, 
                     "name": countryName,
                     "code": null,
+                    "displayName": null,
                     "shortName": null
                 },
                 "denomination": currency ? {

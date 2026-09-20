@@ -115,18 +115,15 @@ class UpdateItemDetailsUseCase(
         val issueYear = issueDate?.take(4)?.toLongOrNull()
         val issueDateNum = issueDate?.let { parseDateToNum(it) }
 
-        val countryName = updatedDetailsMap["Country"] ?: updatedDetailsMap["country"]
-        val countryId =
-            countryName?.takeIf { it.isNotBlank() }?.let {
-                repository.getOrCreateCountryId(it)
-            } ?: currentItem.countryId?.value
+        // Country on an existing item is structural and immutable.
+        val countryId = currentItem.countryId?.value
 
         val denominationId =
             denominationText?.takeIf { it.isNotBlank() }?.let { denom ->
                 countryId?.let { cid ->
                     repository.getOrCreateDenominationId(denom, cid)
                 }
-            }
+            } ?: currentItem.denominationId?.value
 
         repository.updateReferenceItem(
             id = currentItem.id,

@@ -136,11 +136,14 @@ You can easily navigate through your catalog using the intuitive list and table 
 - **Advanced Sort Builder**: Create complex, multi-field sorting rules with the visual Sort Builder. It automatically handles both standard properties and dynamic custom fields.
 - **Datasets**: Save your current Search and Sort queries as a "Dataset" so you can instantly return to a specific view of your collection later. 
 
+[![Catalog Table View](screenshots/catalog_table_view.png)](screenshots/catalog_table_view.png)
+*Figure: Catalog Table View with search filter chips, customizable columns, and real-time status bar.*
+
 ### Catalog Extension Menu & Bulk Operations
 
 The top app bar in the Catalog screen provides an extension action menu (accessible via the three-dots icon `⋮`) with powerful batch workflows:
 
-- **Bulk Add to Inventory...**: Select multiple reference items (using checkboxes in the Table view or selecting rows) and add them in bulk to your inventory. The dialog allows you to specify a shared **Condition Grade**, default **Quantity** per item, and target **Storage Location**, rapidly populating your physical collection from catalog search results.
+- **Bulk Add to Inventory...**: Add matching catalog items in bulk to your inventory. The dialog allows you to configure a shared **Status** (Owned, Wanted, or In Transit), destination **Storage Location**, **Condition Grade**, default **Quantity** per item, financials (**Purchase Price** and **Current Value** per item), acquisition source (**Acquired From**), and **Acquisition Date** (with a quick *Today* shortcut), rapidly populating your physical collection from catalog search results.
 - **Bulk Add to Wishlist...**: Add selected reference items directly to your Wishlist with status `WANTED`, optionally setting priority or target purchase price parameters without requiring physical storage locations.
 - **Bulk Run Custom Tool / Plugin**: Execute any registered two-way JSON plugin or external tool across all selected items simultaneously. Omnix batches the selected item metadata into a single array payload for high-throughput batch processing (e.g., automated stamp identification or catalog pricing lookups).
 - **Bulk Delete...**: Safely delete multiple selected catalog reference items and their associated records after a confirmation prompt.
@@ -191,10 +194,17 @@ From here, you can:
   - **Vertical Colon Alignment**: Card field labels are automatically formatted and right-aligned with colons, creating a crisp, neat vertical alignment down the card.
   - **Spacing & Image Sizing**: Customize image sizes, image-to-field spacing, and body column separation.
   - **Title Field Controls**: Choose how many fields appear in the title row and whether specific title fields should repeat in the card body.
+
+[![Catalog Card View](screenshots/catalog_card_view.png)](screenshots/catalog_card_view.png)
+*Figure: Catalog Card View showing multi-column layout, variant tags, and vertical colon alignment.*
+
 - **Gallery View Specifics**:
   - **Three Caption Slots**: Configure a **Primary**, **Secondary**, and **Tertiary** caption shown under each gallery thumbnail. Each can be "None", any available column, or a **Custom Expression…** built with the formula editor.
   - **Caption Formulas**: Captions support `${Field}` interpolation with pipe fallbacks, e.g. `${Catalog Ref} - ${Location|Unassigned} (Qty: ${Quantity|1})` or `${Condition} • ${Current Value|$0.00}`. Both catalog fields (Catalog Ref, Title, …) and inventory fields (Location, Quantity, Condition, Status, Purchase Price, Current Value, Acquired From, Sold Price, Sold Date, Realized Gain / Loss, Unrealized Gain / Loss) resolve automatically.
   - **Item Size & Appearance**: Adjust the thumbnail size slider, force square aspect ratio, and toggle image display.
+
+[![Catalog Gallery View](screenshots/catalog_gallery_view.png)](screenshots/catalog_gallery_view.png)
+*Figure: Catalog Gallery View displaying thumbnail cards, catalog source badges, and customizable caption slots.*
 
 **2. Details and Edit View Editors** (Accessed from inside an Item's Detail screen or Edit Dialog)
 By clicking the Layout Settings icon while viewing or editing a specific item, you open a powerful drag-and-drop hierarchy builder:
@@ -289,7 +299,7 @@ Omnix provides an intelligent, multi-engine import pipeline:
 - **Built-in Colnect Importer (QuickJS)**: If you export CSV records from Colnect, Omnix uses its integrated embedded **QuickJS engine** to parse the raw CSV in-memory and convert it into high-fidelity catalog items, standardizing variant groups, publishers, and images automatically without external dependencies.
   > [!TIP]
   > **Pre-import Setup for Colnect**:
-  > - **Blueprints**: Copy `<project_root>/blueprints/colnect_reference_data.json` to your local `Omnix/Blueprints` folder (`~/Documents/Omnix/Blueprints/colnect_reference_data.json`). This ensures that default catalogs, short country names, currency denominations, and starter inventory locations are automatically and accurately seeded during CSV import.
+  > - **Blueprints**: Copy `<project_root>/blueprints/colnect_reference_data.json` to your local `Omnix/Blueprints` folder (`~/Documents/Omnix/Blueprints/colnect_reference_data.json`). This ensures that default catalogs, country display names, currency denominations, and starter inventory locations are automatically and accurately seeded during CSV import.
   > - **Pre-decimal GB Stamps Plugin**: For British stamps, copy `<project_root>/plugins/pre_decimal_converter.py` into your `Omnix/Plugins` folder (`~/Documents/Omnix/Plugins/pre_decimal_converter.py`). The main point of this plugin is to fix face values like `2'6s` &rarr; `2/6d` and pre-decimal `6p` &rarr; `6d`, ensuring proper currency symbol display in AlbumEasy and the page editor, as well as calculating exact numeric pence for proper face value sorting.
 - **Custom JavaScript Importers (QuickJS)**: Omnix allows collectors to import data from *any* external source, spreadsheet format, or auction export by writing lightweight JavaScript parsing scripts. When you click **Import Data...**, a dropdown lets you select from your registered **Custom Importer Scripts** (configured in **Settings > Importers**). QuickJS executes the script safely in a background coroutine, parsing each CSV row and transforming it into Omnix's canonical JSON schema.
 
@@ -473,6 +483,9 @@ The Page Editor Top App Bar provides immediate control over template markup and 
 - **Page Attributes (Description icon):** Configure page-level overrides for title, header, sub-header, footer, custom sheet dimensions, and row spacing.
 - **Edit Template (External & Internal):** Open the active template in your configured external text editor or edit it directly within Omnix.
 
+[![Album Page Editor](screenshots/album_page_editor.png)](screenshots/album_page_editor.png)
+*Figure: Visual Page Editor with reorderable elements on the left and live WYSIWYG page preview on the right.*
+
 ### Page Layout Philosophy & Footer Positioning
 
 #### "Dumb Templates, Smart Data"
@@ -583,6 +596,9 @@ PAGE_TEXT_CENTRE (HN 10 "{{ page.footer }}")
 {% endfor %}
 ```
 
+[![Compiled Album Page Output](screenshots/album_page_pdf_preview.png)](screenshots/album_page_pdf_preview.png)
+*Figure: Compiled AlbumEasy PDF page generated directly from collection data.*
+
 ### Managing Templates
 1. **Templates Directory**: Configure where your `.jinja` templates are stored under **Settings > Location Settings > Templates Directory**.
 2. **Text Editor**: Omnix will launch your preferred text editor (configured in **Settings > External Tools**) when you click on a template to edit it.
@@ -593,6 +609,9 @@ PAGE_TEXT_CENTRE (HN 10 "{{ page.footer }}")
 ## 7. Inventory Allocation, Lifecycle & Physical Locations
 
 Omnix provides a comprehensive system for managing your physical collection, tracking condition grades, recording financial metrics, managing storage locations, and curating photos of your actual specimens. Omnix completely decouples physical inventory storage from digital album layout templates (**Page Sets**).
+
+[![Inventory Card View](screenshots/inventory_card_view.png)](screenshots/inventory_card_view.png)
+*Figure: Inventory Screen showing physical copy tracking, storage locations, condition grades, and acquisition details.*
 
 ### Digital Page Sets vs. Physical Storage
 
@@ -819,7 +838,7 @@ Here are the primary internal fields stored on the core model:
 - `categoryName`: Name of the category (e.g. "Coins").
 - `categoryCode`: Internal code for the category.
 - `countryName`: Full country name (e.g. "United States").
-- `countryShortName`: Shortened country name (e.g. "USA").
+- `countryDisplayName` (or `countryShortName`): Shortened/display country name (e.g. "USA").
 - `countryCode`: The ISO code of the country.
 - `issueYear`: Numeric year of issue.
 - `issueDate`: Date string of issue.
@@ -837,7 +856,7 @@ To make formula creation intuitive, you do not need to memorize the internal mod
 
 #### Country
 - `${Country}` or `${Country Name}` → `countryName`
-- `${Country Short Name}` → `countryShortName`
+- `${Country Display Name}` or `${Country Short Name}` → `countryDisplayName`
 - `${Country Code}` or `${Country ISO Code}` → `countryCode`
 
 #### Category

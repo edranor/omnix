@@ -18,7 +18,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.feature.catalog.domain.CoreSchemaManager
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.ui.schema.AddSchemaFieldDialog
@@ -30,7 +29,7 @@ import org.edranor.omnix.ui.components.ConfirmationDialog
 /**
  * Wrapper for a schema field item in the editor with a unique identifier.
  */
-data class EditorField(val id: String = generateUuidString(), val field: FieldDefinition)
+data class EditorField(val id: String = field.name, val field: FieldDefinition)
 
 /**
  * Tabs available in the schema editor.
@@ -83,8 +82,11 @@ fun SchemaEditorView(
     var activeTab by remember { mutableStateOf(initialTab) }
     val originalLayoutElements = remember(schema) { schema.filter { false } }
 
+    var lastDispatchedCatalogSchema by remember { mutableStateOf<List<FieldDefinition>?>(null) }
+    var lastDispatchedInventorySchema by remember { mutableStateOf<List<FieldDefinition>?>(null) }
+
     val currentCatalogSchema =
-        remember(schema) {
+        remember {
             mutableStateListOf(
                 *schema
                     .sortedWith(
@@ -97,7 +99,7 @@ fun SchemaEditorView(
         }
 
     val currentInventorySchema =
-        remember(inventorySchema) {
+        remember {
             val baseInv =
                 if (inventorySchema.isEmpty()) {
                     CoreSchemaManager.DEFAULT_INVENTORY_SCHEMA
@@ -114,6 +116,31 @@ fun SchemaEditorView(
                     .map { EditorField(field = it) }.toTypedArray(),
             )
         }
+
+    LaunchedEffect(schema) {
+        if (schema !== lastDispatchedCatalogSchema && schema != currentCatalogSchema.map { it.field }) {
+            val existingById = currentCatalogSchema.associateBy { it.id }
+            val newItems =
+                schema.map { def ->
+                    existingById[def.name]?.copy(field = def) ?: EditorField(field = def)
+                }
+            currentCatalogSchema.clear()
+            currentCatalogSchema.addAll(newItems)
+        }
+    }
+
+    LaunchedEffect(inventorySchema) {
+        val targetInv = if (inventorySchema.isEmpty()) CoreSchemaManager.DEFAULT_INVENTORY_SCHEMA else inventorySchema
+        if (targetInv !== lastDispatchedInventorySchema && targetInv != currentInventorySchema.map { it.field }) {
+            val existingById = currentInventorySchema.associateBy { it.id }
+            val newItems =
+                targetInv.map { def ->
+                    existingById[def.name]?.copy(field = def) ?: EditorField(field = def)
+                }
+            currentInventorySchema.clear()
+            currentInventorySchema.addAll(newItems)
+        }
+    }
 
     val currentSchema = if (activeTab == SchemaEditorTab.CATALOG) currentCatalogSchema else currentInventorySchema
 
@@ -164,9 +191,11 @@ fun SchemaEditorView(
     fun dispatchUpdate() {
         if (activeTab == SchemaEditorTab.CATALOG) {
             val finalSchema = originalLayoutElements + currentCatalogSchema.map { it.field }
+            lastDispatchedCatalogSchema = finalSchema
             onUpdateSchema(finalSchema)
         } else {
             val finalSchema = currentInventorySchema.map { it.field }
+            lastDispatchedInventorySchema = finalSchema
             onUpdateInventorySchema?.invoke(finalSchema)
         }
     }

@@ -371,6 +371,8 @@ fun ReferenceItemDetailsScreen(
                                             },
                                             onLoadImageBlob = onLoadImageBlob,
                                             inventorySchema = state.inventorySchema,
+                                            catalogItem = currentItem,
+                                            cardImageSize = layoutState.cardSettings.imageSize,
                                         )
                                 }
                             }

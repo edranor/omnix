@@ -27,3 +27,16 @@ actual fun getFormattedTimestamp(): String {
         }
     return formatter.stringFromDate(NSDate())
 }
+
+/**
+ * Returns the current system date formatted in ISO-8601 representation (YYYY-MM-DD).
+ *
+ * @return Current date string.
+ */
+actual fun getCurrentIsoDate(): String {
+    val formatter =
+        NSDateFormatter().apply {
+            dateFormat = "yyyy-MM-dd"
+        }
+    return formatter.stringFromDate(NSDate())
+}

@@ -29,7 +29,7 @@ object CoreFieldResolver {
             "image" -> item.primaryImage
             "country" -> item.displayCountry
             "country.code" -> item.countryCode
-            "country.short_name" -> item.countryShortName
+            "country.short_name", "country.display_name" -> item.countryDisplayName ?: item.countryShortName
             "catalog_code", "catalog ref" -> item.catalogCode
             "issued" -> item.issueDate
             "issue_year" -> item.issueYear?.toString()

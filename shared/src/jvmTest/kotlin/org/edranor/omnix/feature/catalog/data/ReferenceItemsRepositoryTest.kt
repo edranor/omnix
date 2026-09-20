@@ -759,4 +759,59 @@ class ReferenceItemsRepositoryTest {
             assertTrue(catalogCodeSuggestions.contains("SG 400"))
             assertTrue(catalogCodeSuggestions.contains("SG 500"))
         }
+
+    @Test
+    fun testGetOrCreateCountryId_matchesByNameOrDisplayName() {
+        database.collectiblesQueries.insertCountry("co_uk", "United Kingdom of Great Britain", "GB", "Great Britain")
+
+        // Matching by full name
+        val idByName = repository.getOrCreateCountryId("United Kingdom of Great Britain")
+        assertEquals("co_uk", idByName)
+
+        // Matching by display_name
+        val idByDisplayName = repository.getOrCreateCountryId("Great Britain")
+        assertEquals("co_uk", idByDisplayName)
+
+        // Non-existing creates new
+        val newId = repository.getOrCreateCountryId("Canada")
+        assertTrue(newId.isNotBlank())
+        val fetchedCanada = database.collectiblesQueries.getCountryById(newId).executeAsOneOrNull()
+        assertNotNull(fetchedCanada)
+        assertEquals("Canada", fetchedCanada.name)
+        assertEquals("Canada", fetchedCanada.display_name)
+    }
+
+    @Test
+    fun testGetOrCreateDenominationId_matchesByNameOrDisplayName() =
+        runTest {
+            database.collectiblesQueries.insertCountry("co_uk", "United Kingdom", "GB", "Great Britain")
+            database.collectiblesQueries.insertCountryDenomination(
+                id = "den_shilling",
+                country_id = "co_uk",
+                name = "s - British shilling",
+                symbol = "s",
+                display_name = "Shilling",
+                is_symbol_prefix = 0L,
+                base_multiplier = 1.0,
+            )
+
+            // Matching by display name
+            val idByDisplay = repository.getOrCreateDenominationId("Shilling", "co_uk")
+            assertEquals("den_shilling", idByDisplay)
+
+            // Matching by import name
+            val idByName = repository.getOrCreateDenominationId("s - British shilling", "co_uk")
+            assertEquals("den_shilling", idByName)
+
+            // Non-existing creates new with display_name set
+            val newDenomId = repository.getOrCreateDenominationId("Penny", "co_uk", "d")
+            assertTrue(newDenomId.startsWith("denom_"))
+            val fetchedPenny =
+                database.collectiblesQueries
+                    .getDenominationByNameOrDisplayNameAndCountry("Penny", "co_uk")
+                    .executeAsOneOrNull()
+            assertNotNull(fetchedPenny)
+            assertEquals("Penny", fetchedPenny.display_name)
+            assertEquals("d", fetchedPenny.symbol)
+        }
 }

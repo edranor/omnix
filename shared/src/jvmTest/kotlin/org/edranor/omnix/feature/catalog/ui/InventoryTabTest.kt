@@ -25,6 +25,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.ui.tabs.InventoryTab
 import org.edranor.omnix.feature.inventory.domain.InventorySummaryModel
 import org.junit.Rule
@@ -148,6 +149,68 @@ class InventoryTabTest {
                 inventorySummary = items,
                 onEditItem = {},
                 onLoadImageBlob = { null },
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("No photo attached").assertIsDisplayed()
+    }
+
+    @Test
+    fun testInventoryTab_withoutCopyPhoto_fallsBackToCatalogImage() {
+        val testImage = BufferedImage(10, 10, BufferedImage.TYPE_INT_RGB)
+        val baos = ByteArrayOutputStream()
+        ImageIO.write(testImage, "png", baos)
+        val testBytes = baos.toByteArray()
+
+        val items =
+            listOf(
+                InventorySummaryModel(
+                    id = "inv-no-photo",
+                    conditionCode = "VF",
+                    status = "OWNED",
+                    locationName = "Box 1",
+                    primaryImageHash = null,
+                ),
+            )
+
+        val catalogItem =
+            ReferenceItemModel(
+                id = "cat-item-1",
+                title = "Penny Black",
+                primaryImage = "db://image/cat-img-123",
+            )
+
+        composeTestRule.setContent {
+            InventoryTab(
+                inventorySummary = items,
+                onEditItem = {},
+                onLoadImageBlob = { id -> if (id == "cat-img-123") testBytes else null },
+                catalogItem = catalogItem,
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("Catalog Reference Photo").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Catalog").assertIsDisplayed()
+    }
+
+    @Test
+    fun testInventoryTab_withoutCopyPhoto_withoutCatalogImage_displaysFallbackIcon() {
+        val items =
+            listOf(
+                InventorySummaryModel(
+                    id = "inv-no-photo-no-cat",
+                    conditionCode = "VF",
+                    status = "OWNED",
+                    locationName = "Box 1",
+                    primaryImageHash = null,
+                ),
+            )
+
+        composeTestRule.setContent {
+            InventoryTab(
+                inventorySummary = items,
+                onEditItem = {},
+                catalogItem = null,
             )
         }
 

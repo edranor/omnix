@@ -58,10 +58,12 @@ class DatabaseMigrationManager {
 
         ensureInventoryItemColumnsUpToDate(driver)
         ensureInventoryItemViewUpToDate(driver)
+        ensureCountryAndDenominationUpToDate(driver)
         ensurePageSetColumnsUpToDate(driver)
         ensurePrintablePageColumnsUpToDate(driver)
         ensurePageElementColumnsUpToDate(driver)
         ensureImageColumnsUpToDate(driver)
+        ensureSchemaIntegrityConstraints(driver)
     }
 
     private fun ensurePrintablePageColumnsUpToDate(driver: SqlDriver) {
@@ -505,6 +507,140 @@ class DatabaseMigrationManager {
                 driver.execute(null, "ALTER TABLE inventory_item_image ADD COLUMN caption TEXT;", 0)
             } catch (_: Exception) {
                 // Ignore if already present
+            }
+        }
+    }
+
+    private fun ensureCountryAndDenominationUpToDate(driver: SqlDriver) {
+        val countryCols =
+            driver.executeQuery(
+                identifier = null,
+                sql = "PRAGMA table_info(country);",
+                mapper = { cursor ->
+                    val cols = mutableSetOf<String>()
+                    while (cursor.next().value) {
+                        val name = cursor.getString(1)
+                        if (name != null) cols.add(name)
+                    }
+                    app.cash.sqldelight.db.QueryResult.Value(cols)
+                },
+                parameters = 0,
+                binders = null,
+            ).value
+
+        if (countryCols.contains("short_name") && !countryCols.contains("display_name")) {
+            try {
+                driver.execute(null, "ALTER TABLE country RENAME COLUMN short_name TO display_name;", 0)
+            } catch (_: Exception) {
+                try {
+                    driver.execute(null, "ALTER TABLE country ADD COLUMN display_name TEXT;", 0)
+                    driver.execute(null, "UPDATE country SET display_name = short_name;", 0)
+                } catch (_: Exception) {
+                    // Ignore
+                }
+            }
+        }
+
+        try {
+            driver.execute(null, "CREATE UNIQUE INDEX IF NOT EXISTS idx_country_display_name ON country(display_name);", 0)
+        } catch (_: Exception) {
+        }
+
+        try {
+            driver.execute(
+                null,
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_country_denomination_country_name ON country_denomination(country_id, name);",
+                0,
+            )
+        } catch (_: Exception) {
+        }
+
+        try {
+            driver.execute(
+                null,
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_country_denomination_country_display_name ON country_denomination(country_id, display_name);",
+                0,
+            )
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun ensureSchemaIntegrityConstraints(driver: SqlDriver) {
+        val catCols =
+            driver.executeQuery(
+                identifier = null,
+                sql = "PRAGMA table_info(category_schema);",
+                mapper = { cursor ->
+                    val cols = mutableSetOf<String>()
+                    while (cursor.next().value) {
+                        val name = cursor.getString(1)
+                        if (name != null) cols.add(name)
+                    }
+                    app.cash.sqldelight.db.QueryResult.Value(cols)
+                },
+                parameters = 0,
+                binders = null,
+            ).value
+
+        if (!catCols.contains("display_name")) {
+            try {
+                driver.execute(null, "ALTER TABLE category_schema ADD COLUMN display_name TEXT;", 0)
+            } catch (_: Exception) {
+            }
+        }
+
+        val deduplicationStatements =
+            listOf(
+                "DELETE FROM category_schema WHERE code IS NOT NULL AND id NOT IN (SELECT MIN(id) FROM category_schema GROUP BY code);",
+                "DELETE FROM category_schema WHERE id NOT IN (SELECT MIN(id) FROM category_schema GROUP BY name);",
+                "DELETE FROM category_schema WHERE display_name IS NOT NULL AND id NOT IN (SELECT MIN(id) FROM category_schema WHERE display_name IS NOT NULL GROUP BY display_name);",
+                "DELETE FROM data_source WHERE id NOT IN (SELECT MIN(id) FROM data_source GROUP BY name);",
+                "DELETE FROM data_source WHERE code IS NOT NULL AND id NOT IN (SELECT MIN(id) FROM data_source WHERE code IS NOT NULL GROUP BY code);",
+                "DELETE FROM publisher WHERE id NOT IN (SELECT MIN(id) FROM publisher GROUP BY name);",
+                "DELETE FROM publisher WHERE id NOT IN (SELECT MIN(id) FROM publisher GROUP BY code);",
+                "DELETE FROM condition_grade WHERE id NOT IN (SELECT MIN(id) FROM condition_grade GROUP BY category_id, code);",
+                "DELETE FROM condition_grade WHERE description IS NOT NULL AND id NOT IN (SELECT MIN(id) FROM condition_grade WHERE description IS NOT NULL GROUP BY category_id, description);",
+                "DELETE FROM location WHERE parent_location_id IS NULL AND id NOT IN (SELECT MIN(id) FROM location WHERE parent_location_id IS NULL GROUP BY category_id, name);",
+                "DELETE FROM location WHERE parent_location_id IS NOT NULL AND id NOT IN (SELECT MIN(id) FROM location WHERE parent_location_id IS NOT NULL GROUP BY category_id, parent_location_id, name);",
+                "DELETE FROM page_set WHERE id NOT IN (SELECT MIN(id) FROM page_set GROUP BY name);",
+                "DELETE FROM printable_page WHERE id NOT IN (SELECT MIN(id) FROM printable_page GROUP BY page_set_id, sequence);",
+                "DELETE FROM page_element WHERE id NOT IN (SELECT MIN(id) FROM page_element GROUP BY page_id, sequence);",
+                "DELETE FROM saved_dataset WHERE id NOT IN (SELECT MIN(id) FROM saved_dataset GROUP BY category_id, target, name);",
+                "DELETE FROM custom_script WHERE id NOT IN (SELECT MIN(id) FROM custom_script GROUP BY name);",
+                "DELETE FROM denomination_import_rule WHERE id NOT IN (SELECT MIN(id) FROM denomination_import_rule GROUP BY category_id, country_id, import_match_string);",
+            )
+
+        for (sql in deduplicationStatements) {
+            try {
+                driver.execute(null, sql, 0)
+            } catch (_: Exception) {
+            }
+        }
+
+        val uniqueIndexes =
+            listOf(
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_category_schema_code ON category_schema(code);",
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_category_schema_name ON category_schema(name);",
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_category_schema_display_name ON category_schema(display_name);",
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_data_source_name ON data_source(name);",
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_data_source_code ON data_source(code);",
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_publisher_name ON publisher(name);",
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_condition_grade_cat_code ON condition_grade(COALESCE(category_id, ''), code);",
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_condition_grade_cat_desc ON condition_grade(COALESCE(category_id, ''), description) WHERE description IS NOT NULL;",
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_location_root_unique ON location(COALESCE(category_id, ''), name) WHERE parent_location_id IS NULL;",
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_location_child_unique ON location(COALESCE(category_id, ''), parent_location_id, name) WHERE parent_location_id IS NOT NULL;",
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_page_set_name ON page_set(name);",
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_printable_page_seq ON printable_page(page_set_id, sequence);",
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_page_element_seq ON page_element(page_id, sequence);",
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_saved_dataset_cat_target_name ON saved_dataset(category_id, target, name);",
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_custom_script_name ON custom_script(name);",
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_denom_import_rule_unique ON denomination_import_rule(category_id, country_id, import_match_string);",
+            )
+
+        for (sql in uniqueIndexes) {
+            try {
+                driver.execute(null, sql, 0)
+            } catch (_: Exception) {
             }
         }
     }

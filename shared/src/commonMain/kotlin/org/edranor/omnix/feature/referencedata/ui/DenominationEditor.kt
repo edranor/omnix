@@ -112,7 +112,7 @@ fun DenominationEditor(
             CrudColumn<DenominationModel>("Symbol", 1f) { Text(it.symbol ?: "-") },
             CrudColumn<DenominationModel>("Country", 2f) {
                 val country = countries.find { c -> c.id == it.countryId }
-                val countryDisplay = country?.shortName?.takeIf { s -> s.isNotBlank() } ?: country?.name ?: "Unknown"
+                val countryDisplay = country?.displayName?.takeIf { s -> s.isNotBlank() } ?: country?.name ?: "Unknown"
                 Text(countryDisplay)
             },
         )

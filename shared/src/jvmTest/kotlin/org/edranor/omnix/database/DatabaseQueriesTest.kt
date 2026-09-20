@@ -473,25 +473,10 @@ class DatabaseQueriesTest {
         val emptyItemView = queries.getInventoryItemById("inv_empty_loc").executeAsOne()
         assertEquals("", emptyItemView.locations_string)
 
-        // Test location with empty name is safely retained with COALESCE in inventory_item_view
-        queries.insertLocation("loc_empty_name", null, null, "BOX", "")
-        queries.insertInventoryItem(
-            id = "inv_empty_name_test",
-            reference_item_id = "ref_test_1",
-            condition_id = null,
-            status = "OWNED",
-            purchase_price = null,
-            acquisition_date = null,
-            custom_attributes = "{}",
-            current_value = null,
-            acquired_from = null,
-            sold_price = null,
-            sold_date = null,
-            disposition_notes = null,
-        )
-        queries.insertOrUpdateLocationQuantity("inv_empty_name_test", "loc_empty_name", 2)
-        val emptyNameItemView = queries.getInventoryItemById("inv_empty_name_test").executeAsOne()
-        assertTrue(emptyNameItemView.locations_string.contains("loc_empty_name::::2"))
+        // Test location with empty name is rejected by CHECK constraint
+        assertFails {
+            queries.insertLocation("loc_empty_name", null, null, "BOX", "")
+        }
     }
 
     @Test

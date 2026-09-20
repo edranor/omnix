@@ -40,6 +40,8 @@ object FormulaBindings {
             "category.code" to "categoryCode",
             "country.name" to "countryName",
             "country" to "countryName",
+            "country display name" to "countryDisplayName",
+            "country.display_name" to "countryDisplayName",
             "country short name" to "countryShortName",
             "country.short_name" to "countryShortName",
             "country iso code" to "countryCode",

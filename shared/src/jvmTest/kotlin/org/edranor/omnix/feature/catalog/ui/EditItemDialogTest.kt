@@ -58,6 +58,8 @@ class EditItemDialogTest {
     private fun createDummyItem(
         id: String = "1",
         title: String = "Original Title",
+        countryName: String = "Country",
+        countryShortName: String? = null,
         faceValue: String? = "1",
         dataSourceId: String? = "src_1",
         dataSourceItemId: String? = "ref_$id",
@@ -69,8 +71,8 @@ class EditItemDialogTest {
         categoryCode = null,
         categoryName = null,
         countryId = CountryId("country1"),
-        countryName = "Country",
-        countryShortName = "CO",
+        countryName = countryName,
+        countryShortName = countryShortName ?: countryName,
         title = title,
         issueYear = 2024L,
         issueDate = "2024-01-01",
@@ -632,7 +634,7 @@ class EditItemDialogTest {
     }
 
     @Test
-    fun testCancelWithCountryChanges_showsConfirmationPrompt() {
+    fun testCountryFieldIsReadOnlyWithLockIcon_andCancelDismissesDirectly() {
         var dismissed = false
         val validationRules =
             listOf(
@@ -647,7 +649,7 @@ class EditItemDialogTest {
 
         composeTestRule.setContent {
             EditItemDialog(
-                item = createDummyItem(details = mapOf("Country" to "United Kingdom")),
+                item = createDummyItem(countryName = "United Kingdom", details = emptyMap()),
                 itemImages = emptyList(),
                 availableDynamicKeys = emptyList(),
                 validationRules = validationRules,
@@ -665,14 +667,14 @@ class EditItemDialogTest {
             )
         }
 
-        composeTestRule.onNodeWithText("United Kingdom").performTextInput(" (GB)")
-        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("United Kingdom").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Read Only").assertIsDisplayed()
 
         composeTestRule.onNodeWithText("Cancel").performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("Discard changes?").assertIsDisplayed()
-        assertFalse(dismissed, "onDismiss should NOT be called yet")
+        composeTestRule.onAllNodesWithText("Discard changes?").assertCountEquals(0)
+        assertTrue(dismissed, "onDismiss should be called directly when read-only country is untouched")
     }
 
     @Test
@@ -1062,5 +1064,67 @@ class EditItemDialogTest {
 
         // Falls back to remaining image img1
         assertEquals("img1", savedPrimaryId)
+    }
+
+    @Test
+    fun testDenominationListField_showsDropdownListAndSelectsOption() {
+        val dummyItem = createDummyItem()
+        val validationRules =
+            listOf(
+                FieldDefinition(
+                    name = "Denomination",
+                    type = FieldDataType.LIST,
+                    select_list = "denominations",
+                    core_mapping = "denomination",
+                ),
+            )
+        val autocompleteValues =
+            mapOf(
+                "Denomination" to listOf("Cent", "Dollar", "Pence"),
+                "denomination" to listOf("Cent", "Dollar", "Pence"),
+            )
+        var savedDenominationText: String? = null
+
+        composeTestRule.setContent {
+            EditItemDialog(
+                item = dummyItem,
+                itemImages = emptyList(),
+                availableDynamicKeys = emptyList(),
+                validationRules = validationRules,
+                allTags = emptyList(),
+                publishers = emptyList(),
+                dataSources = emptyList(),
+                initialTab = "Details",
+                autocompleteValues = autocompleteValues,
+                onDismiss = {},
+                onSave = { _, _, _, denomText, _, _, _, _, _, _, _, _, _ ->
+                    savedDenominationText = denomText
+                },
+                onAddImage = {},
+                onSetPrimaryImage = {},
+                onDeleteImage = {},
+                onToggleAltImage = { _, _ -> },
+                onReorderImages = {},
+            )
+        }
+        composeTestRule.waitForIdle()
+
+        // Denomination field with type = LIST should be rendered and clickable
+        composeTestRule.onNodeWithText("Denomination").performClick()
+        composeTestRule.waitForIdle()
+
+        // Dropdown menu options should be displayed
+        composeTestRule.onNodeWithText("Dollar").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Pence").assertIsDisplayed()
+
+        // Clicking Dollar should select it
+        composeTestRule.onNodeWithText("Dollar").performClick()
+        composeTestRule.waitForIdle()
+
+        // Click Save
+        composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("Dollar", savedDenominationText)
     }
 }

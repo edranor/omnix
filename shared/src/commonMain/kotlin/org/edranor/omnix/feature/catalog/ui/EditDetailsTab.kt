@@ -264,17 +264,18 @@ fun EditDetailsTab(
                                                         "country" -> {
                                                             OutlinedTextField(
                                                                 value = displayCountry,
-                                                                onValueChange =
-                                                                    if (isFieldReadOnly) {
-                                                                        {}
-                                                                    } else {
-                                                                        onDisplayCountryChange
-                                                                    },
+                                                                onValueChange = {},
                                                                 label = { Text(ruleForRemovable?.label ?: "Country") },
                                                                 modifier = Modifier.fillMaxWidth(),
-                                                                readOnly = isFieldReadOnly,
+                                                                readOnly = true,
                                                                 singleLine = true,
-                                                                trailingIcon = lockTrailingIcon,
+                                                                trailingIcon = {
+                                                                    Icon(
+                                                                        Icons.Outlined.Lock,
+                                                                        contentDescription = "Read Only",
+                                                                        modifier = Modifier.size(16.dp),
+                                                                    )
+                                                                },
                                                             )
                                                         }
                                                         "publisher" -> {
@@ -379,8 +380,14 @@ fun EditDetailsTab(
                                                             if (!isReadOnly) {
                                                                 var expanded by remember { mutableStateOf(false) }
                                                                 var isTyping by remember { mutableStateOf(false) }
-                                                                val lookupKey = "denomination"
-                                                                val allOptions = autocompleteValues[lookupKey] ?: emptyList()
+                                                                val lookupKey = ruleForRemovable?.name ?: "denomination"
+                                                                val allOptions =
+                                                                    ruleForRemovable?.allowed_values
+                                                                        ?: autocompleteValues[lookupKey]
+                                                                        ?: autocompleteValues["denomination"]
+                                                                        ?: autocompleteValues["Denomination"]
+                                                                        ?: (ruleForRemovable?.label?.let { autocompleteValues[it] })
+                                                                        ?: emptyList()
                                                                 val suggestions =
                                                                     if (isTyping && !denominationText.isNullOrBlank()) {
                                                                         allOptions.filter {
@@ -392,6 +399,7 @@ fun EditDetailsTab(
                                                                     } else {
                                                                         allOptions
                                                                     }
+                                                                val isListField = ruleForRemovable?.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.LIST
                                                                 ExposedDropdownMenuBox(
                                                                     expanded = expanded,
                                                                     onExpandedChange = {
@@ -402,15 +410,23 @@ fun EditDetailsTab(
                                                                     OutlinedTextField(
                                                                         value = denominationText ?: "",
                                                                         onValueChange = { newValue: String ->
-                                                                            onDenominationTextChange(newValue)
-                                                                            isTyping = true
-                                                                            expanded = true
+                                                                            if (!isListField) {
+                                                                                onDenominationTextChange(newValue)
+                                                                                isTyping = true
+                                                                                expanded = true
+                                                                            }
                                                                         },
+                                                                        readOnly = isListField,
                                                                         label = { Text(ruleForRemovable?.label ?: "Denomination") },
                                                                         modifier =
                                                                             Modifier
                                                                                 .menuAnchor(
-                                                                                    type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryEditable,
+                                                                                    type =
+                                                                                        if (isListField) {
+                                                                                            androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable
+                                                                                        } else {
+                                                                                            androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryEditable
+                                                                                        },
                                                                                 )
                                                                                 .fillMaxWidth(),
                                                                         trailingIcon = {
@@ -424,6 +440,21 @@ fun EditDetailsTab(
                                                                         expanded = expanded,
                                                                         onDismissRequest = { expanded = false },
                                                                     ) {
+                                                                        if (isListField && !denominationText.isNullOrBlank()) {
+                                                                            DropdownMenuItem(
+                                                                                text = {
+                                                                                    Text(
+                                                                                        "Clear selection",
+                                                                                        color = MaterialTheme.colorScheme.error,
+                                                                                    )
+                                                                                },
+                                                                                onClick = {
+                                                                                    onDenominationTextChange("")
+                                                                                    expanded = false
+                                                                                },
+                                                                                contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                                                                            )
+                                                                        }
                                                                         if (suggestions.isEmpty()) {
                                                                             DropdownMenuItem(
                                                                                 text = {
@@ -582,11 +613,19 @@ fun EditDetailsTab(
                                                             }
                                                         }
 
-                                                        if (rule?.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.LIST && rule.allowed_values != null) {
+                                                        if (rule?.type == org.edranor.omnix.feature.catalog.domain.FieldDataType.LIST) {
                                                             var expanded by remember { mutableStateOf(false) }
+                                                            val listOptions =
+                                                                rule.allowed_values
+                                                                    ?: autocompleteValues[rule.name]
+                                                                    ?: autocompleteValues[key]
+                                                                    ?: (rule.label?.let { autocompleteValues[it] })
+                                                                    ?: emptyList()
                                                             ExposedDropdownMenuBox(
                                                                 expanded = expanded,
-                                                                onExpandedChange = { expanded = it },
+                                                                onExpandedChange = {
+                                                                    if (!isReadOnly) expanded = it
+                                                                },
                                                                 modifier = Modifier.weight(1f),
                                                             ) {
                                                                 OutlinedTextField(
@@ -595,16 +634,28 @@ fun EditDetailsTab(
                                                                     readOnly = true,
                                                                     label = { Text(ruleForRemovable.label ?: key) },
                                                                     trailingIcon = {
-                                                                        ExposedDropdownMenuDefaults.TrailingIcon(
-                                                                            expanded = expanded,
-                                                                        )
+                                                                        if (isReadOnly) {
+                                                                            Icon(
+                                                                                Icons.Outlined.Lock,
+                                                                                contentDescription = "Read Only",
+                                                                                modifier = Modifier.size(16.dp),
+                                                                            )
+                                                                        } else {
+                                                                            ExposedDropdownMenuDefaults.TrailingIcon(
+                                                                                expanded = expanded,
+                                                                            )
+                                                                        }
                                                                     },
                                                                     modifier =
-                                                                        Modifier
-                                                                            .menuAnchor(
-                                                                                type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
-                                                                            )
-                                                                            .fillMaxWidth(),
+                                                                        if (isReadOnly) {
+                                                                            Modifier.fillMaxWidth()
+                                                                        } else {
+                                                                            Modifier
+                                                                                .menuAnchor(
+                                                                                    type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                                                                )
+                                                                                .fillMaxWidth()
+                                                                        },
                                                                     isError = isError,
                                                                     supportingText = { errorMsg?.let { Text(it) } },
                                                                 )
@@ -612,21 +663,54 @@ fun EditDetailsTab(
                                                                     expanded = expanded,
                                                                     onDismissRequest = { expanded = false },
                                                                 ) {
-                                                                    rule.allowed_values.forEach { opt ->
+                                                                    if (value.isNotBlank() && !isReadOnly) {
                                                                         DropdownMenuItem(
-                                                                            text = { Text(opt) },
+                                                                            text = {
+                                                                                Text(
+                                                                                    "Clear selection",
+                                                                                    color = MaterialTheme.colorScheme.error,
+                                                                                )
+                                                                            },
                                                                             onClick = {
                                                                                 if (index != -1) {
-                                                                                    detailsList[index] = key to opt
+                                                                                    detailsList[index] = key to ""
                                                                                 } else {
-                                                                                    detailsList.add(
-                                                                                        key to opt,
-                                                                                    )
+                                                                                    detailsList.add(key to "")
                                                                                 }
                                                                                 expanded = false
                                                                             },
                                                                             contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
                                                                         )
+                                                                    }
+                                                                    if (listOptions.isEmpty()) {
+                                                                        DropdownMenuItem(
+                                                                            text = {
+                                                                                Text(
+                                                                                    "No suggestions",
+                                                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                                )
+                                                                            },
+                                                                            onClick = {},
+                                                                            enabled = false,
+                                                                            contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                                                                        )
+                                                                    } else {
+                                                                        listOptions.forEach { opt ->
+                                                                            DropdownMenuItem(
+                                                                                text = { Text(opt) },
+                                                                                onClick = {
+                                                                                    if (index != -1) {
+                                                                                        detailsList[index] = key to opt
+                                                                                    } else {
+                                                                                        detailsList.add(
+                                                                                            key to opt,
+                                                                                        )
+                                                                                    }
+                                                                                    expanded = false
+                                                                                },
+                                                                                contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+                                                                            )
+                                                                        }
                                                                     }
                                                                 }
                                                             }

@@ -141,7 +141,7 @@ class ReferenceDataImporter(
 
         // Seed countries & denominations
         overrides.countries.forEach { country ->
-            countriesRepository?.getOrCreateCountry(country.name, country.code, country.shortName)
+            countriesRepository?.getOrCreateCountry(country.name, country.code, country.effectiveDisplayName)
         }
         overrides.denominations.forEach { denom ->
             val country = countriesRepository?.getCountryByName(denom.countryName)

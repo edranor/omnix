@@ -106,4 +106,32 @@ class ConditionsRepositoryTest {
             val count = repository.countConditionItems(id)
             assertEquals(1L, count)
         }
+
+    @Test
+    fun testDuplicateConditionGradeConstraints() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_stamps", "stamps", "Stamps", "[]", "[]", null)
+
+            // Insert valid condition grade for category
+            repository.addCondition("VF", "Very Fine", "cat_stamps")
+
+            // Duplicate code for the same category should fail constraint
+            kotlin.test.assertFails {
+                database.collectiblesQueries.insertCondition("VF", "Another Description", "cat_stamps")
+            }
+
+            // Duplicate description for the same category should fail constraint
+            kotlin.test.assertFails {
+                database.collectiblesQueries.insertCondition("VF2", "Very Fine", "cat_stamps")
+            }
+
+            // Same code for different category should succeed
+            database.collectiblesQueries.insertCategory("cat_coins", "coins", "Coins", "[]", "[]", null)
+            repository.addCondition("VF", "Very Fine Coin", "cat_coins")
+
+            // Empty/whitespace code should fail CHECK constraint
+            kotlin.test.assertFails {
+                database.collectiblesQueries.insertCondition("  ", "Description", "cat_stamps")
+            }
+        }
 }

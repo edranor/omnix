@@ -24,6 +24,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.reports.domain.PageElementModel
+import org.edranor.omnix.feature.reports.domain.PageElementType
 import org.edranor.omnix.feature.reports.domain.PageModel
 import org.edranor.omnix.feature.reports.domain.PageSetModel
 import org.junit.Before
@@ -340,5 +341,80 @@ class PageSetRepositoryTest {
             assertEquals(1, pages.size)
             assertEquals(254.0, pages[0].pageWidth)
             assertEquals(292.0, pages[0].pageHeight)
+        }
+
+    @Test
+    fun testPageSetAndPageUniquenessConstraints() =
+        runTest {
+            val pageSet1 =
+                PageSetModel(
+                    id = "ps_uniq_1",
+                    name = "Unique Page Set",
+                    templateFilename = null,
+                    pageWidth = 215.9,
+                    pageHeight = 279.4,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 2.0,
+                    defaultHeader = null,
+                    defaultSubHeader = null,
+                    defaultFooter = null,
+                    datasetId = null,
+                )
+            repository.insertPageSet(pageSet1)
+
+            // Duplicate page set name should fail constraint
+            val pageSet2 = pageSet1.copy(id = "ps_uniq_2")
+            kotlin.test.assertFails {
+                repository.insertPageSet(pageSet2)
+            }
+
+            // Empty page set name should fail constraint
+            val emptyNamePageSet = pageSet1.copy(id = "ps_uniq_3", name = "   ")
+            kotlin.test.assertFails {
+                repository.insertPageSet(emptyNamePageSet)
+            }
+
+            val page1 =
+                PageModel(
+                    id = "page_seq_1",
+                    pageSetId = "ps_uniq_1",
+                    sequence = 1L,
+                    title = "Page 1",
+                    header = null,
+                    subHeader = null,
+                    footer = null,
+                    datasetId = null,
+                    templateFilename = null,
+                    pageWidth = 215.9,
+                    pageHeight = 279.4,
+                )
+            repository.insertPage(page1)
+
+            // Duplicate sequence in the same page set should fail constraint
+            val page2SameSeq = page1.copy(id = "page_seq_2", title = "Page 2 Conflict")
+            kotlin.test.assertFails {
+                repository.insertPage(page2SameSeq)
+            }
+
+            val element1 =
+                PageElementModel(
+                    id = "elem_seq_1",
+                    pageId = "page_seq_1",
+                    sequence = 1L,
+                    elementType = PageElementType.TEXT,
+                    textContent = "Header",
+                )
+            repository.insertElement(element1)
+
+            // Duplicate sequence in the same page should fail constraint
+            val element2SameSeq = element1.copy(id = "elem_seq_2", textContent = "Another")
+            kotlin.test.assertFails {
+                repository.insertElement(element2SameSeq)
+            }
         }
 }

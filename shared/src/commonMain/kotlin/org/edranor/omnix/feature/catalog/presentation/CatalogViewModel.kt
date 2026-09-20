@@ -62,7 +62,9 @@ import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.inventory.domain.LocationModel
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
+import org.edranor.omnix.feature.referencedata.domain.ConditionModel
 import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepository
 import org.edranor.omnix.ui.components.table.LayoutMode
 
 /**
@@ -102,6 +104,7 @@ class CatalogViewModel(
     private val deleteCatalogItemsUseCase: DeleteCatalogItemsUseCase =
         DeleteCatalogItemsUseCase(repository),
     private val inventoryRepository: InventoryRepository? = null,
+    private val conditionsRepository: ConditionsRepository? = null,
     variantsRepository: VariantsRepository? = null,
     imageRepository: ImageRepository? = null,
 ) : ViewModel() {
@@ -130,6 +133,20 @@ class CatalogViewModel(
                 } else {
                     inventoryRepository?.getAllLocationViews() ?: flowOf(emptyList())
                 }
+            }
+
+    val conditions: Flow<List<ConditionModel>> =
+        _state
+            .map { it.activeCategoryId }
+            .distinctUntilChanged()
+            .flatMapLatest { catId ->
+                conditionsRepository?.getAllConditions(-1, 0)?.map { list ->
+                    if (catId != null) {
+                        list.filter { it.categoryId == null || it.categoryId == catId }
+                    } else {
+                        list
+                    }
+                } ?: flowOf(emptyList())
             }
 
     private val _uiEvents = MutableSharedFlow<String>()
@@ -309,7 +326,7 @@ class CatalogViewModel(
                 processIntent(CatalogIntent.SetSearchQuery(newQuery))
             }
             is CatalogIntent.DeleteAllMatchingItems -> handleDeleteAllMatchingItems(intent.onSuccess, intent.onError)
-            is CatalogIntent.BulkAddToInventory -> handleBulkAddToInventory(intent.locationId, intent.onSuccess, intent.onError)
+            is CatalogIntent.BulkAddToInventory -> handleBulkAddToInventory(intent.options, intent.onSuccess, intent.onError)
             is CatalogIntent.BulkAddToWishlist -> handleBulkAddToWishlist(intent.onSuccess, intent.onError)
             is CatalogIntent.UpdateCategorySchema -> handleUpdateCategorySchema(intent.newSchema)
             is CatalogIntent.UpdateCategoryInventorySchema -> handleUpdateCategoryInventorySchema(intent.newSchema)
@@ -551,7 +568,7 @@ class CatalogViewModel(
     ) = processIntent(CatalogIntent.DeleteAllMatchingItems(onSuccess, onError))
 
     private fun handleBulkAddToInventory(
-        locationId: String,
+        options: BulkAddToInventoryOptions,
         onSuccess: (() -> Unit)?,
         onError: ((String) -> Unit)?,
     ) {
@@ -570,19 +587,25 @@ class CatalogViewModel(
                         InventoryItemModel(
                             id = "inv_" + generateUuidString(),
                             referenceItemId = refItem.id,
-                            conditionId = null,
-                            status = InventoryStatus.OWNED,
-                            purchasePrice = null,
-                            acquisitionDate = null,
+                            conditionId = options.conditionId,
+                            status = options.status,
+                            purchasePrice = options.purchasePrice,
+                            acquisitionDate = options.acquisitionDate?.takeIf { it.isNotBlank() },
                             customAttributes = "{}",
+                            currentValue = options.currentValue,
+                            acquiredFrom = options.acquiredFrom?.takeIf { it.isNotBlank() },
                             locationQuantities =
-                                listOf(
-                                    InventoryItemLocationQuantityModel(
-                                        locationId = locationId,
-                                        locationName = null,
-                                        quantity = 1,
-                                    ),
-                                ),
+                                if (!options.locationId.isNullOrBlank()) {
+                                    listOf(
+                                        InventoryItemLocationQuantityModel(
+                                            locationId = options.locationId,
+                                            locationName = null,
+                                            quantity = options.quantity.coerceAtLeast(1),
+                                        ),
+                                    )
+                                } else {
+                                    emptyList()
+                                },
                         )
                     }
                 invRepo.insertInventoryItems(inventoryItems)
@@ -634,12 +657,19 @@ class CatalogViewModel(
         }
     }
 
+    /** Adds all items matching current active filter query to inventory with the specified options. */
+    fun bulkAddToInventory(
+        options: BulkAddToInventoryOptions,
+        onSuccess: (() -> Unit)? = null,
+        onError: ((String) -> Unit)? = null,
+    ) = processIntent(CatalogIntent.BulkAddToInventory(options, onSuccess, onError))
+
     /** Adds all items matching current active filter query to inventory at the specified location. */
     fun bulkAddToInventory(
         locationId: String,
         onSuccess: (() -> Unit)? = null,
         onError: ((String) -> Unit)? = null,
-    ) = processIntent(CatalogIntent.BulkAddToInventory(locationId, onSuccess, onError))
+    ) = bulkAddToInventory(BulkAddToInventoryOptions(locationId = locationId), onSuccess, onError)
 
     /** Adds all items matching current active filter query to the user's wishlist. */
     fun bulkAddToWishlist(

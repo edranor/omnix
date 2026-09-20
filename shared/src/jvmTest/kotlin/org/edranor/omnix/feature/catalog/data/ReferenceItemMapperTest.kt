@@ -335,6 +335,7 @@ class ReferenceItemMapperTest {
                 category_name = "Stamps",
                 country_name = "United Kingdom",
                 country_code = "GB",
+                country_display_name = "UK",
                 country_short_name = "UK",
                 catalog_code = "SG 10",
                 default_catalog_name = "SG",

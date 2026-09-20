@@ -1,7 +1,7 @@
 CREATE TABLE custom_script (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL,
-    script_content TEXT NOT NULL
+    name TEXT NOT NULL UNIQUE CHECK (length(trim(name)) > 0),
+    script_content TEXT NOT NULL CHECK (length(trim(script_content)) > 0)
 );
 
 selectAll:

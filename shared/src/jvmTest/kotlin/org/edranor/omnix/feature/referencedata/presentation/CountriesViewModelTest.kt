@@ -97,6 +97,7 @@ class CountriesViewModelTest {
             val countries = viewModel.countries.first { it.isNotEmpty() }
             assertEquals(1, countries.size)
             assertEquals("United Kingdom", countries[0].name)
+            assertEquals("UK", countries[0].displayName)
         }
 
     @Test

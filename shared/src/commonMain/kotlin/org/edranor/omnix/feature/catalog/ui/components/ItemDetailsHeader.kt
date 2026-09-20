@@ -93,8 +93,8 @@ fun ItemDetailsHeader(
             val subtitleParts =
                 if (item != null) {
                     listOfNotNull(
-                        item.countryName?.trim()?.takeIf { it.isNotEmpty() }
-                            ?: item.countryShortName?.trim()?.takeIf { it.isNotEmpty() },
+                        item.countryDisplayName?.trim()?.takeIf { it.isNotEmpty() }
+                            ?: item.countryName?.trim()?.takeIf { it.isNotEmpty() },
                         (item.issueYear?.toString() ?: item.issueDate)?.trim()?.takeIf { it.isNotEmpty() },
                         item.displayFaceValue.trim().takeIf { it != "Unknown" && it.isNotEmpty() }
                             ?: item.faceValue?.trim()?.takeIf { it.isNotEmpty() },

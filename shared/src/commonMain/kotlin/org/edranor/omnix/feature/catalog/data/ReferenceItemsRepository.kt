@@ -652,9 +652,22 @@ class ReferenceItemsRepositoryImpl(
         }
     }
 
+    override suspend fun getAllDenominations(): List<String> =
+        withContext(dispatcher) {
+            queries.getAllDenominations(10000L, 0L)
+                .executeAsList()
+                .mapNotNull { it.name }
+                .filter { it.isNotBlank() }
+                .distinct()
+                .sorted()
+        }
+
     override suspend fun getDenominationsByCountryId(countryId: String): List<String> =
         withContext(dispatcher) {
-            queries.getCountryDenominations(countryId).executeAsList().mapNotNull { it.name }.sorted()
+            queries.getCountryDenominations(countryId).executeAsList()
+                .mapNotNull { it.display_name?.takeIf { d -> d.isNotBlank() } ?: it.name }
+                .distinct()
+                .sorted()
         }
 
     override suspend fun getOrCreateDenominationId(
@@ -663,7 +676,9 @@ class ReferenceItemsRepositoryImpl(
         symbol: String?,
     ): String =
         withContext(dispatcher) {
-            val existing = queries.getDenominationByNameAndCountry(denom, countryId).executeAsOneOrNull()
+            val existing =
+                queries.getDenominationByNameOrDisplayNameAndCountry(denom, countryId).executeAsOneOrNull()
+                    ?: queries.getDenominationByNameAndCountry(denom, countryId).executeAsOneOrNull()
             if (existing != null) {
                 existing.id
             } else {
@@ -708,7 +723,7 @@ class ReferenceItemsRepositoryImpl(
         val existing = queries.getCountryByName(name).executeAsOneOrNull()
         if (existing != null) return existing.id
         val newId = "co_${name.hashCode().toUInt()}"
-        queries.insertCountry(newId, name, null, null)
+        queries.insertCountry(newId, name, null, name)
         return newId
     }
 

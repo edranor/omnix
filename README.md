@@ -9,6 +9,8 @@ Omnix stands out by offering a powerful, unified experience tailored to the need
 - **Built-in Page Sets & Album Generation**: Design digital album pages using Jinja/Pebble templates and compile professional, printable PDF pages directly from your collection data via native AlbumEasy integration.
 - **Dynamic & Universal:** Whether you collect stamps, coins, or postcards, Omnix’s dynamic database schema and highly customizable UI layouts adapt perfectly to any collectible type.
 
+[![Omnix Catalog Table View](screenshots/catalog_table_view.png)](screenshots/catalog_table_view.png)
+
 ## Features
 
 - **Clean & Scalable Architecture**: Built on Clean Architecture principles with decoupled Domain Use Cases, pure repository interfaces across all 11 domains, Koin DI, and high-performance SQLDelight database views (`reference_item_view`, `inventory_item_location_view`, `inventory_item_view`, `category_summary_view`, `printable_page_element_view`, `country_summary_view`, `publisher_summary_view`, `location_view`, `saved_dataset_view`).
@@ -22,6 +24,24 @@ Omnix stands out by offering a powerful, unified experience tailored to the need
 - **Financial & Disposition Tracking**: Full collector-centric lifecycle management with acquisition source/dealer tracking (`acquired_from`), market valuation (`current_value`), automated unrealized gain/loss calculation, and realized disposition tracking (`sold_price`, `sold_date`, `disposition_notes`, realized gain/loss) for `SOLD` and `TRADED` items with relaxed location requirements for disposed copies. Includes bulk status and location transfer tools.
 - **Data Transfer & QuickJS Importers**: Import and export native JSON snapshots with embedded images, or CSV files for spreadsheet curation. Run user-defined JavaScript parsing scripts directly inside the app with the embedded QuickJS engine to import data from any source.
 - **Plugins & Two-Way IPC**: Extend functionality with external tools or local scripts via a two-way JSON pipeline (e.g., the [Mobile Capture Plugin](plugins/mobile_bridge/README.md) allows you to capture item images directly from your smartphone).
+
+## Screenshots
+
+### Catalog Browsing
+
+| Table View with Filter Chips | Multi-Column Card View |
+| :---: | :---: |
+| [![Catalog Table View](screenshots/catalog_table_view.png)](screenshots/catalog_table_view.png) | [![Catalog Card View](screenshots/catalog_card_view.png)](screenshots/catalog_card_view.png) |
+
+| Gallery / Grid View | Physical Inventory Tracking |
+| :---: | :---: |
+| [![Catalog Gallery View](screenshots/catalog_gallery_view.png)](screenshots/catalog_gallery_view.png) | [![Inventory Card View](screenshots/inventory_card_view.png)](screenshots/inventory_card_view.png) |
+
+### Digital Album Page Design & Generation
+
+| Visual Page Editor | Compiled Printable PDF Output |
+| :---: | :---: |
+| [![Album Page Editor](screenshots/album_page_editor.png)](screenshots/album_page_editor.png) | [![Compiled Album Page PDF](screenshots/album_page_pdf_preview.png)](screenshots/album_page_pdf_preview.png) |
 
 ## Project Structure
 

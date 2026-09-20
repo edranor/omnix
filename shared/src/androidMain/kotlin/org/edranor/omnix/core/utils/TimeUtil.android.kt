@@ -25,3 +25,13 @@ actual fun getFormattedTimestamp(): String {
     val formatter = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault())
     return formatter.format(Date())
 }
+
+/**
+ * Returns the current system date formatted in ISO-8601 representation (YYYY-MM-DD).
+ *
+ * @return Current date string.
+ */
+actual fun getCurrentIsoDate(): String {
+    val formatter = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+    return formatter.format(Date())
+}

@@ -202,10 +202,10 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                             onSave = {
                                     name,
                                     code,
-                                    shortName,
+                                    displayName,
                                     catalogs,
                                 ->
-                                vm.processIntent(CountriesViewModel.Intent.SaveCountry(name, code, shortName, catalogs))
+                                vm.processIntent(CountriesViewModel.Intent.SaveCountry(name, code, displayName, catalogs))
                             },
                             onClearError = { vm.processIntent(CountriesViewModel.Intent.ClearError) },
                         )
@@ -228,7 +228,15 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                             onAttemptDelete = { vm.processIntent(CategoriesViewModel.Intent.AttemptDeleteCategory(it)) },
                             onConfirmDelete = { vm.processIntent(CategoriesViewModel.Intent.ConfirmDeleteCategory) },
                             onCancelDelete = { vm.processIntent(CategoriesViewModel.Intent.CancelDeleteCategory) },
-                            onSave = { code, name, schemaDefinition, defaultCatalogId, reapplySchema, inventorySchemaDefinition ->
+                            onSave = {
+                                    code,
+                                    name,
+                                    schemaDefinition,
+                                    defaultCatalogId,
+                                    reapplySchema,
+                                    inventorySchemaDefinition,
+                                    displayName,
+                                ->
                                 vm.processIntent(
                                     CategoriesViewModel.Intent.SaveCategory(
                                         code = code,
@@ -237,6 +245,7 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                                         defaultCatalogId = defaultCatalogId,
                                         reapplySchema = reapplySchema,
                                         inventorySchemaDefinition = inventorySchemaDefinition,
+                                        displayName = displayName,
                                     ),
                                 )
                             },

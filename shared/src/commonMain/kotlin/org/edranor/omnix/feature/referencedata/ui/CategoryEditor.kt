@@ -181,7 +181,7 @@ fun SchemaEditorWrapper(
  * @param onAttemptDelete Callback when the user initiates a deletion of a category.
  * @param onConfirmDelete Callback when the user confirms the deletion.
  * @param onCancelDelete Callback to cancel an ongoing deletion.
- * @param onSave Callback to save a category with its name, schema definition, default catalog ID, and reapply flag.
+ * @param onSave Callback to save a category with its code, name, schema definition, default catalog ID, reapply flag, inventory schema definition, and display name.
  * @param onInferSchema Callback to infer schema fields from existing category data.
  * @param onClearError Callback to dismiss the error dialog.
  * @param onFetchOrphanKeys Callback to fetch orphan/suggested keys for the category.
@@ -208,6 +208,7 @@ fun CategoryEditor(
         defaultCatalogId: String?,
         reapplySchema: Boolean,
         inventorySchemaDefinition: String?,
+        displayName: String?,
     ) -> Unit,
     onInferSchema: suspend (categoryId: String, currentSchema: String) -> String,
     onClearError: () -> Unit,
@@ -216,13 +217,14 @@ fun CategoryEditor(
 ) {
     val columns =
         listOf(
-            CrudColumn<CategoryModel>("Code", 1.5f) { Text(it.code ?: "-") },
-            CrudColumn<CategoryModel>("Name", 2f) { Text(it.name) },
+            CrudColumn<CategoryModel>("Code", 1.2f) { Text(it.code ?: "-") },
+            CrudColumn<CategoryModel>("Name", 1.8f) { Text(it.name) },
+            CrudColumn<CategoryModel>("Display Name", 1.8f) { Text(it.displayName ?: "-") },
             CrudColumn<CategoryModel>("Schema", 1f) {
                 val text = if (it.schemaDefinition.isBlank() || it.schemaDefinition == "[]") "[]" else "[...]"
                 Text(text)
             },
-            CrudColumn<CategoryModel>("Default Catalog", 1f) {
+            CrudColumn<CategoryModel>("Default Catalog", 1.2f) {
                 val c = catalogs.find { cat -> cat.id == it.defaultCatalogId }
                 Text(if (c != null) "${c.name} (${c.code})" else "-")
             },
@@ -258,7 +260,7 @@ fun CategoryEditor(
                     onClose = { directSchemaEditCategory = null },
                     onSave = { newSchema, newInventorySchema, reapply ->
                         onSetEditing(cat)
-                        onSave(cat.code ?: "", cat.name, newSchema, cat.defaultCatalogId, reapply, newInventorySchema)
+                        onSave(cat.code ?: "", cat.name, newSchema, cat.defaultCatalogId, reapply, newInventorySchema, cat.displayName)
                         directSchemaEditCategory = null
                     },
                 )
@@ -267,6 +269,7 @@ fun CategoryEditor(
             if (isAdding || editingCategory != null) {
                 var code by remember(isAdding, editingCategory) { mutableStateOf(editingCategory?.code ?: "") }
                 var name by remember(isAdding, editingCategory) { mutableStateOf(editingCategory?.name ?: "") }
+                var displayName by remember(isAdding, editingCategory) { mutableStateOf(editingCategory?.displayName ?: "") }
                 var schemaDefinition by remember(isAdding, editingCategory) { mutableStateOf(editingCategory?.schemaDefinition ?: "[]") }
                 var defaultCatalogId by remember(isAdding, editingCategory) { mutableStateOf(editingCategory?.defaultCatalogId) }
                 var dropdownExpanded by remember { mutableStateOf(false) }
@@ -282,7 +285,15 @@ fun CategoryEditor(
                     if (schemaDefinition.isNotBlank() && schemaDefinition != "[]" && !onValidateSchema(schemaDefinition)) {
                         jsonError = "Invalid Schema Definition"
                     } else {
-                        onSave(code, name, schemaDefinition, defaultCatalogId, false, editingCategory?.inventorySchemaDefinition)
+                        onSave(
+                            code,
+                            name,
+                            schemaDefinition,
+                            defaultCatalogId,
+                            false,
+                            editingCategory?.inventorySchemaDefinition,
+                            displayName.takeIf { it.isNotBlank() },
+                        )
                     }
                 }
 
@@ -307,6 +318,15 @@ fun CategoryEditor(
                                 value = name,
                                 onValueChange = { name = it },
                                 label = { Text(stringResource(Res.string.name_e_g_stamps)) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                            )
+
+                            OutlinedTextField(
+                                value = displayName,
+                                onValueChange = { displayName = it },
+                                label = { Text("Display Name (optional)") },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),

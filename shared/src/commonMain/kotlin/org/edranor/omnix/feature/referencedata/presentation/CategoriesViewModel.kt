@@ -90,7 +90,7 @@ class CategoriesViewModel(
         /** Cancels pending category deletion. */
         data object CancelDeleteCategory : Intent
 
-        /** Saves a category's code, name, schema, and optional default catalog. */
+        /** Saves a category's code, name, schema, optional default catalog, and optional display name. */
         data class SaveCategory(
             val code: String,
             val name: String,
@@ -98,6 +98,7 @@ class CategoriesViewModel(
             val defaultCatalogId: String?,
             val reapplySchema: Boolean = false,
             val inventorySchemaDefinition: String? = null,
+            val displayName: String? = null,
         ) : Intent
 
         /** Triggers schema reapplication for all items within a category. */
@@ -158,6 +159,7 @@ class CategoriesViewModel(
                     intent.defaultCatalogId,
                     intent.reapplySchema,
                     intent.inventorySchemaDefinition,
+                    intent.displayName,
                 )
             is Intent.TriggerReapplySchema -> triggerReapplySchema(intent.categoryId)
         }
@@ -288,16 +290,18 @@ class CategoriesViewModel(
         defaultCatalogId: String?,
         reapplySchema: Boolean = false,
         inventorySchemaDefinition: String? = null,
+        displayName: String? = null,
     ) {
         viewModelScope.launch {
             try {
                 withContext(defaultDispatcher) {
                     if (_state.value.isAddingCategory) {
                         repository.addCategory(
-                            code,
-                            name,
-                            schemaDefinition.takeIf { it.isNotBlank() },
-                            defaultCatalogId,
+                            code = code,
+                            name = name,
+                            schemaDefinition = schemaDefinition.takeIf { it.isNotBlank() },
+                            defaultCatalogId = defaultCatalogId,
+                            displayName = displayName,
                         )
                     } else {
                         _state.value.editingCategory?.let { category ->
@@ -308,6 +312,7 @@ class CategoriesViewModel(
                                 schemaDefinition = schemaDefinition.takeIf { it.isNotBlank() },
                                 defaultCatalogId = defaultCatalogId,
                                 inventorySchemaDefinition = inventorySchemaDefinition ?: category.inventorySchemaDefinition,
+                                displayName = displayName,
                             )
                             if (reapplySchema) {
                                 triggerReapplySchema(category.id)

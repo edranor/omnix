@@ -1,5 +1,7 @@
 package org.edranor.omnix.feature.catalog.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import org.edranor.omnix.feature.catalog.domain.FieldDataType
@@ -378,5 +380,41 @@ class SchemaEditorViewTest {
         composeTestRule
             .onNodeWithText("Database mapping: inventory_item.condition_id / condition_grade.description")
             .assertIsDisplayed()
+    }
+
+    @Test
+    fun testSchemaEditorView_editingFieldDoesNotCollapseAccordion() {
+        val initialSchema =
+            listOf(
+                FieldDefinition(name = "Format", label = "Format", type = FieldDataType.TEXT),
+            )
+
+        composeTestRule.setContent {
+            var schemaState by androidx.compose.runtime.remember {
+                androidx.compose.runtime.mutableStateOf(initialSchema)
+            }
+            SchemaEditorView(
+                schema = schemaState,
+                onUpdateSchema = { schemaState = it },
+                onClose = {},
+            )
+        }
+
+        // Expand "Format" accordion
+        composeTestRule.onNodeWithText("Format").performClick()
+        composeTestRule.waitForIdle()
+
+        // Field Type button should be displayed showing "text"
+        composeTestRule.onNodeWithText("text").assertIsDisplayed()
+
+        // Click to open type dropdown and select "LIST"
+        composeTestRule.onNodeWithText("text").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("LIST").performClick()
+        composeTestRule.waitForIdle()
+
+        // The accordion item must stay expanded.
+        composeTestRule.onNodeWithText("List Source:").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Existing Values").assertIsDisplayed()
     }
 }

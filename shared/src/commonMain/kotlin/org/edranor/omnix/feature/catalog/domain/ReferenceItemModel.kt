@@ -229,6 +229,8 @@ data class ReferenceItemModel(
     val issue_date: String? get() = issueDate
     val face_value: String get() = displayFaceValue
     val country_name: String? get() = countryName
+    val country_display_name: String? get() = countryShortName
+    val countryDisplayName: String? get() = countryShortName
     val country_short_name: String? get() = countryShortName
     val category_name: String? get() = categoryName
     val category_code: String? get() = categoryCode

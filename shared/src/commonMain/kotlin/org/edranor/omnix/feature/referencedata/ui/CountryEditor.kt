@@ -70,7 +70,7 @@ import org.jetbrains.compose.resources.stringResource
  * @param onAttemptDelete Callback when the user initiates a deletion of a country.
  * @param onConfirmDelete Callback when the user confirms the deletion.
  * @param onCancelDelete Callback to cancel an ongoing deletion.
- * @param onSave Callback to save a country with its name, code, short name, and default catalogs mapping.
+ * @param onSave Callback to save a country with its name, code, display name, and default catalogs mapping.
  * @param onClearError Callback to dismiss the error dialog.
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -93,7 +93,7 @@ fun CountryEditor(
     onSave: (
         name: String,
         code: String,
-        shortName: String,
+        displayName: String,
         defaultCatalogs: Map<String, String?>,
     ) -> Unit,
     onClearError: () -> Unit,
@@ -102,7 +102,7 @@ fun CountryEditor(
         listOf(
             CrudColumn<CountryModel>("Name", 2f) { Text(it.name) },
             CrudColumn<CountryModel>("ISO Code", 1f) { Text(it.code ?: "-") },
-            CrudColumn<CountryModel>("Short Name", 1f) { Text(it.shortName ?: "-") },
+            CrudColumn<CountryModel>("Display Name", 1f) { Text(it.displayName ?: "-") },
         )
 
     CrudListEditor(
@@ -116,7 +116,7 @@ fun CountryEditor(
             if (isAdding || editingCountry != null) {
                 var name by remember(isAdding, editingCountry) { mutableStateOf(editingCountry?.name ?: "") }
                 var code by remember(isAdding, editingCountry) { mutableStateOf(editingCountry?.code ?: "") }
-                var shortName by remember(isAdding, editingCountry) { mutableStateOf(editingCountry?.shortName ?: "") }
+                var displayName by remember(isAdding, editingCountry) { mutableStateOf(editingCountry?.displayName ?: "") }
 
                 var defaultCatalogs by remember(isAdding, editingCountry, countryDefaultCatalogs) {
                     mutableStateOf(countryDefaultCatalogs)
@@ -153,14 +153,14 @@ fun CountryEditor(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             OutlinedTextField(
-                                value = shortName,
-                                onValueChange = { shortName = it },
-                                label = { Text(stringResource(Res.string.short_name_e_g_uk)) },
+                                value = displayName,
+                                onValueChange = { displayName = it },
+                                label = { Text(stringResource(Res.string.display_name_e_g_uk)) },
                                 singleLine = true,
                                 modifier =
                                     Modifier.fillMaxWidth().onKeyEvent {
                                         if (it.type == KeyEventType.KeyUp && it.key == Key.Enter) {
-                                            onSave(name, code, shortName, defaultCatalogs)
+                                            onSave(name, code, displayName, defaultCatalogs)
                                             true
                                         } else {
                                             false
@@ -229,7 +229,7 @@ fun CountryEditor(
                         }
                     },
                     confirmButton = {
-                        Button(onClick = { onSave(name, code, shortName, defaultCatalogs) }) { Text(stringResource(Res.string.save)) }
+                        Button(onClick = { onSave(name, code, displayName, defaultCatalogs) }) { Text(stringResource(Res.string.save)) }
                     },
                     dismissButton = {
                         TextButton(onClick = {

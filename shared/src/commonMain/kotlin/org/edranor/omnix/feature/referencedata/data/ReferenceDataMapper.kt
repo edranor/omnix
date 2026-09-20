@@ -43,6 +43,7 @@ fun Category_schema.toDomainModel(gradingDefaultsManager: CategoryGradingDefault
         id = id,
         code = code,
         name = name,
+        displayName = display_name,
         schemaDefinition = schema_definition ?: "[]",
         inventorySchemaDefinition =
             inventory_schema_definition?.takeIf { it != "[]" }
@@ -59,6 +60,7 @@ fun Category_summary_view.toDomainModel(gradingDefaultsManager: CategoryGradingD
         id = id,
         code = code,
         name = name,
+        displayName = display_name,
         uiSchema = ui_schema,
         validationSchema = validation_schema,
         schemaDefinition = schema_definition ?: "[]",
@@ -94,7 +96,7 @@ fun Country.toDomainModel(): CountryModel {
         id = id,
         name = name,
         code = code,
-        shortName = short_name,
+        displayName = display_name,
     )
 }
 
@@ -106,7 +108,7 @@ fun Country_summary_view.toDomainModel(): CountrySummaryModel {
         id = id,
         name = name,
         code = code,
-        shortName = short_name,
+        displayName = display_name,
         createdAt = created_at,
         totalReferenceItems = total_reference_items,
         totalInventoryItems = total_inventory_items,

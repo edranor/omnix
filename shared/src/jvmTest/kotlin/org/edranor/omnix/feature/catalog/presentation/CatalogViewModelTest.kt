@@ -632,6 +632,103 @@ class CatalogViewModelTest {
         }
 
     @Test
+    fun testCatalogViewModel_bulkAddToInventoryWithOptions() =
+        runTest(testDispatcher) {
+            val invRepo = org.edranor.omnix.feature.inventory.data.InventoryRepository(database, dispatcher = testDispatcher)
+            val condRepo = org.edranor.omnix.feature.referencedata.data.ConditionsRepository(database, dispatcher = testDispatcher)
+
+            categoriesRepository.addCategory(
+                code = "postcards",
+                name = "Postcards",
+                schemaDefinition = "[]",
+                defaultCatalogId = null,
+            )
+            val category = categoriesRepository.getAllCategories().first().find { it.code == "postcards" }!!
+
+            condRepo.addCondition("MINT", "Mint Condition", category.id)
+            val conditions = condRepo.getAllConditions().first()
+            val cond = conditions.find { it.code == "MINT" }!!
+
+            val loc =
+                org.edranor.omnix.feature.inventory.domain.LocationModel(
+                    id = "loc-postcards-1",
+                    parentLocationId = null,
+                    type = "ALBUM",
+                    name = "Album A",
+                    categoryId = category.id,
+                )
+            invRepo.insertLocation(loc)
+
+            val item1 =
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "ref-pc-1",
+                    categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId(category.id),
+                    title = "Postcard 1",
+                )
+            val item2 =
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "ref-pc-2",
+                    categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId(category.id),
+                    title = "Postcard 2",
+                )
+            repository.insertReferenceItem(item1)
+            repository.insertReferenceItem(item2)
+
+            val viewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    exportUseCases = null,
+                    searchUseCases = null,
+                    imageManagementUseCases = null,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
+                    inventoryRepository = invRepo,
+                    conditionsRepository = condRepo,
+                )
+
+            viewModel.setActiveCategory(category.id)
+            advanceUntilIdle()
+
+            // Verify conditions flow returns the category-scoped condition
+            val activeConditions = viewModel.conditions.first()
+            assertTrue(activeConditions.any { it.code == "MINT" })
+
+            var successCalled = false
+            val options =
+                BulkAddToInventoryOptions(
+                    locationId = "loc-postcards-1",
+                    quantity = 2,
+                    conditionId = cond.id,
+                    status = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED,
+                    purchasePrice = 15.50,
+                    currentValue = 25.00,
+                    acquiredFrom = "Vintage Fair",
+                    acquisitionDate = "2026-06-15",
+                )
+
+            viewModel.bulkAddToInventory(
+                options = options,
+                onSuccess = { successCalled = true },
+            )
+            advanceUntilIdle()
+
+            assertTrue(successCalled)
+            val allInvItems = invRepo.getAllInventoryItems().first().filter { it.referenceItemId in listOf("ref-pc-1", "ref-pc-2") }
+            assertEquals(2, allInvItems.size)
+            assertTrue(allInvItems.all { it.conditionId == cond.id })
+            assertTrue(allInvItems.all { it.purchasePrice == 15.50 })
+            assertTrue(allInvItems.all { it.currentValue == 25.00 })
+            assertTrue(allInvItems.all { it.acquiredFrom == "Vintage Fair" })
+            assertTrue(allInvItems.all { it.acquisitionDate == "2026-06-15" })
+            assertTrue(allInvItems.all { it.locationQuantities.any { l -> l.locationId == "loc-postcards-1" && l.quantity == 2 } })
+        }
+
+    @Test
     fun testCatalogViewModel_bulkAddToWishlist() =
         runTest(testDispatcher) {
             val invRepo = org.edranor.omnix.feature.inventory.data.InventoryRepository(database, dispatcher = testDispatcher)

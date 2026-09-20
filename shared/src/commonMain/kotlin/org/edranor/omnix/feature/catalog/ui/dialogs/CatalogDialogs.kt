@@ -2,6 +2,7 @@ package org.edranor.omnix.feature.catalog.ui.dialogs
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
@@ -10,9 +11,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import org.edranor.omnix.core.utils.getCurrentIsoDate
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
+import org.edranor.omnix.feature.catalog.presentation.BulkAddToInventoryOptions
+import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.inventory.domain.LocationModel
+import org.edranor.omnix.feature.referencedata.domain.ConditionModel
 
 @Composable
 fun DeleteDatasetDialog(
@@ -158,7 +164,8 @@ fun BulkDeleteDialog(
 }
 
 /**
- * Confirmation dialog for bulk adding matching reference items to the user's inventory at a chosen location.
+ * Confirmation dialog for bulk adding matching reference items to the user's inventory with customizable
+ * status, location, condition grade, quantity, financials, acquisition source, and date.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -166,32 +173,99 @@ fun BulkAddToInventoryDialog(
     showDialog: Boolean,
     totalCount: Long,
     locations: List<LocationModel>,
+    conditions: List<ConditionModel> = emptyList(),
     onDismissRequest: () -> Unit,
-    onConfirm: (locationId: String) -> Unit,
+    onConfirm: (options: BulkAddToInventoryOptions) -> Unit,
 ) {
     if (showDialog) {
+        var selectedStatus by remember { mutableStateOf(InventoryStatus.OWNED) }
+        var statusExpanded by remember { mutableStateOf(false) }
+
         var selectedLocationId by remember(locations) {
             mutableStateOf(locations.firstOrNull()?.id)
         }
         var locationExpanded by remember { mutableStateOf(false) }
 
+        var selectedConditionId by remember { mutableStateOf<Long?>(null) }
+        var conditionExpanded by remember { mutableStateOf(false) }
+
+        var quantityStr by remember { mutableStateOf("1") }
+        var purchasePriceStr by remember { mutableStateOf("") }
+        var currentValueStr by remember { mutableStateOf("") }
+        var acquiredFromStr by remember { mutableStateOf("") }
+        var acquisitionDateStr by remember { mutableStateOf("") }
+
+        val isLocationRequired = selectedStatus != InventoryStatus.WANTED
+        val isLocationValid = !isLocationRequired || (!selectedLocationId.isNullOrBlank() && locations.isNotEmpty())
+        val parsedQuantity = quantityStr.toIntOrNull()
+        val isQuantityValid = parsedQuantity != null && parsedQuantity > 0
+        val isPurchasePriceValid = purchasePriceStr.isBlank() || (purchasePriceStr.toDoubleOrNull()?.let { it >= 0.0 } == true)
+        val isCurrentValueValid = currentValueStr.isBlank() || (currentValueStr.toDoubleOrNull()?.let { it >= 0.0 } == true)
+        val isFormValid = isLocationValid && isQuantityValid && isPurchasePriceValid && isCurrentValueValid
+
+        val scrollState = rememberScrollState()
+
         AlertDialog(
+            modifier = Modifier.widthIn(min = 480.dp, max = 600.dp),
             onDismissRequest = onDismissRequest,
             title = { Text("Add to Inventory") },
             text = {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth().verticalScroll(scrollState).padding(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(
                         "Add all $totalCount matching items to your inventory.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
-                    Text(
-                        "Select destination location:",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    if (locations.isEmpty()) {
+
+                    // Status Dropdown
+                    ExposedDropdownMenuBox(
+                        expanded = statusExpanded,
+                        onExpandedChange = { statusExpanded = !statusExpanded },
+                    ) {
+                        OutlinedTextField(
+                            value =
+                                when (selectedStatus) {
+                                    InventoryStatus.OWNED -> "Owned"
+                                    InventoryStatus.WANTED -> "Wanted"
+                                    InventoryStatus.IN_TRANSIT -> "In Transit"
+                                    InventoryStatus.SOLD -> "Sold"
+                                    InventoryStatus.TRADED -> "Traded"
+                                },
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Status") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = statusExpanded) },
+                            modifier =
+                                Modifier
+                                    .menuAnchor(
+                                        androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                        true,
+                                    ).fillMaxWidth(),
+                        )
+                        ExposedDropdownMenu(
+                            expanded = statusExpanded,
+                            onDismissRequest = { statusExpanded = false },
+                        ) {
+                            listOf(
+                                InventoryStatus.OWNED to "Owned",
+                                InventoryStatus.WANTED to "Wanted",
+                                InventoryStatus.IN_TRANSIT to "In Transit",
+                            ).forEach { (status, label) ->
+                                DropdownMenuItem(
+                                    text = { Text(label) },
+                                    onClick = {
+                                        selectedStatus = status
+                                        statusExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    // Location Dropdown (Required if status != WANTED)
+                    if (isLocationRequired && locations.isEmpty()) {
                         Text(
                             "No locations available. Please create a location first.",
                             style = MaterialTheme.typography.bodyMedium,
@@ -203,12 +277,13 @@ fun BulkAddToInventoryDialog(
                             onExpandedChange = { locationExpanded = !locationExpanded },
                         ) {
                             val selectedLoc = locations.find { it.id == selectedLocationId }
-                            val displayText = selectedLoc?.fullPath ?: selectedLoc?.name ?: "Select Location"
+                            val displayText = selectedLoc?.fullPath ?: selectedLoc?.name ?: if (isLocationRequired) "Select Location" else "None"
                             OutlinedTextField(
                                 value = displayText,
                                 onValueChange = {},
                                 readOnly = true,
-                                label = { Text("Location *") },
+                                label = { Text(if (isLocationRequired) "Location *" else "Location (Optional)") },
+                                isError = isLocationRequired && selectedLocationId.isNullOrBlank(),
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = locationExpanded) },
                                 modifier =
                                     Modifier
@@ -221,6 +296,15 @@ fun BulkAddToInventoryDialog(
                                 expanded = locationExpanded,
                                 onDismissRequest = { locationExpanded = false },
                             ) {
+                                if (!isLocationRequired) {
+                                    DropdownMenuItem(
+                                        text = { Text("None") },
+                                        onClick = {
+                                            selectedLocationId = null
+                                            locationExpanded = false
+                                        },
+                                    )
+                                }
                                 locations.forEach { location ->
                                     DropdownMenuItem(
                                         text = { Text(location.fullPath ?: location.name) },
@@ -233,17 +317,132 @@ fun BulkAddToInventoryDialog(
                             }
                         }
                     }
+
+                    // Condition Dropdown
+                    if (conditions.isNotEmpty()) {
+                        ExposedDropdownMenuBox(
+                            expanded = conditionExpanded,
+                            onExpandedChange = { conditionExpanded = !conditionExpanded },
+                        ) {
+                            val selectedCond = conditions.find { it.id == selectedConditionId }
+                            val displayText = selectedCond?.description ?: selectedCond?.code ?: "None"
+                            OutlinedTextField(
+                                value = displayText,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Condition Grade (Optional)") },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = conditionExpanded) },
+                                modifier =
+                                    Modifier
+                                        .menuAnchor(
+                                            androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                            true,
+                                        ).fillMaxWidth(),
+                            )
+                            ExposedDropdownMenu(
+                                expanded = conditionExpanded,
+                                onDismissRequest = { conditionExpanded = false },
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("None") },
+                                    onClick = {
+                                        selectedConditionId = null
+                                        conditionExpanded = false
+                                    },
+                                )
+                                conditions.forEach { condition ->
+                                    DropdownMenuItem(
+                                        text = { Text(condition.description ?: condition.code) },
+                                        onClick = {
+                                            selectedConditionId = condition.id
+                                            conditionExpanded = false
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Quantity per item
+                    OutlinedTextField(
+                        value = quantityStr,
+                        onValueChange = { quantityStr = it },
+                        label = { Text("Quantity per Item *") },
+                        isError = !isQuantityValid,
+                        supportingText =
+                            if (!isQuantityValid) {
+                                { Text("Quantity must be a positive integer") }
+                            } else {
+                                null
+                            },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    // Financials: Purchase Price & Current Value
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        OutlinedTextField(
+                            value = purchasePriceStr,
+                            onValueChange = { purchasePriceStr = it },
+                            label = { Text("Purchase Price") },
+                            isError = !isPurchasePriceValid,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = currentValueStr,
+                            onValueChange = { currentValueStr = it },
+                            label = { Text("Current Value") },
+                            isError = !isCurrentValueValid,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    // Acquired From
+                    OutlinedTextField(
+                        value = acquiredFromStr,
+                        onValueChange = { acquiredFromStr = it },
+                        label = { Text("Acquired From (Vendor / Source)") },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    // Acquisition Date with "Today" shortcut
+                    OutlinedTextField(
+                        value = acquisitionDateStr,
+                        onValueChange = { acquisitionDateStr = it },
+                        label = { Text("Acquisition Date (YYYY-MM-DD)") },
+                        trailingIcon = {
+                            TextButton(
+                                onClick = { acquisitionDateStr = getCurrentIsoDate() },
+                            ) {
+                                Text("Today")
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        val locId = selectedLocationId
-                        if (locId != null) {
-                            onConfirm(locId)
-                        }
+                        onConfirm(
+                            BulkAddToInventoryOptions(
+                                locationId = selectedLocationId,
+                                quantity = parsedQuantity ?: 1,
+                                conditionId = selectedConditionId,
+                                status = selectedStatus,
+                                purchasePrice = purchasePriceStr.toDoubleOrNull(),
+                                currentValue = currentValueStr.toDoubleOrNull(),
+                                acquiredFrom = acquiredFromStr.takeIf { it.isNotBlank() },
+                                acquisitionDate = acquisitionDateStr.takeIf { it.isNotBlank() },
+                            ),
+                        )
                     },
-                    enabled = selectedLocationId != null && locations.isNotEmpty(),
+                    enabled = isFormValid,
                 ) {
                     Text("Add")
                 }

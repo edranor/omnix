@@ -21,73 +21,77 @@
 
 CREATE TABLE category_schema (
     id TEXT PRIMARY KEY,
-    code TEXT UNIQUE,
-    name TEXT NOT NULL,
-    ui_schema TEXT DEFAULT '{}',
-    validation_schema TEXT DEFAULT '{}',
-    schema_definition TEXT DEFAULT '[]',
-    inventory_schema_definition TEXT DEFAULT '[]',
+    code TEXT NOT NULL UNIQUE CHECK (length(trim(code)) > 0),
+    name TEXT NOT NULL UNIQUE CHECK (length(trim(name)) > 0),
+    display_name TEXT UNIQUE CHECK (display_name IS NULL OR length(trim(display_name)) > 0),
+    ui_schema TEXT DEFAULT '{}' CHECK (ui_schema IS NULL OR json_valid(ui_schema)),
+    validation_schema TEXT DEFAULT '{}' CHECK (validation_schema IS NULL OR json_valid(validation_schema)),
+    schema_definition TEXT DEFAULT '[]' CHECK (schema_definition IS NULL OR json_valid(schema_definition)),
+    inventory_schema_definition TEXT DEFAULT '[]' CHECK (inventory_schema_definition IS NULL OR json_valid(inventory_schema_definition)),
     default_publisher_id TEXT REFERENCES publisher(id),
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE data_source (
     id TEXT PRIMARY KEY,
-    name TEXT NOT NULL,
-    code TEXT
+    name TEXT NOT NULL UNIQUE CHECK (length(trim(name)) > 0),
+    code TEXT UNIQUE CHECK (code IS NULL OR length(trim(code)) > 0)
 );
 
 CREATE TABLE country (
     id TEXT PRIMARY KEY,
-    name TEXT NOT NULL UNIQUE,
-    code TEXT,
-    short_name TEXT,
+    name TEXT NOT NULL UNIQUE CHECK (length(trim(name)) > 0),
+    code TEXT CHECK (code IS NULL OR length(trim(code)) > 0),
+    display_name TEXT UNIQUE CHECK (display_name IS NULL OR length(trim(display_name)) > 0),
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE country_default_publisher (
-    country_id TEXT REFERENCES country(id) ON DELETE CASCADE,
-    category_id TEXT REFERENCES category_schema(id) ON DELETE CASCADE,
-    publisher_id TEXT REFERENCES publisher(id) ON DELETE CASCADE,
+    country_id TEXT NOT NULL REFERENCES country(id) ON DELETE CASCADE,
+    category_id TEXT NOT NULL REFERENCES category_schema(id) ON DELETE CASCADE,
+    publisher_id TEXT NOT NULL REFERENCES publisher(id) ON DELETE CASCADE,
     PRIMARY KEY (country_id, category_id)
 );
 
 CREATE TABLE country_denomination (
     id TEXT PRIMARY KEY,
     country_id TEXT NOT NULL REFERENCES country(id) ON DELETE CASCADE,
-    name TEXT NOT NULL,
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
     symbol TEXT,
-    display_name TEXT,
+    display_name TEXT CHECK (display_name IS NULL OR length(trim(display_name)) > 0),
     is_symbol_prefix INTEGER DEFAULT 0 CHECK (is_symbol_prefix IN (0, 1)),
-    base_multiplier REAL NOT NULL DEFAULT 1.0 CHECK (base_multiplier > 0)
+    base_multiplier REAL NOT NULL DEFAULT 1.0 CHECK (base_multiplier > 0),
+    UNIQUE(country_id, name),
+    UNIQUE(country_id, display_name)
 );
 
 CREATE TABLE denomination_import_rule (
     id TEXT PRIMARY KEY,
     category_id TEXT NOT NULL REFERENCES category_schema(id) ON DELETE CASCADE,
     country_id TEXT NOT NULL REFERENCES country(id) ON DELETE CASCADE,
-    import_match_string TEXT NOT NULL,
+    import_match_string TEXT NOT NULL CHECK (length(trim(import_match_string)) > 0),
     target_denomination_id TEXT NOT NULL REFERENCES country_denomination(id) ON DELETE CASCADE,
     value_multiplier REAL NOT NULL CHECK (value_multiplier > 0),
-    as_fraction INTEGER DEFAULT 0 CHECK (as_fraction IN (0, 1))
+    as_fraction INTEGER DEFAULT 0 CHECK (as_fraction IN (0, 1)),
+    UNIQUE (category_id, country_id, import_match_string)
 );
 
 CREATE TABLE reference_item (
     id TEXT PRIMARY KEY,
     category_id TEXT REFERENCES category_schema(id) ON DELETE SET NULL,
     country_id TEXT REFERENCES country(id) ON DELETE SET NULL,
-    title TEXT NOT NULL,
-    issue_year INTEGER,
+    title TEXT NOT NULL CHECK (length(trim(title)) > 0),
+    issue_year INTEGER CHECK (issue_year IS NULL OR (issue_year >= 1000 AND issue_year <= 9999)),
     issue_date TEXT,
-    issue_date_num INTEGER,
+    issue_date_num INTEGER CHECK (issue_date_num IS NULL OR (issue_date_num >= 10000101 AND issue_date_num <= 99991231)),
     face_value TEXT,
-    face_value_num REAL CHECK (face_value_num >= 0),
+    face_value_num REAL CHECK (face_value_num IS NULL OR face_value_num >= 0),
     denomination_id TEXT REFERENCES country_denomination(id) ON DELETE SET NULL,
     
     data_source_id TEXT REFERENCES data_source(id) ON DELETE SET NULL,
     data_source_item_id TEXT,
     
-    details TEXT DEFAULT '{}',
+    details TEXT DEFAULT '{}' CHECK (details IS NULL OR json_valid(details)),
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
     
@@ -104,14 +108,14 @@ CREATE TABLE reference_item_variant (
 
 CREATE TABLE publisher (
     id TEXT PRIMARY KEY,
-    code TEXT NOT NULL UNIQUE,
-    name TEXT NOT NULL
+    code TEXT NOT NULL UNIQUE CHECK (length(trim(code)) > 0),
+    name TEXT NOT NULL UNIQUE CHECK (length(trim(name)) > 0)
 );
 
 CREATE TABLE reference_item_publisher_code (
-    reference_item_id TEXT REFERENCES reference_item(id) ON DELETE CASCADE,
-    publisher_id TEXT REFERENCES publisher(id) ON DELETE CASCADE,
-    code_value TEXT NOT NULL,
+    reference_item_id TEXT NOT NULL REFERENCES reference_item(id) ON DELETE CASCADE,
+    publisher_id TEXT NOT NULL REFERENCES publisher(id) ON DELETE CASCADE,
+    code_value TEXT NOT NULL CHECK (length(trim(code_value)) > 0),
     PRIMARY KEY (reference_item_id, publisher_id)
 );
 
@@ -177,7 +181,8 @@ SELECT
     cs.name AS category_name,
     co.name AS country_name,
     co.code AS country_code,
-    co.short_name AS country_short_name,
+    co.display_name AS country_display_name,
+    co.display_name AS country_short_name,
     icc.code_value AS catalog_code,
     cat.code AS default_catalog_name,
     cat.name AS default_catalog_full_name,
@@ -211,15 +216,15 @@ CREATE TABLE location (
     id TEXT PRIMARY KEY,
     category_id TEXT REFERENCES category_schema(id) ON DELETE CASCADE,
     parent_location_id TEXT REFERENCES location(id) ON DELETE CASCADE,
-    type TEXT NOT NULL,
-    name TEXT NOT NULL,
+    type TEXT NOT NULL CHECK (length(trim(type)) > 0),
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE condition_grade (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    code TEXT NOT NULL,
-    description TEXT,
+    code TEXT NOT NULL CHECK (length(trim(code)) > 0),
+    description TEXT CHECK (description IS NULL OR length(trim(description)) > 0),
     category_id TEXT REFERENCES category_schema(id) ON DELETE CASCADE
 );
 
@@ -228,20 +233,20 @@ CREATE TABLE inventory_item (
     reference_item_id TEXT REFERENCES reference_item(id),
     condition_id INTEGER REFERENCES condition_grade(id),
     status TEXT DEFAULT 'OWNED' CHECK (status IN ('OWNED', 'WANTED', 'SOLD', 'TRADED', 'IN_TRANSIT')),
-    purchase_price REAL CHECK (purchase_price >= 0),
+    purchase_price REAL CHECK (purchase_price IS NULL OR purchase_price >= 0),
     acquisition_date TEXT,
-    custom_attributes TEXT DEFAULT '{}',
+    custom_attributes TEXT DEFAULT '{}' CHECK (custom_attributes IS NULL OR json_valid(custom_attributes)),
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-    current_value REAL CHECK (current_value >= 0),
+    current_value REAL CHECK (current_value IS NULL OR current_value >= 0),
     acquired_from TEXT,
-    sold_price REAL CHECK (sold_price >= 0),
+    sold_price REAL CHECK (sold_price IS NULL OR sold_price >= 0),
     sold_date TEXT,
     disposition_notes TEXT
 );
 
 CREATE TABLE inventory_item_location_quantity (
-    inventory_item_id TEXT REFERENCES inventory_item(id) ON DELETE CASCADE,
-    location_id TEXT REFERENCES location(id) ON DELETE CASCADE,
+    inventory_item_id TEXT NOT NULL REFERENCES inventory_item(id) ON DELETE CASCADE,
+    location_id TEXT NOT NULL REFERENCES location(id) ON DELETE CASCADE,
     quantity INTEGER DEFAULT 1 CHECK (quantity >= 1),
     PRIMARY KEY (inventory_item_id, location_id)
 );
@@ -255,7 +260,7 @@ CREATE INDEX idx_inventory_item_status ON inventory_item(status);
 
 CREATE TABLE page_set (
     id TEXT PRIMARY KEY,
-    name TEXT NOT NULL,
+    name TEXT NOT NULL UNIQUE CHECK (length(trim(name)) > 0),
     title TEXT,
     template_filename TEXT,
     page_width REAL CHECK (page_width > 0),
@@ -284,31 +289,37 @@ CREATE TABLE printable_page (
     footer TEXT,
     dataset_id TEXT REFERENCES saved_dataset(id) ON DELETE SET NULL,
     template_filename TEXT,
-    row_spacing REAL,
+    row_spacing REAL CHECK (row_spacing IS NULL OR row_spacing >= 0),
     font_family TEXT,
-    font_size REAL,
+    font_size REAL CHECK (font_size IS NULL OR font_size > 0),
     page_width REAL CHECK (page_width > 0),
     page_height REAL CHECK (page_height > 0),
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (page_set_id, sequence)
 );
 
 CREATE TABLE page_element (
     id TEXT PRIMARY KEY,
     page_id TEXT REFERENCES printable_page(id) ON DELETE CASCADE,
     sequence INTEGER NOT NULL CHECK (sequence >= 0),
-    element_type TEXT NOT NULL,
+    element_type TEXT NOT NULL CHECK (element_type IN ('ITEM', 'TEXT', 'SPACER', 'VSPACER', 'LINE_BREAK')),
     reference_item_id TEXT REFERENCES reference_item(id) ON DELETE SET NULL,
-    width REAL,
-    height REAL,
+    width REAL CHECK (width IS NULL OR width >= 0),
+    height REAL CHECK (height IS NULL OR height >= 0),
     text_content TEXT,
-    text_alignment TEXT CHECK (text_alignment IN ('LEFT', 'CENTER', 'RIGHT', 'JUSTIFY', 'FS', 'ES', 'LS', 'L', 'C', 'R')),
+    text_alignment TEXT CHECK (text_alignment IS NULL OR text_alignment IN ('LEFT', 'CENTER', 'RIGHT', 'JUSTIFY', 'FS', 'ES', 'LS', 'L', 'C', 'R')),
     font_family TEXT,
-    font_size REAL,
-    h_position REAL CHECK (h_position >= 0),
-    v_position REAL CHECK (v_position >= 0)
+    font_size REAL CHECK (font_size IS NULL OR font_size > 0),
+    h_position REAL CHECK (h_position IS NULL OR h_position >= 0),
+    v_position REAL CHECK (v_position IS NULL OR v_position >= 0),
+    UNIQUE (page_id, sequence)
 );
 
 CREATE INDEX idx_location_parent ON location(parent_location_id);
+CREATE UNIQUE INDEX idx_location_root_unique ON location(COALESCE(category_id, ''), name) WHERE parent_location_id IS NULL;
+CREATE UNIQUE INDEX idx_location_child_unique ON location(COALESCE(category_id, ''), parent_location_id, name) WHERE parent_location_id IS NOT NULL;
+CREATE UNIQUE INDEX idx_condition_grade_cat_code ON condition_grade(COALESCE(category_id, ''), code);
+CREATE UNIQUE INDEX idx_condition_grade_cat_desc ON condition_grade(COALESCE(category_id, ''), description) WHERE description IS NOT NULL;
 CREATE INDEX idx_printable_page_page_set ON printable_page(page_set_id);
 
 CREATE VIEW inventory_item_location_view AS
@@ -396,6 +407,7 @@ SELECT
     cs.id,
     cs.code,
     cs.name,
+    cs.display_name,
     cs.ui_schema,
     cs.validation_schema,
     cs.schema_definition,
@@ -440,7 +452,7 @@ SELECT
     c.id,
     c.name,
     c.code,
-    c.short_name,
+    c.display_name,
     c.created_at,
     COUNT(DISTINCT ri.id) AS total_reference_items,
     COUNT(DISTINCT ii.id) AS total_inventory_items,
@@ -494,12 +506,26 @@ insertCategory:
 INSERT OR IGNORE INTO category_schema (id, code, name, schema_definition, inventory_schema_definition, default_publisher_id)
 VALUES (?, ?, ?, ?, ?, ?);
 
+insertCategoryWithDisplayName:
+INSERT OR IGNORE INTO category_schema (id, code, name, schema_definition, inventory_schema_definition, default_publisher_id, display_name)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+
 upsertCategory:
 INSERT OR REPLACE INTO category_schema (id, code, name, schema_definition, inventory_schema_definition, default_publisher_id)
 VALUES (?, ?, ?, ?, ?, ?);
 
+upsertCategoryWithDisplayName:
+INSERT OR REPLACE INTO category_schema (id, code, name, schema_definition, inventory_schema_definition, default_publisher_id, display_name)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+
 getCategoryByCode:
 SELECT * FROM category_schema WHERE code = ? LIMIT 1;
+
+getCategoryByName:
+SELECT * FROM category_schema WHERE name = :nameOrDisplayName COLLATE NOCASE OR display_name = :nameOrDisplayName COLLATE NOCASE LIMIT 1;
+
+getCategoryByCodeOrName:
+SELECT * FROM category_schema WHERE code = :query COLLATE NOCASE OR name = :query COLLATE NOCASE OR display_name = :query COLLATE NOCASE LIMIT 1;
 
 getAllCategories:
 SELECT * FROM category_schema ORDER BY name ASC
@@ -507,6 +533,9 @@ LIMIT :limit OFFSET :offset;
 
 updateCategory:
 UPDATE category_schema SET code = ?, name = ?, schema_definition = ?, inventory_schema_definition = ?, default_publisher_id = ? WHERE id = ?;
+
+updateCategoryWithDisplayName:
+UPDATE category_schema SET code = ?, name = ?, schema_definition = ?, inventory_schema_definition = ?, default_publisher_id = ?, display_name = ? WHERE id = ?;
 
 deleteCategory:
 DELETE FROM category_schema WHERE id = ?;
@@ -528,6 +557,18 @@ SELECT * FROM category_summary_view WHERE code = ?;
 insertDataSource:
 INSERT OR REPLACE INTO data_source (id, name, code)
 VALUES (?, ?, ?);
+
+getDataSourceById:
+SELECT * FROM data_source WHERE id = ? LIMIT 1;
+
+getDataSourceByCode:
+SELECT * FROM data_source WHERE code = ? LIMIT 1;
+
+getDataSourceByName:
+SELECT * FROM data_source WHERE name = ? LIMIT 1;
+
+getDataSourceByCodeOrName:
+SELECT * FROM data_source WHERE code = :query COLLATE NOCASE OR name = :query COLLATE NOCASE LIMIT 1;
 
 getAllDataSources:
 SELECT * FROM data_source ORDER BY name ASC;
@@ -564,14 +605,14 @@ getCountryById:
 SELECT * FROM country WHERE id = ?;
 
 getCountryByName:
-SELECT * FROM country WHERE name = ?;
+SELECT * FROM country WHERE name = :nameOrDisplayName OR display_name = :nameOrDisplayName LIMIT 1;
 
 getAllCountries:
-SELECT * FROM country ORDER BY name ASC
+SELECT * FROM country ORDER BY display_name ASC, name ASC
 LIMIT :limit OFFSET :offset;
 
 updateCountry:
-UPDATE country SET name = ?, code = ?, short_name = ? WHERE id = ?;
+UPDATE country SET name = ?, code = ?, display_name = ? WHERE id = ?;
 
 deleteCountry:
 DELETE FROM country WHERE id = ?;
@@ -580,17 +621,17 @@ countCountryItems:
 SELECT COUNT(*) FROM reference_item WHERE country_id = ?;
 
 getAllCountrySummaries:
-SELECT * FROM country_summary_view ORDER BY name ASC;
+SELECT * FROM country_summary_view ORDER BY display_name ASC, name ASC;
 
 getCountrySummaryById:
 SELECT * FROM country_summary_view WHERE id = ?;
 
 insertCountry:
-INSERT INTO country (id, name, code, short_name)
+INSERT INTO country (id, name, code, display_name)
 VALUES (?, ?, ?, ?);
 
 upsertCountry:
-INSERT OR REPLACE INTO country (id, name, code, short_name)
+INSERT OR REPLACE INTO country (id, name, code, display_name)
 VALUES (?, ?, ?, ?);
 
 insertCountryDefaultPublisher:
@@ -608,10 +649,10 @@ INSERT OR REPLACE INTO country_denomination (id, country_id, name, symbol, displ
 VALUES (?, ?, ?, ?, ?, ?, ?);
 
 getCountryDenominations:
-SELECT * FROM country_denomination WHERE country_id = :countryId ORDER BY name ASC;
+SELECT * FROM country_denomination WHERE country_id = :countryId ORDER BY display_name ASC, name ASC;
 
 getAllDenominations:
-SELECT * FROM country_denomination ORDER BY name ASC
+SELECT * FROM country_denomination ORDER BY display_name ASC, name ASC
 LIMIT :limit OFFSET :offset;
 
 updateCountryDenomination:
@@ -619,6 +660,9 @@ UPDATE country_denomination SET symbol = ?, display_name = ?, is_symbol_prefix =
 
 getDenominationByNameAndCountry:
 SELECT * FROM country_denomination WHERE name = ? AND country_id = ? LIMIT 1;
+
+getDenominationByNameOrDisplayNameAndCountry:
+SELECT * FROM country_denomination WHERE (name = :nameOrDisplayName OR display_name = :nameOrDisplayName) AND country_id = :countryId LIMIT 1;
 
 getDenominationById:
 SELECT * FROM country_denomination WHERE id = ? LIMIT 1;
@@ -704,6 +748,12 @@ SELECT * FROM publisher WHERE code = ?;
 
 getPublisherById:
 SELECT * FROM publisher WHERE id = ?;
+
+getPublisherByName:
+SELECT * FROM publisher WHERE name = ?;
+
+getPublisherByCodeOrName:
+SELECT * FROM publisher WHERE code = :query COLLATE NOCASE OR name = :query COLLATE NOCASE LIMIT 1;
 
 
 getAllPublishers:
@@ -1174,11 +1224,12 @@ ORDER BY inv.id ASC, img.sort_order ASC, img.created_at ASC;
 CREATE TABLE saved_dataset (
     id TEXT PRIMARY KEY,
     category_id TEXT NOT NULL REFERENCES category_schema(id) ON DELETE CASCADE,
-    name TEXT NOT NULL,
-    query_string TEXT NOT NULL,
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+    query_string TEXT NOT NULL CHECK (length(trim(query_string)) > 0),
     sort_query TEXT,
     target TEXT NOT NULL DEFAULT 'CATALOG' CHECK (target IN ('CATALOG', 'INVENTORY')),
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(category_id, target, name)
 );
 
 CREATE VIEW saved_dataset_view AS

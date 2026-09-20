@@ -82,6 +82,7 @@ val appModule =
                 customToolsManager = getOrNull(),
                 coreSchemaManager = get(),
                 inventoryRepository = get(),
+                conditionsRepository = getOrNull(),
                 variantsRepository = get(),
                 imageRepository = get(),
             )

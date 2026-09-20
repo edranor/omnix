@@ -246,6 +246,33 @@ class ItemDetailsHeaderTest {
     }
 
     @Test
+    fun testItemDetailsHeader_countryDisplayNamePreferredOverCountryName() {
+        val testItem =
+            ReferenceItemModel(
+                id = "item-pref",
+                title = "Penny Black",
+                catalogCode = "GB 1",
+                countryName = "United Kingdom of Great Britain & Northern Ireland",
+                countryShortName = "Great Britain",
+                issueYear = 1840L,
+            )
+
+        composeTestRule.setContent {
+            ItemDetailsHeader(
+                item = testItem,
+                onAddToCollectionClicked = {},
+                onWishlistClicked = {},
+                onEditClicked = {},
+                onSettingsClicked = {},
+                onBackClicked = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("GB 1 - Penny Black").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Great Britain • 1840").assertIsDisplayed()
+    }
+
+    @Test
     fun testItemDetailsHeader_denominationFormattedFaceValue_displaysFormattedValue() {
         val testItem =
             ReferenceItemModel(

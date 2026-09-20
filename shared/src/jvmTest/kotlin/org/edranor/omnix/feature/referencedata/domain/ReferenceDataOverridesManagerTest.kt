@@ -130,4 +130,14 @@ class ReferenceDataOverridesManagerTest {
         val fromGenericShortKey = manager.getOverrides("reference_data", tempDir.absolutePath)
         assertTrue(fromGenericShortKey.locations.isNotEmpty())
     }
+
+    @Test
+    fun testGetOverrides_builtInColnectReferenceDataIncludesDisplayName() {
+        val loaded = manager.getOverrides("colnect_reference_data.json", tempDir.absolutePath)
+        val uk = loaded.countries.find { it.code == "GB" }
+        kotlin.test.assertNotNull(uk)
+        assertEquals("United Kingdom of Great Britain & Northern Ireland", uk.name)
+        assertEquals("Great Britain", uk.displayName)
+        assertEquals("Great Britain", uk.effectiveDisplayName)
+    }
 }

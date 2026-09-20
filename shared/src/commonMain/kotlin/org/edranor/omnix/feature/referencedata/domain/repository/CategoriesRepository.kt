@@ -66,12 +66,14 @@ interface CategoriesRepository {
      * @param name Category name.
      * @param schemaDefinition Optional raw JSON schema definition.
      * @param defaultCatalogId Optional default catalog ID.
+     * @param displayName Optional display name.
      */
     fun addCategory(
         code: String?,
         name: String,
         schemaDefinition: String? = null,
         defaultCatalogId: String? = null,
+        displayName: String? = null,
     )
 
     /**
@@ -83,6 +85,7 @@ interface CategoriesRepository {
      * @param schemaDefinition Updated raw JSON schema.
      * @param defaultCatalogId Updated default catalog ID.
      * @param inventorySchemaDefinition Updated raw JSON inventory schema.
+     * @param displayName Updated display name.
      */
     fun updateCategory(
         id: String,
@@ -91,6 +94,7 @@ interface CategoriesRepository {
         schemaDefinition: String?,
         defaultCatalogId: String?,
         inventorySchemaDefinition: String? = null,
+        displayName: String? = null,
     )
 
     /**
@@ -157,6 +161,22 @@ interface CategoriesRepository {
      * @return [CategoryModel] or null if not found.
      */
     fun getCategoryByCode(code: String): CategoryModel?
+
+    /**
+     * Retrieves a category synchronously by name or display name.
+     *
+     * @param name Category name or display name.
+     * @return [CategoryModel] or null if not found.
+     */
+    fun getCategoryByName(name: String): CategoryModel?
+
+    /**
+     * Retrieves a category synchronously matching code, name, or display name.
+     *
+     * @param query Search string to match.
+     * @return [CategoryModel] or null if not found.
+     */
+    fun getCategoryByCodeOrName(query: String): CategoryModel?
 
     /**
      * Observes all category summaries with item counts.

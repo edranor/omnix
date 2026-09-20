@@ -53,11 +53,13 @@ class PublishersRepositoryImpl(
         code: String,
         name: String,
     ): String {
-        val existing = queries.getPublisherByCode(code).executeAsOneOrNull()
+        val existing =
+            queries.getPublisherByCode(code).executeAsOneOrNull()
+                ?: queries.getPublisherByName(name).executeAsOneOrNull()
         if (existing != null) {
             // Auto-heal publishers that were created with identical code and name during early seeding
             if (existing.name == existing.code && name != existing.code) {
-                queries.upsertPublisher(existing.id, code, name)
+                queries.upsertPublisher(existing.id, existing.code, name)
             }
             return existing.id
         }

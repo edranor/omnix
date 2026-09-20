@@ -96,11 +96,16 @@ class CountriesRepositoryTest {
         runTest {
             assertNull(repository.getCountryByName("France"))
 
-            repository.addCountry("France", "FR", "FR")
-            val country = repository.getCountryByName("France")
-            assertNotNull(country)
-            assertEquals("France", country.name)
-            assertEquals("FR", country.code)
+            repository.addCountry("France, Republic of", "FR", "France")
+            val countryByName = repository.getCountryByName("France, Republic of")
+            assertNotNull(countryByName)
+            assertEquals("France, Republic of", countryByName.name)
+            assertEquals("France", countryByName.displayName)
+            assertEquals("FR", countryByName.code)
+
+            val countryByDisplayName = repository.getCountryByName("France")
+            assertNotNull(countryByDisplayName)
+            assertEquals(countryByName.id, countryByDisplayName.id)
         }
 
     @Test

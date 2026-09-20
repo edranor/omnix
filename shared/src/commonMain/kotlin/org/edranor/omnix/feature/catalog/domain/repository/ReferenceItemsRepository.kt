@@ -329,6 +329,13 @@ interface ReferenceItemsRepository {
     )
 
     /**
+     * Retrieves all distinct denomination names across all countries.
+     *
+     * @return List of denomination strings.
+     */
+    suspend fun getAllDenominations(): List<String>
+
+    /**
      * Retrieves distinct denomination values for a country ID.
      *
      * @param countryId Country ID.

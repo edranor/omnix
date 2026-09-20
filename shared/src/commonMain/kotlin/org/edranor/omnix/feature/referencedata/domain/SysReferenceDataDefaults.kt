@@ -276,7 +276,7 @@ object SysReferenceDataDefaults {
             {
               "name": "United Kingdom of Great Britain & Northern Ireland",
               "code": "GB",
-              "shortName": "Great Britain"
+              "displayName": "Great Britain"
             }
           ],
           "denominations": [

@@ -21,6 +21,7 @@ import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.VariantType
+import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 
 /**
@@ -29,6 +30,29 @@ import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 data class CatalogScrollPosition(
     val index: Int = 0,
     val offset: Int = 0,
+)
+
+/**
+ * Configuration options for bulk adding items to inventory.
+ *
+ * @property locationId Target storage location ID (required for OWNED status).
+ * @property quantity Quantity allocated per item (default 1).
+ * @property conditionId Optional condition grade ID to assign.
+ * @property status Inventory status (defaults to [InventoryStatus.OWNED]).
+ * @property purchasePrice Optional purchase price per item.
+ * @property currentValue Optional current estimated value per item.
+ * @property acquiredFrom Optional source or vendor name.
+ * @property acquisitionDate Optional acquisition date string (YYYY-MM-DD).
+ */
+data class BulkAddToInventoryOptions(
+    val locationId: String?,
+    val quantity: Int = 1,
+    val conditionId: Long? = null,
+    val status: InventoryStatus = InventoryStatus.OWNED,
+    val purchasePrice: Double? = null,
+    val currentValue: Double? = null,
+    val acquiredFrom: String? = null,
+    val acquisitionDate: String? = null,
 )
 
 /**
@@ -68,17 +92,27 @@ sealed interface CatalogIntent {
     data class DeleteAllMatchingItems(val onSuccess: (() -> Unit)?, val onError: ((String) -> Unit)?) : CatalogIntent
 
     /**
-     * Intent to add all matching catalog items to inventory at a specific location.
+     * Intent to add all matching catalog items to inventory with the specified options.
      *
-     * @property locationId The target storage location ID.
+     * @property options Configuration options including location, condition, quantity, financials, and status.
      * @property onSuccess Callback invoked when the bulk add succeeds.
      * @property onError Callback invoked with an error message on failure.
      */
     data class BulkAddToInventory(
-        val locationId: String,
+        val options: BulkAddToInventoryOptions,
         val onSuccess: (() -> Unit)? = null,
         val onError: ((String) -> Unit)? = null,
-    ) : CatalogIntent
+    ) : CatalogIntent {
+        constructor(
+            locationId: String,
+            onSuccess: (() -> Unit)? = null,
+            onError: ((String) -> Unit)? = null,
+        ) : this(
+            options = BulkAddToInventoryOptions(locationId = locationId),
+            onSuccess = onSuccess,
+            onError = onError,
+        )
+    }
 
     /**
      * Intent to add all matching catalog items to the user's wishlist.

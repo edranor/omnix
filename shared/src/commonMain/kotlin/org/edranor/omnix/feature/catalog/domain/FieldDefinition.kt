@@ -238,8 +238,10 @@ fun formatSortFieldLabel(field: String): String {
         "catalog.code", "catalog_code", "catalog code", "catalog ref", "catalog_ref" -> "Catalog Code"
         "country.name", "country_name", "country name", "country" -> "Country Name"
         "country.code", "country_code", "country code" -> "Country Code"
-        "country.short_name", "country.shortname", "country_short_name", "country_shortname", "country short name" ->
-            "Country Short Name"
+        "country.display_name", "country.displayname", "country_display_name", "country_displayname", "country display name",
+        "country.short_name", "country.shortname", "country_short_name", "country_shortname", "country short name",
+        ->
+            "Country Display Name"
         "source.name", "source_name", "source name", "data_source", "data source" -> "Source Name"
         "source.code", "source_code", "source code", "data_source_code" -> "Source Code"
         "source.ref", "source_ref", "source ref" -> "Source Ref"

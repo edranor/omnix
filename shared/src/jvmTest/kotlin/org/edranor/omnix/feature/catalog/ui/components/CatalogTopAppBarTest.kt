@@ -159,7 +159,7 @@ class CatalogTopAppBarTest {
                 totalCount = 10L,
                 locations = locations,
                 onDismissRequest = {},
-                onConfirm = { confirmedLocationId = it },
+                onConfirm = { confirmedLocationId = it.locationId },
             )
         }
 
@@ -179,7 +179,7 @@ class CatalogTopAppBarTest {
             BulkAddToInventoryDialog(
                 showDialog = true,
                 totalCount = 10L,
-                locations = emptyList(),
+                locations = emptyList<LocationModel>(),
                 onDismissRequest = {},
                 onConfirm = {},
             )

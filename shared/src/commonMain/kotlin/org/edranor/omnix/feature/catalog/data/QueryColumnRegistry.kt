@@ -35,8 +35,12 @@ object QueryColumnRegistry {
             QueryColumnMapping("country_name", listOf("country", "country.name", "country_name", "country name")),
             QueryColumnMapping("country_code", listOf("country.code", "country_code", "country code")),
             QueryColumnMapping(
-                "country_short_name",
-                listOf("country.short_name", "country.shortname", "country_short_name", "country_shortname", "country short name"),
+                "country_display_name",
+                listOf(
+                    "country.display_name", "country.displayname", "country_display_name", "country display name",
+                    "country.short_name", "country.shortname", "country_short_name", "country_shortname", "country short name",
+                    "short name", "display name",
+                ),
             ),
             QueryColumnMapping("issue_year", listOf("year", "issue_year", "issue year")),
             QueryColumnMapping(

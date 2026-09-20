@@ -18,6 +18,7 @@ import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepositoryImpl
 import org.edranor.omnix.feature.catalog.domain.CategoryId
+import org.edranor.omnix.feature.catalog.domain.CountryId
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
@@ -387,8 +388,10 @@ class ItemDetailsViewModelTest {
     @Test
     fun testDropdownFieldsLoadFromDatabase() =
         runTest {
-            database.collectiblesQueries.insertCountry("c_fr", "France", "FR", "FRA")
-            database.collectiblesQueries.insertCountry("c_de", "Germany", "DE", "DEU")
+            database.collectiblesQueries.insertCountry("c_fr", "France", "FR", "France")
+            database.collectiblesQueries.insertCountry("c_de", "Germany", "DE", "Germany")
+            database.collectiblesQueries.insertCountryDenomination("den_fr", "c_fr", "Franc", "F", "Franc", 0, 1.0)
+            database.collectiblesQueries.insertCountryDenomination("den_de", "c_de", "Mark", "DM", "Mark", 0, 1.0)
             database.collectiblesQueries.insertPublisher("pub_yvert", "yvert", "Yvert & Tellier")
             database.collectiblesQueries.insertPublisher("pub_michel", "michel", "Michel")
 
@@ -397,6 +400,7 @@ class ItemDetailsViewModelTest {
                 [
                     {"name": "Origin Country", "type": "LIST", "select_list": "countries"},
                     {"name": "Catalog Publisher", "type": "LIST", "select_list": "publishers"},
+                    {"name": "Denomination", "type": "LIST", "select_list": "denominations"},
                     {"name": "Printing Method", "type": "LIST"}
                 ]
                 """.trimIndent()
@@ -483,20 +487,31 @@ class ItemDetailsViewModelTest {
             assertNotNull(printingMethodOptions)
             assertTrue(printingMethodOptions.contains("Offset Lithography"))
             assertTrue(printingMethodOptions.contains("Engraved / Intaglio"))
+
+            // 6. Dynamic LIST field with select_list = "denominations" loads denominations from DB
+            val denominationOptions = state.autocompleteValues["Denomination"]
+            assertNotNull(denominationOptions)
+            assertTrue(denominationOptions.contains("Franc"))
+            assertTrue(denominationOptions.contains("Mark"))
+
+            val lowerDenominationOptions = state.autocompleteValues["denomination"]
+            assertNotNull(lowerDenominationOptions)
+            assertTrue(lowerDenominationOptions.contains("Franc"))
+            assertTrue(lowerDenominationOptions.contains("Mark"))
         }
 
     @Test
-    fun testUpdateItemDetailsUpdatesCountryAndPublisher() =
+    fun testUpdateItemDetailsPreservesCountryAndUpdatesPublisher() =
         runTest {
             database.collectiblesQueries.insertCategory("cat_update", "code_up", "Update Category", "[]", "[]", null)
-            database.collectiblesQueries.insertCountry("c_es", "Spain", "ES", "ESP")
+            database.collectiblesQueries.insertCountry("c_es", "Spain", "ES", "Spain")
 
             val item =
                 ReferenceItemModel(
                     id = "item_to_update",
                     categoryId = CategoryId("cat_update"),
-                    categoryCode = null, categoryName = null, countryId = null,
-                    countryName = null, countryShortName = null, title = "Item Before",
+                    categoryCode = null, categoryName = null, countryId = CountryId("c_es"),
+                    countryName = "Spain", countryShortName = "Spain", title = "Item Before",
                     issueYear = 2020, faceValueNum = null, denominationId = null,
                     denominationName = null, denominationSymbol = null,
                     denominationDisplayName = null, denominationIsSymbolPrefix = false,
@@ -527,7 +542,6 @@ class ItemDetailsViewModelTest {
             assertNotNull(updatedItem)
             assertEquals("Item After", updatedItem.title)
             assertEquals("c_es", updatedItem.countryId?.value)
-            assertEquals("Spain", updatedItem.details["Country"])
             assertEquals("Edifil", updatedItem.details["Publisher"])
         }
 

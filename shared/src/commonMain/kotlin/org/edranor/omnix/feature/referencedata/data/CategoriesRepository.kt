@@ -94,7 +94,7 @@ class CategoriesRepositoryImpl(
         name: String,
         defaultCatalogId: String?,
     ): String {
-        val existing = getCategoryByCode(code)
+        val existing = getCategoryByCodeOrName(code) ?: getCategoryByCodeOrName(name)
         if (existing != null) return existing.id
 
         val overrideCatalog = getOverrides().categories.find { it.code == code }?.defaultCatalog
@@ -121,11 +121,11 @@ class CategoriesRepositoryImpl(
 
         var publisher = queries.getPublisherById(catalogIdOrCode).executeAsOneOrNull()
         if (publisher == null) {
-            publisher = queries.getPublisherByCode(catalogIdOrCode).executeAsOneOrNull()
+            publisher = queries.getPublisherByCodeOrName(catalogIdOrCode).executeAsOneOrNull()
             if (publisher == null) {
                 val pubId = "cat_${catalogIdOrCode.hashCode().toUInt()}"
                 queries.insertPublisher(pubId, catalogIdOrCode, catalogIdOrCode)
-                publisher = queries.getPublisherByCode(catalogIdOrCode).executeAsOneOrNull()
+                publisher = queries.getPublisherByCodeOrName(catalogIdOrCode).executeAsOneOrNull()
             }
         }
         return publisher?.id
@@ -146,23 +146,25 @@ class CategoriesRepositoryImpl(
      * Inserts or updates a category in the database.
      */
     override fun upsertCategory(category: org.edranor.omnix.feature.referencedata.domain.CategoryModel) {
-        val existing = category.code?.let { getCategoryByCode(it) }
+        val existing = category.code?.let { getCategoryByCodeOrName(it) } ?: getCategoryByCodeOrName(category.name)
 
-        val finalCode = category.code ?: existing?.code
-        val overrideCatalog = finalCode?.let { getOverrides().categories.find { cat -> cat.code == it }?.defaultCatalog }
+        val finalCode = category.code ?: existing?.code ?: category.name.lowercase().replace(Regex("[^a-z0-9]"), "_")
+        val overrideCatalog = getOverrides().categories.find { cat -> cat.code == finalCode }?.defaultCatalog
         val catalogToUse = overrideCatalog ?: category.defaultCatalogId ?: existing?.defaultCatalogId
         val finalCatalogId = resolvePublisherId(catalogToUse)
 
-        queries.upsertCategory(
+        val finalDisplayName = category.displayName ?: existing?.displayName
+        queries.upsertCategoryWithDisplayName(
             category.id,
-            category.code,
+            finalCode,
             category.name,
             category.schemaDefinition,
             category.inventorySchemaDefinition,
             finalCatalogId,
+            finalDisplayName,
         )
-        if (existing == null && category.code != null) {
-            insertDefaultConditions(category.id, category.code)
+        if (existing == null) {
+            insertDefaultConditions(category.id, finalCode)
         }
     }
 
@@ -181,9 +183,13 @@ class CategoriesRepositoryImpl(
         name: String,
         schemaDefinition: String?,
         defaultCatalogId: String?,
+        displayName: String?,
     ) {
-        val newId = Uuid.random().toString()
         val finalCode = if (code.isNullOrBlank()) name.lowercase().replace(Regex("[^a-z0-9]"), "_") else code
+        val existing = getCategoryByCodeOrName(finalCode) ?: getCategoryByCodeOrName(name)
+        if (existing != null) return
+
+        val newId = Uuid.random().toString()
         val overrideCatalog = getOverrides().categories.find { it.code == finalCode }?.defaultCatalog
         val finalCatalogId = resolvePublisherId(overrideCatalog ?: defaultCatalogId)
         val factorySchema =
@@ -198,7 +204,15 @@ class CategoriesRepositoryImpl(
                 finalCode,
             )
 
-        queries.insertCategory(newId, finalCode, name, finalSchema, inventorySchemaToInsert, finalCatalogId)
+        queries.insertCategoryWithDisplayName(
+            newId,
+            finalCode,
+            name,
+            finalSchema,
+            inventorySchemaToInsert,
+            finalCatalogId,
+            displayName?.takeIf { it.isNotBlank() },
+        )
         insertDefaultConditions(newId, finalCode)
     }
 
@@ -209,12 +223,23 @@ class CategoriesRepositoryImpl(
         schemaDefinition: String?,
         defaultCatalogId: String?,
         inventorySchemaDefinition: String?,
+        displayName: String?,
     ) {
         val finalCatalogId = resolvePublisherId(defaultCatalogId)
         val existing = getCategoryById(id)
+        val finalCode = code ?: existing?.code ?: name.lowercase().replace(Regex("[^a-z0-9]"), "_")
         val finalSchema = schemaDefinition ?: existing?.schemaDefinition ?: "[]"
         val invSchema = inventorySchemaDefinition ?: existing?.inventorySchemaDefinition ?: "[]"
-        queries.updateCategory(code, name, finalSchema, invSchema, finalCatalogId, id)
+        val finalDisplayName = displayName ?: existing?.displayName
+        queries.updateCategoryWithDisplayName(
+            finalCode,
+            name,
+            finalSchema,
+            invSchema,
+            finalCatalogId,
+            finalDisplayName?.takeIf { it.isNotBlank() },
+            id,
+        )
         org.edranor.omnix.data.repository.DatabaseSettingsEventBus.notifyCategoryUpdated(id)
     }
 
@@ -270,6 +295,14 @@ class CategoriesRepositoryImpl(
 
     override fun getCategoryByCode(code: String): CategoryModel? {
         return queries.getCategoryByCode(code).executeAsOneOrNull()?.toDomainModel(categoryGradingDefaultsManager)
+    }
+
+    override fun getCategoryByName(name: String): CategoryModel? {
+        return queries.getCategoryByName(name).executeAsOneOrNull()?.toDomainModel(categoryGradingDefaultsManager)
+    }
+
+    override fun getCategoryByCodeOrName(query: String): CategoryModel? {
+        return queries.getCategoryByCodeOrName(query).executeAsOneOrNull()?.toDomainModel(categoryGradingDefaultsManager)
     }
 
     override fun getAllCategorySummaries(): Flow<List<CategorySummaryModel>> {

@@ -1,0 +1,93 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.catalog.domain.usecase
+
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.domain.CategoryId
+import org.edranor.omnix.feature.catalog.domain.CountryId
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class UpdateItemDetailsUseCaseTest {
+    private lateinit var database: OmnixDatabase
+    private lateinit var repository: org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
+    private lateinit var useCase: UpdateItemDetailsUseCase
+
+    @BeforeTest
+    fun setup() {
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        OmnixDatabase.Schema.create(driver)
+        database = OmnixDatabase(driver)
+
+        val testDispatcher = UnconfinedTestDispatcher()
+        repository = ReferenceItemsRepository(database, driver, testDispatcher)
+        useCase = UpdateItemDetailsUseCase(repository)
+    }
+
+    @Test
+    fun testUpdateItemDetailsPreservesCountryIdEvenIfCountryDetailsProvided() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_1", "CAT", "Category", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co_gb", "United Kingdom", "GB", "Great Britain")
+            database.collectiblesQueries.insertCountry("co_fr", "France", "FR", "France")
+
+            val initialItem =
+                ReferenceItemModel(
+                    id = "item_1",
+                    categoryId = CategoryId("cat_1"),
+                    countryId = CountryId("co_gb"),
+                    countryName = "United Kingdom",
+                    countryShortName = "Great Britain",
+                    title = "King George VI",
+                    issueYear = 1942L,
+                    faceValue = "2'6",
+                    details = emptyMap(),
+                )
+            repository.insertReferenceItem(initialItem)
+
+            val updated =
+                useCase.updateItemDetails(
+                    currentItem = initialItem,
+                    validationRules = emptyList(),
+                    title = "King George VI - Updated",
+                    issueDate = "1942-05-01",
+                    faceValue = "2'6",
+                    denominationText = null,
+                    updatedDetailsMap =
+                        mapOf(
+                            "Country" to "France",
+                            "Color" to "Green",
+                        ),
+                )
+
+            assertNotNull(updated)
+            assertEquals("King George VI - Updated", updated.title)
+            // Country ID must be preserved strictly from currentItem and never mutated to France!
+            assertEquals(CountryId("co_gb"), updated.countryId)
+            assertEquals("Green", updated.details["Color"])
+        }
+}

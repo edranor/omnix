@@ -40,14 +40,14 @@ interface CountriesRepository {
      *
      * @param name Country name.
      * @param code Optional country code.
-     * @param shortName Optional short/abbreviated name.
+     * @param displayName Optional display name.
      * @param id Optional explicit ID.
      * @return Country ID.
      */
     fun getOrCreateCountry(
         name: String,
         code: String? = null,
-        shortName: String? = null,
+        displayName: String? = null,
         id: String? = null,
     ): String
 
@@ -68,13 +68,13 @@ interface CountriesRepository {
      *
      * @param name Country name.
      * @param code Optional country code.
-     * @param shortName Optional short name.
+     * @param displayName Optional display name.
      * @return Created country ID.
      */
     fun addCountry(
         name: String,
         code: String?,
-        shortName: String?,
+        displayName: String?,
     ): String
 
     /**
@@ -83,13 +83,13 @@ interface CountriesRepository {
      * @param id Country ID.
      * @param name Updated name.
      * @param code Updated code.
-     * @param shortName Updated short name.
+     * @param displayName Updated display name.
      */
     fun updateCountry(
         id: String,
         name: String,
         code: String?,
-        shortName: String?,
+        displayName: String?,
     )
 
     /**

@@ -39,13 +39,14 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class CategoriesRepositoryTest {
     private lateinit var database: OmnixDatabase
+    private lateinit var driver: JdbcSqliteDriver
     private lateinit var repository: CategoriesRepository
 
     @Before
     fun setup() {
         val testDispatcher = UnconfinedTestDispatcher()
         Dispatchers.setMain(testDispatcher)
-        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
         OmnixDatabase.Schema.create(driver)
         database = OmnixDatabase(driver)
 
@@ -90,6 +91,19 @@ class CategoriesRepositoryTest {
             val updated = repository.getAllCategories().first()
             assertEquals(1, updated.size)
             assertEquals("Coins", updated[0].name)
+        }
+
+    @Test
+    fun testAddAndUpdateCategoryWithDisplayName() =
+        runTest {
+            repository.addCategory("stamps", "Stamps", "[]", null, "Postage Stamps")
+            val categories = repository.getAllCategories().first()
+            assertEquals(1, categories.size)
+            assertEquals("Postage Stamps", categories[0].displayName)
+
+            repository.updateCategory(categories[0].id, "stamps", "Stamps", "[]", null, "[]", "Historic Stamps")
+            val updated = repository.getAllCategories().first()
+            assertEquals("Historic Stamps", updated[0].displayName)
         }
 
     @Test
@@ -196,5 +210,103 @@ class CategoriesRepositoryTest {
             assertEquals(summary.totalInventoryItems, summaryRoundTrip.totalInventoryItems)
             assertEquals(summary.ownedCount, summaryRoundTrip.ownedCount)
             assertEquals(summary.wantedCount, summaryRoundTrip.wantedCount)
+        }
+
+    @Test
+    fun testCategoryLookupByCodeNameOrDisplayName() =
+        runTest {
+            repository.upsertCategory(
+                org.edranor.omnix.feature.referencedata.domain.CategoryModel(
+                    id = "cat_stamps_custom",
+                    code = "stamps",
+                    name = "Stamps",
+                    displayName = "Postage Stamps",
+                    schemaDefinition = "[]",
+                    inventorySchemaDefinition = "[]",
+                    defaultCatalogId = null,
+                ),
+            )
+
+            val byName = repository.getCategoryByName("Stamps")
+            assertNotNull(byName)
+            assertEquals("cat_stamps_custom", byName.id)
+
+            val byDisplayName = repository.getCategoryByName("Postage Stamps")
+            assertNotNull(byDisplayName)
+            assertEquals("cat_stamps_custom", byDisplayName.id)
+
+            val byCode = repository.getCategoryByCodeOrName("stamps")
+            assertNotNull(byCode)
+            assertEquals("cat_stamps_custom", byCode.id)
+
+            val byCaseInsensitive = repository.getCategoryByCodeOrName("STAMPS")
+            assertNotNull(byCaseInsensitive)
+            assertEquals("cat_stamps_custom", byCaseInsensitive.id)
+
+            val byDisplayNameQuery = repository.getCategoryByCodeOrName("Postage Stamps")
+            assertNotNull(byDisplayNameQuery)
+            assertEquals("cat_stamps_custom", byDisplayNameQuery.id)
+        }
+
+    @Test
+    fun testEnsureCategoryExistsMatchesByNameWhenCodeDiffers() =
+        runTest {
+            // User created category with custom code "STP" and name "Stamps"
+            repository.addCategory("STP", "Stamps", "[]", null)
+            val initialCategories = repository.getAllCategories().first()
+            assertEquals(1, initialCategories.size)
+            val existingId = initialCategories[0].id
+
+            // Importer attempts to resolve category with Colnect standard code "stamps" and name "Stamps"
+            val resolvedId = repository.ensureCategoryExists("stamps", "Stamps", null)
+            assertEquals(existingId, resolvedId, "Must return existing category ID matching on name")
+
+            // Ensure no duplicate category was inserted
+            val afterCategories = repository.getAllCategories().first()
+            assertEquals(1, afterCategories.size)
+        }
+
+    @Test
+    fun testDuplicateCategoryNameOrCodeRejectedByConstraints() =
+        runTest {
+            driver.execute(
+                null,
+                "INSERT INTO category_schema (id, code, name, schema_definition) VALUES ('cat_1', 'coins', 'Coins', '[]')",
+                0,
+            )
+
+            // Attempting to insert duplicate code directly should fail
+            kotlin.test.assertFails {
+                driver.execute(
+                    null,
+                    "INSERT INTO category_schema (id, code, name, schema_definition) VALUES ('cat_2', 'coins', 'Different Coins', '[]')",
+                    0,
+                )
+            }
+
+            // Attempting to insert duplicate name directly should fail
+            kotlin.test.assertFails {
+                driver.execute(
+                    null,
+                    "INSERT INTO category_schema (id, code, name, schema_definition) VALUES ('cat_3', 'other_coins', 'Coins', '[]')",
+                    0,
+                )
+            }
+
+            // Attempting to insert blank/empty name or code should fail CHECK constraint
+            kotlin.test.assertFails {
+                driver.execute(
+                    null,
+                    "INSERT INTO category_schema (id, code, name, schema_definition) VALUES ('cat_4', ' ', 'Valid Name', '[]')",
+                    0,
+                )
+            }
+            kotlin.test.assertFails {
+                driver.execute(
+                    null,
+                    "INSERT INTO category_schema (id, code, name, schema_definition) VALUES ('cat_5', 'valid_code', '   ', '[]')",
+                    0,
+                )
+            }
         }
 }

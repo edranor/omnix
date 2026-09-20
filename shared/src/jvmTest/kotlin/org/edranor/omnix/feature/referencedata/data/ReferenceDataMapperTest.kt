@@ -48,6 +48,7 @@ class ReferenceDataMapperTest {
                 id = "cat_1",
                 code = "stamps",
                 name = "Stamps",
+                display_name = "Postage Stamps",
                 ui_schema = "{}",
                 validation_schema = "{}",
                 schema_definition = "[{\"id\":\"f1\"}]",
@@ -59,6 +60,7 @@ class ReferenceDataMapperTest {
         assertEquals("cat_1", model.id)
         assertEquals("stamps", model.code)
         assertEquals("Stamps", model.name)
+        assertEquals("Postage Stamps", model.displayName)
         assertEquals("[{\"id\":\"f1\"}]", model.schemaDefinition)
         assertEquals("[{\"id\":\"inv1\"}]", model.inventorySchemaDefinition)
         assertEquals("pub_1", model.defaultCatalogId)
@@ -71,6 +73,7 @@ class ReferenceDataMapperTest {
                 id = "cat_1",
                 code = "stamps",
                 name = "Stamps",
+                display_name = "Postage Stamps",
                 ui_schema = "{}",
                 validation_schema = "{}",
                 schema_definition = "[]",
@@ -84,6 +87,7 @@ class ReferenceDataMapperTest {
             )
         val model = summaryView.toDomainModel(gradingDefaultsManager)
         assertEquals("cat_1", model.id)
+        assertEquals("Postage Stamps", model.displayName)
         assertEquals(10L, model.totalReferenceItems)
         assertEquals(5L, model.totalInventoryItems)
         assertEquals(3L, model.ownedCount)
@@ -113,13 +117,14 @@ class ReferenceDataMapperTest {
                 id = "co_1",
                 name = "Germany",
                 code = "DE",
-                short_name = "GER",
+                display_name = "GER",
                 created_at = "2026-01-01",
             )
         val model = country.toDomainModel()
         assertEquals("co_1", model.id)
         assertEquals("Germany", model.name)
         assertEquals("DE", model.code)
+        assertEquals("GER", model.displayName)
         assertEquals("GER", model.shortName)
 
         val summary =
@@ -127,7 +132,7 @@ class ReferenceDataMapperTest {
                 id = "co_1",
                 name = "Germany",
                 code = "DE",
-                short_name = "GER",
+                display_name = "GER",
                 created_at = "2026-01-01",
                 total_reference_items = 100L,
                 total_inventory_items = 20L,

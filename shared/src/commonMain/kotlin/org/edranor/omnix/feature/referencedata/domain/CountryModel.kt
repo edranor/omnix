@@ -23,17 +23,20 @@ import kotlinx.serialization.Serializable
  * Domain model representing a country.
  *
  * @property id The unique identifier of the country.
- * @property name The name of the country.
+ * @property name The external source match name of the country.
  * @property code The ISO code or other code of the country.
- * @property shortName A shorter name for the country.
+ * @property displayName The application-wide display name for the country.
  */
 @Serializable
 data class CountryModel(
     val id: String,
     val name: String,
     val code: String?,
-    val shortName: String?,
-)
+    val displayName: String?,
+) {
+    /** Backward compatibility alias for [displayName]. */
+    val shortName: String? get() = displayName
+}
 
 /**
  * Domain model representing aggregated collection statistics for a country.
@@ -43,10 +46,13 @@ data class CountrySummaryModel(
     val id: String,
     val name: String,
     val code: String?,
-    val shortName: String?,
+    val displayName: String?,
     val createdAt: String?,
     val totalReferenceItems: Long,
     val totalInventoryItems: Long,
     val ownedCount: Long,
     val wantedCount: Long,
-)
+) {
+    /** Backward compatibility alias for [displayName]. */
+    val shortName: String? get() = displayName
+}

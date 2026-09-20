@@ -358,13 +358,16 @@ private fun CountryListEditor(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 OutlinedTextField(
-                    value = item.shortName ?: "",
+                    value = item.effectiveDisplayName ?: "",
                     onValueChange = {
+                        val text = it.takeIf { it.isNotBlank() }
                         onUpdate(
-                            items.toMutableList().apply { this[index] = item.copy(shortName = it.takeIf { it.isNotBlank() }) },
+                            items.toMutableList().apply {
+                                this[index] = item.copy(displayName = text, shortName = text)
+                            },
                         )
                     },
-                    label = { Text("Short Name (Optional)") },
+                    label = { Text("Display Name (Optional)") },
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(modifier = Modifier.width(8.dp))

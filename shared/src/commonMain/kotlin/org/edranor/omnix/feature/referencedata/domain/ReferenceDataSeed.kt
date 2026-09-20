@@ -7,7 +7,8 @@ import kotlinx.serialization.Serializable
  *
  * @property name Canonical name of the country.
  * @property code Optional country code.
- * @property shortName Optional abbreviated name.
+ * @property shortName Optional abbreviated name (backward compatibility).
+ * @property displayName Optional display name.
  * @property defaultCatalogs Map of category codes to publisher codes.
  */
 @Serializable
@@ -15,8 +16,12 @@ data class CountrySeed(
     val name: String,
     val code: String? = null,
     val shortName: String? = null,
+    val displayName: String? = null,
     val defaultCatalogs: Map<String, String>? = null,
-)
+) {
+    /** Resolved display name with backward compatibility fallback. */
+    val effectiveDisplayName: String? get() = displayName ?: shortName
+}
 
 /**
  * Seed definition for a currency denomination associated with a country.

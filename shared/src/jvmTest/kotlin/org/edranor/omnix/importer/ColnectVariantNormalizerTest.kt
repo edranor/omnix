@@ -43,6 +43,7 @@ class ColnectVariantNormalizerTest {
             country_id = null,
             country_name = null,
             country_code = null,
+            country_display_name = null,
             country_short_name = null,
             title = title,
             issue_year = 2000,

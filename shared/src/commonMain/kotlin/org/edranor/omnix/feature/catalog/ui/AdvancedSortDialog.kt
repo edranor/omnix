@@ -89,6 +89,7 @@ fun AdvancedSortDialog(
                         ),
                     "Country" to
                         mapOf(
+                            "Display Name" to "country.display_name",
                             "Name" to "country.name",
                             "Code" to "country.code",
                             "Short Name" to "country.short_name",

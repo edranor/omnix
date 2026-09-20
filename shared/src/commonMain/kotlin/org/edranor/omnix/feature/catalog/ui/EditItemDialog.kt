@@ -104,7 +104,7 @@ fun EditItemDialog(
     val initialFaceValue = remember { item.faceValue ?: "" }
     val initialDisplayCountry =
         remember {
-            item.details["Country"] ?: item.displayCountry ?: ""
+            item.displayCountry ?: item.countryName ?: ""
         }
     val initialPublisherName =
         remember {
@@ -116,7 +116,9 @@ fun EditItemDialog(
         }
     val initialDenominationText =
         remember {
-            if (!item.denominationName.isNullOrBlank()) {
+            if (!item.displayDenominationName.isNullOrBlank()) {
+                item.displayDenominationName
+            } else if (!item.denominationName.isNullOrBlank()) {
                 item.denominationName
             } else if (!item.denominationSymbol.isNullOrBlank()) {
                 item.denominationSymbol
@@ -586,9 +588,6 @@ fun EditItemDialog(
                                     val newDetails = detailsList.associate { it.first to it.second }.toMutableMap()
                                     val idKeys = setOf("id", "uuid", "item_uuid", "item uuid", "item id", "item_id")
                                     newDetails.keys.filter { it.lowercase() in idKeys }.forEach { newDetails.remove(it) }
-                                    if (displayCountry.isNotBlank()) {
-                                        newDetails["Country"] = displayCountry
-                                    }
                                     if (publisherName.isNotBlank()) {
                                         newDetails["Publisher"] = publisherName
                                     }
@@ -614,15 +613,15 @@ fun EditItemDialog(
                                         title,
                                         issueDate.takeIf { it.isNotBlank() },
                                         faceValue.takeIf { it.isNotBlank() },
-                                        denominationText.takeIf { it.isNotBlank() },
+                                        denominationText?.takeIf { it.isNotBlank() },
                                         newDetails,
                                         catalogsList.toList(),
-                                        majorVariantSourceId.takeIf { majorVariantSourceRef.isNotBlank() },
-                                        majorVariantSourceRef.takeIf { it.isNotBlank() },
-                                        minorVariantSourceId.takeIf { minorVariantSourceRef.isNotBlank() },
-                                        minorVariantSourceRef.takeIf { it.isNotBlank() },
-                                        overprintSourceId.takeIf { overprintSourceRef.isNotBlank() },
-                                        overprintSourceRef.takeIf { it.isNotBlank() },
+                                        majorVariantSourceId.takeIf { majorVariantSourceRef?.isNotBlank() == true },
+                                        majorVariantSourceRef?.takeIf { it.isNotBlank() },
+                                        minorVariantSourceId.takeIf { minorVariantSourceRef?.isNotBlank() == true },
+                                        minorVariantSourceRef?.takeIf { it.isNotBlank() },
+                                        overprintSourceId.takeIf { overprintSourceRef?.isNotBlank() == true },
+                                        overprintSourceRef?.takeIf { it.isNotBlank() },
                                         selectedPrimaryImageId,
                                     )
                                 },

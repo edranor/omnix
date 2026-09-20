@@ -81,45 +81,52 @@ class CountriesRepositoryImpl(
      *
      * @param name The name of the country.
      * @param code The country code.
-     * @param shortName A short display name for the country.
+     * @param displayName A display name for the country.
      * @param id The optional ID to use if creating a new country.
      * @return The string ID of the retrieved or newly created country.
      */
     override fun getOrCreateCountry(
         name: String,
         code: String?,
-        shortName: String?,
+        displayName: String?,
         id: String?,
     ): String {
-        val override = getOverrides().countries.find { it.name.equals(name, ignoreCase = true) }
+        val override =
+            getOverrides().countries.find {
+                it.name.equals(name, ignoreCase = true) ||
+                    it.effectiveDisplayName?.equals(name, ignoreCase = true) == true
+            }
         val finalCode = override?.code ?: code
-        val finalShortName = override?.shortName ?: shortName
+        val finalDisplayName = override?.effectiveDisplayName ?: displayName
 
-        val existing = queries.getCountryByName(name).executeAsOneOrNull()
+        val existing =
+            queries.getCountryByName(name).executeAsOneOrNull()
+                ?: (finalDisplayName?.let { queries.getCountryByName(it).executeAsOneOrNull() })
+
         val countryId =
             if (existing != null) {
                 val shouldUpdateCode = finalCode != null && existing.code != finalCode
-                val shouldUpdateShortName = finalShortName != null && existing.short_name != finalShortName
-                if (shouldUpdateCode || shouldUpdateShortName) {
+                val shouldUpdateDisplayName = finalDisplayName != null && existing.display_name != finalDisplayName
+                if (shouldUpdateCode || shouldUpdateDisplayName) {
                     val newCode = if (shouldUpdateCode) finalCode else existing.code
-                    val newShortName = if (shouldUpdateShortName) finalShortName else existing.short_name
-                    queries.updateCountry(name, newCode, newShortName, existing.id)
+                    val newDisplayName = if (shouldUpdateDisplayName) finalDisplayName else existing.display_name
+                    queries.updateCountry(name, newCode, newDisplayName, existing.id)
                 }
                 existing.id
             } else {
                 val newId = id ?: "co_${name.hashCode().toUInt()}"
-                queries.insertCountry(newId, name, finalCode, finalShortName)
+                queries.insertCountry(newId, name, finalCode, finalDisplayName)
                 newId
             }
 
         override?.defaultCatalogs?.forEach { (catCode, pubCode) ->
-            val category = queries.getCategoryByCode(catCode).executeAsOneOrNull()
+            val category = queries.getCategoryByCodeOrName(catCode).executeAsOneOrNull()
             if (category != null) {
-                var publisher = queries.getPublisherByCode(pubCode).executeAsOneOrNull()
+                var publisher = queries.getPublisherByCodeOrName(pubCode).executeAsOneOrNull()
                 if (publisher == null) {
                     val pubId = "cat_${pubCode.hashCode().toUInt()}"
                     queries.insertPublisher(pubId, pubCode, pubCode)
-                    publisher = queries.getPublisherByCode(pubCode).executeAsOneOrNull()
+                    publisher = queries.getPublisherByCodeOrName(pubCode).executeAsOneOrNull()
                 }
                 if (publisher != null) {
                     queries.insertCountryDefaultPublisher(countryId, category.id, publisher.id)
@@ -143,10 +150,10 @@ class CountriesRepositoryImpl(
     override fun addCountry(
         name: String,
         code: String?,
-        shortName: String?,
+        displayName: String?,
     ): String {
         val newId = "co_${name.hashCode().toUInt()}"
-        queries.insertCountry(newId, name, code, shortName)
+        queries.insertCountry(newId, name, code, displayName)
         return newId
     }
 
@@ -154,9 +161,9 @@ class CountriesRepositoryImpl(
         id: String,
         name: String,
         code: String?,
-        shortName: String?,
+        displayName: String?,
     ) {
-        queries.updateCountry(name, code, shortName, id)
+        queries.updateCountry(name, code, displayName, id)
     }
 
     override fun deleteCountry(id: String) {

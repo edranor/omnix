@@ -70,7 +70,13 @@ class DataSourcesRepositoryImpl(
         name: String,
         code: String?,
     ) {
-        queries.insertDataSource(id, name, code)
+        val existing =
+            queries.getDataSourceById(id).executeAsOneOrNull()
+                ?: queries.getDataSourceByName(name).executeAsOneOrNull()
+                ?: (code?.let { queries.getDataSourceByCode(it).executeAsOneOrNull() })
+        if (existing == null) {
+            queries.insertDataSource(id, name, code)
+        }
     }
 
     /**

@@ -110,4 +110,33 @@ class DataSourcesRepositoryTest {
                 repository.deleteDataSource("src4")
             }
         }
+
+    @Test
+    fun testDuplicateDataSourceNameOrCode() =
+        runTest {
+            repository.addDataSource("src_unique", "Unique Source", "USRC")
+
+            // Adding same data source via repository is idempotent (does not duplicate or throw)
+            repository.addDataSource("src_unique_2", "Unique Source", "USRC2")
+            val sources = repository.getAllDataSources().first()
+            assertEquals(1, sources.size)
+
+            // Direct duplicate name insertion should fail constraint
+            kotlin.test.assertFails {
+                driver.execute(null, "INSERT INTO data_source (id, name, code) VALUES ('src_err_1', 'Unique Source', 'DIFF')", 0)
+            }
+
+            // Direct duplicate code insertion should fail constraint
+            kotlin.test.assertFails {
+                driver.execute(null, "INSERT INTO data_source (id, name, code) VALUES ('src_err_2', 'Different Source', 'USRC')", 0)
+            }
+
+            // Direct empty name insertion should fail CHECK constraint
+            kotlin.test.assertFails {
+                driver.execute(null, "INSERT INTO data_source (id, name, code) VALUES ('src_err_3', '   ', 'BLANK')", 0)
+            }
+            kotlin.test.assertFails {
+                driver.execute(null, "INSERT INTO data_source (id, name, code) VALUES ('src_err_4', 'Valid Name', '  ')", 0)
+            }
+        }
 }

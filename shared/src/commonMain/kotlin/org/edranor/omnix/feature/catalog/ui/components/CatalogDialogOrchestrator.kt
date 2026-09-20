@@ -158,15 +158,17 @@ fun CatalogDialogOrchestrator(
     )
 
     val locations by viewModel.locations.collectAsState(initial = emptyList())
+    val conditions by viewModel.conditions.collectAsState(initial = emptyList())
 
     BulkAddToInventoryDialog(
         showDialog = showBulkAddToInventoryDialog,
         totalCount = totalCount,
         locations = locations,
+        conditions = conditions,
         onDismissRequest = { onShowBulkAddToInventoryDialogChange(false) },
-        onConfirm = { locationId ->
+        onConfirm = { options ->
             viewModel.bulkAddToInventory(
-                locationId = locationId,
+                options = options,
                 onSuccess = {
                     coroutineScope.launch { snackbarHostState.showSnackbar("Added $totalCount items to inventory") }
                 },

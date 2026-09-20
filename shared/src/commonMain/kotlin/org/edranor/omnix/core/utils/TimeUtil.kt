@@ -23,3 +23,8 @@ package org.edranor.omnix.core.utils
  * @return Current timestamp formatted as a string.
  */
 expect fun getFormattedTimestamp(): String
+
+/**
+ * Returns the current date formatted as an ISO-8601 date string (YYYY-MM-DD).
+ */
+expect fun getCurrentIsoDate(): String

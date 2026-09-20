@@ -79,6 +79,8 @@ class ItemDetailsAutocompleteUseCaseTest {
             assertTrue(result.validationRules.isEmpty())
             assertTrue(result.autocompleteValues.containsKey("Country"))
             assertTrue(result.autocompleteValues.containsKey("Publisher"))
+            assertTrue(result.autocompleteValues.containsKey("Denomination"))
+            assertTrue(result.autocompleteValues.containsKey("denomination"))
         }
 
     @Test
@@ -117,5 +119,53 @@ class ItemDetailsAutocompleteUseCaseTest {
             assertTrue(themesVals.contains("Fauna"))
             assertTrue(themesVals.contains("Flora"))
             assertTrue(themesVals.contains("Birds"))
+        }
+
+    @Test
+    fun testEnrichItem_denominationsLoadedFromDatabaseTable() =
+        runTest(testDispatcher) {
+            database.collectiblesQueries.insertCountry("c1", "Country 1", "C1", "CO1")
+            database.collectiblesQueries.insertCountry("c2", "Country 2", "C2", "CO2")
+            database.collectiblesQueries.insertCountryDenomination("den1", "c1", "Cent", "c", "Cent", 0, 1.0)
+            database.collectiblesQueries.insertCountryDenomination("den2", "c2", "Dollar", "$", "Dollar", 1, 1.0)
+
+            val schemaJson =
+                """
+                [
+                    {"name": "Denomination", "type": "LIST", "select_list": "denominations"}
+                ]
+                """.trimIndent()
+            database.collectiblesQueries.insertCategory("cat_denom", "CD", "Denom Category", schemaJson, "[]", null)
+
+            // Item with null countryId loads all denominations from database
+            val itemNoCountry =
+                ReferenceItemModel(
+                    id = "item_no_country",
+                    categoryId = CategoryId("cat_denom"),
+                    categoryCode = null, categoryName = null, countryId = null,
+                    countryName = null, countryShortName = null, title = "Item No Country",
+                    issueYear = 2020, faceValueNum = null, denominationId = null,
+                    denominationName = null, denominationSymbol = null,
+                    denominationDisplayName = null, denominationIsSymbolPrefix = false,
+                    catalogCode = null, defaultCatalogName = null,
+                    details = emptyMap(),
+                )
+            val resultNoCountry = useCase.enrichItem(itemNoCountry)
+            val denomVals = resultNoCountry.autocompleteValues["Denomination"]
+            kotlin.test.assertNotNull(denomVals)
+            assertTrue(denomVals.contains("Cent"))
+            assertTrue(denomVals.contains("Dollar"))
+
+            // Item with specific countryId restricts to country denominations
+            val itemWithCountry =
+                itemNoCountry.copy(
+                    id = "item_with_country",
+                    countryId = CountryId("c1"),
+                )
+            val resultWithCountry = useCase.enrichItem(itemWithCountry)
+            val countryDenomVals = resultWithCountry.autocompleteValues["Denomination"]
+            kotlin.test.assertNotNull(countryDenomVals)
+            assertTrue(countryDenomVals.contains("Cent"))
+            kotlin.test.assertFalse(countryDenomVals.contains("Dollar"))
         }
 }
