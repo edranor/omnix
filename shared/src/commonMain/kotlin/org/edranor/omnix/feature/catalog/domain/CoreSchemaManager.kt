@@ -280,11 +280,12 @@ class CoreSchemaManager(
                     ignored = true,
                 ),
                 FieldDefinition(
-                    "Short Name",
-                    "Short Name",
+                    "Display Name",
+                    "Display Name",
                     type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
-                    core_mapping = "country.short_name",
+                    core_mapping = "country.display_name",
                     ignored = true,
+                    import_aliases = listOf("Short Name", "short_name", "country.short_name", "country_short_name"),
                 ),
                 FieldDefinition(
                     "Issue Year",
