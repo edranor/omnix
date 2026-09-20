@@ -20,6 +20,7 @@ This manual will guide you through the core features of the application.
 2. [Reference Data](#2-reference-data)
 3. [Catalog & Items](#3-catalog--items)
    - [Catalog Extension Menu & Bulk Operations](#catalog-extension-menu--bulk-operations)
+   - [Item Context Menu & "Exclude from View"](#item-context-menu--exclude-from-view)
    - [Advanced Search & Grouping](#advanced-search--grouping)
    - [View-Specific Layout Editors (Catalog vs Inventory)](#view-specific-layout-editors-catalog-vs-inventory)
    - [Layout Blueprints (Sharing & Syncing Layouts)](#layout-blueprints-sharing--syncing-layouts)
@@ -144,12 +145,31 @@ The top app bar in the Catalog screen provides an extension action menu (accessi
 - **Bulk Run Custom Tool / Plugin**: Execute any registered two-way JSON plugin or external tool across all selected items simultaneously. Omnix batches the selected item metadata into a single array payload for high-throughput batch processing (e.g., automated stamp identification or catalog pricing lookups).
 - **Bulk Delete...**: Safely delete multiple selected catalog reference items and their associated records after a confirmation prompt.
 
+### Item Context Menu & "Exclude from View"
+
+Each item card and table row across both the **Catalog** and **Inventory** screens provides an item-level context action menu accessible by clicking the three-dots button (`⋮`) or right-clicking on the item.
+
+Key item actions include:
+- **Detail**: Opens the full Item Details screen for inspecting specifications, images, physical copies, catalog publisher codes, and variants.
+- **Exclude from View**: Temporarily hides the item from the current browsing list without deleting or modifying any data in the database. Selecting this action appends or merges an `id NOT IN ('<uuid>')` exclusion clause directly into the active search query.
+  - **Undo**: A transient snackbar notification (*"Excluded item from view"*) appears at the bottom of the screen with an **Undo** action button to immediately restore the excluded item.
+  - **Smart Query Merging**: If multiple items are excluded successively, Omnix automatically consolidates them into a single, clean clause (such as `id NOT IN ('uuid1', 'uuid2')`) rather than cluttering the search bar with repeated `AND` statements.
+  - **Interaction with Saved Datasets**: Because a Saved Dataset is defined by its exact saved query, adding an ad-hoc exclusion clause transitions the view into a custom queried subset of items. If you undo the exclusion or clear the exclusion clause from the search bar, the query matches the dataset again and the dataset name indicator reappears.
+  - **Manual Query Editing**: You can also review, edit, or delete the `id NOT IN (...)` clause directly in the search text bar at any time to restore excluded items.
+- **Add to Inventory / Add to Wishlist**: Quickly creates a new physical or wishlist instance from the catalog item.
+- **Add to Page Set**: Adds the reference item to an album page layout.
+- **Custom Tools & Plugins**: Executes registered external tools or scripts directly for the selected item.
+- **Delete**: Permanently removes the item and associated records after confirmation.
+
 ### Advanced Search & Grouping
 Omnix supports powerful querying using both a visual **Advanced Search Dialog** and a text-based **Search Bar**.
 
-- **Visual Query Builder**: Clicking the advanced search icon opens a visual builder where you can add conditions row by row (e.g., `Year >= 1950`, `Face Value IS NULL`).
+- **Visual Query Builder**: Clicking the advanced search icon opens a visual builder where you can add conditions row by row (e.g., `Year >= 1950`, `Face Value IS NULL`, `ID NOT IN ('uuid1', 'uuid2')`).
+- **Supported Operators**: The query engine and visual builder support standard operators (`=`, `!=`, `<`, `>`, `<=`, `>=`), string matching (`LIKE`, `STARTSWITH`, `ENDSWITH`, `INCLUDES`), existence (`IS NULL`, `IS NOT NULL`), and set membership:
+  - **`IN`**: Matches items where the field value belongs to a list of options (e.g., `year IN (1937, 1938)`).
+  - **`NOT IN`**: Excludes items matching a list of options (e.g., `id NOT IN ('uuid1', 'uuid2')`).
 - **Grouping Limitation**: The visual query builder creates a *flat* list of conditions sequentially (`A AND B OR C`). It does **not** currently support nested logic or parentheses grouping.
-- **Declarative Query Engine & Natural Aliases**: Under the hood, Omnix's `DynamicQueryBuilder` uses a declarative column registry (`QueryColumnRegistry`) to map intuitive field names (such as `country`, `year`, `face_value`, `publisher`, `format`, `series`, `color`, `composition`, `watermark`, `perforation`, `status`, `location`) directly to database columns and dynamic JSON paths, allowing natural queries without memorizing internal database column names.
+- **Declarative Query Engine & Natural Aliases**: Under the hood, Omnix's `DynamicQueryBuilder` uses a declarative column registry (`QueryColumnRegistry`) to map intuitive field names (such as `id`, `uuid`, `country`, `year`, `face_value`, `publisher`, `format`, `series`, `color`, `composition`, `watermark`, `perforation`, `status`, `location`) directly to database columns and dynamic JSON paths, allowing natural queries without memorizing internal database column names.
 - **Power User Text Queries**: If you need complex nested logic, you can type it directly into the main search text bar using parentheses. For example: `face_value IS NULL AND (catalog.code != "GB 504d" OR catalog.code IS NULL)`.
   - *Warning*: If you type a parenthesized query in the text bar and then open the visual query builder, the visual builder will flatten your query and strip the parentheses. Use the text bar exclusively for complex grouped queries.
 - **Inventory Search Too**: The Inventory screen uses the same query engine, so advanced search, natural field aliases, and the Sort Builder all work there as well — including inventory-specific fields like `location`, `quantity`, `status`, and `catalog_code`.

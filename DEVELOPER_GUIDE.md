@@ -453,8 +453,27 @@ The catalog querying system provides type-safe, dynamic SQL generation without b
 ### Declarative Column Registry (`QueryColumnRegistry`)
 
 Omnix replaces hardcoded `when` blocks with a centralized, declarative `QueryColumnRegistry`.
-- Each `QueryColumnMapping` pairs an SQL column expression (or SQLite JSON extraction expression) with all recognized aliases (e.g., `country_name` maps to `["country", "country.name", "country_name", "country name"]`).
+- Each `QueryColumnMapping` pairs an SQL column expression (or SQLite JSON extraction expression) with all recognized aliases (e.g., `country_name` maps to `["country", "country.name", "country_name", "country name"]`, and `id` maps to `["id", "uuid", "item_id", "item_uuid"]`).
 - `DynamicQueryBuilder` queries `QueryColumnRegistry.resolveColumn(token)` to resolve any user or UI filter token to its exact SQL expression.
+
+### Query Parsing & Dynamic SQL Generation
+
+The query parsing and SQL generation pipeline supports robust, parameter-bound filtering across both catalog and inventory:
+- **`QueryParser`**: Parses text queries into AST expressions (`QueryExpr.And`, `QueryExpr.Or`, `QueryExpr.Condition`, `QueryExpr.TextSearch`). Supports set membership expressions: `field IN (val1, val2)` and `field NOT IN (val1, val2)`.
+- **`DynamicQueryBuilder`**: Converts AST expressions into SQLite `WHERE` clauses with positional `?` binds:
+  - `IN`: Emits `column IN (?, ...)` or `column IN (NULL)` for empty lists.
+  - `NOT IN`: Emits `(column NOT IN (?, ...) OR column IS NULL)` to uphold SQL 3-valued logic and prevent silently dropping rows with `NULL` column values. Emits `1=1` for empty exclusion lists.
+  - Inverted comparisons (`!=`, `<>`, `NOT LIKE`): Wrapped with `OR column IS NULL` safeguards.
+
+### Ad-Hoc Exclusions & Search Builder Integration
+
+- **`QueryExclusionHelper`**: Centralized utility for managing row-level exclusions from active search queries:
+  - `appendExclusion(query, itemId)`: Merges item IDs into existing `id NOT IN (...)` clauses (case-insensitively deduplicating) or appends a new clause with `AND`.
+  - `removeExclusion(query, itemId)`: Removes the ID on undo actions, cleanly removing the entire exclusion clause and connecting `AND` operators when no IDs remain.
+- **`SearchBuilderHelper`**: Centralized bidirectional mapper between AST query expressions and the visual Search Builder UI (`AdvancedSearchDialog`):
+  - `getFieldGroups(...)`: Returns mapped entity-to-field structures including `id`, standard fields, and dynamic schema fields.
+  - `parseQueryToConditions(query, fieldGroups)`: Flattens AST trees into linear `SearchCondition` rows, recognizing field aliases and list operators (`IN`, `NOT IN`).
+  - `buildQueryString(conditions, fieldGroups)`: Reconstructs canonical query strings with proper list formatting and quotation escaping.
 
 ### Strongly-Typed Domain Enums
 
