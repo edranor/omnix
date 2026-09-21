@@ -571,4 +571,71 @@ class AlbumEasyGeneratorTest {
             assertTrue(output.contains("""STAMP_ADD (25.0 30.0 "" "" "10s" "raw:10")"""))
             assertTrue(output.contains("""STAMP_ADD (25.0 30.0 "" "" "$1" "raw:1")"""))
         }
+
+    @Test
+    fun testPageTemplateFilenameOverrideInContext() =
+        runTest {
+            val album =
+                PageSetModel(
+                    id = "album_tpl",
+                    name = "Album With Template",
+                    templateFilename = "pageset_default.jinja",
+                    pageWidth = 215.9,
+                    pageHeight = 279.4,
+                    topMargin = 10.0,
+                    bottomMargin = 10.0,
+                    leftMargin = 10.0,
+                    rightMargin = 10.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 0.0,
+                    defaultHeader = null,
+                    defaultSubHeader = null,
+                    defaultFooter = null,
+                    datasetId = null,
+                )
+            val page1WithOverride =
+                PageModel(
+                    id = "p1",
+                    pageSetId = "album_tpl",
+                    sequence = 1L,
+                    title = "Page 1",
+                    header = null,
+                    subHeader = null,
+                    footer = null,
+                    datasetId = null,
+                    templateFilename = "custom_page_override.jinja",
+                )
+            val page2Inheriting =
+                PageModel(
+                    id = "p2",
+                    pageSetId = "album_tpl",
+                    sequence = 2L,
+                    title = "Page 2",
+                    header = null,
+                    subHeader = null,
+                    footer = null,
+                    datasetId = null,
+                    templateFilename = null,
+                )
+
+            val template =
+                """
+                {% for page in pages %}
+                PAGE {{ page.sequence }}: {{ page.template_filename }}
+                {% endfor %}
+                """.trimIndent()
+
+            val output =
+                generator.generateContent(
+                    album,
+                    listOf(
+                        Pair(page1WithOverride, emptyList()),
+                        Pair(page2Inheriting, emptyList()),
+                    ),
+                    template,
+                )
+            assertTrue(output.contains("PAGE 1: custom_page_override.jinja"))
+            assertTrue(output.contains("PAGE 2: pageset_default.jinja"))
+        }
 }

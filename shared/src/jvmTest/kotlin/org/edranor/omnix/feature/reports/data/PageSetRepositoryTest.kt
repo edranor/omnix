@@ -344,6 +344,52 @@ class PageSetRepositoryTest {
         }
 
     @Test
+    fun testPageTemplateFilenamePersistence() =
+        runTest {
+            val pageSet =
+                PageSetModel(
+                    id = "ps_tpl_test",
+                    name = "Page Set Tpl",
+                    templateFilename = "global.jinja",
+                    pageWidth = 215.9,
+                    pageHeight = 279.4,
+                    topMargin = 10.0,
+                    bottomMargin = 10.0,
+                    leftMargin = 10.0,
+                    rightMargin = 10.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 0.0,
+                    defaultHeader = null,
+                    defaultSubHeader = null,
+                    defaultFooter = null,
+                    datasetId = null,
+                )
+            repository.insertPageSet(pageSet)
+
+            val page =
+                PageModel(
+                    id = "p_tpl_1",
+                    pageSetId = "ps_tpl_test",
+                    sequence = 1L,
+                    title = "Page 1",
+                    header = null,
+                    subHeader = null,
+                    footer = null,
+                    datasetId = null,
+                    templateFilename = "special_override.jinja",
+                )
+            repository.insertPage(page)
+
+            var pages = repository.getPagesForPageSet("ps_tpl_test")
+            assertEquals("special_override.jinja", pages[0].templateFilename)
+
+            repository.updatePage(page.copy(templateFilename = null))
+            pages = repository.getPagesForPageSet("ps_tpl_test")
+            assertNull(pages[0].templateFilename)
+        }
+
+    @Test
     fun testPageSetAndPageUniquenessConstraints() =
         runTest {
             val pageSet1 =

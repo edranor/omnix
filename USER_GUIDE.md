@@ -466,6 +466,7 @@ The following variables are exposed to your template:
   - `page.row_spacing` (or `page.v_spacing`): Vertical row spacing override in millimeters (falls back to `page_set.v_spacing` if not set).
   - `page.font_family`: Default font family for elements on this page (defaults to `"HN"`).
   - `page.font_size`: Default font size for elements on this page (defaults to `10.0`).
+  - `page.template_filename`: Page-specific `.jinja` template override (falls back to `page_set.template_filename` if not specified).
   - `page.elements`: A list of visual elements placed on the page.
 
 - `element`: An object inside `page.elements` representing a collectible stamp, text block, horizontal spacer, vertical spacer, or line break:
@@ -519,11 +520,19 @@ Page margins control the printable content area:
 2. **Template-Defined Margins (`ALBUM_PAGES_MARGINS (left right top bottom)`):** Parsed directly from the active template or rendered markup if set.
 3. **Default Fallback:** `10.0 mm` on all four edges (standard AlbumEasy default).
 
+#### Template Resolution Precedence
+Each page set defines a global default template, but individual pages can optionally select an alternative template to accommodate specialized layouts (such as title pages, summary sheets, or custom exhibit layouts):
+1. **Page-Level Template Override (`page.template_filename`):** Selected in the **Edit Page Attributes** dialog. When set, this template is evaluated and rendered exclusively for that page in both the visual preview and PDF generation.
+2. **Page Set Default Template (`page_set.template_filename`):** Configured in the **Page Set Settings** dialog. Used whenever a page's template selection is set to `"Default (<Page Set Template>)"` (or left blank).
+3. **Default Fallback:** `default.jinja`.
+
+When exporting a multi-page PDF for an entire Page Set containing pages with individual template overrides, Omnix dynamically renders each page using its designated template while seamlessly preserving the overall album structure.
+
 #### Page Editor Toolbar & Live Template Evaluation
 The Page Editor Top App Bar provides immediate control over template markup and layout settings:
 - **Page Set Settings (Tune icon):** Configure the page set name, title, physical page dimensions (standard presets or custom width/height), margins, item spacing, mount border, and template selection directly in the Page Editor without leaving your page.
 - **Reload Template (Refresh icon):** Instantly reloads the active template from disk and recomputes the rendered layout, immediately updating the visual preview with changes made in external text editors.
-- **Page Attributes (Description icon):** Configure page-level overrides for title, header, sub-header, footer, custom sheet dimensions, and row spacing.
+- **Page Attributes (Description icon):** Configure page-level overrides for title, header, sub-header, footer, template override (falling back to the page set default template), custom sheet dimensions, and row spacing.
 - **Edit Template (External & Internal):** Open the active template in your configured external text editor or edit it directly within Omnix.
 
 [![Album Page Editor](screenshots/album_page_editor.png)](screenshots/album_page_editor.png)

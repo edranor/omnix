@@ -133,6 +133,7 @@ class AlbumEasyGenerator(
                     "page_height" to (page.pageHeight ?: pageSet.pageHeight ?: 279.4),
                     "width" to (page.pageWidth ?: pageSet.pageWidth ?: 215.9),
                     "height" to (page.pageHeight ?: pageSet.pageHeight ?: 279.4),
+                    "template_filename" to (page.templateFilename ?: pageSet.templateFilename ?: ""),
                     "elements" to elementModels,
                 )
             }

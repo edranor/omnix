@@ -52,6 +52,7 @@ import org.edranor.omnix.feature.reports.domain.PageSizePreset
 fun EditPageAttributesDialog(
     page: PageModel,
     pageSet: PageSetModel?,
+    templates: List<String> = emptyList(),
     onSave: (PageModel) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -64,6 +65,7 @@ fun EditPageAttributesDialog(
     var fontSize by remember { mutableStateOf(page.fontSize?.toString() ?: "") }
     var pageWidth by remember { mutableStateOf(page.pageWidth?.toString() ?: "") }
     var pageHeight by remember { mutableStateOf(page.pageHeight?.toString() ?: "") }
+    var templateFilename by remember { mutableStateOf(page.templateFilename) }
 
     var selectedPreset by remember {
         mutableStateOf(
@@ -75,6 +77,7 @@ fun EditPageAttributesDialog(
         )
     }
     var presetDropdownExpanded by remember { mutableStateOf(false) }
+    var templateDropdownExpanded by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -214,6 +217,50 @@ fun EditPageAttributesDialog(
                         singleLine = true,
                     )
                 }
+
+                Text("Template (optional override):", style = MaterialTheme.typography.bodyMedium)
+                val pageSetDefaultTemplate = pageSet?.templateFilename?.takeIf { it.isNotBlank() } ?: "default.jinja"
+                val defaultTemplateLabel = "Default ($pageSetDefaultTemplate)"
+                ExposedDropdownMenuBox(
+                    expanded = templateDropdownExpanded,
+                    onExpandedChange = { templateDropdownExpanded = it },
+                ) {
+                    OutlinedTextField(
+                        value = templateFilename?.takeIf { it.isNotBlank() } ?: defaultTemplateLabel,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Page Template") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = templateDropdownExpanded) },
+                        modifier = Modifier.menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                    )
+                    ExposedDropdownMenu(
+                        expanded = templateDropdownExpanded,
+                        onDismissRequest = { templateDropdownExpanded = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(defaultTemplateLabel) },
+                            onClick = {
+                                templateFilename = null
+                                templateDropdownExpanded = false
+                            },
+                        )
+                        val availableTemplates =
+                            if (templates.isEmpty()) {
+                                listOf(org.edranor.omnix.core.utils.BuiltInTemplates.DEFAULT_TEMPLATE_NAME)
+                            } else {
+                                templates
+                            }
+                        availableTemplates.forEach { template ->
+                            DropdownMenuItem(
+                                text = { Text(template) },
+                                onClick = {
+                                    templateFilename = template
+                                    templateDropdownExpanded = false
+                                },
+                            )
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
@@ -229,6 +276,7 @@ fun EditPageAttributesDialog(
                         fontSize = fontSize.toDoubleOrNull(),
                         pageWidth = pageWidth.toDoubleOrNull(),
                         pageHeight = pageHeight.toDoubleOrNull(),
+                        templateFilename = templateFilename?.takeIf { it.isNotBlank() },
                     ),
                 )
             }) {

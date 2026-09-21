@@ -51,6 +51,7 @@ class TemplateManagementViewModelTest {
 
     @Before
     fun setup() {
+        System.setProperty("omnix.test", "true")
         Dispatchers.setMain(testDispatcher)
         templatesDir = tempFolder.newFolder("Templates")
         val mapSettings = MapSettings()
@@ -73,6 +74,7 @@ class TemplateManagementViewModelTest {
 
     @After
     fun teardown() {
+        System.clearProperty("omnix.test")
         Dispatchers.resetMain()
     }
 

@@ -273,6 +273,7 @@ fun PageEditorDialogOrchestrator(
         EditPageAttributesDialog(
             page = currentPage,
             pageSet = pageSet,
+            templates = templates,
             onSave = { updatedPage ->
                 viewModel.processIntent(PageEditorViewModel.Action.UpdatePage(updatedPage))
                 onShowEditPageAttributesDialogChange(false)

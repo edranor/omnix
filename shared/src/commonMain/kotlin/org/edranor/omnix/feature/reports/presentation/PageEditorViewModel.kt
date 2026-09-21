@@ -214,6 +214,15 @@ class PageEditorViewModel(
 
     init {
         viewModelScope.launch {
+            try {
+                val templatesLoc = resolveTemplatesDir()
+                val templatesList = externalToolsLauncher.listTemplates(templatesLoc)
+                _state.update { it.copy(templates = templatesList) }
+            } catch (e: Exception) {
+                // ignore
+            }
+        }
+        viewModelScope.launch {
             categoriesRepository.getAllCategories().map { cats -> cats.firstOrNull()?.id }.flatMapLatest { categoryId ->
                 if (categoryId != null) {
                     referenceItemsRepository.getSavedDatasets(categoryId, listOf("CATALOG"))
@@ -224,6 +233,17 @@ class PageEditorViewModel(
                 _state.update { reduce(it, Action.SetSavedDatasets(datasets)) }
             }
         }
+    }
+
+    private suspend fun resolveTemplatesDir(): String {
+        var templatesLoc = settingsRepository.templatesLocation.first()
+        if (templatesLoc.isBlank()) {
+            templatesLoc = externalToolsLauncher.getDefaultTemplatesDir()
+        }
+        if (templatesLoc.isNotBlank()) {
+            externalToolsLauncher.ensureDefaultTemplateExists(templatesLoc)
+        }
+        return templatesLoc
     }
 
     /**
@@ -279,13 +299,29 @@ class PageEditorViewModel(
         }
     }
 
+    private fun getActiveTemplateFilename(
+        page: PageModel?,
+        pageSet: PageSetModel?,
+    ): String {
+        return page?.templateFilename?.takeIf { it.isNotBlank() }
+            ?: pageSet?.templateFilename?.takeIf { it.isNotBlank() }
+            ?: org.edranor.omnix.core.utils.BuiltInTemplates.DEFAULT_TEMPLATE_NAME
+    }
+
     private fun handleUpdatePage(page: PageModel) {
         viewModelScope.launch {
             try {
                 pageSetRepository.updatePage(page)
                 val updatedPages = pageSetRepository.getPagesForPageSet(page.pageSetId)
                 _state.update { reduce(it, Action.SetPages(updatedPages)) }
-                recomputeRenderedMarkup(_state.value.pageSet, page, _state.value.elements, _state.value.templateContent)
+
+                val templatesLoc = resolveTemplatesDir()
+                val filename = getActiveTemplateFilename(page, _state.value.pageSet)
+                val tplContent = externalToolsLauncher.readTextFile(templatesLoc, filename) ?: ""
+                val templatesList = externalToolsLauncher.listTemplates(templatesLoc)
+                _state.update { it.copy(templateContent = tplContent, templates = templatesList) }
+
+                recomputeRenderedMarkup(_state.value.pageSet, page, _state.value.elements, tplContent)
                 _state.update { reduce(it, Action.SetMessage("Page attributes updated")) }
             } catch (e: Exception) {
                 e.printStackTrace()
@@ -300,15 +336,13 @@ class PageEditorViewModel(
                 pageSetRepository.updatePageSet(pageSet)
                 _state.update { reduce(it, Action.SetPageSet(pageSet)) }
 
-                var templatesLoc = settingsRepository.templatesLocation.first()
-                if (templatesLoc.isBlank()) {
-                    templatesLoc = externalToolsLauncher.getDefaultTemplatesDir()
-                }
-                val filename = pageSet.templateFilename?.ifBlank { "default.jinja" } ?: "default.jinja"
-                val tplContent = externalToolsLauncher.readTextFile(templatesLoc, filename) ?: ""
-                _state.update { it.copy(templateContent = tplContent) }
-
+                val templatesLoc = resolveTemplatesDir()
                 val curPage = _state.value.pages.find { it.id == currentPageId }
+                val filename = getActiveTemplateFilename(curPage, pageSet)
+                val tplContent = externalToolsLauncher.readTextFile(templatesLoc, filename) ?: ""
+                val templatesList = externalToolsLauncher.listTemplates(templatesLoc)
+                _state.update { it.copy(templateContent = tplContent, templates = templatesList) }
+
                 recomputeRenderedMarkup(pageSet, curPage, _state.value.elements, tplContent)
                 _state.update { reduce(it, Action.SetMessage("Page set settings updated")) }
             } catch (e: Exception) {
@@ -322,15 +356,12 @@ class PageEditorViewModel(
         val ps = _state.value.pageSet ?: return
         viewModelScope.launch {
             try {
-                var templatesLoc = settingsRepository.templatesLocation.first()
-                if (templatesLoc.isBlank()) {
-                    templatesLoc = externalToolsLauncher.getDefaultTemplatesDir()
-                }
-                val filename = ps.templateFilename?.ifBlank { "default.jinja" } ?: "default.jinja"
+                val templatesLoc = resolveTemplatesDir()
+                val curPage = _state.value.pages.find { it.id == currentPageId }
+                val filename = getActiveTemplateFilename(curPage, ps)
                 val tplContent = externalToolsLauncher.readTextFile(templatesLoc, filename) ?: ""
                 val templatesList = externalToolsLauncher.listTemplates(templatesLoc)
                 _state.update { it.copy(templateContent = tplContent, templates = templatesList) }
-                val curPage = _state.value.pages.find { it.id == currentPageId }
                 recomputeRenderedMarkup(ps, curPage, _state.value.elements, tplContent)
                 _state.update { reduce(it, Action.SetMessage("Template reloaded: $filename")) }
             } catch (e: Exception) {
@@ -416,17 +447,14 @@ class PageEditorViewModel(
             _state.update { reduce(it, Action.SetElements(elems)) }
             fetchItemDetails(elems)
 
+            val curPage = pages.find { it.id == action.pageId }
             // Load template content for visual preview dimensions fallback
-            val filename = ps?.templateFilename?.ifBlank { "default.jinja" } ?: "default.jinja"
-            var templatesLoc = settingsRepository.templatesLocation.first()
-            if (templatesLoc.isBlank()) {
-                templatesLoc = externalToolsLauncher.getDefaultTemplatesDir()
-            }
+            val filename = getActiveTemplateFilename(curPage, ps)
+            val templatesLoc = resolveTemplatesDir()
             val tplContent = externalToolsLauncher.readTextFile(templatesLoc, filename) ?: ""
             val templatesList = externalToolsLauncher.listTemplates(templatesLoc)
             _state.update { it.copy(templateContent = tplContent, templates = templatesList) }
 
-            val curPage = pages.find { it.id == action.pageId }
             recomputeRenderedMarkup(ps, curPage, elems, tplContent)
 
             // Set default dataset for Add Item dialog
@@ -477,11 +505,9 @@ class PageEditorViewModel(
         val ps = _state.value.pageSet ?: return
         viewModelScope.launch {
             val editorPath = settingsRepository.textEditorPath.first()
-            var templatesLoc = settingsRepository.templatesLocation.first()
-            if (templatesLoc.isBlank()) {
-                templatesLoc = externalToolsLauncher.getDefaultTemplatesDir()
-            }
-            val filename = ps.templateFilename?.ifBlank { "default.jinja" } ?: "default.jinja"
+            val templatesLoc = resolveTemplatesDir()
+            val curPage = _state.value.pages.find { it.id == currentPageId }
+            val filename = getActiveTemplateFilename(curPage, ps)
             val existing = externalToolsLauncher.readTextFile(templatesLoc, filename)
             if (existing == null) {
                 externalToolsLauncher.createDefaultTemplate(templatesLoc, filename)
@@ -498,11 +524,9 @@ class PageEditorViewModel(
     private fun handleOpenInternalTemplateEditor() {
         val ps = _state.value.pageSet ?: return
         viewModelScope.launch {
-            var templatesLoc = settingsRepository.templatesLocation.first()
-            if (templatesLoc.isBlank()) {
-                templatesLoc = externalToolsLauncher.getDefaultTemplatesDir()
-            }
-            val filename = ps.templateFilename?.ifBlank { "default.jinja" } ?: "default.jinja"
+            val templatesLoc = resolveTemplatesDir()
+            val curPage = _state.value.pages.find { it.id == currentPageId }
+            val filename = getActiveTemplateFilename(curPage, ps)
             var content = externalToolsLauncher.readTextFile(templatesLoc, filename)
             if (content == null) {
                 externalToolsLauncher.createDefaultTemplate(templatesLoc, filename)
@@ -515,11 +539,9 @@ class PageEditorViewModel(
     private fun handleSaveInternalTemplate() {
         val ps = _state.value.pageSet ?: return
         viewModelScope.launch {
-            var templatesLoc = settingsRepository.templatesLocation.first()
-            if (templatesLoc.isBlank()) {
-                templatesLoc = externalToolsLauncher.getDefaultTemplatesDir()
-            }
-            val filename = ps.templateFilename?.ifBlank { "default.jinja" } ?: "default.jinja"
+            val templatesLoc = resolveTemplatesDir()
+            val curPage = _state.value.pages.find { it.id == currentPageId }
+            val filename = getActiveTemplateFilename(curPage, ps)
             val success = externalToolsLauncher.writeTextFile(templatesLoc, filename, _state.value.templateEditorContent)
             if (success) {
                 val newContent = _state.value.templateEditorContent
@@ -530,7 +552,6 @@ class PageEditorViewModel(
                         message = "Template saved successfully.",
                     )
                 }
-                val curPage = _state.value.pages.find { it.id == currentPageId }
                 recomputeRenderedMarkup(ps, curPage, _state.value.elements, newContent)
             } else {
                 _state.update { it.copy(message = "Failed to save template file.") }

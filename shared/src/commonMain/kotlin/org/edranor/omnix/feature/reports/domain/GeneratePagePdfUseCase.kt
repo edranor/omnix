@@ -71,8 +71,14 @@ class GeneratePagePdfUseCase(
             return GeneratePdfResult(false, "Error: AlbumEasy Executable Path is not configured in Settings.")
         }
 
+        val page =
+            pageSetRepository.getPagesForPageSet(pageSetData.id).find { it.id == pageId }
+                ?: return GeneratePdfResult(false, "Error: Could not load page.")
+        val elems = pageSetRepository.getElementsForPage(pageId)
+
         val templateFile =
-            pageSetData.templateFilename?.ifBlank { org.edranor.omnix.core.utils.BuiltInTemplates.DEFAULT_TEMPLATE_NAME }
+            page.templateFilename?.takeIf { it.isNotBlank() }
+                ?: pageSetData.templateFilename?.takeIf { it.isNotBlank() }
                 ?: org.edranor.omnix.core.utils.BuiltInTemplates.DEFAULT_TEMPLATE_NAME
         var templateContent = externalToolsLauncher.readTextFile(templatesLoc, templateFile) ?: ""
         if (templateContent.isBlank()) {
@@ -80,11 +86,6 @@ class GeneratePagePdfUseCase(
             templateContent = externalToolsLauncher.readTextFile(templatesLoc, org.edranor.omnix.core.utils.BuiltInTemplates.DEFAULT_TEMPLATE_NAME)
                 ?: org.edranor.omnix.core.utils.BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE
         }
-
-        val page =
-            pageSetRepository.getPagesForPageSet(pageSetData.id).find { it.id == pageId }
-                ?: return GeneratePdfResult(false, "Error: Could not load page.")
-        val elems = pageSetRepository.getElementsForPage(pageId)
 
         val txtContent =
             albumEasyGenerator.generateContent(

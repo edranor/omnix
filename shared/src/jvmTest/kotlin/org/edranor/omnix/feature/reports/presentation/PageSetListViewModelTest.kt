@@ -147,4 +147,13 @@ class PageSetListViewModelTest {
             assertEquals(6.0, created.verticalSpacing)
             assertEquals(1.0, created.mountBorderSize)
         }
+
+    @Test
+    fun testTemplatesLoadedByDefaultWhenLocationBlank() =
+        runTest {
+            testDispatcher.scheduler.advanceUntilIdle()
+            val templates = viewModel.state.first().templates
+            assertTrue(templates.isNotEmpty())
+            assertTrue(templates.contains("default.jinja"))
+        }
 }

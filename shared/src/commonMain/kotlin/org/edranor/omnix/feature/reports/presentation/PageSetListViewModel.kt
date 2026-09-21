@@ -237,8 +237,12 @@ class PageSetListViewModel(
     private fun handleLoadTemplates() {
         viewModelScope.launch {
             try {
-                val path = settingsRepository.templatesLocation.first()
-                if (path != null && path.isNotBlank()) {
+                var path = settingsRepository.templatesLocation.first()
+                if (path.isBlank()) {
+                    path = externalToolsLauncher.getDefaultTemplatesDir()
+                }
+                if (path.isNotBlank()) {
+                    externalToolsLauncher.ensureDefaultTemplateExists(path)
                     val files = externalToolsLauncher.listTemplates(path)
                     _state.update { reduce(it, Action.SetTemplates(files)) }
                 } else {

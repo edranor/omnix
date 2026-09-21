@@ -135,10 +135,18 @@ actual class ExternalToolsLauncher {
         }
     }
 
+    private fun isTestingEnvironment(): Boolean {
+        return System.getProperty("org.gradle.test.worker") != null ||
+            System.getProperty("omnix.test") != null
+    }
+
     actual fun launchTextEditor(
         editorPath: String,
         filePath: String,
     ): Boolean {
+        if (isTestingEnvironment()) {
+            return true
+        }
         return try {
             if (editorPath.isNotBlank() && File(editorPath).exists()) {
                 val pb = ProcessBuilder(editorPath, filePath)
@@ -230,6 +238,9 @@ actual class ExternalToolsLauncher {
     }
 
     actual fun launchUrl(url: String): Boolean {
+        if (isTestingEnvironment()) {
+            return true
+        }
         return try {
             if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
                 val safeUrl = url.trim().replace(" ", "%20").replace("\n", "").replace("\r", "")

@@ -96,6 +96,7 @@ fun PageSetEditorScreen(
         EditPageAttributesDialog(
             page = page,
             pageSet = pageSet,
+            templates = templates,
             onSave = { updatedPage ->
                 viewModel.processIntent(PageSetEditorViewModel.Intent.UpdatePage(updatedPage))
                 pageToEdit = null

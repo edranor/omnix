@@ -305,7 +305,13 @@ private fun EditPageSetDialogContent(
                                 templateDropdownExpanded = false
                             },
                         )
-                        templates.forEach { template ->
+                        val availableTemplates =
+                            if (templates.isEmpty()) {
+                                listOf(org.edranor.omnix.core.utils.BuiltInTemplates.DEFAULT_TEMPLATE_NAME)
+                            } else {
+                                templates
+                            }
+                        availableTemplates.forEach { template ->
                             DropdownMenuItem(
                                 text = { Text(template) },
                                 onClick = {

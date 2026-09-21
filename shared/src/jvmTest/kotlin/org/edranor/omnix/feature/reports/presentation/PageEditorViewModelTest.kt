@@ -43,6 +43,7 @@ import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PageEditorViewModelTest {
@@ -173,5 +174,38 @@ class PageEditorViewModelTest {
 
             viewModel.processIntent(PageEditorViewModel.Action.ClearMessage)
             assertNull(viewModel.state.value.message)
+        }
+
+    @Test
+    fun testUpdatePageTemplateOverride() =
+        runTest(testDispatcher) {
+            viewModel.processIntent(PageEditorViewModel.Action.LoadPageElements("page1", "album1"))
+            advanceUntilIdle()
+
+            val curPage = viewModel.state.value.pages.first { it.id == "page1" }
+            assertNull(curPage.templateFilename)
+
+            val updatedPage = curPage.copy(templateFilename = "two_column_special.jinja")
+            viewModel.processIntent(PageEditorViewModel.Action.UpdatePage(updatedPage))
+            advanceUntilIdle()
+
+            val pageInState = viewModel.state.value.pages.first { it.id == "page1" }
+            assertEquals("two_column_special.jinja", pageInState.templateFilename)
+            assertEquals("Page attributes updated", viewModel.state.value.message)
+
+            // Verify persistence in repository
+            val pageInRepo = pageSetRepository.getPagesForPageSet("album1").first { it.id == "page1" }
+            assertEquals("two_column_special.jinja", pageInRepo.templateFilename)
+        }
+
+    @Test
+    fun testTemplatesLoadedInPageEditor() =
+        runTest(testDispatcher) {
+            viewModel.processIntent(PageEditorViewModel.Action.LoadPageElements("page1", "album1"))
+            advanceUntilIdle()
+
+            val templates = viewModel.state.value.templates
+            assertTrue(templates.isNotEmpty())
+            assertTrue(templates.contains("default.jinja"))
         }
 }

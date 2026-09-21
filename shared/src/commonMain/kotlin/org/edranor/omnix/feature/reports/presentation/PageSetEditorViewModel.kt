@@ -181,11 +181,21 @@ class PageSetEditorViewModel(
 
     private fun loadTemplates() {
         viewModelScope.launch {
-            val templatesLoc = settingsRepository.templatesLocation.first()
-            if (templatesLoc.isNotBlank()) {
-                reduce(Action.TemplatesLoaded(externalToolsLauncher.listTemplates(templatesLoc)))
-            } else {
-                reduce(Action.TemplatesLoaded(externalToolsLauncher.listTemplates(externalToolsLauncher.getDefaultTemplatesDir())))
+            try {
+                var templatesLoc = settingsRepository.templatesLocation.first()
+                if (templatesLoc.isBlank()) {
+                    templatesLoc = externalToolsLauncher.getDefaultTemplatesDir()
+                }
+                if (templatesLoc.isNotBlank()) {
+                    externalToolsLauncher.ensureDefaultTemplateExists(templatesLoc)
+                    reduce(Action.TemplatesLoaded(externalToolsLauncher.listTemplates(templatesLoc)))
+                } else {
+                    reduce(Action.TemplatesLoaded(emptyList()))
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // ignore
             }
         }
     }
@@ -199,6 +209,7 @@ class PageSetEditorViewModel(
     }
 
     private fun loadPageSet(id: String) {
+        loadTemplates()
         viewModelScope.launch {
             val ps = pageSetRepository.getPageSetById(id)
             if (ps != null) {
@@ -214,6 +225,7 @@ class PageSetEditorViewModel(
         viewModelScope.launch {
             pageSetRepository.updatePageSet(updatedPageSet)
             reduce(Action.PageSetUpdated(updatedPageSet))
+            loadTemplates()
         }
     }
 
@@ -276,27 +288,58 @@ class PageSetEditorViewModel(
                 return@launch
             }
 
-            val templateFile = if (currentPageSet.templateFilename.isNullOrBlank()) "default.jinja" else currentPageSet.templateFilename
-            val templateContent =
-                if (templateFile.isNotBlank()) {
-                    val content = externalToolsLauncher.readTextFile(templatesLoc, templateFile)
-                    if (content == null) {
-                        reduce(Action.SetMessage("Warning: Could not read template file '$templateFile' from Templates Directory."))
-                        ""
-                    } else {
-                        content
-                    }
-                } else {
-                    ""
-                }
-
             val pagesWithElements =
                 currentPages.map { page ->
                     val elements = pageSetRepository.getElementsForPage(page.id)
                     Pair(page, elements)
                 }
 
-            val txtContent = albumEasyGenerator.generateContent(currentPageSet, pagesWithElements, templateContent)
+            val hasCustomPageTemplates =
+                pagesWithElements.any { (page, _) ->
+                    !page.templateFilename.isNullOrBlank() && page.templateFilename != currentPageSet.templateFilename
+                }
+
+            val txtContent =
+                if (!hasCustomPageTemplates) {
+                    val templateFile = if (currentPageSet.templateFilename.isNullOrBlank()) "default.jinja" else currentPageSet.templateFilename
+                    val templateContent =
+                        if (templateFile.isNotBlank()) {
+                            val content = externalToolsLauncher.readTextFile(templatesLoc, templateFile)
+                            if (content == null) {
+                                reduce(Action.SetMessage("Warning: Could not read template file '$templateFile' from Templates Directory."))
+                                ""
+                            } else {
+                                content
+                            }
+                        } else {
+                            ""
+                        }
+                    albumEasyGenerator.generateContent(currentPageSet, pagesWithElements, templateContent)
+                } else {
+                    buildString {
+                        pagesWithElements.forEachIndexed { index, pageWithElements ->
+                            val (page, _) = pageWithElements
+                            val pageTplFile =
+                                page.templateFilename?.takeIf { it.isNotBlank() }
+                                    ?: currentPageSet.templateFilename?.takeIf { it.isNotBlank() }
+                                    ?: "default.jinja"
+                            val pageTplContent = externalToolsLauncher.readTextFile(templatesLoc, pageTplFile) ?: ""
+                            val rendered = albumEasyGenerator.generateContent(currentPageSet, listOf(pageWithElements), pageTplContent)
+                            if (index == 0) {
+                                append(rendered)
+                            } else {
+                                val pageStartIdx = rendered.indexOf("PAGE_START")
+                                if (pageStartIdx != -1) {
+                                    append("\n\n")
+                                    append(rendered.substring(pageStartIdx))
+                                } else {
+                                    append("\n\n")
+                                    append(rendered)
+                                }
+                            }
+                        }
+                    }
+                }
 
             val albumEasyOutLoc = settingsRepository.albumEasyOutputLocation.first()
 
