@@ -15,7 +15,7 @@ data class CategoryLayouts(
  * Manages the loading and saving of Layout Blueprints.
  *
  * Architecture Flow:
- * 1. Checks the user's `~/Documents/Omnix/Blueprints/` directory for `<category>_layouts.json`.
+ * 1. Checks the user's `~/Documents/Omnix/Config/Layouts/` directory for `<category>_layouts.json`.
  * 2. If the file exists, it is parsed and used as the active layout for that category.
  * 3. If parts of the layout are missing (e.g. missing schema or specific scopes), it falls back
  *    to merging those missing pieces from `SysCategoryDefaults.FACTORY_LAYOUT_BLUEPRINTS`.

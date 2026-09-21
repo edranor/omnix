@@ -333,180 +333,332 @@ fun SettingsScreen(
                     "Locations" -> {
                         // Locations Tab
                         if (onSelectDirectory != null) {
-                            Card(
+                            Column(
+                                verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
                                 modifier = Modifier.fillMaxWidth(),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                                shape = MaterialTheme.shapes.medium,
                             ) {
-                                Column(
-                                    modifier = Modifier.padding(Dimens.paddingMedium),
-                                    verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                // Data Locations Card
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                                    shape = MaterialTheme.shapes.medium,
                                 ) {
-                                    Text(
-                                        text = "Omnix Folder Locations",
-                                        style = MaterialTheme.typography.titleMedium,
-                                    )
-                                    Text(
-                                        text = "Default locations for databases and backups.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
+                                    Column(
+                                        modifier = Modifier.padding(Dimens.paddingMedium),
+                                        verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                    ) {
+                                        Text(
+                                            text = "Data Locations",
+                                            style = MaterialTheme.typography.titleMedium,
+                                        )
+                                        Text(
+                                            text = "Locations for databases, backups, import/export files, and generated reports.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
 
-                                    Text(
-                                        text = "Databases Location",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        modifier = Modifier.padding(top = Dimens.paddingSmall),
-                                    )
-                                    val dbLocation = state.defaultDatabaseLocation
-                                    androidx.compose.material3.OutlinedTextField(
-                                        value = dbLocation.ifEmpty { "Default (Documents/Omnix/Databases)" },
-                                        onValueChange = { newValue ->
-                                            viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultDatabaseLocation(newValue))
-                                        },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        trailingIcon = {
-                                            IconButton(
-                                                onClick = {
-                                                    onSelectDirectory("Select Databases Location", dbLocation) { newPath ->
-                                                        viewModel.processIntent(
-                                                            SettingsViewModel.Intent.UpdateDefaultDatabaseLocation(newPath),
-                                                        )
-                                                    }
-                                                },
-                                            ) {
-                                                androidx.compose.material3.Icon(
-                                                    Icons.Outlined.Folder,
-                                                    contentDescription = "Browse Databases Location",
-                                                )
-                                            }
-                                        },
-                                    )
+                                        Text(
+                                            text = "Databases Location",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            modifier = Modifier.padding(top = Dimens.paddingSmall),
+                                        )
+                                        val dbLocation = state.defaultDatabaseLocation
+                                        androidx.compose.material3.OutlinedTextField(
+                                            value = dbLocation.ifEmpty { "Default (Documents/Omnix/Data/Databases)" },
+                                            onValueChange = { newValue ->
+                                                viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultDatabaseLocation(newValue))
+                                            },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            trailingIcon = {
+                                                IconButton(
+                                                    onClick = {
+                                                        onSelectDirectory("Select Databases Location", dbLocation) { newPath ->
+                                                            viewModel.processIntent(
+                                                                SettingsViewModel.Intent.UpdateDefaultDatabaseLocation(newPath),
+                                                            )
+                                                        }
+                                                    },
+                                                ) {
+                                                    androidx.compose.material3.Icon(
+                                                        Icons.Outlined.Folder,
+                                                        contentDescription = "Browse Databases Location",
+                                                    )
+                                                }
+                                            },
+                                        )
 
-                                    Text(
-                                        text = "Backups Location",
-                                        style = MaterialTheme.typography.labelMedium,
-                                    )
-                                    val backupLocation = state.defaultBackupLocation
-                                    androidx.compose.material3.OutlinedTextField(
-                                        value = backupLocation.ifEmpty { "Default (Documents/Omnix/Backups)" },
-                                        onValueChange = { newValue ->
-                                            viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultBackupLocation(newValue))
-                                        },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        trailingIcon = {
-                                            IconButton(
-                                                onClick = {
-                                                    onSelectDirectory("Select Backups Location", backupLocation) { newPath ->
-                                                        viewModel.processIntent(
-                                                            SettingsViewModel.Intent.UpdateDefaultBackupLocation(newPath),
-                                                        )
-                                                    }
-                                                },
-                                            ) {
-                                                androidx.compose.material3.Icon(
-                                                    Icons.Outlined.Folder,
-                                                    contentDescription = "Browse Backups Location",
-                                                )
-                                            }
-                                        },
-                                    )
+                                        Text(
+                                            text = "Backups Location",
+                                            style = MaterialTheme.typography.labelMedium,
+                                        )
+                                        val backupLocation = state.defaultBackupLocation
+                                        androidx.compose.material3.OutlinedTextField(
+                                            value = backupLocation.ifEmpty { "Default (Documents/Omnix/Data/Backups)" },
+                                            onValueChange = { newValue ->
+                                                viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultBackupLocation(newValue))
+                                            },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            trailingIcon = {
+                                                IconButton(
+                                                    onClick = {
+                                                        onSelectDirectory("Select Backups Location", backupLocation) { newPath ->
+                                                            viewModel.processIntent(
+                                                                SettingsViewModel.Intent.UpdateDefaultBackupLocation(newPath),
+                                                            )
+                                                        }
+                                                    },
+                                                ) {
+                                                    androidx.compose.material3.Icon(
+                                                        Icons.Outlined.Folder,
+                                                        contentDescription = "Browse Backups Location",
+                                                    )
+                                                }
+                                            },
+                                        )
 
-                                    Text(
-                                        text = "Layout Blueprints Location",
-                                        style = MaterialTheme.typography.labelMedium,
-                                    )
-                                    val defaultLayoutsLocation = state.defaultLayoutsLocation
-                                    androidx.compose.material3.OutlinedTextField(
-                                        value = defaultLayoutsLocation.ifEmpty { "Default (Documents/Omnix/Blueprints)" },
-                                        onValueChange = { newValue ->
-                                            viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultLayoutsLocation(newValue))
-                                        },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        trailingIcon = {
-                                            IconButton(
-                                                onClick = {
-                                                    onSelectDirectory(
-                                                        "Select Default Layout Blueprints Location",
-                                                        defaultLayoutsLocation,
-                                                    ) { newPath ->
-                                                        viewModel.processIntent(
-                                                            SettingsViewModel.Intent.UpdateDefaultLayoutsLocation(newPath),
-                                                        )
-                                                    }
-                                                },
-                                            ) {
-                                                androidx.compose.material3.Icon(
-                                                    Icons.Outlined.Folder,
-                                                    contentDescription = "Browse Layout Blueprints Location",
-                                                )
-                                            }
-                                        },
-                                    )
+                                        Text(
+                                            text = "Import Location (Incoming Files)",
+                                            style = MaterialTheme.typography.labelMedium,
+                                        )
+                                        val importLocation = state.defaultImportLocation
+                                        androidx.compose.material3.OutlinedTextField(
+                                            value = importLocation.ifEmpty { "Default (Documents/Omnix/Data/Imports)" },
+                                            onValueChange = { newValue ->
+                                                viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultImportLocation(newValue))
+                                            },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            trailingIcon = {
+                                                IconButton(
+                                                    onClick = {
+                                                        onSelectDirectory("Select Import Location", importLocation) { newPath ->
+                                                            viewModel.processIntent(
+                                                                SettingsViewModel.Intent.UpdateDefaultImportLocation(newPath),
+                                                            )
+                                                        }
+                                                    },
+                                                ) {
+                                                    androidx.compose.material3.Icon(
+                                                        Icons.Outlined.Folder,
+                                                        contentDescription = "Browse Import Location",
+                                                    )
+                                                }
+                                            },
+                                        )
 
-                                    Text(
-                                        text = "Transfer Location (Import/Export)",
-                                        style = MaterialTheme.typography.labelMedium,
-                                    )
-                                    val defaultTransferLocation = state.defaultTransferLocation
-                                    androidx.compose.material3.OutlinedTextField(
-                                        value = defaultTransferLocation.ifEmpty { "Default (Documents/Omnix/Transfers)" },
-                                        onValueChange = { newValue ->
-                                            viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultTransferLocation(newValue))
-                                        },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        trailingIcon = {
-                                            IconButton(
-                                                onClick = {
-                                                    onSelectDirectory(
-                                                        "Select Default Transfer Location",
-                                                        defaultTransferLocation,
-                                                    ) { newPath ->
-                                                        viewModel.processIntent(
-                                                            SettingsViewModel.Intent.UpdateDefaultTransferLocation(newPath),
-                                                        )
-                                                    }
-                                                },
-                                            ) {
-                                                androidx.compose.material3.Icon(
-                                                    Icons.Outlined.Folder,
-                                                    contentDescription = "Browse Transfer Location",
-                                                )
-                                            }
-                                        },
-                                    )
+                                        Text(
+                                            text = "Export Location (Destination)",
+                                            style = MaterialTheme.typography.labelMedium,
+                                        )
+                                        val exportLocation = state.defaultExportLocation
+                                        androidx.compose.material3.OutlinedTextField(
+                                            value = exportLocation.ifEmpty { "Default (Documents/Omnix/Data/Exports)" },
+                                            onValueChange = { newValue ->
+                                                viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultExportLocation(newValue))
+                                            },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            trailingIcon = {
+                                                IconButton(
+                                                    onClick = {
+                                                        onSelectDirectory("Select Export Location", exportLocation) { newPath ->
+                                                            viewModel.processIntent(
+                                                                SettingsViewModel.Intent.UpdateDefaultExportLocation(newPath),
+                                                            )
+                                                        }
+                                                    },
+                                                ) {
+                                                    androidx.compose.material3.Icon(
+                                                        Icons.Outlined.Folder,
+                                                        contentDescription = "Browse Export Location",
+                                                    )
+                                                }
+                                            },
+                                        )
 
-                                    Text(
-                                        text = "Editor Documents Location",
-                                        style = MaterialTheme.typography.labelMedium,
-                                    )
-                                    val editorDocumentsLocation = state.editorDocumentsLocation
-                                    androidx.compose.material3.OutlinedTextField(
-                                        value = editorDocumentsLocation.ifEmpty { "Default (Documents/Omnix/tmp)" },
-                                        onValueChange = { newValue ->
-                                            viewModel.processIntent(SettingsViewModel.Intent.UpdateEditorDocumentsLocation(newValue))
-                                        },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        trailingIcon = {
-                                            IconButton(
-                                                onClick = {
-                                                    onSelectDirectory(
-                                                        "Select Editor Documents Location",
-                                                        editorDocumentsLocation,
-                                                    ) { newPath ->
-                                                        viewModel.processIntent(
-                                                            SettingsViewModel.Intent.UpdateEditorDocumentsLocation(newPath),
-                                                        )
-                                                    }
-                                                },
-                                            ) {
-                                                androidx.compose.material3.Icon(
-                                                    Icons.Outlined.Folder,
-                                                    contentDescription = "Browse Editor Documents Location",
-                                                )
-                                            }
-                                        },
-                                    )
+                                        Text(
+                                            text = "Generated Reports Location",
+                                            style = MaterialTheme.typography.labelMedium,
+                                        )
+                                        val editorDocumentsLocation = state.editorDocumentsLocation
+                                        androidx.compose.material3.OutlinedTextField(
+                                            value = editorDocumentsLocation.ifEmpty { "Default (Documents/Omnix/Data/Generated)" },
+                                            onValueChange = { newValue ->
+                                                viewModel.processIntent(SettingsViewModel.Intent.UpdateEditorDocumentsLocation(newValue))
+                                            },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            trailingIcon = {
+                                                IconButton(
+                                                    onClick = {
+                                                        onSelectDirectory(
+                                                            "Select Generated Reports Location",
+                                                            editorDocumentsLocation,
+                                                        ) { newPath ->
+                                                            viewModel.processIntent(
+                                                                SettingsViewModel.Intent.UpdateEditorDocumentsLocation(newPath),
+                                                            )
+                                                        }
+                                                    },
+                                                ) {
+                                                    androidx.compose.material3.Icon(
+                                                        Icons.Outlined.Folder,
+                                                        contentDescription = "Browse Generated Reports Location",
+                                                    )
+                                                }
+                                            },
+                                        )
+                                    }
+                                }
+
+                                // Configuration Locations Card
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                                    shape = MaterialTheme.shapes.medium,
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(Dimens.paddingMedium),
+                                        verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+                                    ) {
+                                        Text(
+                                            text = "Configuration Locations",
+                                            style = MaterialTheme.typography.titleMedium,
+                                        )
+                                        Text(
+                                            text = "Locations for UI layouts, templates, reference data overrides, and plugins.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+
+                                        Text(
+                                            text = "UI Layouts Location",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            modifier = Modifier.padding(top = Dimens.paddingSmall),
+                                        )
+                                        val defaultLayoutsLocation = state.defaultLayoutsLocation
+                                        androidx.compose.material3.OutlinedTextField(
+                                            value = defaultLayoutsLocation.ifEmpty { "Default (Documents/Omnix/Config/Layouts)" },
+                                            onValueChange = { newValue ->
+                                                viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultLayoutsLocation(newValue))
+                                            },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            trailingIcon = {
+                                                IconButton(
+                                                    onClick = {
+                                                        onSelectDirectory(
+                                                            "Select Default UI Layouts Location",
+                                                            defaultLayoutsLocation,
+                                                        ) { newPath ->
+                                                            viewModel.processIntent(
+                                                                SettingsViewModel.Intent.UpdateDefaultLayoutsLocation(newPath),
+                                                            )
+                                                        }
+                                                    },
+                                                ) {
+                                                    androidx.compose.material3.Icon(
+                                                        Icons.Outlined.Folder,
+                                                        contentDescription = "Browse UI Layouts Location",
+                                                    )
+                                                }
+                                            },
+                                        )
+
+                                        Text(
+                                            text = "Templates Location",
+                                            style = MaterialTheme.typography.labelMedium,
+                                        )
+                                        val templatesLocation = state.templatesLocation
+                                        androidx.compose.material3.OutlinedTextField(
+                                            value = templatesLocation.ifEmpty { "Default (Documents/Omnix/Config/Templates)" },
+                                            onValueChange = { newValue ->
+                                                viewModel.processIntent(SettingsViewModel.Intent.UpdateTemplatesLocation(newValue))
+                                            },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            trailingIcon = {
+                                                IconButton(
+                                                    onClick = {
+                                                        onSelectDirectory(
+                                                            "Select Templates Location",
+                                                            templatesLocation,
+                                                        ) { newPath ->
+                                                            viewModel.processIntent(
+                                                                SettingsViewModel.Intent.UpdateTemplatesLocation(newPath),
+                                                            )
+                                                        }
+                                                    },
+                                                ) {
+                                                    androidx.compose.material3.Icon(
+                                                        Icons.Outlined.Folder,
+                                                        contentDescription = "Browse Templates Location",
+                                                    )
+                                                }
+                                            },
+                                        )
+
+                                        Text(
+                                            text = "Reference Data Location",
+                                            style = MaterialTheme.typography.labelMedium,
+                                        )
+                                        val referenceDataLocation = state.referenceDataLocation
+                                        androidx.compose.material3.OutlinedTextField(
+                                            value = referenceDataLocation.ifEmpty { "Default (Documents/Omnix/Config/ReferenceData)" },
+                                            onValueChange = { newValue ->
+                                                viewModel.processIntent(SettingsViewModel.Intent.UpdateReferenceDataLocation(newValue))
+                                            },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            trailingIcon = {
+                                                IconButton(
+                                                    onClick = {
+                                                        onSelectDirectory(
+                                                            "Select Reference Data Location",
+                                                            referenceDataLocation,
+                                                        ) { newPath ->
+                                                            viewModel.processIntent(
+                                                                SettingsViewModel.Intent.UpdateReferenceDataLocation(newPath),
+                                                            )
+                                                        }
+                                                    },
+                                                ) {
+                                                    androidx.compose.material3.Icon(
+                                                        Icons.Outlined.Folder,
+                                                        contentDescription = "Browse Reference Data Location",
+                                                    )
+                                                }
+                                            },
+                                        )
+
+                                        Text(
+                                            text = "Plugins Location",
+                                            style = MaterialTheme.typography.labelMedium,
+                                        )
+                                        val pluginsLocation = state.pluginsLocation
+                                        androidx.compose.material3.OutlinedTextField(
+                                            value = pluginsLocation.ifEmpty { "Default (Documents/Omnix/Config/Plugins)" },
+                                            onValueChange = { newValue ->
+                                                viewModel.processIntent(SettingsViewModel.Intent.UpdatePluginsLocation(newValue))
+                                            },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            trailingIcon = {
+                                                IconButton(
+                                                    onClick = {
+                                                        onSelectDirectory(
+                                                            "Select Plugins Location",
+                                                            pluginsLocation,
+                                                        ) { newPath ->
+                                                            viewModel.processIntent(
+                                                                SettingsViewModel.Intent.UpdatePluginsLocation(newPath),
+                                                            )
+                                                        }
+                                                    },
+                                                ) {
+                                                    androidx.compose.material3.Icon(
+                                                        Icons.Outlined.Folder,
+                                                        contentDescription = "Browse Plugins Location",
+                                                    )
+                                                }
+                                            },
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -563,11 +715,32 @@ fun SettingsScreen(
                                     val albumEasyOutputLocation = state.albumEasyOutputLocation
                                     androidx.compose.material3.OutlinedTextField(
                                         value = albumEasyOutputLocation,
-                                        placeholder = { Text("Default (Editor Documents Location)") },
+                                        placeholder = { Text("Default (Generated Reports: Documents/Omnix/Data/Generated)") },
                                         onValueChange = { newValue ->
                                             viewModel.processIntent(SettingsViewModel.Intent.UpdateAlbumEasyOutputLocation(newValue))
                                         },
                                         modifier = Modifier.fillMaxWidth(),
+                                        trailingIcon = {
+                                            if (onSelectDirectory != null) {
+                                                IconButton(
+                                                    onClick = {
+                                                        onSelectDirectory(
+                                                            "Select AlbumEasy Output Directory",
+                                                            albumEasyOutputLocation,
+                                                        ) { newPath ->
+                                                            viewModel.processIntent(
+                                                                SettingsViewModel.Intent.UpdateAlbumEasyOutputLocation(newPath),
+                                                            )
+                                                        }
+                                                    },
+                                                ) {
+                                                    androidx.compose.material3.Icon(
+                                                        Icons.Outlined.Folder,
+                                                        contentDescription = "Browse AlbumEasy Output Directory",
+                                                    )
+                                                }
+                                            }
+                                        },
                                     )
 
                                     Text(
@@ -575,28 +748,39 @@ fun SettingsScreen(
                                         style = MaterialTheme.typography.labelMedium,
                                     )
                                     val templatesLocation = state.templatesLocation
-                                    androidx.compose.material3.OutlinedTextField(
-                                        value = templatesLocation,
-                                        placeholder = { Text("Default (Documents/Omnix/Templates)") },
-                                        onValueChange = { newValue ->
-                                            viewModel.processIntent(SettingsViewModel.Intent.UpdateTemplatesLocation(newValue))
-                                        },
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-
-                                    Text(
-                                        text = "Default Album Template",
-                                        style = MaterialTheme.typography.labelMedium,
-                                    )
-                                    val defaultAlbumTemplate = state.defaultAlbumTemplate
-                                    androidx.compose.material3.OutlinedTextField(
-                                        value = defaultAlbumTemplate,
-                                        onValueChange = { newValue ->
-                                            viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultAlbumTemplate(newValue))
-                                        },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        placeholder = { Text("e.g. default.jinja") },
-                                    )
+                                    val displayTemplatesPath = templatesLocation.ifEmpty { "Default (Documents/Omnix/Config/Templates)" }
+                                    Row(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .background(
+                                                    color = MaterialTheme.colorScheme.surface,
+                                                    shape = MaterialTheme.shapes.small,
+                                                )
+                                                .padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = displayTemplatesPath,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                            )
+                                            Text(
+                                                text = "Configured in Settings > Locations",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                        val locationsTabIndex = tabs.indexOf("Locations")
+                                        if (locationsTabIndex >= 0) {
+                                            TextButton(
+                                                onClick = { selectedTabIndex = locationsTabIndex },
+                                            ) {
+                                                Text("Change")
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }

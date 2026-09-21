@@ -73,7 +73,6 @@ import io.kamel.image.KamelImage
 import io.kamel.image.asyncPainterResource
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.decodeImageBitmap
-import org.edranor.omnix.core.utils.getAppImagesDirectory
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 
 /**
@@ -148,10 +147,6 @@ fun CatalogItemImage(
                 loadedBlob = onLoadImageBlob.invoke(id)
                 imageResource = loadedBlob
             }
-        } else if (imagePath?.startsWith("local://") == true) {
-            val filename = imagePath.removePrefix("local://")
-            val appDir = getAppImagesDirectory()
-            imageResource = "file://$appDir/$filename"
         } else {
             imageResource = imagePath?.let { "file://$it" }
         }

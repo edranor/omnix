@@ -45,7 +45,7 @@ fun SchemaHeaderBar(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Category Schema Editor", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text("Custom Fields Editor", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (activeTab == SchemaEditorTab.CATALOG && onReapplySchema != null) {
                 var showReapplyConfirm by remember { mutableStateOf(false) }
@@ -94,7 +94,7 @@ fun SchemaHeaderBar(
                 val coroutineScope = rememberCoroutineScope()
 
                 TooltipIconButton(
-                    text = if (showBlueprintSavedFeedback) "Saved as Blueprint" else "Save as Blueprint",
+                    text = if (showBlueprintSavedFeedback) "Saved as Category Default" else "Save as Category Default",
                     onClick = {
                         onSaveAsBlueprint {
                             coroutineScope.launch {
@@ -107,7 +107,7 @@ fun SchemaHeaderBar(
                 ) {
                     Icon(
                         imageVector = if (showBlueprintSavedFeedback) Icons.Outlined.Check else Icons.Outlined.Save,
-                        contentDescription = if (showBlueprintSavedFeedback) "Saved as Blueprint" else "Save as Blueprint",
+                        contentDescription = if (showBlueprintSavedFeedback) "Saved as Category Default" else "Save as Category Default",
                         tint = if (showBlueprintSavedFeedback) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                     )
                 }

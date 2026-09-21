@@ -300,7 +300,7 @@ class PageSetEditorViewModel(
 
             val albumEasyOutLoc = settingsRepository.albumEasyOutputLocation.first()
 
-            val tempDir = albumEasyOutLoc.ifBlank { editorLoc.ifBlank { externalToolsLauncher.getDefaultEditorTempDir() } }
+            val tempDir = albumEasyOutLoc.ifBlank { editorLoc.ifBlank { externalToolsLauncher.getGeneratedReportsDir() } }
             val tempFile = "${currentPageSet.name.replace(" ", "_")}_PageSet.txt"
 
             externalToolsLauncher.writeTextFile(tempDir, tempFile, txtContent)

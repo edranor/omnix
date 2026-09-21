@@ -89,6 +89,38 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
         _defaultTransferLocation.value = path
     }
 
+    private val _defaultImportLocation = MutableStateFlow(getSetting("default_import_location", ""))
+    override val defaultImportLocation: StateFlow<String> = _defaultImportLocation.asStateFlow()
+
+    override fun updateDefaultImportLocation(path: String) {
+        upsertSetting("default_import_location", path)
+        _defaultImportLocation.value = path
+    }
+
+    private val _defaultExportLocation = MutableStateFlow(getSetting("default_export_location", ""))
+    override val defaultExportLocation: StateFlow<String> = _defaultExportLocation.asStateFlow()
+
+    override fun updateDefaultExportLocation(path: String) {
+        upsertSetting("default_export_location", path)
+        _defaultExportLocation.value = path
+    }
+
+    private val _referenceDataLocation = MutableStateFlow(getSetting("reference_data_location", ""))
+    override val referenceDataLocation: StateFlow<String> = _referenceDataLocation.asStateFlow()
+
+    override fun updateReferenceDataLocation(path: String) {
+        upsertSetting("reference_data_location", path)
+        _referenceDataLocation.value = path
+    }
+
+    private val _pluginsLocation = MutableStateFlow(getSetting("plugins_location", ""))
+    override val pluginsLocation: StateFlow<String> = _pluginsLocation.asStateFlow()
+
+    override fun updatePluginsLocation(path: String) {
+        upsertSetting("plugins_location", path)
+        _pluginsLocation.value = path
+    }
+
     private val _editorDocumentsLocation = MutableStateFlow(getSetting("editor_documents_location", ""))
     override val editorDocumentsLocation: StateFlow<String> = _editorDocumentsLocation.asStateFlow()
 
@@ -167,14 +199,6 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
     override fun updateShowCatalogsAsTab(show: Boolean) {
         upsertSetting("show_catalogs_as_tab", show.toString())
         _showCatalogsAsTab.value = show
-    }
-
-    private val _defaultAlbumTemplate = MutableStateFlow(getSetting("default_album_template", "default.jinja"))
-    override val defaultAlbumTemplate: StateFlow<String> = _defaultAlbumTemplate.asStateFlow()
-
-    override fun updateDefaultAlbumTemplate(template: String) {
-        upsertSetting("default_album_template", template)
-        _defaultAlbumTemplate.value = template
     }
 
     private val _lastActiveCategoryId = MutableStateFlow(getSetting(getDbKey("last_active_category_id"), ""))

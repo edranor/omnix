@@ -192,7 +192,7 @@ fun CustomToolEditorDialog(
                 )
                 if (type == CustomToolType.LOCAL_PLUGIN) {
                     Text(
-                        "Relative paths automatically resolve to Documents/Omnix/Plugins/",
+                        "Relative paths automatically resolve to Documents/Omnix/Config/Plugins/",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 8.dp),

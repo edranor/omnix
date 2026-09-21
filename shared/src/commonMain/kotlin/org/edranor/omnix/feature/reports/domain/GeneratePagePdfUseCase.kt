@@ -71,11 +71,14 @@ class GeneratePagePdfUseCase(
             return GeneratePdfResult(false, "Error: AlbumEasy Executable Path is not configured in Settings.")
         }
 
-        val templateFile = pageSetData.templateFilename?.ifBlank { "default.jinja" } ?: "default.jinja"
+        val templateFile =
+            pageSetData.templateFilename?.ifBlank { org.edranor.omnix.core.utils.BuiltInTemplates.DEFAULT_TEMPLATE_NAME }
+                ?: org.edranor.omnix.core.utils.BuiltInTemplates.DEFAULT_TEMPLATE_NAME
         var templateContent = externalToolsLauncher.readTextFile(templatesLoc, templateFile) ?: ""
         if (templateContent.isBlank()) {
-            externalToolsLauncher.createDefaultTemplate(templatesLoc, "default.jinja")
-            templateContent = externalToolsLauncher.readTextFile(templatesLoc, "default.jinja") ?: ""
+            externalToolsLauncher.ensureDefaultTemplateExists(templatesLoc)
+            templateContent = externalToolsLauncher.readTextFile(templatesLoc, org.edranor.omnix.core.utils.BuiltInTemplates.DEFAULT_TEMPLATE_NAME)
+                ?: org.edranor.omnix.core.utils.BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE
         }
 
         val page =
@@ -91,7 +94,7 @@ class GeneratePagePdfUseCase(
             )
 
         val albumEasyOutLoc = settingsRepository.albumEasyOutputLocation.first()
-        val tempDir = albumEasyOutLoc.ifBlank { editorLoc.ifBlank { externalToolsLauncher.getDefaultEditorTempDir() } }
+        val tempDir = albumEasyOutLoc.ifBlank { editorLoc.ifBlank { externalToolsLauncher.getGeneratedReportsDir() } }
         val timestamp = io.ktor.util.date.getTimeMillis()
         val tempFile = "${pageSetData.name.replace(" ", "_")}_Page_${page.sequence}_$timestamp.txt"
 

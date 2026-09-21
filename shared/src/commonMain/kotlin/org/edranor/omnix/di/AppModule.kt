@@ -92,7 +92,7 @@ val appModule =
         factory { org.edranor.omnix.feature.catalog.presentation.AddToPageSetViewModel(get(), get()) }
         factory { PublishersViewModel(get()) }
         factory { CategoriesViewModel(get(), get(), get(), coreSchemaManager = get()) }
-        factory { org.edranor.omnix.feature.referencedata.presentation.ImportOverridesViewModel() }
+        factory { org.edranor.omnix.feature.referencedata.presentation.ImportOverridesViewModel(get()) }
         factory { ConditionsViewModel(get(), get()) }
         factory { org.edranor.omnix.feature.referencedata.presentation.SchemaEditorViewModel(get()) }
         factory { CountriesViewModel(get(), get(), get()) }
@@ -103,7 +103,7 @@ val appModule =
 
         factory { org.edranor.omnix.feature.settings.presentation.CustomToolsViewModel(get()) }
         factory { org.edranor.omnix.feature.settings.presentation.CustomScriptsViewModel(get()) }
-        factory { org.edranor.omnix.feature.catalog.domain.ToolExecutor(get()) }
+        factory { org.edranor.omnix.feature.catalog.domain.ToolExecutor(get(), get()) }
         factory { org.edranor.omnix.feature.settings.presentation.DefaultGradingViewModel(get()) }
         factory { org.edranor.omnix.feature.catalog.presentation.BlueprintManagerViewModel(get(), get(), get()) }
         factory {

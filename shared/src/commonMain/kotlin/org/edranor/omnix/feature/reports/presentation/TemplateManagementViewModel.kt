@@ -77,7 +77,13 @@ class TemplateManagementViewModel(
         object LoadTemplates : Action
 
         /** Creates a new template file on disk. */
-        data class CreateTemplate(val filename: String) : Action
+        data class CreateTemplate(
+            val filename: String,
+            val useDefaultStartingPoint: Boolean = true,
+        ) : Action
+
+        /** Resets default.jinja to the built-in factory default. */
+        object ResetDefaultTemplate : Action
 
         /** Opens the template file in the user's external text editor. */
         data class OpenTemplate(val filename: String) : Action
@@ -103,6 +109,7 @@ class TemplateManagementViewModel(
             is Action.GenerateSamplePdf -> handleGenerateSamplePdf(action)
             is Action.LoadTemplates -> handleLoadTemplates(action)
             is Action.CreateTemplate -> handleCreateTemplate(action)
+            is Action.ResetDefaultTemplate -> handleResetDefaultTemplate()
             is Action.OpenTemplate -> handleOpenTemplate(action)
             is Action.DeleteTemplate -> handleDeleteTemplate(action)
             is Action.ClearError -> handleClearError(action)
@@ -221,6 +228,7 @@ class TemplateManagementViewModel(
                     path = externalToolsLauncher.getDefaultTemplatesDir()
                 }
                 if (path.isNotBlank()) {
+                    externalToolsLauncher.ensureDefaultTemplateExists(path)
                     val files = externalToolsLauncher.listTemplates(path)
                     _state.update { reduce(it, Action.SetTemplates(files)) }
                 } else {
@@ -247,7 +255,8 @@ class TemplateManagementViewModel(
                 }
 
                 val finalName = if (action.filename.endsWith(".jinja")) action.filename else "${action.filename}.jinja"
-                val success = externalToolsLauncher.createDefaultTemplate(path, finalName)
+                val content = if (action.useDefaultStartingPoint) null else ""
+                val success = externalToolsLauncher.createTemplate(path, finalName, content)
 
                 if (success) {
                     processIntent(Action.LoadTemplates)
@@ -259,6 +268,32 @@ class TemplateManagementViewModel(
                 throw e
             } catch (e: Exception) {
                 _state.update { reduce(it, Action.SetErrorMessage("Error creating template: ${e.message}")) }
+            }
+        }
+    }
+
+    private fun handleResetDefaultTemplate() {
+        viewModelScope.launch {
+            try {
+                var path = settingsRepository.templatesLocation.first()
+                if (path.isBlank()) {
+                    path = externalToolsLauncher.getDefaultTemplatesDir()
+                }
+                if (path.isBlank()) {
+                    _state.update { reduce(it, Action.SetErrorMessage("Please set a Templates Location in Settings first.")) }
+                    return@launch
+                }
+
+                val success = externalToolsLauncher.resetDefaultTemplate(path)
+                if (success) {
+                    processIntent(Action.LoadTemplates)
+                } else {
+                    _state.update { reduce(it, Action.SetErrorMessage("Failed to reset default template.")) }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { reduce(it, Action.SetErrorMessage("Error resetting default template: ${e.message}")) }
             }
         }
     }

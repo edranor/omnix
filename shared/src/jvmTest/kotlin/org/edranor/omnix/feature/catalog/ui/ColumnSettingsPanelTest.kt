@@ -96,7 +96,7 @@ class ColumnSettingsPanelTest {
             }
         }
 
-        composeTestRule.onNodeWithContentDescription("Open Schema Editor").performClick()
+        composeTestRule.onNodeWithContentDescription("Open Custom Fields Editor").performClick()
         kotlin.test.assertTrue(schemaEditorOpened)
     }
 }

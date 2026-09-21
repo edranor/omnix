@@ -50,7 +50,7 @@ fun BlueprintManagerScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text("Blueprint Manager") },
+                title = { Text("UI Layouts") },
                 actions = {
                     IconButton(onClick = onClose) {
                         Icon(Icons.Outlined.Close, contentDescription = "Close")
@@ -128,7 +128,7 @@ fun BlueprintManagerScreen(
                                 tint = MaterialTheme.colorScheme.primary,
                             )
                             Spacer(modifier = Modifier.height(Dimens.paddingMedium))
-                            Text("Export Blueprints", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("Export UI Layouts", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Spacer(modifier = Modifier.height(Dimens.paddingSmall))
                             Text(
                                 "Save schemas and layouts for ${selectedCategory.name} to a file.",
@@ -154,7 +154,7 @@ fun BlueprintManagerScreen(
                                 tint = MaterialTheme.colorScheme.primary,
                             )
                             Spacer(modifier = Modifier.height(Dimens.paddingMedium))
-                            Text("Import Blueprints", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("Import UI Layouts", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Spacer(modifier = Modifier.height(Dimens.paddingSmall))
                             Text(
                                 "Load schemas and layouts from a file and apply them to ${selectedCategory.name}.",
@@ -169,7 +169,7 @@ fun BlueprintManagerScreen(
                                         importedLayouts = layouts
                                         showImportDialog = true
                                     } else {
-                                        snackbarHostState.showSnackbar("No blueprint file found for ${selectedCategory.name}.")
+                                        snackbarHostState.showSnackbar("No UI layout file found for ${selectedCategory.name}.")
                                     }
                                 }
                             }) {
@@ -192,7 +192,7 @@ fun BlueprintManagerScreen(
 
     if (showExportDialog && selectedCategory != null) {
         BlueprintSelectionDialog(
-            title = "Export Blueprints",
+            title = "Export UI Layouts",
             categoryName = selectedCategory.name,
             // Export allows selecting any, they will pull from active state
             availableLayouts = null,
@@ -206,7 +206,7 @@ fun BlueprintManagerScreen(
 
     if (showImportDialog && selectedCategory != null && importedLayouts != null) {
         BlueprintSelectionDialog(
-            title = "Import Blueprints",
+            title = "Import UI Layouts",
             categoryName = selectedCategory.name,
             availableLayouts = importedLayouts,
             onConfirm = { selection ->

@@ -47,11 +47,35 @@ interface SettingsRepository {
     /** Updates the default layouts directory path. */
     fun updateDefaultLayoutsLocation(path: String)
 
-    /** Observable state of the default directory for import/export file transfers. */
+    /** Observable state of the default directory for import/export file transfers (legacy). */
     val defaultTransferLocation: StateFlow<String>
 
-    /** Updates the default transfer directory path. */
+    /** Updates the default transfer directory path (legacy). */
     fun updateDefaultTransferLocation(path: String)
+
+    /** Observable state of the default directory for imported files. */
+    val defaultImportLocation: StateFlow<String>
+
+    /** Updates the default import directory path. */
+    fun updateDefaultImportLocation(path: String)
+
+    /** Observable state of the default directory for exported files. */
+    val defaultExportLocation: StateFlow<String>
+
+    /** Updates the default export directory path. */
+    fun updateDefaultExportLocation(path: String)
+
+    /** Observable state of the default directory for reference data overrides. */
+    val referenceDataLocation: StateFlow<String>
+
+    /** Updates the default reference data overrides directory path. */
+    fun updateReferenceDataLocation(path: String)
+
+    /** Observable state of the default directory for plugins. */
+    val pluginsLocation: StateFlow<String>
+
+    /** Updates the default plugins directory path. */
+    fun updatePluginsLocation(path: String)
 
     /** Observable state of the directory used for editor documents. */
     val editorDocumentsLocation: StateFlow<String>
@@ -112,12 +136,6 @@ interface SettingsRepository {
 
     /** Updates whether catalogs are displayed as a dedicated tab. */
     fun updateShowCatalogsAsTab(show: Boolean)
-
-    /** Observable state of the default template filename for new albums. */
-    val defaultAlbumTemplate: StateFlow<String>
-
-    /** Updates the default template filename for albums. */
-    fun updateDefaultAlbumTemplate(template: String)
 
     /** Observable state of the last active category ID selected in the catalog. */
     val lastActiveCategoryId: StateFlow<String>

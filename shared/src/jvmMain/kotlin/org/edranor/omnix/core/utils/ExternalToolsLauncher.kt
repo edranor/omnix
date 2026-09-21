@@ -34,26 +34,28 @@ actual class ExternalToolsLauncher {
         return dir.listFiles { _, name -> name.endsWith(".jinja") }?.map { it.name } ?: emptyList()
     }
 
-    actual fun createDefaultTemplate(
+    /** Creates a template file in the specified directory. */
+    actual fun createTemplate(
         directoryPath: String,
         filename: String,
+        content: String?,
     ): Boolean {
         val dir = File(directoryPath)
         if (!dir.exists()) {
             dir.mkdirs()
         }
         val file = File(dir, filename)
-
-        val defaultTemplateFile = File(dir, "default_template.jinja")
-        val defaultContent =
-            if (defaultTemplateFile.exists()) {
-                defaultTemplateFile.readText()
-            } else {
-                getFallbackDefaultTemplate()
+        val textToWrite =
+            content ?: run {
+                val defaultFile = File(dir, BuiltInTemplates.DEFAULT_TEMPLATE_NAME)
+                if (defaultFile.exists()) {
+                    defaultFile.readText()
+                } else {
+                    BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE
+                }
             }
-
         return try {
-            file.writeText(defaultContent)
+            file.writeText(textToWrite)
             true
         } catch (e: Exception) {
             e.printStackTrace()
@@ -61,90 +63,39 @@ actual class ExternalToolsLauncher {
         }
     }
 
-    private fun getFallbackDefaultTemplate(): String {
-        return """
-            ALBUM_TITLE ("{{ page_set.title }}")
-            ALBUM_AUTHOR ("Omnix")
-            ALBUM_PAGES_SIZE ({{ page_set.page_width }} {{ page_set.page_height }})
-            ALBUM_PAGES_MARGINS ({{ page_set.top_margin }} {{ page_set.bottom_margin }} {{ page_set.left_margin }} {{ page_set.right_margin }})
-            ALBUM_PAGES_SPACING ({{ page_set.h_spacing }} {{ page_set.v_spacing }})
-            
-            {% for page in pages %}
-            PAGE_START
-            {% if page.page_width != page_set.page_width or page.page_height != page_set.page_height %}
-            ALBUM_PAGES_SIZE ({{ page.page_width }} {{ page.page_height }})
-            {% endif %}
-            ALBUM_PAGES_SPACING ({{ page_set.h_spacing }} {{ page.row_spacing }})
-            
-            {# Render page headers #}
-            {% if page.header is not empty %}
-            PAGE_TEXT_CENTRE ({{ page.font_family }} 14 "{{ page.header }}")
-            {% endif %}
-            {% if page.sub_header is not empty %}
-            PAGE_TEXT_CENTRE ({{ page.font_family }} 12 "{{ page.sub_header }}")
-            {% endif %}
-            
-            {% set row_started = false %}
-            {% for element in page.elements %}
-            {% if element.type == "ITEM" %}
-            {% if not row_started %}
-            ROW_START_FS ({{ page.font_family }} {{ page.font_size }} 0.25 {{ page_set.h_spacing }})
-            {% set row_started = true %}
-            {% endif %}
-            {# Add mount margin to stamp #}
-            STAMP_ADD ({{ element.width + (page_set.mount_border * 2) }} {{ element.height + (page_set.mount_border * 2) }} "" "" "{{ element.title }}" "")
-            
-            {% elseif element.type == "LINE_BREAK" %}
-            {# Start a new row #}
-            {% if element.text_alignment == "ES" %}
-            ROW_START_ES ({{ element.font_family }} {{ element.font_size }} 0.25)
-            {% elseif element.text_alignment == "LS" %}
-            ROW_START_LS ({{ element.font_family }} {{ element.font_size }} 0.25 {{ page_set.h_spacing }})
-            {% else %}
-            ROW_START_FS ({{ element.font_family }} {{ element.font_size }} 0.25 {{ page_set.h_spacing }})
-            {% endif %}
-            {% set row_started = true %}
-            
-            {% elseif element.type == "SPACER" %}
-            {% if not row_started %}
-            ROW_START_FS ({{ page.font_family }} {{ page.font_size }} 0.25 {{ page_set.h_spacing }})
-            {% set row_started = true %}
-            {% endif %}
-            {% if element.width < 0 %}
-            {# Auto spacer: 0 width blank stamp allows ROW_START_ES to distribute space evenly #}
-            STAMP_ADD_BLANK (0 0.1 "")
-            {% else %}
-            {# Add an invisible spacer stamp (no border/text) #}
-            STAMP_ADD_BLANK ({{ element.width }} 0.1 "")
-            {% endif %}
-
-            {% elseif element.type == "VSPACER" or element.type == "VERTICAL_SPACER" %}
-            {# Vertical spacer (mm) #}
-            PAGE_VSPACE ({{ element.height }})
-            {% set row_started = false %}
-
-            {% elseif element.type == "TEXT" %}
-            {% set font_fam = element.font_family ? element.font_family : page.font_family %}
-            {% set font_sz = element.font_size ? element.font_size : page.font_size %}
-            {% if element.text_alignment == "LEFT" %}
-            PAGE_TEXT ({{ font_fam }} {{ font_sz }} "{{ element.text_content }}")
-            {% elseif element.text_alignment == "RIGHT" %}
-            PAGE_TEXT_RIGHT ({{ font_fam }} {{ font_sz }} "{{ element.text_content }}")
-            {% else %}
-            PAGE_TEXT_CENTRE ({{ font_fam }} {{ font_sz }} "{{ element.text_content }}")
-            {% endif %}
-            {% set row_started = false %}
-            {% endif %}
-            {% endfor %}
-
-            {# Render page footer #}
-            {% if page.footer is not empty %}
-            PAGE_TEXT_CENTRE ({{ page.font_family }} 10 "{{ page.footer }}")
-            {% endif %}
-
-            {% endfor %}
-            """.trimIndent()
+    /** Resets the default template in the specified directory to the factory default. */
+    actual fun resetDefaultTemplate(directoryPath: String): Boolean {
+        val dir = File(directoryPath)
+        if (!dir.exists()) {
+            dir.mkdirs()
+        }
+        val file = File(dir, BuiltInTemplates.DEFAULT_TEMPLATE_NAME)
+        return try {
+            file.writeText(BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE)
+            true
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
     }
+
+    /** Ensures that default.jinja exists in the specified directory. */
+    actual fun ensureDefaultTemplateExists(directoryPath: String): Boolean {
+        val dir = File(directoryPath)
+        if (!dir.exists()) {
+            dir.mkdirs()
+        }
+        val file = File(dir, BuiltInTemplates.DEFAULT_TEMPLATE_NAME)
+        if (!file.exists()) {
+            return resetDefaultTemplate(directoryPath)
+        }
+        return true
+    }
+
+    actual fun createDefaultTemplate(
+        directoryPath: String,
+        filename: String,
+    ): Boolean = createTemplate(directoryPath, filename, null)
 
     actual fun deleteFile(
         directoryPath: String,
@@ -210,14 +161,38 @@ actual class ExternalToolsLauncher {
 
     actual fun getLayoutsDir(): String {
         val userHome = System.getProperty("user.home") ?: "."
-        val dir = java.io.File(userHome, "Documents/Omnix/Blueprints")
+        val dir = java.io.File(userHome, "Documents/Omnix/Config/Layouts")
+        if (!dir.exists()) dir.mkdirs()
+        return dir.absolutePath
+    }
+
+    /** Gets the directory for reference data profiles and blueprints. */
+    actual fun getReferenceDataDir(): String {
+        val userHome = System.getProperty("user.home") ?: "."
+        val dir = java.io.File(userHome, "Documents/Omnix/Config/ReferenceData")
+        if (!dir.exists()) dir.mkdirs()
+        return dir.absolutePath
+    }
+
+    /** Gets the directory for importing data files. */
+    actual fun getImportDir(): String {
+        val userHome = System.getProperty("user.home") ?: "."
+        val dir = java.io.File(userHome, "Documents/Omnix/Data/Imports")
+        if (!dir.exists()) dir.mkdirs()
+        return dir.absolutePath
+    }
+
+    /** Gets the directory for exporting data files. */
+    actual fun getExportDir(): String {
+        val userHome = System.getProperty("user.home") ?: "."
+        val dir = java.io.File(userHome, "Documents/Omnix/Data/Exports")
         if (!dir.exists()) dir.mkdirs()
         return dir.absolutePath
     }
 
     actual fun getTransferDir(): String {
-        val userHome = System.getProperty("user.home")
-        val dir = java.io.File(userHome, ".omnix_transfer")
+        val userHome = System.getProperty("user.home") ?: "."
+        val dir = java.io.File(userHome, "Documents/Omnix/Data/Imports")
         if (!dir.exists()) dir.mkdirs()
         return dir.absolutePath
     }
@@ -226,9 +201,10 @@ actual class ExternalToolsLauncher {
         return System.getProperty("java.io.tmpdir") ?: "."
     }
 
-    actual fun getDefaultEditorTempDir(): String {
+    /** Gets the directory for generated album and report files. */
+    actual fun getGeneratedReportsDir(): String {
         val userHome = System.getProperty("user.home") ?: "."
-        val dir = File(userHome, "Documents/Omnix/tmp")
+        val dir = File(userHome, "Documents/Omnix/Data/Generated")
         if (!dir.exists()) {
             dir.mkdirs()
         }
@@ -237,7 +213,7 @@ actual class ExternalToolsLauncher {
 
     actual fun getDefaultTemplatesDir(): String {
         val userHome = System.getProperty("user.home") ?: "."
-        val dir = File(userHome, "Documents/Omnix/Templates")
+        val dir = File(userHome, "Documents/Omnix/Config/Templates")
         if (!dir.exists()) {
             dir.mkdirs()
         }
@@ -246,7 +222,7 @@ actual class ExternalToolsLauncher {
 
     actual fun getDefaultPluginsDir(): String {
         val userHome = System.getProperty("user.home") ?: "."
-        val dir = File(userHome, "Documents/Omnix/Plugins")
+        val dir = File(userHome, "Documents/Omnix/Config/Plugins")
         if (!dir.exists()) {
             dir.mkdirs()
         }
@@ -283,17 +259,20 @@ actual class ExternalToolsLauncher {
         }
     }
 
+    /** Executes an external plugin script communicating via stdin/stdout. */
     actual fun executePlugin(
         executable: String,
         args: List<String>,
         stdin: String,
+        workingDir: String?,
     ): String? {
         return try {
             val commandList = mutableListOf(executable)
             commandList.addAll(args)
+            val dir = if (!workingDir.isNullOrBlank()) File(workingDir) else File(getDefaultPluginsDir())
             val process =
                 ProcessBuilder(commandList)
-                    .directory(File(getDefaultPluginsDir()))
+                    .directory(dir)
                     .redirectErrorStream(true) // merge stderr into stdout for simple reading, or keep separate?
                     .start()
 

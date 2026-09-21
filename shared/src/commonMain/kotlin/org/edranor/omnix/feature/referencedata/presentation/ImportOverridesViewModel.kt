@@ -27,8 +27,10 @@ data class ImportOverridesViewState(
 /**
  * ViewModel managing reference data import override files on disk.
  */
-class ImportOverridesViewModel : ViewModel() {
-    private val manager = ReferenceDataOverridesManager()
+class ImportOverridesViewModel(
+    private val settingsRepository: org.edranor.omnix.domain.repository.SettingsRepository? = null,
+) : ViewModel() {
+    private val manager = ReferenceDataOverridesManager(settingsRepository)
     private val launcher = ExternalToolsLauncher()
 
     private val _state = MutableStateFlow(ImportOverridesViewState())
@@ -43,28 +45,40 @@ class ImportOverridesViewModel : ViewModel() {
      */
     sealed interface Action {
         /** Updates the list of available override files in state. */
-        data class SetAvailableFiles(val availableFiles: List<String>) : Action
+        data class SetAvailableFiles(val files: List<String>) : Action
 
-        /** Sets the currently selected file in state. */
-        data class SetSelectedFile(val selectedFile: String?) : Action
+        /** Sets the currently active/selected override file in state. */
+        data class SetSelectedFile(val filename: String) : Action
 
-        /** Sets the current loaded override contents in state. */
-        data class SetCurrentOverrides(val currentOverrides: ReferenceDataOverrides) : Action
+        /** Sets the current override rules in state. */
+        data class SetCurrentOverrides(val overrides: ReferenceDataOverrides) : Action
 
-        /** Refreshes the list of files from the disk layouts directory. */
-        object RefreshFileList : Action
+        /** Refreshes the list of files from disk. */
+        data object RefreshFileList : Action
 
-        /** Selects a file and loads its contents into memory. */
+        /** Selects a specific file to edit. */
         data class SelectFile(val filename: String) : Action
 
-        /** Creates a new override JSON file with the given prefix. */
+        /** Creates and switches to a new override file. */
         data class CreateNewFile(val prefix: String) : Action
 
-        /** Applies an in-memory mutation to the current override model. */
+        /** Applies an update function to current overrides. */
         data class UpdateOverrides(val updater: (ReferenceDataOverrides) -> ReferenceDataOverrides) : Action
 
-        /** Writes the currently loaded overrides to disk. */
-        object SaveCurrent : Action
+        /** Persists current overrides to disk. */
+        data object SaveCurrent : Action
+    }
+
+    private fun reduce(
+        state: ImportOverridesViewState,
+        action: Action,
+    ): ImportOverridesViewState {
+        return when (action) {
+            is Action.SetAvailableFiles -> state.copy(availableFiles = action.files)
+            is Action.SetSelectedFile -> state.copy(selectedFile = action.filename)
+            is Action.SetCurrentOverrides -> state.copy(currentOverrides = action.overrides)
+            else -> state
+        }
     }
 
     init {
@@ -72,15 +86,16 @@ class ImportOverridesViewModel : ViewModel() {
     }
 
     /**
-     * Processes an [Action] to update state or perform file operations.
+     * Dispatches user actions to perform business operations or update state.
      *
-     * @param action The action to execute.
+     * @param action The [Action] to process.
      */
     fun processIntent(action: Action) {
         when (action) {
             is Action.RefreshFileList -> {
                 viewModelScope.launch {
-                    val dir = launcher.getLayoutsDir()
+                    val configured = settingsRepository?.referenceDataLocation?.value
+                    val dir = if (!configured.isNullOrBlank()) configured else launcher.getReferenceDataDir()
                     val files = launcher.listJsonFiles(dir).filter { it.endsWith("_reference_data.json") }
                     val defaultFiles =
                         listOf(
@@ -120,18 +135,6 @@ class ImportOverridesViewModel : ViewModel() {
             else -> {
                 _state.update { reduce(it, action) }
             }
-        }
-    }
-
-    private fun reduce(
-        state: ImportOverridesViewState,
-        action: Action,
-    ): ImportOverridesViewState {
-        return when (action) {
-            is Action.SetAvailableFiles -> state.copy(availableFiles = action.availableFiles)
-            is Action.SetSelectedFile -> state.copy(selectedFile = action.selectedFile)
-            is Action.SetCurrentOverrides -> state.copy(currentOverrides = action.currentOverrides)
-            else -> state
         }
     }
 }

@@ -429,33 +429,49 @@ fun App(
                                     },
                                     modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                                 )
+                                HorizontalDivider(modifier = Modifier.padding(start = 32.dp, end = 16.dp, top = 8.dp, bottom = 4.dp))
+                                var advancedMenuExpanded by remember { mutableStateOf(false) }
                                 NavigationDrawerItem(
-                                    label = { Text("Import/Export Blueprints") },
-                                    selected = currentDestination == AppDestination.BlueprintManager,
-                                    onClick = {
-                                        currentDestination = AppDestination.BlueprintManager
-                                        scope.launch { drawerState.close() }
-                                    },
-                                    modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
-                                )
-                                NavigationDrawerItem(
-                                    label = { Text("Core Fields Default Schema...") },
+                                    label = { Text("Advanced") },
                                     selected = false,
-                                    onClick = {
-                                        showCoreSchemaEditor = true
-                                        scope.launch { drawerState.close() }
-                                    },
+                                    onClick = { advancedMenuExpanded = !advancedMenuExpanded },
                                     modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
-                                )
-                                NavigationDrawerItem(
-                                    label = { Text("Import Overrides (Global)...") },
-                                    selected = false,
-                                    onClick = {
-                                        showImportOverridesEditor = true
-                                        scope.launch { drawerState.close() }
+                                    badge = {
+                                        Icon(
+                                            imageVector = if (advancedMenuExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                            contentDescription = null,
+                                        )
                                     },
-                                    modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                                 )
+                                if (advancedMenuExpanded) {
+                                    NavigationDrawerItem(
+                                        label = { Text("Import/Export UI Layouts") },
+                                        selected = currentDestination == AppDestination.BlueprintManager,
+                                        onClick = {
+                                            currentDestination = AppDestination.BlueprintManager
+                                            scope.launch { drawerState.close() }
+                                        },
+                                        modifier = Modifier.padding(start = 48.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
+                                    )
+                                    NavigationDrawerItem(
+                                        label = { Text("Default Item Fields...") },
+                                        selected = false,
+                                        onClick = {
+                                            showCoreSchemaEditor = true
+                                            scope.launch { drawerState.close() }
+                                        },
+                                        modifier = Modifier.padding(start = 48.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
+                                    )
+                                    NavigationDrawerItem(
+                                        label = { Text("Import Overrides (Global)...") },
+                                        selected = false,
+                                        onClick = {
+                                            showImportOverridesEditor = true
+                                            scope.launch { drawerState.close() }
+                                        },
+                                        modifier = Modifier.padding(start = 48.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
+                                    )
+                                }
                             }
 
                             HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))

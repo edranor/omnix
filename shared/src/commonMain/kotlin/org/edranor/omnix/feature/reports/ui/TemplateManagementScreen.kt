@@ -89,8 +89,10 @@ fun TemplateManagementScreen(
 
     var showCreateDialog by remember { mutableStateOf(false) }
     var newTemplateName by remember { mutableStateOf("") }
+    var useDefaultStartingPoint by remember { mutableStateOf(true) }
 
     var templateToDelete by remember { mutableStateOf<String?>(null) }
+    var showResetDefaultConfirm by remember { mutableStateOf(false) }
 
     errorMessage?.let { errorText ->
         AlertDialog(
@@ -131,9 +133,15 @@ fun TemplateManagementScreen(
                                         it.key == Key.Enter
                                     ) {
                                         if (newTemplateName.isNotBlank()) {
-                                            viewModel.processIntent(TemplateManagementViewModel.Action.CreateTemplate(newTemplateName))
+                                            viewModel.processIntent(
+                                                TemplateManagementViewModel.Action.CreateTemplate(
+                                                    newTemplateName,
+                                                    useDefaultStartingPoint,
+                                                ),
+                                            )
                                             showCreateDialog = false
                                             newTemplateName = ""
+                                            useDefaultStartingPoint = true
                                         }
                                         true
                                     } else {
@@ -141,14 +149,41 @@ fun TemplateManagementScreen(
                                     }
                                 },
                     )
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(top = Dimens.paddingSmall),
+                    ) {
+                        androidx.compose.material3.Checkbox(
+                            checked = useDefaultStartingPoint,
+                            onCheckedChange = { useDefaultStartingPoint = it },
+                        )
+                        Column(modifier = Modifier.padding(start = Dimens.paddingSmall)) {
+                            Text(
+                                text = "Use default template as starting point",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Text(
+                                text = "Copies your active default.jinja as the base layout",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
                     if (newTemplateName.isNotBlank()) {
-                        viewModel.processIntent(TemplateManagementViewModel.Action.CreateTemplate(newTemplateName))
+                        viewModel.processIntent(
+                            TemplateManagementViewModel.Action.CreateTemplate(
+                                newTemplateName,
+                                useDefaultStartingPoint,
+                            ),
+                        )
                         showCreateDialog = false
                         newTemplateName = ""
+                        useDefaultStartingPoint = true
                     }
                 }) {
                     Text("Create")
@@ -156,6 +191,32 @@ fun TemplateManagementScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showCreateDialog = false }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+
+    if (showResetDefaultConfirm) {
+        AlertDialog(
+            onDismissRequest = { showResetDefaultConfirm = false },
+            title = { Text("Reset Default Template") },
+            text = {
+                Text(
+                    "Are you sure you want to reset 'default.jinja' to the built-in factory default? " +
+                        "Any custom edits made to this file will be overwritten.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.processIntent(TemplateManagementViewModel.Action.ResetDefaultTemplate)
+                    showResetDefaultConfirm = false
+                }) {
+                    Text("Reset", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetDefaultConfirm = false }) {
                     Text("Cancel")
                 }
             },
@@ -314,6 +375,18 @@ fun TemplateManagementScreen(
                                         contentDescription = "Edit Template",
                                         tint = MaterialTheme.colorScheme.primary,
                                     )
+                                }
+                                if (filename == org.edranor.omnix.core.utils.BuiltInTemplates.DEFAULT_TEMPLATE_NAME) {
+                                    TooltipIconButton(
+                                        text = "Reset to Factory Default",
+                                        onClick = { showResetDefaultConfirm = true },
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Refresh,
+                                            contentDescription = "Reset to Factory Default",
+                                            tint = MaterialTheme.colorScheme.secondary,
+                                        )
+                                    }
                                 }
                                 TooltipIconButton(
                                     text = "Delete Template",

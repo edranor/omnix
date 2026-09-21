@@ -263,7 +263,7 @@ class SchemaEditorViewTest {
         }
 
         // On Catalog tab, click Save as Blueprint
-        composeTestRule.onNodeWithContentDescription("Save as Blueprint").performClick()
+        composeTestRule.onNodeWithContentDescription("Save as Category Default").performClick()
         composeTestRule.waitForIdle()
         kotlin.test.assertTrue(catalogBlueprintSaved)
 
@@ -272,7 +272,7 @@ class SchemaEditorViewTest {
         composeTestRule.waitForIdle()
 
         // On Inventory tab, click Save as Blueprint
-        composeTestRule.onNodeWithContentDescription("Save as Blueprint").performClick()
+        composeTestRule.onNodeWithContentDescription("Save as Category Default").performClick()
         composeTestRule.waitForIdle()
         kotlin.test.assertTrue(inventoryBlueprintSaved)
     }
@@ -295,23 +295,23 @@ class SchemaEditorViewTest {
         }
 
         // Before clicking, Save as Blueprint button exists and Saved as Blueprint does not exist
-        composeTestRule.onNodeWithContentDescription("Save as Blueprint").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("Saved as Blueprint").assertDoesNotExist()
+        composeTestRule.onNodeWithContentDescription("Save as Category Default").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Saved as Category Default").assertDoesNotExist()
 
         // Click Save as Blueprint (dialog opened in caller, onSuccess not invoked yet)
-        composeTestRule.onNodeWithContentDescription("Save as Blueprint").performClick()
+        composeTestRule.onNodeWithContentDescription("Save as Category Default").performClick()
         composeTestRule.waitForIdle()
 
         // Saved as Blueprint must NOT appear before onSuccess is invoked
-        composeTestRule.onNodeWithContentDescription("Saved as Blueprint").assertDoesNotExist()
-        composeTestRule.onNodeWithContentDescription("Save as Blueprint").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Saved as Category Default").assertDoesNotExist()
+        composeTestRule.onNodeWithContentDescription("Save as Category Default").assertIsDisplayed()
 
         // Now trigger success callback
         triggerSuccess?.invoke()
         composeTestRule.waitForIdle()
 
         // Now the Saved as Blueprint feedback icon must be displayed
-        composeTestRule.onNodeWithContentDescription("Saved as Blueprint").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Saved as Category Default").assertIsDisplayed()
     }
 
     @Test

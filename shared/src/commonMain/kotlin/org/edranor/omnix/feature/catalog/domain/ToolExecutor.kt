@@ -16,11 +16,17 @@ import org.edranor.omnix.core.utils.urlEncode
  * against catalog reference items.
  *
  * @param launcher Helper to spawn external processes, open browsers, or communicate via stdin/stdout.
+ * @param settingsRepository Optional settings repository for retrieving custom plugins directory.
  */
 open class ToolExecutor(
     private val launcher: ExternalToolsLauncher,
+    private val settingsRepository: org.edranor.omnix.domain.repository.SettingsRepository? = null,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
+
+    private fun getPluginsWorkingDir(): String? {
+        return settingsRepository?.pluginsLocation?.value?.ifBlank { null }
+    }
 
     /**
      * Executes a tool for a single reference item, replacing placeholders with item attribute values.
@@ -52,7 +58,7 @@ open class ToolExecutor(
                 CustomToolType.LOCAL_PLUGIN -> {
                     val argsList = parseArguments(substitutedArgs)
                     val inputJson = json.encodeToString(item)
-                    val outputJson = launcher.executePlugin(substitutedPath, argsList, inputJson)
+                    val outputJson = launcher.executePlugin(substitutedPath, argsList, inputJson, getPluginsWorkingDir())
 
                     if (outputJson != null) {
                         try {
@@ -90,7 +96,7 @@ open class ToolExecutor(
                 CustomToolType.LOCAL_PLUGIN -> {
                     val argsList = parseArguments(tool.arguments)
                     val inputJson = json.encodeToString(items)
-                    val outputJson = launcher.executePlugin(tool.path, argsList, inputJson)
+                    val outputJson = launcher.executePlugin(tool.path, argsList, inputJson, getPluginsWorkingDir())
 
                     if (outputJson != null) {
                         try {

@@ -40,6 +40,10 @@ data class SettingsViewState(
     val defaultBackupLocation: String = "",
     val defaultLayoutsLocation: String = "",
     val defaultTransferLocation: String = "",
+    val defaultImportLocation: String = "",
+    val defaultExportLocation: String = "",
+    val referenceDataLocation: String = "",
+    val pluginsLocation: String = "",
     val defaultDatabaseLocation: String = "",
     val albumEasyPath: String = "",
     val textEditorPath: String = "",
@@ -48,7 +52,6 @@ data class SettingsViewState(
     val albumEasyOutputLocation: String = "",
     val showTagsAsTab: Boolean = true,
     val showCatalogsAsTab: Boolean = true,
-    val defaultAlbumTemplate: String = "",
 )
 
 /**
@@ -77,6 +80,18 @@ class SettingsViewModel(
 
         data class UpdateDefaultTransferLocation(val path: String) : Intent
 
+        /** Updates default directory for importing CSV or JSON data files. */
+        data class UpdateDefaultImportLocation(val path: String) : Intent
+
+        /** Updates default directory for exporting collection files. */
+        data class UpdateDefaultExportLocation(val path: String) : Intent
+
+        /** Updates directory path for reference data profiles and blueprints. */
+        data class UpdateReferenceDataLocation(val path: String) : Intent
+
+        /** Updates directory path where external tools and plugins are located. */
+        data class UpdatePluginsLocation(val path: String) : Intent
+
         data class UpdateDefaultDatabaseLocation(val path: String) : Intent
 
         data class UpdateAlbumEasyPath(val path: String) : Intent
@@ -92,8 +107,6 @@ class SettingsViewModel(
         data class UpdateShowTagsAsTab(val show: Boolean) : Intent
 
         data class UpdateShowCatalogsAsTab(val show: Boolean) : Intent
-
-        data class UpdateDefaultAlbumTemplate(val template: String) : Intent
 
         data object DismissMigrationCompleteDialog : Intent
 
@@ -135,6 +148,30 @@ class SettingsViewModel(
             }
         }
         viewModelScope.launch(dispatcher) {
+            settingsRepository.defaultImportLocation.collect {
+                    v ->
+                _state.update { it.copy(defaultImportLocation = v) }
+            }
+        }
+        viewModelScope.launch(dispatcher) {
+            settingsRepository.defaultExportLocation.collect {
+                    v ->
+                _state.update { it.copy(defaultExportLocation = v) }
+            }
+        }
+        viewModelScope.launch(dispatcher) {
+            settingsRepository.referenceDataLocation.collect {
+                    v ->
+                _state.update { it.copy(referenceDataLocation = v) }
+            }
+        }
+        viewModelScope.launch(dispatcher) {
+            settingsRepository.pluginsLocation.collect {
+                    v ->
+                _state.update { it.copy(pluginsLocation = v) }
+            }
+        }
+        viewModelScope.launch(dispatcher) {
             settingsRepository.defaultDatabaseLocation.collect {
                     v ->
                 _state.update { it.copy(defaultDatabaseLocation = v) }
@@ -172,12 +209,6 @@ class SettingsViewModel(
                 _state.update { it.copy(showCatalogsAsTab = v) }
             }
         }
-        viewModelScope.launch(dispatcher) {
-            settingsRepository.defaultAlbumTemplate.collect {
-                    v ->
-                _state.update { it.copy(defaultAlbumTemplate = v) }
-            }
-        }
     }
 
     /**
@@ -191,6 +222,10 @@ class SettingsViewModel(
             is Intent.UpdateDefaultBackupLocation -> settingsRepository.updateDefaultBackupLocation(intent.path)
             is Intent.UpdateDefaultLayoutsLocation -> settingsRepository.updateDefaultLayoutsLocation(intent.path)
             is Intent.UpdateDefaultTransferLocation -> settingsRepository.updateDefaultTransferLocation(intent.path)
+            is Intent.UpdateDefaultImportLocation -> settingsRepository.updateDefaultImportLocation(intent.path)
+            is Intent.UpdateDefaultExportLocation -> settingsRepository.updateDefaultExportLocation(intent.path)
+            is Intent.UpdateReferenceDataLocation -> settingsRepository.updateReferenceDataLocation(intent.path)
+            is Intent.UpdatePluginsLocation -> settingsRepository.updatePluginsLocation(intent.path)
             is Intent.UpdateDefaultDatabaseLocation -> settingsRepository.updateDefaultDatabaseLocation(intent.path)
             is Intent.UpdateAlbumEasyPath -> settingsRepository.updateAlbumEasyPath(intent.path)
             is Intent.UpdateTextEditorPath -> settingsRepository.updateTextEditorPath(intent.path)
@@ -199,7 +234,6 @@ class SettingsViewModel(
             is Intent.UpdateAlbumEasyOutputLocation -> settingsRepository.updateAlbumEasyOutputLocation(intent.path)
             is Intent.UpdateShowTagsAsTab -> settingsRepository.updateShowTagsAsTab(intent.show)
             is Intent.UpdateShowCatalogsAsTab -> settingsRepository.updateShowCatalogsAsTab(intent.show)
-            is Intent.UpdateDefaultAlbumTemplate -> settingsRepository.updateDefaultAlbumTemplate(intent.template)
             is Intent.DismissMigrationCompleteDialog -> updateState(Action.SetShowMigrationCompleteDialog(false))
             is Intent.ReapplyFormattingRules -> reapplyFormattingRules()
         }

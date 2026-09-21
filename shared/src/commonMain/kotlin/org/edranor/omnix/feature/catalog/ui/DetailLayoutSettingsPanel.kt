@@ -90,8 +90,8 @@ fun DetailLayoutSettingsPanel(
                     }
                 }
                 Spacer(modifier = Modifier.weight(1f))
-                TooltipIconButton(text = "Open Category Schema Editor", onClick = onOpenSchemaEditor) {
-                    Icon(androidx.compose.material.icons.Icons.Outlined.Code, contentDescription = "Open Schema Editor")
+                TooltipIconButton(text = "Open Custom Fields Editor", onClick = onOpenSchemaEditor) {
+                    Icon(androidx.compose.material.icons.Icons.Outlined.Code, contentDescription = "Open Custom Fields Editor")
                 }
                 TooltipIconButton(text = "Reset to Blueprint", onClick = onResetToBlueprint) {
                     Icon(androidx.compose.material.icons.Icons.Outlined.Refresh, contentDescription = "Reset to Blueprint")

@@ -8,7 +8,9 @@ import org.edranor.omnix.core.utils.ExternalToolsLauncher
  * Manager handling the reading and writing of reference data overrides (e.g. `*_reference_data.json`)
  * to the disk layouts directory.
  */
-class ReferenceDataOverridesManager {
+class ReferenceDataOverridesManager(
+    private val settingsRepository: org.edranor.omnix.domain.repository.SettingsRepository? = null,
+) {
     private val jsonParser = Json { ignoreUnknownKeys = true }
     private val jsonSerializer =
         Json {
@@ -16,6 +18,13 @@ class ReferenceDataOverridesManager {
             prettyPrint = true
         }
     private val launcher = ExternalToolsLauncher()
+
+    private fun resolveDir(customPath: String?): String {
+        if (!customPath.isNullOrBlank()) return customPath
+        val configured = settingsRepository?.referenceDataLocation?.value
+        if (!configured.isNullOrBlank()) return configured
+        return launcher.getReferenceDataDir()
+    }
 
     /**
      * Reads and parses a reference data overrides JSON file from the layouts directory or custom path.
@@ -28,8 +37,8 @@ class ReferenceDataOverridesManager {
         filename: String = "reference_data.json",
         customPath: String? = null,
     ): ReferenceDataOverrides {
-        val blueprintsDir = if (customPath.isNullOrBlank()) launcher.getLayoutsDir() else customPath
-        val externalJson = launcher.readTextFile(blueprintsDir, filename)
+        val referenceDir = resolveDir(customPath)
+        val externalJson = launcher.readTextFile(referenceDir, filename)
         if (!externalJson.isNullOrBlank()) {
             try {
                 val parsed = jsonParser.decodeFromString<ReferenceDataOverrides>(externalJson)
@@ -59,10 +68,10 @@ class ReferenceDataOverridesManager {
         filename: String,
         customPath: String? = null,
     ): Boolean {
-        val blueprintsDir = if (customPath.isNullOrBlank()) launcher.getLayoutsDir() else customPath
+        val referenceDir = resolveDir(customPath)
         return try {
             val jsonString = jsonSerializer.encodeToString(overrides)
-            launcher.writeTextFile(blueprintsDir, filename, jsonString)
+            launcher.writeTextFile(referenceDir, filename, jsonString)
         } catch (e: Exception) {
             e.printStackTrace()
             false

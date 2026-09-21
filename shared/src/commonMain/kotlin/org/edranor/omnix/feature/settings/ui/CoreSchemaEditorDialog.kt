@@ -32,7 +32,7 @@ fun CoreSchemaEditorDialog(
     AlertDialog(
         onDismissRequest = onDismissRequest,
         modifier = Modifier.fillMaxWidth(0.9f),
-        title = { Text("Core Fields Default Schema") },
+        title = { Text("Default Item Fields") },
         text = {
             Column(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.8f)) {
                 // Toggle

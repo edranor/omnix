@@ -624,7 +624,6 @@ fun InventoryTab(
     lightboxTarget?.let { target ->
         val resolvedPath =
             if (target.imagePath.startsWith("db://image/") ||
-                target.imagePath.startsWith("local://") ||
                 target.imagePath.startsWith("file://")
             ) {
                 target.imagePath

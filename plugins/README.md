@@ -60,7 +60,7 @@ To register a plugin (such as the Node.js sample) so that it appears in your ite
      - *For Windows:* `C:\Program Files\nodejs\node.exe` or similar.
    - **Arguments**: Enter the path to the script you want to run. 
      - *Example:* `sample_plugin.py`
-     - *Note:* Relative paths will automatically look inside your `Documents/Omnix/Plugins/` directory.
+     - *Note:* Relative paths will automatically look inside your `Documents/Omnix/Config/Plugins/` directory.
 
 5. **Save**: Click **Save** to apply your changes.
 

@@ -90,7 +90,7 @@ When you create a brand new database, it acts as a completely blank slate. While
 
 1. **Dynamic Creation on Import**: Categories, Countries, and Data Sources will be automatically created on the fly when you import data (such as via CSV or from an external source like Colnect).
 2. **Clean Initial Slate**: A brand new database starts clean with no pre-defined locations.
-3. **Tailoring with Reference Data Blueprints**: Before importing, you can place a `[source]_reference_data.json` file (e.g., `colnect_reference_data.json`) in your Layouts/Blueprints directory (`~/Documents/Omnix/Blueprints/`). This file allows you to automatically tailor the imported reference data as it's created. For instance, you can:
+3. **Tailoring with Reference Data Blueprints**: Before importing, you can place a `[source]_reference_data.json` file (e.g., `colnect_reference_data.json`) in your Reference Data directory (`~/Documents/Omnix/Config/ReferenceData/`). This file allows you to automatically tailor the imported reference data as it's created. For instance, you can:
     - Pre-assign **Default Catalogs** to specific categories or countries (preventing "N/A" codes in your views).
     - Map long country names to **Short Names** (e.g., mapping "United Kingdom of Great Britain and Northern Ireland" to "GB") to save valuable screen space in table views.
     - Set up **Denominations** and multipliers for currencies.
@@ -98,8 +98,8 @@ When you create a brand new database, it acts as a completely blank slate. While
 
 > [!IMPORTANT]
 > **Colnect Reference Data & Plugin Setup**:
-> 1. **Reference Data Blueprint**: A comprehensive Colnect reference data profile is provided at `<project_root>/blueprints/colnect_reference_data.json`. Copy this file into your local `Omnix/Blueprints` folder (by default `~/Documents/Omnix/Blueprints/colnect_reference_data.json`) before importing Colnect CSV files. This guarantees that publishers, default catalogs, short country names, denominations, and starter inventory locations are automatically configured during the import.
-> 2. **Pre-decimal GB Stamps Converter Plugin**: For British (GB) stamps, Colnect often exports face values with irregular apostrophe, shilling, or pence notations (e.g., `2'6s`, `6p`, `10/-`, `1/2`, `£1`). The primary purpose of the `pre_decimal_converter.py` plugin is to fix face values like `2'6s` &rarr; `2/6d` and pre-decimal `6p` &rarr; `6d`. Copy `<project_root>/plugins/pre_decimal_converter.py` into your local `Omnix/Plugins` folder (`~/Documents/Omnix/Plugins/pre_decimal_converter.py`). In Omnix, register it under **Settings > Tools** as a Local Plugin (`python3` with argument `pre_decimal_converter.py`). Running this plugin against imported GB items:
+> 1. **Reference Data Blueprint**: A comprehensive Colnect reference data profile is provided at `<project_root>/blueprints/colnect_reference_data.json`. Copy this file into your local `Omnix/Config/ReferenceData` folder (by default `~/Documents/Omnix/Config/ReferenceData/colnect_reference_data.json`) before importing Colnect CSV files. This guarantees that publishers, default catalogs, short country names, denominations, and starter inventory locations are automatically configured during the import.
+> 2. **Pre-decimal GB Stamps Converter Plugin**: For British (GB) stamps, Colnect often exports face values with irregular apostrophe, shilling, or pence notations (e.g., `2'6s`, `6p`, `10/-`, `1/2`, `£1`). The primary purpose of the `pre_decimal_converter.py` plugin is to fix face values like `2'6s` &rarr; `2/6d` and pre-decimal `6p` &rarr; `6d`. Copy `<project_root>/plugins/pre_decimal_converter.py` into your local `Omnix/Config/Plugins` folder (`~/Documents/Omnix/Config/Plugins/pre_decimal_converter.py`). In Omnix, register it under **Settings > Tools** as a Local Plugin (`python3` with argument `pre_decimal_converter.py`). Running this plugin against imported GB items:
 >    - Fixes malformed strings (e.g., `2'6s` &rarr; `2/6d`, `6p` &rarr; `6d`) and injects explicit currency symbol prefix/suffix overrides (`_override_currency_prefix`, `_override_currency_suffix`), ensuring values display with their proper currency symbols (`2/6d`, `10s`, `6d`, `£1`) in cards, tables, the page editor, and AlbumEasy exports.
 >    - Accurately computes the total numeric value in pence (`face_value_num`, converting 12d per shilling, 240d per pound, and fractions like `½` or `1/2`), allowing items to sort correctly by face value in catalog and inventory views.
 
@@ -221,15 +221,15 @@ By clicking the Layout Settings icon while viewing or editing a specific item, y
 If you spend time perfectly arranging your table columns, gallery card sizes, and the exact arrangement of Sections and Fields inside the Item Details editor, you can save those settings as a **Layout Blueprint**. 
 
 1. **Creating a Blueprint**: Open the **Layout Settings** side panel in the main Catalog/Inventory grid and click the **"Save as Layout Blueprint"** (floppy disk) icon. This bakes your entire configuration for that specific category (e.g. "Coins") into a standalone JSON file.
-2. **Export Location**: The blueprint is immediately saved to your `Blueprints` folder (by default, `~/Documents/Omnix/Blueprints/<category>_layouts.json`). This file contains the complete layout for all views (table, card, details, and editor forms) and your dynamic schema definitions.
-3. **Resetting to Blueprints**: If you ever mess up your layout by hiding or moving too many columns, simply open the Layout Settings panel and click the **"Reset to Blueprint"** icon. This will instantly wipe your active session changes and reload the `<category>_layouts.json` file from your Blueprints folder. If no file exists there, it will fall back to Omnix's smart built-in defaults.
+2. **Export Location**: The blueprint is immediately saved to your `Layouts` folder (by default, `~/Documents/Omnix/Config/Layouts/<category>_layouts.json`). This file contains the complete layout for all views (table, card, details, and editor forms) and your dynamic schema definitions.
+3. **Resetting to Blueprints**: If you ever mess up your layout by hiding or moving too many columns, simply open the Layout Settings panel and click the **"Reset to Blueprint"** icon. This will instantly wipe your active session changes and reload the `<category>_layouts.json` file from your Layouts folder. If no file exists there, it will fall back to Omnix's smart built-in defaults.
 
 **How it works under the hood (The 3-Tier Hierarchy & Smart Merging)**:
 Layouts in Omnix aren't just one-time templates used at creation. Every time you open a category, Omnix determines how to display your tables and cards using a strict 3-tier fallback system:
 
 1. **Local DB Overrides (Absolute Precedence)**: Omnix first checks your local database. If you have *manually* dragged a column, added a Section, or toggled a visibility switch in the UI, those specific tweaks are saved permanently in the database (`system_settings`) and take ultimate precedence. 
-2. **The Blueprint JSON (Tier 2)**: If you haven't made manual tweaks (which happens when you **create a new category** or click "Reset to Blueprint"), Omnix checks your `~/Documents/Omnix/Blueprints/` folder for a file like `<category>_layouts.json`. 
-3. **Compiled Factory Blueprints (Tier 3)**: If no JSON file exists in the Blueprints folder, it falls safely back to the smart built-in factory defaults compiled into the application (`SysCategoryDefaults.FACTORY_LAYOUT_BLUEPRINTS` for Stamps, Coins, Banknotes, and Generic).
+2. **The Blueprint JSON (Tier 2)**: If you haven't made manual tweaks (which happens when you **create a new category** or click "Reset to Blueprint"), Omnix checks your `~/Documents/Omnix/Config/Layouts/` folder for a file like `<category>_layouts.json`. 
+3. **Compiled Factory Blueprints (Tier 3)**: If no JSON file exists in the Layouts folder, it falls safely back to the smart built-in factory defaults compiled into the application (`SysCategoryDefaults.FACTORY_LAYOUT_BLUEPRINTS` for Stamps, Coins, Banknotes, and Generic).
 
 **Smart Fallback Merging:**
 If your external blueprint JSON only specifies certain views (e.g., custom details view) or lacks a schema definition, Omnix's `LayoutDefaultsManager` automatically performs a non-destructive merge—preserving your customized views while automatically backfilling missing views or schemas from the built-in factory defaults.
@@ -299,8 +299,8 @@ Omnix provides an intelligent, multi-engine import pipeline:
 - **Built-in Colnect Importer (QuickJS)**: If you export CSV records from Colnect, Omnix uses its integrated embedded **QuickJS engine** to parse the raw CSV in-memory and convert it into high-fidelity catalog items, standardizing variant groups, publishers, and images automatically without external dependencies.
   > [!TIP]
   > **Pre-import Setup for Colnect**:
-  > - **Blueprints**: Copy `<project_root>/blueprints/colnect_reference_data.json` to your local `Omnix/Blueprints` folder (`~/Documents/Omnix/Blueprints/colnect_reference_data.json`). This ensures that default catalogs, country display names, currency denominations, and starter inventory locations are automatically and accurately seeded during CSV import.
-  > - **Pre-decimal GB Stamps Plugin**: For British stamps, copy `<project_root>/plugins/pre_decimal_converter.py` into your `Omnix/Plugins` folder (`~/Documents/Omnix/Plugins/pre_decimal_converter.py`). The main point of this plugin is to fix face values like `2'6s` &rarr; `2/6d` and pre-decimal `6p` &rarr; `6d`, ensuring proper currency symbol display in AlbumEasy and the page editor, as well as calculating exact numeric pence for proper face value sorting.
+  > - **Reference Data Blueprint**: Copy `<project_root>/blueprints/colnect_reference_data.json` to your local `Omnix/Config/ReferenceData` folder (`~/Documents/Omnix/Config/ReferenceData/colnect_reference_data.json`). This ensures that default catalogs, country display names, currency denominations, and starter inventory locations are automatically and accurately seeded during CSV import.
+  > - **Pre-decimal GB Stamps Plugin**: For British stamps, copy `<project_root>/plugins/pre_decimal_converter.py` into your `Omnix/Config/Plugins` folder (`~/Documents/Omnix/Config/Plugins/pre_decimal_converter.py`). The main point of this plugin is to fix face values like `2'6s` &rarr; `2/6d` and pre-decimal `6p` &rarr; `6d`, ensuring proper currency symbol display in AlbumEasy and the page editor, as well as calculating exact numeric pence for proper face value sorting.
 - **Custom JavaScript Importers (QuickJS)**: Omnix allows collectors to import data from *any* external source, spreadsheet format, or auction export by writing lightweight JavaScript parsing scripts. When you click **Import Data...**, a dropdown lets you select from your registered **Custom Importer Scripts** (configured in **Settings > Importers**). QuickJS executes the script safely in a background coroutine, parsing each CSV row and transforming it into Omnix's canonical JSON schema.
 
 ### Embedded QuickJS & Custom Importer Plugins
@@ -512,8 +512,14 @@ When designing pages in the Page Editor, clicking **Add Items** opens the **Cata
 - **Advanced Query Builder:** Clicking the filter slider button opens the Query Builder with field autocomplete suggestions, operator selection (`=`, `!=`, `CONTAINS`, `>`, `<`), live item match counts, and dynamic custom field support.
 - **Multi-Selection Grid:** Quickly select individual items or batch add stamps to the current page. Selected items maintain their original catalog metadata and dimensions.
 
-### Example Template
-Here is a comprehensive example demonstrating dynamic page dimensions, loops, conditionals, spacers, and footers. You can automatically generate this file by clicking the **Manage Templates** (Document icon) button in the Top App Bar of the **Page Sets** screen, and then clicking **Create Default Template**.
+### Template Management & Example Template
+Omnix automatically maintains a default template file (`default.jinja`) in your Templates directory (`~/Documents/Omnix/Config/Templates/default.jinja`). 
+
+You can manage templates by clicking the **Manage Templates** (Document icon) button in the Top App Bar of the **Page Sets** screen:
+- **Built-in `default.jinja` Customization**: The default template is stored as a regular file on disk so you can edit and personalize it. If you ever need to revert your changes, clicking **Reset to Factory Default** restores Omnix's built-in factory template.
+- **Creating New Templates**: When creating a new template via the **+** button, you can enable the **"Use default template as starting point"** checkbox to pre-populate your new template with the current contents of `default.jinja`.
+
+Here is the canonical default template structure demonstrating dynamic page dimensions, loops, conditionals, spacers, and footers:
 
 ```jinja
 ALBUM_TITLE ("{{ page_set.title }}")
@@ -705,15 +711,26 @@ The **Settings** screen (accessible via the navigation drawer or top menu) lets 
 - **Default Formatting Rules**: Reapply system formatting rules to normalize strings, dates, and currency representations.
 
 #### 2. Locations Settings
-Configure default filesystem directories for all data operations:
-- **Transfer Directory**: Working folder where imported CSVs, exported files, and temporary plugin payloads are staged.
-- **Database Directory**: Root filesystem location where collection SQLite `.db` files are stored.
-- **Backup Directory**: Default folder for creating and restoring full SQLite snapshot backups.
+Configure default filesystem directories for all data and configuration operations, organized into two dedicated sections:
+
+- **Data Locations**:
+  - **Database Directory**: Root filesystem location where collection SQLite `.db` files are stored (default: `~/Documents/Omnix/Data/Databases/`).
+  - **Backup Directory**: Folder for creating and restoring full SQLite snapshot backups (default: `~/Documents/Omnix/Data/Backups/`).
+  - **Import Directory**: Staging folder for incoming CSV/JSON data files (default: `~/Documents/Omnix/Data/Imports/`).
+  - **Export Directory**: Destination folder for exported CSV and JSON files (default: `~/Documents/Omnix/Data/Exports/`).
+  - **Generated Files Directory**: Output directory where compiled AlbumEasy album pages and generated reports are saved (default: `~/Documents/Omnix/Data/Generated/`).
+
+- **Configuration Locations**:
+  - **UI Layouts Directory**: Folder containing Category UI Layout Blueprints (default: `~/Documents/Omnix/Config/Layouts/`).
+  - **Templates Directory**: Folder containing AlbumEasy Jinja templates (default: `~/Documents/Omnix/Config/Templates/`).
+  - **Reference Data Directory**: Folder for custom reference data profiles and seeding blueprints (default: `~/Documents/Omnix/Config/ReferenceData/`).
+  - **Plugins Directory**: Folder containing external two-way plugin scripts (default: `~/Documents/Omnix/Config/Plugins/`).
 
 #### 3. AlbumEasy Settings
 Configure the integration with the external AlbumEasy typesetting engine:
 - **AlbumEasy Executable Path**: Path to the local `albumeasy` or `AlbumEasy.exe` binary.
-- **Default PDF Output Directory**: Directory where compiled PDF album pages are saved.
+- **Default PDF Output Directory**: Directory where compiled PDF album pages are saved (defaults to `Documents/Omnix/Data/Generated`).
+- **Templates Directory**: Convenient location view for your AlbumEasy Jinja template files (defaults to `Documents/Omnix/Config/Templates`). Templates such as `default.jinja` are stored directly on disk here.
 - **PDF Viewer Command**: Custom command or application path used to preview generated PDF files automatically.
 
 ### External Tools & Custom Plugins
@@ -725,7 +742,7 @@ You can configure tools via **Settings > Tools**:
 2. **Local App Tools**: Execute local binaries. Example: Launching an external image editor or a PDF generator, passing the `{id}` or `{image_path}` as a command-line argument. (Desktop only).
 3. **Local Plugins (Two-Way JSON Pipeline)**: Omnix can spawn a background script (e.g., a Python script using OpenCV for Stamp Identification) and pipe the item's complete metadata to it as JSON over standard input (`stdin`). If the script outputs a formatted `PluginResponse` to standard output (`stdout`), Omnix will intercept it and update the item in the database (Desktop only).
     - See the [Mobile Capture Plugin](plugins/mobile_bridge/README.md), which uses this architecture to capture and auto-crop items directly with a phone camera.
-    - **Pre-Decimal Currency Converter (`pre_decimal_converter.py`)**: Included at `<project_root>/plugins/pre_decimal_converter.py`. Copy it into your local `Omnix/Plugins` folder (`~/Documents/Omnix/Plugins/pre_decimal_converter.py`) and configure it under **Settings > Tools** as a Local Plugin (`python3` with argument `pre_decimal_converter.py`). The primary point of this plugin is to fix face values like `2'6s` &rarr; `2/6d` and pre-decimal `6p` &rarr; `6d`. It normalizes apostrophes and compound notation, calculates total numeric pence for accurate collection sorting, and sets currency symbol prefix/suffix overrides so items display properly (`2/6d`, `10s`, `6d`, `£1`) in cards, tables, the page editor, and AlbumEasy exports. Can be executed on single items or in batch via **Bulk Run Custom Tool / Plugin**.
+    - **Pre-Decimal Currency Converter (`pre_decimal_converter.py`)**: Included at `<project_root>/plugins/pre_decimal_converter.py`. Copy it into your local `Omnix/Config/Plugins` folder (`~/Documents/Omnix/Config/Plugins/pre_decimal_converter.py`) and configure it under **Settings > Tools** as a Local Plugin (`python3` with argument `pre_decimal_converter.py`). The primary point of this plugin is to fix face values like `2'6s` &rarr; `2/6d` and pre-decimal `6p` &rarr; `6d`. It normalizes apostrophes and compound notation, calculates total numeric pence for accurate collection sorting, and sets currency symbol prefix/suffix overrides so items display properly (`2/6d`, `10s`, `6d`, `£1`) in cards, tables, the page editor, and AlbumEasy exports. Can be executed on single items or in batch via **Bulk Run Custom Tool / Plugin**.
 
 **Available Placeholders:**
 - `{reference_item.id}`: Internal UUID

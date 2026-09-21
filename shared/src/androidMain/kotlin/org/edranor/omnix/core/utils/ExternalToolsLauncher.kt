@@ -22,6 +22,19 @@ actual class ExternalToolsLauncher {
 
     actual fun listTemplates(directoryPath: String): List<String> = emptyList()
 
+    /** Creates a template file in the specified directory. */
+    actual fun createTemplate(
+        directoryPath: String,
+        filename: String,
+        content: String?,
+    ): Boolean = false
+
+    /** Resets the default template in the specified directory to the factory default. */
+    actual fun resetDefaultTemplate(directoryPath: String): Boolean = false
+
+    /** Ensures that default.jinja exists in the specified directory. */
+    actual fun ensureDefaultTemplateExists(directoryPath: String): Boolean = false
+
     actual fun createDefaultTemplate(
         directoryPath: String,
         filename: String,
@@ -55,7 +68,28 @@ actual class ExternalToolsLauncher {
     ): Boolean = false
 
     actual fun getLayoutsDir(): String {
-        val dir = java.io.File("/storage/emulated/0/Documents/Omnix/Blueprints")
+        val dir = java.io.File("/storage/emulated/0/Documents/Omnix/Config/Layouts")
+        if (!dir.exists()) dir.mkdirs()
+        return dir.absolutePath
+    }
+
+    /** Gets the directory for reference data profiles and blueprints. */
+    actual fun getReferenceDataDir(): String {
+        val dir = java.io.File("/storage/emulated/0/Documents/Omnix/Config/ReferenceData")
+        if (!dir.exists()) dir.mkdirs()
+        return dir.absolutePath
+    }
+
+    /** Gets the directory for importing data files. */
+    actual fun getImportDir(): String {
+        val dir = java.io.File("/storage/emulated/0/Documents/Omnix/Data/Imports")
+        if (!dir.exists()) dir.mkdirs()
+        return dir.absolutePath
+    }
+
+    /** Gets the directory for exporting data files. */
+    actual fun getExportDir(): String {
+        val dir = java.io.File("/storage/emulated/0/Documents/Omnix/Data/Exports")
         if (!dir.exists()) dir.mkdirs()
         return dir.absolutePath
     }
@@ -69,8 +103,9 @@ actual class ExternalToolsLauncher {
         return System.getProperty("java.io.tmpdir") ?: "."
     }
 
-    actual fun getDefaultEditorTempDir(): String {
-        val dir = java.io.File("/storage/emulated/0/Documents/Omnix/tmp")
+    /** Gets the directory for generated album and report files. */
+    actual fun getGeneratedReportsDir(): String {
+        val dir = java.io.File("/storage/emulated/0/Documents/Omnix/Data/Generated")
         if (!dir.exists()) {
             dir.mkdirs()
         }
@@ -78,7 +113,7 @@ actual class ExternalToolsLauncher {
     }
 
     actual fun getDefaultTemplatesDir(): String {
-        val dir = java.io.File("/storage/emulated/0/Documents/Omnix/Templates")
+        val dir = java.io.File("/storage/emulated/0/Documents/Omnix/Config/Templates")
         if (!dir.exists()) {
             dir.mkdirs()
         }
@@ -86,7 +121,7 @@ actual class ExternalToolsLauncher {
     }
 
     actual fun getDefaultPluginsDir(): String {
-        val dir = java.io.File("/storage/emulated/0/Documents/Omnix/Plugins")
+        val dir = java.io.File("/storage/emulated/0/Documents/Omnix/Config/Plugins")
         if (!dir.exists()) {
             dir.mkdirs()
         }
@@ -105,10 +140,12 @@ actual class ExternalToolsLauncher {
         return false
     }
 
+    /** Executes an external plugin script communicating via stdin/stdout. */
     actual fun executePlugin(
         executable: String,
         args: List<String>,
         stdin: String,
+        workingDir: String?,
     ): String? {
         return null
     }

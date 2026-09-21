@@ -99,6 +99,38 @@ class SettingsViewModelTest {
         }
 
     @org.junit.Test
+    fun testUpdateDefaultImportLocation() =
+        kotlinx.coroutines.test.runTest {
+            viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultImportLocation("/import"))
+            advanceUntilIdle()
+            kotlin.test.assertEquals("/import", viewModel.state.value.defaultImportLocation)
+        }
+
+    @org.junit.Test
+    fun testUpdateDefaultExportLocation() =
+        kotlinx.coroutines.test.runTest {
+            viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultExportLocation("/export"))
+            advanceUntilIdle()
+            kotlin.test.assertEquals("/export", viewModel.state.value.defaultExportLocation)
+        }
+
+    @org.junit.Test
+    fun testUpdateReferenceDataLocation() =
+        kotlinx.coroutines.test.runTest {
+            viewModel.processIntent(SettingsViewModel.Intent.UpdateReferenceDataLocation("/refdata"))
+            advanceUntilIdle()
+            kotlin.test.assertEquals("/refdata", viewModel.state.value.referenceDataLocation)
+        }
+
+    @org.junit.Test
+    fun testUpdatePluginsLocation() =
+        kotlinx.coroutines.test.runTest {
+            viewModel.processIntent(SettingsViewModel.Intent.UpdatePluginsLocation("/plugins"))
+            advanceUntilIdle()
+            kotlin.test.assertEquals("/plugins", viewModel.state.value.pluginsLocation)
+        }
+
+    @org.junit.Test
     fun testUpdateDefaultDatabaseLocation() =
         kotlinx.coroutines.test.runTest {
             viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultDatabaseLocation("/db"))

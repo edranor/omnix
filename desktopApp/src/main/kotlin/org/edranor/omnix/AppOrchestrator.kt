@@ -37,7 +37,8 @@ class AppOrchestrator(
     fun getDatabaseWorkspaceDir(): String {
         val configured = prefs.get("database_workspace_dir", "")
         if (configured.isNotEmpty()) return configured
-        return userHomeDir + File.separator + "Documents" + File.separator + "Omnix" + File.separator + "Databases"
+        return userHomeDir + File.separator + "Documents" + File.separator + "Omnix" +
+            File.separator + "Data" + File.separator + "Databases"
     }
 
     /**
@@ -73,7 +74,19 @@ class AppOrchestrator(
      */
     fun initDatabase(): OmnixDatabase {
         val dbDir = getDatabaseWorkspaceDir()
-        File(dbDir).mkdirs()
+        val targetDir = File(dbDir)
+        targetDir.mkdirs()
+
+        // Migrate any existing databases from legacy ~/Documents/Omnix/Databases/
+        val legacyDir = File(userHomeDir + File.separator + "Documents" + File.separator + "Omnix" + File.separator + "Databases")
+        if (legacyDir.exists() && legacyDir.isDirectory) {
+            legacyDir.listFiles { _, name -> name.endsWith(".db") }?.forEach { legacyDbFile ->
+                val migratedFile = File(targetDir, legacyDbFile.name)
+                if (!migratedFile.exists()) {
+                    legacyDbFile.copyTo(migratedFile)
+                }
+            }
+        }
 
         val dbName = prefs.get("active_database_name", defaultDatabaseName)
         val dbFile = File(dbDir, dbName)
@@ -108,7 +121,7 @@ class AppOrchestrator(
         return ImportOrchestrator(
             database = database,
             driver = currentDriver!!,
-            transferDir = getTransferLocation(),
+            transferDir = getImportLocation(),
             customScriptRepo = org.edranor.omnix.importer.CustomScriptRepository(database),
         )
     }
@@ -125,7 +138,7 @@ class AppOrchestrator(
                 configured
             } else {
                 userHomeDir + File.separator + "Documents" +
-                    File.separator + "Omnix" + File.separator + "Backups"
+                    File.separator + "Omnix" + File.separator + "Data" + File.separator + "Backups"
             }
         val file = File(location)
         if (!file.exists()) {
@@ -135,38 +148,74 @@ class AppOrchestrator(
     }
 
     /**
-     * Retrieves or creates the directory used for import/export file transfers.
+     * Retrieves or creates the directory used for incoming import files.
+     *
+     * @return Absolute path string to the import folder.
+     */
+    fun getImportLocation(): String {
+        val configured = prefs.get("default_import_location", "")
+        val legacy = prefs.get("default_transfer_location", "")
+        val location =
+            if (configured.isNotEmpty()) {
+                configured
+            } else if (legacy.isNotEmpty()) {
+                legacy
+            } else {
+                userHomeDir + File.separator + "Documents" +
+                    File.separator + "Omnix" + File.separator + "Data" + File.separator + "Imports"
+            }
+        val file = File(location)
+        if (!file.exists()) {
+            file.mkdirs()
+        }
+        return location
+    }
+
+    /**
+     * Retrieves or creates the directory used for outgoing exported files.
+     *
+     * @return Absolute path string to the export folder.
+     */
+    fun getExportLocation(): String {
+        val configured = prefs.get("default_export_location", "")
+        val legacy = prefs.get("default_transfer_location", "")
+        val location =
+            if (configured.isNotEmpty()) {
+                configured
+            } else if (legacy.isNotEmpty()) {
+                legacy
+            } else {
+                userHomeDir + File.separator + "Documents" +
+                    File.separator + "Omnix" + File.separator + "Data" + File.separator + "Exports"
+            }
+        val file = File(location)
+        if (!file.exists()) {
+            file.mkdirs()
+        }
+        return location
+    }
+
+    /**
+     * Retrieves or creates the directory used for import/export file transfers (legacy fallback).
      *
      * @return Absolute path string to the transfer folder.
      */
     fun getTransferLocation(): String {
-        val configured = prefs.get("default_transfer_location", "")
-        val location =
-            if (configured.isNotEmpty()) {
-                configured
-            } else {
-                userHomeDir + File.separator + "Documents" +
-                    File.separator + "Omnix" + File.separator + "Transfers"
-            }
-        val file = File(location)
-        if (!file.exists()) {
-            file.mkdirs()
-        }
-        return location
+        return getImportLocation()
     }
 
     /**
-     * Scans the transfer location for supported CSV and JSON import data files.
+     * Scans the import location for supported CSV and JSON import data files.
      *
      * @return List of filenames available for import.
      */
     fun getAvailableImportFiles(): List<String> {
-        val transferDir = File(getTransferLocation())
-        return org.edranor.omnix.feature.catalog.domain.BulkImportFileFilter.resolveAvailableDataFiles(transferDir)
+        val importDir = File(getImportLocation())
+        return org.edranor.omnix.feature.catalog.domain.BulkImportFileFilter.resolveAvailableDataFiles(importDir)
     }
 
     /**
-     * Writes exported text content to a file in the transfer directory.
+     * Writes exported text content to a file in the export directory.
      *
      * @param content The text content to write.
      * @param defaultName The target filename.
@@ -176,8 +225,8 @@ class AppOrchestrator(
         content: String,
         defaultName: String,
     ): String {
-        val transferDir = getTransferLocation()
-        val destFile = File(transferDir, defaultName)
+        val exportDir = getExportLocation()
+        val destFile = File(exportDir, defaultName)
         destFile.writeText(content)
         println("Exported CSV to ${destFile.absolutePath}")
         return destFile.absolutePath

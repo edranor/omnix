@@ -49,7 +49,6 @@ import io.kamel.image.KamelImage
 import io.kamel.image.asyncPainterResource
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.decodeImageBitmap
-import org.edranor.omnix.core.utils.getAppImagesDirectory
 import org.edranor.omnix.feature.catalog.domain.TableRowData
 
 @Composable
@@ -520,10 +519,6 @@ internal fun SingleLightboxImage(
                 loadedBlob = onLoadImageBlob.invoke(id)
                 imageResource = loadedBlob
             }
-        } else if (imagePath.startsWith("local://")) {
-            val filename = imagePath.removePrefix("local://")
-            val appDir = getAppImagesDirectory()
-            imageResource = "file://$appDir/$filename"
         } else {
             imageResource = "file://$imagePath"
         }

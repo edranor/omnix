@@ -143,12 +143,12 @@ class InventoryListScreenTest {
             composeTestRule.onNodeWithContentDescription("Table Layout Settings").performClick()
             composeTestRule.waitForIdle()
 
-            // 2. Click "<>" ("Open Schema Editor") button
-            composeTestRule.onNodeWithContentDescription("Open Schema Editor").performClick()
+            // 2. Click "<>" ("Open Custom Fields Editor") button
+            composeTestRule.onNodeWithContentDescription("Open Custom Fields Editor").performClick()
             composeTestRule.waitForIdle()
 
             // 3. Verify Schema Editor dialog is displayed
-            composeTestRule.onNodeWithText("Category Schema Editor").assertIsDisplayed()
+            composeTestRule.onNodeWithText("Custom Fields Editor").assertIsDisplayed()
 
             // 4. Click "Add Field"
             composeTestRule.onNodeWithContentDescription("Add Field").performClick()
@@ -165,7 +165,7 @@ class InventoryListScreenTest {
             composeTestRule.waitForIdle()
 
             // 7. Verify returned back to column settings panel
-            composeTestRule.onNodeWithContentDescription("Open Schema Editor").assertIsDisplayed()
+            composeTestRule.onNodeWithContentDescription("Open Custom Fields Editor").assertIsDisplayed()
 
             // 8. Verify the new field is now in the layout view model's available columns
             assertTrue(layoutViewModel.state.value.allColumns.any { it.id == "Watermark" || it.id == "watermark" })

@@ -25,6 +25,19 @@ actual class ExternalToolsLauncher {
 
     actual fun listTemplates(directoryPath: String): List<String> = emptyList()
 
+    /** Creates a template file in the specified directory. */
+    actual fun createTemplate(
+        directoryPath: String,
+        filename: String,
+        content: String?,
+    ): Boolean = false
+
+    /** Resets the default template in the specified directory to the factory default. */
+    actual fun resetDefaultTemplate(directoryPath: String): Boolean = false
+
+    /** Ensures that default.jinja exists in the specified directory. */
+    actual fun ensureDefaultTemplateExists(directoryPath: String): Boolean = false
+
     actual fun createDefaultTemplate(
         directoryPath: String,
         filename: String,
@@ -55,6 +68,21 @@ actual class ExternalToolsLauncher {
         return ""
     }
 
+    /** Gets the directory for reference data profiles and blueprints. */
+    actual fun getReferenceDataDir(): String {
+        return ""
+    }
+
+    /** Gets the directory for importing data files. */
+    actual fun getImportDir(): String {
+        return ""
+    }
+
+    /** Gets the directory for exporting data files. */
+    actual fun getExportDir(): String {
+        return ""
+    }
+
     actual fun getTransferDir(): String {
         return ""
     }
@@ -63,7 +91,8 @@ actual class ExternalToolsLauncher {
         return platform.Foundation.NSTemporaryDirectory()
     }
 
-    actual fun getDefaultEditorTempDir(): String {
+    /** Gets the directory for generated album and report files. */
+    actual fun getGeneratedReportsDir(): String {
         val paths =
             platform.Foundation.NSSearchPathForDirectoriesInDomains(
                 platform.Foundation.NSDocumentDirectory,
@@ -72,7 +101,7 @@ actual class ExternalToolsLauncher {
             )
         val documentDirectory =
             paths.firstOrNull()?.toString() ?: platform.Foundation.NSTemporaryDirectory()
-        val dir = "$documentDirectory/Omnix/tmp"
+        val dir = "$documentDirectory/Omnix/Data/Generated"
 
         val fileManager = platform.Foundation.NSFileManager.defaultManager
         if (!fileManager.fileExistsAtPath(dir)) {
@@ -89,7 +118,7 @@ actual class ExternalToolsLauncher {
                 platform.Foundation.NSUserDomainMask,
                 true,
             ).firstOrNull() as? String ?: "."
-        val dir = "$documentDirectory/Omnix/Templates"
+        val dir = "$documentDirectory/Omnix/Config/Templates"
 
         val fileManager = platform.Foundation.NSFileManager.defaultManager
         if (!fileManager.fileExistsAtPath(dir)) {
@@ -106,7 +135,7 @@ actual class ExternalToolsLauncher {
                 platform.Foundation.NSUserDomainMask,
                 true,
             ).firstOrNull() as? String ?: "."
-        val dir = "$documentDirectory/Omnix/Plugins"
+        val dir = "$documentDirectory/Omnix/Config/Plugins"
 
         val fileManager = platform.Foundation.NSFileManager.defaultManager
         if (!fileManager.fileExistsAtPath(dir)) {
@@ -127,10 +156,12 @@ actual class ExternalToolsLauncher {
         return false
     }
 
+    /** Executes an external plugin script communicating via stdin/stdout. */
     actual fun executePlugin(
         executable: String,
         args: List<String>,
         stdin: String,
+        workingDir: String?,
     ): String? {
         return null
     }
