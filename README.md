@@ -35,13 +35,27 @@ Omnix stands out by offering a powerful, unified experience tailored to the need
 
 | Gallery / Grid View | Physical Inventory Tracking |
 | :---: | :---: |
-| [![Catalog Gallery View](screenshots/catalog_gallery_view.png)](screenshots/catalog_gallery_view.png) | [![Inventory Card View](screenshots/inventory_card_view.png)](screenshots/inventory_card_view.png) |
+| [![Catalog Gallery View](screenshots/catalog_gallery_view.png)](screenshots/catalog_gallery_view.png) | [![Inventory Table View](screenshots/inventory_table_view.png)](screenshots/inventory_table_view.png) |
+
+### Item Details & Provenance
+
+| Item Specifications & Details | Dual-Layer Image Gallery |
+| :---: | :---: |
+| [![Item Details View](screenshots/item_details_view.png)](screenshots/item_details_view.png) | [![Item Details Images](screenshots/item_details_images.png)](screenshots/item_details_images.png) |
+
+| Major & Minor Variant Groups | Physical Inventory Allocations |
+| :---: | :---: |
+| [![Item Details Variants](screenshots/item_details_variants.png)](screenshots/item_details_variants.png) | [![Item Details Inventory](screenshots/item_details_inventory.png)](screenshots/item_details_inventory.png) |
 
 ### Digital Album Page Design & Generation
 
-| Visual Page Editor | Compiled Printable PDF Output |
+| Catalog Item Picker Dialog | Visual Page Editor |
 | :---: | :---: |
-| [![Album Page Editor](screenshots/album_page_editor.png)](screenshots/album_page_editor.png) | [![Compiled Album Page PDF](screenshots/album_page_pdf_preview.png)](screenshots/album_page_pdf_preview.png) |
+| [![Catalog Item Picker](screenshots/album_page_select_items.png)](screenshots/album_page_select_items.png) | [![Album Page Editor](screenshots/album_page_editor.png)](screenshots/album_page_editor.png) |
+
+| Compiled Printable PDF Output | |
+| :---: | :---: |
+| [![Compiled Album Page PDF](screenshots/album_page_pdf_preview.png)](screenshots/album_page_pdf_preview.png) | |
 
 ## Project Structure
 

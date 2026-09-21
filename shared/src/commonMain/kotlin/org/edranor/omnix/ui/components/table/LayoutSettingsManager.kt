@@ -601,6 +601,9 @@ class LayoutSettingsManager(
             forceSquareAspect = layout.properties["forceSquareAspect"]?.toBooleanStrictOrNull() ?: false,
             showImages = layout.properties["showImages"]?.toBooleanStrictOrNull() ?: true,
             imageBackground = layout.properties["imageBackground"],
+            breakRowOnShapeChange = layout.properties["breakRowOnShapeChange"]?.toBooleanStrictOrNull() ?: false,
+            rowSpacing = layout.properties["rowSpacing"]?.toFloatOrNull() ?: 12f,
+            columnSpacing = layout.properties["columnSpacing"]?.toFloatOrNull() ?: 12f,
         )
     }
 

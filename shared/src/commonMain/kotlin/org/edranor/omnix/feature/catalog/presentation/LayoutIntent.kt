@@ -75,5 +75,26 @@ sealed class LayoutIntent {
 
     data class SetGalleryForceSquareAspect(val force: Boolean) : LayoutIntent()
 
+    /**
+     * Intent to set whether to break rows on item shape changes in gallery layout.
+     *
+     * @property breakRow True to break rows when item shape changes and center rows.
+     */
+    data class SetGalleryBreakRowOnShapeChange(val breakRow: Boolean) : LayoutIntent()
+
+    /**
+     * Intent to set the vertical spacing between rows in gallery layout.
+     *
+     * @property spacing The row spacing in dp.
+     */
+    data class SetGalleryRowSpacing(val spacing: Float) : LayoutIntent()
+
+    /**
+     * Intent to set the horizontal spacing between columns/cards in gallery layout.
+     *
+     * @property spacing The column spacing in dp.
+     */
+    data class SetGalleryColumnSpacing(val spacing: Float) : LayoutIntent()
+
     data class SetGalleryShowImages(val show: Boolean) : LayoutIntent()
 }

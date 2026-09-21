@@ -117,6 +117,9 @@ data class ColumnSettingsState(
     val galleryCaptionFieldId2: String? = null,
     val galleryCaptionFieldId3: String? = null,
     val galleryForceSquareAspect: Boolean = false,
+    val galleryBreakRowOnShapeChange: Boolean = false,
+    val galleryRowSpacing: Float = 12f,
+    val galleryColumnSpacing: Float = 12f,
     val galleryShowImages: Boolean = true,
     val isDiscoveringFields: Boolean = false,
     val tableImageBackground: String? = null,
@@ -189,6 +192,9 @@ data class ColumnSettingsEvents(
     val onGalleryCaptionFieldIdChange2: (String?) -> Unit = {},
     val onGalleryCaptionFieldIdChange3: (String?) -> Unit = {},
     val onGalleryForceSquareAspectChange: (Boolean) -> Unit = {},
+    val onGalleryBreakRowOnShapeChange: (Boolean) -> Unit = {},
+    val onGalleryRowSpacingChange: (Float) -> Unit = {},
+    val onGalleryColumnSpacingChange: (Float) -> Unit = {},
     val onGalleryShowImagesChange: (Boolean) -> Unit = {},
     val onDiscoverDynamicFields: () -> Unit = {},
     val onOpenSchemaEditor: () -> Unit = {},
@@ -346,7 +352,7 @@ fun ColumnSettingsPanel(
 
                             androidx.compose.foundation.layout.Spacer(modifier = Modifier.height(Dimens.paddingMedium))
 
-                            Text("Label Column Width: ${state.cardLabelWidth.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
+                            Text("Label Width: ${state.cardLabelWidth.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
                             androidx.compose.material3.Slider(
                                 value = state.cardLabelWidth,
                                 onValueChange = events.onCardLabelWidthChange,
@@ -360,7 +366,7 @@ fun ColumnSettingsPanel(
                                 modifier = Modifier.fillMaxWidth().clickable { events.onToggleCardShowImages() },
                             ) {
                                 Text("Show Images", style = MaterialTheme.typography.bodyMedium)
-                                androidx.compose.material3.Switch(
+                                androidx.compose.material3.Checkbox(
                                     checked = state.cardShowImages,
                                     onCheckedChange = { events.onToggleCardShowImages() },
                                 )
@@ -753,32 +759,36 @@ fun ColumnSettingsPanel(
                                 modifier = Modifier.height(Dimens.sliderHeight),
                             )
 
+                            Text("Row Spacing: ${state.galleryRowSpacing.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
+                            androidx.compose.material3.Slider(
+                                value = state.galleryRowSpacing,
+                                onValueChange = events.onGalleryRowSpacingChange,
+                                valueRange = 4f..48f,
+                                modifier = Modifier.height(Dimens.sliderHeight),
+                            )
+
+                            Text("Column Spacing: ${state.galleryColumnSpacing.toInt()} dp", style = MaterialTheme.typography.bodyMedium)
+                            androidx.compose.material3.Slider(
+                                value = state.galleryColumnSpacing,
+                                onValueChange = events.onGalleryColumnSpacingChange,
+                                valueRange = 4f..48f,
+                                modifier = Modifier.height(Dimens.sliderHeight),
+                            )
+
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 modifier =
                                     Modifier.fillMaxWidth().clickable {
-                                        events.onGalleryForceSquareAspectChange(
-                                            !state.galleryForceSquareAspect,
+                                        events.onGalleryBreakRowOnShapeChange(
+                                            !state.galleryBreakRowOnShapeChange,
                                         )
                                     },
                             ) {
-                                Text("Force Square Aspect", style = MaterialTheme.typography.bodyMedium)
+                                Text("Break Rows on Shape Change", style = MaterialTheme.typography.bodyMedium)
                                 androidx.compose.material3.Checkbox(
-                                    checked = state.galleryForceSquareAspect,
-                                    onCheckedChange = { events.onGalleryForceSquareAspectChange(it) },
-                                )
-                            }
-
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                modifier = Modifier.fillMaxWidth().clickable { events.onGalleryShowImagesChange(!state.galleryShowImages) },
-                            ) {
-                                Text("Show Images", style = MaterialTheme.typography.bodyMedium)
-                                androidx.compose.material3.Checkbox(
-                                    checked = state.galleryShowImages,
-                                    onCheckedChange = { events.onGalleryShowImagesChange(it) },
+                                    checked = state.galleryBreakRowOnShapeChange,
+                                    onCheckedChange = { events.onGalleryBreakRowOnShapeChange(it) },
                                 )
                             }
                         }

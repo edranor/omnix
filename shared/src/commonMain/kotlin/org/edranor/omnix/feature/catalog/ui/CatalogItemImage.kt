@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -64,6 +65,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -74,6 +76,20 @@ import io.kamel.image.asyncPainterResource
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.decodeImageBitmap
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+
+/**
+ * Parses an image background color string ("transparent", "black", or default "white").
+ *
+ * @param bg The image background string.
+ * @return The corresponding [Color].
+ */
+fun parseImageBackground(bg: String?): Color {
+    return when (bg?.lowercase()) {
+        "transparent" -> Color.Transparent
+        "black" -> Color.Black
+        else -> Color.White // Default to white
+    }
+}
 
 /**
  * A composable that displays the primary image for a [ReferenceItemModel].
@@ -88,20 +104,18 @@ import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
  * @param contentScale Determines how the image should be scaled inside its container.
  * @param alignment The alignment of the image within its container.
  * @param backgroundColor Optional background color for the image container.
+ * @param lightboxBackgroundColor Optional background color for the lightbox dialog.
  * @param contentPadding Padding applied around the image content.
  * @param enableHoverZoom Whether to zoom the image slightly when hovered.
+ * @param onHoverChange Optional callback invoked when the hover state changes.
  * @param enableLightbox Whether clicking the image opens it in a full-screen lightbox.
  * @param onLightboxDismissed Optional callback invoked when the lightbox is dismissed, providing the last viewed index.
+ * @param onImageClick Optional callback invoked when the image is clicked.
+ * @param onAspectRatioDetected Optional callback invoked when the image's aspect ratio is determined.
+ * @param targetSize Target max dimension in pixels for decoding image bitmaps.
  * @param interactionSource The interaction source for handling hover and click events.
+ * @param matchImageAspect Whether to size the container surface to match the image aspect ratio with uniform contentPadding on all sides.
  */
-fun parseImageBackground(bg: String?): Color {
-    return when (bg?.lowercase()) {
-        "transparent" -> Color.Transparent
-        "black" -> Color.Black
-        else -> Color.White // Default to white
-    }
-}
-
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun CatalogItemImage(
@@ -123,6 +137,7 @@ fun CatalogItemImage(
     onAspectRatioDetected: ((Float) -> Unit)? = null,
     targetSize: Int? = 512,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+    matchImageAspect: Boolean = false,
 ) {
     var loadedBlob by remember { mutableStateOf<ByteArray?>(null) }
     var imageResource by remember(imagePath) { mutableStateOf<Any?>(null) }
@@ -194,51 +209,69 @@ fun CatalogItemImage(
             }
         }
 
-    Surface(
-        modifier = modifier.then(dragAndHoverModifier).zIndex(if (isHovered && imageResource != null) 1f else 0f).scale(scale),
-        shape = RoundedCornerShape(6.dp),
-        color = containerColor,
-        border = border,
-    ) {
-        Box(contentAlignment = alignment, modifier = Modifier.padding(contentPadding)) {
-            val currentResource = imageResource
+    val currentResource = imageResource
+    val bitmap =
+        remember(currentResource) {
+            if (currentResource is ByteArray) {
+                decodeImageBitmap(currentResource, targetSize = targetSize)
+            } else {
+                null
+            }
+        }
+    val bitmapRatio =
+        remember(bitmap) {
+            if (bitmap != null && bitmap.height > 0 && bitmap.width > 0) {
+                val ratio = bitmap.width.toFloat() / bitmap.height.toFloat()
+                if (ratio > 0f && ratio.isFinite()) ratio else null
+            } else {
+                null
+            }
+        }
+
+    val painterResource =
+        if (currentResource != null && currentResource !is ByteArray) {
+            asyncPainterResource(data = currentResource)
+        } else {
+            null
+        }
+    val painter = (painterResource as? io.kamel.core.Resource.Success)?.value
+    val painterRatio =
+        remember(painter) {
+            val size = painter?.intrinsicSize
+            if (size != null && isValidDimension(size.width) && isValidDimension(size.height)) {
+                val ratio = size.width / size.height
+                if (ratio > 0f && ratio.isFinite()) ratio else null
+            } else {
+                null
+            }
+        }
+
+    val detectedRatio = bitmapRatio ?: painterRatio
+    LaunchedEffect(detectedRatio) {
+        if (detectedRatio != null) {
+            onAspectRatioDetected?.invoke(detectedRatio)
+        }
+    }
+
+    val imageContent =
+        @Composable {
             if (currentResource != null) {
-                if (currentResource is ByteArray) {
-                    val bitmap = remember(currentResource) { decodeImageBitmap(currentResource, targetSize = targetSize) }
-                    if (bitmap != null) {
-                        LaunchedEffect(bitmap) {
-                            if (bitmap.height > 0 && bitmap.width > 0) {
-                                val ratio = bitmap.width.toFloat() / bitmap.height.toFloat()
-                                if (ratio > 0f && ratio.isFinite()) {
-                                    onAspectRatioDetected?.invoke(ratio)
-                                }
-                            }
-                        }
-                        Image(
-                            bitmap = bitmap,
-                            contentDescription = "Item Image",
-                            contentScale = contentScale,
-                            alignment = alignment,
-                            filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
-                        )
-                    }
-                } else {
-                    val painterResource = asyncPainterResource(data = currentResource)
-                    val painter = (painterResource as? io.kamel.core.Resource.Success)?.value
-                    LaunchedEffect(painter) {
-                        val size = painter?.intrinsicSize
-                        if (size != null && isValidDimension(size.width) && isValidDimension(size.height)) {
-                            val ratio = size.width / size.height
-                            if (ratio > 0f && ratio.isFinite()) {
-                                onAspectRatioDetected?.invoke(ratio)
-                            }
-                        }
-                    }
+                if (bitmap != null) {
+                    Image(
+                        bitmap = bitmap,
+                        contentDescription = "Item Image",
+                        contentScale = contentScale,
+                        alignment = alignment,
+                        filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else if (painterResource != null) {
                     KamelImage(
                         resource = painterResource,
                         contentDescription = "Item Image",
                         contentScale = contentScale,
                         alignment = alignment,
+                        modifier = Modifier.fillMaxSize(),
                     )
                 }
             } else {
@@ -273,6 +306,82 @@ fun CatalogItemImage(
                         )
                     }
                 }
+            }
+        }
+
+    if (matchImageAspect && currentResource != null) {
+        androidx.compose.foundation.layout.BoxWithConstraints(
+            modifier = modifier,
+            contentAlignment = alignment,
+        ) {
+            val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
+            val padX = contentPadding.calculateLeftPadding(layoutDirection) + contentPadding.calculateRightPadding(layoutDirection)
+            val padY = contentPadding.calculateTopPadding() + contentPadding.calculateBottomPadding()
+
+            val targetRatio =
+                if (contentScale == ContentScale.Crop) {
+                    1f
+                } else {
+                    (detectedRatio ?: 1f).coerceIn(0.3f, 3.5f)
+                }
+
+            val isBounded =
+                !maxWidth.value.isNaN() && !maxHeight.value.isNaN() &&
+                    maxWidth < androidx.compose.ui.unit.Dp.Infinity && maxHeight < androidx.compose.ui.unit.Dp.Infinity
+
+            val surfaceModifier =
+                if (isBounded) {
+                    val availW = (maxWidth - padX).value.coerceAtLeast(1f)
+                    val availH = (maxHeight - padY).value.coerceAtLeast(1f)
+
+                    val (mountWidth, mountHeight) =
+                        if (availW / availH > targetRatio) {
+                            val h = availH
+                            val w = (h * targetRatio).coerceAtMost(availW)
+                            (w + padX.value).dp to (h + padY.value).dp
+                        } else {
+                            val w = availW
+                            val h = (w / targetRatio).coerceAtMost(availH)
+                            (w + padX.value).dp to (h + padY.value).dp
+                        }
+                    Modifier.size(mountWidth, mountHeight)
+                } else {
+                    Modifier.aspectRatio(targetRatio)
+                }
+
+            Surface(
+                modifier =
+                    surfaceModifier
+                        .testTag("catalog_item_image_mount_${item.id}")
+                        .then(dragAndHoverModifier)
+                        .zIndex(if (isHovered && imageResource != null) 1f else 0f)
+                        .scale(scale),
+                shape = RoundedCornerShape(6.dp),
+                color = containerColor,
+                border = border,
+            ) {
+                Box(
+                    contentAlignment = alignment,
+                    modifier = Modifier.fillMaxSize().padding(contentPadding),
+                ) {
+                    imageContent()
+                }
+            }
+        }
+    } else {
+        Surface(
+            modifier =
+                modifier
+                    .testTag("catalog_item_image_mount_${item.id}")
+                    .then(dragAndHoverModifier)
+                    .zIndex(if (isHovered && imageResource != null) 1f else 0f)
+                    .scale(scale),
+            shape = RoundedCornerShape(6.dp),
+            color = containerColor,
+            border = border,
+        ) {
+            Box(contentAlignment = alignment, modifier = Modifier.padding(contentPadding)) {
+                imageContent()
             }
         }
     }

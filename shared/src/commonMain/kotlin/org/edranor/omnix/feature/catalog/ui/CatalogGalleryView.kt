@@ -19,8 +19,10 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,12 +30,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -50,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,6 +64,191 @@ import androidx.compose.ui.zIndex
 import org.edranor.omnix.feature.catalog.domain.TableRowData
 import org.edranor.omnix.ui.components.pageUpDownScroll
 import org.edranor.omnix.ui.components.table.TableColumn
+
+/**
+ * Portrait aspect ratio for gallery cards (width / height).
+ * 0.72f gives height ≈ 1.39 * width, providing ample room for the image preview
+ * at the top while reserving consistent vertical space for badges and captions.
+ */
+internal const val GALLERY_CARD_ASPECT_RATIO = 0.72f
+
+/**
+ * Shape classification for gallery items based on aspect ratio (width / height).
+ */
+enum class ItemShape {
+    PORTRAIT,
+    SQUARE,
+    LANDSCAPE,
+}
+
+/**
+ * Classifies an item shape into [ItemShape.PORTRAIT], [ItemShape.SQUARE], or [ItemShape.LANDSCAPE].
+ *
+ * @param aspectRatio The width / height ratio, or null if unknown.
+ * @param forceSquareAspect Whether square aspect is forced by layout settings.
+ * @param defaultShape The fallback shape when aspectRatio is missing or invalid.
+ */
+fun classifyItemShape(
+    aspectRatio: Float?,
+    forceSquareAspect: Boolean,
+    defaultShape: ItemShape = ItemShape.PORTRAIT,
+): ItemShape {
+    if (forceSquareAspect) return ItemShape.SQUARE
+    if (aspectRatio == null || !aspectRatio.isFinite() || aspectRatio <= 0f) return defaultShape
+
+    return when {
+        aspectRatio < 0.92f -> ItemShape.PORTRAIT
+        aspectRatio > 1.08f -> ItemShape.LANDSCAPE
+        else -> ItemShape.SQUARE
+    }
+}
+
+/**
+ * Resolves the card aspect ratio for gallery cards based on item shape and layout mode.
+ *
+ * In continuous grid mode (`breakRowOnShapeChange == false`), cards maintain a fixed portrait
+ * aspect ratio ([GALLERY_CARD_ASPECT_RATIO] = 0.72f) to keep row bottoms aligned across mixed shapes.
+ *
+ * In row-break mode (`breakRowOnShapeChange == true`), all cards in a row share the same shape,
+ * allowing row heights to adapt: portrait rows stay tall (0.72f), square rows are balanced (0.88f),
+ * and landscape rows are compact (1.08f), eliminating massive empty vertical padding.
+ *
+ * @param shape The shape of the items in the row, or null if unknown.
+ * @param breakRowOnShapeChange Whether row breaks on shape change are enabled.
+ * @return The recommended width/height aspect ratio for the card.
+ */
+fun getGalleryCardAspectRatio(
+    shape: ItemShape?,
+    breakRowOnShapeChange: Boolean,
+): Float {
+    if (!breakRowOnShapeChange || shape == null) {
+        return GALLERY_CARD_ASPECT_RATIO
+    }
+    return when (shape) {
+        ItemShape.PORTRAIT -> GALLERY_CARD_ASPECT_RATIO
+        ItemShape.SQUARE -> 0.88f
+        ItemShape.LANDSCAPE -> 1.12f
+    }
+}
+
+/**
+ * Calculates the recommended width for a gallery card based on the row's item shape
+ * and whether row breaking is active.
+ *
+ * In continuous grid mode, cards retain their base width to maintain strict grid columns.
+ * In row-break mode, landscape cards are expanded to ~1.35x width (and square to ~1.10x width)
+ * so wide stamps have sufficient horizontal room to match the visual height and presence of portrait stamps.
+ *
+ * @param baseWidth The base card width derived from itemSize and available container width.
+ * @param shape The shape of the items in the row, or null if unknown.
+ * @param breakRowOnShapeChange Whether row breaks on shape change are enabled.
+ * @return The recommended card width in [Dp].
+ */
+fun getGalleryCardWidth(
+    baseWidth: androidx.compose.ui.unit.Dp,
+    shape: ItemShape?,
+    breakRowOnShapeChange: Boolean,
+): androidx.compose.ui.unit.Dp {
+    if (!breakRowOnShapeChange || shape == null) {
+        return baseWidth
+    }
+    return when (shape) {
+        ItemShape.PORTRAIT -> baseWidth
+        ItemShape.SQUARE -> baseWidth * 1.10f
+        ItemShape.LANDSCAPE -> baseWidth * 1.35f
+    }
+}
+
+/**
+ * Resolves an item's aspect ratio (width / height) from its reference item details or custom attributes.
+ *
+ * @param T The type of item implementing [TableRowData].
+ * @param item The catalog or inventory item.
+ * @return The computed aspect ratio, or null if unspecified.
+ */
+fun <T : TableRowData> resolveItemAspectRatio(item: T): Float? {
+    val details = item.referenceItem?.details ?: emptyMap()
+    val sizeStr =
+        details["Size"]
+            ?: details["Format"]
+            ?: details["Dimensions"]
+            ?: details["size"]
+            ?: details["dimensions"]
+            ?: item.inventoryCustomAttributes["Size"]
+            ?: item.inventoryCustomAttributes["Dimensions"]
+    if (!sizeStr.isNullOrBlank()) {
+        val normalizedSize = sizeStr.replace(',', '.')
+        val regex = Regex("""([\d.]+)\s*[xX\u00D7*]\s*([\d.]+)""")
+        val match = regex.find(normalizedSize)
+        if (match != null) {
+            val w = match.groupValues[1].toFloatOrNull()
+            val h = match.groupValues[2].toFloatOrNull()
+            if (w != null && h != null && h > 0f) {
+                return w / h
+            }
+        }
+    }
+    val wStr = details["Width"] ?: details["width"] ?: item.inventoryCustomAttributes["Width"]
+    val hStr = details["Height"] ?: details["height"] ?: item.inventoryCustomAttributes["Height"]
+    if (!wStr.isNullOrBlank() && !hStr.isNullOrBlank()) {
+        val w = wStr.replace(',', '.').filter { it.isDigit() || it == '.' }.toFloatOrNull()
+        val h = hStr.replace(',', '.').filter { it.isDigit() || it == '.' }.toFloatOrNull()
+        if (w != null && h != null && h > 0f) {
+            return w / h
+        }
+    }
+    if (item.isBanknote) {
+        return 1.75f
+    }
+    return null
+}
+
+/**
+ * Chunks a list of items into rows bounded by [maxColumns], breaking to a new row whenever
+ * [breakOnShapeChange] is true and an item's shape differs from the current row's shape.
+ *
+ * @param T The type of item implementing [TableRowData].
+ * @param items The items to chunk.
+ * @param maxColumns Maximum number of items allowed in a single row.
+ * @param breakOnShapeChange Whether to trigger a row break when [ItemShape] changes.
+ * @param getItemShape Function mapping an item to its [ItemShape].
+ * @param maxColumnsForShape Optional function returning maximum columns allowed for a specific [ItemShape].
+ * @return A list of rows, where each row is a list of items.
+ */
+fun <T : TableRowData> chunkItemsByShape(
+    items: List<T>,
+    maxColumns: Int,
+    breakOnShapeChange: Boolean,
+    getItemShape: (T) -> ItemShape,
+    maxColumnsForShape: ((ItemShape) -> Int)? = null,
+): List<List<T>> {
+    if (items.isEmpty()) return emptyList()
+    val columnsLimit = maxColumns.coerceAtLeast(1)
+    val rows = mutableListOf<List<T>>()
+    var currentRow = mutableListOf<T>()
+    var currentShape: ItemShape? = null
+
+    for (item in items) {
+        val shape = getItemShape(item)
+        val shapeLimit = (maxColumnsForShape?.invoke(shape) ?: columnsLimit).coerceAtLeast(1)
+        val shapeChanged = breakOnShapeChange && currentShape != null && shape != currentShape
+        val rowFull = currentRow.size >= shapeLimit
+
+        if (shapeChanged || rowFull) {
+            if (currentRow.isNotEmpty()) {
+                rows.add(currentRow)
+                currentRow = mutableListOf()
+            }
+        }
+        currentRow.add(item)
+        currentShape = shape
+    }
+
+    if (currentRow.isNotEmpty()) {
+        rows.add(currentRow)
+    }
+    return rows
+}
 
 /**
  * Gallery grid view displaying catalog items with thumbnail images and configurable captions.
@@ -72,13 +264,18 @@ import org.edranor.omnix.ui.components.table.TableColumn
  * @param forceSquareAspect Whether to force images into a square aspect ratio.
  * @param showImages Whether images should be rendered in the cards.
  * @param imageBackground Background color string applied behind card images.
+ * @param breakRowOnShapeChange Whether to break rows when item shape changes and center rows horizontally.
+ * @param rowSpacing Vertical spacing in dp between gallery rows.
+ * @param columnSpacing Horizontal spacing in dp between gallery columns/cards.
  * @param onImageDropped Callback invoked when an image is dropped onto an item card.
  * @param onLoadImageBlob Suspend function to load raw image data.
  * @param onViewReferenceItem Callback invoked to view item details.
  * @param tools Custom tools available in the context menu.
  * @param onExecuteTool Callback invoked to execute a custom tool on an item.
- * @param gridState State object to control or observe the grid scroll position.
+ * @param gridState State object to control or observe the grid scroll position when continuous grid is active.
+ * @param listState State object to control or observe the list scroll position when shape-based row breaking is active.
  */
+@Suppress("UndocumentedPublicFunction")
 @Composable
 fun <T : TableRowData> CatalogGalleryView(
     items: List<T>,
@@ -91,6 +288,9 @@ fun <T : TableRowData> CatalogGalleryView(
     forceSquareAspect: Boolean,
     showImages: Boolean,
     imageBackground: String = "white",
+    breakRowOnShapeChange: Boolean = false,
+    rowSpacing: Float = 12f,
+    columnSpacing: Float = 12f,
     onImageDropped: ((String, ByteArray) -> Unit)? = null,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     onViewReferenceItem: ((String) -> Unit)? = null,
@@ -102,49 +302,169 @@ fun <T : TableRowData> CatalogGalleryView(
         ) -> Unit
     )? = null,
     gridState: LazyGridState = rememberLazyGridState(),
+    listState: LazyListState = rememberLazyListState(),
 ) {
-    LaunchedEffect(gridState, items.size) {
-        snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
-            .collect { lastVisibleIndex ->
-                if (lastVisibleIndex != null && lastVisibleIndex >= items.size - 10 && items.isNotEmpty()) {
-                    onNextPage()
+    LaunchedEffect(gridState, items.size, breakRowOnShapeChange) {
+        if (!breakRowOnShapeChange) {
+            snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
+                .collect { lastVisibleIndex ->
+                    if (lastVisibleIndex != null && lastVisibleIndex >= items.size - 10 && items.isNotEmpty()) {
+                        onNextPage()
+                    }
                 }
-            }
+        }
+    }
+
+    LaunchedEffect(listState, items.size, breakRowOnShapeChange) {
+        if (breakRowOnShapeChange) {
+            snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index }
+                .collect { lastVisibleIndex ->
+                    val totalRows = listState.layoutInfo.totalItemsCount
+                    if (lastVisibleIndex != null && lastVisibleIndex >= totalRows - 3 && totalRows > 0) {
+                        onNextPage()
+                    }
+                }
+        }
     }
 
     var lightboxItemIndex by remember { mutableStateOf<Int?>(null) }
 
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = itemSize.dp),
-        state = gridState,
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .pageUpDownScroll(gridState),
-        contentPadding = PaddingValues(8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        itemsIndexed(
-            items = items,
-            key = { _, item -> item.id },
-        ) { index, item ->
-            ReferenceItemGalleryCard(
-                item = item,
-                captionFieldId = captionFieldId,
-                captionFieldId2 = captionFieldId2,
-                captionFieldId3 = captionFieldId3,
-                allColumns = allColumns,
-                forceSquareAspect = forceSquareAspect,
-                showImages = showImages,
-                imageBackground = imageBackground,
-                onImageDropped = onImageDropped,
-                onLoadImageBlob = onLoadImageBlob,
-                onView = onViewReferenceItem,
-                tools = tools,
-                onExecuteTool = { tool -> item.referenceItem?.let { ref -> onExecuteTool?.invoke(tool, ref) } },
-                onImageClick = { lightboxItemIndex = index },
-            )
+    if (!breakRowOnShapeChange) {
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = itemSize.dp),
+            state = gridState,
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .pageUpDownScroll(gridState),
+            contentPadding = PaddingValues(horizontal = columnSpacing.dp, vertical = rowSpacing.dp),
+            horizontalArrangement = Arrangement.spacedBy(columnSpacing.dp),
+            verticalArrangement = Arrangement.spacedBy(rowSpacing.dp),
+        ) {
+            itemsIndexed(
+                items = items,
+                key = { _, item -> item.id },
+            ) { index, item ->
+                ReferenceItemGalleryCard(
+                    item = item,
+                    captionFieldId = captionFieldId,
+                    captionFieldId2 = captionFieldId2,
+                    captionFieldId3 = captionFieldId3,
+                    allColumns = allColumns,
+                    forceSquareAspect = forceSquareAspect,
+                    showImages = showImages,
+                    imageBackground = imageBackground,
+                    onImageDropped = onImageDropped,
+                    onLoadImageBlob = onLoadImageBlob,
+                    onView = onViewReferenceItem,
+                    tools = tools,
+                    onExecuteTool = { tool -> item.referenceItem?.let { ref -> onExecuteTool?.invoke(tool, ref) } },
+                    onImageClick = { lightboxItemIndex = index },
+                )
+            }
+        }
+    } else {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val isBounded = !maxWidth.value.isNaN() && maxWidth < androidx.compose.ui.unit.Dp.Infinity && maxWidth.value > 0f
+            val containerWidth = if (isBounded) maxWidth else (itemSize * 3).dp
+            val maxColumns =
+                ((containerWidth.value + columnSpacing) / (itemSize + columnSpacing)).toInt().coerceAtLeast(1)
+            val totalGaps = (maxColumns - 1) * columnSpacing
+            val actualCardWidth =
+                ((containerWidth.value - totalGaps) / maxColumns).coerceAtLeast(1f).dp
+
+            val maxColumnsForShape =
+                remember(containerWidth, actualCardWidth, columnSpacing) {
+                    { shape: ItemShape ->
+                        val shapeWidth = getGalleryCardWidth(actualCardWidth, shape, breakRowOnShapeChange = true).value
+                        ((containerWidth.value + columnSpacing) / (shapeWidth + columnSpacing)).toInt().coerceAtLeast(1)
+                    }
+                }
+
+            val rows =
+                remember(items, maxColumns, forceSquareAspect, maxColumnsForShape) {
+                    chunkItemsByShape(
+                        items = items,
+                        maxColumns = maxColumns,
+                        breakOnShapeChange = true,
+                        getItemShape = { classifyItemShape(resolveItemAspectRatio(it), forceSquareAspect) },
+                        maxColumnsForShape = maxColumnsForShape,
+                    )
+                }
+
+            // Synchronize scroll: when switching to row-break mode, align listState to current grid item
+            LaunchedEffect(rows) {
+                if (gridState.firstVisibleItemIndex > 0 && listState.firstVisibleItemIndex == 0) {
+                    val targetItemIndex = gridState.firstVisibleItemIndex
+                    val targetRowIndex =
+                        rows.indexOfFirst { row ->
+                            row.any { item -> items.indexOf(item) >= targetItemIndex }
+                        }.coerceAtLeast(0)
+                    listState.scrollToItem(targetRowIndex)
+                }
+            }
+
+            // Synchronize scroll: keep gridState aligned with listState for seamless toggle back or tab switch
+            LaunchedEffect(listState, rows) {
+                snapshotFlow { listState.firstVisibleItemIndex }
+                    .collect { firstRowIndex ->
+                        val firstItem = rows.getOrNull(firstRowIndex)?.firstOrNull()
+                        if (firstItem != null) {
+                            val itemIndex = items.indexOf(firstItem)
+                            if (itemIndex >= 0) {
+                                gridState.scrollToItem(itemIndex)
+                            }
+                        }
+                    }
+            }
+
+            LazyColumn(
+                state = listState,
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .pageUpDownScroll(listState),
+                contentPadding = PaddingValues(horizontal = columnSpacing.dp, vertical = rowSpacing.dp),
+                verticalArrangement = Arrangement.spacedBy(rowSpacing.dp),
+            ) {
+                items(
+                    count = rows.size,
+                    key = { rowIndex -> "gallery_row_${rows[rowIndex].firstOrNull()?.id ?: rowIndex}" },
+                ) { rowIndex ->
+                    val rowItems = rows[rowIndex]
+                    val rowShape = rowItems.firstOrNull()?.let { classifyItemShape(resolveItemAspectRatio(it), forceSquareAspect) }
+                    val rowCardWidth = getGalleryCardWidth(actualCardWidth, rowShape, breakRowOnShapeChange = true)
+                    val rowCardAspectRatio = getGalleryCardAspectRatio(rowShape, breakRowOnShapeChange = true)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(columnSpacing.dp, Alignment.CenterHorizontally),
+                    ) {
+                        for (item in rowItems) {
+                            Box(
+                                modifier = Modifier.width(rowCardWidth),
+                            ) {
+                                ReferenceItemGalleryCard(
+                                    item = item,
+                                    captionFieldId = captionFieldId,
+                                    captionFieldId2 = captionFieldId2,
+                                    captionFieldId3 = captionFieldId3,
+                                    allColumns = allColumns,
+                                    forceSquareAspect = forceSquareAspect,
+                                    showImages = showImages,
+                                    imageBackground = imageBackground,
+                                    onImageDropped = onImageDropped,
+                                    onLoadImageBlob = onLoadImageBlob,
+                                    onView = onViewReferenceItem,
+                                    tools = tools,
+                                    onExecuteTool = { tool -> item.referenceItem?.let { ref -> onExecuteTool?.invoke(tool, ref) } },
+                                    onImageClick = { lightboxItemIndex = items.indexOf(item) },
+                                    cardAspectRatio = rowCardAspectRatio,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -178,6 +498,8 @@ fun <T : TableRowData> CatalogGalleryView(
  * @param tools Custom tools available in the context menu.
  * @param onExecuteTool Callback invoked when executing a custom tool.
  * @param onImageClick Callback invoked when clicking on the card image.
+ * @param modifier Optional modifier to apply to the card.
+ * @param cardAspectRatio Aspect ratio (width / height) applied to the card container when images are shown.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -196,6 +518,8 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
     tools: List<org.edranor.omnix.core.domain.tools.CustomTool> = emptyList(),
     onExecuteTool: ((org.edranor.omnix.core.domain.tools.CustomTool) -> Unit)? = null,
     onImageClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    cardAspectRatio: Float = GALLERY_CARD_ASPECT_RATIO,
 ) {
     var isDraggingOver by remember { mutableStateOf(false) }
 
@@ -228,7 +552,16 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
 
     Card(
         modifier =
-            Modifier.fillMaxWidth()
+            modifier
+                .testTag("gallery_card_${item.id}")
+                .fillMaxWidth()
+                .then(
+                    if (showImages) {
+                        Modifier.aspectRatio(cardAspectRatio)
+                    } else {
+                        Modifier
+                    },
+                )
                 .zIndex(if (isHovered) 1f else 0f)
                 .scale(scale)
                 .hoverable(interactionSource = interactionSource)
@@ -239,37 +572,20 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(8.dp),
+            modifier =
+                (if (showImages) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
+                    .padding(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
+            verticalArrangement = if (item.referenceItem == null) Arrangement.Center else Arrangement.Top,
         ) {
             if (showImages) {
                 item.referenceItem?.let { refItem ->
-                    val isBanknote = refItem.isBanknote
-                    val defaultAspectRatio =
-                        if (forceSquareAspect) {
-                            1f
-                        } else if (isBanknote) {
-                            1.75f
-                        } else {
-                            1f
-                        }
-                    var detectedAspectRatio by remember(refItem.id, refItem.primaryImage) {
-                        mutableStateOf<Float?>(null)
-                    }
-                    val cardAspect =
-                        if (forceSquareAspect) {
-                            1f
-                        } else {
-                            val aspect = detectedAspectRatio ?: defaultAspectRatio
-                            if (aspect > 0f && aspect.isFinite()) aspect.coerceIn(0.5f, 3.0f) else 1f
-                        }
-
                     Box(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .aspectRatio(cardAspect),
+                                .weight(1f),
+                        contentAlignment = Alignment.Center,
                     ) {
                         CatalogItemImage(
                             item = refItem,
@@ -277,16 +593,11 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
                             backgroundColor = parseImageBackground(imageBackground),
                             modifier = Modifier.fillMaxSize(),
                             contentScale = if (forceSquareAspect) ContentScale.Crop else ContentScale.Fit,
-                            contentPadding =
-                                if (cardAspect > 1.2f) {
-                                    androidx.compose.foundation.layout.PaddingValues(4.dp)
-                                } else {
-                                    androidx.compose.foundation.layout.PaddingValues(8.dp)
-                                },
                             enableHoverZoom = false,
                             onImageClick = onImageClick,
-                            onAspectRatioDetected = { detectedAspectRatio = it },
                             targetSize = 512,
+                            matchImageAspect = true,
+                            contentPadding = PaddingValues(4.dp),
                         )
                     }
 

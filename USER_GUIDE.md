@@ -190,9 +190,10 @@ From here, you can:
 - **Reorder Columns**: Drag and drop columns to rearrange them.
 - **Adjust Layouts**: Set column weights (widths), text alignments, and custom column header abbreviations.
 - **Card View Specifics**:
-  - **Configurable Label Column Width**: Adjust the exact width allocated to field labels (default 80dp). Expand this width to prevent long custom schema names from truncating, or shrink it for compact, high-density browsing.
+  - **Configurable Label Width**: Adjust the exact width allocated to field labels (default 80dp). Expand this width to prevent long custom schema names from truncating, or shrink it for compact, high-density browsing.
   - **Vertical Colon Alignment**: Card field labels are automatically formatted and right-aligned with colons, creating a crisp, neat vertical alignment down the card.
   - **Spacing & Image Sizing**: Customize image sizes, image-to-field spacing, and body column separation.
+  - **Compact Show Images Checkbox**: Toggle image display on cards to switch between photo-rich cards and dense, multi-column property sheets.
   - **Title Field Controls**: Choose how many fields appear in the title row and whether specific title fields should repeat in the card body.
 
 [![Catalog Card View](screenshots/catalog_card_view.png)](screenshots/catalog_card_view.png)
@@ -201,7 +202,7 @@ From here, you can:
 - **Gallery View Specifics**:
   - **Three Caption Slots**: Configure a **Primary**, **Secondary**, and **Tertiary** caption shown under each gallery thumbnail. Each can be "None", any available column, or a **Custom Expression…** built with the formula editor.
   - **Caption Formulas**: Captions support `${Field}` interpolation with pipe fallbacks, e.g. `${Catalog Ref} - ${Location|Unassigned} (Qty: ${Quantity|1})` or `${Condition} • ${Current Value|$0.00}`. Both catalog fields (Catalog Ref, Title, …) and inventory fields (Location, Quantity, Condition, Status, Purchase Price, Current Value, Acquired From, Sold Price, Sold Date, Realized Gain / Loss, Unrealized Gain / Loss) resolve automatically.
-  - **Item Size & Appearance**: Adjust the thumbnail size slider, force square aspect ratio, and toggle image display.
+  - **Item Sizing, Spacing & Shape Breaks**: Configure independent sliders for **Item Size** (60–300dp), **Row Spacing** (4–48dp), and **Column Spacing** (4–48dp). Enable **Break Rows on Shape Change** to group stamps by geometry (portrait, square, landscape) with centered rows, shape-adaptive row heights, and aspect-matched stamp mounts.
 
 [![Catalog Gallery View](screenshots/catalog_gallery_view.png)](screenshots/catalog_gallery_view.png)
 *Figure: Catalog Gallery View displaying thumbnail cards, catalog source badges, and customizable caption slots.*
@@ -241,20 +242,42 @@ If your external blueprint JSON only specifies certain views (e.g., custom detai
 ### Viewing and Editing Items
 You can view an item's details by clicking on it in the catalog, or by opening its context menu (via the three-dots icon) and selecting **Detail**. This opens the **Item Details Screen**, providing a comprehensive view of the item across several dedicated tabs:
 
+[![Item Details Screen](screenshots/item_details_view.png)](screenshots/item_details_view.png)
+*Figure: Item Details Screen displaying reference catalog properties, primary image with image counter, and reference metadata.*
+
 - **Details**: Displays reference catalog properties formatted sequentially based on your custom Detail Layout (complete with Sections and Spacers).
 - **Images (Unified Dual-Layer Gallery)**: Omnix features a unified image viewing experience that combines official catalog reference photos and high-resolution photos of your actual physical copies in one place:
   - **Segmented Filter Chips**: Quickly filter the gallery with chips for **All** (total count), **Catalog**, and **Inventory**.
   - **Provenance Badges**: Every photo card clearly indicates its origin using compact provenance badges: `Cat.` for official reference images, or `Inv: [Condition] • [Location]` (e.g., `Inv: VF • Safe Box 1`, or `Inv.` when no details are specified) for physical copy photos.
   - **Image Captions**: Both reference images and physical copy photos support rich captions describing specifics (e.g. centering notes, cancel details, or certificate info).
   - **Interactive Lightbox**: Clicking any image opens a full-screen Lightbox inspector with smooth zooming, panning, image rotation, keyboard navigation, and caption/provenance overlays.
+
+[![Item Details Images](screenshots/item_details_images.png)](screenshots/item_details_images.png)
+*Figure: Unified dual-layer image gallery with segmented filter chips (All, Catalog, Inventory).*
+
+- **Catalogs**: Displays all catalog reference numbers and publisher codes linked to the item (e.g., Scott, Michel, Stanley Gibbons, Yvert).
+
+[![Item Details Catalogs](screenshots/item_details_catalogs.png)](screenshots/item_details_catalogs.png)
+*Figure: Publisher catalog references tab.*
+
+- **Tags**: Assign and remove custom tags to organize your collection into custom thematic groups.
+
+[![Item Details Tags](screenshots/item_details_tags.png)](screenshots/item_details_tags.png)
+*Figure: Thematic tag assignment tab showing assigned and unassigned tags.*
+
+- **Variants**: Explore related items (major, minor, and overprint variants). When a variant group's base item is missing from your database, Omnix will explicitly indicate that the root item could not be found to help explain flat hierarchies.
+
+[![Item Details Variants](screenshots/item_details_variants.png)](screenshots/item_details_variants.png)
+*Figure: Variant tracking tab showing Major Variant Group hierarchy with stamp and watermark previews.*
+
 - **Inventory (Physical Copies & Financials)**: Displays all physical copies and instances allocated to this reference item:
   - **Copy Photo Thumbnails**: Each copy card displays a 64dp thumbnail preview of the copy's primary photo (or a camera placeholder if none has been attached yet).
   - **Lifecycle & Financial Summary**: Shows the item's current status (`Owned`, `Wanted`, `Sold`, `Traded`, `In Transit`), condition grade, storage location, quantity, acquisition date, acquisition vendor/source (`acquired_from`), purchase price, and current market valuation (`current_value`).
   - **Gain / Loss Displays**: Color-coded badges automatically display **Unrealized Gain / Loss** for active holdings or **Realized Gain / Loss** for disposed (`Sold`/`Traded`) items.
   - **Quick Actions**: Add another copy with **"Add to Collection"** or tap the Edit icon on any instance to open its allocation dialog.
-- **Catalogs**: Displays all catalog reference numbers and publisher codes linked to the item (e.g., Scott, Michel, Stanley Gibbons, Yvert).
-- **Tags**: Assign and remove custom tags to organize your collection into custom thematic groups.
-- **Variants**: Explore related items (major, minor, and overprint variants). When a variant group's base item is missing from your database, Omnix will explicitly indicate that the root item could not be found to help explain flat hierarchies.
+
+[![Item Details Inventory](screenshots/item_details_inventory.png)](screenshots/item_details_inventory.png)
+*Figure: Physical inventory instances allocated to the catalog item with condition, location, and acquisition details.*
 
 To maintain a clean and focused interface, editing is accessed exclusively from within the detailed view:
 - **Edit Item Dialog**: Accessed by clicking the Edit (pencil) icon in the header of the Item Details Screen. Allows you to modify catalog reference properties (using its dedicated Edit Layout configuration), upload, delete, reorder, or caption catalog reference images (`reference_item_image`), manage publisher catalog codes, and organize tags. It features built-in validation based on the category schema and intelligent autocompletion.
@@ -512,6 +535,9 @@ When designing pages in the Page Editor, clicking **Add Items** opens the **Cata
 - **Advanced Query Builder:** Clicking the filter slider button opens the Query Builder with field autocomplete suggestions, operator selection (`=`, `!=`, `CONTAINS`, `>`, `<`), live item match counts, and dynamic custom field support.
 - **Multi-Selection Grid:** Quickly select individual items or batch add stamps to the current page. Selected items maintain their original catalog metadata and dimensions.
 
+[![Catalog Item Picker Dialog](screenshots/album_page_select_items.png)](screenshots/album_page_select_items.png)
+*Figure: Catalog Item Picker Dialog with dataset switcher, query filter bar, and multi-item selection grid.*
+
 ### Template Management & Example Template
 Omnix automatically maintains a default template file (`default.jinja`) in your Templates directory (`~/Documents/Omnix/Config/Templates/default.jinja`). 
 
@@ -616,7 +642,7 @@ PAGE_TEXT_CENTRE (HN 10 "{{ page.footer }}")
 
 Omnix provides a comprehensive system for managing your physical collection, tracking condition grades, recording financial metrics, managing storage locations, and curating photos of your actual specimens. Omnix completely decouples physical inventory storage from digital album layout templates (**Page Sets**).
 
-[![Inventory Card View](screenshots/inventory_card_view.png)](screenshots/inventory_card_view.png)
+[![Inventory Table View](screenshots/inventory_table_view.png)](screenshots/inventory_table_view.png)
 *Figure: Inventory Screen showing physical copy tracking, storage locations, condition grades, and acquisition details.*
 
 ### Digital Page Sets vs. Physical Storage

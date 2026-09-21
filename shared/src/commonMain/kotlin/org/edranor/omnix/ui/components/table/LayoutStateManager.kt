@@ -152,6 +152,18 @@ class LayoutStateManager(
                 updateGalleryProperty("forceSquareAspect", intent.force) {
                     it.copy(forceSquareAspect = intent.force)
                 }
+            is LayoutIntent.SetGalleryBreakRowOnShapeChange ->
+                updateGalleryProperty("breakRowOnShapeChange", intent.breakRow) {
+                    it.copy(breakRowOnShapeChange = intent.breakRow)
+                }
+            is LayoutIntent.SetGalleryRowSpacing ->
+                updateGalleryProperty("rowSpacing", intent.spacing) {
+                    it.copy(rowSpacing = intent.spacing)
+                }
+            is LayoutIntent.SetGalleryColumnSpacing ->
+                updateGalleryProperty("columnSpacing", intent.spacing) {
+                    it.copy(columnSpacing = intent.spacing)
+                }
             is LayoutIntent.SetGalleryShowImages -> updateGalleryProperty("showImages", intent.show) { it.copy(showImages = intent.show) }
         }
     }
@@ -488,6 +500,39 @@ class LayoutStateManager(
             "forceSquareAspect",
             force,
         ) { it.copy(forceSquareAspect = force) }
+
+    /**
+     * Sets whether gallery rows should break when item shape changes and rows should be horizontally centered.
+     *
+     * @param breakRow True to break rows on item shape change and center items.
+     */
+    fun setGalleryBreakRowOnShapeChange(breakRow: Boolean) =
+        updateGalleryProperty(
+            "breakRowOnShapeChange",
+            breakRow,
+        ) { it.copy(breakRowOnShapeChange = breakRow) }
+
+    /**
+     * Sets the vertical spacing in dp between rows in gallery layout.
+     *
+     * @param spacing The vertical row spacing in dp.
+     */
+    fun setGalleryRowSpacing(spacing: Float) =
+        updateGalleryProperty(
+            "rowSpacing",
+            spacing,
+        ) { it.copy(rowSpacing = spacing) }
+
+    /**
+     * Sets the horizontal spacing in dp between columns/cards in gallery layout.
+     *
+     * @param spacing The horizontal column spacing in dp.
+     */
+    fun setGalleryColumnSpacing(spacing: Float) =
+        updateGalleryProperty(
+            "columnSpacing",
+            spacing,
+        ) { it.copy(columnSpacing = spacing) }
 
     fun setGalleryShowImages(show: Boolean) = updateGalleryProperty("showImages", show) { it.copy(showImages = show) }
 

@@ -186,6 +186,9 @@ data class GalleryLayoutSettings(
     val forceSquareAspect: Boolean,
     val showImages: Boolean = true,
     val imageBackground: String? = null,
+    val breakRowOnShapeChange: Boolean = false,
+    val rowSpacing: Float = 12f,
+    val columnSpacing: Float = 12f,
 )
 
 /**
@@ -212,6 +215,9 @@ data class LayoutState(
             captionFieldId3 = null,
             forceSquareAspect = false,
             showImages = true,
+            breakRowOnShapeChange = false,
+            rowSpacing = 12f,
+            columnSpacing = 12f,
         ),
     val detailSettings: DetailLayoutSettings = DetailLayoutSettings(emptyList(), emptyMap()),
     val editSettings: EditLayoutSettings = EditLayoutSettings(emptyList()),

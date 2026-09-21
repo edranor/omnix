@@ -296,19 +296,20 @@ class CatalogLayoutViewModelTest {
     @Test
     fun testCardLabelWidth() =
         runTest {
+            val initialColumnWidth = viewModel.state.value.cardSettings.columnWidth
             viewModel.layoutManager.setCardLabelWidth(110f)
             assertEquals(110f, viewModel.state.value.cardSettings.labelWidth)
             assertEquals(110f, viewModel.state.value.cardSettings.labelColumnWidth)
-            assertEquals(230f, viewModel.state.value.cardSettings.columnWidth)
+            assertEquals(initialColumnWidth, viewModel.state.value.cardSettings.columnWidth)
 
             viewModel.processIntent(LayoutIntent.SetCardLabelColumnWidth(125f))
             assertEquals(125f, viewModel.state.value.cardSettings.labelWidth)
             assertEquals(125f, viewModel.state.value.cardSettings.labelColumnWidth)
-            assertEquals(230f, viewModel.state.value.cardSettings.columnWidth)
+            assertEquals(initialColumnWidth, viewModel.state.value.cardSettings.columnWidth)
 
             viewModel.processIntent(LayoutIntent.SetCardLabelWidth(90f))
             assertEquals(90f, viewModel.state.value.cardSettings.labelWidth)
-            assertEquals(230f, viewModel.state.value.cardSettings.columnWidth)
+            assertEquals(initialColumnWidth, viewModel.state.value.cardSettings.columnWidth)
         }
 
     @Test

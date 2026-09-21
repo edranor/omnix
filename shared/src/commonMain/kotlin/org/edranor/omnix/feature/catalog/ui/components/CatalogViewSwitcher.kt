@@ -138,12 +138,16 @@ fun CatalogViewSwitcher(
                 forceSquareAspect = layoutState.gallerySettings.forceSquareAspect,
                 showImages = layoutState.gallerySettings.showImages,
                 imageBackground = layoutState.gallerySettings.imageBackground ?: layoutState.defaultImageBackground,
+                breakRowOnShapeChange = layoutState.gallerySettings.breakRowOnShapeChange,
+                rowSpacing = layoutState.gallerySettings.rowSpacing,
+                columnSpacing = layoutState.gallerySettings.columnSpacing,
                 onImageDropped = onImageDropped,
                 onLoadImageBlob = onLoadImageBlob,
                 onViewReferenceItem = { id -> onViewItem(id, false) },
                 tools = tools,
                 onExecuteTool = onExecuteTool,
                 gridState = gridState,
+                listState = listState,
             )
         }
         else -> {}

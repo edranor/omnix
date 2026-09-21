@@ -877,7 +877,9 @@ object SysCategoryDefaults {
       ],
       "properties": {
         "titleFieldCount": "2",
-        "labelWidth": "89.720276"
+        "labelWidth": "89.720276",
+        "columnWidth": "242.07169",
+        "showImages": "true"
       }
     },
     {
@@ -886,7 +888,13 @@ object SysCategoryDefaults {
       "properties": {
         "captionFieldId": "Catalog Ref",
         "captionFieldId2": "Issue Date",
-        "itemSize": "194.16083"
+        "itemSize": "132.27274",
+        "imageBackground": "white",
+        "breakRowOnShapeChange": "true",
+        "forceSquareAspect": "false",
+        "showImages": "true",
+        "rowSpacing": "24.596155",
+        "columnSpacing": "12.134615"
       }
     },
     {
@@ -1162,11 +1170,6 @@ object SysCategoryDefaults {
       "scope": "INVENTORY_LIST_CARD",
       "template": [
         {
-          "name": "Images",
-          "visible": false,
-          "weight": 0.43264705
-        },
-        {
           "name": "Catalog Ref",
           "alignment": "Center",
           "weight": 0.56441176
@@ -1183,6 +1186,42 @@ object SysCategoryDefaults {
           "name": "Colors"
         },
         {
+          "name": "Watermark"
+        },
+        {
+          "name": "Perforation"
+        },
+        {
+          "name": "Size"
+        },
+        {
+          "name": "Location",
+          "weight": 0.61382353
+        },
+        {
+          "name": "Quantity",
+          "alignment": "Center",
+          "weight": 0.63029414
+        },
+        {
+          "name": "Inventory Status",
+          "weight": 0.44911763
+        },
+        {
+          "name": "Condition"
+        },
+        {
+          "name": "Acquired From"
+        },
+        {
+          "name": "Acquisition Date"
+        },
+        {
+          "name": "Images",
+          "visible": false,
+          "weight": 0.43264705
+        },
+        {
           "name": "Country",
           "visible": false
         },
@@ -1191,7 +1230,7 @@ object SysCategoryDefaults {
           "visible": false
         },
         {
-          "name": "Display Name",
+          "name": "Short Name",
           "visible": false
         },
         {
@@ -1251,37 +1290,8 @@ object SysCategoryDefaults {
           "visible": false
         },
         {
-          "name": "Watermark"
-        },
-        {
-          "name": "Perforation"
-        },
-        {
-          "name": "Size"
-        },
-        {
-          "name": "Location",
-          "weight": 0.61382353
-        },
-        {
-          "name": "Quantity",
-          "alignment": "Center",
-          "weight": 0.63029414
-        },
-        {
-          "name": "Inventory Status",
-          "weight": 0.44911763
-        },
-        {
           "name": "Purchase Price",
           "visible": false
-        },
-        {
-          "name": "Acquisition Date",
-          "visible": false
-        },
-        {
-          "name": "Condition"
         },
         {
           "name": "Condition Code",
@@ -1404,12 +1414,37 @@ object SysCategoryDefaults {
         {
           "name": "Faults",
           "visible": false
+        },
+        {
+          "name": "Current Value",
+          "visible": false
+        },
+        {
+          "name": "Sold Price",
+          "visible": false
+        },
+        {
+          "name": "Sold Date",
+          "visible": false
+        },
+        {
+          "name": "Disposition Notes",
+          "visible": false
+        },
+        {
+          "name": "Gain / Loss",
+          "visible": false
+        },
+        {
+          "name": "Unrealized Gain / Loss",
+          "visible": false
         }
       ],
       "properties": {
         "titleFieldCount": "2",
-        "labelWidth": "104.26573",
-        "columnWidth": "258.01572"
+        "labelWidth": "103.77623",
+        "columnWidth": "258.01572",
+        "abbreviations": "Acquisition Date:Aquired"
       }
     },
     {
@@ -1430,7 +1465,7 @@ object SysCategoryDefaults {
       "template": []
     }
   ],
-  "schemaDefinition": "[{\"name\":\"Accuracy\"},{\"name\":\"Catalog Ref\",\"label\":\"Catalog Ref\",\"core_mapping\":\"catalog_code\"},{\"name\":\"Category\",\"label\":\"Category\",\"core_mapping\":\"category\"},{\"name\":\"ColnectGroupId\"},{\"name\":\"ColnectMajorVariantGroupId\"},{\"name\":\"Colors\"},{\"name\":\"Country\",\"label\":\"Country\",\"core_mapping\":\"country\"},{\"name\":\"Data Source\",\"label\":\"Data Source\",\"core_mapping\":\"data_source\"},{\"name\":\"Data Source Code\",\"label\":\"Data Source Code\",\"core_mapping\":\"data_source_code\"},{\"name\":\"Data Source Item ID\",\"label\":\"Data Source Item ID\",\"core_mapping\":\"data_source_item_id\"},{\"name\":\"Denomination\",\"label\":\"Denomination\",\"core_mapping\":\"denomination\"},{\"name\":\"Description\"},{\"name\":\"Emission\",\"type\":\"list\"},{\"name\":\"Face Value\",\"label\":\"Face Value\",\"core_mapping\":\"face_value\"},{\"name\":\"Face Value Num\",\"label\":\"Face Value Num\",\"type\":\"number\",\"core_mapping\":\"face_value_num\"},{\"name\":\"Format\",\"type\":\"list\"},{\"name\":\"Gum\"},{\"name\":\"Height\"},{\"name\":\"Images\",\"label\":\"Images\",\"type\":\"image\",\"core_mapping\":\"image\"},{\"name\":\"Issue Date\",\"label\":\"Issued\",\"core_mapping\":\"issued\"},{\"name\":\"Item UUID\",\"label\":\"Item UUID\",\"import_aliases\":[\"id\",\"uuid\",\"item_uuid\",\"item uuid\",\"item id\",\"item_id\"],\"read_only\":true,\"core_mapping\":\"id\"},{\"name\":\"Link\"},{\"name\":\"Major Variant\",\"label\":\"Major Variant\",\"core_mapping\":\"major_variant\"},{\"name\":\"Minor Variant\",\"label\":\"Minor Variant\",\"core_mapping\":\"minor_variant\"},{\"name\":\"Ord Mi\",\"read_only\":true},{\"name\":\"Ord Sg\"},{\"name\":\"Ord Sn\"},{\"name\":\"Ord Yt\"},{\"name\":\"Overprint\",\"label\":\"Overprint\",\"core_mapping\":\"overprint\"},{\"name\":\"Overprint Variant\"},{\"name\":\"Parent Item\"},{\"name\":\"Perforation\"},{\"name\":\"Print run\"},{\"name\":\"Printers\"},{\"name\":\"Printing\"},{\"name\":\"Publisher\",\"label\":\"Publisher\",\"core_mapping\":\"publisher\"},{\"name\":\"Score\"},{\"name\":\"Series\"},{\"name\":\"Size\"},{\"name\":\"Source\"},{\"name\":\"Themes\",\"type\":\"tags\"},{\"name\":\"Title\",\"label\":\"Title\",\"core_mapping\":\"title\"},{\"name\":\"Variant\",\"label\":\"Variant\",\"core_mapping\":\"variant\"},{\"name\":\"Watermark\"},{\"name\":\"Width\"},{\"name\":\"Issue Year\",\"label\":\"Year\",\"type\":\"number\",\"core_mapping\":\"issue_year\"},{\"name\":\"ZstStampDesigner\"},{\"name\":\"ZstStampPrinter\"},{\"name\":\"Country Code\",\"label\":\"ISO Code\",\"ignored\":true,\"core_mapping\":\"country.code\"},{\"name\":\"Display Name\",\"label\":\"Display Name\",\"ignored\":true,\"core_mapping\":\"country.display_name\",\"import_aliases\":[\"Short Name\",\"short_name\",\"country.short_name\"]}]"
+  "schemaDefinition": "[{\"name\":\"Accuracy\"},{\"name\":\"Catalog Ref\",\"label\":\"Catalog Ref\",\"core_mapping\":\"catalog_code\"},{\"name\":\"Category\",\"label\":\"Category\",\"core_mapping\":\"category\"},{\"name\":\"ColnectGroupId\"},{\"name\":\"ColnectMajorVariantGroupId\"},{\"name\":\"Colors\"},{\"name\":\"Country\",\"label\":\"Country\",\"core_mapping\":\"country\"},{\"name\":\"Data Source\",\"label\":\"Data Source\",\"core_mapping\":\"data_source\"},{\"name\":\"Data Source Code\",\"label\":\"Data Source Code\",\"core_mapping\":\"data_source_code\"},{\"name\":\"Data Source Item ID\",\"label\":\"Data Source Item ID\",\"core_mapping\":\"data_source_item_id\"},{\"name\":\"Denomination\",\"label\":\"Denomination\",\"core_mapping\":\"denomination\"},{\"name\":\"Description\"},{\"name\":\"Emission\",\"type\":\"list\"},{\"name\":\"Face Value\",\"label\":\"Face Value\",\"core_mapping\":\"face_value\"},{\"name\":\"Face Value Num\",\"label\":\"Face Value Num\",\"type\":\"number\",\"core_mapping\":\"face_value_num\"},{\"name\":\"Format\",\"type\":\"list\"},{\"name\":\"Gum\"},{\"name\":\"Height\"},{\"name\":\"Images\",\"label\":\"Images\",\"type\":\"image\",\"core_mapping\":\"image\"},{\"name\":\"Issue Date\",\"label\":\"Issued\",\"core_mapping\":\"issued\"},{\"name\":\"Item UUID\",\"label\":\"Item UUID\",\"import_aliases\":[\"id\",\"uuid\",\"item_uuid\",\"item uuid\",\"item id\",\"item_id\"],\"read_only\":true,\"core_mapping\":\"id\"},{\"name\":\"Link\"},{\"name\":\"Major Variant\",\"label\":\"Major Variant\",\"core_mapping\":\"major_variant\"},{\"name\":\"Minor Variant\",\"label\":\"Minor Variant\",\"core_mapping\":\"minor_variant\"},{\"name\":\"Ord Mi\",\"read_only\":true},{\"name\":\"Ord Sg\"},{\"name\":\"Ord Sn\"},{\"name\":\"Ord Yt\"},{\"name\":\"Overprint\",\"label\":\"Overprint\",\"core_mapping\":\"overprint\"},{\"name\":\"Overprint Variant\"},{\"name\":\"Parent Item\"},{\"name\":\"Perforation\"},{\"name\":\"Print run\"},{\"name\":\"Printers\"},{\"name\":\"Printing\"},{\"name\":\"Publisher\",\"label\":\"Publisher\",\"core_mapping\":\"publisher\"},{\"name\":\"Score\"},{\"name\":\"Series\"},{\"name\":\"Size\"},{\"name\":\"Source\"},{\"name\":\"Themes\",\"type\":\"tags\"},{\"name\":\"Title\",\"label\":\"Title\",\"core_mapping\":\"title\"},{\"name\":\"Variant\",\"label\":\"Variant\",\"core_mapping\":\"variant\"},{\"name\":\"Watermark\"},{\"name\":\"Width\"},{\"name\":\"Issue Year\",\"label\":\"Year\",\"type\":\"number\",\"core_mapping\":\"issue_year\"},{\"name\":\"ZstStampDesigner\"},{\"name\":\"ZstStampPrinter\"},{\"name\":\"Country Code\",\"label\":\"ISO Code\",\"ignored\":true,\"core_mapping\":\"country.code\"},{\"name\":\"Short Name\",\"label\":\"Short Name\",\"ignored\":true,\"core_mapping\":\"country.short_name\"}]"
 }"""
 
     val BANKNOTES_LAYOUT_BLUEPRINTS = """{

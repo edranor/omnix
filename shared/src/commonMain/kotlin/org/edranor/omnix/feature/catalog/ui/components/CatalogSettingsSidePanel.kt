@@ -174,6 +174,9 @@ fun BoxScope.CatalogSettingsSidePanel(
                         galleryCaptionFieldId2 = layoutState.gallerySettings.captionFieldId2,
                         galleryCaptionFieldId3 = layoutState.gallerySettings.captionFieldId3,
                         galleryForceSquareAspect = layoutState.gallerySettings.forceSquareAspect,
+                        galleryBreakRowOnShapeChange = layoutState.gallerySettings.breakRowOnShapeChange,
+                        galleryRowSpacing = layoutState.gallerySettings.rowSpacing,
+                        galleryColumnSpacing = layoutState.gallerySettings.columnSpacing,
                         galleryShowImages = layoutState.gallerySettings.showImages,
                         isDiscoveringFields = isDiscoveringFields,
                         tableImageBackground = layoutState.tableSettings.imageBackground,
@@ -268,6 +271,15 @@ fun BoxScope.CatalogSettingsSidePanel(
                         },
                         onGalleryForceSquareAspectChange = {
                             layoutViewModel.processIntent(LayoutIntent.SetGalleryForceSquareAspect(it))
+                        },
+                        onGalleryBreakRowOnShapeChange = {
+                            layoutViewModel.processIntent(LayoutIntent.SetGalleryBreakRowOnShapeChange(it))
+                        },
+                        onGalleryRowSpacingChange = {
+                            layoutViewModel.processIntent(LayoutIntent.SetGalleryRowSpacing(it))
+                        },
+                        onGalleryColumnSpacingChange = {
+                            layoutViewModel.processIntent(LayoutIntent.SetGalleryColumnSpacing(it))
                         },
                         onGalleryShowImagesChange = {
                             layoutViewModel.processIntent(LayoutIntent.SetGalleryShowImages(it))
