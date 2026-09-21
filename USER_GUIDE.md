@@ -60,6 +60,14 @@ Omnix allows you to create multiple isolated environments for your collections, 
 
 Omnix organizes its features into a clean, collapsible side navigation drawer accessible via the hamburger menu icon (☰) in the top-left corner of the main app bar:
 
+[![Omnix Navigation Drawer](screenshots/navigation_drawer.png)](screenshots/navigation_drawer.png)
+*Figure: Collapsible side navigation drawer providing unified access to Catalog, Inventory, Page Sets, Database tools, Configuration, and Settings.*
+
+| Database Submenu | Configuration & Advanced Submenu |
+| :---: | :---: |
+| [![Navigation Drawer Database](screenshots/navigation_drawer_database.png)](screenshots/navigation_drawer_database.png) | [![Navigation Drawer Configuration](screenshots/navigation_drawer_advanced.png)](screenshots/navigation_drawer_advanced.png) |
+*Figure: Accordion drawer submenus for database transfers/backups (left) and schema & blueprint configuration (right).*
+
 | Menu Section | Destination / Action | Description |
 | :--- | :--- | :--- |
 | **Catalog** | Main Catalog Screen | Master encyclopedia and reference browsing (table, card, and gallery views). |
@@ -115,6 +123,9 @@ When multiple sources define the same location name, the first one wins: your `r
 ## 2. Reference Data
 
 To maintain a clean and standardized catalog, Omnix uses **Reference Data**. Reference Data acts as building blocks for your collection items. You can manage Reference Data in their respective tabs.
+
+[![Reference Data Editor](screenshots/reference_data_editor.png)](screenshots/reference_data_editor.png)
+*Figure: Reference Data Editor for curating categories, conditions, countries, denominations, locations, and publisher catalogs.*
 
 - **Categories**: Define what types of items you are collecting (e.g., Stamps, Coins). Categories are incredibly powerful because they support custom **UI Schemas** and **Validation Schemas**. This allows you to define custom dynamic fields specifically for that category. You can also assign a **Global Default Catalog** (e.g., Michel, Scott) for the category. You can also **Import** and **Export** your schemas as JSON files to easily share or back up your configurations.
 - **Countries**: Define the countries or territories of origin for your items. Countries can also store their own default catalog overrides.
@@ -177,6 +188,9 @@ Omnix supports powerful querying using both a visual **Advanced Search Dialog** 
   - *Warning*: If you type a parenthesized query in the text bar and then open the visual query builder, the visual builder will flatten your query and strip the parentheses. Use the text bar exclusively for complex grouped queries.
 - **Inventory Search Too**: The Inventory screen uses the same query engine, so advanced search, natural field aliases, and the Sort Builder all work there as well — including inventory-specific fields like `location`, `quantity`, `status`, and `catalog_code`.
 
+[![Advanced Search Query Builder](screenshots/advanced_search_dialog.png)](screenshots/advanced_search_dialog.png)
+*Figure: Visual Query Builder with structured condition rows, operators, dynamic custom fields, and real-time match count.*
+
 A sticky status bar at the bottom of the screen keeps you oriented by displaying your active database, category, and dataset context, along with current item counts. Navigating through large catalogs is effortless with continuous scrolling—just scroll down, and more items will automatically load.
 
 ### View-Specific Layout Editors (Catalog vs Inventory)
@@ -203,6 +217,9 @@ From here, you can:
   - **Three Caption Slots**: Configure a **Primary**, **Secondary**, and **Tertiary** caption shown under each gallery thumbnail. Each can be "None", any available column, or a **Custom Expression…** built with the formula editor.
   - **Caption Formulas**: Captions support `${Field}` interpolation with pipe fallbacks, e.g. `${Catalog Ref} - ${Location|Unassigned} (Qty: ${Quantity|1})` or `${Condition} • ${Current Value|$0.00}`. Both catalog fields (Catalog Ref, Title, …) and inventory fields (Location, Quantity, Condition, Status, Purchase Price, Current Value, Acquired From, Sold Price, Sold Date, Realized Gain / Loss, Unrealized Gain / Loss) resolve automatically.
   - **Item Sizing, Spacing & Shape Breaks**: Configure independent sliders for **Item Size** (60–300dp), **Row Spacing** (4–48dp), and **Column Spacing** (4–48dp). Enable **Break Rows on Shape Change** to group stamps by geometry (portrait, square, landscape) with centered rows, shape-adaptive row heights, and aspect-matched stamp mounts.
+
+[![Gallery Layout Options](screenshots/gallery_layout_options.png)](screenshots/gallery_layout_options.png)
+*Figure: Gallery Layout Options panel with caption formula slots, dimension controls, and shape-adaptive row breaks.*
 
 [![Catalog Gallery View](screenshots/catalog_gallery_view.png)](screenshots/catalog_gallery_view.png)
 *Figure: Catalog Gallery View displaying thumbnail cards, catalog source badges, and customizable caption slots.*
@@ -348,7 +365,10 @@ Omnix is built to be extremely flexible. Because collectibles range wildly in th
 Instead, Omnix provides two distinct but complementary systems to handle this: **Category Schema** (for defining how data is displayed) and **Transformation Rules** (for mapping and standardizing raw imported data).
 
 ### Category Schema & Derived Fields
-The **Category Schema** dictates *how* item details should be presented in the user interface. You manage this in the **Reference Data > Categories** screen by clicking the "Edit Schema" (Gear) icon to open the **Visual Schema Editor**.
+The **Category Schema** dictates *how* item details should be presented in the user interface. You manage this in the **Reference Data > Categories** screen by clicking the "Edit Schema" (Gear) icon to open the **Visual Schema Editor** (Custom Fields Editor).
+
+[![Category Schema Editor](screenshots/category_schema_editor.png)](screenshots/category_schema_editor.png)
+*Figure: Custom Fields / Category Schema Editor for defining dynamic category attributes, data types, and presentation schemas.*
 
 **Catalog vs Inventory Schemas**
 The Schema Editor has two tabs: **Catalog Schema** (the encyclopedia-side fields of a reference item, like Watermark or Perforation) and **Inventory Schema** (the fields describing your *physical* copies, like Condition, Location, Quantity, Purchase Price, or Grading Company). Opening the editor from the Inventory screen jumps straight to the Inventory tab. Every category stores its own inventory schema, seeded with sensible defaults (Condition, Location, Quantity, Status, Purchase Price, Acquisition Date, Notes, etc.) when the category is created. When you add fields, Omnix suggests category-appropriate options (e.g., *Gum* and *Centering* for stamps; *Strike*, *Luster*, and *Eye Appeal* for coins). Inventory schema fields automatically become available as columns and caption sources in your Inventory layouts. Use **"Save as Blueprint"** on either tab to persist your field definitions for the category.
@@ -660,6 +680,9 @@ When you add a physical item to your collection (via **"Add to Collection"**, **
 The dialog provides two primary views:
 1. **Details**: Configure lifecycle status, grading, physical storage, acquisition provenance, and complete financial metrics.
 2. **Item Photos**: When editing an existing allocated copy (or after saving an initial allocation), a dedicated **Item Photos** tab appears to manage high-resolution photos of your specific physical specimen with live side-by-side comparison against the catalog reference standard.
+
+[![Inventory Allocation Dialog](screenshots/inventory_allocation_dialog.png)](screenshots/inventory_allocation_dialog.png)
+*Figure: Inventory Allocation Dialog ("Add to Collection") for configuring lifecycle status, condition grading, physical location, and acquisition financials.*
 
 #### Collector Lifecycle Statuses
 Omnix supports five distinct lifecycle statuses for physical specimens:

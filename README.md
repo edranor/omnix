@@ -27,17 +27,21 @@ Omnix stands out by offering a powerful, unified experience tailored to the need
 
 ## Screenshots
 
-### Catalog Browsing
+### Catalog Browsing & Layouts
 
 | Table View with Filter Chips | Multi-Column Card View |
 | :---: | :---: |
 | [![Catalog Table View](screenshots/catalog_table_view.png)](screenshots/catalog_table_view.png) | [![Catalog Card View](screenshots/catalog_card_view.png)](screenshots/catalog_card_view.png) |
 
-| Gallery / Grid View | Physical Inventory Tracking |
+| Gallery / Grid View | Gallery Layout & Spacing Options |
 | :---: | :---: |
-| [![Catalog Gallery View](screenshots/catalog_gallery_view.png)](screenshots/catalog_gallery_view.png) | [![Inventory Table View](screenshots/inventory_table_view.png)](screenshots/inventory_table_view.png) |
+| [![Catalog Gallery View](screenshots/catalog_gallery_view.png)](screenshots/catalog_gallery_view.png) | [![Gallery Layout Options](screenshots/gallery_layout_options.png)](screenshots/gallery_layout_options.png) |
 
-### Item Details & Provenance
+| Advanced Search Query Builder | Application Navigation Drawer |
+| :---: | :---: |
+| [![Advanced Search Dialog](screenshots/advanced_search_dialog.png)](screenshots/advanced_search_dialog.png) | [![Navigation Drawer](screenshots/navigation_drawer.png)](screenshots/navigation_drawer.png) |
+
+### Item Details & Physical Inventory
 
 | Item Specifications & Details | Dual-Layer Image Gallery |
 | :---: | :---: |
@@ -46,6 +50,16 @@ Omnix stands out by offering a powerful, unified experience tailored to the need
 | Major & Minor Variant Groups | Physical Inventory Allocations |
 | :---: | :---: |
 | [![Item Details Variants](screenshots/item_details_variants.png)](screenshots/item_details_variants.png) | [![Item Details Inventory](screenshots/item_details_inventory.png)](screenshots/item_details_inventory.png) |
+
+| Inventory Table View | Physical Specimen Allocation |
+| :---: | :---: |
+| [![Inventory Table View](screenshots/inventory_table_view.png)](screenshots/inventory_table_view.png) | [![Inventory Allocation Dialog](screenshots/inventory_allocation_dialog.png)](screenshots/inventory_allocation_dialog.png) |
+
+### Configuration & Reference Data
+
+| Reference Data Management | Dynamic Category Schema Editor |
+| :---: | :---: |
+| [![Reference Data Editor](screenshots/reference_data_editor.png)](screenshots/reference_data_editor.png) | [![Category Schema Editor](screenshots/category_schema_editor.png)](screenshots/category_schema_editor.png) |
 
 ### Digital Album Page Design & Generation
 
