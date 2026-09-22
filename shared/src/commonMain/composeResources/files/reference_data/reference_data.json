@@ -1,0 +1,16 @@
+{
+  "locations": [
+    {
+      "name": "Main Box",
+      "type": "Box"
+    },
+    {
+      "name": "Album 1",
+      "type": "Album"
+    },
+    {
+      "name": "Binder 1",
+      "type": "Binder"
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "globalDefaultCatalog": "SG",
+  "categories": [
+    {
+      "name": "Stamps",
+      "code": "stamps",
+      "defaultCatalog": "SG",
+      "locations": [
+        {
+          "name": "Stamp Album 1",
+          "type": "Album"
+        },
+        {
+          "name": "Stockbook A",
+          "type": "Stockbook"
+        },
+        {
+          "name": "Box 1",
+          "type": "Box"
+        }
+      ]
+    }
+  ],
+  "locations": [
+    {
+      "name": "Stamp Album 1",
+      "type": "Album"
+    },
+    {
+      "name": "Stockbook A",
+      "type": "Stockbook"
+    },
+    {
+      "name": "Box 1",
+      "type": "Box"
+    }
+  ],
+  "publishers": {
+    "SG": "Stanley Gibbons",
+    "Sn": "Scott",
+    "Mi": "Michel",
+    "Yt": "Yvert et Tellier"
+  },
+  "catalogAliases": {
+    "Stanley Gibbons": "SG",
+    "Scott": "Sn",
+    "Michel": "Mi"
+  }
+}

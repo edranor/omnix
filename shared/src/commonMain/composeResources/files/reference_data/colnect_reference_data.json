@@ -1,0 +1,197 @@
+{
+    "globalDefaultCatalog": "Col",
+    "categories": [
+        {
+            "name": "Coins",
+            "code": "coins",
+            "defaultCatalog": "WCC",
+            "locations": [
+                {
+                    "name": "Coin Album 1",
+                    "type": "Album"
+                },
+                {
+                    "name": "Coin Cabinet",
+                    "type": "Cabinet"
+                },
+                {
+                    "name": "Cabinet 1",
+                    "type": "Cabinet"
+                },
+                {
+                    "name": "2x2 Holder Box 1",
+                    "type": "Box"
+                },
+                {
+                    "name": "Main Vault Box",
+                    "type": "Vault"
+                },
+                {
+                    "name": "Safety Deposit Box",
+                    "type": "Safe"
+                }
+            ]
+        },
+        {
+            "name": "Stamps",
+            "code": "stamps",
+            "defaultCatalog": "Sg",
+            "locations": [
+                {
+                    "name": "Album 1",
+                    "type": "Album"
+                },
+                {
+                    "name": "Stock Book A",
+                    "type": "Stockbook"
+                },
+                {
+                    "name": "Storage Box 1",
+                    "type": "Box"
+                }
+            ]
+        },
+        {
+            "name": "Banknotes",
+            "code": "banknotes",
+            "defaultCatalog": "Wor",
+            "locations": [
+                {
+                    "name": "Banknote Album 1",
+                    "type": "Album"
+                },
+                {
+                    "name": "Banknote Binder 1",
+                    "type": "Binder"
+                },
+                {
+                    "name": "Binder 1",
+                    "type": "Binder"
+                },
+                {
+                    "name": "Storage Box 1",
+                    "type": "Box"
+                }
+            ]
+        },
+        {
+            "name": "Paper Napkins",
+            "code": "paper_napkins",
+            "defaultCatalog": "Col",
+            "locations": [
+                {
+                    "name": "Storage Box 1",
+                    "type": "Box"
+                }
+            ]
+        }
+    ],
+    "countries": [
+        {
+            "name": "United Kingdom of Great Britain & Northern Ireland",
+            "code": "GB",
+            "displayName": "Great Britain",
+            "defaultCatalogs": null
+        }
+    ],
+    "denominations": [
+        {
+            "countryName": "United Kingdom of Great Britain & Northern Ireland",
+            "names": [
+                "pounds",
+                "£ - British pound sterling"
+            ],
+            "symbol": "£",
+            "displayName": "pound",
+            "isSymbolPrefix": true,
+            "baseMultiplier": 240.0
+        },
+        {
+            "countryName": "United Kingdom of Great Britain & Northern Ireland",
+            "names": [
+                "d - British penny (old)"
+            ],
+            "symbol": "d",
+            "displayName": "pence",
+            "isSymbolPrefix": false,
+            "baseMultiplier": 1.0
+        },
+        {
+            "countryName": "United Kingdom of Great Britain & Northern Ireland",
+            "names": [
+                "p - British penny"
+            ],
+            "symbol": "p",
+            "displayName": "pence",
+            "isSymbolPrefix": false,
+            "baseMultiplier": 1.0
+        },
+        {
+            "countryName": "United Kingdom of Great Britain & Northern Ireland",
+            "names": [
+                "s - British shilling"
+            ],
+            "symbol": "s",
+            "displayName": "shilling",
+            "isSymbolPrefix": false,
+            "baseMultiplier": 12.0
+        },
+        {
+            "countryName": "United Kingdom of Great Britain & Northern Ireland",
+            "names": [
+                "British crown"
+            ],
+            "symbol": " crown",
+            "displayName": "crown",
+            "isSymbolPrefix": false,
+            "baseMultiplier": 60.0
+        },
+        {
+            "countryName": "United Kingdom of Great Britain & Northern Ireland",
+            "names": [
+                "British farthing"
+            ],
+            "symbol": " farthing",
+            "displayName": "farthing",
+            "isSymbolPrefix": false,
+            "baseMultiplier": 0.25
+        },
+        {
+            "countryName": "United Kingdom of Great Britain & Northern Ireland",
+            "names": [
+                "British sovereign"
+            ],
+            "symbol": " sovereign",
+            "displayName": "sovereign",
+            "isSymbolPrefix": false,
+            "baseMultiplier": 240.0
+        }
+    ],
+    "publishers": {
+        "Col": "Colnect",
+        "Sg": "Stanley Gibbons",
+        "Sn": "Scott",
+        "Mi": "Michel",
+        "Yt": "Yvert et Tellier",
+        "WCC": "World Coin Catalog",
+        "Wor": "World Paper Money",
+        "KM": "Krause-Mishler",
+        "P": "Pick",
+        "BN": "Banknote Book",
+        "Un": "Unificato",
+        "Scc": "Sassone",
+        "Afa": "AFA",
+        "Zum": "Zumstein"
+    },
+    "catalogAliases": {
+        "Colnect Codes": "Col",
+        "Colnect Code": "Col",
+        "SG": "Sg",
+        "Stanley Gibbons": "Sg",
+        "Scott": "Sn",
+        "Michel": "Mi",
+        "Yvert": "Yt",
+        "Krause": "KM",
+        "Pick": "P"
+    }
+}

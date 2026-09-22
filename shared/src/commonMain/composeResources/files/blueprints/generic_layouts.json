@@ -1,0 +1,77 @@
+{
+  "layouts": [
+    {
+      "scope": "CATALOG_LIST_TABLE",
+      "template": [
+        {
+          "name": "Images",
+          "weight": 0.5
+        },
+        {
+          "name": "Catalog Ref",
+          "weight": 1.0
+        },
+        {
+          "name": "Title",
+          "weight": 2.0
+        },
+        {
+          "name": "Issue Date",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "scope": "CATALOG_LIST_CARD",
+      "template": [
+        {
+          "name": "Images",
+          "weight": 1.0
+        },
+        {
+          "name": "Title",
+          "weight": 1.0
+        }
+      ]
+    },
+    {
+      "scope": "CATALOG_DETAILS",
+      "template": [],
+      "properties": {
+        "layoutElements": "[{\"type\": \"section\", \"id\": \"1d1deda9-84cc-4654-a208-0cf76bad5e8d\", \"name\": \"{catalog_ref} {title}\"}, {\"type\": \"field\", \"id\": \"country\", \"labelOverride\": null, \"width\": \"small\", \"alignment\": \"start\", \"wrap\": false, \"reserveSpace\": false}, {\"type\": \"image\", \"id\": \"image_gallery\", \"width\": \"full\", \"alignment\": \"center\"}, {\"type\": \"section\", \"id\": \"ba39c4ec-3625-4d71-b82a-d05171a64e52\", \"name\": \"Technical Details\"}, {\"type\": \"field\", \"id\": \"issued\", \"labelOverride\": null, \"width\": \"small\", \"alignment\": \"start\", \"wrap\": false, \"reserveSpace\": false}, {\"type\": \"field\", \"id\": \"issue_year\", \"labelOverride\": null, \"width\": \"small\", \"alignment\": \"start\", \"wrap\": false, \"reserveSpace\": false}, {\"type\": \"section\", \"id\": \"98ef90f1-39fe-439a-83fd-175c30493f05\", \"name\": \"Description\"}, {\"type\": \"field\", \"id\": \"Description\", \"labelOverride\": null, \"width\": \"full\", \"alignment\": \"start\", \"wrap\": true, \"reserveSpace\": false}, {\"type\": \"section\", \"id\": \"03e846e0-0b7f-472b-b93e-c4f7a7ad95c1\", \"name\": \"Reference Information\"}, {\"type\": \"field\", \"id\": \"Catalog Ref\", \"labelOverride\": null, \"width\": \"small\", \"alignment\": \"start\", \"wrap\": false, \"reserveSpace\": false}, {\"type\": \"field\", \"id\": \"publisher\", \"labelOverride\": null, \"width\": \"small\", \"alignment\": \"start\", \"wrap\": false, \"reserveSpace\": false}, {\"type\": \"field\", \"id\": \"Themes\", \"labelOverride\": null, \"width\": \"full\", \"alignment\": \"start\", \"wrap\": true, \"reserveSpace\": false}, {\"type\": \"field\", \"id\": \"data_source\", \"labelOverride\": null, \"width\": \"small\", \"alignment\": \"start\", \"wrap\": false, \"reserveSpace\": false}, {\"type\": \"field\", \"id\": \"data_source_item_id\", \"labelOverride\": null, \"width\": \"small\", \"alignment\": \"start\", \"wrap\": false, \"reserveSpace\": false}]"
+      }
+    },
+    {
+      "scope": "CATALOG_EDIT",
+      "template": [],
+      "properties": {
+        "layoutElements": "[{\"type\": \"section\", \"id\": \"46fa962f-a95e-498b-8f5d-a4f0360e9d7f\", \"name\": \"{catalog_ref} {title}\"}, {\"type\": \"field\", \"id\": \"country\", \"labelOverride\": null, \"width\": \"small\", \"alignment\": \"left\", \"wrap\": false, \"reserveSpace\": false}, {\"type\": \"field\", \"id\": \"title\", \"labelOverride\": null, \"width\": \"large\", \"alignment\": \"left\", \"wrap\": false, \"reserveSpace\": false}, {\"type\": \"section\", \"id\": \"321af301-387a-4b94-8217-1cb089d65e21\", \"name\": \"Technical Details\"}, {\"type\": \"field\", \"id\": \"issued\", \"labelOverride\": null, \"width\": \"small\", \"alignment\": \"left\", \"wrap\": false, \"reserveSpace\": false}, {\"type\": \"field\", \"id\": \"issue_year\", \"labelOverride\": null, \"width\": \"small\", \"alignment\": \"left\", \"wrap\": false, \"reserveSpace\": false}, {\"type\": \"section\", \"id\": \"91038a2a-b25c-4384-ac53-584d4f88b5ba\", \"name\": \"Description\"}, {\"type\": \"field\", \"id\": \"Description\", \"labelOverride\": null, \"width\": \"full\", \"alignment\": \"left\", \"wrap\": false, \"reserveSpace\": false}, {\"type\": \"section\", \"id\": \"00f39c6a-1165-462a-ae33-158a8889b7cd\", \"name\": \"Reference Information\"}, {\"type\": \"field\", \"id\": \"publisher\", \"labelOverride\": null, \"width\": \"small\", \"alignment\": \"left\", \"wrap\": false, \"reserveSpace\": false}, {\"type\": \"field\", \"id\": \"Themes\", \"labelOverride\": null, \"width\": \"full\", \"alignment\": \"start\", \"wrap\": true, \"reserveSpace\": false}, {\"type\": \"field\", \"id\": \"data_source\", \"labelOverride\": null, \"width\": \"small\", \"alignment\": \"left\", \"wrap\": false, \"reserveSpace\": false}, {\"type\": \"field\", \"id\": \"data_source_item_id\", \"labelOverride\": null, \"width\": \"small\", \"alignment\": \"left\", \"wrap\": false, \"reserveSpace\": false}]"
+      }
+    },
+    {
+      "scope": "CATALOG_LIST_GALLERY",
+      "template": []
+    },
+    {
+      "scope": "INVENTORY_LIST_TABLE",
+      "template": []
+    },
+    {
+      "scope": "INVENTORY_LIST_CARD",
+      "template": []
+    },
+    {
+      "scope": "INVENTORY_LIST_GALLERY",
+      "template": []
+    },
+    {
+      "scope": "INVENTORY_DETAILS",
+      "template": []
+    },
+    {
+      "scope": "INVENTORY_EDIT",
+      "template": []
+    }
+  ],
+  "schemaDefinition": "[{\"name\":\"Catalog Ref\",\"label\":\"Catalog Ref\",\"core_mapping\":\"catalog_code\"},{\"name\":\"Country\",\"label\":\"Country\",\"core_mapping\":\"country\"},{\"name\":\"Data Source\",\"label\":\"Data Source\",\"core_mapping\":\"data_source\"},{\"name\":\"Data Source Code\",\"core_mapping\":\"data_source_code\"},{\"name\":\"Data Source Item ID\",\"label\":\"Data Source Item ID\",\"core_mapping\":\"data_source_item_id\"},{\"name\":\"Description\"},{\"name\":\"Height\"},{\"name\":\"Images\",\"label\":\"Images\",\"type\":\"image\",\"core_mapping\":\"image\"},{\"name\":\"Issue Date\",\"label\":\"Issued\",\"type\":\"text\",\"core_mapping\":\"issued\"},{\"name\":\"Issue Year\",\"label\":\"Issue Year\",\"type\":\"number\",\"core_mapping\":\"issue_year\"},{\"name\":\"Publisher\",\"label\":\"Publisher\",\"core_mapping\":\"publisher\"},{\"name\":\"Title\",\"label\":\"Title\",\"core_mapping\":\"title\"},{\"name\":\"Width\"}]"
+}

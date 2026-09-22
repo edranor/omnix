@@ -17,309 +17,28 @@
 
 package org.edranor.omnix.feature.referencedata.domain
 
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import omnix.shared.generated.resources.Res
 
 /**
  * Built-in reference data blueprints providing starter locations, categories, and catalogs.
+ *
+ * Reference data files are stored in composeResources/files/reference_data/ and loaded dynamically at runtime.
  */
 object SysReferenceDataDefaults {
-    val STAMPS_REFERENCE_DATA =
-        """
-        {
-          "globalDefaultCatalog": "SG",
-          "categories": [
-            {
-              "name": "Stamps",
-              "code": "stamps",
-              "defaultCatalog": "SG",
-              "locations": [
-                {
-                  "name": "Stamp Album 1",
-                  "type": "Album"
-                },
-                {
-                  "name": "Stockbook A",
-                  "type": "Stockbook"
-                },
-                {
-                  "name": "Box 1",
-                  "type": "Box"
-                }
-              ]
-            }
-          ],
-          "locations": [
-            {
-              "name": "Stamp Album 1",
-              "type": "Album"
-            },
-            {
-              "name": "Stockbook A",
-              "type": "Stockbook"
-            },
-            {
-              "name": "Box 1",
-              "type": "Box"
-            }
-          ],
-          "publishers": {
-            "SG": "Stanley Gibbons",
-            "Sn": "Scott",
-            "Mi": "Michel",
-            "Yt": "Yvert et Tellier"
-          },
-          "catalogAliases": {
-            "Stanley Gibbons": "SG",
-            "Scott": "Sn",
-            "Michel": "Mi"
-          }
+    private fun loadReferenceData(filename: String): String =
+        runBlocking {
+            Res.readBytes("files/reference_data/$filename").decodeToString()
         }
-        """.trimIndent()
 
-    val COINS_REFERENCE_DATA =
-        """
-        {
-          "globalDefaultCatalog": "KM",
-          "categories": [
-            {
-              "name": "Coins",
-              "code": "coins",
-              "defaultCatalog": "KM",
-              "locations": [
-                {
-                  "name": "Coin Album 1",
-                  "type": "Album"
-                },
-                {
-                  "name": "Coin Cabinet",
-                  "type": "Cabinet"
-                },
-                {
-                  "name": "2x2 Holder Box 1",
-                  "type": "Box"
-                }
-              ]
-            }
-          ],
-          "locations": [
-            {
-              "name": "Coin Album 1",
-              "type": "Album"
-            },
-            {
-              "name": "Coin Cabinet",
-              "type": "Cabinet"
-            },
-            {
-              "name": "2x2 Holder Box 1",
-              "type": "Box"
-            }
-          ],
-          "publishers": {
-            "KM": "Krause-Mishler",
-            "WCC": "World Coin Catalog"
-          },
-          "catalogAliases": {
-            "Krause": "KM"
-          }
-        }
-        """.trimIndent()
+    val STAMPS_REFERENCE_DATA: String by lazy { loadReferenceData("stamps_reference_data.json") }
+    val COINS_REFERENCE_DATA: String by lazy { loadReferenceData("coins_reference_data.json") }
+    val BANKNOTES_REFERENCE_DATA: String by lazy { loadReferenceData("banknotes_reference_data.json") }
+    val GENERIC_REFERENCE_DATA: String by lazy { loadReferenceData("reference_data.json") }
+    val COLNECT_REFERENCE_DATA: String by lazy { loadReferenceData("colnect_reference_data.json") }
 
-    val BANKNOTES_REFERENCE_DATA =
-        """
-        {
-          "globalDefaultCatalog": "P",
-          "categories": [
-            {
-              "name": "Banknotes",
-              "code": "banknotes",
-              "defaultCatalog": "P",
-              "locations": [
-                {
-                  "name": "Banknote Album 1",
-                  "type": "Album"
-                },
-                {
-                  "name": "Banknote Binder 1",
-                  "type": "Binder"
-                },
-                {
-                  "name": "Storage Box 1",
-                  "type": "Box"
-                }
-              ]
-            }
-          ],
-          "locations": [
-            {
-              "name": "Banknote Album 1",
-              "type": "Album"
-            },
-            {
-              "name": "Banknote Binder 1",
-              "type": "Binder"
-            },
-            {
-              "name": "Storage Box 1",
-              "type": "Box"
-            }
-          ],
-          "publishers": {
-            "P": "Pick",
-            "BN": "Banknote Book"
-          },
-          "catalogAliases": {
-            "Pick": "P"
-          }
-        }
-        """.trimIndent()
-
-    val GENERIC_REFERENCE_DATA =
-        """
-        {
-          "locations": [
-            {
-              "name": "Main Box",
-              "type": "Box"
-            },
-            {
-              "name": "Album 1",
-              "type": "Album"
-            },
-            {
-              "name": "Binder 1",
-              "type": "Binder"
-            }
-          ]
-        }
-        """.trimIndent()
-
-    val COLNECT_REFERENCE_DATA =
-        """
-        {
-          "globalDefaultCatalog": "Col",
-          "categories": [
-            {
-              "name": "Coins",
-              "code": "coins",
-              "defaultCatalog": "WCC",
-              "locations": [
-                {
-                  "name": "Coin Album 1",
-                  "type": "Album"
-                },
-                {
-                  "name": "Coin Cabinet",
-                  "type": "Cabinet"
-                },
-                {
-                  "name": "2x2 Holder Box 1",
-                  "type": "Box"
-                },
-                {
-                  "name": "Main Vault Box",
-                  "type": "Vault"
-                }
-              ]
-            },
-            {
-              "name": "Stamps",
-              "code": "stamps",
-              "defaultCatalog": "Sg",
-              "locations": [
-                {
-                  "name": "Album 1",
-                  "type": "Album"
-                },
-                {
-                  "name": "Stock Book A",
-                  "type": "Stockbook"
-                },
-                {
-                  "name": "Storage Box 1",
-                  "type": "Box"
-                }
-              ]
-            },
-            {
-              "name": "Banknotes",
-              "code": "banknotes",
-              "defaultCatalog": "Wor",
-              "locations": [
-                {
-                  "name": "Banknote Album 1",
-                  "type": "Album"
-                },
-                {
-                  "name": "Banknote Binder 1",
-                  "type": "Binder"
-                },
-                {
-                  "name": "Storage Box 1",
-                  "type": "Box"
-                }
-              ]
-            },
-            {
-              "name": "Paper Napkins",
-              "code": "paper_napkins",
-              "defaultCatalog": "Col",
-              "locations": [
-                {
-                  "name": "Storage Box 1",
-                  "type": "Box"
-                }
-              ]
-            }
-          ],
-          "countries": [
-            {
-              "name": "United Kingdom of Great Britain & Northern Ireland",
-              "code": "GB",
-              "displayName": "Great Britain"
-            }
-          ],
-          "denominations": [
-            {
-              "countryName": "United Kingdom of Great Britain & Northern Ireland",
-              "names": ["pounds", "£ - British pound sterling"],
-              "symbol": "£",
-              "displayName": "pound",
-              "isSymbolPrefix": true,
-              "baseMultiplier": 240.0
-            },
-            {
-              "countryName": "United Kingdom of Great Britain & Northern Ireland",
-              "names": ["d - British penny (old)"],
-              "symbol": "d",
-              "displayName": "pence",
-              "isSymbolPrefix": false,
-              "baseMultiplier": 1.0
-            },
-            {
-              "countryName": "United Kingdom of Great Britain & Northern Ireland",
-              "names": ["p - British penny"],
-              "symbol": "p",
-              "displayName": "pence",
-              "isSymbolPrefix": false,
-              "baseMultiplier": 1.0
-            },
-            {
-              "countryName": "United Kingdom of Great Britain & Northern Ireland",
-              "names": ["s - British shilling"],
-              "symbol": "s",
-              "displayName": "shilling",
-              "isSymbolPrefix": false,
-              "baseMultiplier": 12.0
-            }
-          ],
-          "locations": [],
-          "publishers": {},
-          "catalogAliases": {}
-        }
-        """.trimIndent()
-
-    val FACTORY_REFERENCE_DATA: Map<String, String> =
+    val FACTORY_REFERENCE_DATA: Map<String, String> by lazy {
         mapOf(
             "colnect" to COLNECT_REFERENCE_DATA,
             "colnect_reference_data.json" to COLNECT_REFERENCE_DATA,
@@ -332,6 +51,7 @@ object SysReferenceDataDefaults {
             "reference_data.json" to GENERIC_REFERENCE_DATA,
             "generic" to GENERIC_REFERENCE_DATA,
         )
+    }
 
     private val json = Json { ignoreUnknownKeys = true }
 
