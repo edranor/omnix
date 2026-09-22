@@ -216,19 +216,28 @@ fun AppNavigationDrawer(
                     NavigationDrawerItem(
                         label = { Text("Import Data...") },
                         selected = false,
-                        onClick = { onImportRequested() },
+                        onClick = {
+                            scope.launch { drawerState.close() }
+                            onImportRequested()
+                        },
                         modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                     )
                     NavigationDrawerItem(
                         label = { Text("Bulk Import Images...") },
                         selected = false,
-                        onClick = { onBulkImageImportRequested() },
+                        onClick = {
+                            scope.launch { drawerState.close() }
+                            onBulkImageImportRequested()
+                        },
                         modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                     )
                     NavigationDrawerItem(
                         label = { Text("Export Data...") },
                         selected = false,
-                        onClick = { onExportRequested() },
+                        onClick = {
+                            scope.launch { drawerState.close() }
+                            onExportRequested()
+                        },
                         modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                     )
 
@@ -242,20 +251,29 @@ fun AppNavigationDrawer(
                     NavigationDrawerItem(
                         label = { Text("Backup Database...") },
                         selected = false,
-                        onClick = { onBackupRequested() },
+                        onClick = {
+                            scope.launch { drawerState.close() }
+                            onBackupRequested()
+                        },
                         modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                     )
                     NavigationDrawerItem(
                         label = { Text("Restore Database...") },
                         selected = false,
-                        onClick = { onRestoreRequested() },
+                        onClick = {
+                            scope.launch { drawerState.close() }
+                            onRestoreRequested()
+                        },
                         modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                     )
                     if (onSwitchDatabaseRequested != null) {
                         NavigationDrawerItem(
                             label = { Text("Switch Database...") },
                             selected = false,
-                            onClick = { onSwitchDatabaseRequested() },
+                            onClick = {
+                                scope.launch { drawerState.close() }
+                                onSwitchDatabaseRequested()
+                            },
                             modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                         )
                     }
@@ -263,7 +281,10 @@ fun AppNavigationDrawer(
                         NavigationDrawerItem(
                             label = { Text("Delete Database...") },
                             selected = false,
-                            onClick = { onDeleteDatabaseRequested() },
+                            onClick = {
+                                scope.launch { drawerState.close() }
+                                onDeleteDatabaseRequested()
+                            },
                             modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                         )
                     }
@@ -334,8 +355,8 @@ fun AppNavigationDrawer(
                             label = { Text("Default Item Fields...") },
                             selected = false,
                             onClick = {
-                                onShowCoreSchemaEditor()
                                 scope.launch { drawerState.close() }
+                                onShowCoreSchemaEditor()
                             },
                             modifier = Modifier.padding(start = 48.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                         )
@@ -343,8 +364,8 @@ fun AppNavigationDrawer(
                             label = { Text("Import Overrides (Global)...") },
                             selected = false,
                             onClick = {
-                                onShowImportOverridesEditor()
                                 scope.launch { drawerState.close() }
+                                onShowImportOverridesEditor()
                             },
                             modifier = Modifier.padding(start = 48.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                         )
@@ -366,8 +387,8 @@ fun AppNavigationDrawer(
                     label = { Text("About") },
                     selected = false,
                     onClick = {
-                        onShowAboutDialog()
                         scope.launch { drawerState.close() }
+                        onShowAboutDialog()
                     },
                     modifier = Modifier.padding(Dimens.paddingSmall),
                 )
