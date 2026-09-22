@@ -195,7 +195,7 @@ fun App(
                                     scope.launch { onImportRequested() }
                                 },
                                 onExportCsvRequested = onExportRequested,
-                                onQuickSwitch = { navigationStack.navigateTo(AppDestination.Inventory) },
+                                onQuickSwitch = { navigationStack.replaceCurrent(AppDestination.Inventory) },
                             )
 
                         is AppDestination.Inventory ->
@@ -211,7 +211,7 @@ fun App(
                                     )
                                 },
                                 onExportRequested = onExportRequested,
-                                onQuickSwitch = { navigationStack.navigateTo(AppDestination.Catalog) },
+                                onQuickSwitch = { navigationStack.replaceCurrent(AppDestination.Catalog) },
                             )
                         is AppDestination.ReferenceData ->
                             ReferenceDataScreen(

@@ -186,4 +186,25 @@ class NavigationStackTest {
         assertTrue(nav.popBack(fallback = AppDestination.Catalog))
         assertEquals(AppDestination.Catalog, nav.currentDestination)
     }
+
+    @Test
+    fun testQuickSwitchDoesNotGrowStack() {
+        val nav = NavigationStack()
+        assertEquals(1, nav.size)
+        assertEquals(AppDestination.Catalog, nav.currentDestination)
+
+        nav.replaceCurrent(AppDestination.Inventory)
+        assertEquals(1, nav.size)
+        assertEquals(AppDestination.Inventory, nav.currentDestination)
+
+        nav.replaceCurrent(AppDestination.Catalog)
+        assertEquals(1, nav.size)
+        assertEquals(AppDestination.Catalog, nav.currentDestination)
+
+        nav.replaceCurrent(AppDestination.Inventory)
+        assertEquals(1, nav.size)
+        assertEquals(AppDestination.Inventory, nav.currentDestination)
+
+        assertFalse(nav.canPopBack)
+    }
 }
