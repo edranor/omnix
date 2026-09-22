@@ -1,3 +1,5 @@
+@file:OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+
 package org.edranor.omnix.ui.components.table
 
 import kotlinx.serialization.encodeToString
@@ -22,118 +24,7 @@ class LayoutSettingsManager(
     private val defaultsManager = LayoutDefaultsManager()
     private val json = Json { ignoreUnknownKeys = true }
 
-    private fun resolveColumn(
-        id: String,
-        allColMap: Map<String, TableColumn>,
-    ): TableColumn? {
-        if (allColMap.containsKey(id)) return allColMap[id]
-
-        // Core schema unification migration
-        val baseName = id.removePrefix("fix_").removePrefix("dyn_")
-
-        // 1. First try matching the raw un-prefixed name directly (exact case)
-        if (allColMap.containsKey(baseName)) return allColMap[baseName]
-
-        // 2. Try case-insensitive match
-        val insensitiveMatch = allColMap.values.find { it.id.equals(baseName, ignoreCase = true) }
-        if (insensitiveMatch != null) return insensitiveMatch
-
-        // 3. Fallback for legacy database snake_case names
-        return when (baseName.lowercase()) {
-            "image", "image_gallery" -> allColMap["Images"]
-            "catalog", "catalog_code" -> allColMap["Catalog Ref"]
-            "title" -> allColMap["Title"]
-            "issued", "issue_date" -> allColMap["Issue Date"]
-            "issue_year" -> allColMap["Issue Year"]
-            "country" -> allColMap["Country"]
-            "face_value" -> allColMap["Face Value"]
-            "denomination" -> allColMap["Denomination"]
-            "source_ref", "source_id", "source id", "data source item id", "data_source_item_id" ->
-                allColMap["Data Source Item ID"] ?: allColMap["Source ID"]
-            "data_source", "data source" -> allColMap["Data Source"]
-            "publisher" -> allColMap["Publisher"]
-            "category" -> allColMap["Category"]
-            "location" -> allColMap["Location"]
-            "quantity" -> allColMap["Quantity"]
-            "inventory_status", "status" -> allColMap["Inventory Status"]
-            "purchase_price" -> allColMap["Purchase Price"]
-            "current_value" -> allColMap["Current Value"]
-            "acquired_from" -> allColMap["Acquired From"]
-            "sold_price" -> allColMap["Sold Price"]
-            "sold_date" -> allColMap["Sold Date"]
-            "disposition_notes" -> allColMap["Disposition Notes"]
-            "realized_gain_loss", "gain_loss" -> allColMap["Gain / Loss"]
-            "unrealized_gain_loss" -> allColMap["Unrealized Gain / Loss"]
-            "acquisition_date" -> allColMap["Acquisition Date"]
-            else -> null
-        }
-    }
-
-    private fun normalizeColumnName(name: String): String {
-        val base = name.removePrefix("fix_").removePrefix("dyn_").trim()
-        return when (base.lowercase()) {
-            "image", "image_gallery" -> "Images"
-            "catalog", "catalog_code" -> "Catalog Ref"
-            "title" -> "Title"
-            "issued", "issue_date" -> "Issue Date"
-            "issue_year" -> "Issue Year"
-            "country" -> "Country"
-            "face_value" -> "Face Value"
-            "denomination" -> "Denomination"
-            "source_ref", "source_id", "source id", "data source item id", "data_source_item_id" -> "Data Source Item ID"
-            "data_source", "data source" -> "Data Source"
-            "publisher" -> "Publisher"
-            "category" -> "Category"
-            "location" -> "Location"
-            "quantity" -> "Quantity"
-            "inventory_status", "status" -> "Inventory Status"
-            "purchase_price" -> "Purchase Price"
-            "current_value" -> "Current Value"
-            "acquired_from" -> "Acquired From"
-            "sold_price" -> "Sold Price"
-            "sold_date" -> "Sold Date"
-            "disposition_notes" -> "Disposition Notes"
-            "realized_gain_loss", "gain_loss" -> "Gain / Loss"
-            "unrealized_gain_loss" -> "Unrealized Gain / Loss"
-            "acquisition_date" -> "Acquisition Date"
-            else -> base
-        }
-    }
-
-    private fun mergeWithAllColumns(
-        layoutFields: List<LayoutField>,
-        allColumns: List<TableColumn>,
-        scope: LayoutScope? = null,
-    ): List<LayoutField> {
-        val allColMap = allColumns.associateBy { it.id }
-
-        val resolvedLayoutFields =
-            layoutFields.mapNotNull { field ->
-                val resolvedCol = resolveColumn(field.name, allColMap)
-                if (resolvedCol != null) {
-                    field.copy(name = resolvedCol.id)
-                } else {
-                    null
-                }
-            }.distinctBy { it.name }
-
-        val existingIds = resolvedLayoutFields.map { it.name }.toSet()
-        val isAutoDiscover = layoutFields.isEmpty()
-        val defaultCols = if (scope?.isInventory == true) TableColumn.defaultInventoryColumns else TableColumn.defaultColumns
-        val defaultIds = defaultCols.map { it.id }.toSet()
-        val missing =
-            allColumns.filter { !existingIds.contains(it.id) }.map {
-                val isVisible = if (isAutoDiscover) defaultIds.contains(it.id) else false
-                LayoutField(
-                    name = it.id,
-                    visible = isVisible,
-                    weight = it.weight,
-                    wrap = it.wrap,
-                    reserveSpace = it.reserveSpace,
-                )
-            }
-        return resolvedLayoutFields + missing
-    }
+    private fun normalizeColumnName(name: String): String = LegacyColumnResolver.normalizeColumnName(name)
 
     /**
      * Constructs the settings key for the given layout scope and category.
@@ -262,6 +153,34 @@ class LayoutSettingsManager(
         saveLayout(layout.copy(categoryId = categoryId ?: "default", properties = newProps))
     }
 
+    private inline fun updateOrAddField(
+        categoryId: String?,
+        scope: LayoutScope,
+        fieldId: String,
+        categoryCode: String? = null,
+        transform: (LayoutField) -> LayoutField,
+        createDefault: (String) -> LayoutField,
+    ) {
+        val layout = loadLayout(categoryId, scope, categoryCode)
+        val fields = layout.template.toMutableList()
+        val cleanFieldId = normalizeColumnName(fieldId)
+        val matchingIndices =
+            fields.indices.filter {
+                normalizeColumnName(fields[it].name).equals(cleanFieldId, ignoreCase = true)
+            }
+        if (matchingIndices.isNotEmpty()) {
+            val firstIndex = matchingIndices.first()
+            fields[firstIndex] = transform(fields[firstIndex]).copy(name = fieldId)
+            // Remove any duplicates starting from the back
+            for (i in matchingIndices.drop(1).reversed()) {
+                fields.removeAt(i)
+            }
+        } else {
+            fields.add(createDefault(fieldId))
+        }
+        saveLayout(layout.copy(categoryId = categoryId ?: "default", template = fields))
+    }
+
     /**
      * Updates whether a specific field is visible in the layout template.
      *
@@ -278,24 +197,14 @@ class LayoutSettingsManager(
         visible: Boolean,
         categoryCode: String? = null,
     ) {
-        val layout = loadLayout(categoryId, scope, categoryCode)
-        val fields = layout.template.toMutableList()
-        val cleanFieldId = normalizeColumnName(fieldId)
-        val matchingIndices =
-            fields.indices.filter {
-                normalizeColumnName(fields[it].name).equals(cleanFieldId, ignoreCase = true)
-            }
-        if (matchingIndices.isNotEmpty()) {
-            val firstIndex = matchingIndices.first()
-            fields[firstIndex] = fields[firstIndex].copy(name = fieldId, visible = visible)
-            // Remove any duplicates starting from the back
-            for (i in matchingIndices.drop(1).reversed()) {
-                fields.removeAt(i)
-            }
-        } else {
-            fields.add(LayoutField(name = fieldId, visible = visible))
-        }
-        saveLayout(layout.copy(categoryId = categoryId ?: "default", template = fields))
+        updateOrAddField(
+            categoryId = categoryId,
+            scope = scope,
+            fieldId = fieldId,
+            categoryCode = categoryCode,
+            transform = { it.copy(visible = visible) },
+            createDefault = { LayoutField(name = it, visible = visible) },
+        )
     }
 
     /**
@@ -344,23 +253,14 @@ class LayoutSettingsManager(
         alignment: String,
         categoryCode: String? = null,
     ) {
-        val layout = loadLayout(categoryId, scope, categoryCode)
-        val fields = layout.template.toMutableList()
-        val cleanFieldId = normalizeColumnName(fieldId)
-        val matchingIndices =
-            fields.indices.filter {
-                normalizeColumnName(fields[it].name).equals(cleanFieldId, ignoreCase = true)
-            }
-        if (matchingIndices.isNotEmpty()) {
-            val firstIndex = matchingIndices.first()
-            fields[firstIndex] = fields[firstIndex].copy(name = fieldId, alignment = alignment)
-            for (i in matchingIndices.drop(1).reversed()) {
-                fields.removeAt(i)
-            }
-        } else {
-            fields.add(LayoutField(name = fieldId, alignment = alignment))
-        }
-        saveLayout(layout.copy(categoryId = categoryId ?: "default", template = fields))
+        updateOrAddField(
+            categoryId = categoryId,
+            scope = scope,
+            fieldId = fieldId,
+            categoryCode = categoryCode,
+            transform = { it.copy(alignment = alignment) },
+            createDefault = { LayoutField(name = it, alignment = alignment) },
+        )
     }
 
     /**
@@ -379,23 +279,14 @@ class LayoutSettingsManager(
         weight: Float,
         categoryCode: String? = null,
     ) {
-        val layout = loadLayout(categoryId, scope, categoryCode)
-        val fields = layout.template.toMutableList()
-        val cleanFieldId = normalizeColumnName(fieldId)
-        val matchingIndices =
-            fields.indices.filter {
-                normalizeColumnName(fields[it].name).equals(cleanFieldId, ignoreCase = true)
-            }
-        if (matchingIndices.isNotEmpty()) {
-            val firstIndex = matchingIndices.first()
-            fields[firstIndex] = fields[firstIndex].copy(name = fieldId, weight = weight)
-            for (i in matchingIndices.drop(1).reversed()) {
-                fields.removeAt(i)
-            }
-        } else {
-            fields.add(LayoutField(name = fieldId, weight = weight))
-        }
-        saveLayout(layout.copy(categoryId = categoryId ?: "default", template = fields))
+        updateOrAddField(
+            categoryId = categoryId,
+            scope = scope,
+            fieldId = fieldId,
+            categoryCode = categoryCode,
+            transform = { it.copy(weight = weight) },
+            createDefault = { LayoutField(name = it, weight = weight) },
+        )
     }
 
     /**
@@ -414,23 +305,14 @@ class LayoutSettingsManager(
         wrap: Boolean,
         categoryCode: String? = null,
     ) {
-        val layout = loadLayout(categoryId, scope, categoryCode)
-        val fields = layout.template.toMutableList()
-        val cleanFieldId = normalizeColumnName(fieldId)
-        val matchingIndices =
-            fields.indices.filter {
-                normalizeColumnName(fields[it].name).equals(cleanFieldId, ignoreCase = true)
-            }
-        if (matchingIndices.isNotEmpty()) {
-            val firstIndex = matchingIndices.first()
-            fields[firstIndex] = fields[firstIndex].copy(name = fieldId, wrap = wrap)
-            for (i in matchingIndices.drop(1).reversed()) {
-                fields.removeAt(i)
-            }
-        } else {
-            fields.add(LayoutField(name = fieldId, wrap = wrap))
-        }
-        saveLayout(layout.copy(categoryId = categoryId ?: "default", template = fields))
+        updateOrAddField(
+            categoryId = categoryId,
+            scope = scope,
+            fieldId = fieldId,
+            categoryCode = categoryCode,
+            transform = { it.copy(wrap = wrap) },
+            createDefault = { LayoutField(name = it, wrap = wrap) },
+        )
     }
 
     /**
@@ -449,23 +331,14 @@ class LayoutSettingsManager(
         reserveSpace: Boolean,
         categoryCode: String? = null,
     ) {
-        val layout = loadLayout(categoryId, scope, categoryCode)
-        val fields = layout.template.toMutableList()
-        val cleanFieldId = normalizeColumnName(fieldId)
-        val matchingIndices =
-            fields.indices.filter {
-                normalizeColumnName(fields[it].name).equals(cleanFieldId, ignoreCase = true)
-            }
-        if (matchingIndices.isNotEmpty()) {
-            val firstIndex = matchingIndices.first()
-            fields[firstIndex] = fields[firstIndex].copy(name = fieldId, reserveSpace = reserveSpace)
-            for (i in matchingIndices.drop(1).reversed()) {
-                fields.removeAt(i)
-            }
-        } else {
-            fields.add(LayoutField(name = fieldId, reserveSpace = reserveSpace))
-        }
-        saveLayout(layout.copy(categoryId = categoryId ?: "default", template = fields))
+        updateOrAddField(
+            categoryId = categoryId,
+            scope = scope,
+            fieldId = fieldId,
+            categoryCode = categoryCode,
+            transform = { it.copy(reserveSpace = reserveSpace) },
+            createDefault = { LayoutField(name = it, reserveSpace = reserveSpace) },
+        )
     }
 
     // --- Legacy UI Model Support ---
@@ -486,24 +359,7 @@ class LayoutSettingsManager(
         categoryCode: String? = null,
     ): TableLayoutSettings {
         val layout = loadLayout(categoryId, scope, categoryCode)
-        val mergedFields = mergeWithAllColumns(layout.template, allColumns, scope)
-        val visibleIds = mergedFields.filter { it.visible }.map { it.name }
-        val allColMap = allColumns.associateBy { it.id }
-        val visibleColumns =
-            visibleIds.mapNotNull {
-                allColMap[it] ?: if (it.startsWith("spacer_")) TableColumn.Spacer(it) else null
-            }
-
-        return TableLayoutSettings(
-            visibleColumns = visibleColumns,
-            columnSpacing = layout.properties["columnSpacing"]?.toFloatOrNull() ?: 16f,
-            titleFieldCount = layout.properties["titleFieldCount"]?.toIntOrNull() ?: 0,
-            repeatedTitleColumnIds =
-                layout.properties["repeatedTitleColumnIds"]?.split(",")
-                    ?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
-            abbreviations = loadAbbreviations(layout),
-            imageBackground = layout.properties["imageBackground"],
-        )
+        return TableLayoutAdapter.load(layout, allColumns, scope)
     }
 
     /**
@@ -522,60 +378,7 @@ class LayoutSettingsManager(
         categoryCode: String? = null,
     ): CardLayoutSettings {
         val layout = loadLayout(categoryId, scope, categoryCode)
-        val mergedFields = mergeWithAllColumns(layout.template, allColumns, scope)
-        val visibleIds = mergedFields.filter { it.visible }.map { it.name }
-        val allColMap = allColumns.associateBy { it.id }
-        val visibleColumns =
-            visibleIds.mapNotNull {
-                allColMap[it] ?: if (it.startsWith("spacer_")) TableColumn.Spacer(it) else null
-            }
-
-        val fieldWraps = mutableMapOf<String, Boolean>()
-        val fieldReserveSpaces = mutableMapOf<String, Boolean>()
-        for (f in layout.template) {
-            fieldWraps[f.name] = f.wrap
-            fieldReserveSpaces[f.name] = f.reserveSpace
-            val resolved = resolveColumn(f.name, allColMap)
-            if (resolved != null) {
-                fieldWraps[resolved.id] = f.wrap
-                fieldReserveSpaces[resolved.id] = f.reserveSpace
-            }
-        }
-        for (f in mergedFields) {
-            if (!fieldWraps.containsKey(f.name)) {
-                fieldWraps[f.name] = f.wrap
-            }
-            if (!fieldReserveSpaces.containsKey(f.name)) {
-                fieldReserveSpaces[f.name] = f.reserveSpace
-            }
-        }
-
-        return CardLayoutSettings(
-            visibleColumns = visibleColumns,
-            columnSpacing = layout.properties["columnSpacing"]?.toFloatOrNull() ?: 32f,
-            imageSpacing = layout.properties["imageSpacing"]?.toFloatOrNull() ?: 16f,
-            imageSize = layout.properties["imageSize"]?.toFloatOrNull() ?: 120f,
-            maxHeight = layout.properties["maxHeight"]?.toFloatOrNull() ?: 120f,
-            titleFieldCount = layout.properties["titleFieldCount"]?.toIntOrNull() ?: 1,
-            titleFontSize = layout.properties["titleFontSize"]?.toFloatOrNull() ?: 16f,
-            titleSpacing = layout.properties["titleSpacing"]?.toFloatOrNull() ?: 8f,
-            showImages = layout.properties["showImages"]?.toBooleanStrictOrNull() ?: true,
-            repeatedTitleColumnIds =
-                layout.properties["repeatedTitleColumnIds"]?.split(",")
-                    ?.filter { it.isNotBlank() }?.toSet() ?: emptySet(),
-            abbreviations = loadAbbreviations(layout),
-            imageBackground = layout.properties["imageBackground"],
-            labelWidth =
-                layout.properties["labelWidth"]?.toFloatOrNull()
-                    ?: layout.properties["labelColumnWidth"]?.toFloatOrNull()
-                    ?: 80f,
-            columnWidth =
-                layout.properties["columnWidth"]?.toFloatOrNull()
-                    ?: layout.properties["cardColumnWidth"]?.toFloatOrNull()
-                    ?: 230f,
-            fieldWraps = fieldWraps,
-            fieldReserveSpaces = fieldReserveSpaces,
-        )
+        return CardLayoutAdapter.load(layout, allColumns, scope)
     }
 
     /**
@@ -592,19 +395,7 @@ class LayoutSettingsManager(
         categoryCode: String? = null,
     ): GalleryLayoutSettings {
         val layout = loadLayout(categoryId, scope, categoryCode)
-
-        return GalleryLayoutSettings(
-            itemSize = layout.properties["itemSize"]?.toFloatOrNull() ?: 120f,
-            captionFieldId = layout.properties["captionFieldId"],
-            captionFieldId2 = layout.properties["captionFieldId2"],
-            captionFieldId3 = layout.properties["captionFieldId3"],
-            forceSquareAspect = layout.properties["forceSquareAspect"]?.toBooleanStrictOrNull() ?: false,
-            showImages = layout.properties["showImages"]?.toBooleanStrictOrNull() ?: true,
-            imageBackground = layout.properties["imageBackground"],
-            breakRowOnShapeChange = layout.properties["breakRowOnShapeChange"]?.toBooleanStrictOrNull() ?: false,
-            rowSpacing = layout.properties["rowSpacing"]?.toFloatOrNull() ?: 12f,
-            columnSpacing = layout.properties["columnSpacing"]?.toFloatOrNull() ?: 12f,
-        )
+        return GalleryLayoutAdapter.load(layout)
     }
 
     /**
@@ -623,61 +414,7 @@ class LayoutSettingsManager(
         categoryCode: String? = null,
     ): DetailLayoutSettings {
         val layout = loadLayout(categoryId, scope, categoryCode)
-        val layoutElementsJson = layout.properties["layoutElements"]
-        val layoutElements =
-            if (layoutElementsJson != null && layoutElementsJson.startsWith("[")) {
-                try {
-                    this.json.decodeFromString<List<LayoutNode>>(layoutElementsJson)
-                } catch (e: Exception) {
-                    // Migration path: Try parsing as old List<String>
-                    try {
-                        val stringList = this.json.decodeFromString<List<String>>(layoutElementsJson)
-                        stringList.map { str ->
-                            when {
-                                str.startsWith(
-                                    "__section:",
-                                ) ->
-                                    SectionNode(
-                                        id = org.edranor.omnix.core.utils.generateUuidString(),
-                                        name = str.removePrefix("__section:"),
-                                    )
-                                str.startsWith("__spacer:") -> SpacerNode(id = org.edranor.omnix.core.utils.generateUuidString())
-                                str.startsWith("__image:") -> ImageNode(id = org.edranor.omnix.core.utils.generateUuidString())
-                                else -> FieldNode(id = str)
-                            }
-                        }
-                    } catch (e2: Exception) {
-                        println("Failed to decode layoutElements: ${e.message}")
-                        emptyList()
-                    }
-                }
-            } else {
-                emptyList()
-            }
-
-        // Migrate legacy IDs in layoutElements
-        val migratedLayoutElements =
-            layoutElements.map { node ->
-                if (node is FieldNode) {
-                    val baseName = node.id.removePrefix("fix_").removePrefix("dyn_")
-                    val newBaseName = normalizeColumnName(baseName)
-                    if (newBaseName != node.id) {
-                        node.copy(id = newBaseName)
-                    } else {
-                        node
-                    }
-                } else {
-                    node
-                }
-            }
-
-        return DetailLayoutSettings(
-            layoutElements = migratedLayoutElements,
-            abbreviations = loadAbbreviations(layout),
-            variantHeadingExpression = layout.properties["variantHeadingExpression"],
-            variantSubHeadingExpression = layout.properties["variantSubHeadingExpression"],
-            imageBackground = layout.properties["imageBackground"],
-        )
+        return DetailLayoutAdapter.load(layout, json)
     }
 
     /**
@@ -695,24 +432,7 @@ class LayoutSettingsManager(
         categoryCode: String? = null,
     ) {
         val layout = loadLayout(categoryId, scope, categoryCode)
-        val props = layout.properties.toMutableMap()
-        props["layoutElements"] = this.json.encodeToString(settings.layoutElements)
-        if (settings.variantHeadingExpression != null) {
-            props["variantHeadingExpression"] = settings.variantHeadingExpression
-        } else {
-            props.remove("variantHeadingExpression")
-        }
-        if (settings.variantSubHeadingExpression != null) {
-            props["variantSubHeadingExpression"] = settings.variantSubHeadingExpression
-        } else {
-            props.remove("variantSubHeadingExpression")
-        }
-        if (settings.imageBackground != null) {
-            props["imageBackground"] = settings.imageBackground
-        } else {
-            props.remove("imageBackground")
-        }
-        props.remove("showVariantDescription")
+        val props = DetailLayoutAdapter.buildProperties(layout.properties, settings, json)
         saveLayout(layout.copy(categoryId = categoryId ?: "default", properties = props))
     }
 
@@ -732,52 +452,7 @@ class LayoutSettingsManager(
         categoryCode: String? = null,
     ): EditLayoutSettings {
         val layout = loadLayout(categoryId, scope, categoryCode)
-        val layoutElementsJson = layout.properties["layoutElements"]
-        val layoutElements =
-            if (layoutElementsJson != null && layoutElementsJson.startsWith("[")) {
-                try {
-                    this.json.decodeFromString<List<LayoutNode>>(layoutElementsJson)
-                } catch (e: Exception) {
-                    try {
-                        val stringList = this.json.decodeFromString<List<String>>(layoutElementsJson)
-                        stringList.map { str ->
-                            when {
-                                str.startsWith("sec_") -> SectionNode(id = str, name = str.removePrefix("sec_"))
-                                str.startsWith("sp_") -> SpacerNode(id = str)
-                                else -> FieldNode(id = str)
-                            }
-                        }
-                    } catch (e2: Exception) {
-                        emptyList()
-                    }
-                }
-            } else {
-                emptyList()
-            }
-
-        val migratedLayoutElements =
-            layoutElements.map { node ->
-                if (node is FieldNode) {
-                    val baseName = node.id.removePrefix("fix_").removePrefix("dyn_")
-                    val newBaseName = normalizeColumnName(baseName)
-                    if (newBaseName != node.id) {
-                        node.copy(id = newBaseName)
-                    } else {
-                        node
-                    }
-                } else {
-                    node
-                }
-            }
-
-        if (migratedLayoutElements.isNotEmpty()) {
-            return EditLayoutSettings(migratedLayoutElements)
-        }
-
-        // Fallback for legacy
-        val mergedFields = mergeWithAllColumns(layout.template, allColumns, scope)
-        val visibleFields = mergedFields.filter { it.visible }.map { org.edranor.omnix.ui.components.table.FieldNode(id = it.name) }
-        return EditLayoutSettings(visibleFields)
+        return EditLayoutAdapter.load(layout, allColumns, scope, json)
     }
 
     /**
@@ -795,18 +470,8 @@ class LayoutSettingsManager(
         categoryCode: String? = null,
     ) {
         val layout = loadLayout(categoryId, scope, categoryCode)
-        val props = layout.properties.toMutableMap()
-        props["layoutElements"] = this.json.encodeToString(layoutElements)
+        val props = EditLayoutAdapter.buildProperties(layout.properties, layoutElements, json)
         saveLayout(layout.copy(categoryId = categoryId ?: "default", properties = props))
-    }
-
-    private fun loadAbbreviations(layout: LayoutBlueprint): Map<String, String> {
-        val abbrevStr = layout.properties["abbreviations"]
-        if (abbrevStr.isNullOrBlank()) return emptyMap()
-        return abbrevStr.split(",").mapNotNull {
-            val parts = it.split(":", limit = 2)
-            if (parts.size == 2) parts[0] to parts[1] else null
-        }.toMap()
     }
 
     /**
@@ -887,12 +552,50 @@ class LayoutSettingsManager(
         return layout.template.associate { it.name to it.weight }
     }
 
+    private fun loadFieldFlag(
+        categoryId: String?,
+        scope: LayoutScope,
+        categoryCode: String?,
+        allColumns: List<TableColumn>,
+        fieldSelector: (LayoutField) -> Boolean,
+        columnSelector: (TableColumn) -> Boolean,
+    ): Map<String, Boolean> {
+        val layout = loadLayout(categoryId, scope, categoryCode)
+        if (allColumns.isEmpty()) {
+            val map = mutableMapOf<String, Boolean>()
+            for (f in layout.template) {
+                map[f.name] = fieldSelector(f)
+                val normalized = normalizeColumnName(f.name)
+                if (normalized != f.name) {
+                    map[normalized] = fieldSelector(f)
+                }
+            }
+            return map
+        }
+        val allColMap = allColumns.associateBy { it.id }
+        val map = mutableMapOf<String, Boolean>()
+        for (f in layout.template) {
+            map[f.name] = fieldSelector(f)
+            val resolved = LegacyColumnResolver.resolveColumn(f.name, allColMap)
+            if (resolved != null) {
+                map[resolved.id] = fieldSelector(f)
+            }
+        }
+        for (col in allColumns) {
+            if (!map.containsKey(col.id)) {
+                map[col.id] = columnSelector(col)
+            }
+        }
+        return map
+    }
+
     /**
      * Loads field wrap configurations for fields in the given scope and category.
      *
      * @param categoryId The ID of the category or null for default.
      * @param scope The layout scope.
      * @param categoryCode The category code for fallback default layouts.
+     * @param allColumns Optional list of all columns to resolve aliases and populate defaults.
      * @return A map of field ID to wrap boolean value.
      */
     fun loadFieldWraps(
@@ -901,33 +604,14 @@ class LayoutSettingsManager(
         categoryCode: String? = null,
         allColumns: List<TableColumn> = emptyList(),
     ): Map<String, Boolean> {
-        val layout = loadLayout(categoryId, scope, categoryCode)
-        if (allColumns.isEmpty()) {
-            val map = mutableMapOf<String, Boolean>()
-            for (f in layout.template) {
-                map[f.name] = f.wrap
-                val normalized = normalizeColumnName(f.name)
-                if (normalized != f.name) {
-                    map[normalized] = f.wrap
-                }
-            }
-            return map
-        }
-        val allColMap = allColumns.associateBy { it.id }
-        val map = mutableMapOf<String, Boolean>()
-        for (f in layout.template) {
-            map[f.name] = f.wrap
-            val resolved = resolveColumn(f.name, allColMap)
-            if (resolved != null) {
-                map[resolved.id] = f.wrap
-            }
-        }
-        for (col in allColumns) {
-            if (!map.containsKey(col.id)) {
-                map[col.id] = col.wrap
-            }
-        }
-        return map
+        return loadFieldFlag(
+            categoryId = categoryId,
+            scope = scope,
+            categoryCode = categoryCode,
+            allColumns = allColumns,
+            fieldSelector = { it.wrap },
+            columnSelector = { it.wrap },
+        )
     }
 
     /**
@@ -945,32 +629,13 @@ class LayoutSettingsManager(
         categoryCode: String? = null,
         allColumns: List<TableColumn> = emptyList(),
     ): Map<String, Boolean> {
-        val layout = loadLayout(categoryId, scope, categoryCode)
-        if (allColumns.isEmpty()) {
-            val map = mutableMapOf<String, Boolean>()
-            for (f in layout.template) {
-                map[f.name] = f.reserveSpace
-                val normalized = normalizeColumnName(f.name)
-                if (normalized != f.name) {
-                    map[normalized] = f.reserveSpace
-                }
-            }
-            return map
-        }
-        val allColMap = allColumns.associateBy { it.id }
-        val map = mutableMapOf<String, Boolean>()
-        for (f in layout.template) {
-            map[f.name] = f.reserveSpace
-            val resolved = resolveColumn(f.name, allColMap)
-            if (resolved != null) {
-                map[resolved.id] = f.reserveSpace
-            }
-        }
-        for (col in allColumns) {
-            if (!map.containsKey(col.id)) {
-                map[col.id] = col.reserveSpace
-            }
-        }
-        return map
+        return loadFieldFlag(
+            categoryId = categoryId,
+            scope = scope,
+            categoryCode = categoryCode,
+            allColumns = allColumns,
+            fieldSelector = { it.reserveSpace },
+            columnSelector = { it.reserveSpace },
+        )
     }
 }
