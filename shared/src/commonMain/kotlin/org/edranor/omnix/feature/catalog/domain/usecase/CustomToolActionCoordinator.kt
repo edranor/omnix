@@ -1,0 +1,87 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.catalog.domain.usecase
+
+import org.edranor.omnix.core.domain.tools.CustomTool
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+
+/**
+ * Coordinates external custom tool execution lifecycle, status reporting, and result notifications
+ * across catalog and inventory screens.
+ *
+ * @param executeToolUseCase The underlying use case executing tools against items.
+ */
+class CustomToolActionCoordinator(
+    private val executeToolUseCase: ExecuteToolUseCase,
+) {
+    /**
+     * Executes a tool on a single item.
+     *
+     * @param tool Custom tool to execute.
+     * @param item Target reference item.
+     * @param onStatusChange Callback updating running tool status name.
+     * @param onMessage Callback emitting user-facing result or error messages.
+     * @return True if the item was updated, false otherwise.
+     */
+    suspend fun executeTool(
+        tool: CustomTool,
+        item: ReferenceItemModel,
+        onStatusChange: (String?) -> Unit,
+        onMessage: suspend (String) -> Unit,
+    ): Boolean {
+        onStatusChange(tool.name)
+        try {
+            val result = executeToolUseCase.execute(tool, item)
+            result.errorMessage?.let { onMessage("Error: $it") }
+            result.displayMessage?.let { onMessage(it) }
+            return result.updatedItem != null
+        } finally {
+            onStatusChange(null)
+        }
+    }
+
+    /**
+     * Executes a tool across multiple items.
+     *
+     * @param tool Custom tool to execute.
+     * @param items List of target reference items.
+     * @param onStatusChange Callback updating running tool status name.
+     * @param onMessage Callback emitting user-facing result or error messages.
+     * @return True if one or more items were updated, false otherwise.
+     */
+    suspend fun executeToolOnMultiple(
+        tool: CustomTool,
+        items: List<ReferenceItemModel>,
+        onStatusChange: (String?) -> Unit,
+        onMessage: suspend (String) -> Unit,
+    ): Boolean {
+        onStatusChange(tool.name)
+        try {
+            val result = executeToolUseCase.executeBulk(tool, items)
+            result.errorMessage?.let { onMessage("Error: $it") }
+            result.displayMessage?.let { onMessage(it) }
+            if (result.updatedCount > 0) {
+                onMessage("Updated ${result.updatedCount} items")
+                return true
+            }
+            return false
+        } finally {
+            onStatusChange(null)
+        }
+    }
+}

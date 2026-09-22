@@ -99,8 +99,8 @@ fun ReferenceItemDetailsScreen(
     onUpdateShowTagsAsTab: (Boolean) -> Unit,
     coreSchema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>,
 ) {
-    LaunchedEffect(searchQuery, sortQuery, activeCategoryId) {
-        onIntent(ItemDetailsViewModel.Intent.InitNavigation(searchQuery, sortQuery, activeCategoryId))
+    LaunchedEffect(searchQuery, sortQuery, activeCategoryId, itemId) {
+        onIntent(ItemDetailsViewModel.Intent.InitNavigation(searchQuery, sortQuery, activeCategoryId, itemId))
     }
 
     val uriHandler = LocalUriHandler.current
@@ -227,8 +227,8 @@ fun ReferenceItemDetailsScreen(
             val activeCat = categories.find { it.id == activeCategoryId }
             org.edranor.omnix.feature.catalog.ui.components.ItemDetailsBottomAppBar(
                 activeDatabaseName = activeDatabaseName ?: "",
-                activeCategoryName = activeCat?.name ?: "",
-                currentDatasetName = currentDataset?.name ?: "",
+                activeCategoryName = activeCat?.name?.takeIf { it.isNotBlank() },
+                currentDatasetName = currentDataset?.name?.takeIf { it.isNotBlank() },
                 navState = navState,
                 totalCount = totalCount,
                 databaseTotalItems = databaseTotalItems,

@@ -595,6 +595,14 @@ fun App(
                                 coreSchema = catalogViewModel.getCoreSchema()
                             }
 
+                            val isFromInventory = dest.returnDestination is AppDestination.Inventory
+                            val inventoryViewModel =
+                                if (isFromInventory) {
+                                    org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel>()
+                                } else {
+                                    null
+                                }
+                            val inventoryState = inventoryViewModel?.state?.collectAsState()?.value
                             val itemState by itemViewModel.state.collectAsState()
 
                             org.edranor.omnix.feature.catalog.ui.ReferenceItemDetailsScreen(
@@ -607,11 +615,11 @@ fun App(
                                 onLoadImageBlob = itemViewModel::loadImageBlob,
                                 onGetOrphanKeys = itemViewModel::getOrphanKeys,
                                 onSearchReferenceItem = itemViewModel::searchReferenceItems,
-                                searchQuery = catalogState.searchQuery,
-                                sortQuery = catalogState.sortQuery,
-                                activeCategoryId = catalogState.activeCategoryId,
-                                activeDatabaseName = catalogState.activeDatabaseName,
-                                categories = catalogState.categories,
+                                searchQuery = if (isFromInventory && inventoryState != null) inventoryState.searchQuery else catalogState.searchQuery,
+                                sortQuery = if (isFromInventory && inventoryState != null) inventoryState.sortQuery else catalogState.sortQuery,
+                                activeCategoryId = if (isFromInventory && inventoryState != null) inventoryState.activeCategoryId else catalogState.activeCategoryId,
+                                activeDatabaseName = if (isFromInventory && inventoryState != null) inventoryState.activeDatabaseName else catalogState.activeDatabaseName,
+                                categories = if (isFromInventory && inventoryState != null) inventoryState.categories else catalogState.categories,
                                 savedDatasets = savedDatasets,
                                 totalCount = catalogState.totalItems,
                                 databaseTotalItems = catalogState.databaseTotalItems,

@@ -140,7 +140,12 @@ class ItemDetailsViewModel(
 
         data class ExecuteTool(val tool: CustomTool) : Intent
 
-        data class InitNavigation(val query: String, val sortQuery: String, val categoryId: String?) : Intent
+        data class InitNavigation(
+            val query: String,
+            val sortQuery: String,
+            val categoryId: String?,
+            val currentItemId: String? = null,
+        ) : Intent
 
         data object NavigateToNext : Intent
 
@@ -246,7 +251,7 @@ class ItemDetailsViewModel(
         when (intent) {
             is Intent.LoadItem -> loadItem(intent.id)
             is Intent.ExecuteTool -> executeTool(intent.tool)
-            is Intent.InitNavigation -> initNavigation(intent.query, intent.sortQuery, intent.categoryId)
+            is Intent.InitNavigation -> initNavigation(intent.query, intent.sortQuery, intent.categoryId, intent.currentItemId)
             is Intent.NavigateToNext -> navigateToNext()
             is Intent.NavigateToPrevious -> navigateToPrevious()
             is Intent.UpdateItemDetails -> updateItemDetails(intent)
@@ -275,7 +280,16 @@ class ItemDetailsViewModel(
             is Action.TagsLoaded -> state.copy(allTags = action.tags)
             is Action.PublishersLoaded -> state.copy(publishers = action.publishers)
             is Action.CountriesLoaded -> state.copy(countries = action.countries)
-            is Action.NavigationStateUpdated -> state.copy(navigationState = action.navigationState)
+            is Action.NavigationStateUpdated -> {
+                val currentId = _state.value.item?.id ?: activeItemId
+                val updatedNavState =
+                    if (action.navigationState.currentIndex == -1 && currentId != null) {
+                        navigationUseCase.updateCurrentIndex(action.navigationState, currentId)
+                    } else {
+                        action.navigationState
+                    }
+                state.copy(navigationState = updatedNavState)
+            }
             is Action.ItemLoaded ->
                 state.copy(
                     item = action.item,
@@ -361,14 +375,16 @@ class ItemDetailsViewModel(
         query: String,
         sortQuery: String,
         categoryId: String?,
+        currentItemId: String? = null,
     ) {
         viewModelScope.launch {
+            val targetId = currentItemId ?: _state.value.item?.id ?: activeItemId
             val navState =
                 navigationUseCase.computeNavigationState(
                     query = query,
                     sortQuery = sortQuery,
                     categoryId = categoryId,
-                    currentItemId = _state.value.item?.id,
+                    currentItemId = targetId,
                 )
             dispatch(Action.NavigationStateUpdated(navState))
         }

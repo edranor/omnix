@@ -29,13 +29,15 @@ import org.edranor.omnix.domain.query.SortExpr
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.CoreSchemaManager
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
-import org.edranor.omnix.feature.catalog.domain.QueryChipHelper
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.ToolExecutor
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.usecase.CategorySchemaUseCases
+import org.edranor.omnix.feature.catalog.domain.usecase.CustomToolActionCoordinator
 import org.edranor.omnix.feature.catalog.domain.usecase.ExecuteToolUseCase
+import org.edranor.omnix.feature.catalog.presentation.QueryFilterCoordinator
+import org.edranor.omnix.feature.catalog.presentation.QueryFilterState
 import org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.inventory.domain.LocationModel
@@ -87,6 +89,8 @@ data class InventoryListViewState(
  * @param toolExecutor Engine for launching external custom tools or plugins.
  * @param customToolsManager Manager of configured custom tools.
  * @param imageRepository Optional repository for querying image blobs.
+ * @param queryFilterCoordinator Coordinator managing search, sort, and category filtering.
+ * @param customToolActionCoordinator Coordinator managing custom tool execution workflows.
  */
 class InventoryListViewModel(
     private val repository: InventoryRepository,
@@ -100,6 +104,8 @@ class InventoryListViewModel(
     toolExecutor: ToolExecutor? = null,
     private val customToolsManager: CustomToolsManager? = null,
     imageRepository: ImageRepository? = null,
+    queryFilterCoordinator: QueryFilterCoordinator? = null,
+    customToolActionCoordinator: CustomToolActionCoordinator? = null,
 ) : ViewModel() {
     private val imageRepository: ImageRepository? =
         imageRepository ?: (referenceItemsRepository as? ImageRepository)
@@ -109,6 +115,14 @@ class InventoryListViewModel(
             ExecuteToolUseCase(toolExecutor, referenceItemsRepository, this.imageRepository)
         } else {
             null
+        }
+
+    private val queryFilterCoordinator: QueryFilterCoordinator =
+        queryFilterCoordinator ?: QueryFilterCoordinator(settingsRepository)
+
+    private val customToolActionCoordinator: CustomToolActionCoordinator? =
+        customToolActionCoordinator ?: executeToolUseCase?.let {
+            CustomToolActionCoordinator(it)
         }
 
     private val _uiEvents = MutableSharedFlow<String>()
@@ -437,16 +451,10 @@ class InventoryListViewModel(
      */
     fun processIntent(intent: Intent) {
         when (intent) {
-            is Intent.SetSearchQuery -> {
-                val searchChips = QueryChipHelper.parseSearchChips(intent.query)
-                _state.value = reduce(_state.value, Action.SearchQueryUpdated(intent.query, searchChips))
-            }
+            is Intent.SetSearchQuery -> _state.value = reduce(_state.value, Action.SearchQueryUpdated(intent.query))
             is Intent.SetPage -> _state.value = reduce(_state.value, Action.PageUpdated(intent.page))
             is Intent.SetActiveCategory -> _state.value = reduce(_state.value, Action.ActiveCategoryUpdated(intent.categoryId))
-            is Intent.SetSortQuery -> {
-                val sortChips = QueryChipHelper.parseSortChips(intent.query)
-                _state.value = reduce(_state.value, Action.SortQueryUpdated(intent.query, sortChips))
-            }
+            is Intent.SetSortQuery -> _state.value = reduce(_state.value, Action.SortQueryUpdated(intent.query))
             is Intent.Refresh -> _state.value = reduce(_state.value, Action.Refreshed)
             is Intent.SaveDataset -> saveDataset(intent.name, intent.query, intent.sortQuery)
             is Intent.DeleteDataset -> deleteDataset(intent.id)
@@ -479,25 +487,66 @@ class InventoryListViewModel(
         }
     }
 
+    private fun InventoryListViewState.toQueryFilterState() =
+        QueryFilterState(
+            searchQuery = searchQuery,
+            sortQuery = sortQuery,
+            activeCategoryId = activeCategoryId,
+            currentPage = currentPage,
+            searchChips = searchChips,
+            sortChips = sortChips,
+        )
+
+    private fun InventoryListViewState.applyQueryFilter(filter: QueryFilterState) =
+        copy(
+            searchQuery = filter.searchQuery,
+            sortQuery = filter.sortQuery,
+            activeCategoryId = filter.activeCategoryId,
+            currentPage = filter.currentPage,
+            searchChips = filter.searchChips,
+            sortChips = filter.sortChips,
+        )
+
     private fun reduce(
         state: InventoryListViewState,
         action: Action,
     ): InventoryListViewState {
         return when (action) {
-            is Action.SearchQueryUpdated ->
-                state.copy(
-                    searchQuery = action.query,
-                    searchChips = action.searchChips,
-                    currentPage = 0,
-                )
-            is Action.PageUpdated -> state.copy(currentPage = action.page)
-            is Action.ActiveCategoryUpdated -> state.copy(activeCategoryId = action.categoryId, currentPage = 0)
-            is Action.SortQueryUpdated ->
-                state.copy(
-                    sortQuery = action.query,
-                    sortChips = action.sortChips,
-                    currentPage = 0,
-                )
+            is Action.SearchQueryUpdated -> {
+                val filter =
+                    queryFilterCoordinator.onSearchQueryUpdated(
+                        state.toQueryFilterState(),
+                        action.query,
+                        persist = false,
+                    )
+                state.applyQueryFilter(filter)
+            }
+            is Action.PageUpdated -> {
+                val filter =
+                    queryFilterCoordinator.onPageUpdated(
+                        state.toQueryFilterState(),
+                        action.page,
+                    )
+                state.applyQueryFilter(filter)
+            }
+            is Action.ActiveCategoryUpdated -> {
+                val filter =
+                    queryFilterCoordinator.onActiveCategoryUpdated(
+                        state.toQueryFilterState(),
+                        action.categoryId,
+                        persist = false,
+                    )
+                state.applyQueryFilter(filter)
+            }
+            is Action.SortQueryUpdated -> {
+                val filter =
+                    queryFilterCoordinator.onSortQueryUpdated(
+                        state.toQueryFilterState(),
+                        action.query,
+                        persist = false,
+                    )
+                state.applyQueryFilter(filter)
+            }
             is Action.Refreshed -> state.copy(refreshTrigger = state.refreshTrigger + 1)
             is Action.DynamicDetailsDiscovered -> state.copy(dynamicDetails = action.keys)
         }
@@ -644,18 +693,17 @@ class InventoryListViewModel(
         item: ReferenceItemModel,
     ) {
         viewModelScope.launch {
-            val useCase = executeToolUseCase ?: return@launch
-            _state.update { it.copy(runningToolName = tool.name) }
-            try {
-                val result = useCase.execute(tool, item)
-                result.errorMessage?.let { _uiEvents.emit("Error: $it") }
-                result.displayMessage?.let { _uiEvents.emit(it) }
-                if (result.updatedItem != null) {
-                    _uiEvents.emit("Updated item")
-                    _state.value = _state.value.copy(refreshTrigger = _state.value.refreshTrigger + 1)
-                }
-            } finally {
-                _state.update { it.copy(runningToolName = null) }
+            val coordinator = customToolActionCoordinator ?: return@launch
+            val updated =
+                coordinator.executeTool(
+                    tool = tool,
+                    item = item,
+                    onStatusChange = { runningName -> _state.update { it.copy(runningToolName = runningName) } },
+                    onMessage = { msg -> _uiEvents.emit(msg) },
+                )
+            if (updated) {
+                _uiEvents.emit("Updated item")
+                _state.value = _state.value.copy(refreshTrigger = _state.value.refreshTrigger + 1)
             }
         }
     }
@@ -668,18 +716,16 @@ class InventoryListViewModel(
         items: List<ReferenceItemModel>,
     ) {
         viewModelScope.launch {
-            val useCase = executeToolUseCase ?: return@launch
-            _state.update { it.copy(runningToolName = tool.name) }
-            try {
-                val result = useCase.executeBulk(tool, items)
-                result.errorMessage?.let { _uiEvents.emit("Error: $it") }
-                result.displayMessage?.let { _uiEvents.emit(it) }
-                if (result.updatedCount > 0) {
-                    _uiEvents.emit("Updated ${result.updatedCount} items")
-                    _state.value = _state.value.copy(refreshTrigger = _state.value.refreshTrigger + 1)
-                }
-            } finally {
-                _state.update { it.copy(runningToolName = null) }
+            val coordinator = customToolActionCoordinator ?: return@launch
+            val updated =
+                coordinator.executeToolOnMultiple(
+                    tool = tool,
+                    items = items,
+                    onStatusChange = { runningName -> _state.update { it.copy(runningToolName = runningName) } },
+                    onMessage = { msg -> _uiEvents.emit(msg) },
+                )
+            if (updated) {
+                _state.value = _state.value.copy(refreshTrigger = _state.value.refreshTrigger + 1)
             }
         }
     }

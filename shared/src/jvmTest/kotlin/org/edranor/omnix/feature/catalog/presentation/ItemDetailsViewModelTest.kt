@@ -592,6 +592,43 @@ class ItemDetailsViewModelTest {
         }
 
     @Test
+    fun testInitNavigation_whenCalledBeforeLoadItem_resolvesCurrentIndexCorrectly() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_nav2", "code_nav2", "Nav Category 2", "[]", "[]", null)
+
+            val itemA =
+                ReferenceItemModel(
+                    id = "nav2_item_1",
+                    categoryId = CategoryId("cat_nav2"),
+                    categoryCode = null, categoryName = null, countryId = null,
+                    countryName = null, countryShortName = null, title = "Alpha",
+                    issueYear = 2020, faceValueNum = null, denominationId = null,
+                    denominationName = null, denominationSymbol = null,
+                    denominationDisplayName = null, denominationIsSymbolPrefix = false,
+                    catalogCode = null, defaultCatalogName = null, details = emptyMap(),
+                )
+            val itemB = itemA.copy(id = "nav2_item_2", title = "Beta", issueYear = 2021)
+            referenceItemsRepository.insertReferenceItem(itemA)
+            referenceItemsRepository.insertReferenceItem(itemB)
+
+            // When InitNavigation is called concurrently with currentItemId passed before LoadItem completes
+            viewModel.processIntent(
+                ItemDetailsViewModel.Intent.InitNavigation(
+                    query = "",
+                    sortQuery = "title ASC",
+                    categoryId = "cat_nav2",
+                    currentItemId = "nav2_item_2",
+                ),
+            )
+            viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem("nav2_item_2"))
+            advanceUntilIdle()
+
+            assertEquals(2, viewModel.state.value.navigationState.total)
+            assertEquals(1, viewModel.state.value.navigationState.currentIndex)
+            assertEquals("nav2_item_2", viewModel.state.value.item?.id)
+        }
+
+    @Test
     fun testLoadingNewItemCancelsPreviousCollectorsAndPreventsImageLeakage() =
         runTest {
             database.collectiblesQueries.insertCategory("cat_leak", "code_leak", "Leak Category", "[]", "[]", null)

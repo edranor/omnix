@@ -38,28 +38,25 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.core.domain.tools.CustomToolsManager
-import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.data.repository.DatabaseSettingsEventBus
 import org.edranor.omnix.domain.query.SortQueryState
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.CoreSchemaManager
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
-import org.edranor.omnix.feature.catalog.domain.QueryChipHelper
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.ToolExecutor
 import org.edranor.omnix.feature.catalog.domain.VariantType
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.VariantsRepository
+import org.edranor.omnix.feature.catalog.domain.usecase.BulkInventoryOperationsUseCase
 import org.edranor.omnix.feature.catalog.domain.usecase.CategorySchemaUseCases
+import org.edranor.omnix.feature.catalog.domain.usecase.CustomToolActionCoordinator
 import org.edranor.omnix.feature.catalog.domain.usecase.DeleteCatalogItemsUseCase
 import org.edranor.omnix.feature.catalog.domain.usecase.ExecuteToolUseCase
 import org.edranor.omnix.feature.catalog.domain.usecase.ExportUseCases
 import org.edranor.omnix.feature.catalog.domain.usecase.ImageManagementUseCases
 import org.edranor.omnix.feature.catalog.domain.usecase.SearchUseCases
-import org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel
-import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
-import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.inventory.domain.LocationModel
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 import org.edranor.omnix.feature.referencedata.domain.ConditionModel
@@ -86,6 +83,9 @@ import org.edranor.omnix.ui.components.table.LayoutMode
  * @param inventoryRepository Repository for storage location lookup.
  * @param variantsRepository Repository for querying variant hierarchies.
  * @param imageRepository Repository for loading image blobs.
+ * @param queryFilterCoordinator Coordinator managing search, sort, and category filtering.
+ * @param bulkInventoryOperationsUseCase Use case managing bulk addition to inventory or wishlist.
+ * @param customToolActionCoordinator Coordinator managing custom tool execution workflows.
  */
 @Suppress("TooManyFunctions")
 class CatalogViewModel(
@@ -107,6 +107,9 @@ class CatalogViewModel(
     private val conditionsRepository: ConditionsRepository? = null,
     variantsRepository: VariantsRepository? = null,
     imageRepository: ImageRepository? = null,
+    queryFilterCoordinator: QueryFilterCoordinator? = null,
+    bulkInventoryOperationsUseCase: BulkInventoryOperationsUseCase? = null,
+    customToolActionCoordinator: CustomToolActionCoordinator? = null,
 ) : ViewModel() {
     private val variantsRepository: VariantsRepository? =
         variantsRepository ?: (repository as? VariantsRepository)
@@ -119,6 +122,16 @@ class CatalogViewModel(
             ExecuteToolUseCase(toolExecutor, repository, this.imageRepository)
         } else {
             null
+        }
+    private val queryFilterCoordinator: QueryFilterCoordinator =
+        queryFilterCoordinator ?: QueryFilterCoordinator(settingsRepository)
+    private val bulkInventoryOperationsUseCase: BulkInventoryOperationsUseCase? =
+        bulkInventoryOperationsUseCase ?: inventoryRepository?.let {
+            BulkInventoryOperationsUseCase(repository, it)
+        }
+    private val customToolActionCoordinator: CustomToolActionCoordinator? =
+        customToolActionCoordinator ?: this.executeToolUseCase?.let {
+            CustomToolActionCoordinator(it)
         }
     private val _state = MutableStateFlow(CatalogViewState())
     val state: StateFlow<CatalogViewState> = _state.asStateFlow()
@@ -164,15 +177,15 @@ class CatalogViewModel(
         viewModelScope.launch {
             val totalCount = repository.getReferenceItemsCount(null).firstOrNull() ?: 0L
             if (totalCount > 0L) {
-                // Restore previous category and queries if available
-                settingsRepository.lastActiveCategoryId.value.takeIf { it.isNotBlank() }?.let {
-                    processIntent(CatalogIntent.SetActiveCategory(it))
+                val restored = this@CatalogViewModel.queryFilterCoordinator.restoreFilters()
+                if (restored.activeCategoryId != null) {
+                    processIntent(CatalogIntent.SetActiveCategory(restored.activeCategoryId))
                 }
-                settingsRepository.lastSearchQuery.value.takeIf { it.isNotBlank() }?.let {
-                    processIntent(CatalogIntent.SetSearchQuery(it))
+                if (restored.searchQuery.isNotBlank()) {
+                    processIntent(CatalogIntent.SetSearchQuery(restored.searchQuery))
                 }
-                settingsRepository.lastSortQuery.value.takeIf { it.isNotBlank() }?.let {
-                    processIntent(CatalogIntent.SetSortQuery(it))
+                if (restored.sortQuery.isNotBlank()) {
+                    processIntent(CatalogIntent.SetSortQuery(restored.sortQuery))
                 }
             }
         }
@@ -359,25 +372,68 @@ class CatalogViewModel(
                 is CatalogAction.ItemsUpdated -> currentState.copy(items = action.items)
                 is CatalogAction.ActiveCategorySet -> {
                     resetScrollPositions()
-                    currentState.copy(activeCategoryId = action.categoryId, currentPage = 0)
+                    val filter =
+                        queryFilterCoordinator.onActiveCategoryUpdated(
+                            currentState.toQueryFilterState(),
+                            action.categoryId,
+                            persist = false,
+                        )
+                    currentState.applyQueryFilter(filter)
                 }
                 is CatalogAction.SortQuerySet -> {
                     resetScrollPositions()
-                    val sortChips = QueryChipHelper.parseSortChips(action.query)
-                    currentState.copy(sortQuery = action.query, sortChips = sortChips, currentPage = 0)
+                    val filter =
+                        queryFilterCoordinator.onSortQueryUpdated(
+                            currentState.toQueryFilterState(),
+                            action.query,
+                            persist = false,
+                        )
+                    currentState.applyQueryFilter(filter)
                 }
                 is CatalogAction.SearchQuerySet -> {
                     resetScrollPositions()
-                    val searchChips = QueryChipHelper.parseSearchChips(action.query)
-                    currentState.copy(searchQuery = action.query, searchChips = searchChips, currentPage = 0)
+                    val filter =
+                        queryFilterCoordinator.onSearchQueryUpdated(
+                            currentState.toQueryFilterState(),
+                            action.query,
+                            persist = false,
+                        )
+                    currentState.applyQueryFilter(filter)
                 }
-                is CatalogAction.PageSet -> currentState.copy(currentPage = action.page)
+                is CatalogAction.PageSet -> {
+                    val filter =
+                        queryFilterCoordinator.onPageUpdated(
+                            currentState.toQueryFilterState(),
+                            action.page,
+                        )
+                    currentState.applyQueryFilter(filter)
+                }
                 is CatalogAction.VariantCacheUpdated ->
                     currentState.copy(variantCache = currentState.variantCache + (action.key to action.list))
                 is CatalogAction.DynamicDetailsUpdated -> currentState.copy(dynamicDetails = action.keys)
             }
         }
     }
+
+    private fun CatalogViewState.toQueryFilterState() =
+        QueryFilterState(
+            searchQuery = searchQuery,
+            sortQuery = sortQuery,
+            activeCategoryId = activeCategoryId,
+            currentPage = currentPage,
+            searchChips = searchChips,
+            sortChips = sortChips,
+        )
+
+    private fun CatalogViewState.applyQueryFilter(filter: QueryFilterState) =
+        copy(
+            searchQuery = filter.searchQuery,
+            sortQuery = filter.sortQuery,
+            activeCategoryId = filter.activeCategoryId,
+            currentPage = filter.currentPage,
+            searchChips = filter.searchChips,
+            sortChips = filter.sortChips,
+        )
 
     /**
      * Retrieves the remembered scroll position for the specified layout mode.
@@ -428,9 +484,10 @@ class CatalogViewModel(
     private fun resetFiltersIfPresent() {
         val s = _state.value
         if (s.searchQuery.isNotEmpty() || s.sortQuery.isNotEmpty() || s.activeCategoryId != null) {
-            reduce(CatalogAction.SearchQuerySet(""))
-            reduce(CatalogAction.SortQuerySet(""))
-            reduce(CatalogAction.ActiveCategorySet(null))
+            val resetState = queryFilterCoordinator.resetFilters(s.toQueryFilterState(), persist = true)
+            _state.update { currentState ->
+                currentState.applyQueryFilter(resetState)
+            }
         }
     }
 
@@ -445,17 +502,16 @@ class CatalogViewModel(
         item: ReferenceItemModel,
     ) {
         viewModelScope.launch {
-            val useCase = executeToolUseCase ?: return@launch
-            _state.update { it.copy(runningToolName = tool.name) }
-            try {
-                val result = useCase.execute(tool, item)
-                result.errorMessage?.let { _uiEvents.emit("Error: $it") }
-                result.displayMessage?.let { _uiEvents.emit(it) }
-                if (result.updatedItem != null) {
-                    refreshTrigger.value += 1
-                }
-            } finally {
-                _state.update { it.copy(runningToolName = null) }
+            val coordinator = customToolActionCoordinator ?: return@launch
+            val updated =
+                coordinator.executeTool(
+                    tool = tool,
+                    item = item,
+                    onStatusChange = { runningName -> _state.update { it.copy(runningToolName = runningName) } },
+                    onMessage = { msg -> _uiEvents.emit(msg) },
+                )
+            if (updated) {
+                refreshTrigger.value += 1
             }
         }
     }
@@ -471,18 +527,16 @@ class CatalogViewModel(
         items: List<ReferenceItemModel>,
     ) {
         viewModelScope.launch {
-            val useCase = executeToolUseCase ?: return@launch
-            _state.update { it.copy(runningToolName = tool.name) }
-            try {
-                val result = useCase.executeBulk(tool, items)
-                result.errorMessage?.let { _uiEvents.emit("Error: $it") }
-                result.displayMessage?.let { _uiEvents.emit(it) }
-                if (result.updatedCount > 0) {
-                    _uiEvents.emit("Updated ${result.updatedCount} items")
-                    refreshTrigger.value += 1
-                }
-            } finally {
-                _state.update { it.copy(runningToolName = null) }
+            val coordinator = customToolActionCoordinator ?: return@launch
+            val updated =
+                coordinator.executeToolOnMultiple(
+                    tool = tool,
+                    items = items,
+                    onStatusChange = { runningName -> _state.update { it.copy(runningToolName = runningName) } },
+                    onMessage = { msg -> _uiEvents.emit(msg) },
+                )
+            if (updated) {
+                refreshTrigger.value += 1
             }
         }
     }
@@ -574,41 +628,10 @@ class CatalogViewModel(
     ) {
         val catId = _state.value.activeCategoryId ?: return
         val query = _state.value.searchQuery
-        val invRepo = inventoryRepository ?: return
+        val bulkOps = bulkInventoryOperationsUseCase ?: return
         viewModelScope.launch {
             try {
-                val allItems = repository.searchReferenceItemsPaged(query, Long.MAX_VALUE, 0, catId).firstOrNull() ?: emptyList()
-                if (allItems.isEmpty()) {
-                    onSuccess?.invoke()
-                    return@launch
-                }
-                val inventoryItems =
-                    allItems.map { refItem ->
-                        InventoryItemModel(
-                            id = "inv_" + generateUuidString(),
-                            referenceItemId = refItem.id,
-                            conditionId = options.conditionId,
-                            status = options.status,
-                            purchasePrice = options.purchasePrice,
-                            acquisitionDate = options.acquisitionDate?.takeIf { it.isNotBlank() },
-                            customAttributes = "{}",
-                            currentValue = options.currentValue,
-                            acquiredFrom = options.acquiredFrom?.takeIf { it.isNotBlank() },
-                            locationQuantities =
-                                if (!options.locationId.isNullOrBlank()) {
-                                    listOf(
-                                        InventoryItemLocationQuantityModel(
-                                            locationId = options.locationId,
-                                            locationName = null,
-                                            quantity = options.quantity.coerceAtLeast(1),
-                                        ),
-                                    )
-                                } else {
-                                    emptyList()
-                                },
-                        )
-                    }
-                invRepo.insertInventoryItems(inventoryItems)
+                bulkOps.bulkAddToInventory(catId, query, options)
                 refreshTrigger.value += 1
                 onSuccess?.invoke()
             } catch (e: CancellationException) {
@@ -625,28 +648,10 @@ class CatalogViewModel(
     ) {
         val catId = _state.value.activeCategoryId ?: return
         val query = _state.value.searchQuery
-        val invRepo = inventoryRepository ?: return
+        val bulkOps = bulkInventoryOperationsUseCase ?: return
         viewModelScope.launch {
             try {
-                val allItems = repository.searchReferenceItemsPaged(query, Long.MAX_VALUE, 0, catId).firstOrNull() ?: emptyList()
-                if (allItems.isEmpty()) {
-                    onSuccess?.invoke()
-                    return@launch
-                }
-                val inventoryItems =
-                    allItems.map { refItem ->
-                        InventoryItemModel(
-                            id = "inv_" + generateUuidString(),
-                            referenceItemId = refItem.id,
-                            conditionId = null,
-                            status = InventoryStatus.WANTED,
-                            purchasePrice = null,
-                            acquisitionDate = null,
-                            customAttributes = "{}",
-                            locationQuantities = emptyList(),
-                        )
-                    }
-                invRepo.insertInventoryItems(inventoryItems)
+                bulkOps.bulkAddToWishlist(catId, query)
                 refreshTrigger.value += 1
                 onSuccess?.invoke()
             } catch (e: CancellationException) {

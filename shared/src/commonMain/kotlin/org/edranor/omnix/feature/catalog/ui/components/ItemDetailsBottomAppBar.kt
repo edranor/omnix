@@ -65,8 +65,8 @@ fun ItemDetailsBottomAppBar(
                 val leftText =
                     buildString {
                         append("Data: $activeDatabaseName")
-                        if (activeCategoryName != null) append(" | $activeCategoryName")
-                        if (currentDatasetName != null) append(" | $currentDatasetName")
+                        if (!activeCategoryName.isNullOrBlank()) append(" | $activeCategoryName")
+                        if (!currentDatasetName.isNullOrBlank()) append(" | $currentDatasetName")
                     }
                 Text(
                     text = leftText,
@@ -124,7 +124,7 @@ fun ItemDetailsBottomAppBar(
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                 Text(
                     text =
-                        if (searchQuery.isNotBlank() || currentDatasetName != null) {
+                        if (searchQuery.isNotBlank() || !currentDatasetName.isNullOrBlank()) {
                             "Dataset: $totalCount  Total: $databaseTotalItems"
                         } else {
                             "Total: $databaseTotalItems"
