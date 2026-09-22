@@ -43,6 +43,7 @@ class OmnixJsonImporter(
     private val inventoryRepository: org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository? = null,
     variantsRepository: VariantsRepository? = null,
     imageRepository: ImageRepository? = null,
+    private val settingsRepository: org.edranor.omnix.domain.repository.SettingsRepository? = null,
 ) {
     private val variantsRepository: VariantsRepository? =
         variantsRepository ?: (referenceItemsRepository as? VariantsRepository)
@@ -58,7 +59,7 @@ class OmnixJsonImporter(
      * @return [ImportResult] containing count of imported items and any diagnostic errors.
      */
     @OptIn(ExperimentalEncodingApi::class)
-    @Suppress("LongMethod")
+    @Suppress("LongMethod", "CyclomaticComplexMethod")
     suspend fun importJson(jsonContent: String): ImportResult {
         val cleanContent = jsonContent.replace("\uFEFF", "")
         val exportData =
@@ -89,6 +90,14 @@ class OmnixJsonImporter(
         }
 
         seedLocationsForExportData(exportData)
+
+        val overridesManager = org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverridesManager(settingsRepository)
+        val allOverrides = overridesManager.getAllOverrides()
+        for (override in allOverrides) {
+            for ((code, name) in override.publishers) {
+                publishersRepository.getOrCreatePublisher(code, name)
+            }
+        }
 
         var importedCount = 0
         val errors = mutableListOf<String>()
@@ -250,7 +259,9 @@ class OmnixJsonImporter(
                     referenceItemsRepository.insertReferenceItem(itemToInsert)
 
                     for (catalog in exportItem.item.allCatalogs) {
-                        val catId = publishersRepository.getOrCreatePublisher(catalog.code, catalog.name)
+                        val canonicalCode = allOverrides.firstNotNullOfOrNull { it.catalogAliases[catalog.code] } ?: catalog.code
+                        val pubName = allOverrides.firstNotNullOfOrNull { it.publishers[canonicalCode] } ?: catalog.name
+                        val catId = publishersRepository.getOrCreatePublisher(canonicalCode, pubName)
                         referenceItemsRepository.insertPublisherCode(itemToInsert.id, catId, catalog.value)
                     }
 
@@ -280,7 +291,7 @@ class OmnixJsonImporter(
 
     private suspend fun seedLocationsForExportData(exportData: OmnixExportData) {
         val categoryKey = exportData.categoryName.lowercase().replace(" ", "_")
-        val overridesManager = org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverridesManager()
+        val overridesManager = org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverridesManager(settingsRepository)
         val categoryOverrides = overridesManager.getOverrides("${categoryKey}_reference_data.json")
         val sourceOverride = overridesManager.getOverrides("colnect_reference_data.json")
 

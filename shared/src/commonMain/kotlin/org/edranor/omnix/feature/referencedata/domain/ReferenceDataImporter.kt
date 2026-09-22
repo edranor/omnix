@@ -18,7 +18,6 @@
 package org.edranor.omnix.feature.referencedata.domain
 
 import kotlinx.serialization.json.Json
-import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
@@ -32,14 +31,16 @@ import org.edranor.omnix.feature.referencedata.domain.repository.CountriesReposi
  * @param countriesRepository Optional countries repository.
  * @param publishersRepository Optional publishers repository.
  * @param inventoryRepository Optional inventory repository.
+ * @param settingsRepository Optional settings repository for locating reference data.
  */
 class ReferenceDataImporter(
     private val categoriesRepository: CategoriesRepository? = null,
     private val countriesRepository: CountriesRepository? = null,
     private val publishersRepository: PublishersRepository? = null,
     private val inventoryRepository: InventoryRepository? = null,
+    settingsRepository: org.edranor.omnix.domain.repository.SettingsRepository? = null,
 ) {
-    private val overridesManager = ReferenceDataOverridesManager()
+    private val overridesManager = ReferenceDataOverridesManager(settingsRepository)
     private val jsonParser = Json { ignoreUnknownKeys = true }
 
     /**
@@ -59,19 +60,7 @@ class ReferenceDataImporter(
             if (filename != null) {
                 listOf(overridesManager.getOverrides(filename, customPath))
             } else {
-                val blueprintsDir =
-                    if (customPath.isNullOrBlank()) {
-                        ExternalToolsLauncher().getLayoutsDir()
-                    } else {
-                        customPath
-                    }
-                val files =
-                    ExternalToolsLauncher().listJsonFiles(blueprintsDir).filter {
-                        it.endsWith("_reference_data.json")
-                    }
-                val fileOverrides = files.map { overridesManager.getOverrides(it, customPath) }
-                val colnectOverrides = overridesManager.getOverrides("colnect_reference_data.json", customPath)
-                listOf(colnectOverrides) + fileOverrides
+                overridesManager.getAllOverrides(customPath)
             }
 
         var seededCount = 0

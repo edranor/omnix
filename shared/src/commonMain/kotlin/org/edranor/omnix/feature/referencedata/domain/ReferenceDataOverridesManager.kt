@@ -19,11 +19,36 @@ class ReferenceDataOverridesManager(
         }
     private val launcher = ExternalToolsLauncher()
 
-    private fun resolveDir(customPath: String?): String {
+    /**
+     * Resolves the reference data directory path from custom override, settings, or system default.
+     *
+     * @param customPath Optional directory override.
+     * @return The resolved directory path.
+     */
+    fun resolveDir(customPath: String? = null): String {
         if (!customPath.isNullOrBlank()) return customPath
         val configured = settingsRepository?.referenceDataLocation?.value
         if (!configured.isNullOrBlank()) return configured
         return launcher.getReferenceDataDir()
+    }
+
+    /**
+     * Reads all reference data override files, combining user override files on disk
+     * in the ReferenceData directory with factory defaults (e.g. colnect_reference_data.json, reference_data.json).
+     *
+     * @param customPath Optional directory override.
+     * @return List of parsed [ReferenceDataOverrides].
+     */
+    fun getAllOverrides(customPath: String? = null): List<ReferenceDataOverrides> {
+        val referenceDir = resolveDir(customPath)
+        val files = launcher.listJsonFiles(referenceDir).filter { it.endsWith("_reference_data.json") }
+        val defaultFiles =
+            listOf(
+                "colnect_reference_data.json",
+                "reference_data.json",
+            )
+        val combinedFiles = (files + defaultFiles).distinct()
+        return combinedFiles.map { getOverrides(it, customPath) }
     }
 
     /**

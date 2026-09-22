@@ -39,30 +39,15 @@ typealias CountriesRepository = org.edranor.omnix.feature.referencedata.domain.r
 class CountriesRepositoryImpl(
     private val database: OmnixDatabase,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val settingsRepository: org.edranor.omnix.domain.repository.SettingsRepository? = null,
 ) : CountriesRepository {
     private val queries = database.collectiblesQueries
     private var overridesCache: org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverrides? = null
 
     private fun getOverrides(): org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverrides {
         if (overridesCache == null) {
-            val manager = org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverridesManager()
-            val defaultOverrides = manager.getOverrides()
-
-            val customPath = null // databaseSettingsRepository not available
-            // ("default_layouts_location")
-            val blueprintsDir = if (customPath.isNullOrBlank()) org.edranor.omnix.core.utils.ExternalToolsLauncher().getLayoutsDir() else customPath
-            val jsonFiles =
-                org.edranor.omnix.core.utils.ExternalToolsLauncher().listJsonFiles(blueprintsDir).filter {
-                        filename ->
-                    filename.endsWith("_reference_data.json")
-                }
-
-            val fileOverrides =
-                jsonFiles.map { filename ->
-                    manager.getOverrides(filename)
-                }
-
-            val allOverrides = listOf(defaultOverrides) + fileOverrides
+            val manager = org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverridesManager(settingsRepository)
+            val allOverrides = manager.getAllOverrides()
 
             val allCountries = allOverrides.flatMap { it.countries }
             val allDenoms = allOverrides.flatMap { it.denominations }
@@ -317,7 +302,11 @@ class CountriesRepositoryImpl(
     }
 }
 
+/**
+ * Factory function creating a [CountriesRepository] instance.
+ */
 fun CountriesRepository(
     database: OmnixDatabase,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
-): CountriesRepository = CountriesRepositoryImpl(database, dispatcher)
+    settingsRepository: org.edranor.omnix.domain.repository.SettingsRepository? = null,
+): CountriesRepository = CountriesRepositoryImpl(database, dispatcher, settingsRepository)

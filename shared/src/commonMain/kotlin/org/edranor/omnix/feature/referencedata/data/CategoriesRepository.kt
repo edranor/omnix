@@ -46,6 +46,7 @@ class CategoriesRepositoryImpl(
     private val categoryGradingDefaultsManager: org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager,
     private val databaseSettingsRepository: DatabaseSettingsRepository? = null,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val settingsRepository: org.edranor.omnix.domain.repository.SettingsRepository? = null,
 ) : CategoriesRepository {
     private val queries = database.collectiblesQueries
 
@@ -53,26 +54,12 @@ class CategoriesRepositoryImpl(
 
     private fun getOverrides(): org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverrides {
         if (overridesCache == null) {
-            val manager = org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverridesManager()
-            val defaultOverrides = manager.getOverrides()
-
-            val customPath = databaseSettingsRepository?.getSetting("default_layouts_location")
-            val blueprintsDir = if (customPath.isNullOrBlank()) org.edranor.omnix.core.utils.ExternalToolsLauncher().getLayoutsDir() else customPath
-            val jsonFiles =
-                org.edranor.omnix.core.utils.ExternalToolsLauncher().listJsonFiles(blueprintsDir).filter {
-                        filename ->
-                    filename.endsWith("_reference_data.json")
-                }
-
-            val fileOverrides =
-                jsonFiles.map { filename ->
-                    manager.getOverrides(filename)
-                }
-
-            val allOverrides = listOf(defaultOverrides) + fileOverrides
+            val manager = org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverridesManager(settingsRepository)
+            val allOverrides = manager.getAllOverrides()
 
             val allCategories = allOverrides.flatMap { it.categories }
             val globalDefault = allOverrides.firstNotNullOfOrNull { it.globalDefaultCatalog }
+            val allPublishers = allOverrides.flatMap { it.publishers.entries }.associate { it.key to it.value }
             overridesCache =
                 org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverrides(
                     globalDefaultCatalog = globalDefault,
@@ -80,6 +67,7 @@ class CategoriesRepositoryImpl(
                     countries = emptyList(),
                     denominations = emptyList(),
                     locations = allOverrides.flatMap { it.locations },
+                    publishers = allPublishers,
                 )
         }
         return overridesCache!!
@@ -95,10 +83,25 @@ class CategoriesRepositoryImpl(
         defaultCatalogId: String?,
     ): String {
         val existing = getCategoryByCodeOrName(code) ?: getCategoryByCodeOrName(name)
-        if (existing != null) return existing.id
-
-        val overrideCatalog = getOverrides().categories.find { it.code == code }?.defaultCatalog
+        val overrideCatalog =
+            getOverrides().categories.find {
+                it.code.equals(code, ignoreCase = true) || it.name.equals(name, ignoreCase = true)
+            }?.defaultCatalog
         val finalCatalogId = resolvePublisherId(overrideCatalog ?: defaultCatalogId ?: getOverrides().globalDefaultCatalog)
+
+        if (existing != null) {
+            if (existing.defaultCatalogId == null && finalCatalogId != null) {
+                queries.updateCategory(
+                    existing.code ?: code,
+                    existing.name,
+                    existing.schemaDefinition,
+                    existing.inventorySchemaDefinition,
+                    finalCatalogId,
+                    existing.id,
+                )
+            }
+            return existing.id
+        }
 
         val customPath = databaseSettingsRepository?.getSetting("default_layouts_location")
         val factorySchema = org.edranor.omnix.feature.catalog.domain.LayoutDefaultsManager().getFactoryLayouts(name, customPath).schemaDefinition ?: "[]"
@@ -123,8 +126,9 @@ class CategoriesRepositoryImpl(
         if (publisher == null) {
             publisher = queries.getPublisherByCodeOrName(catalogIdOrCode).executeAsOneOrNull()
             if (publisher == null) {
+                val pubName = getOverrides().publishers[catalogIdOrCode] ?: catalogIdOrCode
                 val pubId = "cat_${catalogIdOrCode.hashCode().toUInt()}"
-                queries.insertPublisher(pubId, catalogIdOrCode, catalogIdOrCode)
+                queries.insertPublisher(pubId, catalogIdOrCode, pubName)
                 publisher = queries.getPublisherByCodeOrName(catalogIdOrCode).executeAsOneOrNull()
             }
         }
@@ -335,9 +339,20 @@ class CategoriesRepositoryImpl(
     }
 }
 
+/**
+ * Factory function creating a [CategoriesRepository] instance.
+ */
 fun CategoriesRepository(
     database: OmnixDatabase,
     categoryGradingDefaultsManager: org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager,
     databaseSettingsRepository: DatabaseSettingsRepository? = null,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
-): CategoriesRepository = CategoriesRepositoryImpl(database, categoryGradingDefaultsManager, databaseSettingsRepository, dispatcher)
+    settingsRepository: org.edranor.omnix.domain.repository.SettingsRepository? = null,
+): CategoriesRepository =
+    CategoriesRepositoryImpl(
+        database,
+        categoryGradingDefaultsManager,
+        databaseSettingsRepository,
+        dispatcher,
+        settingsRepository,
+    )

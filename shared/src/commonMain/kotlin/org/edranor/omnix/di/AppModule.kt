@@ -211,9 +211,19 @@ val repositoryModule =
         factory<InventoryRepository> { org.edranor.omnix.feature.inventory.data.InventoryRepository(get(), driver = get()) }
         single { org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(get()) }
         factory<CategoriesRepository> {
-            org.edranor.omnix.feature.referencedata.data.CategoriesRepository(get(), get(), get())
+            org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
+                get(),
+                get(),
+                get(),
+                settingsRepository = getOrNull(),
+            )
         }
-        factory<CountriesRepository> { org.edranor.omnix.feature.referencedata.data.CountriesRepository(get()) }
+        factory<CountriesRepository> {
+            org.edranor.omnix.feature.referencedata.data.CountriesRepository(
+                get(),
+                settingsRepository = getOrNull(),
+            )
+        }
         factory<DataSourcesRepository> { org.edranor.omnix.feature.referencedata.data.DataSourcesRepository(get()) }
         single<SettingsRepository> { org.edranor.omnix.data.repository.SettingsRepository(get()) }
         single<DatabaseSettingsRepository> { org.edranor.omnix.data.repository.DatabaseSettingsRepository(get()) }

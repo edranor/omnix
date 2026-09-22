@@ -111,6 +111,10 @@ class AppOrchestrator(
         currentDriver = null
     }
 
+    private val settingsRepository: org.edranor.omnix.domain.repository.SettingsRepository by lazy {
+        org.edranor.omnix.data.repository.SettingsRepository(com.russhwolf.settings.PreferencesSettings(prefs))
+    }
+
     /**
      * Creates an [ImportOrchestrator] configured with the active database, driver, and transfer directories.
      *
@@ -123,6 +127,7 @@ class AppOrchestrator(
             driver = currentDriver!!,
             transferDir = getImportLocation(),
             customScriptRepo = org.edranor.omnix.importer.CustomScriptRepository(database),
+            settingsRepository = settingsRepository,
         )
     }
 
