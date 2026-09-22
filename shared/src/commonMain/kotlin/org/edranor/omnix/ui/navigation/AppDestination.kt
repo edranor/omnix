@@ -42,7 +42,11 @@ sealed class AppDestination {
     /** Destination for user inventory instances and collection tracking. */
     data object Inventory : AppDestination()
 
-    /** Destination for report and page set templates management. */
+    /**
+     * Destination for report and page set templates management.
+     *
+     * @property returnDestination Optional destination to navigate back to upon closing the template screen.
+     */
     data class Templates(val returnDestination: AppDestination? = null) : AppDestination()
 
     /** Destination for the page sets list screen. */
@@ -52,19 +56,39 @@ sealed class AppDestination {
     @Deprecated("Use PageSets instead")
     data object Albums : AppDestination()
 
-    /** Destination for editing a specific page set. */
+    /**
+     * Destination for editing a specific page set.
+     *
+     * @property pageSetId Unique identifier of the page set being edited.
+     */
     data class PageSetEditor(val pageSetId: String) : AppDestination()
 
-    /** Legacy alias for editing a specific page set. */
+    /**
+     * Legacy alias for editing a specific page set.
+     *
+     * @property albumId Unique identifier of the page set (album) being edited.
+     */
     @Deprecated("Use PageSetEditor instead")
     data class AlbumEditor(val albumId: String) : AppDestination()
 
-    /** Destination for editing a specific printable page within a page set. */
+    /**
+     * Destination for editing a specific printable page within a page set.
+     *
+     * @property pageId Unique identifier of the specific page within the page set.
+     * @property pageSetId Unique identifier of the parent page set containing this page.
+     */
     data class PageEditor(val pageId: String, val pageSetId: String) : AppDestination() {
+        /** Legacy property returning [pageSetId] for backwards compatibility. */
         val albumId: String get() = pageSetId
     }
 
-    /** Destination for viewing and editing item details. */
+    /**
+     * Destination for viewing and editing item details.
+     *
+     * @property itemId Unique identifier of the collectible catalog or inventory item.
+     * @property startInEditMode Whether the item details screen should immediately open in edit mode.
+     * @property returnDestination Optional destination to navigate back to when closing the details view.
+     */
     data class ItemDetails(
         val itemId: String,
         val startInEditMode: Boolean = false,
