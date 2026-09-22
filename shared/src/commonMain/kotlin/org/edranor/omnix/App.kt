@@ -42,6 +42,7 @@ import org.edranor.omnix.theme.LightColors
 import org.edranor.omnix.theme.scaled
 import org.edranor.omnix.ui.components.navigation.AppNavigationDrawer
 import org.edranor.omnix.ui.navigation.AppDestination
+import org.edranor.omnix.ui.navigation.ItemDetailsSource
 import org.edranor.omnix.ui.navigation.rememberNavigationStack
 import org.koin.compose.KoinApplication
 import org.koin.compose.KoinContext
@@ -206,6 +207,7 @@ fun App(
                                         AppDestination.ItemDetails(
                                             itemId = itemId,
                                             startInEditMode = false,
+                                            source = ItemDetailsSource.Inventory,
                                             returnDestination = AppDestination.Inventory,
                                         ),
                                     )
@@ -273,7 +275,7 @@ fun App(
                                 coreSchema = catalogViewModel.getCoreSchema()
                             }
 
-                            val isFromInventory = dest.returnDestination is AppDestination.Inventory
+                            val isFromInventory = dest.source == ItemDetailsSource.Inventory
                             val inventoryViewModel =
                                 if (isFromInventory) {
                                     org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel>()
@@ -352,7 +354,15 @@ fun App(
                                 pageSetId = dest.pageSetId,
                                 onBack = { navigationStack.popBack(fallback = AppDestination.PageSetEditor(dest.pageSetId)) },
                                 onOpenPage = { navigationStack.navigateTo(AppDestination.PageEditor(it, dest.pageSetId)) },
-                                onViewItemDetail = { navigationStack.navigateTo(AppDestination.ItemDetails(it, false, dest)) },
+                                onViewItemDetail = {
+                                    navigationStack.navigateTo(
+                                        AppDestination.ItemDetails(
+                                            itemId = it,
+                                            startInEditMode = false,
+                                            returnDestination = dest,
+                                        ),
+                                    )
+                                },
                             )
                     }
                 }

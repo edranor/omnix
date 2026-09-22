@@ -18,6 +18,14 @@
 package org.edranor.omnix.ui.navigation
 
 /**
+ * Source context from which [AppDestination.ItemDetails] was navigated to.
+ */
+enum class ItemDetailsSource {
+    Catalog,
+    Inventory,
+}
+
+/**
  * Represents the main navigation destinations within the application.
  */
 sealed class AppDestination {
@@ -45,7 +53,7 @@ sealed class AppDestination {
     /**
      * Destination for report and page set templates management.
      *
-     * @property returnDestination Optional destination to navigate back to upon closing the template screen.
+     * @property returnDestination Optional destination to navigate back to upon closing the template screen when the stack is at base.
      */
     data class Templates(val returnDestination: AppDestination? = null) : AppDestination()
 
@@ -87,11 +95,13 @@ sealed class AppDestination {
      *
      * @property itemId Unique identifier of the collectible catalog or inventory item.
      * @property startInEditMode Whether the item details screen should immediately open in edit mode.
+     * @property source The origin context from which the item details screen was opened.
      * @property returnDestination Optional destination to navigate back to when closing the details view.
      */
     data class ItemDetails(
         val itemId: String,
         val startInEditMode: Boolean = false,
+        val source: ItemDetailsSource = ItemDetailsSource.Catalog,
         val returnDestination: AppDestination? = null,
     ) : AppDestination()
 }

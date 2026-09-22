@@ -175,6 +175,7 @@ class NavigationStackTest {
             AppDestination.ItemDetails(
                 itemId = "inv-item-1",
                 startInEditMode = true,
+                source = ItemDetailsSource.Inventory,
                 returnDestination = AppDestination.Inventory,
             ),
         )
