@@ -147,12 +147,12 @@ class NavigationStackTest {
         nav.navigateTo(AppDestination.PageSets)
         nav.navigateTo(AppDestination.PageSetEditor("ps-1"))
         nav.navigateTo(pageEditorDest)
-        nav.navigateTo(AppDestination.ItemDetails("item-1", returnDestination = pageEditorDest))
+        nav.navigateTo(AppDestination.ItemDetails("item-1"))
 
         assertEquals(5, nav.size)
-        assertEquals(AppDestination.ItemDetails("item-1", returnDestination = pageEditorDest), nav.currentDestination)
+        assertEquals(AppDestination.ItemDetails("item-1"), nav.currentDestination)
 
-        assertTrue(nav.popBack(fallback = pageEditorDest))
+        assertTrue(nav.popBack(fallback = AppDestination.Catalog))
         assertEquals(pageEditorDest, nav.currentDestination)
 
         assertTrue(nav.popBack(fallback = AppDestination.PageSetEditor("ps-1")))
@@ -176,14 +176,27 @@ class NavigationStackTest {
                 itemId = "inv-item-1",
                 startInEditMode = true,
                 source = ItemDetailsSource.Inventory,
-                returnDestination = AppDestination.Inventory,
             ),
         )
 
         assertEquals(3, nav.size)
-        assertTrue(nav.popBack(fallback = AppDestination.Inventory))
+        assertTrue(nav.popBack(fallback = AppDestination.Catalog))
         assertEquals(AppDestination.Inventory, nav.currentDestination)
 
+        assertTrue(nav.popBack(fallback = AppDestination.Catalog))
+        assertEquals(AppDestination.Catalog, nav.currentDestination)
+    }
+
+    @Test
+    fun testItemDetailsAtStackBasePopsToFallback() {
+        val nav =
+            NavigationStack(
+                AppDestination.ItemDetails(
+                    itemId = "item-base",
+                    source = ItemDetailsSource.Catalog,
+                ),
+            )
+        assertEquals(1, nav.size)
         assertTrue(nav.popBack(fallback = AppDestination.Catalog))
         assertEquals(AppDestination.Catalog, nav.currentDestination)
     }

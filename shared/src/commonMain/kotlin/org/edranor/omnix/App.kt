@@ -214,7 +214,6 @@ fun App(
                                             itemId = itemId,
                                             startInEditMode = false,
                                             source = ItemDetailsSource.Inventory,
-                                            returnDestination = AppDestination.Inventory,
                                         ),
                                     )
                                 },
@@ -262,7 +261,7 @@ fun App(
                             ItemDetailsRoute(
                                 dest = dest,
                                 onBack = {
-                                    navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
+                                    navigationStack.popBack(fallback = AppDestination.Catalog)
                                 },
                             )
                         is AppDestination.PageSets, is AppDestination.Albums ->
@@ -298,7 +297,6 @@ fun App(
                                         AppDestination.ItemDetails(
                                             itemId = it,
                                             startInEditMode = false,
-                                            returnDestination = dest,
                                         ),
                                     )
                                 },
