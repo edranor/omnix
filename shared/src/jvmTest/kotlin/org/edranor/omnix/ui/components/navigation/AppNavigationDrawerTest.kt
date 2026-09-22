@@ -47,16 +47,14 @@ class AppNavigationDrawerTest {
                 drawerState = drawerState,
                 currentDestination = AppDestination.Catalog,
                 onNavigate = {},
-                onImportRequested = { true },
-                onBulkImageImportRequested = {},
-                onExportRequested = {},
-                onBackupRequested = {},
-                onRestoreRequested = {},
-                onSwitchDatabaseRequested = {},
-                onDeleteDatabaseRequested = {},
+                databaseActions =
+                    DrawerDatabaseActions(
+                        onImportRequested = { true },
+                        onSwitchDatabaseRequested = {},
+                        onDeleteDatabaseRequested = {},
+                    ),
+                configurationActions = DrawerConfigurationActions(),
                 onShowAboutDialog = {},
-                onShowCoreSchemaEditor = {},
-                onShowImportOverridesEditor = {},
                 onExitRequested = {},
             ) {
                 Text("Main Content")
@@ -79,17 +77,9 @@ class AppNavigationDrawerTest {
                 drawerState = drawerState,
                 currentDestination = AppDestination.Catalog,
                 onNavigate = { navigatedDestination = it },
-                onImportRequested = { true },
-                onBulkImageImportRequested = {},
-                onExportRequested = {},
-                onBackupRequested = {},
-                onRestoreRequested = {},
-                onSwitchDatabaseRequested = null,
-                onDeleteDatabaseRequested = null,
+                databaseActions = DrawerDatabaseActions(onImportRequested = { true }),
+                configurationActions = DrawerConfigurationActions(),
                 onShowAboutDialog = {},
-                onShowCoreSchemaEditor = {},
-                onShowImportOverridesEditor = {},
-                onExitRequested = null,
             ) {
                 Text("Main Content")
             }
@@ -111,17 +101,9 @@ class AppNavigationDrawerTest {
                 drawerState = drawerState,
                 currentDestination = AppDestination.Catalog,
                 onNavigate = { navigatedDestination = it },
-                onImportRequested = { true },
-                onBulkImageImportRequested = {},
-                onExportRequested = {},
-                onBackupRequested = {},
-                onRestoreRequested = {},
-                onSwitchDatabaseRequested = null,
-                onDeleteDatabaseRequested = null,
+                databaseActions = DrawerDatabaseActions(onImportRequested = { true }),
+                configurationActions = DrawerConfigurationActions(),
                 onShowAboutDialog = {},
-                onShowCoreSchemaEditor = {},
-                onShowImportOverridesEditor = {},
-                onExitRequested = null,
             ) {
                 Text("Main Content")
             }
@@ -147,17 +129,9 @@ class AppNavigationDrawerTest {
                 drawerState = drawerState,
                 currentDestination = AppDestination.Catalog,
                 onNavigate = { navigatedDestination = it },
-                onImportRequested = { true },
-                onBulkImageImportRequested = {},
-                onExportRequested = {},
-                onBackupRequested = {},
-                onRestoreRequested = {},
-                onSwitchDatabaseRequested = null,
-                onDeleteDatabaseRequested = null,
+                databaseActions = DrawerDatabaseActions(onImportRequested = { true }),
+                configurationActions = DrawerConfigurationActions(),
                 onShowAboutDialog = {},
-                onShowCoreSchemaEditor = {},
-                onShowImportOverridesEditor = {},
-                onExitRequested = null,
             ) {
                 Text("Main Content")
             }
@@ -182,20 +156,17 @@ class AppNavigationDrawerTest {
                 drawerState = drawerState,
                 currentDestination = AppDestination.Catalog,
                 onNavigate = {},
-                onImportRequested = {
-                    importInvoked = true
-                    true
-                },
-                onBulkImageImportRequested = {},
-                onExportRequested = {},
-                onBackupRequested = {},
-                onRestoreRequested = {},
-                onSwitchDatabaseRequested = {},
-                onDeleteDatabaseRequested = {},
+                databaseActions =
+                    DrawerDatabaseActions(
+                        onImportRequested = {
+                            importInvoked = true
+                            true
+                        },
+                        onSwitchDatabaseRequested = {},
+                        onDeleteDatabaseRequested = {},
+                    ),
+                configurationActions = DrawerConfigurationActions(),
                 onShowAboutDialog = {},
-                onShowCoreSchemaEditor = {},
-                onShowImportOverridesEditor = {},
-                onExitRequested = null,
             ) {
                 Text("Main Content")
             }
@@ -221,17 +192,18 @@ class AppNavigationDrawerTest {
                 drawerState = drawerState,
                 currentDestination = AppDestination.Catalog,
                 onNavigate = {},
-                onImportRequested = { true },
-                onBulkImageImportRequested = { actionTriggered = "bulkImport" },
-                onExportRequested = { actionTriggered = "export" },
-                onBackupRequested = { actionTriggered = "backup" },
-                onRestoreRequested = { actionTriggered = "restore" },
-                onSwitchDatabaseRequested = { actionTriggered = "switchDb" },
-                onDeleteDatabaseRequested = { actionTriggered = "deleteDb" },
+                databaseActions =
+                    DrawerDatabaseActions(
+                        onImportRequested = { true },
+                        onBulkImageImportRequested = { actionTriggered = "bulkImport" },
+                        onExportRequested = { actionTriggered = "export" },
+                        onBackupRequested = { actionTriggered = "backup" },
+                        onRestoreRequested = { actionTriggered = "restore" },
+                        onSwitchDatabaseRequested = { actionTriggered = "switchDb" },
+                        onDeleteDatabaseRequested = { actionTriggered = "deleteDb" },
+                    ),
+                configurationActions = DrawerConfigurationActions(),
                 onShowAboutDialog = {},
-                onShowCoreSchemaEditor = {},
-                onShowImportOverridesEditor = {},
-                onExitRequested = null,
             ) {
                 Text("Main Content")
             }
@@ -256,17 +228,12 @@ class AppNavigationDrawerTest {
                 drawerState = drawerState,
                 currentDestination = AppDestination.Catalog,
                 onNavigate = {},
-                onImportRequested = { true },
-                onBulkImageImportRequested = {},
-                onExportRequested = {},
-                onBackupRequested = {},
-                onRestoreRequested = {},
-                onSwitchDatabaseRequested = null,
-                onDeleteDatabaseRequested = null,
+                databaseActions = DrawerDatabaseActions(onImportRequested = { true }),
+                configurationActions =
+                    DrawerConfigurationActions(
+                        onShowCoreSchemaEditor = { coreSchemaInvoked = true },
+                    ),
                 onShowAboutDialog = {},
-                onShowCoreSchemaEditor = { coreSchemaInvoked = true },
-                onShowImportOverridesEditor = {},
-                onExitRequested = null,
             ) {
                 Text("Main Content")
             }
@@ -296,17 +263,12 @@ class AppNavigationDrawerTest {
                 drawerState = drawerState,
                 currentDestination = AppDestination.Catalog,
                 onNavigate = {},
-                onImportRequested = { true },
-                onBulkImageImportRequested = {},
-                onExportRequested = {},
-                onBackupRequested = {},
-                onRestoreRequested = {},
-                onSwitchDatabaseRequested = null,
-                onDeleteDatabaseRequested = null,
+                databaseActions = DrawerDatabaseActions(onImportRequested = { true }),
+                configurationActions =
+                    DrawerConfigurationActions(
+                        onShowImportOverridesEditor = { importOverridesInvoked = true },
+                    ),
                 onShowAboutDialog = {},
-                onShowCoreSchemaEditor = {},
-                onShowImportOverridesEditor = { importOverridesInvoked = true },
-                onExitRequested = null,
             ) {
                 Text("Main Content")
             }
@@ -335,16 +297,9 @@ class AppNavigationDrawerTest {
                 drawerState = drawerState,
                 currentDestination = AppDestination.Catalog,
                 onNavigate = {},
-                onImportRequested = { true },
-                onBulkImageImportRequested = {},
-                onExportRequested = {},
-                onBackupRequested = {},
-                onRestoreRequested = {},
-                onSwitchDatabaseRequested = null,
-                onDeleteDatabaseRequested = null,
+                databaseActions = DrawerDatabaseActions(onImportRequested = { true }),
+                configurationActions = DrawerConfigurationActions(),
                 onShowAboutDialog = { aboutInvoked = true },
-                onShowCoreSchemaEditor = {},
-                onShowImportOverridesEditor = {},
                 onExitRequested = { exitInvoked = true },
             ) {
                 Text("Main Content")
@@ -367,16 +322,9 @@ class AppNavigationDrawerTest {
                 drawerState = drawerState,
                 currentDestination = AppDestination.Catalog,
                 onNavigate = {},
-                onImportRequested = { true },
-                onBulkImageImportRequested = {},
-                onExportRequested = {},
-                onBackupRequested = {},
-                onRestoreRequested = {},
-                onSwitchDatabaseRequested = null,
-                onDeleteDatabaseRequested = null,
+                databaseActions = DrawerDatabaseActions(onImportRequested = { true }),
+                configurationActions = DrawerConfigurationActions(),
                 onShowAboutDialog = {},
-                onShowCoreSchemaEditor = {},
-                onShowImportOverridesEditor = {},
                 onExitRequested = { exitInvoked = true },
             ) {
                 Text("Main Content")

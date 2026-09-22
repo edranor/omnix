@@ -41,6 +41,8 @@ import org.edranor.omnix.theme.DarkColors
 import org.edranor.omnix.theme.LightColors
 import org.edranor.omnix.theme.scaled
 import org.edranor.omnix.ui.components.navigation.AppNavigationDrawer
+import org.edranor.omnix.ui.components.navigation.DrawerConfigurationActions
+import org.edranor.omnix.ui.components.navigation.DrawerDatabaseActions
 import org.edranor.omnix.ui.navigation.AppDestination
 import org.edranor.omnix.ui.navigation.ItemDetailsSource
 import org.edranor.omnix.ui.navigation.rememberNavigationStack
@@ -173,16 +175,22 @@ fun App(
                     drawerState = drawerState,
                     currentDestination = currentDestination,
                     onNavigate = { navigationStack.navigateTo(it) },
-                    onImportRequested = onImportRequested,
-                    onBulkImageImportRequested = onBulkImageImportRequested,
-                    onExportRequested = { showExportDialog = true },
-                    onBackupRequested = onBackupRequested,
-                    onRestoreRequested = onRestoreRequested,
-                    onSwitchDatabaseRequested = onSwitchDatabaseRequested,
-                    onDeleteDatabaseRequested = onDeleteDatabaseRequested,
+                    databaseActions =
+                        DrawerDatabaseActions(
+                            onImportRequested = onImportRequested,
+                            onBulkImageImportRequested = onBulkImageImportRequested,
+                            onExportRequested = { showExportDialog = true },
+                            onBackupRequested = onBackupRequested,
+                            onRestoreRequested = onRestoreRequested,
+                            onSwitchDatabaseRequested = onSwitchDatabaseRequested,
+                            onDeleteDatabaseRequested = onDeleteDatabaseRequested,
+                        ),
+                    configurationActions =
+                        DrawerConfigurationActions(
+                            onShowCoreSchemaEditor = { showCoreSchemaEditor = true },
+                            onShowImportOverridesEditor = { showImportOverridesEditor = true },
+                        ),
                     onShowAboutDialog = { showAboutDialog = true },
-                    onShowCoreSchemaEditor = { showCoreSchemaEditor = true },
-                    onShowImportOverridesEditor = { showImportOverridesEditor = true },
                     onExitRequested = onExitRequested,
                 ) {
                     when (val dest = currentDestination) {

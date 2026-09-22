@@ -55,6 +55,38 @@ import org.edranor.omnix.ui.navigation.AppDestination
 import org.edranor.omnix.ui.omnixLogoPainter
 
 /**
+ * Actions related to database import, export, backup, restore, and management in [AppNavigationDrawer].
+ *
+ * @property onImportRequested Callback invoked when the user selects Import Data.
+ * @property onBulkImageImportRequested Callback invoked when the user selects Bulk Import Images.
+ * @property onExportRequested Callback invoked when the user selects Export Data.
+ * @property onBackupRequested Callback invoked when the user selects Backup Database.
+ * @property onRestoreRequested Callback invoked when the user selects Restore Database.
+ * @property onSwitchDatabaseRequested Optional callback to switch to a different database.
+ * @property onDeleteDatabaseRequested Optional callback to delete a database.
+ */
+data class DrawerDatabaseActions(
+    val onImportRequested: () -> Boolean,
+    val onBulkImageImportRequested: () -> Unit = {},
+    val onExportRequested: () -> Unit = {},
+    val onBackupRequested: () -> Unit = {},
+    val onRestoreRequested: () -> Unit = {},
+    val onSwitchDatabaseRequested: (() -> Unit)? = null,
+    val onDeleteDatabaseRequested: (() -> Unit)? = null,
+)
+
+/**
+ * Actions related to advanced configuration dialogs in [AppNavigationDrawer].
+ *
+ * @property onShowCoreSchemaEditor Callback to show the Default Item Fields dialog.
+ * @property onShowImportOverridesEditor Callback to show the Import Overrides dialog.
+ */
+data class DrawerConfigurationActions(
+    val onShowCoreSchemaEditor: () -> Unit = {},
+    val onShowImportOverridesEditor: () -> Unit = {},
+)
+
+/**
  * Omnix modal navigation drawer component managing the side navigation menu
  * across Catalog, Inventory, Page Sets, Database operations, Reference Data,
  * Configuration, Settings, and Exit.
@@ -62,16 +94,9 @@ import org.edranor.omnix.ui.omnixLogoPainter
  * @param drawerState State controlling the open/close state of the drawer.
  * @param currentDestination The currently active navigation destination.
  * @param onNavigate Callback invoked when navigating to a new destination.
- * @param onImportRequested Callback invoked when the user selects Import Data.
- * @param onBulkImageImportRequested Callback invoked when the user selects Bulk Import Images.
- * @param onExportRequested Callback invoked when the user selects Export Data.
- * @param onBackupRequested Callback invoked when the user selects Backup Database.
- * @param onRestoreRequested Callback invoked when the user selects Restore Database.
- * @param onSwitchDatabaseRequested Optional callback to switch to a different database.
- * @param onDeleteDatabaseRequested Optional callback to delete a database.
+ * @param databaseActions Database import, export, backup, restore, and management actions.
+ * @param configurationActions Advanced configuration and schema editor actions.
  * @param onShowAboutDialog Callback to show the About dialog.
- * @param onShowCoreSchemaEditor Callback to show the Default Item Fields dialog.
- * @param onShowImportOverridesEditor Callback to show the Import Overrides dialog.
  * @param onExitRequested Optional callback to exit the application.
  * @param modifier Modifier to apply to the navigation drawer container.
  * @param content The main screen content to display inside the drawer container.
@@ -82,17 +107,10 @@ fun AppNavigationDrawer(
     drawerState: DrawerState,
     currentDestination: AppDestination,
     onNavigate: (AppDestination) -> Unit,
-    onImportRequested: () -> Boolean,
-    onBulkImageImportRequested: () -> Unit,
-    onExportRequested: () -> Unit,
-    onBackupRequested: () -> Unit,
-    onRestoreRequested: () -> Unit,
-    onSwitchDatabaseRequested: (() -> Unit)?,
-    onDeleteDatabaseRequested: (() -> Unit)?,
+    databaseActions: DrawerDatabaseActions,
+    configurationActions: DrawerConfigurationActions = DrawerConfigurationActions(),
     onShowAboutDialog: () -> Unit,
-    onShowCoreSchemaEditor: () -> Unit,
-    onShowImportOverridesEditor: () -> Unit,
-    onExitRequested: (() -> Unit)?,
+    onExitRequested: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
@@ -218,7 +236,7 @@ fun AppNavigationDrawer(
                         selected = false,
                         onClick = {
                             scope.launch { drawerState.close() }
-                            onImportRequested()
+                            databaseActions.onImportRequested()
                         },
                         modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                     )
@@ -227,7 +245,7 @@ fun AppNavigationDrawer(
                         selected = false,
                         onClick = {
                             scope.launch { drawerState.close() }
-                            onBulkImageImportRequested()
+                            databaseActions.onBulkImageImportRequested()
                         },
                         modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                     )
@@ -236,7 +254,7 @@ fun AppNavigationDrawer(
                         selected = false,
                         onClick = {
                             scope.launch { drawerState.close() }
-                            onExportRequested()
+                            databaseActions.onExportRequested()
                         },
                         modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                     )
@@ -253,7 +271,7 @@ fun AppNavigationDrawer(
                         selected = false,
                         onClick = {
                             scope.launch { drawerState.close() }
-                            onBackupRequested()
+                            databaseActions.onBackupRequested()
                         },
                         modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                     )
@@ -262,28 +280,28 @@ fun AppNavigationDrawer(
                         selected = false,
                         onClick = {
                             scope.launch { drawerState.close() }
-                            onRestoreRequested()
+                            databaseActions.onRestoreRequested()
                         },
                         modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                     )
-                    if (onSwitchDatabaseRequested != null) {
+                    if (databaseActions.onSwitchDatabaseRequested != null) {
                         NavigationDrawerItem(
                             label = { Text("Switch Database...") },
                             selected = false,
                             onClick = {
                                 scope.launch { drawerState.close() }
-                                onSwitchDatabaseRequested()
+                                databaseActions.onSwitchDatabaseRequested()
                             },
                             modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                         )
                     }
-                    if (onDeleteDatabaseRequested != null) {
+                    if (databaseActions.onDeleteDatabaseRequested != null) {
                         NavigationDrawerItem(
                             label = { Text("Delete Database...") },
                             selected = false,
                             onClick = {
                                 scope.launch { drawerState.close() }
-                                onDeleteDatabaseRequested()
+                                databaseActions.onDeleteDatabaseRequested()
                             },
                             modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                         )
@@ -356,7 +374,7 @@ fun AppNavigationDrawer(
                             selected = false,
                             onClick = {
                                 scope.launch { drawerState.close() }
-                                onShowCoreSchemaEditor()
+                                configurationActions.onShowCoreSchemaEditor()
                             },
                             modifier = Modifier.padding(start = 48.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                         )
@@ -365,7 +383,7 @@ fun AppNavigationDrawer(
                             selected = false,
                             onClick = {
                                 scope.launch { drawerState.close() }
-                                onShowImportOverridesEditor()
+                                configurationActions.onShowImportOverridesEditor()
                             },
                             modifier = Modifier.padding(start = 48.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                         )
