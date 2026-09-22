@@ -106,7 +106,7 @@ When you create a brand new database, it acts as a completely blank slate. While
 
 > [!IMPORTANT]
 > **Colnect Reference Data & Plugin Setup**:
-> 1. **Reference Data Blueprint**: A comprehensive Colnect reference data profile is provided at `<project_root>/referenceData/colnect_reference_data.json`. Copy this file into your local `Omnix/Config/ReferenceData` folder (by default `~/Documents/Omnix/Config/ReferenceData/colnect_reference_data.json`) before importing Colnect CSV files. This guarantees that publishers, default catalogs, short country names, denominations, and starter inventory locations are automatically configured during the import.
+> 1. **Reference Data Blueprint**: A comprehensive Colnect reference data profile is provided at `shared/src/commonMain/composeResources/files/reference_data/colnect_reference_data.json`. You can copy this file into your local `Omnix/Config/ReferenceData` folder (by default `~/Documents/Omnix/Config/ReferenceData/colnect_reference_data.json`) if you wish to customize it before importing Colnect CSV files. This guarantees that publishers, default catalogs, short country names, denominations, and starter inventory locations are automatically configured during the import.
 > 2. **Pre-decimal GB Stamps Converter Plugin**: For British (GB) stamps, Colnect often exports face values with irregular apostrophe, shilling, or pence notations (e.g., `2'6s`, `6p`, `10/-`, `1/2`, `£1`). The primary purpose of the `pre_decimal_converter.py` plugin is to fix face values like `2'6s` &rarr; `2/6d` and pre-decimal `6p` &rarr; `6d`. Copy `<project_root>/plugins/pre_decimal_converter.py` into your local `Omnix/Config/Plugins` folder (`~/Documents/Omnix/Config/Plugins/pre_decimal_converter.py`). In Omnix, register it under **Settings > Tools** as a Local Plugin (`python3` with argument `pre_decimal_converter.py`). Running this plugin against imported GB items:
 >    - Fixes malformed strings (e.g., `2'6s` &rarr; `2/6d`, `6p` &rarr; `6d`) and injects explicit currency symbol prefix/suffix overrides (`_override_currency_prefix`, `_override_currency_suffix`), ensuring values display with their proper currency symbols (`2/6d`, `10s`, `6d`, `£1`) in cards, tables, the page editor, and AlbumEasy exports.
 >    - Accurately computes the total numeric value in pence (`face_value_num`, converting 12d per shilling, 240d per pound, and fractions like `½` or `1/2`), allowing items to sort correctly by face value in catalog and inventory views.
@@ -339,7 +339,7 @@ Omnix provides an intelligent, multi-engine import pipeline:
 - **Built-in Colnect Importer (QuickJS)**: If you export CSV records from Colnect, Omnix uses its integrated embedded **QuickJS engine** to parse the raw CSV in-memory and convert it into high-fidelity catalog items, standardizing variant groups, publishers, and images automatically without external dependencies.
   > [!TIP]
   > **Pre-import Setup for Colnect**:
-  > - **Reference Data Blueprint**: Copy `<project_root>/referenceData/colnect_reference_data.json` to your local `Omnix/Config/ReferenceData` folder (`~/Documents/Omnix/Config/ReferenceData/colnect_reference_data.json`). This ensures that default catalogs, country display names, currency denominations, and starter inventory locations are automatically and accurately seeded during CSV import.
+  > - **Reference Data Blueprint**: You can copy `shared/src/commonMain/composeResources/files/reference_data/colnect_reference_data.json` to your local `Omnix/Config/ReferenceData` folder (`~/Documents/Omnix/Config/ReferenceData/colnect_reference_data.json`) to inspect or customize defaults. This ensures that default catalogs, country display names, currency denominations, and starter inventory locations are automatically and accurately seeded during CSV import.
   > - **Pre-decimal GB Stamps Plugin**: For British stamps, copy `<project_root>/plugins/pre_decimal_converter.py` into your `Omnix/Config/Plugins` folder (`~/Documents/Omnix/Config/Plugins/pre_decimal_converter.py`). The main point of this plugin is to fix face values like `2'6s` &rarr; `2/6d` and pre-decimal `6p` &rarr; `6d`, ensuring proper currency symbol display in AlbumEasy and the page editor, as well as calculating exact numeric pence for proper face value sorting.
 - **Custom JavaScript Importers (QuickJS)**: Omnix allows collectors to import data from *any* external source, spreadsheet format, or auction export by writing lightweight JavaScript parsing scripts. When you click **Import Data...**, a dropdown lets you select from your registered **Custom Importer Scripts** (configured in **Settings > Importers**). QuickJS executes the script safely in a background coroutine, parsing each CSV row and transforming it into Omnix's canonical JSON schema.
 
@@ -472,6 +472,10 @@ The following variables are exposed to your template:
   - `page.template_filename`: Page-specific `.jinja` template override (falls back to `page_set.template_filename` if not specified).
   - `page.elements`: A list of visual elements placed on the page.
 
+- `custom_fonts`: A list of registered AlbumEasy custom fonts. Each font provides:
+  - `font.alias`: The 2-letter uppercase font code used in AlbumEasy font directives (e.g. `MY`, `G1`).
+  - `font.name` / `font.font_name`: The font family name or font file path.
+
 - `element`: An object inside `page.elements` representing a collectible stamp, text block, horizontal spacer, vertical spacer, or line break:
   - `element.type`: The element type (`ITEM`, `TEXT`, `SPACER`, `VSPACER`, or `LINE_BREAK`).
   - `element.title`: The title of the collectible (for `ITEM`).
@@ -533,9 +537,9 @@ When exporting a multi-page PDF for an entire Page Set containing pages with ind
 
 #### Page Editor Toolbar & Live Template Evaluation
 The Page Editor Top App Bar provides immediate control over template markup and layout settings:
-- **Page Set Settings (Tune icon):** Configure the page set name, title, physical page dimensions (standard presets or custom width/height), margins, item spacing, mount border, and template selection directly in the Page Editor without leaving your page.
+- **Page Set Settings (Tune icon):** Configure the page set name, header (with dedicated font family dropdown and font size), physical page dimensions (standard presets or custom width/height), and collapsible **Advanced Settings** (margins, item spacing, mount border, and template selection) directly in the Page Editor without leaving your page.
 - **Reload Template (Refresh icon):** Instantly reloads the active template from disk and recomputes the rendered layout, immediately updating the visual preview with changes made in external text editors.
-- **Page Attributes (Description icon):** Configure page-level overrides for page name, template override (falling back to the page set default template), custom sheet dimensions, and spacing overrides (row and column spacing).
+- **Page Attributes (Description icon):** Configure page-level attributes including page name, item typography (font family and font size), and collapsible **Advanced Overrides** (row and column spacing in mm, custom sheet dimensions, and page template override).
 - **Edit Template (External & Internal):** Open the active template in your configured external text editor or edit it directly within Omnix.
 
 [![Album Page Editor](screenshots/album_page_editor.png)](screenshots/album_page_editor.png)
@@ -778,6 +782,10 @@ Configure the integration with the external AlbumEasy typesetting engine:
 - **Default PDF Output Directory**: Directory where compiled PDF album pages are saved (defaults to `Documents/Omnix/Data/Generated`).
 - **Templates Directory**: Convenient location view for your AlbumEasy Jinja template files (defaults to `Documents/Omnix/Config/Templates`). Templates such as `default.jinja` are stored directly on disk here.
 - **PDF Viewer Command**: Custom command or application path used to preview generated PDF files automatically.
+- **Custom TrueType Fonts**: Configure custom TrueType (`.ttf`) font families to use across your page headers, item captions, and exhibits:
+  - **Font Aliases**: Assign 2-letter uppercase identifiers (e.g. `MY`, `G1`, `FT`) to custom font files. Omnix automatically emits `ALBUM_FONT_DEF` directives into your rendered AlbumEasy scripts.
+  - **System Font Discovery**: Automatically search and discover installed system fonts across your operating system.
+  - **Typography Dropdowns**: Registered custom fonts immediately appear alongside built-in PDF fonts in `FontFamilyDropdown` selectors across Page Set Settings and Page Attribute dialogs, complete with font previews.
 
 ### External Tools & Custom Plugins
 Omnix supports an advanced **Two-Way Plugin Architecture**, allowing you to execute external scripts, applications, and web searches seamlessly from any item's detail view without bloating the core application. 

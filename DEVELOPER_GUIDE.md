@@ -80,6 +80,7 @@ To prevent ViewModels from becoming monolithic "God ViewModels", complex busines
 - **`ItemDetailsAutocompleteUseCase`**: Resolves dictionary providers and query suggestions for countries, publishers, and denominations using `AutocompleteSource`.
 - **`DeleteCatalogItemsUseCase`**: Orchestrates cascaded deletion of catalog reference items and associated inventory/album references.
 - **`SearchUseCases`**: Evaluates query tokens, column aliases, and chip filtering logic.
+- **`TemplateManagementUseCase`**: Manages loading, caching, and fallback resolution for AlbumEasy Jinja templates.
 - **`ExportUseCases` & `ImageManagementUseCases`**: Manages catalog snapshots (JSON/CSV) and item image blobs.
 - **`BulkImageImportUseCase`**: High-throughput multi-threaded local image discovery, filename pattern parsing, and database synchronization.
 
@@ -187,9 +188,9 @@ Because SQLite views are not automatically recreated by SQLDelight's version-bas
 
 Reference data (locations, categories, countries, denominations, publishers, catalog aliases) can be seeded from three sources, orchestrated by **`ReferenceDataImporter`** (`feature/referencedata/domain/ReferenceDataImporter.kt`):
 
-1. **User override files**: `*_reference_data.json` files in the Reference Data directory (resolved via `ExternalToolsLauncher.getReferenceDataDir()`, defaulting to `~/Documents/Omnix/Config/ReferenceData/`), read by `ReferenceDataOverridesManager`. The project provides `<project_root>/referenceData/colnect_reference_data.json` as the canonical reference data blueprint for Colnect, which should be copied to the local `Omnix/Config/ReferenceData` folder prior to importing Colnect CSV files.
-2. **Compiled factory defaults**: `SysReferenceDataDefaults` (`feature/referencedata/domain/SysReferenceDataDefaults.kt`) embeds canonical JSON blueprints (`STAMPS_REFERENCE_DATA`, `COINS_REFERENCE_DATA`, `BANKNOTES_REFERENCE_DATA`, `COLNECT_REFERENCE_DATA`, `GENERIC_REFERENCE_DATA`) mapped via `FACTORY_REFERENCE_DATA` (keys normalize both bare names like `"colnect"` and filenames like `"colnect_reference_data.json"`).
-3. **Bundled resources**: `shared/src/commonMain/composeResources/files/reference_data.json` and `colnect_reference_data.json` ship as starter templates.
+1. **User override files**: `*_reference_data.json` files in the Reference Data directory (resolved via `ExternalToolsLauncher.getReferenceDataDir()`, defaulting to `~/Documents/Omnix/Config/ReferenceData/`), read by `ReferenceDataOverridesManager`. `shared/src/commonMain/composeResources/files/reference_data/colnect_reference_data.json` provides the canonical reference data blueprint for Colnect, which can also be copied to the local `Omnix/Config/ReferenceData` folder if user customization is desired prior to importing Colnect CSV files.
+2. **Compiled factory defaults**: `SysReferenceDataDefaults` (`feature/referencedata/domain/SysReferenceDataDefaults.kt`) embeds canonical JSON blueprints (`STAMPS_REFERENCE_DATA`, `COINS_REFERENCE_DATA`, `BANKNOTES_REFERENCE_DATA`, `COLNECT_REFERENCE_DATA`, `GENERIC_REFERENCE_DATA`) loaded dynamically from `shared/src/commonMain/composeResources/files/reference_data/` and mapped via `FACTORY_REFERENCE_DATA` (keys normalize both bare names like `"colnect"` and filenames like `"colnect_reference_data.json"`).
+3. **Bundled resources**: `shared/src/commonMain/composeResources/files/reference_data/` contains all built-in starter templates and blueprints.
 
 **Seeding precedence** (`seedLocations()` with no filename): `colnect_reference_data.json` and user `*_reference_data.json` files — combined into one list and de-duplicated by category and trimmed location name (first occurrence wins). Locations are scoped by `category_id` (or global if null). Seeding is idempotent: `InventoryRepository.ensureLocationExists(name, type, parentLocationId, id, categoryId)` resolves by name and category and inserts only when missing.
 
@@ -348,7 +349,7 @@ Both entry points (`processColnectCsvContents` and `processCsvContents`) must al
 - Because QuickJS requires isolated single-threaded execution per instance, each import job instantiates its own `QuickJs` context wrapped in a `try / finally { js.close() }` block to prevent native memory leaks.
 
 ### Reference Data Setup for Colnect Imports
-Omnix provides `<project_root>/referenceData/colnect_reference_data.json` containing standardized publisher catalog definitions, catalog aliases, default catalogs per category/country, short country name mappings, and starter inventory locations. Before importing Colnect CSV files, this file should be copied to the local user's `Omnix/Config/ReferenceData` folder (`~/Documents/Omnix/Config/ReferenceData/colnect_reference_data.json`).
+Omnix provides `shared/src/commonMain/composeResources/files/reference_data/colnect_reference_data.json` containing standardized publisher catalog definitions, catalog aliases, default catalogs per category/country, short country name mappings, and starter inventory locations. If customization is desired before importing Colnect CSV files, this file can be copied to the local user's `Omnix/Config/ReferenceData` folder (`~/Documents/Omnix/Config/ReferenceData/colnect_reference_data.json`).
 
 ### Pre-Decimal Currency Converter Plugin (`pre_decimal_converter.py`)
 For Colnect imports of British (GB) stamps, face values frequently appear with irregular notations (e.g., `2'6s`, `6p`, `10/-`, `1/2`, `£1`). The primary purpose of `<project_root>/plugins/pre_decimal_converter.py` (which should be copied to `~/Documents/Omnix/Config/Plugins/pre_decimal_converter.py`) is to fix non-standard face values such as `2'6s` &rarr; `2/6d` and pre-decimal `6p` &rarr; `6d`.
@@ -363,18 +364,28 @@ For Colnect imports of British (GB) stamps, face values frequently appear with i
 
 Because Jetpack Compose makes it incredibly easy to nest UI components, files can quickly balloon into 1000+ line "God Files" (e.g., combining a Screen, 4 Dialogs, and a BottomSheet into one file).
 
-* **Rule:** If a component is a distinct structural piece—such as a `Dialog`, `BottomSheet`, or a highly complex `ListItem`—it **must** be extracted into its own `.kt` file within the same `ui` package.
-* This improves readability, encourages reusability, and makes state hoisting much easier to track.
+* **Rule:** If a component is a distinct structural piece—such as a `Dialog`, `BottomSheet`, a complex settings tab, or a panel section—it **must** be extracted into its own `.kt` file within a dedicated subpackage (e.g. `tabs` or `components`).
+* **Settings Decomposition**: `SettingsScreen.kt` delegates each tab to dedicated composables: `SettingsGeneralTab.kt`, `SettingsLocationsTab.kt`, and `SettingsAlbumEasyTab.kt`.
+* **Panel Decomposition**: `ColumnSettingsPanel.kt` delegates to modular subcomponents (`ColumnSettingsPanelHeader.kt`, `CardLayoutOptionsSection.kt`, `TableLayoutOptionsSection.kt`, `GalleryLayoutOptionsSection.kt`, `GalleryCaptionSelector.kt`, `ColumnSettingsFieldsSection.kt`).
+* This improves readability, encourages reusability, minimizes recomposition scope, and keeps file sizes strictly under 300 lines.
 
 ---
 
-## 8. External Tools & Plugin API Architecture
+## 8. External Tools & Decoupled Tool Interfaces
 
 Omnix supports an extensible plugin architecture using a language-agnostic **Two-Way JSON Stdio Pipeline**. This design explicitly keeps heavy, specialized operations (like OpenCV image processing, ML grading, or web scraping) out of the Kotlin core, delegating them to independent scripts (e.g., Python, Rust, Node.js).
 
+### Interface Segregation (`FileSystemManager`, `PlatformProcessLauncher`, `TemplateManager`)
+
+To adhere to the Interface Segregation Principle (ISP), platform operations formerly united in a single God Object are decoupled into focused interfaces:
+- **`FileSystemManager`**: Manages application directory paths (`getAppDir`, `getReferenceDataDir`, `getTemplatesDir`, `getGeneratedDir`, `getLayoutsDir`, etc.) and basic file existence.
+- **`PlatformProcessLauncher`**: Platform-specific execution for launching external text editors, system web browsers, and CLI processes.
+- **`TemplateManager`**: Resolves, discovers, and reads AlbumEasy `.jinja` template files from local config and bundled resources.
+- **`ExternalToolsLauncher`**: High-level orchestrator implementing or delegating to these interfaces across JVM, Android, and iOS targets.
+
 ### The Pipeline Flow
 
-1. **Invocation**: When a user selects a `LOCAL_PLUGIN` from the Omnix UI, `ExternalToolsLauncher` (implemented via `ProcessBuilder` on the JVM) spawns the target executable as a background subprocess.
+1. **Invocation**: When a user selects a `LOCAL_PLUGIN` from the Omnix UI, `PlatformProcessLauncher` (implemented via `ProcessBuilder` on the JVM) spawns the target executable as a background subprocess.
 2. **Standard Input (Stdin)**: Omnix immediately serializes the active `ReferenceItemModel` into a JSON string and pipes it directly into the plugin's Standard Input stream.
 3. **Processing**: The external plugin parses the JSON, performs its specialized logic, and constructs a response.
 4. **Standard Output (Stdout)**: The plugin must emit a JSON object matching the `PluginResponse` schema to its Standard Output stream.
@@ -502,7 +513,7 @@ The architecture uses a strict 3-tier fallback system to determine what layout c
 
 1. **Local DB Overrides (Tier 1):** The user's active session layout tweaks (e.g., column reordering, adding sections, hiding fields) are saved to the local SQLite database (`system_settings` table) via `LayoutSettingsManager`. **This takes absolute precedence.** Once a user modifies a layout in the app, their Local DB override is used forever for that category and scope.
 2. **External Custom Blueprints (Tier 2):** If no local DB override exists (which happens when a **new category is created** or the user explicitly clicks "Reset to Blueprint"), `LayoutDefaultsManager` checks the external `~/Documents/Omnix/Config/Layouts/` folder for a user-provided `<category>_layouts.json` file.
-3. **Compiled Factory Blueprints (Tier 3):** If no external JSON file is present in the Layouts directory, the system safely falls back to compiled JSON blueprints defined in `SysCategoryDefaults.FACTORY_LAYOUT_BLUEPRINTS` (e.g. `STAMPS_LAYOUT_BLUEPRINTS`, `COINS_LAYOUT_BLUEPRINTS`, `BANKNOTES_LAYOUT_BLUEPRINTS`, and `GENERIC_LAYOUTS`).
+3. **Dynamic Factory Blueprints (Tier 3):** If no external JSON file is present in the Layouts directory, the system safely falls back to canonical JSON blueprints loaded dynamically from `shared/src/commonMain/composeResources/files/blueprints/` via `Res.readBytes` and mapped in `SysCategoryDefaults.FACTORY_LAYOUT_BLUEPRINTS` (e.g. `STAMPS_LAYOUT_BLUEPRINTS`, `COINS_LAYOUT_BLUEPRINTS`, `BANKNOTES_LAYOUT_BLUEPRINTS`, and `GENERIC_LAYOUTS`).
 
 *Note: Layout blueprints (Tiers 2 & 3) are ONLY invoked to seed the layout upon initial category creation or explicit reset. After that, any user tweaks are saved to Tier 1 and shadow the blueprints.*
 
@@ -510,7 +521,7 @@ The architecture uses a strict 3-tier fallback system to determine what layout c
 
 If an external `<category>_layouts.json` blueprint exists but is missing specific scopes (for example, it customizes `CATALOG_DETAILS` but omits `CATALOG_LIST_CARD`), `LayoutDefaultsManager` automatically performs a smart merge:
 - It preserves the user's custom scopes.
-- It backfills any missing or empty scopes directly from the compiled factory blueprints (`SysCategoryDefaults.FACTORY_LAYOUT_BLUEPRINTS`).
+- It backfills any missing or empty scopes directly from the factory blueprints (`SysCategoryDefaults.FACTORY_LAYOUT_BLUEPRINTS`).
 - If the blueprint's schema definition is missing or empty, it populates it with the matching category default schema embedded directly in the canonical blueprint (`FACTORY_LAYOUT_BLUEPRINTS` or `GENERIC_LAYOUTS`).
 
 ### Default Schemas and Columns
@@ -519,8 +530,8 @@ The layout architecture relies on three primary files:
 
 1. **`SysCategoryDefaults.kt` (`shared/src/commonMain/kotlin/org/edranor/omnix/feature/catalog/domain/SysCategoryDefaults.kt`)**
    
-   - **`COINS_LAYOUT_BLUEPRINTS`, `STAMPS_LAYOUT_BLUEPRINTS`, `BANKNOTES_LAYOUT_BLUEPRINTS`, `GENERIC_LAYOUTS`**: Precompiled JSON layout blueprints providing canonical UI layout templates (for table, card, gallery, and detail views) and embedded `schemaDefinition` field arrays.
-   - **`FACTORY_LAYOUT_BLUEPRINTS`**: Maps category IDs (`"coins"`, `"stamps"`, `"banknotes"`) to their compiled layout blueprints.
+   - **`COINS_LAYOUT_BLUEPRINTS`, `STAMPS_LAYOUT_BLUEPRINTS`, `BANKNOTES_LAYOUT_BLUEPRINTS`, `GENERIC_LAYOUTS`**: JSON layout blueprints loaded dynamically from `composeResources/files/blueprints/` providing canonical UI layout templates (for table, card, gallery, and detail views) and embedded `schemaDefinition` field arrays.
+   - **`FACTORY_LAYOUT_BLUEPRINTS`**: Maps category IDs (`"coins"`, `"stamps"`, `"banknotes"`) to their dynamic layout blueprints.
 
 2. **`CoreSchemaManager.kt` (`shared/src/commonMain/kotlin/org/edranor/omnix/feature/catalog/domain/CoreSchemaManager.kt`)**
    

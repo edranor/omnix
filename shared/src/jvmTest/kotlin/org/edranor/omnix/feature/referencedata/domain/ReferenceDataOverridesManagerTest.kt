@@ -146,10 +146,11 @@ class ReferenceDataOverridesManagerTest {
     @Test
     fun testColnectBlueprintFile_validStructureWithoutTopLevelLocations() {
         val blueprintFile =
-            File("../referenceData/colnect_reference_data.json").takeIf { it.exists() }
-                ?: File("referenceData/colnect_reference_data.json").takeIf { it.exists() }
-                ?: File("../../referenceData/colnect_reference_data.json")
-        assertTrue(blueprintFile.exists(), "referenceData/colnect_reference_data.json must exist")
+            File("src/commonMain/composeResources/files/reference_data/colnect_reference_data.json").takeIf { it.exists() }
+                ?: File("shared/src/commonMain/composeResources/files/reference_data/colnect_reference_data.json").takeIf { it.exists() }
+                ?: File("../shared/src/commonMain/composeResources/files/reference_data/colnect_reference_data.json").takeIf { it.exists() }
+                ?: File("../../shared/src/commonMain/composeResources/files/reference_data/colnect_reference_data.json")
+        assertTrue(blueprintFile.exists(), "colnect_reference_data.json must exist in composeResources")
 
         val rawContent = blueprintFile.readText()
         val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
