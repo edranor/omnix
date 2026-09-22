@@ -42,6 +42,7 @@ import org.edranor.omnix.theme.LightColors
 import org.edranor.omnix.theme.scaled
 import org.edranor.omnix.ui.components.navigation.AppNavigationDrawer
 import org.edranor.omnix.ui.navigation.AppDestination
+import org.edranor.omnix.ui.navigation.rememberNavigationStack
 import org.koin.compose.KoinApplication
 import org.koin.compose.KoinContext
 import org.koin.core.Koin
@@ -143,7 +144,8 @@ fun App(
             }
             val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
             val scope = rememberCoroutineScope()
-            var currentDestination by remember { mutableStateOf<AppDestination>(AppDestination.Catalog) }
+            val navigationStack = rememberNavigationStack(AppDestination.Catalog)
+            val currentDestination = navigationStack.currentDestination
             var showExportDialog by remember { mutableStateOf(false) }
             var showAboutDialog by remember { mutableStateOf(false) }
 
@@ -169,7 +171,7 @@ fun App(
                 AppNavigationDrawer(
                     drawerState = drawerState,
                     currentDestination = currentDestination,
-                    onNavigate = { currentDestination = it },
+                    onNavigate = { navigationStack.navigateTo(it) },
                     onImportRequested = onImportRequested,
                     onBulkImageImportRequested = onBulkImageImportRequested,
                     onExportRequested = { showExportDialog = true },
@@ -186,64 +188,67 @@ fun App(
                         is AppDestination.Catalog ->
                             CatalogScreen(
                                 onOpenDrawer = { scope.launch { drawerState.open() } },
-                                onViewItem = { itemId, edit -> currentDestination = AppDestination.ItemDetails(itemId, edit) },
+                                onViewItem = { itemId, edit ->
+                                    navigationStack.navigateTo(AppDestination.ItemDetails(itemId, edit))
+                                },
                                 onImportRequested = {
                                     scope.launch { onImportRequested() }
                                 },
                                 onExportCsvRequested = onExportRequested,
-                                onQuickSwitch = { currentDestination = AppDestination.Inventory },
+                                onQuickSwitch = { navigationStack.navigateTo(AppDestination.Inventory) },
                             )
 
                         is AppDestination.Inventory ->
                             org.edranor.omnix.feature.inventory.ui.InventoryListScreen(
                                 onOpenDrawer = { scope.launch { drawerState.open() } },
                                 onViewItem = { itemId ->
-                                    currentDestination =
+                                    navigationStack.navigateTo(
                                         AppDestination.ItemDetails(
                                             itemId = itemId,
                                             startInEditMode = false,
                                             returnDestination = AppDestination.Inventory,
-                                        )
+                                        ),
+                                    )
                                 },
                                 onExportRequested = onExportRequested,
-                                onQuickSwitch = { currentDestination = AppDestination.Catalog },
+                                onQuickSwitch = { navigationStack.navigateTo(AppDestination.Catalog) },
                             )
                         is AppDestination.ReferenceData ->
                             ReferenceDataScreen(
                                 onBack = {
-                                    currentDestination = AppDestination.Catalog
+                                    navigationStack.popBack(fallback = AppDestination.Catalog)
                                 },
                             )
                         is AppDestination.DefaultGrading ->
                             org.edranor.omnix.feature.settings.ui.DefaultGradingScreen(
                                 onNavigateBack = {
-                                    currentDestination = AppDestination.Catalog
+                                    navigationStack.popBack(fallback = AppDestination.Catalog)
                                 },
                             )
                         is AppDestination.BlueprintManager ->
                             org.edranor.omnix.feature.catalog.ui.BlueprintManagerScreen(
                                 viewModel = org.koin.compose.viewmodel.koinViewModel(),
                                 modifier = Modifier.fillMaxSize(),
-                                onClose = { currentDestination = AppDestination.Catalog },
+                                onClose = { navigationStack.popBack(fallback = AppDestination.Catalog) },
                             )
                         is AppDestination.Settings ->
                             SettingsScreen(
                                 onBack = {
-                                    currentDestination = AppDestination.Catalog
+                                    navigationStack.popBack(fallback = AppDestination.Catalog)
                                 },
-                                onManageRules = { currentDestination = AppDestination.TransformationRules },
+                                onManageRules = { navigationStack.navigateTo(AppDestination.TransformationRules) },
                                 onSelectDirectory = onSelectDirectory,
                                 onSelectFile = onSelectFile,
                             )
                         is AppDestination.Templates ->
                             org.edranor.omnix.feature.reports.ui.TemplateManagementScreen(
                                 onBack = {
-                                    currentDestination = dest.returnDestination ?: AppDestination.Catalog
+                                    navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
                                 },
                             )
                         is AppDestination.TransformationRules ->
                             org.edranor.omnix.feature.catalog.ui.TransformationRulesScreen(onBack = {
-                                currentDestination = AppDestination.Settings
+                                navigationStack.popBack(fallback = AppDestination.Settings)
                             })
                         is AppDestination.ItemDetails -> {
                             val itemViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.catalog.presentation.ItemDetailsViewModel>()
@@ -281,7 +286,7 @@ fun App(
                             org.edranor.omnix.feature.catalog.ui.ReferenceItemDetailsScreen(
                                 itemId = dest.itemId,
                                 startInEditMode = dest.startInEditMode,
-                                onBack = { currentDestination = dest.returnDestination ?: AppDestination.Catalog },
+                                onBack = { navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog) },
                                 state = itemState,
                                 onIntent = itemViewModel::processIntent,
                                 uiEvents = itemViewModel.uiEvents,
@@ -321,33 +326,33 @@ fun App(
                         }
                         is AppDestination.PageSets, is AppDestination.Albums ->
                             org.edranor.omnix.feature.reports.ui.PageSetListScreen(
-                                onBack = { currentDestination = AppDestination.Catalog },
-                                onViewPageSet = { currentDestination = AppDestination.PageSetEditor(it) },
+                                onBack = { navigationStack.popBack(fallback = AppDestination.Catalog) },
+                                onViewPageSet = { navigationStack.navigateTo(AppDestination.PageSetEditor(it)) },
                                 onManageTemplates = {
-                                    currentDestination = AppDestination.Templates(returnDestination = AppDestination.PageSets)
+                                    navigationStack.navigateTo(AppDestination.Templates(returnDestination = AppDestination.PageSets))
                                 },
                             )
                         is AppDestination.PageSetEditor ->
                             org.edranor.omnix.feature.reports.ui.PageSetEditorScreen(
                                 pageSetId = dest.pageSetId,
-                                onBack = { currentDestination = AppDestination.PageSets },
-                                onOpenPage = { pageId -> currentDestination = AppDestination.PageEditor(pageId, dest.pageSetId) },
+                                onBack = { navigationStack.popBack(fallback = AppDestination.PageSets) },
+                                onOpenPage = { pageId -> navigationStack.navigateTo(AppDestination.PageEditor(pageId, dest.pageSetId)) },
                                 viewModel = org.koin.compose.viewmodel.koinViewModel(),
                             )
                         is AppDestination.AlbumEditor ->
                             org.edranor.omnix.feature.reports.ui.PageSetEditorScreen(
                                 pageSetId = dest.albumId,
-                                onBack = { currentDestination = AppDestination.PageSets },
-                                onOpenPage = { pageId -> currentDestination = AppDestination.PageEditor(pageId, dest.albumId) },
+                                onBack = { navigationStack.popBack(fallback = AppDestination.PageSets) },
+                                onOpenPage = { pageId -> navigationStack.navigateTo(AppDestination.PageEditor(pageId, dest.albumId)) },
                                 viewModel = org.koin.compose.viewmodel.koinViewModel(),
                             )
                         is AppDestination.PageEditor ->
                             org.edranor.omnix.feature.reports.ui.PageEditorScreen(
                                 pageId = dest.pageId,
                                 pageSetId = dest.pageSetId,
-                                onBack = { currentDestination = AppDestination.PageSetEditor(dest.pageSetId) },
-                                onOpenPage = { currentDestination = AppDestination.PageEditor(it, dest.pageSetId) },
-                                onViewItemDetail = { currentDestination = AppDestination.ItemDetails(it, false, dest) },
+                                onBack = { navigationStack.popBack(fallback = AppDestination.PageSetEditor(dest.pageSetId)) },
+                                onOpenPage = { navigationStack.navigateTo(AppDestination.PageEditor(it, dest.pageSetId)) },
+                                onViewItemDetail = { navigationStack.navigateTo(AppDestination.ItemDetails(it, false, dest)) },
                             )
                     }
                 }
