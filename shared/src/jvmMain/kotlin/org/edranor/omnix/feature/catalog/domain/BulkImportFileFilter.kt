@@ -113,4 +113,34 @@ object BulkImportFileFilter {
             ?.sortedWith(compareBy<String, String>(String.CASE_INSENSITIVE_ORDER) { it }.thenBy { it })
             ?: emptyList()
     }
+
+    /**
+     * Migrates supported data files (CSV, JSON) from legacy transfer directories to the target import directory.
+     * Only files that do not yet exist in the target directory are copied.
+     *
+     * @param legacyDirs List of legacy directories to scan.
+     * @param targetDir The destination directory for import data files.
+     * @return The number of files migrated.
+     */
+    fun migrateLegacyDataFiles(
+        legacyDirs: List<File>,
+        targetDir: File,
+    ): Int {
+        if (!targetDir.exists()) {
+            targetDir.mkdirs()
+        }
+        val targetCanonical = targetDir.canonicalPath
+        var migratedCount = 0
+        for (legacyDir in legacyDirs) {
+            if (!legacyDir.exists() || !legacyDir.isDirectory || legacyDir.canonicalPath == targetCanonical) continue
+            val candidates = legacyDir.listFiles()?.filter { isSupportedDataFile(it) } ?: continue
+            for (file in candidates) {
+                val dest = File(targetDir, file.name)
+                if (!dest.exists() && runCatching { file.copyTo(dest) }.isSuccess) {
+                    migratedCount++
+                }
+            }
+        }
+        return migratedCount
+    }
 }

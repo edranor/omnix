@@ -168,6 +168,12 @@ class AppOrchestrator(
         if (!file.exists()) {
             file.mkdirs()
         }
+        val legacyDirs =
+            listOf(
+                File(userHomeDir, "Documents/Omnix/Data/Transfers"),
+                File(userHomeDir, "Documents/Omnix/Transfers"),
+            )
+        org.edranor.omnix.feature.catalog.domain.BulkImportFileFilter.migrateLegacyDataFiles(legacyDirs, file)
         return location
     }
 

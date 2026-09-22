@@ -234,6 +234,7 @@ fun FrameWindowScope.DesktopApp(
                 }
 
                 if (showImportDialog) {
+                    val importLocation = appOrchestrator.getImportLocation()
                     val files =
                         remember(showImportDialog) {
                             appOrchestrator.getAvailableImportFiles()
@@ -245,6 +246,7 @@ fun FrameWindowScope.DesktopApp(
                     SelectFileDialog(
                         title = "Select Data File to Import",
                         availableFiles = files,
+                        directoryPath = importLocation,
                         customScripts = customScriptsList,
                         onDismiss = { showImportDialog = false },
                         onFileSelected = { selectedFiles, selectedScriptId ->

@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -178,6 +179,7 @@ fun SwitchDatabaseDialog(
  *
  * @param title Dialog title string.
  * @param availableFiles List of file names available in the transfer directory.
+ * @param directoryPath Optional directory path string being scanned for files.
  * @param customScripts List of user-configured custom scripts available for preprocessing.
  * @param onDismiss Callback invoked when the dialog is dismissed without selection.
  * @param onFileSelected Callback invoked with the list of selected files and the optional selected script ID.
@@ -187,6 +189,7 @@ fun SwitchDatabaseDialog(
 fun SelectFileDialog(
     title: String,
     availableFiles: List<String>,
+    directoryPath: String? = null,
     customScripts: List<org.edranor.omnix.feature.settings.domain.CustomScriptModel> = emptyList(),
     onDismiss: () -> Unit,
     onFileSelected: (List<String>, Long?) -> Unit,
@@ -202,10 +205,32 @@ fun SelectFileDialog(
     AlertDialog(
         modifier = Modifier.width(600.dp),
         onDismissRequest = onDismiss,
-        title = { Text(title) },
+        title = {
+            Column {
+                Text(title)
+                if (!directoryPath.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        directoryPath,
+                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
         text = {
             if (sortedAvailableFiles.isEmpty()) {
-                Text("No files found.")
+                Column {
+                    Text("No files found.")
+                    if (!directoryPath.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            "Place CSV or JSON data files in:\n$directoryPath",
+                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             } else {
                 val filteredFiles =
                     remember(sortedAvailableFiles, filterType) {
