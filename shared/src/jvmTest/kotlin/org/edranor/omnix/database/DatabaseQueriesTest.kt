@@ -919,7 +919,9 @@ class DatabaseQueriesTest {
             default_sub_header = null,
             default_footer = null,
             title = "Canada Jubilee",
-            dataset_id = null,
+            header_ = "Canada Jubilee Header",
+            header_font = "TB",
+            header_font_size = 24.0,
         )
         pageSetsQueries.insertPrintablePage(
             id = "page_1",
@@ -932,6 +934,7 @@ class DatabaseQueriesTest {
             dataset_id = null,
             template_filename = null,
             row_spacing = null,
+            col_spacing = null,
             font_family = null,
             font_size = null,
             page_width = null,
@@ -948,6 +951,7 @@ class DatabaseQueriesTest {
             dataset_id = null,
             template_filename = null,
             row_spacing = null,
+            col_spacing = null,
             font_family = null,
             font_size = null,
             page_width = null,
@@ -1068,7 +1072,9 @@ class DatabaseQueriesTest {
             default_header = null,
             default_sub_header = null,
             default_footer = null,
-            dataset_id = null,
+            header_ = null,
+            header_font = "TB",
+            header_font_size = 24.0,
         )
         pageSetsQueries.insertPrintablePage(
             id = "test_page",
@@ -1081,6 +1087,7 @@ class DatabaseQueriesTest {
             dataset_id = null,
             template_filename = null,
             row_spacing = 5.0,
+            col_spacing = 5.0,
             font_family = "HN",
             font_size = 10.0,
             page_width = null,

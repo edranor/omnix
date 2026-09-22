@@ -90,6 +90,13 @@ class DatabaseMigrationManager {
                 // ignore
             }
         }
+        if (!columns.contains("col_spacing")) {
+            try {
+                driver.execute(null, "ALTER TABLE printable_page ADD COLUMN col_spacing REAL;", 0)
+            } catch (e: Exception) {
+                // ignore
+            }
+        }
         if (!columns.contains("font_family")) {
             try {
                 driver.execute(null, "ALTER TABLE printable_page ADD COLUMN font_family TEXT;", 0)
@@ -163,7 +170,23 @@ class DatabaseMigrationManager {
         addCol("default_header", "TEXT")
         addCol("default_sub_header", "TEXT")
         addCol("default_footer", "TEXT")
-        addCol("dataset_id", "TEXT")
+        addCol("header", "TEXT")
+        addCol("header_font", "TEXT")
+        addCol("header_font_size", "REAL")
+        if (columns.contains("dataset_id")) {
+            try {
+                driver.execute(null, "PRAGMA foreign_keys = OFF;", 0)
+                driver.execute(null, "ALTER TABLE page_set DROP COLUMN dataset_id;", 0)
+                driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+            } catch (_: Exception) {
+                // Best effort migration
+            }
+        }
+        try {
+            driver.execute(null, "UPDATE page_set SET header = title WHERE header IS NULL AND title IS NOT NULL;", 0)
+        } catch (_: Exception) {
+            // Best effort migration
+        }
     }
 
     private fun ensurePageElementColumnsUpToDate(driver: SqlDriver) {

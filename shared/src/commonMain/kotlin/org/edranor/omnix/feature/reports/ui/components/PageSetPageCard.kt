@@ -67,7 +67,7 @@ fun PageSetPageCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = page.title ?: "Page ${page.sequence}",
+                    text = page.name ?: "Page ${page.sequence}",
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium,
                 )

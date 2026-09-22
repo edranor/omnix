@@ -46,8 +46,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.reports.domain.PageSizePreset
+import org.edranor.omnix.feature.reports.ui.components.FontFamilyDropdown
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.ExpandableSection
 
 /**
  * Dialog for creating a new printable page set with custom page dimensions, margins, and template.
@@ -56,6 +60,7 @@ import org.edranor.omnix.theme.Dimens
 @Composable
 fun CreatePageSetDialog(
     templates: List<String>,
+    customFonts: List<AlbumEasyCustomFont> = emptyList(),
     onCreate: (
         name: String,
         templateFilename: String?,
@@ -69,11 +74,16 @@ fun CreatePageSetDialog(
         horizontalSpacing: Double,
         verticalSpacing: Double,
         mountBorderSize: Double,
+        header: String?,
+        headerFont: String?,
+        headerFontSize: Double?,
     ) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var newPageSetName by remember { mutableStateOf("") }
-    var newPageSetTitle by remember { mutableStateOf("") }
+    var newPageSetHeader by remember { mutableStateOf("") }
+    var newPageSetHeaderFont by remember { mutableStateOf("TB") }
+    var newPageSetHeaderFontSize by remember { mutableStateOf("24.0") }
     var selectedPreset by remember { mutableStateOf(PageSizePreset.US_LETTER) }
     var presetDropdownExpanded by remember { mutableStateOf(false) }
     var newPageWidth by remember { mutableStateOf("215.9") }
@@ -88,6 +98,7 @@ fun CreatePageSetDialog(
 
     var selectedTemplate by remember { mutableStateOf<String?>(null) }
     var templateDropdownExpanded by remember { mutableStateOf(false) }
+    var advancedExpanded by remember { mutableStateOf(false) }
 
     val focusRequester = remember { FocusRequester() }
 
@@ -116,15 +127,35 @@ fun CreatePageSetDialog(
                         ),
                 )
                 Spacer(modifier = Modifier.size(Dimens.spacingSmall))
-                Text("Page Set Title (used in page_set.title):")
+                Text("Page Set Header (used in page_set.header):")
                 Spacer(modifier = Modifier.size(Dimens.spacingSmall))
                 OutlinedTextField(
-                    value = newPageSetTitle,
-                    onValueChange = { newPageSetTitle = it },
+                    value = newPageSetHeader,
+                    onValueChange = { newPageSetHeader = it },
                     singleLine = true,
                     placeholder = { Text("e.g. Great Britain King George VI") },
                     modifier = Modifier.fillMaxWidth(),
                 )
+                Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FontFamilyDropdown(
+                        fontFamily = newPageSetHeaderFont,
+                        onFontFamilyChange = { newPageSetHeaderFont = it },
+                        customFonts = customFonts,
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = newPageSetHeaderFontSize,
+                        onValueChange = { newPageSetHeaderFontSize = it },
+                        label = { Text("Header Font Size") },
+                        placeholder = { Text("24.0") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                    )
+                }
                 Spacer(modifier = Modifier.size(Dimens.spacingMedium))
 
                 Text("Page Size Preset:")
@@ -164,138 +195,143 @@ fun CreatePageSetDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.size(Dimens.spacingSmall))
-                Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
-                    OutlinedTextField(
-                        value = newPageWidth,
-                        onValueChange = {
-                            newPageWidth = it
-                            selectedPreset = PageSizePreset.CUSTOM
-                        },
-                        label = { Text("Width (mm)") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                    OutlinedTextField(
-                        value = newPageHeight,
-                        onValueChange = {
-                            newPageHeight = it
-                            selectedPreset = PageSizePreset.CUSTOM
-                        },
-                        label = { Text("Height (mm)") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                    )
+                if (selectedPreset == PageSizePreset.CUSTOM) {
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
+                        OutlinedTextField(
+                            value = newPageWidth,
+                            onValueChange = {
+                                newPageWidth = it
+                                selectedPreset = PageSizePreset.CUSTOM
+                            },
+                            label = { Text("Width (mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = newPageHeight,
+                            onValueChange = {
+                                newPageHeight = it
+                                selectedPreset = PageSizePreset.CUSTOM
+                            },
+                            label = { Text("Height (mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
-
-                Spacer(modifier = Modifier.size(Dimens.spacingSmall))
-                Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
-                    OutlinedTextField(
-                        value = newTopMargin,
-                        onValueChange = { newTopMargin = it },
-                        label = { Text("Top Margin (mm)") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                    OutlinedTextField(
-                        value = newBottomMargin,
-                        onValueChange = { newBottomMargin = it },
-                        label = { Text("Bottom Margin (mm)") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-
-                Spacer(modifier = Modifier.size(Dimens.spacingSmall))
-                Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
-                    OutlinedTextField(
-                        value = newLeftMargin,
-                        onValueChange = { newLeftMargin = it },
-                        label = { Text("Left Margin (mm)") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                    OutlinedTextField(
-                        value = newRightMargin,
-                        onValueChange = { newRightMargin = it },
-                        label = { Text("Right Margin (mm)") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-
-                Spacer(modifier = Modifier.size(Dimens.spacingSmall))
-                Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
-                    OutlinedTextField(
-                        value = newHSpacing,
-                        onValueChange = { newHSpacing = it },
-                        label = { Text("Horiz. Space (mm)") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                    OutlinedTextField(
-                        value = newVSpacing,
-                        onValueChange = { newVSpacing = it },
-                        label = { Text("Vert. Space (mm)") },
-                        singleLine = true,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-
-                Spacer(modifier = Modifier.size(Dimens.spacingSmall))
-                OutlinedTextField(
-                    value = newMountBorder,
-                    onValueChange = { newMountBorder = it },
-                    label = { Text("Mount Border (mm)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
 
                 Spacer(modifier = Modifier.size(Dimens.spacingMedium))
-                Text("Select a Template (optional):")
-                Spacer(modifier = Modifier.size(Dimens.spacingSmall))
-                ExposedDropdownMenuBox(
-                    expanded = templateDropdownExpanded,
-                    onExpandedChange = { templateDropdownExpanded = it },
+
+                ExpandableSection(
+                    title = "Advanced Settings",
+                    expanded = advancedExpanded,
+                    onToggle = { advancedExpanded = !advancedExpanded },
                 ) {
-                    OutlinedTextField(
-                        value = selectedTemplate ?: "None",
-                        onValueChange = {},
-                        readOnly = true,
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = templateDropdownExpanded) },
-                        modifier =
-                            Modifier.menuAnchor(
-                                type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
-                                enabled = true,
-                            ).fillMaxWidth(),
-                    )
-                    ExposedDropdownMenu(
+                    Text("Select a Template (optional):")
+                    Spacer(modifier = Modifier.size(Dimens.spacingSmall))
+                    ExposedDropdownMenuBox(
                         expanded = templateDropdownExpanded,
-                        onDismissRequest = { templateDropdownExpanded = false },
+                        onExpandedChange = { templateDropdownExpanded = it },
                     ) {
-                        DropdownMenuItem(
-                            text = { Text("None") },
-                            onClick = {
-                                selectedTemplate = null
-                                templateDropdownExpanded = false
-                            },
+                        OutlinedTextField(
+                            value = selectedTemplate ?: "None",
+                            onValueChange = {},
+                            readOnly = true,
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = templateDropdownExpanded) },
+                            modifier =
+                                Modifier.menuAnchor(
+                                    type = ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                    enabled = true,
+                                ).fillMaxWidth(),
                         )
-                        val availableTemplates =
-                            if (templates.isEmpty()) {
-                                listOf(org.edranor.omnix.core.utils.BuiltInTemplates.DEFAULT_TEMPLATE_NAME)
-                            } else {
-                                templates
-                            }
-                        availableTemplates.forEach { template ->
+                        ExposedDropdownMenu(
+                            expanded = templateDropdownExpanded,
+                            onDismissRequest = { templateDropdownExpanded = false },
+                        ) {
                             DropdownMenuItem(
-                                text = { Text(template) },
+                                text = { Text("None") },
                                 onClick = {
-                                    selectedTemplate = template
+                                    selectedTemplate = null
                                     templateDropdownExpanded = false
                                 },
                             )
+                            val availableTemplates =
+                                if (templates.isEmpty()) {
+                                    listOf(org.edranor.omnix.core.utils.BuiltInTemplates.DEFAULT_TEMPLATE_NAME)
+                                } else {
+                                    templates
+                                }
+                            availableTemplates.forEach { template ->
+                                DropdownMenuItem(
+                                    text = { Text(template) },
+                                    onClick = {
+                                        selectedTemplate = template
+                                        templateDropdownExpanded = false
+                                    },
+                                )
+                            }
                         }
                     }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
+                        OutlinedTextField(
+                            value = newTopMargin,
+                            onValueChange = { newTopMargin = it },
+                            label = { Text("Top Margin (mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = newBottomMargin,
+                            onValueChange = { newBottomMargin = it },
+                            label = { Text("Bottom Margin (mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
+                        OutlinedTextField(
+                            value = newLeftMargin,
+                            onValueChange = { newLeftMargin = it },
+                            label = { Text("Left Margin (mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = newRightMargin,
+                            onValueChange = { newRightMargin = it },
+                            label = { Text("Right Margin (mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
+                        OutlinedTextField(
+                            value = newHSpacing,
+                            onValueChange = { newHSpacing = it },
+                            label = { Text("Horiz. Space (mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = newVSpacing,
+                            onValueChange = { newVSpacing = it },
+                            label = { Text("Vert. Space (mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+
+                    OutlinedTextField(
+                        value = newMountBorder,
+                        onValueChange = { newMountBorder = it },
+                        label = { Text("Mount Border (mm)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
         },
@@ -311,10 +347,12 @@ fun CreatePageSetDialog(
                     val hSpace = newHSpacing.toDoubleOrNull() ?: 5.0
                     val vSpace = newVSpacing.toDoubleOrNull() ?: 5.0
                     val mBorder = newMountBorder.toDoubleOrNull() ?: 2.0
+                    val headerText = newPageSetHeader.ifBlank { null }
+                    val headerFontSizeVal = newPageSetHeaderFontSize.toDoubleOrNull() ?: 24.0
                     onCreate(
                         newPageSetName,
                         selectedTemplate,
-                        newPageSetTitle.ifBlank { null },
+                        headerText,
                         w,
                         h,
                         topM,
@@ -324,6 +362,9 @@ fun CreatePageSetDialog(
                         hSpace,
                         vSpace,
                         mBorder,
+                        headerText,
+                        newPageSetHeaderFont,
+                        headerFontSizeVal,
                     )
                 }
             }) {

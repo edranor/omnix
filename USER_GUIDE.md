@@ -33,7 +33,7 @@ This manual will guide you through the core features of the application.
    - [Templating Engine (Jinja/Pebble)](#templating-engine-jinjapebble)
    - [The Data Model](#the-data-model)
    - [Page Dimensions, Presets & Resolution Precedence](#page-dimensions-presets--resolution-precedence)
-   - [Page Layout Philosophy & Footer Positioning](#page-layout-philosophy--footer-positioning)
+   - [Page Layout Philosophy & Element-Driven Layout](#page-layout-philosophy--element-driven-layout)
    - [Catalog Item Picker & Advanced Search](#catalog-item-picker--advanced-search)
    - [Example Template](#example-template)
    - [Managing Templates](#managing-templates)
@@ -106,7 +106,7 @@ When you create a brand new database, it acts as a completely blank slate. While
 
 > [!IMPORTANT]
 > **Colnect Reference Data & Plugin Setup**:
-> 1. **Reference Data Blueprint**: A comprehensive Colnect reference data profile is provided at `<project_root>/blueprints/colnect_reference_data.json`. Copy this file into your local `Omnix/Config/ReferenceData` folder (by default `~/Documents/Omnix/Config/ReferenceData/colnect_reference_data.json`) before importing Colnect CSV files. This guarantees that publishers, default catalogs, short country names, denominations, and starter inventory locations are automatically configured during the import.
+> 1. **Reference Data Blueprint**: A comprehensive Colnect reference data profile is provided at `<project_root>/referenceData/colnect_reference_data.json`. Copy this file into your local `Omnix/Config/ReferenceData` folder (by default `~/Documents/Omnix/Config/ReferenceData/colnect_reference_data.json`) before importing Colnect CSV files. This guarantees that publishers, default catalogs, short country names, denominations, and starter inventory locations are automatically configured during the import.
 > 2. **Pre-decimal GB Stamps Converter Plugin**: For British (GB) stamps, Colnect often exports face values with irregular apostrophe, shilling, or pence notations (e.g., `2'6s`, `6p`, `10/-`, `1/2`, `£1`). The primary purpose of the `pre_decimal_converter.py` plugin is to fix face values like `2'6s` &rarr; `2/6d` and pre-decimal `6p` &rarr; `6d`. Copy `<project_root>/plugins/pre_decimal_converter.py` into your local `Omnix/Config/Plugins` folder (`~/Documents/Omnix/Config/Plugins/pre_decimal_converter.py`). In Omnix, register it under **Settings > Tools** as a Local Plugin (`python3` with argument `pre_decimal_converter.py`). Running this plugin against imported GB items:
 >    - Fixes malformed strings (e.g., `2'6s` &rarr; `2/6d`, `6p` &rarr; `6d`) and injects explicit currency symbol prefix/suffix overrides (`_override_currency_prefix`, `_override_currency_suffix`), ensuring values display with their proper currency symbols (`2/6d`, `10s`, `6d`, `£1`) in cards, tables, the page editor, and AlbumEasy exports.
 >    - Accurately computes the total numeric value in pence (`face_value_num`, converting 12d per shilling, 240d per pound, and fractions like `½` or `1/2`), allowing items to sort correctly by face value in catalog and inventory views.
@@ -339,7 +339,7 @@ Omnix provides an intelligent, multi-engine import pipeline:
 - **Built-in Colnect Importer (QuickJS)**: If you export CSV records from Colnect, Omnix uses its integrated embedded **QuickJS engine** to parse the raw CSV in-memory and convert it into high-fidelity catalog items, standardizing variant groups, publishers, and images automatically without external dependencies.
   > [!TIP]
   > **Pre-import Setup for Colnect**:
-  > - **Reference Data Blueprint**: Copy `<project_root>/blueprints/colnect_reference_data.json` to your local `Omnix/Config/ReferenceData` folder (`~/Documents/Omnix/Config/ReferenceData/colnect_reference_data.json`). This ensures that default catalogs, country display names, currency denominations, and starter inventory locations are automatically and accurately seeded during CSV import.
+  > - **Reference Data Blueprint**: Copy `<project_root>/referenceData/colnect_reference_data.json` to your local `Omnix/Config/ReferenceData` folder (`~/Documents/Omnix/Config/ReferenceData/colnect_reference_data.json`). This ensures that default catalogs, country display names, currency denominations, and starter inventory locations are automatically and accurately seeded during CSV import.
   > - **Pre-decimal GB Stamps Plugin**: For British stamps, copy `<project_root>/plugins/pre_decimal_converter.py` into your `Omnix/Config/Plugins` folder (`~/Documents/Omnix/Config/Plugins/pre_decimal_converter.py`). The main point of this plugin is to fix face values like `2'6s` &rarr; `2/6d` and pre-decimal `6p` &rarr; `6d`, ensuring proper currency symbol display in AlbumEasy and the page editor, as well as calculating exact numeric pence for proper face value sorting.
 - **Custom JavaScript Importers (QuickJS)**: Omnix allows collectors to import data from *any* external source, spreadsheet format, or auction export by writing lightweight JavaScript parsing scripts. When you click **Import Data...**, a dropdown lets you select from your registered **Custom Importer Scripts** (configured in **Settings > Importers**). QuickJS executes the script safely in a background coroutine, parsing each CSV row and transforming it into Omnix's canonical JSON schema.
 
@@ -446,8 +446,11 @@ When you generate an album, Omnix provides a powerful data model (the `context`)
 The following variables are exposed to your template:
 
 - `page_set` (also accessible as `album` for backward compatibility): An object containing the page set's global settings.
-  - `page_set.title`: The title of the page set (falls back to name if empty).
-  - `page_set.name`: The identifier name of the page set.
+  - `page_set.name`: The identifier name of the page set (used for `ALBUM_TITLE`).
+  - `page_set.header`: The header text of the page set (used for `ALBUM_PAGES_HEADER`).
+  - `page_set.header_font`: Font family code for the page set header (defaults to `"TB"`).
+  - `page_set.header_fontsize`: Font size in points for the page set header (defaults to `24.0`).
+  - `page_set.title`: Backward-compatible alias for `page_set.name`.
   - `page_set.page_width` (or `page_set.width`): Global page width in millimeters (defaults to `215.9`).
   - `page_set.page_height` (or `page_set.height`): Global page height in millimeters (defaults to `279.4`).
   - `page_set.mount_border`: The default mount border size in millimeters.
@@ -458,12 +461,12 @@ The following variables are exposed to your template:
   - `page_set.template_filename`: The selected `.jinja` template filename.
 
 - `pages`: A list of page objects. Each `page` contains:
-  - `page.title`: The title of the page.
+  - `page.name` (or `page.title`): The name of the page.
   - `page.sequence`: The page sequence number (1-based index).
-  - `page.header`, `page.sub_header`, `page.footer`: The header, sub-header, and footer for this specific page (falls back to page set defaults if left blank).
   - `page.page_width` (or `page.width`): Page-specific width in millimeters (falls back to `page_set.page_width` if not overridden).
   - `page.page_height` (or `page.height`): Page-specific height in millimeters (falls back to `page_set.page_height` if not overridden).
   - `page.row_spacing` (or `page.v_spacing`): Vertical row spacing override in millimeters (falls back to `page_set.v_spacing` if not set).
+  - `page.col_spacing` (or `page.h_spacing`): Horizontal column spacing override in millimeters (falls back to `page_set.h_spacing` if not set).
   - `page.font_family`: Default font family for elements on this page (defaults to `"HN"`).
   - `page.font_size`: Default font size for elements on this page (defaults to `10.0`).
   - `page.template_filename`: Page-specific `.jinja` template override (falls back to `page_set.template_filename` if not specified).
@@ -532,29 +535,24 @@ When exporting a multi-page PDF for an entire Page Set containing pages with ind
 The Page Editor Top App Bar provides immediate control over template markup and layout settings:
 - **Page Set Settings (Tune icon):** Configure the page set name, title, physical page dimensions (standard presets or custom width/height), margins, item spacing, mount border, and template selection directly in the Page Editor without leaving your page.
 - **Reload Template (Refresh icon):** Instantly reloads the active template from disk and recomputes the rendered layout, immediately updating the visual preview with changes made in external text editors.
-- **Page Attributes (Description icon):** Configure page-level overrides for title, header, sub-header, footer, template override (falling back to the page set default template), custom sheet dimensions, and row spacing.
+- **Page Attributes (Description icon):** Configure page-level overrides for page name, template override (falling back to the page set default template), custom sheet dimensions, and spacing overrides (row and column spacing).
 - **Edit Template (External & Internal):** Open the active template in your configured external text editor or edit it directly within Omnix.
 
 [![Album Page Editor](screenshots/album_page_editor.png)](screenshots/album_page_editor.png)
 *Figure: Visual Page Editor with reorderable elements on the left and live WYSIWYG page preview on the right.*
 
-### Page Layout Philosophy & Footer Positioning
+### Page Layout Philosophy & Element-Driven Layout
 
 #### "Dumb Templates, Smart Data"
 To guarantee that what you see in the Omnix Page Editor Visual Preview precisely matches the final generated AlbumEasy PDF, Omnix follows a **"Dumb Templates, Smart Data"** design:
 - Layout structure (row starts, spacers, and breaks) is managed through visual elements in the editor, rather than rigid, brittle loop counters inside template files.
 - Templates simply translate elements into AlbumEasy commands: `LINE_BREAK` becomes `ROW_START_ES` or `ROW_START_FS`, horizontal `SPACER` becomes `STAMP_ADD_BLANK`, and vertical `VSPACER` becomes `PAGE_VSPACE`.
 
-#### Top-to-Bottom Sequential Layout & Footer Placement
+#### Top-to-Bottom Sequential Layout
 AlbumEasy processes elements sequentially from top to bottom within each page:
-1. **Page Header & Sub-Header:** Positioned at the top margin.
-2. **Page Elements:** Rows of stamps, text blocks, and spacers flow downward in element order.
-3. **Footer Anchoring & Bottom Vertical Spacers (`VSPACER`):**
-   - **Default Behavior (No Trailing Spacer):** If no bottom spacer is added, the footer automatically anchors to the bottom margin of the page.
-   - **Fixed Footer Positioning (`VSPACER` at End of Page):** If a `VSPACER` is added as the final element following your stamps or text, AlbumEasy positions the footer at that exact vertical distance below the preceding content. In the Visual Preview, this directly controls the space between your lowest content and the footer, giving you precise control over bottom margins and spacing.
-
-#### Single-Line vs. Multi-Line Footers and Headers
-In AlbumEasy, `PAGE_TEXT_CENTRE` renders strings on a single horizontal line. Omnix's visual preview mirrors this behavior: single-line footers and headers are never soft-wrapped or vertically clipped, ensuring complete visual fidelity between the on-screen preview and the compiled PDF. If a multi-line footer or header is required, explicit newline characters can be included.
+1. **Text Areas (`TEXT`):** Headings, sub-headings, section notes, or footers are first-class text area elements positioned anywhere in the sequence with customizable font family, font size, and text alignment (left, center, right).
+2. **Page Elements:** Rows of stamps (`ITEM`), blank spacers (`SPACER`), and vertical spacers (`VSPACER`) flow downward in element order.
+3. **Vertical Spacers (`VSPACER`):** Use vertical spacers to add custom spacing between stamp rows or to position text blocks further down the page.
 
 ### Catalog Item Picker & Advanced Search
 
@@ -574,33 +572,30 @@ You can manage templates by clicking the **Manage Templates** (Document icon) bu
 - **Built-in `default.jinja` Customization**: The default template is stored as a regular file on disk so you can edit and personalize it. If you ever need to revert your changes, clicking **Reset to Factory Default** restores Omnix's built-in factory template.
 - **Creating New Templates**: When creating a new template via the **+** button, you can enable the **"Use default template as starting point"** checkbox to pre-populate your new template with the current contents of `default.jinja`.
 
-Here is the canonical default template structure demonstrating dynamic page dimensions, loops, conditionals, spacers, and footers:
+Here is the canonical default template structure demonstrating dynamic page dimensions, loops, conditionals, spacers, and element-driven text:
 
 ```jinja
-ALBUM_TITLE ("{{ page_set.title }}")
+ALBUM_TITLE ("{{ page_set.name }}")
 ALBUM_AUTHOR ("Omnix")
 ALBUM_PAGES_SIZE ({{ page_set.page_width }} {{ page_set.page_height }})
 ALBUM_PAGES_MARGINS ({{ page_set.left_margin }} {{ page_set.right_margin }} {{ page_set.top_margin }} {{ page_set.bottom_margin }})
 ALBUM_PAGES_SPACING ({{ page_set.h_spacing }} {{ page_set.v_spacing }})
 
+{% if page_set.header is not empty %}
+ALBUM_PAGES_HEADER ({{ page_set.header_font }} {{ page_set.header_fontsize }} C "{{ page_set.header }}")
+ALBUM_PAGES_HEADER_PAD (8)
+{% endif %}
+
 {% for page in pages %}
 PAGE_START
 ALBUM_PAGES_SIZE ({{ page.page_width }} {{ page.page_height }})
-ALBUM_PAGES_SPACING ({{ page_set.h_spacing }} {{ page.row_spacing }})
-
-{# Render page headers #}
-{% if page.header is not empty %}
-PAGE_TEXT_CENTRE ({{ page.font_family }} 14 "{{ page.header }}")
-{% endif %}
-{% if page.sub_header is not empty %}
-PAGE_TEXT_CENTRE ({{ page.font_family }} 12 "{{ page.sub_header }}")
-{% endif %}
+ALBUM_PAGES_SPACING ({{ page.col_spacing }} {{ page.row_spacing }})
 
 {% set row_started = false %}
 {% for element in page.elements %}
 {% if element.type == "ITEM" %}
 {% if not row_started %}
-ROW_START_FS ({{ page.font_family }} {{ page.font_size }} 0.25 {{ page_set.h_spacing }})
+ROW_START_FS ({{ page.font_family }} {{ page.font_size }} 0.25 {{ page.col_spacing }})
 {% set row_started = true %}
 {% endif %}
 {# Add mount margin to stamp #}
@@ -609,17 +604,17 @@ STAMP_ADD ({{ element.width + (page_set.mount_border * 2) }} {{ element.height +
 {% elseif element.type == "LINE_BREAK" %}
 {# Start a new row #}
 {% if element.text_alignment == "ES" %}
-ROW_START_ES ({{ element.font_family }} {{ element.font_size }} 0.25)
+ROW_START_ES ({{ page.font_family }} {{ page.font_size }} 0.25)
 {% elseif element.text_alignment == "LS" %}
-ROW_START_LS ({{ element.font_family }} {{ element.font_size }} 0.25 {{ page_set.h_spacing }})
+ROW_START_LS ({{ page.font_family }} {{ page.font_size }} 0.25 {{ page.col_spacing }})
 {% else %}
-ROW_START_FS ({{ element.font_family }} {{ element.font_size }} 0.25 {{ page_set.h_spacing }})
+ROW_START_FS ({{ page.font_family }} {{ page.font_size }} 0.25 {{ page.col_spacing }})
 {% endif %}
 {% set row_started = true %}
 
 {% elseif element.type == "SPACER" %}
 {% if not row_started %}
-ROW_START_FS (HN 10 0.25 {{ page_set.h_spacing }})
+ROW_START_FS ({{ page.font_family }} {{ page.font_size }} 0.25 {{ page.col_spacing }})
 {% set row_started = true %}
 {% endif %}
 {% if element.width < 0 %}
@@ -636,23 +631,16 @@ PAGE_VSPACE ({{ element.height }})
 {% set row_started = false %}
 
 {% elseif element.type == "TEXT" %}
-{% set font_fam = element.font_family ? element.font_family : "HN" %}
-{% set font_sz = element.font_size ? element.font_size : 10 %}
 {% if element.text_alignment == "LEFT" %}
-PAGE_TEXT ({{ font_fam }} {{ font_sz }} "{{ element.text_content }}")
+PAGE_TEXT ({{ element.font_family }} {{ element.font_size }} "{{ element.text_content }}")
 {% elseif element.text_alignment == "RIGHT" %}
-PAGE_TEXT_RIGHT ({{ font_fam }} {{ font_sz }} "{{ element.text_content }}")
+PAGE_TEXT_RIGHT ({{ element.font_family }} {{ element.font_size }} "{{ element.text_content }}")
 {% else %}
-PAGE_TEXT_CENTRE ({{ font_fam }} {{ font_sz }} "{{ element.text_content }}")
+PAGE_TEXT_CENTRE ({{ element.font_family }} {{ element.font_size }} "{{ element.text_content }}")
 {% endif %}
 {% set row_started = false %}
 {% endif %}
 {% endfor %}
-
-{# Render page footer #}
-{% if page.footer is not empty %}
-PAGE_TEXT_CENTRE (HN 10 "{{ page.footer }}")
-{% endif %}
 
 {% endfor %}
 ```

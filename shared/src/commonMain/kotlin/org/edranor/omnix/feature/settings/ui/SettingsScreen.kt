@@ -783,6 +783,19 @@ fun SettingsScreen(
                                     }
                                 }
                             }
+
+                            AlbumEasyCustomFontsSettingsPanel(
+                                customFonts = state.albumEasyCustomFonts,
+                                onAddFont = { font ->
+                                    viewModel.processIntent(SettingsViewModel.Intent.AddAlbumEasyCustomFont(font))
+                                },
+                                onUpdateFont = { oldAlias, font ->
+                                    viewModel.processIntent(SettingsViewModel.Intent.UpdateAlbumEasyCustomFont(oldAlias, font))
+                                },
+                                onDeleteFont = { alias ->
+                                    viewModel.processIntent(SettingsViewModel.Intent.DeleteAlbumEasyCustomFont(alias))
+                                },
+                            )
                         }
                     }
                     "Tools" -> {

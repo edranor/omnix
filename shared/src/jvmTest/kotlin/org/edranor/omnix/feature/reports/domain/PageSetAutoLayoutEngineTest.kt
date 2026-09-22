@@ -137,7 +137,6 @@ class PageSetAutoLayoutEngineTest {
                     defaultHeader = null,
                     defaultSubHeader = null,
                     defaultFooter = null,
-                    datasetId = null,
                 )
 
             val elements =
@@ -187,7 +186,6 @@ class PageSetAutoLayoutEngineTest {
                     defaultHeader = null,
                     defaultSubHeader = null,
                     defaultFooter = null,
-                    datasetId = null,
                 )
 
             val elements =

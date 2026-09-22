@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.reports.domain.PageElementAlignment
 import org.edranor.omnix.feature.reports.domain.PageElementModel
 import org.edranor.omnix.feature.reports.domain.PageElementType
@@ -134,14 +135,14 @@ internal fun parseAlbumHeader(template: String?): AlbumHeaderInfo? {
     if (template.isNullOrBlank()) return null
     val regex =
         Regex(
-            """ALBUM_PAGES_HEADER\s*\(\s*(?:([A-Za-z0-9]+)\s+)?(?:([\d.]+)\s+)?(?:([CLRJclrj])\s+)?\"([^\"]*)\"\s*\)""",
+            """ALBUM_PAGES_HEADER\s*\(\s*(?:([A-Za-z0-9]+)\s+)?(?:([\d.]+)\s+)?(?:([CLRJclrj])\s+)?\"((?:\\.|[^\"])*)\"\s*\)""",
             RegexOption.IGNORE_CASE,
         )
     val match = regex.find(template) ?: return null
     val font = match.groupValues[1].takeIf { it.isNotBlank() } ?: "HN"
     val size = match.groupValues[2].toDoubleOrNull() ?: 14.0
     val align = match.groupValues[3].takeIf { it.isNotBlank() } ?: "C"
-    val text = match.groupValues[4]
+    val text = match.groupValues[4].replace("\\\"", "\"").replace("\\n", "\n")
 
     val padRegex = Regex("""ALBUM_PAGES_HEADER_PAD\s*\(\s*([\d.]+)\s*\)""", RegexOption.IGNORE_CASE)
     val pad = padRegex.find(template)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0
@@ -196,12 +197,22 @@ internal fun parseTemplateFooterFont(template: String?): Pair<String, Double>? {
 
 /**
  * Resolves font family for preview matching AlbumEasy conventions.
+ *
+ * @param familyCode Font family code or alias.
+ * @param customFonts Optional list of custom font definitions.
  */
-internal fun resolvePreviewFontFamily(familyCode: String?): FontFamily {
+internal fun resolvePreviewFontFamily(
+    familyCode: String?,
+    customFonts: List<AlbumEasyCustomFont> = emptyList(),
+): FontFamily {
     val code = familyCode?.trim()?.uppercase() ?: "HN"
+    val customFont = customFonts.find { it.alias.equals(code, ignoreCase = true) }
+    val matchTarget = (customFont?.name?.uppercase() ?: code)
     return when {
-        code.startsWith("T") || code.contains("TIMES") || code.contains("SERIF") -> FontFamily.Serif
-        code.startsWith("C") || code.contains("COURIER") || code.contains("MONO") -> FontFamily.Monospace
+        matchTarget.startsWith("T") || matchTarget.contains("TIMES") || matchTarget.contains("SERIF") ||
+            matchTarget.contains("ROMAN") || matchTarget.contains("GARAMOND") || matchTarget.contains("GEORGIA") -> FontFamily.Serif
+        matchTarget.startsWith("C") || matchTarget.contains("COURIER") || matchTarget.contains("MONO") ||
+            matchTarget.contains("CONSOLAS") -> FontFamily.Monospace
         else -> FontFamily.SansSerif
     }
 }
@@ -260,7 +271,7 @@ internal fun resolvePageLayout(
     val top = templateMargins?.getOrNull(2) ?: pageSet?.topMargin ?: 10.0
     val bottom = templateMargins?.getOrNull(3) ?: pageSet?.bottomMargin ?: 10.0
 
-    val hSpace = templateSpacing?.first ?: pageSet?.horizontalSpacing ?: 5.0
+    val hSpace = page?.colSpacing ?: templateSpacing?.first ?: pageSet?.horizontalSpacing ?: 5.0
     val vSpace = page?.rowSpacing ?: templateSpacing?.second ?: pageSet?.verticalSpacing ?: 5.0
 
     return ResolvedPageLayout(
@@ -405,64 +416,6 @@ fun PageVisualPreview(
                         ),
             ) {
                 var currentY = if (layout.hasBorder) 2.0 else 0.0
-
-                // Optional page header and sub-header (only when explicitly set on the page)
-                val header = page?.header
-                val subHeader = page?.subHeader
-                val footer = page?.footer ?: pageSet.defaultFooter
-                val pageFontCode = page?.fontFamily ?: "TB"
-
-                if (!header.isNullOrBlank()) {
-                    val headerFontPt = 14.0
-                    val headerFontMm = headerFontPt * 0.3528
-                    val headerHeightMm = headerFontMm * 1.4
-                    val isSingleLine = !header.contains("\n")
-                    Box(
-                        modifier =
-                            Modifier
-                                .offset(x = 0.dp, y = (currentY * scale).dp)
-                                .width((usableWidth * scale).dp)
-                                .heightIn(min = (headerHeightMm * scale).dp),
-                    ) {
-                        Text(
-                            text = header,
-                            fontSize = (headerFontMm * scale).sp,
-                            fontFamily = resolvePreviewFontFamily(pageFontCode),
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center,
-                            softWrap = !isSingleLine,
-                            maxLines = if (isSingleLine) 1 else Int.MAX_VALUE,
-                            modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),
-                        )
-                    }
-                    currentY += headerHeightMm + (vSpacing * 0.5)
-                }
-
-                if (!subHeader.isNullOrBlank()) {
-                    val subHeaderFontPt = 12.0
-                    val subHeaderFontMm = subHeaderFontPt * 0.3528
-                    val subHeaderHeightMm = subHeaderFontMm * 1.4
-                    val isSingleLine = !subHeader.contains("\n")
-                    Box(
-                        modifier =
-                            Modifier
-                                .offset(x = 0.dp, y = (currentY * scale).dp)
-                                .width((usableWidth * scale).dp)
-                                .heightIn(min = (subHeaderHeightMm * scale).dp),
-                    ) {
-                        Text(
-                            text = subHeader,
-                            fontSize = (subHeaderFontMm * scale).sp,
-                            fontFamily = resolvePreviewFontFamily(pageFontCode),
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center,
-                            softWrap = !isSingleLine,
-                            maxLines = if (isSingleLine) 1 else Int.MAX_VALUE,
-                            modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),
-                        )
-                    }
-                    currentY += subHeaderHeightMm + vSpacing
-                }
 
                 // Group elements into rows separated by LINE_BREAK or TEXT
                 val rows = mutableListOf<Pair<String, List<PageElementModel>>>()
@@ -669,55 +622,6 @@ fun PageVisualPreview(
                             currentX += w + gap
                         }
                         currentY += rowMaxHeight + vSpacing
-                    }
-                }
-
-                if (!footer.isNullOrBlank()) {
-                    val hasBottomVSpacer =
-                        elements
-                            .filter { it.elementType != PageElementType.LINE_BREAK }
-                            .lastOrNull()
-                            ?.let { it.elementType == PageElementType.VSPACER } == true
-
-                    val footerFontPt = layout.footerFontSizePt
-                    val footerFontMm = footerFontPt * 0.3528 * 0.94
-                    val footerLineHeightMm = footerFontMm * 1.35
-                    val approxCharWidthMm = maxOf(footerFontMm * 0.50, 1.0)
-                    val maxCharsPerLine = maxOf(15, (usableWidth / approxCharWidthMm).toInt())
-                    val explicitLines = footer.split("\n")
-                    val totalEstimatedLines =
-                        explicitLines.sumOf { line ->
-                            maxOf(1, kotlin.math.ceil(line.length.toDouble() / maxCharsPerLine).toInt())
-                        }
-                    val footerHeightMm = maxOf(totalEstimatedLines * footerLineHeightMm + 2.0, 5.0)
-
-                    val footerY =
-                        if (hasBottomVSpacer) {
-                            currentY.coerceAtMost((usableHeight - footerHeightMm - 1.0).coerceAtLeast(0.0))
-                        } else {
-                            (usableHeight - footerHeightMm - (vSpacing * 0.5)).coerceAtLeast(currentY)
-                        }
-
-                    Box(
-                        modifier =
-                            Modifier
-                                .offset(x = 0.dp, y = (footerY * scale).dp)
-                                .width((usableWidth * scale).dp)
-                                .heightIn(min = (footerHeightMm * scale).dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = footer,
-                            fontSize = (footerFontMm * scale).sp,
-                            lineHeight = (footerLineHeightMm * scale).sp,
-                            fontFamily = resolvePreviewFontFamily(layout.footerFontFamily),
-                            fontWeight = resolvePreviewFontWeight(layout.footerFontFamily),
-                            fontStyle = resolvePreviewFontStyle(layout.footerFontFamily),
-                            textAlign = TextAlign.Center,
-                            softWrap = true,
-                            maxLines = Int.MAX_VALUE,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
                     }
                 }
             }

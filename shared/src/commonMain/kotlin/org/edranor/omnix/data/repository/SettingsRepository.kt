@@ -21,7 +21,9 @@ import com.russhwolf.settings.Settings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.encodeToString
 import org.edranor.omnix.domain.repository.SettingsRepository
+import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 
 typealias SettingsRepository = org.edranor.omnix.domain.repository.SettingsRepository
 
@@ -183,6 +185,27 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
     override fun updateAlbumEasyOutputLocation(path: String) {
         upsertSetting("albumeasy_output_location", path)
         _albumEasyOutputLocation.value = path
+    }
+
+    private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+
+    private fun parseCustomFonts(raw: String): List<AlbumEasyCustomFont> {
+        if (raw.isBlank() || raw == "[]") return emptyList()
+        return try {
+            json.decodeFromString<List<AlbumEasyCustomFont>>(raw)
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    private val _albumEasyCustomFonts =
+        MutableStateFlow(parseCustomFonts(getSetting("albumeasy_custom_fonts", "[]")))
+    override val albumEasyCustomFonts: StateFlow<List<AlbumEasyCustomFont>> = _albumEasyCustomFonts.asStateFlow()
+
+    override fun updateAlbumEasyCustomFonts(fonts: List<AlbumEasyCustomFont>) {
+        val serialized = json.encodeToString(fonts)
+        upsertSetting("albumeasy_custom_fonts", serialized)
+        _albumEasyCustomFonts.value = fonts
     }
 
     private val _showTagsAsTab = MutableStateFlow(getSetting("show_tags_as_tab", "true").toBooleanStrictOrNull() ?: true)

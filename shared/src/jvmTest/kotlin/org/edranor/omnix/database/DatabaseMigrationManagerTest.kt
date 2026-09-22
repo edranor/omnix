@@ -300,4 +300,202 @@ class DatabaseMigrationManagerTest {
         assertEquals(20.0, updatedItem.realized_gain_loss) // 70.0 - 50.0
         assertEquals(30.0, updatedItem.unrealized_gain_loss) // 80.0 - 50.0
     }
+
+    @Test
+    fun testMigratePageSetDatasetIdRemoval() {
+        // 1. Create full schema
+        OmnixDatabase.Schema.create(driver)
+
+        // 2. Simulate existing database with dataset_id column on page_set
+        driver.execute(null, "ALTER TABLE page_set ADD COLUMN dataset_id TEXT REFERENCES saved_dataset(id) ON DELETE SET NULL;", 0)
+
+        // Insert a record into page_set including dataset_id
+        driver.execute(
+            null,
+            """
+            INSERT INTO page_set (
+                id, name, title, template_filename, page_width, page_height, top_margin, bottom_margin, left_margin, right_margin,
+                horizontal_spacing, vertical_spacing, mount_border_size, default_header, default_sub_header, default_footer, dataset_id,
+                header, header_font, header_font_size
+            ) VALUES (
+                'ps_mig_1', 'Migration Page Set', 'Title', NULL, 210.0, 297.0, 10.0, 10.0, 10.0, 10.0,
+                5.0, 5.0, 1.0, NULL, NULL, NULL, 'ds_old',
+                'Migrated Header', 'TB', 24.0
+            );
+            """.trimIndent(),
+            0,
+        )
+
+        // 3. Run migration
+        DatabaseMigrationManager().migrateIfNeeded(driver)
+
+        // 4. Verify dataset_id column is dropped
+        val columns =
+            driver.executeQuery(
+                identifier = null,
+                sql = "PRAGMA table_info(page_set);",
+                mapper = { cursor ->
+                    val cols = mutableSetOf<String>()
+                    while (cursor.next().value) {
+                        val name = cursor.getString(1)
+                        if (name != null) cols.add(name)
+                    }
+                    app.cash.sqldelight.db.QueryResult.Value(cols)
+                },
+                parameters = 0,
+                binders = null,
+            ).value
+        kotlin.test.assertFalse(columns.contains("dataset_id"))
+
+        // 5. Verify existing record can be queried via generated SQLDelight queries without column misalignment
+        val database = OmnixDatabase(driver)
+        val migratedPageSet = database.pageSetsQueries.getPageSetById("ps_mig_1").executeAsOne()
+        assertEquals("ps_mig_1", migratedPageSet.id)
+        assertEquals("Migration Page Set", migratedPageSet.name)
+        assertEquals("Migrated Header", migratedPageSet.header_)
+        assertEquals("TB", migratedPageSet.header_font)
+        assertEquals(24.0, migratedPageSet.header_font_size)
+
+        // 6. Verify migration idempotency (running migration a second time causes no errors or column changes)
+        DatabaseMigrationManager().migrateIfNeeded(driver)
+        val secondCheckPageSet = database.pageSetsQueries.getPageSetById("ps_mig_1").executeAsOne()
+        assertEquals("ps_mig_1", secondCheckPageSet.id)
+    }
+
+    @Test
+    fun testPrintablePageColSpacingMigration() {
+        // 1. Create full schema
+        OmnixDatabase.Schema.create(driver)
+
+        // 2. Recreate printable_page without col_spacing (simulating older version)
+        driver.execute(null, "DROP VIEW IF EXISTS printable_page_element_view;", 0)
+        driver.execute(null, "DROP TABLE printable_page;", 0)
+        driver.execute(
+            null,
+            """
+            CREATE TABLE printable_page (
+                id TEXT PRIMARY KEY,
+                page_set_id TEXT REFERENCES page_set(id) ON DELETE CASCADE,
+                sequence INTEGER NOT NULL CHECK (sequence >= 0),
+                title TEXT,
+                header TEXT,
+                sub_header TEXT,
+                footer TEXT,
+                dataset_id TEXT REFERENCES saved_dataset(id) ON DELETE SET NULL,
+                template_filename TEXT,
+                row_spacing REAL,
+                font_family TEXT,
+                font_size REAL,
+                page_width REAL,
+                page_height REAL,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            );
+            """.trimIndent(),
+            0,
+        )
+        driver.execute(
+            null,
+            """
+            CREATE VIEW printable_page_element_view AS
+            SELECT 
+                pe.id, pe.page_id, pe.sequence, pe.element_type, pe.reference_item_id,
+                pe.width, pe.height, pe.text_content, pe.text_alignment, pe.font_family,
+                pe.font_size, pe.h_position, pe.v_position,
+                ri.title AS reference_title, ri.issue_year AS reference_year,
+                ri.issue_date AS reference_date, ri.face_value AS reference_face_value,
+                ri.country_name AS reference_country_name, ri.catalog_code AS reference_catalog_code,
+                pp.title AS page_title, pp.sequence AS page_sequence, pp.page_set_id,
+                ps.name AS page_set_name
+            FROM page_element pe
+            LEFT JOIN reference_item ri ON pe.reference_item_id = ri.id
+            LEFT JOIN printable_page pp ON pe.page_id = pp.id
+            LEFT JOIN page_set ps ON pp.page_set_id = ps.id;
+            """.trimIndent(),
+            0,
+        )
+
+        // 3. Insert page_set and printable_page records
+        driver.execute(
+            null,
+            """
+            INSERT INTO page_set (
+                id, name, title, template_filename, page_width, page_height, top_margin, bottom_margin, left_margin, right_margin,
+                horizontal_spacing, vertical_spacing, mount_border_size, default_header, default_sub_header, default_footer,
+                header, header_font, header_font_size
+            ) VALUES (
+                'ps_col_1', 'Col Test Set', 'Title', NULL, 210.0, 297.0, 10.0, 10.0, 10.0, 10.0,
+                5.0, 5.0, 1.0, NULL, NULL, NULL,
+                'Col Header', 'TB', 24.0
+            );
+            """.trimIndent(),
+            0,
+        )
+        driver.execute(
+            null,
+            """
+            INSERT INTO printable_page (
+                id, page_set_id, sequence, title, header, sub_header, footer, dataset_id, template_filename,
+                row_spacing, font_family, font_size, page_width, page_height
+            ) VALUES (
+                'page_col_1', 'ps_col_1', 1, 'Page 1', NULL, NULL, NULL, NULL, NULL,
+                4.5, 'HN', 10.0, 210.0, 297.0
+            );
+            """.trimIndent(),
+            0,
+        )
+
+        // 3. Run migration
+        DatabaseMigrationManager().migrateIfNeeded(driver)
+
+        // 4. Verify col_spacing column exists
+        val columns =
+            driver.executeQuery(
+                identifier = null,
+                sql = "PRAGMA table_info(printable_page);",
+                mapper = { cursor ->
+                    val cols = mutableSetOf<String>()
+                    while (cursor.next().value) {
+                        val name = cursor.getString(1)
+                        if (name != null) cols.add(name)
+                    }
+                    app.cash.sqldelight.db.QueryResult.Value(cols)
+                },
+                parameters = 0,
+                binders = null,
+            ).value
+        kotlin.test.assertTrue(columns.contains("col_spacing"))
+
+        // 5. Query via SQLDelight and verify values
+        val database = OmnixDatabase(driver)
+        val pages = database.pageSetsQueries.getPagesForPageSet("ps_col_1").executeAsList()
+        assertEquals(1, pages.size)
+        assertEquals("page_col_1", pages[0].id)
+        assertEquals(4.5, pages[0].row_spacing)
+        kotlin.test.assertNull(pages[0].col_spacing)
+
+        // 6. Test update with col_spacing
+        database.pageSetsQueries.updatePrintablePage(
+            id = "page_col_1",
+            sequence = 1L,
+            title = "Page 1 Updated",
+            header_ = null,
+            sub_header = null,
+            footer = null,
+            dataset_id = null,
+            template_filename = null,
+            row_spacing = 4.5,
+            col_spacing = 6.5,
+            font_family = "HN",
+            font_size = 10.0,
+            page_width = 210.0,
+            page_height = 297.0,
+        )
+        val updatedPages = database.pageSetsQueries.getPagesForPageSet("ps_col_1").executeAsList()
+        assertEquals(6.5, updatedPages[0].col_spacing)
+
+        // 7. Verify migration idempotency
+        DatabaseMigrationManager().migrateIfNeeded(driver)
+        val secondCheckPages = database.pageSetsQueries.getPagesForPageSet("ps_col_1").executeAsList()
+        assertEquals(6.5, secondCheckPages[0].col_spacing)
+    }
 }

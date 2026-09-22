@@ -32,6 +32,7 @@ import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.edranor.omnix.feature.reports.data.PageSetRepository
+import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.reports.domain.AlbumEasyGenerator
 import org.edranor.omnix.feature.reports.domain.AlbumEasyRunner
 import org.edranor.omnix.feature.reports.domain.PageModel
@@ -106,7 +107,6 @@ class PageEditorViewModelTest {
                     defaultHeader = null,
                     defaultSubHeader = null,
                     defaultFooter = null,
-                    datasetId = null,
                 )
             pageSetRepository.insertPageSet(pageSet)
             val page =
@@ -114,10 +114,7 @@ class PageEditorViewModelTest {
                     id = "page1",
                     pageSetId = "album1",
                     sequence = 1L,
-                    title = "Page 1",
-                    header = null,
-                    subHeader = null,
-                    footer = null,
+                    name = "Page 1",
                     datasetId = null,
                     templateFilename = null,
                 )
@@ -207,5 +204,28 @@ class PageEditorViewModelTest {
             val templates = viewModel.state.value.templates
             assertTrue(templates.isNotEmpty())
             assertTrue(templates.contains("default.jinja"))
+        }
+
+    @Test
+    fun testCustomFontsLoadedInPageEditor() =
+        runTest(testDispatcher) {
+            assertTrue(viewModel.state.value.customFonts.isEmpty())
+
+            val fonts = listOf(AlbumEasyCustomFont(alias = "VER", fontName = "Verdana"))
+            settingsRepository.updateAlbumEasyCustomFonts(fonts)
+            advanceUntilIdle()
+
+            assertEquals(1, viewModel.state.value.customFonts.size)
+            assertEquals("VER", viewModel.state.value.customFonts.first().alias)
+            assertEquals("Verdana", viewModel.state.value.customFonts.first().fontName)
+        }
+
+    @Test
+    fun testLoadPageElements_withoutDatasetId_doesNotSetPickerDataset() =
+        runTest(testDispatcher) {
+            viewModel.processIntent(PageEditorViewModel.Action.LoadPageElements("page1", "album1"))
+            advanceUntilIdle()
+
+            assertNull(viewModel.state.value.pickerDataset)
         }
 }

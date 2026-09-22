@@ -18,28 +18,33 @@ package org.edranor.omnix.feature.reports.domain
  * @property defaultHeader Default page header text.
  * @property defaultSubHeader Default page sub-header text.
  * @property defaultFooter Default page footer text.
- * @property datasetId Optional dataset ID associated with this page set.
- * @property title Optional title of the page set.
+ * @property header Optional header text of the page set.
+ * @property headerFont Optional font family code for the page set header (defaults to "TB").
+ * @property headerFontSize Optional font size in points for the page set header (defaults to 24.0).
  */
 data class PageSetModel(
     val id: String,
     val name: String,
-    val templateFilename: String?,
-    val pageWidth: Double?,
-    val pageHeight: Double?,
-    val topMargin: Double?,
-    val bottomMargin: Double?,
-    val leftMargin: Double?,
-    val rightMargin: Double?,
-    val horizontalSpacing: Double?,
-    val verticalSpacing: Double?,
-    val mountBorderSize: Double?,
-    val defaultHeader: String?,
-    val defaultSubHeader: String?,
-    val defaultFooter: String?,
-    val datasetId: String?,
-    val title: String? = null,
-)
+    val templateFilename: String? = null,
+    val pageWidth: Double? = null,
+    val pageHeight: Double? = null,
+    val topMargin: Double? = null,
+    val bottomMargin: Double? = null,
+    val leftMargin: Double? = null,
+    val rightMargin: Double? = null,
+    val horizontalSpacing: Double? = null,
+    val verticalSpacing: Double? = null,
+    val mountBorderSize: Double? = null,
+    val defaultHeader: String? = null,
+    val defaultSubHeader: String? = null,
+    val defaultFooter: String? = null,
+    val header: String? = null,
+    val headerFont: String? = "TB",
+    val headerFontSize: Double? = 24.0,
+) {
+    /** Deprecated alias for backwards compatibility. */
+    val title: String? get() = header
+}
 
 typealias AlbumModel = PageSetModel
 
@@ -93,13 +98,11 @@ enum class PageSizePreset(
  * @property id Unique identifier of the page.
  * @property pageSetId ID of the parent page set.
  * @property sequence Page sequence order (1-indexed).
- * @property title Page title.
- * @property header Page header override text.
- * @property subHeader Page sub-header override text.
- * @property footer Page footer override text.
+ * @property name Page name.
  * @property datasetId Optional dataset ID associated with this page.
  * @property templateFilename Optional template override filename for this page.
  * @property rowSpacing Optional vertical row spacing override in millimeters.
+ * @property colSpacing Optional horizontal column spacing override in millimeters.
  * @property fontFamily Optional default font family for elements on this page.
  * @property fontSize Optional default font size for elements on this page.
  * @property pageWidth Optional page width override in millimeters.
@@ -109,13 +112,11 @@ data class PageModel(
     val id: String,
     val pageSetId: String,
     val sequence: Long,
-    val title: String?,
-    val header: String?,
-    val subHeader: String?,
-    val footer: String?,
-    val datasetId: String?,
-    val templateFilename: String?,
+    val name: String?,
+    val datasetId: String? = null,
+    val templateFilename: String? = null,
     val rowSpacing: Double? = null,
+    val colSpacing: Double? = null,
     val fontFamily: String? = null,
     val fontSize: Double? = null,
     val pageWidth: Double? = null,
@@ -123,6 +124,9 @@ data class PageModel(
 ) {
     /** Deprecated alias for backwards compatibility during migration. */
     val albumId: String get() = pageSetId
+
+    /** Compatibility alias for templates or legacy references */
+    val title: String? get() = name
 }
 
 /**

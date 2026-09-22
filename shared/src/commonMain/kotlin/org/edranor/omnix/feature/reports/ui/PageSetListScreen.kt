@@ -73,7 +73,6 @@ fun PageSetListScreen(
     val state by viewModel.state.collectAsState()
     val pageSets = state.pageSets
     val templates = state.templates
-    val datasets = state.datasets
     val message = state.message
 
     var showCreateDialog by remember { mutableStateOf(false) }
@@ -91,7 +90,24 @@ fun PageSetListScreen(
     if (showCreateDialog) {
         CreatePageSetDialog(
             templates = templates,
-            onCreate = { name, templateFilename, title, w, h, topM, botM, leftM, rightM, hSpace, vSpace, mBorder ->
+            customFonts = state.customFonts,
+            onCreate = {
+                    name,
+                    templateFilename,
+                    title,
+                    w,
+                    h,
+                    topM,
+                    botM,
+                    leftM,
+                    rightM,
+                    hSpace,
+                    vSpace,
+                    mBorder,
+                    header,
+                    headerFont,
+                    headerFontSize,
+                ->
                 viewModel.processIntent(
                     PageSetListViewModel.Action.CreatePageSet(
                         name = name,
@@ -106,6 +122,9 @@ fun PageSetListScreen(
                         horizontalSpacing = hSpace,
                         verticalSpacing = vSpace,
                         mountBorderSize = mBorder,
+                        header = header,
+                        headerFont = headerFont,
+                        headerFontSize = headerFontSize,
                     ),
                 )
                 showCreateDialog = false
@@ -117,8 +136,8 @@ fun PageSetListScreen(
     pageSetToEdit?.let { editingSet ->
         EditPageSetDialog(
             pageSet = editingSet,
-            savedDatasets = datasets,
             templates = templates,
+            customFonts = state.customFonts,
             onSave = { updatedPageSet ->
                 viewModel.processIntent(PageSetListViewModel.Action.UpdatePageSet(updatedPageSet))
                 pageSetToEdit = null

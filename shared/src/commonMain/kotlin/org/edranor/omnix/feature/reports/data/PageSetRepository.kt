@@ -76,7 +76,9 @@ open class PageSetRepository(
                 default_header = entity.default_header,
                 default_sub_header = entity.default_sub_header,
                 default_footer = entity.default_footer,
-                dataset_id = entity.dataset_id,
+                header_ = entity.header_,
+                header_font = entity.header_font,
+                header_font_size = entity.header_font_size,
             )
         }
     }
@@ -101,7 +103,9 @@ open class PageSetRepository(
                 default_header = entity.default_header,
                 default_sub_header = entity.default_sub_header,
                 default_footer = entity.default_footer,
-                dataset_id = entity.dataset_id,
+                header_ = entity.header_,
+                header_font = entity.header_font,
+                header_font_size = entity.header_font_size,
             )
         }
     }
@@ -131,6 +135,7 @@ open class PageSetRepository(
                 dataset_id = entity.dataset_id,
                 template_filename = entity.template_filename,
                 row_spacing = entity.row_spacing,
+                col_spacing = entity.col_spacing,
                 font_family = entity.font_family,
                 font_size = entity.font_size,
                 page_width = entity.page_width,
@@ -152,6 +157,7 @@ open class PageSetRepository(
                 dataset_id = entity.dataset_id,
                 template_filename = entity.template_filename,
                 row_spacing = entity.row_spacing,
+                col_spacing = entity.col_spacing,
                 font_family = entity.font_family,
                 font_size = entity.font_size,
                 page_width = entity.page_width,

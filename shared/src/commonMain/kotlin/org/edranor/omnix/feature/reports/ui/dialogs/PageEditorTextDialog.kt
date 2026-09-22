@@ -35,6 +35,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
+import org.edranor.omnix.feature.reports.ui.components.FontFamilyDropdown
 
 /**
  * Dialog for adding or editing a text area element in a printable page.
@@ -46,6 +48,7 @@ fun PageEditorTextDialog(
     initialAlignment: String = "CENTER",
     initialFontFamily: String = "HN",
     initialFontSize: String = "10.0",
+    customFonts: List<AlbumEasyCustomFont> = emptyList(),
     onConfirm: (content: String, alignment: String, fontFamily: String, fontSize: Double) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -72,13 +75,11 @@ fun PageEditorTextDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    OutlinedTextField(
-                        value = fontFamily,
-                        onValueChange = { fontFamily = it },
-                        label = { Text("Font Family") },
-                        placeholder = { Text("HN") },
+                    FontFamilyDropdown(
+                        fontFamily = fontFamily,
+                        onFontFamilyChange = { fontFamily = it },
+                        customFonts = customFonts,
                         modifier = Modifier.weight(1f),
-                        singleLine = true,
                     )
                     OutlinedTextField(
                         value = fontSize,

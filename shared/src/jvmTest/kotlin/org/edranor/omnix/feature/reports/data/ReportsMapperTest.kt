@@ -46,15 +46,20 @@ class ReportsMapperTest {
                 default_header = "British Empire",
                 default_sub_header = "Reign of Queen Victoria",
                 default_footer = "Page {page}",
-                dataset_id = "ds_123",
                 title = "British Empire Classics Title",
+                header_ = "British Empire Header",
+                header_font = "TB",
+                header_font_size = 24.0,
                 created_at = "2026-01-01",
             )
 
         val domainModel = pageSetEntity.toDomainModel()
         assertEquals("ps_1", domainModel.id)
         assertEquals("British Empire Classics", domainModel.name)
-        assertEquals("British Empire Classics Title", domainModel.title)
+        assertEquals("British Empire Header", domainModel.header)
+        assertEquals("TB", domainModel.headerFont)
+        assertEquals(24.0, domainModel.headerFontSize)
+        assertEquals("British Empire Header", domainModel.title)
         assertEquals("standard.html", domainModel.templateFilename)
         assertEquals(210.0, domainModel.pageWidth)
         assertEquals(297.0, domainModel.pageHeight)
@@ -68,12 +73,14 @@ class ReportsMapperTest {
         assertEquals("British Empire", domainModel.defaultHeader)
         assertEquals("Reign of Queen Victoria", domainModel.defaultSubHeader)
         assertEquals("Page {page}", domainModel.defaultFooter)
-        assertEquals("ds_123", domainModel.datasetId)
 
         val entityBack = domainModel.toEntity()
         assertEquals(pageSetEntity.id, entityBack.id)
         assertEquals(pageSetEntity.name, entityBack.name)
-        assertEquals(pageSetEntity.title, entityBack.title)
+        assertEquals(pageSetEntity.header_, entityBack.header_)
+        assertEquals(pageSetEntity.header_font, entityBack.header_font)
+        assertEquals(pageSetEntity.header_font_size, entityBack.header_font_size)
+        assertEquals(pageSetEntity.header_, entityBack.title)
         assertEquals(pageSetEntity.template_filename, entityBack.template_filename)
         assertEquals(pageSetEntity.page_width, entityBack.page_width)
         assertEquals(pageSetEntity.page_height, entityBack.page_height)
@@ -87,7 +94,6 @@ class ReportsMapperTest {
         assertEquals(pageSetEntity.default_header, entityBack.default_header)
         assertEquals(pageSetEntity.default_sub_header, entityBack.default_sub_header)
         assertEquals(pageSetEntity.default_footer, entityBack.default_footer)
-        assertEquals(pageSetEntity.dataset_id, entityBack.dataset_id)
     }
 
     @Test
@@ -104,6 +110,7 @@ class ReportsMapperTest {
                 dataset_id = "ds_1",
                 template_filename = "page1.html",
                 row_spacing = 6.0,
+                col_spacing = 7.0,
                 font_family = "HN",
                 font_size = 11.0,
                 page_width = 210.0,
@@ -115,13 +122,12 @@ class ReportsMapperTest {
         assertEquals("page_1", domain.id)
         assertEquals("ps_1", domain.pageSetId)
         assertEquals(1L, domain.sequence)
+        assertEquals("Page 1 Title", domain.name)
         assertEquals("Page 1 Title", domain.title)
-        assertEquals("Header Text", domain.header)
-        assertEquals("Sub Header Text", domain.subHeader)
-        assertEquals("Footer Text", domain.footer)
         assertEquals("ds_1", domain.datasetId)
         assertEquals("page1.html", domain.templateFilename)
         assertEquals(6.0, domain.rowSpacing)
+        assertEquals(7.0, domain.colSpacing)
         assertEquals("HN", domain.fontFamily)
         assertEquals(11.0, domain.fontSize)
         assertEquals(210.0, domain.pageWidth)
@@ -132,12 +138,13 @@ class ReportsMapperTest {
         assertEquals(pageEntity.page_set_id, convertedBack.page_set_id)
         assertEquals(pageEntity.sequence, convertedBack.sequence)
         assertEquals(pageEntity.title, convertedBack.title)
-        assertEquals(pageEntity.header_, convertedBack.header_)
-        assertEquals(pageEntity.sub_header, convertedBack.sub_header)
-        assertEquals(pageEntity.footer, convertedBack.footer)
+        assertEquals(null, convertedBack.header_)
+        assertEquals(null, convertedBack.sub_header)
+        assertEquals(null, convertedBack.footer)
         assertEquals(pageEntity.dataset_id, convertedBack.dataset_id)
         assertEquals(pageEntity.template_filename, convertedBack.template_filename)
         assertEquals(pageEntity.row_spacing, convertedBack.row_spacing)
+        assertEquals(pageEntity.col_spacing, convertedBack.col_spacing)
         assertEquals(pageEntity.font_family, convertedBack.font_family)
         assertEquals(pageEntity.font_size, convertedBack.font_size)
         assertEquals(pageEntity.page_width, convertedBack.page_width)
@@ -158,6 +165,7 @@ class ReportsMapperTest {
                 dataset_id = null,
                 template_filename = null,
                 row_spacing = null,
+                col_spacing = null,
                 font_family = null,
                 font_size = null,
                 page_width = null,

@@ -11,8 +11,9 @@ import org.edranor.omnix.feature.reports.domain.PageModel
 import org.edranor.omnix.feature.reports.domain.PageSetModel
 
 /** Maps a [Page_set] database entity to a domain [PageSetModel]. */
-fun Page_set.toDomainModel() =
-    PageSetModel(
+fun Page_set.toDomainModel(): PageSetModel {
+    val effectiveHeader = header_ ?: title
+    return PageSetModel(
         id = id,
         name = name,
         templateFilename = template_filename,
@@ -28,16 +29,19 @@ fun Page_set.toDomainModel() =
         defaultHeader = default_header,
         defaultSubHeader = default_sub_header,
         defaultFooter = default_footer,
-        datasetId = dataset_id,
-        title = title,
+        header = effectiveHeader,
+        headerFont = header_font ?: "TB",
+        headerFontSize = header_font_size ?: 24.0,
     )
+}
 
 /** Maps a domain [PageSetModel] to a [Page_set] database entity. */
-fun PageSetModel.toEntity() =
-    Page_set(
+fun PageSetModel.toEntity(): Page_set {
+    val effectiveHeader = header
+    return Page_set(
         id = id,
         name = name,
-        title = title,
+        title = effectiveHeader,
         template_filename = templateFilename,
         page_width = pageWidth,
         page_height = pageHeight,
@@ -51,9 +55,12 @@ fun PageSetModel.toEntity() =
         default_header = defaultHeader,
         default_sub_header = defaultSubHeader,
         default_footer = defaultFooter,
-        dataset_id = datasetId,
+        header_ = effectiveHeader,
+        header_font = headerFont ?: "TB",
+        header_font_size = headerFontSize ?: 24.0,
         created_at = null,
     )
+}
 
 /** Maps a [Printable_page] database entity to a domain [PageModel]. */
 fun Printable_page.toDomainModel() =
@@ -61,13 +68,11 @@ fun Printable_page.toDomainModel() =
         id = id,
         pageSetId = page_set_id ?: "",
         sequence = sequence,
-        title = title,
-        header = header_,
-        subHeader = sub_header,
-        footer = footer,
+        name = title,
         datasetId = dataset_id,
         templateFilename = template_filename,
         rowSpacing = row_spacing,
+        colSpacing = col_spacing,
         fontFamily = font_family,
         fontSize = font_size,
         pageWidth = page_width,
@@ -80,13 +85,14 @@ fun PageModel.toEntity() =
         id = id,
         page_set_id = pageSetId,
         sequence = sequence,
-        title = title,
-        header_ = header,
-        sub_header = subHeader,
-        footer = footer,
+        title = name,
+        header_ = null,
+        sub_header = null,
+        footer = null,
         dataset_id = datasetId,
         template_filename = templateFilename,
         row_spacing = rowSpacing,
+        col_spacing = colSpacing,
         font_family = fontFamily,
         font_size = fontSize,
         page_width = pageWidth,

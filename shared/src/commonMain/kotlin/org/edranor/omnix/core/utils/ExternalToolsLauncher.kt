@@ -25,51 +25,53 @@ object BuiltInTemplates {
 
     val FACTORY_DEFAULT_TEMPLATE: String =
         """
-        ALBUM_TITLE ("{{ page_set.title }}")
+        ALBUM_TITLE ("{{ page_set.name }}")
         ALBUM_AUTHOR ("Omnix")
-        ALBUM_PAGES_SIZE ({{ page_set.page_width }} {{ page_set.page_height }})
-        ALBUM_PAGES_MARGINS ({{ page_set.top_margin }} {{ page_set.bottom_margin }} {{ page_set.left_margin }} {{ page_set.right_margin }})
+        ALBUM_PAGES_SIZE ({{page_set.page_width}} {{page_set.page_height}})
+        ALBUM_PAGES_MARGINS ({{page_set.left_margin}} {{page_set.right_margin}} {{page_set.top_margin}} {{page_set.bottom_margin}})
         ALBUM_PAGES_SPACING ({{ page_set.h_spacing }} {{ page_set.v_spacing }})
+
+        {% for font in custom_fonts %}
+        ALBUM_DEFINE_FONT ({{ font.alias }} "{{ font.name }}")
+        {% endfor %}
+
+        {% if page_set.header is not empty %}
+        ALBUM_PAGES_HEADER ({{ page_set.header_font }} {{ page_set.header_fontsize }} C "{{ page_set.header }}")
+        ALBUM_PAGES_HEADER_PAD (8)
+        {% endif %}
+        ALBUM_PAGES_BORDER (0.5 0.1 0.0 1.0)
 
         {% for page in pages %}
         PAGE_START
-        {% if page.page_width != page_set.page_width or page.page_height != page_set.page_height %}
         ALBUM_PAGES_SIZE ({{ page.page_width }} {{ page.page_height }})
-        {% endif %}
-        ALBUM_PAGES_SPACING ({{ page_set.h_spacing }} {{ page.row_spacing }})
+        ALBUM_PAGES_SPACING ({{ page.col_spacing }} {{ page.row_spacing }})
 
-        {# Render page headers #}
-        {% if page.header is not empty %}
-        PAGE_TEXT_CENTRE ({{ page.font_family }} 14 "{{ page.header }}")
-        {% endif %}
-        {% if page.sub_header is not empty %}
-        PAGE_TEXT_CENTRE ({{ page.font_family }} 12 "{{ page.sub_header }}")
-        {% endif %}
-
+        {# Track if a row has been started to avoid premature ROW_START before Text Areas #}
         {% set row_started = false %}
+
         {% for element in page.elements %}
         {% if element.type == "ITEM" %}
         {% if not row_started %}
-        ROW_START_FS ({{ page.font_family }} {{ page.font_size }} 0.25 {{ page_set.h_spacing }})
+        ROW_START_FS ({{ page.font_family }} {{ page.font_size }} 0.25 {{ page.col_spacing }})
         {% set row_started = true %}
         {% endif %}
         {# Add mount margin to stamp #}
-        STAMP_ADD ({{ element.width + (page_set.mount_border * 2) }} {{ element.height + (page_set.mount_border * 2) }} "" "" "{{ element.title }}" "")
+        STAMP_ADD ({{ element.width + (album.mount_border * 2) }} {{ element.height + (album.mount_border * 2) }} "{{element.face_value}}\n\n{{element.item.details['Colors']}}" "{{element.catalog_code}}" "" "{{element.issue_year}}")
 
         {% elseif element.type == "LINE_BREAK" %}
         {# Start a new row #}
         {% if element.text_alignment == "ES" %}
-        ROW_START_ES ({{ element.font_family }} {{ element.font_size }} 0.25)
+        ROW_START_ES ({{ page.font_family }} {{ page.font_size }} 0.25)
         {% elseif element.text_alignment == "LS" %}
-        ROW_START_LS ({{ element.font_family }} {{ element.font_size }} 0.25 {{ page_set.h_spacing }})
+        ROW_START_LS ({{ page.font_family }} {{ page.font_size }} 0.25 {{ page.col_spacing }})
         {% else %}
-        ROW_START_FS ({{ element.font_family }} {{ element.font_size }} 0.25 {{ page_set.h_spacing }})
+        ROW_START_FS ({{ page.font_family }} {{ page.font_size }} 0.25 {{ page.col_spacing }})
         {% endif %}
         {% set row_started = true %}
 
         {% elseif element.type == "SPACER" %}
         {% if not row_started %}
-        ROW_START_FS ({{ page.font_family }} {{ page.font_size }} 0.25 {{ page_set.h_spacing }})
+        ROW_START_FS ({{ page.font_family }} {{ page.font_size }} 0.25 {{ page.col_spacing }})
         {% set row_started = true %}
         {% endif %}
         {% if element.width < 0 %}
@@ -86,23 +88,16 @@ object BuiltInTemplates {
         {% set row_started = false %}
 
         {% elseif element.type == "TEXT" %}
-        {% set font_fam = element.font_family ? element.font_family : page.font_family %}
-        {% set font_sz = element.font_size ? element.font_size : page.font_size %}
         {% if element.text_alignment == "LEFT" %}
-        PAGE_TEXT ({{ font_fam }} {{ font_sz }} "{{ element.text_content }}")
+        PAGE_TEXT ({{ element.font_family }} {{ element.font_size }} "{{ element.text_content }}")
         {% elseif element.text_alignment == "RIGHT" %}
-        PAGE_TEXT_RIGHT ({{ font_fam }} {{ font_sz }} "{{ element.text_content }}")
+        PAGE_TEXT_RIGHT ({{ element.font_family }} {{ element.font_size }} "{{ element.text_content }}")
         {% else %}
-        PAGE_TEXT_CENTRE ({{ font_fam }} {{ font_sz }} "{{ element.text_content }}")
+        PAGE_TEXT_CENTRE ({{ element.font_family }} {{ element.font_size }} "{{ element.text_content }}")
         {% endif %}
         {% set row_started = false %}
         {% endif %}
         {% endfor %}
-
-        {# Render page footer #}
-        {% if page.footer is not empty %}
-        PAGE_TEXT_CENTRE ({{ page.font_family }} 10 "{{ page.footer }}")
-        {% endif %}
 
         {% endfor %}
         """.trimIndent()

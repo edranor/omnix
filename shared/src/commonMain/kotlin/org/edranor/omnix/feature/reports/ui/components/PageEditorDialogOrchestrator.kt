@@ -130,6 +130,7 @@ fun PageEditorDialogOrchestrator(
             initialAlignment = newTextAlignment,
             initialFontFamily = newFontFamily,
             initialFontSize = newFontSize,
+            customFonts = state.customFonts,
             onConfirm = { content, alignment, family, parsedSize ->
                 if (editingElementId == null) {
                     viewModel.processIntent(
@@ -274,6 +275,7 @@ fun PageEditorDialogOrchestrator(
             page = currentPage,
             pageSet = pageSet,
             templates = templates,
+            customFonts = state.customFonts,
             onSave = { updatedPage ->
                 viewModel.processIntent(PageEditorViewModel.Action.UpdatePage(updatedPage))
                 onShowEditPageAttributesDialogChange(false)
@@ -285,8 +287,8 @@ fun PageEditorDialogOrchestrator(
     if (showEditPageSetDialog && pageSet != null) {
         EditPageSetDialog(
             pageSet = pageSet,
-            savedDatasets = savedDatasets,
             templates = templates,
+            customFonts = state.customFonts,
             onSave = { updatedPageSet ->
                 viewModel.processIntent(PageEditorViewModel.Action.UpdatePageSet(updatedPageSet))
                 onShowEditPageSetDialogChange(false)

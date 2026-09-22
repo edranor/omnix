@@ -36,6 +36,7 @@ import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
+import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.reports.domain.AlbumEasyGenerator
 import org.edranor.omnix.feature.reports.domain.AlbumEasyRunner
 import org.edranor.omnix.feature.reports.domain.GeneratePagePdfUseCase
@@ -137,6 +138,9 @@ class PageEditorViewModel(
         /** Clears the feedback message. */
         object ClearMessage : Action
 
+        /** Sets custom fonts available for the page editor. */
+        data class SetCustomFonts(val customFonts: List<AlbumEasyCustomFont>) : Action
+
         /** Triggers rendering of the active page to PDF. */
         object GeneratePagePdf : Action
 
@@ -231,6 +235,20 @@ class PageEditorViewModel(
                 }
             }.collect { datasets ->
                 _state.update { reduce(it, Action.SetSavedDatasets(datasets)) }
+            }
+        }
+        viewModelScope.launch {
+            settingsRepository.albumEasyCustomFonts.collect { fonts ->
+                _state.update { reduce(it, Action.SetCustomFonts(fonts)) }
+                val curPage = _state.value.pages.find { it.id == currentPageId }
+                if (curPage != null) {
+                    recomputeRenderedMarkup(
+                        _state.value.pageSet,
+                        curPage,
+                        _state.value.elements,
+                        _state.value.templateContent,
+                    )
+                }
             }
         }
     }
@@ -459,7 +477,7 @@ class PageEditorViewModel(
 
             // Set default dataset for Add Item dialog
             val p = pages.find { it.id == action.pageId }
-            val datasetId = p?.datasetId ?: ps?.datasetId
+            val datasetId = p?.datasetId
             if (datasetId != null) {
                 val allDatasets = pageSetRepository.getAllSavedDatasets().first()
                 val ds = allDatasets.find { it.id == datasetId }
@@ -643,6 +661,7 @@ class PageEditorViewModel(
             is Action.SetPickerSearchQuery -> state.copy(pickerSearchQuery = action.query)
             is Action.SetPickerItems -> state.copy(pickerItems = action.items)
             is Action.SetPickerDataset -> state.copy(pickerDataset = action.dataset)
+            is Action.SetCustomFonts -> state.copy(customFonts = action.customFonts)
             else -> state
         }
     }

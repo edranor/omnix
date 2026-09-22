@@ -275,7 +275,9 @@ CREATE TABLE page_set (
     default_header TEXT,
     default_sub_header TEXT,
     default_footer TEXT,
-    dataset_id TEXT REFERENCES saved_dataset(id) ON DELETE SET NULL,
+    header TEXT,
+    header_font TEXT DEFAULT 'TB',
+    header_font_size REAL DEFAULT 24.0,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -290,6 +292,7 @@ CREATE TABLE printable_page (
     dataset_id TEXT REFERENCES saved_dataset(id) ON DELETE SET NULL,
     template_filename TEXT,
     row_spacing REAL CHECK (row_spacing IS NULL OR row_spacing >= 0),
+    col_spacing REAL CHECK (col_spacing IS NULL OR col_spacing >= 0),
     font_family TEXT,
     font_size REAL CHECK (font_size IS NULL OR font_size > 0),
     page_width REAL CHECK (page_width > 0),

@@ -161,17 +161,13 @@ class TemplateManagementViewModel(
                         defaultHeader = "Sample Header",
                         defaultSubHeader = "Sample Sub-Header",
                         defaultFooter = "Sample Footer",
-                        datasetId = null,
                     )
                 val dummyPage =
                     org.edranor.omnix.feature.reports.domain.PageModel(
                         id = "dummy_page",
                         pageSetId = "dummy",
                         sequence = 1,
-                        title = "Page 1",
-                        header = "Page Header",
-                        subHeader = "Page Sub-Header",
-                        footer = "Page Footer",
+                        name = "Page 1",
                         datasetId = null,
                         templateFilename = null,
                     )

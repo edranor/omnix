@@ -19,6 +19,7 @@ package org.edranor.omnix.feature.reports.presentation
 
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
+import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.reports.domain.PageElementModel
 import org.edranor.omnix.feature.reports.domain.PageModel
 import org.edranor.omnix.feature.reports.domain.PageSetModel
@@ -40,6 +41,7 @@ import org.edranor.omnix.feature.reports.domain.PageSetModel
  * @property templateContent Active template content for fallback layout dimension resolution.
  * @property renderedMarkup Generated AlbumEasy markup evaluating template directives.
  * @property templates Available template filenames in the templates directory.
+ * @property customFonts User-configured AlbumEasy TrueType custom fonts.
  */
 data class PageEditorViewState(
     val elements: List<PageElementModel> = emptyList(),
@@ -56,6 +58,7 @@ data class PageEditorViewState(
     val templateContent: String = "",
     val renderedMarkup: String = "",
     val templates: List<String> = emptyList(),
+    val customFonts: List<AlbumEasyCustomFont> = emptyList(),
 ) {
     /** Deprecated alias for backwards compatibility during migration. */
     val album: PageSetModel? get() = pageSet

@@ -68,7 +68,9 @@ class PageSetRepositoryTest {
                     defaultHeader = "Test Page Set",
                     defaultSubHeader = null,
                     defaultFooter = null,
-                    datasetId = null,
+                    header = "My Custom Album Header",
+                    headerFont = "HB",
+                    headerFontSize = 28.0,
                 )
 
             repository.insertPageSet(pageSet)
@@ -80,6 +82,36 @@ class PageSetRepositoryTest {
             assertNotNull(retrievedPageSet)
             assertEquals("Test Page Set", retrievedPageSet.name)
             assertEquals(215.9, retrievedPageSet.pageWidth)
+            assertEquals("My Custom Album Header", retrievedPageSet.header)
+            assertEquals("HB", retrievedPageSet.headerFont)
+            assertEquals(28.0, retrievedPageSet.headerFontSize)
+            assertEquals("My Custom Album Header", retrievedPageSet.title)
+
+            // Test updatePageSet
+            val updated =
+                retrievedPageSet.copy(
+                    header = "Updated Header",
+                    headerFont = "TR",
+                    headerFontSize = 18.0,
+                )
+            repository.updatePageSet(updated)
+
+            val reloaded = repository.getPageSetById("pageset_1")
+            assertNotNull(reloaded)
+            assertEquals("Updated Header", reloaded.header)
+            assertEquals("TR", reloaded.headerFont)
+            assertEquals(18.0, reloaded.headerFontSize)
+
+            // Test clearing header via copy(header = null)
+            val cleared = updated.copy(header = null)
+            assertNull(cleared.header)
+            assertNull(cleared.title)
+            repository.updatePageSet(cleared)
+
+            val reloadedCleared = repository.getPageSetById("pageset_1")
+            assertNotNull(reloadedCleared)
+            assertNull(reloadedCleared.header)
+            assertNull(reloadedCleared.title)
         }
 
     @Test
@@ -102,7 +134,6 @@ class PageSetRepositoryTest {
                     defaultHeader = "Delete Me",
                     defaultSubHeader = null,
                     defaultFooter = null,
-                    datasetId = null,
                 )
 
             repository.insertPageSet(pageSet)
@@ -132,7 +163,6 @@ class PageSetRepositoryTest {
                     defaultHeader = null,
                     defaultSubHeader = null,
                     defaultFooter = null,
-                    datasetId = null,
                 )
             repository.insertPageSet(pageSet)
 
@@ -141,10 +171,7 @@ class PageSetRepositoryTest {
                     id = "page_repo_1",
                     pageSetId = "pageset_repo_1",
                     sequence = 1L,
-                    title = "Page 1",
-                    header = null,
-                    subHeader = null,
-                    footer = null,
+                    name = "Page 1",
                     datasetId = null,
                     templateFilename = null,
                 )
@@ -228,10 +255,7 @@ class PageSetRepositoryTest {
                     id = "page_repo_2",
                     pageSetId = "pageset_repo_1",
                     sequence = 2L,
-                    title = "Page 2",
-                    header = null,
-                    subHeader = null,
-                    footer = null,
+                    name = "Page 2",
                     datasetId = null,
                     templateFilename = null,
                 ),
@@ -305,7 +329,6 @@ class PageSetRepositoryTest {
                     defaultHeader = null,
                     defaultSubHeader = null,
                     defaultFooter = null,
-                    datasetId = null,
                 )
             repository.insertPageSet(pageSet)
 
@@ -314,10 +337,7 @@ class PageSetRepositoryTest {
                     id = "page_dim_1",
                     pageSetId = "ps_dim",
                     sequence = 1L,
-                    title = "Page 1 Custom Size",
-                    header = null,
-                    subHeader = null,
-                    footer = null,
+                    name = "Page 1 Custom Size",
                     datasetId = null,
                     templateFilename = null,
                     pageWidth = 210.0,
@@ -344,6 +364,60 @@ class PageSetRepositoryTest {
         }
 
     @Test
+    fun testPageSpacingPersistence() =
+        runTest {
+            val pageSet =
+                PageSetModel(
+                    id = "ps_spacing",
+                    name = "Spacing Test Set",
+                    templateFilename = null,
+                    pageWidth = 215.9,
+                    pageHeight = 279.4,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 2.0,
+                    defaultHeader = null,
+                    defaultSubHeader = null,
+                    defaultFooter = null,
+                )
+            repository.insertPageSet(pageSet)
+
+            val page =
+                PageModel(
+                    id = "page_space_1",
+                    pageSetId = "ps_spacing",
+                    sequence = 1L,
+                    name = "Page 1 Spacing",
+                    datasetId = null,
+                    templateFilename = null,
+                    rowSpacing = 8.0,
+                    colSpacing = 6.0,
+                )
+            repository.insertPage(page)
+
+            var pages = repository.getPagesForPageSet("ps_spacing")
+            assertEquals(1, pages.size)
+            assertEquals(8.0, pages[0].rowSpacing)
+            assertEquals(6.0, pages[0].colSpacing)
+
+            val updatedPage =
+                page.copy(
+                    rowSpacing = null,
+                    colSpacing = 10.0,
+                )
+            repository.updatePage(updatedPage)
+
+            pages = repository.getPagesForPageSet("ps_spacing")
+            assertEquals(1, pages.size)
+            assertNull(pages[0].rowSpacing)
+            assertEquals(10.0, pages[0].colSpacing)
+        }
+
+    @Test
     fun testPageTemplateFilenamePersistence() =
         runTest {
             val pageSet =
@@ -363,7 +437,6 @@ class PageSetRepositoryTest {
                     defaultHeader = null,
                     defaultSubHeader = null,
                     defaultFooter = null,
-                    datasetId = null,
                 )
             repository.insertPageSet(pageSet)
 
@@ -372,10 +445,7 @@ class PageSetRepositoryTest {
                     id = "p_tpl_1",
                     pageSetId = "ps_tpl_test",
                     sequence = 1L,
-                    title = "Page 1",
-                    header = null,
-                    subHeader = null,
-                    footer = null,
+                    name = "Page 1",
                     datasetId = null,
                     templateFilename = "special_override.jinja",
                 )
@@ -409,7 +479,6 @@ class PageSetRepositoryTest {
                     defaultHeader = null,
                     defaultSubHeader = null,
                     defaultFooter = null,
-                    datasetId = null,
                 )
             repository.insertPageSet(pageSet1)
 
@@ -430,10 +499,7 @@ class PageSetRepositoryTest {
                     id = "page_seq_1",
                     pageSetId = "ps_uniq_1",
                     sequence = 1L,
-                    title = "Page 1",
-                    header = null,
-                    subHeader = null,
-                    footer = null,
+                    name = "Page 1",
                     datasetId = null,
                     templateFilename = null,
                     pageWidth = 215.9,
@@ -442,7 +508,7 @@ class PageSetRepositoryTest {
             repository.insertPage(page1)
 
             // Duplicate sequence in the same page set should fail constraint
-            val page2SameSeq = page1.copy(id = "page_seq_2", title = "Page 2 Conflict")
+            val page2SameSeq = page1.copy(id = "page_seq_2", name = "Page 2 Conflict")
             kotlin.test.assertFails {
                 repository.insertPage(page2SameSeq)
             }

@@ -80,12 +80,12 @@ fun AddToPageSetDialog(
                 val currentPageSet = selectedPageSet
                 val currentPage = selectedPage
                 if (isConfirmMode && currentPageSet != null && currentPage != null) {
-                    val pTitle = currentPage.title.takeUnless { it.isNullOrBlank() } ?: "Page ${currentPage.sequence}"
+                    val pName = currentPage.name.takeUnless { it.isNullOrBlank() } ?: "Page ${currentPage.sequence}"
                     val promptText = if (referenceItemIds != null) "Add ${referenceItemIds.size} items to:" else "Add item to:"
                     Text(promptText)
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Page Set: ${currentPageSet.name}\nPage: $pTitle",
+                        text = "Page Set: ${currentPageSet.name}\nPage: $pName",
                         style = androidx.compose.material3.MaterialTheme.typography.bodyLarge,
                         fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                     )
@@ -136,9 +136,9 @@ fun AddToPageSetDialog(
                         expanded = pageDropdownExpanded,
                         onExpandedChange = { pageDropdownExpanded = it },
                     ) {
-                        val selPageTitle = selectedPage?.title.takeUnless { it.isNullOrBlank() } ?: "Page ${selectedPage?.sequence ?: ""}"
+                        val selPageName = selectedPage?.name.takeUnless { it.isNullOrBlank() } ?: "Page ${selectedPage?.sequence ?: ""}"
                         OutlinedTextField(
-                            value = if (selectedPage != null) selPageTitle else "Select Page",
+                            value = if (selectedPage != null) selPageName else "Select Page",
                             onValueChange = {},
                             readOnly = true,
                             label = { Text("Page") },
@@ -154,9 +154,9 @@ fun AddToPageSetDialog(
                             onDismissRequest = { pageDropdownExpanded = false },
                         ) {
                             pages.forEach { page ->
-                                val pTitle = page.title.takeUnless { it.isNullOrBlank() } ?: "Page ${page.sequence}"
+                                val pName = page.name.takeUnless { it.isNullOrBlank() } ?: "Page ${page.sequence}"
                                 DropdownMenuItem(
-                                    text = { Text(pTitle) },
+                                    text = { Text(pName) },
                                     onClick = {
                                         viewModel.selectPage(page.id)
                                         pageDropdownExpanded = false

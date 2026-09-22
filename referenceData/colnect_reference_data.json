@@ -11,8 +11,16 @@
                     "type": "Album"
                 },
                 {
+                    "name": "Coin Cabinet",
+                    "type": "Cabinet"
+                },
+                {
                     "name": "Cabinet 1",
                     "type": "Cabinet"
+                },
+                {
+                    "name": "2x2 Holder Box 1",
+                    "type": "Box"
                 },
                 {
                     "name": "Main Vault Box",
@@ -51,6 +59,10 @@
                 {
                     "name": "Banknote Album 1",
                     "type": "Album"
+                },
+                {
+                    "name": "Banknote Binder 1",
+                    "type": "Binder"
                 },
                 {
                     "name": "Binder 1",
@@ -155,7 +167,31 @@
             "baseMultiplier": 240.0
         }
     ],
-    "locations": [],
-    "publishers": {},
-    "catalogAliases": {}
+    "publishers": {
+        "Col": "Colnect",
+        "Sg": "Stanley Gibbons",
+        "Sn": "Scott",
+        "Mi": "Michel",
+        "Yt": "Yvert et Tellier",
+        "WCC": "World Coin Catalog",
+        "Wor": "World Paper Money",
+        "KM": "Krause-Mishler",
+        "P": "Pick",
+        "BN": "Banknote Book",
+        "Un": "Unificato",
+        "Scc": "Sassone",
+        "Afa": "AFA",
+        "Zum": "Zumstein"
+    },
+    "catalogAliases": {
+        "Colnect Codes": "Col",
+        "Colnect Code": "Col",
+        "SG": "Sg",
+        "Stanley Gibbons": "Sg",
+        "Scott": "Sn",
+        "Michel": "Mi",
+        "Yvert": "Yt",
+        "Krause": "KM",
+        "Pick": "P"
+    }
 }

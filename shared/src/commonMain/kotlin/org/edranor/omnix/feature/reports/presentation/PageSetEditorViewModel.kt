@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.domain.repository.SettingsRepository
+import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.reports.domain.AlbumEasyGenerator
 import org.edranor.omnix.feature.reports.domain.AlbumEasyRunner
 import org.edranor.omnix.feature.reports.domain.PageModel
@@ -125,6 +126,9 @@ class PageSetEditorViewModel(
 
     /** Flow emitting saved query datasets. */
     val datasets: StateFlow<List<org.edranor.omnix.feature.reports.domain.SavedDatasetModel>> = _datasets.asStateFlow()
+
+    /** Flow emitting user-configured custom fonts. */
+    val customFonts: StateFlow<List<AlbumEasyCustomFont>> = settingsRepository.albumEasyCustomFonts
 
     private val _message = MutableStateFlow<String?>(null)
 
@@ -237,10 +241,7 @@ class PageSetEditorViewModel(
                     id = "page_" + org.edranor.omnix.core.utils.generateUuidString(),
                     pageSetId = pageSetId,
                     sequence = currentSequence + 1,
-                    title = "Page ${currentSequence + 1}",
-                    header = null,
-                    subHeader = null,
-                    footer = null,
+                    name = "Page ${currentSequence + 1}",
                     datasetId = null,
                     templateFilename = null,
                 )

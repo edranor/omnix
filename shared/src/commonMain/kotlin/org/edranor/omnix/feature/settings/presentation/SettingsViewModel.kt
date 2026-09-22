@@ -28,15 +28,16 @@ import kotlinx.coroutines.launch
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.TransformationRulesManager
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
+import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 
 /**
  * UI state holding configurable preferences, paths, font scaling, and data migration progress.
  */
 data class SettingsViewState(
+    val fontScaleMultiplier: Float = 1.0f,
     val isMigrating: Boolean = false,
     val migrationProgress: Float = 0f,
     val showMigrationCompleteDialog: Boolean = false,
-    val fontScaleMultiplier: Float = 1.0f,
     val defaultBackupLocation: String = "",
     val defaultLayoutsLocation: String = "",
     val defaultTransferLocation: String = "",
@@ -50,6 +51,7 @@ data class SettingsViewState(
     val templatesLocation: String = "",
     val editorDocumentsLocation: String = "",
     val albumEasyOutputLocation: String = "",
+    val albumEasyCustomFonts: List<AlbumEasyCustomFont> = emptyList(),
     val showTagsAsTab: Boolean = true,
     val showCatalogsAsTab: Boolean = true,
 )
@@ -103,6 +105,15 @@ class SettingsViewModel(
         data class UpdateEditorDocumentsLocation(val path: String) : Intent
 
         data class UpdateAlbumEasyOutputLocation(val path: String) : Intent
+
+        /** Adds a new custom font definition for AlbumEasy. */
+        data class AddAlbumEasyCustomFont(val font: AlbumEasyCustomFont) : Intent
+
+        /** Updates an existing custom font definition for AlbumEasy. */
+        data class UpdateAlbumEasyCustomFont(val oldAlias: String, val font: AlbumEasyCustomFont) : Intent
+
+        /** Deletes a custom font definition for AlbumEasy by its alias. */
+        data class DeleteAlbumEasyCustomFont(val alias: String) : Intent
 
         data class UpdateShowTagsAsTab(val show: Boolean) : Intent
 
@@ -209,6 +220,11 @@ class SettingsViewModel(
                 _state.update { it.copy(showCatalogsAsTab = v) }
             }
         }
+        viewModelScope.launch(dispatcher) {
+            settingsRepository.albumEasyCustomFonts.collect { v ->
+                _state.update { it.copy(albumEasyCustomFonts = v) }
+            }
+        }
     }
 
     /**
@@ -232,6 +248,21 @@ class SettingsViewModel(
             is Intent.UpdateTemplatesLocation -> settingsRepository.updateTemplatesLocation(intent.path)
             is Intent.UpdateEditorDocumentsLocation -> settingsRepository.updateEditorDocumentsLocation(intent.path)
             is Intent.UpdateAlbumEasyOutputLocation -> settingsRepository.updateAlbumEasyOutputLocation(intent.path)
+            is Intent.AddAlbumEasyCustomFont -> {
+                val current = _state.value.albumEasyCustomFonts
+                val updated = current.filterNot { it.alias.equals(intent.font.alias, ignoreCase = true) } + intent.font
+                settingsRepository.updateAlbumEasyCustomFonts(updated)
+            }
+            is Intent.UpdateAlbumEasyCustomFont -> {
+                val current = _state.value.albumEasyCustomFonts
+                val updated = current.filterNot { it.alias.equals(intent.oldAlias, ignoreCase = true) } + intent.font
+                settingsRepository.updateAlbumEasyCustomFonts(updated)
+            }
+            is Intent.DeleteAlbumEasyCustomFont -> {
+                val current = _state.value.albumEasyCustomFonts
+                val updated = current.filterNot { it.alias.equals(intent.alias, ignoreCase = true) }
+                settingsRepository.updateAlbumEasyCustomFonts(updated)
+            }
             is Intent.UpdateShowTagsAsTab -> settingsRepository.updateShowTagsAsTab(intent.show)
             is Intent.UpdateShowCatalogsAsTab -> settingsRepository.updateShowCatalogsAsTab(intent.show)
             is Intent.DismissMigrationCompleteDialog -> updateState(Action.SetShowMigrationCompleteDialog(false))

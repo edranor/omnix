@@ -28,6 +28,7 @@ import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.domain.repository.SettingsRepository
+import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.reports.domain.PageSetModel
 import org.edranor.omnix.feature.reports.domain.SavedDatasetModel
 import org.edranor.omnix.feature.reports.domain.repository.PageSetRepository
@@ -38,12 +39,14 @@ import org.edranor.omnix.feature.reports.domain.repository.PageSetRepository
  * @property pageSets List of existing page sets.
  * @property templates Available template filenames.
  * @property datasets Saved query datasets.
+ * @property customFonts User-configured AlbumEasy TrueType custom fonts.
  * @property message User feedback or error notification, if any.
  */
 data class PageSetListViewState(
     val pageSets: List<PageSetModel> = emptyList(),
     val templates: List<String> = emptyList(),
     val datasets: List<SavedDatasetModel> = emptyList(),
+    val customFonts: List<AlbumEasyCustomFont> = emptyList(),
     val message: String? = null,
 ) {
     /** Deprecated alias for backwards compatibility. */
@@ -119,6 +122,9 @@ class PageSetListViewModel(
             val horizontalSpacing: Double? = null,
             val verticalSpacing: Double? = null,
             val mountBorderSize: Double? = null,
+            val header: String? = null,
+            val headerFont: String? = "TB",
+            val headerFontSize: Double? = 24.0,
         ) : Action
 
         /** Deprecated alias. */
@@ -135,6 +141,9 @@ class PageSetListViewModel(
             val horizontalSpacing: Double? = null,
             val verticalSpacing: Double? = null,
             val mountBorderSize: Double? = null,
+            val header: String? = null,
+            val headerFont: String? = "TB",
+            val headerFontSize: Double? = 24.0,
         ) : Action
 
         /** Deletes a page set by its identifier. */
@@ -154,6 +163,11 @@ class PageSetListViewModel(
         processIntent(Action.LoadPageSets)
         processIntent(Action.LoadTemplates)
         processIntent(Action.LoadDatasets)
+        viewModelScope.launch {
+            settingsRepository.albumEasyCustomFonts.collect { fonts ->
+                _state.update { it.copy(customFonts = fonts) }
+            }
+        }
     }
 
     /**
@@ -181,6 +195,9 @@ class PageSetListViewModel(
                     horizontalSpacing = action.horizontalSpacing,
                     verticalSpacing = action.verticalSpacing,
                     mountBorderSize = action.mountBorderSize,
+                    header = action.header,
+                    headerFont = action.headerFont,
+                    headerFontSize = action.headerFontSize,
                 )
             is Action.CreateAlbum ->
                 handleCreatePageSet(
@@ -196,6 +213,9 @@ class PageSetListViewModel(
                     horizontalSpacing = action.horizontalSpacing,
                     verticalSpacing = action.verticalSpacing,
                     mountBorderSize = action.mountBorderSize,
+                    header = action.header,
+                    headerFont = action.headerFont,
+                    headerFontSize = action.headerFontSize,
                 )
             is Action.DeletePageSet -> handleDeletePageSet(action.id)
             is Action.DeleteAlbum -> handleDeletePageSet(action.id)
@@ -274,14 +294,17 @@ class PageSetListViewModel(
         horizontalSpacing: Double? = null,
         verticalSpacing: Double? = null,
         mountBorderSize: Double? = null,
+        header: String? = null,
+        headerFont: String? = "TB",
+        headerFontSize: Double? = 24.0,
     ) {
         viewModelScope.launch {
             try {
+                val effectiveHeader = header ?: title
                 val pageSet =
                     PageSetModel(
                         id = "pageset_" + generateUuidString(),
                         name = name,
-                        title = title,
                         templateFilename = templateFilename,
                         pageWidth = pageWidth ?: 215.9,
                         pageHeight = pageHeight ?: 279.4,
@@ -292,10 +315,12 @@ class PageSetListViewModel(
                         horizontalSpacing = horizontalSpacing ?: 5.0,
                         verticalSpacing = verticalSpacing ?: 5.0,
                         mountBorderSize = mountBorderSize ?: 2.0,
-                        defaultHeader = title ?: name,
+                        defaultHeader = effectiveHeader ?: name,
                         defaultSubHeader = null,
                         defaultFooter = null,
-                        datasetId = null,
+                        header = effectiveHeader,
+                        headerFont = headerFont ?: "TB",
+                        headerFontSize = headerFontSize ?: 24.0,
                     )
                 pageSetRepository.insertPageSet(pageSet)
                 processIntent(Action.LoadPageSets)

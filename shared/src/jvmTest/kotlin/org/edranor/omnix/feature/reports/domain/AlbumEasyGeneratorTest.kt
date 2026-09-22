@@ -23,6 +23,7 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import org.edranor.omnix.core.utils.BuiltInTemplates
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.CategoryId
@@ -32,6 +33,7 @@ import org.edranor.omnix.feature.catalog.domain.DenominationId
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.junit.Before
 import org.junit.Test
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -105,7 +107,6 @@ class AlbumEasyGeneratorTest {
                     defaultHeader = null,
                     defaultSubHeader = null,
                     defaultFooter = "Page 1",
-                    datasetId = null,
                 )
 
             val page =
@@ -113,13 +114,11 @@ class AlbumEasyGeneratorTest {
                     id = "p1",
                     pageSetId = "album1",
                     sequence = 1L,
-                    title = "Page 1",
-                    header = "Great Britain",
-                    subHeader = "1840",
-                    footer = null,
+                    name = "Page 1",
                     datasetId = null,
                     templateFilename = null,
                     rowSpacing = 8.0,
+                    colSpacing = 7.0,
                     fontFamily = "TR",
                     fontSize = 11.0,
                 )
@@ -156,7 +155,8 @@ class AlbumEasyGeneratorTest {
                         sequence = 3L,
                         elementType = "ITEM",
                         referenceItemId = "item1",
-                        width = null,
+                        width = 20.0,
+                        height = 24.0,
                         textContent = null,
                         textAlignment = null,
                     ),
@@ -167,6 +167,7 @@ class AlbumEasyGeneratorTest {
                         elementType = "SPACER",
                         referenceItemId = null,
                         width = 15.0,
+                        height = null,
                         textContent = null,
                         textAlignment = null,
                     ),
@@ -189,9 +190,9 @@ class AlbumEasyGeneratorTest {
                 ALBUM_PAGES_SIZE (215.9 279.4)
                 {% for page in pages %}
                 PAGE_START
-                ALBUM_PAGES_SPACING ({{ page_set.h_spacing }} {{ page.row_spacing }})
-                PAGE_TEXT_CENTRE ({{ page.font_family }} {{ page.font_size }} "{{ page.header }}")
-                PAGE_TEXT_CENTRE ({{ page.font_family }} 12 "{{ page.sub_header }}")
+                ALBUM_PAGES_SPACING ({{ page.col_spacing }} {{ page.row_spacing }})
+                PAGE_TEXT_CENTRE ({{ page.font_family }} {{ page.font_size }} "{{ page.name }}")
+                PAGE_TEXT_CENTRE ({{ page.font_family }} 12 "{{ page.title }}")
                 {% for element in page.elements %}
                 {% if element.type == "LINE_BREAK" %}
                 ROW_START_FS ({{ element.font_family }} {{ element.font_size }} 5.0)
@@ -205,7 +206,6 @@ class AlbumEasyGeneratorTest {
                 PAGE_VSPACE ({{ element.height }})
                 {% endif %}
                 {% endfor %}
-                PAGE_TEXT_CENTRE (HN 10 "{{ page.footer }}")
                 {% endfor %}
                 """.trimIndent()
 
@@ -217,9 +217,9 @@ class AlbumEasyGeneratorTest {
             assertTrue(output.contains("ALBUM_TITLE (\"Test Album\")"))
             assertTrue(output.contains("ALBUM_PAGES_SIZE (215.9 279.4)"))
             assertTrue(output.contains("PAGE_START"))
-            assertTrue(output.contains("ALBUM_PAGES_SPACING (5.0 8.0)"))
-            assertTrue(output.contains("PAGE_TEXT_CENTRE (TR 11.0 \"Great Britain\")"))
-            assertTrue(output.contains("PAGE_TEXT_CENTRE (TR 12 \"1840\")"))
+            assertTrue(output.contains("ALBUM_PAGES_SPACING (7.0 8.0)"))
+            assertTrue(output.contains("PAGE_TEXT_CENTRE (TR 11.0 \"Page 1\")"))
+            assertTrue(output.contains("PAGE_TEXT_CENTRE (TR 12 \"Page 1\")"))
             assertTrue(output.contains("PAGE_TEXT (AR 12.0 \"Introduction with \\\"quotes\\\"\\nand newlines\")"))
             assertTrue(output.contains("ROW_START_FS (CD 7.0 5.0)"))
             assertTrue(output.contains("PAGE_VSPACE (20.0)"))
@@ -229,9 +229,6 @@ class AlbumEasyGeneratorTest {
 
             // Spacer check
             assertTrue(output.contains("STAMP_ADD_BLANK (15.0 0.1 \"\")"))
-
-            // Footer fallback to default footer
-            assertTrue(output.contains("PAGE_TEXT_CENTRE (HN 10 \"Page 1\")"))
         }
 
     @Test
@@ -243,7 +240,7 @@ class AlbumEasyGeneratorTest {
                 PageSetModel(
                     id = "ps1",
                     name = "Test Album",
-                    title = "Test Album",
+                    header = "Test Album",
                     templateFilename = null,
                     pageWidth = 215.9,
                     pageHeight = 279.4,
@@ -257,7 +254,6 @@ class AlbumEasyGeneratorTest {
                     defaultHeader = null,
                     defaultSubHeader = null,
                     defaultFooter = null,
-                    datasetId = null,
                 )
 
             val page =
@@ -265,10 +261,7 @@ class AlbumEasyGeneratorTest {
                     id = "p1",
                     pageSetId = "ps1",
                     sequence = 1L,
-                    title = "Page 1",
-                    header = null,
-                    subHeader = null,
-                    footer = null,
+                    name = "Page 1",
                     datasetId = null,
                     templateFilename = null,
                 )
@@ -322,7 +315,7 @@ class AlbumEasyGeneratorTest {
                 PageSetModel(
                     id = "ps_a4",
                     name = "A4 Album",
-                    title = "A4 European Stamps",
+                    header = "A4 European Stamps",
                     templateFilename = null,
                     pageWidth = 210.0,
                     pageHeight = 297.0,
@@ -336,7 +329,6 @@ class AlbumEasyGeneratorTest {
                     defaultHeader = "Header",
                     defaultSubHeader = null,
                     defaultFooter = null,
-                    datasetId = null,
                 )
 
             val page =
@@ -344,10 +336,7 @@ class AlbumEasyGeneratorTest {
                     id = "p1",
                     pageSetId = "ps_a4",
                     sequence = 1L,
-                    title = "Page 1",
-                    header = null,
-                    subHeader = null,
-                    footer = null,
+                    name = "Page 1",
                     datasetId = null,
                     templateFilename = null,
                 )
@@ -364,7 +353,7 @@ class AlbumEasyGeneratorTest {
 
             val output = generator.generateContent(album, listOf(Pair(page, emptyList())), template)
 
-            assertTrue(output.contains("ALBUM_TITLE (\"A4 European Stamps\")"))
+            assertTrue(output.contains("ALBUM_TITLE (\"A4 Album\")"))
             assertTrue(output.contains("ALBUM_PAGES_SIZE (210.0 297.0)"))
             assertTrue(output.contains("ALBUM_PAGES_MARGINS (15.0 15.0 25.0 25.0)"))
             assertTrue(output.contains("PAGE_START"))
@@ -379,7 +368,7 @@ class AlbumEasyGeneratorTest {
                 PageSetModel(
                     id = "ps_letter",
                     name = "Letter Album",
-                    title = "US Stamps",
+                    header = "US Stamps",
                     templateFilename = null,
                     pageWidth = 215.9,
                     pageHeight = 279.4,
@@ -393,7 +382,6 @@ class AlbumEasyGeneratorTest {
                     defaultHeader = null,
                     defaultSubHeader = null,
                     defaultFooter = null,
-                    datasetId = null,
                 )
 
             val pageDefault =
@@ -401,10 +389,7 @@ class AlbumEasyGeneratorTest {
                     id = "p1",
                     pageSetId = "ps_letter",
                     sequence = 1L,
-                    title = "Page 1",
-                    header = null,
-                    subHeader = null,
-                    footer = null,
+                    name = "Page 1",
                     datasetId = null,
                     templateFilename = null,
                     pageWidth = null,
@@ -416,10 +401,7 @@ class AlbumEasyGeneratorTest {
                     id = "p2",
                     pageSetId = "ps_letter",
                     sequence = 2L,
-                    title = "Page 2 A4 Override",
-                    header = null,
-                    subHeader = null,
-                    footer = null,
+                    name = "Page 2 A4 Override",
                     datasetId = null,
                     templateFilename = null,
                     pageWidth = 210.0,
@@ -496,7 +478,7 @@ class AlbumEasyGeneratorTest {
                 PageSetModel(
                     id = "album_face_val",
                     name = "Album",
-                    title = "Album",
+                    header = "Album",
                     templateFilename = null,
                     pageWidth = 215.9,
                     pageHeight = 279.4,
@@ -510,7 +492,6 @@ class AlbumEasyGeneratorTest {
                     defaultHeader = null,
                     defaultSubHeader = null,
                     defaultFooter = null,
-                    datasetId = null,
                 )
 
             val page =
@@ -518,10 +499,7 @@ class AlbumEasyGeneratorTest {
                     id = "page_face_val",
                     pageSetId = "album_face_val",
                     sequence = 1L,
-                    title = "Stamps",
-                    header = null,
-                    subHeader = null,
-                    footer = null,
+                    name = "Stamps",
                     datasetId = null,
                     templateFilename = null,
                 )
@@ -592,17 +570,13 @@ class AlbumEasyGeneratorTest {
                     defaultHeader = null,
                     defaultSubHeader = null,
                     defaultFooter = null,
-                    datasetId = null,
                 )
             val page1WithOverride =
                 PageModel(
                     id = "p1",
                     pageSetId = "album_tpl",
                     sequence = 1L,
-                    title = "Page 1",
-                    header = null,
-                    subHeader = null,
-                    footer = null,
+                    name = "Page 1",
                     datasetId = null,
                     templateFilename = "custom_page_override.jinja",
                 )
@@ -611,10 +585,7 @@ class AlbumEasyGeneratorTest {
                     id = "p2",
                     pageSetId = "album_tpl",
                     sequence = 2L,
-                    title = "Page 2",
-                    header = null,
-                    subHeader = null,
-                    footer = null,
+                    name = "Page 2",
                     datasetId = null,
                     templateFilename = null,
                 )
@@ -637,5 +608,705 @@ class AlbumEasyGeneratorTest {
                 )
             assertTrue(output.contains("PAGE 1: custom_page_override.jinja"))
             assertTrue(output.contains("PAGE 2: pageset_default.jinja"))
+        }
+
+    @Test
+    fun testGenerateContent_withCustomFontsPebbleLoop() =
+        runTest {
+            setupData()
+            val album =
+                PageSetModel(
+                    id = "album_font",
+                    name = "Font Album",
+                    templateFilename = null,
+                    pageWidth = 215.9,
+                    pageHeight = 279.4,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 2.0,
+                    defaultHeader = null,
+                    defaultSubHeader = null,
+                    defaultFooter = null,
+                )
+            val page =
+                PageModel(
+                    id = "p_font",
+                    pageSetId = "album_font",
+                    sequence = 1L,
+                    name = "Font Page",
+                    datasetId = null,
+                    templateFilename = null,
+                )
+
+            val template =
+                """
+                {% for font in custom_fonts %}
+                ALBUM_DEFINE_FONT ({{ font.alias }} "{{ font.name }}")
+                {% endfor %}
+                PAGE_START
+                """.trimIndent()
+
+            val customFonts =
+                listOf(
+                    AlbumEasyCustomFont(alias = "TNR", fontName = "Times New Roman"),
+                    AlbumEasyCustomFont(alias = "ROB", fontName = "Roboto"),
+                )
+
+            val output =
+                generator.generateContent(
+                    album,
+                    listOf(Pair(page, emptyList())),
+                    template,
+                    customFonts = customFonts,
+                )
+
+            assertTrue(output.contains("ALBUM_DEFINE_FONT (TNR \"Times New Roman\")"))
+            assertTrue(output.contains("ALBUM_DEFINE_FONT (ROB \"Roboto\")"))
+        }
+
+    @Test
+    fun testGenerateContent_withCustomFontsFallbackInjection() =
+        runTest {
+            setupData()
+            val album =
+                PageSetModel(
+                    id = "album_font_fallback",
+                    name = "Fallback Album",
+                    templateFilename = null,
+                    pageWidth = 215.9,
+                    pageHeight = 279.4,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 2.0,
+                    defaultHeader = null,
+                    defaultSubHeader = null,
+                    defaultFooter = null,
+                )
+            val page =
+                PageModel(
+                    id = "p_font_fallback",
+                    pageSetId = "album_font_fallback",
+                    sequence = 1L,
+                    name = "Fallback Page",
+                    datasetId = null,
+                    templateFilename = null,
+                )
+
+            val legacyTemplate =
+                """
+                # Album Header
+                PAGE_START
+                PAGE_TEXT_CENTRE (HN 10.0 "Hello")
+                """.trimIndent()
+
+            val customFonts =
+                listOf(
+                    AlbumEasyCustomFont(alias = "GAR", fontName = "Garamond"),
+                )
+
+            val output =
+                generator.generateContent(
+                    album,
+                    listOf(Pair(page, emptyList())),
+                    legacyTemplate,
+                    customFonts = customFonts,
+                )
+
+            assertTrue(output.contains("ALBUM_DEFINE_FONT (GAR \"Garamond\")"))
+            val fontIndex = output.indexOf("ALBUM_DEFINE_FONT (GAR \"Garamond\")")
+            val pageStartIndex = output.indexOf("PAGE_START")
+            assertTrue(fontIndex < pageStartIndex, "ALBUM_DEFINE_FONT must appear before PAGE_START")
+        }
+
+    @Test
+    fun testPageSetNameAndHeaderInFactoryDefaultTemplate() =
+        runTest {
+            val pageSetWithHeader =
+                PageSetModel(
+                    id = "ps_hdr",
+                    name = "Great Britain 1840-1952",
+                    templateFilename = null,
+                    pageWidth = 215.9,
+                    pageHeight = 279.4,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 2.0,
+                    defaultHeader = null,
+                    defaultSubHeader = null,
+                    defaultFooter = null,
+                    header = "Queen Victoria Line-Engraved",
+                    headerFont = "HB",
+                    headerFontSize = 26.0,
+                )
+
+            val page =
+                PageModel(
+                    id = "p_hdr_1",
+                    pageSetId = "ps_hdr",
+                    sequence = 1L,
+                    name = "Page 1",
+                    datasetId = null,
+                    templateFilename = null,
+                )
+
+            val output =
+                generator.generateContent(
+                    pageSetWithHeader,
+                    listOf(Pair(page, emptyList())),
+                    BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE,
+                )
+
+            assertTrue(output.contains("ALBUM_TITLE (\"Great Britain 1840-1952\")"))
+            assertTrue(output.contains("ALBUM_PAGES_HEADER (HB 26.0 C \"Queen Victoria Line-Engraved\")"))
+            assertTrue(output.contains("ALBUM_PAGES_HEADER_PAD (8)"))
+        }
+
+    @Test
+    fun testFactoryDefaultTemplate_omitsHeaderWhenHeaderIsEmpty() =
+        runTest {
+            val pageSetNoHeader =
+                PageSetModel(
+                    id = "ps_no_hdr",
+                    name = "Untitled Page Set",
+                    templateFilename = null,
+                    pageWidth = 215.9,
+                    pageHeight = 279.4,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 2.0,
+                    defaultHeader = null,
+                    defaultSubHeader = null,
+                    defaultFooter = null,
+                    header = null,
+                )
+
+            val page =
+                PageModel(
+                    id = "p_no_hdr_1",
+                    pageSetId = "ps_no_hdr",
+                    sequence = 1L,
+                    name = "Page 1",
+                    datasetId = null,
+                    templateFilename = null,
+                )
+
+            val output =
+                generator.generateContent(
+                    pageSetNoHeader,
+                    listOf(Pair(page, emptyList())),
+                    BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE,
+                )
+
+            assertTrue(output.contains("ALBUM_TITLE (\"Untitled Page Set\")"))
+            assertFalse(output.contains("ALBUM_PAGES_HEADER"))
+            assertFalse(output.contains("ALBUM_PAGES_HEADER_PAD"))
+        }
+
+    @Test
+    fun testPageSetHeaderContextInterpolation() =
+        runTest {
+            val pageSet =
+                PageSetModel(
+                    id = "ps_ctx",
+                    name = "My Album Name",
+                    templateFilename = null,
+                    pageWidth = 215.9,
+                    pageHeight = 279.4,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 2.0,
+                    defaultHeader = null,
+                    defaultSubHeader = null,
+                    defaultFooter = null,
+                    header = "My Custom Header",
+                    headerFont = "TR",
+                    headerFontSize = 22.5,
+                )
+
+            val customTemplate =
+                """
+                TITLE: {{ page_set.name }}
+                HEADER: {{ page_set.header }}
+                FONT: {{ page_set.header_font }}
+                SIZE: {{ page_set.header_fontsize }}
+                ALIAS_TITLE: {{ page_set.title }}
+                """.trimIndent()
+
+            val page =
+                PageModel(
+                    id = "p_ctx_1",
+                    pageSetId = "ps_ctx",
+                    sequence = 1L,
+                    name = "P1",
+                    datasetId = null,
+                    templateFilename = null,
+                )
+
+            val output = generator.generateContent(pageSet, listOf(Pair(page, emptyList())), customTemplate)
+
+            assertTrue(output.contains("TITLE: My Album Name"))
+            assertTrue(output.contains("HEADER: My Custom Header"))
+            assertTrue(output.contains("FONT: TR"))
+            assertTrue(output.contains("SIZE: 22.5"))
+            assertTrue(output.contains("ALIAS_TITLE: My Album Name"))
+        }
+
+    @Test
+    fun testPageSetHeaderWithQuotesEscaped() =
+        runTest {
+            val pageSet =
+                PageSetModel(
+                    id = "ps_quotes",
+                    name = "Special Stamps",
+                    templateFilename = null,
+                    pageWidth = 215.9,
+                    pageHeight = 279.4,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 2.0,
+                    defaultHeader = null,
+                    defaultSubHeader = null,
+                    defaultFooter = null,
+                    header = "The \"King George VI\" Era",
+                    headerFont = "TB",
+                    headerFontSize = 24.0,
+                )
+
+            val page =
+                PageModel(
+                    id = "p_quotes_1",
+                    pageSetId = "ps_quotes",
+                    sequence = 1L,
+                    name = "P1",
+                    datasetId = null,
+                    templateFilename = null,
+                )
+
+            val output =
+                generator.generateContent(
+                    pageSet,
+                    listOf(Pair(page, emptyList())),
+                    BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE,
+                )
+
+            assertTrue(output.contains("""ALBUM_PAGES_HEADER (TB 24.0 C "The \"King George VI\" Era")"""))
+        }
+
+    @Test
+    fun testPageSpacingTemplateExposureAndFallback() =
+        runTest {
+            val pageSet =
+                PageSetModel(
+                    id = "ps_spacing_test",
+                    name = "Spacing Set",
+                    templateFilename = null,
+                    pageWidth = 215.9,
+                    pageHeight = 279.4,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 6.0,
+                    verticalSpacing = 8.0,
+                    mountBorderSize = 2.0,
+                    defaultHeader = null,
+                    defaultSubHeader = null,
+                    defaultFooter = null,
+                )
+
+            // Page 1 has overrides
+            val pageWithOverrides =
+                PageModel(
+                    id = "p_overrides",
+                    pageSetId = "ps_spacing_test",
+                    sequence = 1L,
+                    name = "Overrides",
+                    datasetId = null,
+                    templateFilename = null,
+                    rowSpacing = 12.0,
+                    colSpacing = 14.0,
+                )
+
+            // Page 2 uses pageSet defaults
+            val pageWithDefaults =
+                PageModel(
+                    id = "p_defaults",
+                    pageSetId = "ps_spacing_test",
+                    sequence = 2L,
+                    name = "Defaults",
+                    datasetId = null,
+                    templateFilename = null,
+                    rowSpacing = null,
+                    colSpacing = null,
+                )
+
+            val customTemplate =
+                """
+                {% for page in pages %}
+                PAGE_START ({{ page.name }})
+                SPACING ({{ page.col_spacing }} {{ page.row_spacing }})
+                SPACING_ALIAS ({{ page.h_spacing }} {{ page.v_spacing }})
+                {% endfor %}
+                """.trimIndent()
+
+            val output =
+                generator.generateContent(
+                    pageSet,
+                    listOf(
+                        Pair(pageWithOverrides, emptyList()),
+                        Pair(pageWithDefaults, emptyList()),
+                    ),
+                    customTemplate,
+                )
+
+            assertTrue(output.contains("SPACING (14.0 12.0)"))
+            assertTrue(output.contains("SPACING_ALIAS (14.0 12.0)"))
+            assertTrue(output.contains("SPACING (6.0 8.0)"))
+            assertTrue(output.contains("SPACING_ALIAS (6.0 8.0)"))
+        }
+
+    @Test
+    fun testFactoryDefaultTemplate_respectsPageColSpacingOverride() =
+        runTest {
+            val pageSet =
+                PageSetModel(
+                    id = "ps_factory_col_spacing",
+                    name = "Factory Spacing Set",
+                    templateFilename = null,
+                    pageWidth = 215.9,
+                    pageHeight = 279.4,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 6.0,
+                    verticalSpacing = 8.0,
+                    mountBorderSize = 2.0,
+                    defaultHeader = null,
+                    defaultSubHeader = null,
+                    defaultFooter = null,
+                )
+
+            val pageWithColSpacing =
+                PageModel(
+                    id = "p_col_14",
+                    pageSetId = "ps_factory_col_spacing",
+                    sequence = 1L,
+                    name = "Page With Col Spacing",
+                    colSpacing = 14.0,
+                )
+            val element1 =
+                PageElementModel(
+                    id = "elem_1",
+                    pageId = "p_col_14",
+                    sequence = 1L,
+                    elementType = PageElementType.ITEM,
+                    width = 25.0,
+                    height = 30.0,
+                )
+
+            val pageWithDefaultSpacing =
+                PageModel(
+                    id = "p_default_col",
+                    pageSetId = "ps_factory_col_spacing",
+                    sequence = 2L,
+                    name = "Page With Default Spacing",
+                    colSpacing = null,
+                )
+            val element2 =
+                PageElementModel(
+                    id = "elem_2",
+                    pageId = "p_default_col",
+                    sequence = 1L,
+                    elementType = PageElementType.ITEM,
+                    width = 25.0,
+                    height = 30.0,
+                )
+
+            val output =
+                generator.generateContent(
+                    pageSet,
+                    listOf(
+                        Pair(pageWithColSpacing, listOf(element1)),
+                        Pair(pageWithDefaultSpacing, listOf(element2)),
+                    ),
+                    BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE,
+                )
+
+            assertTrue(output.contains("ROW_START_FS (HN 10.0 0.25 14.0)"))
+            assertTrue(output.contains("ROW_START_FS (HN 10.0 0.25 6.0)"))
+        }
+
+    @Test
+    fun testFactoryDefaultTemplate_usesCustomPageFontFamilyAndFontSize() =
+        runTest {
+            val pageSet =
+                PageSetModel(
+                    id = "ps_factory_custom_font",
+                    name = "Custom Font Page Set",
+                    templateFilename = null,
+                    pageWidth = 215.9,
+                    pageHeight = 279.4,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 7.0,
+                    verticalSpacing = 8.0,
+                    mountBorderSize = 2.0,
+                    defaultHeader = null,
+                    defaultSubHeader = null,
+                    defaultFooter = null,
+                )
+
+            val pageWithCustomFont =
+                PageModel(
+                    id = "p_custom_font",
+                    pageSetId = "ps_factory_custom_font",
+                    sequence = 1L,
+                    name = "Custom Font Page",
+                    fontFamily = "TR",
+                    fontSize = 12.0,
+                    colSpacing = 9.0,
+                )
+
+            val itemElement =
+                PageElementModel(
+                    id = "elem_item",
+                    pageId = "p_custom_font",
+                    sequence = 1L,
+                    elementType = PageElementType.ITEM,
+                    width = 20.0,
+                    height = 25.0,
+                )
+
+            val lineBreakEsElement =
+                PageElementModel(
+                    id = "elem_lb_es",
+                    pageId = "p_custom_font",
+                    sequence = 2L,
+                    elementType = PageElementType.LINE_BREAK,
+                    textAlignment = PageElementAlignment.EQUAL_SPACING,
+                )
+
+            val itemAfterEs =
+                PageElementModel(
+                    id = "elem_item_2",
+                    pageId = "p_custom_font",
+                    sequence = 3L,
+                    elementType = PageElementType.ITEM,
+                    width = 20.0,
+                    height = 25.0,
+                )
+
+            val lineBreakLsElement =
+                PageElementModel(
+                    id = "elem_lb_ls",
+                    pageId = "p_custom_font",
+                    sequence = 4L,
+                    elementType = PageElementType.LINE_BREAK,
+                    textAlignment = PageElementAlignment.LEFT_SPACING,
+                )
+
+            val itemAfterLs =
+                PageElementModel(
+                    id = "elem_item_3",
+                    pageId = "p_custom_font",
+                    sequence = 5L,
+                    elementType = PageElementType.ITEM,
+                    width = 20.0,
+                    height = 25.0,
+                )
+
+            val lineBreakFsElement =
+                PageElementModel(
+                    id = "elem_lb_fs",
+                    pageId = "p_custom_font",
+                    sequence = 6L,
+                    elementType = PageElementType.LINE_BREAK,
+                    textAlignment = PageElementAlignment.FIXED_SPACING,
+                )
+
+            val spacerElement =
+                PageElementModel(
+                    id = "elem_spacer",
+                    pageId = "p_custom_font",
+                    sequence = 7L,
+                    elementType = PageElementType.SPACER,
+                    width = 15.0,
+                )
+
+            val pageWithDefaultFont =
+                PageModel(
+                    id = "p_default_font",
+                    pageSetId = "ps_factory_custom_font",
+                    sequence = 2L,
+                    name = "Default Font Page",
+                    fontFamily = null,
+                    fontSize = null,
+                    colSpacing = 5.0,
+                )
+
+            val defaultPageItem =
+                PageElementModel(
+                    id = "elem_default_item",
+                    pageId = "p_default_font",
+                    sequence = 1L,
+                    elementType = PageElementType.ITEM,
+                    width = 20.0,
+                    height = 25.0,
+                )
+
+            val output =
+                generator.generateContent(
+                    pageSet,
+                    listOf(
+                        Pair(
+                            pageWithCustomFont,
+                            listOf(
+                                itemElement,
+                                lineBreakEsElement,
+                                itemAfterEs,
+                                lineBreakLsElement,
+                                itemAfterLs,
+                                lineBreakFsElement,
+                                spacerElement,
+                            ),
+                        ),
+                        Pair(pageWithDefaultFont, listOf(defaultPageItem)),
+                    ),
+                    BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE,
+                )
+
+            // Custom font assertions for ROW_START_FS, ROW_START_ES, and ROW_START_LS
+            assertTrue(output.contains("ROW_START_FS (TR 12.0 0.25 9.0)"))
+            assertTrue(output.contains("ROW_START_ES (TR 12.0 0.25)"))
+            assertTrue(output.contains("ROW_START_LS (TR 12.0 0.25 9.0)"))
+
+            // Default fallback assertions (HN 10.0)
+            assertTrue(output.contains("ROW_START_FS (HN 10.0 0.25 5.0)"))
+        }
+
+    @Test
+    fun testPageContext_exposesFontAliases() =
+        runTest {
+            val pageSet =
+                PageSetModel(
+                    id = "ps_alias",
+                    name = "Alias Page Set",
+                )
+            val page =
+                PageModel(
+                    id = "p_alias",
+                    pageSetId = "ps_alias",
+                    sequence = 1L,
+                    name = "Alias Page",
+                    fontFamily = "HE",
+                    fontSize = 11.5,
+                )
+            val element =
+                PageElementModel(
+                    id = "elem_alias",
+                    pageId = "p_alias",
+                    sequence = 1L,
+                    elementType = PageElementType.TEXT,
+                    fontFamily = "CU",
+                    fontSize = 13.5,
+                    textContent = "Sample",
+                )
+
+            val template =
+                """
+                {% for page in pages %}
+                PAGE_FONT: {{ page.font_family }} | {{ page.font }} | {{ page.fontFamily }}
+                PAGE_SIZE: {{ page.font_size }} | {{ page.fontsize }} | {{ page.fontSize }}
+                {% for elem in page.elements %}
+                ELEM_FONT: {{ elem.font_family }} | {{ elem.font }} | {{ elem.fontFamily }}
+                ELEM_SIZE: {{ elem.font_size }} | {{ elem.fontsize }} | {{ elem.fontSize }}
+                {% endfor %}
+                {% endfor %}
+                """.trimIndent()
+
+            val output = generator.generateContent(pageSet, listOf(Pair(page, listOf(element))), template)
+            assertTrue(output.contains("PAGE_FONT: HE | HE | HE"))
+            assertTrue(output.contains("PAGE_SIZE: 11.5 | 11.5 | 11.5"))
+            assertTrue(output.contains("ELEM_FONT: CU | CU | CU"))
+            assertTrue(output.contains("ELEM_SIZE: 13.5 | 13.5 | 13.5"))
+        }
+
+    @Test
+    fun testFactoryDefaultTemplate_emitsPageLevelSizeAndSpacing() =
+        runTest {
+            val pageSet =
+                PageSetModel(
+                    id = "ps_size_spacing",
+                    name = "Size Spacing Album",
+                    pageWidth = 215.9,
+                    pageHeight = 279.4,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 6.0,
+                )
+
+            val customPage =
+                PageModel(
+                    id = "p_custom",
+                    pageSetId = "ps_size_spacing",
+                    sequence = 1L,
+                    name = "Custom Page",
+                    pageWidth = 210.0,
+                    pageHeight = 297.0,
+                    colSpacing = 7.5,
+                    rowSpacing = 8.5,
+                )
+
+            val defaultPage =
+                PageModel(
+                    id = "p_default",
+                    pageSetId = "ps_size_spacing",
+                    sequence = 2L,
+                    name = "Default Page",
+                )
+
+            val output =
+                generator.generateContent(
+                    pageSet,
+                    listOf(
+                        Pair(customPage, emptyList()),
+                        Pair(defaultPage, emptyList()),
+                    ),
+                    BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE,
+                )
+
+            // Custom page should render its own overridden page dimensions and spacing
+            assertTrue(output.contains("ALBUM_PAGES_SIZE (210.0 297.0)"))
+            assertTrue(output.contains("ALBUM_PAGES_SPACING (7.5 8.5)"))
+
+            // Default page should fall back to page set dimensions and spacing
+            assertTrue(output.contains("ALBUM_PAGES_SIZE (215.9 279.4)"))
+            assertTrue(output.contains("ALBUM_PAGES_SPACING (5.0 6.0)"))
         }
 }

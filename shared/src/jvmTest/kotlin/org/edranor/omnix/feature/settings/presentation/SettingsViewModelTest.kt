@@ -30,6 +30,7 @@ import org.edranor.omnix.data.repository.DatabaseSettingsRepository
 import org.edranor.omnix.data.repository.SettingsRepository
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.junit.After
 import org.junit.Before
 
@@ -154,5 +155,40 @@ class SettingsViewModelTest {
 
             viewModel.processIntent(SettingsViewModel.Intent.DismissMigrationCompleteDialog)
             kotlin.test.assertFalse(viewModel.state.value.showMigrationCompleteDialog)
+        }
+
+    @org.junit.Test
+    fun testAlbumEasyCustomFontsLifecycle() =
+        kotlinx.coroutines.test.runTest {
+            // Initial state empty
+            kotlin.test.assertTrue(viewModel.state.value.albumEasyCustomFonts.isEmpty())
+
+            // Add custom font
+            val font1 = AlbumEasyCustomFont(alias = "TNR", fontName = "Times New Roman")
+            viewModel.processIntent(SettingsViewModel.Intent.AddAlbumEasyCustomFont(font1))
+            advanceUntilIdle()
+            kotlin.test.assertEquals(1, viewModel.state.value.albumEasyCustomFonts.size)
+            kotlin.test.assertEquals("TNR", viewModel.state.value.albumEasyCustomFonts[0].alias)
+            kotlin.test.assertEquals("Times New Roman", viewModel.state.value.albumEasyCustomFonts[0].fontName)
+
+            // Add second font
+            val font2 = AlbumEasyCustomFont(alias = "ROB", fontName = "Roboto")
+            viewModel.processIntent(SettingsViewModel.Intent.AddAlbumEasyCustomFont(font2))
+            advanceUntilIdle()
+            kotlin.test.assertEquals(2, viewModel.state.value.albumEasyCustomFonts.size)
+
+            // Update font1
+            val updatedFont1 = font1.copy(fontName = "Times New Roman Bold")
+            viewModel.processIntent(SettingsViewModel.Intent.UpdateAlbumEasyCustomFont("TNR", updatedFont1))
+            advanceUntilIdle()
+            val found = viewModel.state.value.albumEasyCustomFonts.find { it.alias == "TNR" }
+            kotlin.test.assertNotNull(found)
+            kotlin.test.assertEquals("Times New Roman Bold", found.fontName)
+
+            // Delete font1
+            viewModel.processIntent(SettingsViewModel.Intent.DeleteAlbumEasyCustomFont("TNR"))
+            advanceUntilIdle()
+            kotlin.test.assertEquals(1, viewModel.state.value.albumEasyCustomFonts.size)
+            kotlin.test.assertEquals("ROB", viewModel.state.value.albumEasyCustomFonts[0].alias)
         }
 }

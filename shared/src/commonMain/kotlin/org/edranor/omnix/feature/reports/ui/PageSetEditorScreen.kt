@@ -64,7 +64,7 @@ fun PageSetEditorScreen(
     val pages by viewModel.pages.collectAsState()
     val message by viewModel.message.collectAsState()
     val templates by viewModel.templates.collectAsState()
-    val datasets by viewModel.datasets.collectAsState()
+    val customFonts by viewModel.customFonts.collectAsState()
 
     var pageToEdit by remember { mutableStateOf<PageModel?>(null) }
     var showEditPageSetDialog by remember { mutableStateOf(false) }
@@ -97,6 +97,7 @@ fun PageSetEditorScreen(
             page = page,
             pageSet = pageSet,
             templates = templates,
+            customFonts = customFonts,
             onSave = { updatedPage ->
                 viewModel.processIntent(PageSetEditorViewModel.Intent.UpdatePage(updatedPage))
                 pageToEdit = null
@@ -108,8 +109,8 @@ fun PageSetEditorScreen(
     if (showEditPageSetDialog && pageSet != null) {
         EditPageSetDialog(
             pageSet = pageSet!!,
-            savedDatasets = datasets,
             templates = templates,
+            customFonts = customFonts,
             onSave = { updatedPageSet ->
                 viewModel.processIntent(PageSetEditorViewModel.Intent.UpdatePageSet(updatedPageSet))
                 showEditPageSetDialog = false

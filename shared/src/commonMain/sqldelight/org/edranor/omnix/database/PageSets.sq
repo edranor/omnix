@@ -20,13 +20,15 @@
 insertPageSet:
 INSERT INTO page_set (
     id, name, title, template_filename, page_width, page_height, top_margin, bottom_margin, left_margin, right_margin,
-    horizontal_spacing, vertical_spacing, mount_border_size, default_header, default_sub_header, default_footer, dataset_id
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    horizontal_spacing, vertical_spacing, mount_border_size, default_header, default_sub_header, default_footer,
+    header, header_font, header_font_size
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 updatePageSet:
 UPDATE page_set SET
     name = ?, title = ?, template_filename = ?, page_width = ?, page_height = ?, top_margin = ?, bottom_margin = ?, left_margin = ?, right_margin = ?,
-    horizontal_spacing = ?, vertical_spacing = ?, mount_border_size = ?, default_header = ?, default_sub_header = ?, default_footer = ?, dataset_id = ?
+    horizontal_spacing = ?, vertical_spacing = ?, mount_border_size = ?, default_header = ?, default_sub_header = ?, default_footer = ?,
+    header = ?, header_font = ?, header_font_size = ?
 WHERE id = ?;
 
 deletePageSet:
@@ -45,20 +47,23 @@ SELECT * FROM page_set WHERE id = ?;
 insertPrintablePage:
 INSERT INTO printable_page (
     id, page_set_id, sequence, title, header, sub_header, footer, dataset_id, template_filename,
-    row_spacing, font_family, font_size, page_width, page_height
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    row_spacing, col_spacing, font_family, font_size, page_width, page_height
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 updatePrintablePage:
 UPDATE printable_page SET
     sequence = ?, title = ?, header = ?, sub_header = ?, footer = ?, dataset_id = ?, template_filename = ?,
-    row_spacing = ?, font_family = ?, font_size = ?, page_width = ?, page_height = ?
+    row_spacing = ?, col_spacing = ?, font_family = ?, font_size = ?, page_width = ?, page_height = ?
 WHERE id = ?;
 
 deletePrintablePage:
 DELETE FROM printable_page WHERE id = ?;
 
 getPagesForPageSet:
-SELECT * FROM printable_page WHERE page_set_id = ? ORDER BY sequence ASC;
+SELECT
+    id, page_set_id, sequence, title, header, sub_header, footer, dataset_id, template_filename,
+    row_spacing, col_spacing, font_family, font_size, page_width, page_height, created_at
+FROM printable_page WHERE page_set_id = ? ORDER BY sequence ASC;
 
 -- ==============================================================================
 -- PAGE ELEMENT QUERIES

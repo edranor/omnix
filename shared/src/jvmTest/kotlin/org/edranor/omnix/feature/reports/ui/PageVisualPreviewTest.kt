@@ -54,7 +54,7 @@ class PageVisualPreviewTest {
         PageSetModel(
             id = "pset_1",
             name = "Stamps of 1920",
-            title = "Stamps of 1920",
+            header = "Stamps of 1920",
             templateFilename = null,
             pageWidth = 215.9,
             pageHeight = 279.4,
@@ -68,7 +68,6 @@ class PageVisualPreviewTest {
             defaultHeader = null,
             defaultSubHeader = null,
             defaultFooter = null,
-            datasetId = null,
         )
 
     private val samplePage =
@@ -76,10 +75,7 @@ class PageVisualPreviewTest {
             id = "page_1",
             pageSetId = "pset_1",
             sequence = 1L,
-            title = "Page 1",
-            header = "Album Header",
-            subHeader = "Commemorative Series",
-            footer = "Page 1 of 10",
+            name = "Page 1",
             datasetId = null,
             templateFilename = null,
             rowSpacing = 6.0,
@@ -117,22 +113,49 @@ class PageVisualPreviewTest {
 
     @Test
     fun testPageVisualPreview_rendersHeadersAndFooters() {
+        val headerElem =
+            PageElementModel(
+                id = "elem_hdr",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "TEXT",
+                textContent = "Album Header",
+                fontSize = 14.0,
+            )
+        val subHeaderElem =
+            PageElementModel(
+                id = "elem_subhdr",
+                pageId = "page_1",
+                sequence = 2L,
+                elementType = "TEXT",
+                textContent = "Commemorative Series",
+                fontSize = 12.0,
+            )
         val firstTextArea =
             PageElementModel(
                 id = "elem_text_1",
                 pageId = "page_1",
-                sequence = 1L,
+                sequence = 3L,
                 elementType = "TEXT",
                 textContent = "Introduction paragraph",
                 textAlignment = "LEFT",
                 fontSize = 10.0,
+            )
+        val footerElem =
+            PageElementModel(
+                id = "elem_ftr",
+                pageId = "page_1",
+                sequence = 4L,
+                elementType = "TEXT",
+                textContent = "Page 1 of 10",
+                fontSize = 8.0,
             )
 
         composeTestRule.setContent {
             PageVisualPreview(
                 pageSet = samplePageSet,
                 page = samplePage,
-                elements = listOf(firstTextArea),
+                elements = listOf(headerElem, subHeaderElem, firstTextArea, footerElem),
                 itemDetails = emptyMap(),
             )
         }
@@ -146,16 +169,20 @@ class PageVisualPreviewTest {
 
     @Test
     fun testPageVisualPreview_rendersMultiLineFooter() {
-        val pageWithMultiLineFooter =
-            samplePage.copy(
-                footer = "Volume 1 • Chapter 3\nPublished by Omnix Philatelic Archive • Page 1",
+        val multiLineText =
+            PageElementModel(
+                id = "elem_footer_text",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "TEXT",
+                textContent = "Volume 1 • Chapter 3\nPublished by Omnix Philatelic Archive • Page 1",
             )
 
         composeTestRule.setContent {
             PageVisualPreview(
                 pageSet = samplePageSet,
-                page = pageWithMultiLineFooter,
-                elements = emptyList(),
+                page = samplePage,
+                elements = listOf(multiLineText),
                 itemDetails = emptyMap(),
             )
         }
@@ -171,14 +198,21 @@ class PageVisualPreviewTest {
             samplePage.copy(
                 pageWidth = 210.0,
                 pageHeight = 297.0,
-                footer = "A4 Format Page",
+            )
+        val textElem =
+            PageElementModel(
+                id = "elem_dim",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "TEXT",
+                textContent = "A4 Format Page",
             )
 
         composeTestRule.setContent {
             PageVisualPreview(
                 pageSet = samplePageSet,
                 page = pageWithCustomDimensions,
-                elements = emptyList(),
+                elements = listOf(textElem),
                 itemDetails = emptyMap(),
             )
         }
@@ -192,21 +226,24 @@ class PageVisualPreviewTest {
             PageElementModel(
                 id = "elem_spacer_1",
                 pageId = "page_1",
-                sequence = 2L,
+                sequence = 1L,
                 elementType = "VSPACER",
                 height = 30.0,
             )
-
-        val pageWithFooter =
-            samplePage.copy(
-                footer = "Dynamic Positioned Footer",
+        val footerElem =
+            PageElementModel(
+                id = "elem_footer",
+                pageId = "page_1",
+                sequence = 2L,
+                elementType = "TEXT",
+                textContent = "Dynamic Positioned Footer",
             )
 
         composeTestRule.setContent {
             PageVisualPreview(
                 pageSet = samplePageSet,
-                page = pageWithFooter,
-                elements = listOf(bottomVSpacer),
+                page = samplePage,
+                elements = listOf(bottomVSpacer, footerElem),
                 itemDetails = emptyMap(),
             )
         }
@@ -275,28 +312,33 @@ class PageVisualPreviewTest {
             ALBUM_PAGES_BORDER (0.5 0.1 0.0 1.0)
             """.trimIndent()
 
-        // Page with page-level overrides
+        // Page with page-level overrides (including rowSpacing and colSpacing)
         val pageWithOverrides =
             samplePage.copy(
                 pageWidth = 220.0,
                 pageHeight = 310.0,
                 rowSpacing = 12.0,
+                colSpacing = 14.0,
             )
 
         val layout = resolvePageLayout(samplePageSet, pageWithOverrides, template)
-        // Page overrides should take precedence for width, height, and vSpacing
+        // Page overrides should take precedence for width, height, vSpacing, and hSpacing
         assertEquals(220.0, layout.pageWidthMm)
         assertEquals(310.0, layout.pageHeightMm)
         assertEquals(12.0, layout.vSpacingMm)
+        assertEquals(14.0, layout.hSpacingMm)
         // Margins come from template ALBUM_PAGES_MARGINS (left right top bottom)
         assertEquals(25.0, layout.leftMarginMm)
         assertEquals(25.0, layout.rightMarginMm)
         assertEquals(15.0, layout.topMarginMm)
         assertEquals(15.0, layout.bottomMarginMm)
-        assertEquals(6.0, layout.hSpacingMm)
         assertEquals("Canada", layout.albumHeader?.text)
         assertEquals(8.0, layout.albumHeader?.padMm)
         assertTrue(layout.hasBorder)
+
+        // Without colSpacing override, falls back to template's horizontal spacing (6.0)
+        val layoutWithoutColSpacing = resolvePageLayout(samplePageSet, pageWithOverrides.copy(colSpacing = null), template)
+        assertEquals(6.0, layoutWithoutColSpacing.hSpacingMm)
     }
 
     @Test
@@ -308,13 +350,20 @@ class PageVisualPreviewTest {
             ALBUM_PAGES_MARGINS (10.0 10.0 10.0 10.0)
             """.trimIndent()
 
-        val pageWithFooter = samplePage.copy(pageWidth = null, pageHeight = null, footer = "Template Defined Page Size")
+        val textElem =
+            PageElementModel(
+                id = "elem_tpl_size",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "TEXT",
+                textContent = "Template Defined Page Size",
+            )
 
         composeTestRule.setContent {
             PageVisualPreview(
                 pageSet = pageSetWithoutDims,
-                page = pageWithFooter,
-                elements = emptyList(),
+                page = samplePage.copy(pageWidth = null, pageHeight = null),
+                elements = listOf(textElem),
                 itemDetails = emptyMap(),
                 templateContent = template,
             )
@@ -326,13 +375,20 @@ class PageVisualPreviewTest {
     @Test
     fun testPageVisualPreview_rendersSingleLineFooterWithoutClipping() {
         val longSingleLineFooter = "Omnix Philatelic Archive • Comprehensive Series 1920-1925 • Page 1 of 12"
-        val page = samplePage.copy(footer = longSingleLineFooter)
+        val textElem =
+            PageElementModel(
+                id = "elem_single_line",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "TEXT",
+                textContent = longSingleLineFooter,
+            )
 
         composeTestRule.setContent {
             PageVisualPreview(
                 pageSet = samplePageSet,
-                page = page,
-                elements = emptyList(),
+                page = samplePage,
+                elements = listOf(textElem),
                 itemDetails = emptyMap(),
             )
         }
@@ -393,21 +449,37 @@ class PageVisualPreviewTest {
             ALBUM_PAGES_HEADER (TB 24 C "Great Britain")
             ALBUM_PAGES_HEADER_PAD (8)
             ALBUM_PAGES_BORDER (0.5 0.1 0.0 1.0)
-            PAGE_TEXT_CENTRE (HN 8 "{{ page.footer }}")
             """.trimIndent()
 
         val a4Page =
             samplePage.copy(
-                header = "High Value Definitives",
-                subHeader = "'Arms' 1939 - 1948",
-                footer = full114CharFooter,
+                pageWidth = 210.0,
+                pageHeight = 297.0,
             )
 
+        val headerElem =
+            PageElementModel(
+                id = "elem_hdr",
+                pageId = a4Page.id,
+                sequence = 1L,
+                elementType = "TEXT",
+                textContent = "High Value Definitives",
+                fontSize = 14.0,
+            )
+        val subHeaderElem =
+            PageElementModel(
+                id = "elem_subhdr",
+                pageId = a4Page.id,
+                sequence = 2L,
+                elementType = "TEXT",
+                textContent = "'Arms' 1939 - 1948",
+                fontSize = 12.0,
+            )
         val introText =
             PageElementModel(
                 id = "elem_intro",
                 pageId = a4Page.id,
-                sequence = 1L,
+                sequence = 3L,
                 elementType = "TEXT",
                 textContent =
                     "Designed by Edmund Dulac (head) and George Kruger Gray (heraldic frames and arms), this series " +
@@ -416,12 +488,21 @@ class PageVisualPreviewTest {
                 fontFamily = "HN",
                 fontSize = 10.0,
             )
+        val footerElem =
+            PageElementModel(
+                id = "elem_ftr",
+                pageId = a4Page.id,
+                sequence = 4L,
+                elementType = "TEXT",
+                textContent = full114CharFooter,
+                fontSize = 8.0,
+            )
 
         composeTestRule.setContent {
             PageVisualPreview(
                 pageSet = samplePageSet.copy(pageWidth = 210.0, pageHeight = 297.0),
                 page = a4Page,
-                elements = listOf(introText),
+                elements = listOf(headerElem, subHeaderElem, introText, footerElem),
                 itemDetails = emptyMap(),
                 templateContent = template,
             )
@@ -431,5 +512,22 @@ class PageVisualPreviewTest {
         composeTestRule.onNodeWithText("High Value Definitives").assertIsDisplayed()
         composeTestRule.onNodeWithText("'Arms' 1939 - 1948").assertIsDisplayed()
         composeTestRule.onNodeWithText(full114CharFooter).assertIsDisplayed()
+    }
+
+    @Test
+    fun testParseAlbumHeaderWithEscapedQuotes() {
+        val template =
+            """
+            ALBUM_PAGES_HEADER (TB 24.0 C "Great Britain \"Special\" Issue")
+            ALBUM_PAGES_HEADER_PAD (8.5)
+            """.trimIndent()
+
+        val headerInfo = parseAlbumHeader(template)
+        assertNotNull(headerInfo)
+        assertEquals("Great Britain \"Special\" Issue", headerInfo.text)
+        assertEquals("TB", headerInfo.fontFamily)
+        assertEquals(24.0, headerInfo.fontSizePt)
+        assertEquals("C", headerInfo.alignment)
+        assertEquals(8.5, headerInfo.padMm)
     }
 }

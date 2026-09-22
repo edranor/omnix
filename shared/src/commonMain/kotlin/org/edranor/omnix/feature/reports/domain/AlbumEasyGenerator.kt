@@ -26,10 +26,12 @@ import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsReposit
  *
  * @param referenceItemsRepository Repository for looking up item dimensions and titles.
  * @param templateEngine Pebble template engine for processing template markup.
+ * @param settingsRepository Optional settings repository for retrieving custom fonts.
  */
 class AlbumEasyGenerator(
     private val referenceItemsRepository: ReferenceItemsRepository,
     private val templateEngine: org.edranor.omnix.core.utils.TemplateEngine,
+    private val settingsRepository: org.edranor.omnix.domain.repository.SettingsRepository? = null,
 ) {
     /**
      * Generates the raw `.txt` content for AlbumEasy based on the template and database definitions.
@@ -37,6 +39,7 @@ class AlbumEasyGenerator(
      * @param pageSet The parent page set model containing page set settings and margins.
      * @param pages List of pages paired with their corresponding visual elements.
      * @param templateContent Template markup text to render.
+     * @param customFonts Optional explicit list of custom fonts (defaults to fonts in [settingsRepository]).
      * @return Formatted AlbumEasy file contents as a string.
      */
     @Suppress("CyclomaticComplexMethod", "LongMethod")
@@ -44,6 +47,7 @@ class AlbumEasyGenerator(
         pageSet: PageSetModel,
         pages: List<Pair<PageModel, List<PageElementModel>>>,
         templateContent: String,
+        customFonts: List<AlbumEasyCustomFont>? = null,
     ): String {
         val pageModels =
             pages.map { (page, elements) ->
@@ -99,6 +103,10 @@ class AlbumEasyGenerator(
                             "text_alignment" to (element.textAlignment?.code ?: "CENTER"),
                             "font_family" to (element.fontFamily ?: page.fontFamily ?: "HN"),
                             "font_size" to (element.fontSize ?: page.fontSize ?: 10.0),
+                            "font" to (element.fontFamily ?: page.fontFamily ?: "HN"),
+                            "fontsize" to (element.fontSize ?: page.fontSize ?: 10.0),
+                            "fontFamily" to (element.fontFamily ?: page.fontFamily ?: "HN"),
+                            "fontSize" to (element.fontSize ?: page.fontSize ?: 10.0),
                             "item" to refItem,
                             "catalog_code" to (refItem?.catalogCode ?: ""),
                             "issue_year" to (refItem?.issueYear ?: ""),
@@ -120,15 +128,19 @@ class AlbumEasyGenerator(
                     }
 
                 mapOf(
-                    "title" to (page.title ?: ""),
+                    "name" to (page.name ?: ""),
+                    "title" to (page.name ?: ""),
                     "sequence" to page.sequence,
-                    "header" to (page.header ?: pageSet.defaultHeader ?: ""),
-                    "sub_header" to (page.subHeader ?: pageSet.defaultSubHeader ?: ""),
-                    "footer" to (page.footer ?: pageSet.defaultFooter ?: ""),
                     "row_spacing" to (page.rowSpacing ?: pageSet.verticalSpacing ?: 5.0),
                     "v_spacing" to (page.rowSpacing ?: pageSet.verticalSpacing ?: 5.0),
+                    "col_spacing" to (page.colSpacing ?: pageSet.horizontalSpacing ?: 5.0),
+                    "h_spacing" to (page.colSpacing ?: pageSet.horizontalSpacing ?: 5.0),
                     "font_family" to (page.fontFamily ?: "HN"),
                     "font_size" to (page.fontSize ?: 10.0),
+                    "font" to (page.fontFamily ?: "HN"),
+                    "fontsize" to (page.fontSize ?: 10.0),
+                    "fontFamily" to (page.fontFamily ?: "HN"),
+                    "fontSize" to (page.fontSize ?: 10.0),
                     "page_width" to (page.pageWidth ?: pageSet.pageWidth ?: 215.9),
                     "page_height" to (page.pageHeight ?: pageSet.pageHeight ?: 279.4),
                     "width" to (page.pageWidth ?: pageSet.pageWidth ?: 215.9),
@@ -138,10 +150,15 @@ class AlbumEasyGenerator(
                 )
             }
 
+        val rawHeader = pageSet.header ?: ""
+        val escapedHeader = rawHeader.replace("\"", "\\\"").replace("\r\n", "\\n").replace("\n", "\\n")
         val pageSetData =
             mapOf(
-                "title" to (pageSet.title ?: pageSet.name),
                 "name" to pageSet.name,
+                "header" to escapedHeader,
+                "header_font" to (pageSet.headerFont ?: "TB"),
+                "header_fontsize" to (pageSet.headerFontSize ?: 24.0),
+                "title" to pageSet.name,
                 "mount_border" to (pageSet.mountBorderSize ?: 0.0),
                 "v_spacing" to (pageSet.verticalSpacing ?: 5.0),
                 "h_spacing" to (pageSet.horizontalSpacing ?: 5.0),
@@ -159,16 +176,48 @@ class AlbumEasyGenerator(
                 "height" to (pageSet.pageHeight ?: 279.4),
             )
 
+        val effectiveCustomFonts = customFonts ?: settingsRepository?.albumEasyCustomFonts?.value ?: emptyList()
+        val customFontModels =
+            effectiveCustomFonts.map {
+                mapOf(
+                    "alias" to it.alias,
+                    "name" to it.fontName,
+                    "font_name" to it.fontName,
+                )
+            }
+
         val context =
             mapOf(
                 "album" to pageSetData,
                 "page_set" to pageSetData,
                 "pages" to pageModels,
+                "custom_fonts" to customFontModels,
             )
 
-        val resolvedTemplate = resolveTemplateWithVSpacerFallback(templateContent, pages)
+        val withVSpacer = resolveTemplateWithVSpacerFallback(templateContent, pages)
+        val resolvedTemplate = resolveTemplateWithCustomFontsFallback(withVSpacer, effectiveCustomFonts)
 
         return templateEngine.render(resolvedTemplate, context)
+    }
+
+    private fun resolveTemplateWithCustomFontsFallback(
+        templateContent: String,
+        customFonts: List<AlbumEasyCustomFont>,
+    ): String {
+        if (customFonts.isEmpty() || templateContent.contains("custom_fonts") || templateContent.contains("ALBUM_DEFINE_FONT")) {
+            return templateContent
+        }
+
+        val fontDefs = customFonts.joinToString("\n") { """ALBUM_DEFINE_FONT (${it.alias} "${it.fontName}")""" }
+        val anchorRegex = Regex("""(ALBUM_PAGES_HEADER|ALBUM_PAGES_BORDER|PAGE_START)""", RegexOption.IGNORE_CASE)
+        val match = anchorRegex.find(templateContent)
+        return if (match != null) {
+            val prefix = templateContent.substring(0, match.range.first)
+            val suffix = templateContent.substring(match.range.first)
+            "$prefix$fontDefs\n\n$suffix"
+        } else {
+            "$fontDefs\n\n$templateContent"
+        }
     }
 
     private fun resolveTemplateWithVSpacerFallback(

@@ -125,6 +125,12 @@ interface SettingsRepository {
     /** Updates the AlbumEasy output directory path. */
     fun updateAlbumEasyOutputLocation(path: String)
 
+    /** Observable state of custom TrueType fonts defined for AlbumEasy. */
+    val albumEasyCustomFonts: StateFlow<List<org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont>>
+
+    /** Updates the list of custom TrueType fonts defined for AlbumEasy. */
+    fun updateAlbumEasyCustomFonts(fonts: List<org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont>)
+
     /** Observable state determining if tags should appear as a dedicated tab. */
     val showTagsAsTab: StateFlow<Boolean>
 

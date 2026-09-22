@@ -109,13 +109,16 @@ sealed interface AddToPageSetIntent {
     /**
      * Intent to create a new page in the currently selected page set.
      *
-     * @property title The optional title for the new page.
+     * @property name The optional name for the new page.
      * @property onSuccess Optional callback invoked with the created [PageModel].
      */
     data class CreatePage(
-        val title: String? = null,
+        val name: String? = null,
         val onSuccess: ((PageModel) -> Unit)? = null,
-    ) : AddToPageSetIntent
+    ) : AddToPageSetIntent {
+        /** Deprecated alias for name. */
+        val title: String? get() = name
+    }
 }
 
 typealias AddToAlbumIntent = AddToPageSetIntent
@@ -198,7 +201,7 @@ class AddToPageSetViewModel(
                 )
             is AddToPageSetIntent.CreatePageSet -> handleCreatePageSet(intent.name, intent.onSuccess)
             is AddToPageSetIntent.CreateAlbum -> handleCreatePageSet(intent.name, intent.onSuccess)
-            is AddToPageSetIntent.CreatePage -> handleCreatePage(intent.title, intent.onSuccess)
+            is AddToPageSetIntent.CreatePage -> handleCreatePage(intent.name, intent.onSuccess)
         }
     }
 
@@ -461,7 +464,9 @@ class AddToPageSetViewModel(
                     defaultHeader = null,
                     defaultSubHeader = null,
                     defaultFooter = null,
-                    datasetId = null,
+                    header = null,
+                    headerFont = "TB",
+                    headerFontSize = 24.0,
                 )
             pageSetRepository.insertPageSet(pageSet)
 
@@ -471,10 +476,7 @@ class AddToPageSetViewModel(
                     id = pageId,
                     pageSetId = pageSetId,
                     sequence = 1L,
-                    title = "Page 1",
-                    header = null,
-                    subHeader = null,
-                    footer = null,
+                    name = "Page 1",
                     datasetId = null,
                     templateFilename = null,
                 )
@@ -501,14 +503,14 @@ class AddToPageSetViewModel(
 
     /** Creates a new page within the currently selected page set. */
     fun createPage(
-        title: String? = null,
+        name: String? = null,
         onSuccess: ((PageModel) -> Unit)? = null,
     ) {
-        processIntent(AddToPageSetIntent.CreatePage(title, onSuccess))
+        processIntent(AddToPageSetIntent.CreatePage(name, onSuccess))
     }
 
     private fun handleCreatePage(
-        title: String?,
+        name: String?,
         onSuccess: ((PageModel) -> Unit)?,
     ) {
         val currentPageSet = _state.value.selectedPageSet ?: return
@@ -516,7 +518,7 @@ class AddToPageSetViewModel(
         viewModelScope.launch {
             val existingPages = pageSetRepository.getPagesForPageSet(currentPageSet.id)
             val nextSeq = (existingPages.maxOfOrNull { it.sequence } ?: 0L) + 1L
-            val pageTitle = title?.trim()?.ifEmpty { null } ?: "Page $nextSeq"
+            val pageName = name?.trim()?.ifEmpty { null } ?: "Page $nextSeq"
 
             val pageId = "page_" + generateUuidString()
             val page =
@@ -524,10 +526,7 @@ class AddToPageSetViewModel(
                     id = pageId,
                     pageSetId = currentPageSet.id,
                     sequence = nextSeq,
-                    title = pageTitle,
-                    header = null,
-                    subHeader = null,
-                    footer = null,
+                    name = pageName,
                     datasetId = null,
                     templateFilename = null,
                 )

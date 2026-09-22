@@ -83,7 +83,6 @@ class GeneratePagePdfUseCaseTest {
                     defaultHeader = null,
                     defaultSubHeader = null,
                     defaultFooter = null,
-                    datasetId = null,
                 )
             pageSetRepository.insertPageSet(pageSet)
             val page =
@@ -91,10 +90,7 @@ class GeneratePagePdfUseCaseTest {
                     id = "page1",
                     pageSetId = "album1",
                     sequence = 1L,
-                    title = "Page 1",
-                    header = null,
-                    subHeader = null,
-                    footer = null,
+                    name = "Page 1",
                     datasetId = null,
                     templateFilename = null,
                 )
