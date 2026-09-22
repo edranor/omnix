@@ -19,24 +19,8 @@ package org.edranor.omnix
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -47,7 +31,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.edranor.omnix.di.appModule
 import org.edranor.omnix.di.repositoryModule
@@ -55,56 +38,16 @@ import org.edranor.omnix.feature.catalog.ui.CatalogScreen
 import org.edranor.omnix.feature.referencedata.ui.ReferenceDataScreen
 import org.edranor.omnix.feature.settings.ui.SettingsScreen
 import org.edranor.omnix.theme.DarkColors
-import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.theme.LightColors
 import org.edranor.omnix.theme.scaled
+import org.edranor.omnix.ui.components.navigation.AppNavigationDrawer
+import org.edranor.omnix.ui.navigation.AppDestination
 import org.koin.compose.KoinApplication
 import org.koin.compose.KoinContext
 import org.koin.core.Koin
 import org.koin.dsl.module
 
-/**
- * Represents the main navigation destinations within the application.
- */
-sealed class AppDestination {
-    data object Catalog : AppDestination()
-
-    data object ReferenceData : AppDestination()
-
-    data object Settings : AppDestination()
-
-    data object TransformationRules : AppDestination()
-
-    data object DefaultGrading : AppDestination()
-
-    data object BlueprintManager : AppDestination()
-
-    data object Inventory : AppDestination()
-
-    data class Templates(val returnDestination: AppDestination? = null) : AppDestination()
-
-    /** Destination for the page sets list screen. */
-    data object PageSets : AppDestination()
-
-    @Deprecated("Use PageSets instead")
-    data object Albums : AppDestination()
-
-    /** Destination for editing a specific page set. */
-    data class PageSetEditor(val pageSetId: String) : AppDestination()
-
-    @Deprecated("Use PageSetEditor instead")
-    data class AlbumEditor(val albumId: String) : AppDestination()
-
-    data class PageEditor(val pageId: String, val pageSetId: String) : AppDestination() {
-        val albumId: String get() = pageSetId
-    }
-
-    data class ItemDetails(
-        val itemId: String,
-        val startInEditMode: Boolean = false,
-        val returnDestination: AppDestination? = null,
-    ) : AppDestination()
-}
+typealias AppDestination = org.edranor.omnix.ui.navigation.AppDestination
 
 /**
  * The main entry point composable for the Omnix application.
@@ -223,291 +166,21 @@ fun App(
                 modifier = Modifier.fillMaxSize(),
                 color = MaterialTheme.colorScheme.background,
             ) {
-                ModalNavigationDrawer(
+                AppNavigationDrawer(
                     drawerState = drawerState,
-                    modifier = Modifier.fillMaxSize(),
-                    drawerContent = {
-                        ModalDrawerSheet(modifier = Modifier.width(Dimens.menuWidth).verticalScroll(rememberScrollState())) {
-                            androidx.compose.foundation.layout.Row(
-                                modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
-                                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Start,
-                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                            ) {
-                                androidx.compose.material3.IconButton(onClick = { scope.launch { drawerState.close() } }) {
-                                    Icon(Icons.Filled.Close, contentDescription = "Close Menu")
-                                }
-                                androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(Dimens.paddingSmall))
-                                Icon(
-                                    painter = org.edranor.omnix.ui.omnixLogoPainter(),
-                                    contentDescription = "Omnix Logo",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(28.dp),
-                                )
-                                androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(Dimens.paddingSmall))
-                                Text("Omnix Menu", style = MaterialTheme.typography.titleLarge)
-                            }
-                            HorizontalDivider()
-                            NavigationDrawerItem(
-                                label = { Text("Catalog") },
-                                selected = currentDestination == AppDestination.Catalog,
-                                onClick = {
-                                    currentDestination = AppDestination.Catalog
-                                    scope.launch { drawerState.close() }
-                                },
-                                modifier = Modifier.padding(Dimens.paddingSmall),
-                            )
-
-                            NavigationDrawerItem(
-                                label = { Text("Inventory") },
-                                selected = currentDestination == AppDestination.Inventory,
-                                onClick = {
-                                    currentDestination = AppDestination.Inventory
-                                    scope.launch { drawerState.close() }
-                                },
-                                modifier = Modifier.padding(Dimens.paddingSmall),
-                            )
-
-                            HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
-
-                            var pageSetsMenuExpanded by remember { mutableStateOf(false) }
-                            NavigationDrawerItem(
-                                label = { Text("Page Sets & Reports") },
-                                selected =
-                                    currentDestination == AppDestination.PageSets ||
-                                        currentDestination == AppDestination.Albums ||
-                                        currentDestination is AppDestination.Templates ||
-                                        currentDestination is AppDestination.PageSetEditor ||
-                                        currentDestination is AppDestination.AlbumEditor ||
-                                        currentDestination is AppDestination.PageEditor,
-                                onClick = { pageSetsMenuExpanded = !pageSetsMenuExpanded },
-                                modifier = Modifier.padding(Dimens.paddingSmall),
-                                badge = {
-                                    Icon(
-                                        imageVector = if (pageSetsMenuExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                                        contentDescription = null,
-                                    )
-                                },
-                            )
-                            if (pageSetsMenuExpanded) {
-                                NavigationDrawerItem(
-                                    label = { Text("Page Sets") },
-                                    selected =
-                                        currentDestination == AppDestination.PageSets ||
-                                            currentDestination == AppDestination.Albums ||
-                                            currentDestination is AppDestination.PageSetEditor ||
-                                            currentDestination is AppDestination.AlbumEditor ||
-                                            currentDestination is AppDestination.PageEditor,
-                                    onClick = {
-                                        currentDestination = AppDestination.PageSets
-                                        scope.launch { drawerState.close() }
-                                    },
-                                    modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
-                                )
-                                NavigationDrawerItem(
-                                    label = { Text("Page Templates") },
-                                    selected = currentDestination is AppDestination.Templates,
-                                    onClick = {
-                                        currentDestination = AppDestination.Templates(returnDestination = AppDestination.Catalog)
-                                        scope.launch { drawerState.close() }
-                                    },
-                                    modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
-                                )
-                            }
-
-                            HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
-
-                            var databaseMenuExpanded by remember { mutableStateOf(false) }
-                            NavigationDrawerItem(
-                                label = { Text("Database") },
-                                selected = false,
-                                onClick = { databaseMenuExpanded = !databaseMenuExpanded },
-                                modifier = Modifier.padding(Dimens.paddingSmall),
-                                badge = {
-                                    Icon(
-                                        imageVector = if (databaseMenuExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                                        contentDescription = null,
-                                    )
-                                },
-                            )
-                            if (databaseMenuExpanded) {
-                                Text(
-                                    "IMPORT & EXPORT",
-                                    style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
-                                    color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(start = 32.dp, top = 8.dp, bottom = 4.dp),
-                                )
-                                NavigationDrawerItem(
-                                    label = { Text("Import Data...") },
-                                    selected = false,
-                                    onClick = { onImportRequested() },
-                                    modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
-                                )
-                                NavigationDrawerItem(
-                                    label = { Text("Bulk Import Images...") },
-                                    selected = false,
-                                    onClick = { onBulkImageImportRequested() },
-                                    modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
-                                )
-                                NavigationDrawerItem(
-                                    label = { Text("Export Data...") },
-                                    selected = false,
-                                    onClick = { showExportDialog = true },
-                                    modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
-                                )
-
-                                HorizontalDivider(modifier = Modifier.padding(start = 32.dp, end = 16.dp, top = 8.dp, bottom = 4.dp))
-                                Text(
-                                    "MANAGEMENT",
-                                    style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
-                                    color = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.padding(start = 32.dp, top = 8.dp, bottom = 4.dp),
-                                )
-                                NavigationDrawerItem(
-                                    label = { Text("Backup Database...") },
-                                    selected = false,
-                                    onClick = { onBackupRequested() },
-                                    modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
-                                )
-                                NavigationDrawerItem(
-                                    label = { Text("Restore Database...") },
-                                    selected = false,
-                                    onClick = { onRestoreRequested() },
-                                    modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
-                                )
-                                if (onSwitchDatabaseRequested != null) {
-                                    NavigationDrawerItem(
-                                        label = { Text("Switch Database...") },
-                                        selected = false,
-                                        onClick = { onSwitchDatabaseRequested() },
-                                        modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
-                                    )
-                                }
-                                if (onDeleteDatabaseRequested != null) {
-                                    NavigationDrawerItem(
-                                        label = { Text("Delete Database...") },
-                                        selected = false,
-                                        onClick = { onDeleteDatabaseRequested() },
-                                        modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
-                                    )
-                                }
-                            }
-
-                            HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
-
-                            var configurationMenuExpanded by remember { mutableStateOf(false) }
-                            NavigationDrawerItem(
-                                label = { Text("Configuration") },
-                                selected =
-                                    currentDestination == AppDestination.ReferenceData ||
-                                        currentDestination == AppDestination.DefaultGrading ||
-                                        currentDestination == AppDestination.BlueprintManager,
-                                onClick = { configurationMenuExpanded = !configurationMenuExpanded },
-                                modifier = Modifier.padding(Dimens.paddingSmall),
-                                badge = {
-                                    Icon(
-                                        imageVector = if (configurationMenuExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                                        contentDescription = null,
-                                    )
-                                },
-                            )
-                            if (configurationMenuExpanded) {
-                                NavigationDrawerItem(
-                                    label = { Text("Reference Data") },
-                                    selected = currentDestination == AppDestination.ReferenceData,
-                                    onClick = {
-                                        currentDestination = AppDestination.ReferenceData
-                                        scope.launch { drawerState.close() }
-                                    },
-                                    modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
-                                )
-                                NavigationDrawerItem(
-                                    label = { Text("Grading Schemas") },
-                                    selected = currentDestination == AppDestination.DefaultGrading,
-                                    onClick = {
-                                        currentDestination = AppDestination.DefaultGrading
-                                        scope.launch { drawerState.close() }
-                                    },
-                                    modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
-                                )
-                                HorizontalDivider(modifier = Modifier.padding(start = 32.dp, end = 16.dp, top = 8.dp, bottom = 4.dp))
-                                var advancedMenuExpanded by remember { mutableStateOf(false) }
-                                NavigationDrawerItem(
-                                    label = { Text("Advanced") },
-                                    selected = false,
-                                    onClick = { advancedMenuExpanded = !advancedMenuExpanded },
-                                    modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
-                                    badge = {
-                                        Icon(
-                                            imageVector = if (advancedMenuExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                                            contentDescription = null,
-                                        )
-                                    },
-                                )
-                                if (advancedMenuExpanded) {
-                                    NavigationDrawerItem(
-                                        label = { Text("Import/Export UI Layouts") },
-                                        selected = currentDestination == AppDestination.BlueprintManager,
-                                        onClick = {
-                                            currentDestination = AppDestination.BlueprintManager
-                                            scope.launch { drawerState.close() }
-                                        },
-                                        modifier = Modifier.padding(start = 48.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
-                                    )
-                                    NavigationDrawerItem(
-                                        label = { Text("Default Item Fields...") },
-                                        selected = false,
-                                        onClick = {
-                                            showCoreSchemaEditor = true
-                                            scope.launch { drawerState.close() }
-                                        },
-                                        modifier = Modifier.padding(start = 48.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
-                                    )
-                                    NavigationDrawerItem(
-                                        label = { Text("Import Overrides (Global)...") },
-                                        selected = false,
-                                        onClick = {
-                                            showImportOverridesEditor = true
-                                            scope.launch { drawerState.close() }
-                                        },
-                                        modifier = Modifier.padding(start = 48.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
-                                    )
-                                }
-                            }
-
-                            HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
-
-                            NavigationDrawerItem(
-                                label = { Text("Settings") },
-                                selected = currentDestination == AppDestination.Settings,
-                                onClick = {
-                                    currentDestination = AppDestination.Settings
-                                    scope.launch { drawerState.close() }
-                                },
-                                modifier = Modifier.padding(Dimens.paddingSmall),
-                            )
-                            NavigationDrawerItem(
-                                label = { Text("About") },
-                                selected = false,
-                                onClick = {
-                                    showAboutDialog = true
-                                    scope.launch { drawerState.close() }
-                                },
-                                modifier = Modifier.padding(Dimens.paddingSmall),
-                            )
-                            if (onExitRequested != null) {
-                                HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
-                                NavigationDrawerItem(
-                                    label = { Text("Exit Omnix") },
-                                    selected = false,
-                                    onClick = {
-                                        scope.launch { drawerState.close() }
-                                        onExitRequested()
-                                    },
-                                    modifier = Modifier.padding(Dimens.paddingSmall),
-                                )
-                            }
-                        }
-                    },
+                    currentDestination = currentDestination,
+                    onNavigate = { currentDestination = it },
+                    onImportRequested = onImportRequested,
+                    onBulkImageImportRequested = onBulkImageImportRequested,
+                    onExportRequested = { showExportDialog = true },
+                    onBackupRequested = onBackupRequested,
+                    onRestoreRequested = onRestoreRequested,
+                    onSwitchDatabaseRequested = onSwitchDatabaseRequested,
+                    onDeleteDatabaseRequested = onDeleteDatabaseRequested,
+                    onShowAboutDialog = { showAboutDialog = true },
+                    onShowCoreSchemaEditor = { showCoreSchemaEditor = true },
+                    onShowImportOverridesEditor = { showImportOverridesEditor = true },
+                    onExitRequested = onExitRequested,
                 ) {
                     when (val dest = currentDestination) {
                         is AppDestination.Catalog ->
