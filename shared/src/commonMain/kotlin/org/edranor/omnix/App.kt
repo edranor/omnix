@@ -51,8 +51,6 @@ import org.koin.compose.KoinContext
 import org.koin.core.Koin
 import org.koin.dsl.module
 
-typealias AppDestination = org.edranor.omnix.ui.navigation.AppDestination
-
 /**
  * The main entry point composable for the Omnix application.
  *
