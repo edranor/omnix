@@ -146,8 +146,8 @@ fun AppNavigationDrawer(
                     label = { Text("Catalog") },
                     selected = currentDestination == AppDestination.Catalog,
                     onClick = {
-                        onNavigate(AppDestination.Catalog)
                         scope.launch { drawerState.close() }
+                        onNavigate(AppDestination.Catalog)
                     },
                     modifier = Modifier.padding(Dimens.paddingSmall),
                 )
@@ -156,8 +156,8 @@ fun AppNavigationDrawer(
                     label = { Text("Inventory") },
                     selected = currentDestination == AppDestination.Inventory,
                     onClick = {
-                        onNavigate(AppDestination.Inventory)
                         scope.launch { drawerState.close() }
+                        onNavigate(AppDestination.Inventory)
                     },
                     modifier = Modifier.padding(Dimens.paddingSmall),
                 )
@@ -193,8 +193,8 @@ fun AppNavigationDrawer(
                                 currentDestination is AppDestination.AlbumEditor ||
                                 currentDestination is AppDestination.PageEditor,
                         onClick = {
-                            onNavigate(AppDestination.PageSets)
                             scope.launch { drawerState.close() }
+                            onNavigate(AppDestination.PageSets)
                         },
                         modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                     )
@@ -202,8 +202,8 @@ fun AppNavigationDrawer(
                         label = { Text("Page Templates") },
                         selected = currentDestination is AppDestination.Templates,
                         onClick = {
-                            onNavigate(AppDestination.Templates(returnDestination = AppDestination.Catalog))
                             scope.launch { drawerState.close() }
+                            onNavigate(AppDestination.Templates(returnDestination = AppDestination.Catalog))
                         },
                         modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                     )
@@ -331,8 +331,8 @@ fun AppNavigationDrawer(
                         label = { Text("Reference Data") },
                         selected = currentDestination == AppDestination.ReferenceData,
                         onClick = {
-                            onNavigate(AppDestination.ReferenceData)
                             scope.launch { drawerState.close() }
+                            onNavigate(AppDestination.ReferenceData)
                         },
                         modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                     )
@@ -340,8 +340,8 @@ fun AppNavigationDrawer(
                         label = { Text("Grading Schemas") },
                         selected = currentDestination == AppDestination.DefaultGrading,
                         onClick = {
-                            onNavigate(AppDestination.DefaultGrading)
                             scope.launch { drawerState.close() }
+                            onNavigate(AppDestination.DefaultGrading)
                         },
                         modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                     )
@@ -364,8 +364,8 @@ fun AppNavigationDrawer(
                             label = { Text("Import/Export UI Layouts") },
                             selected = currentDestination == AppDestination.BlueprintManager,
                             onClick = {
-                                onNavigate(AppDestination.BlueprintManager)
                                 scope.launch { drawerState.close() }
+                                onNavigate(AppDestination.BlueprintManager)
                             },
                             modifier = Modifier.padding(start = 48.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                         )
@@ -396,8 +396,8 @@ fun AppNavigationDrawer(
                     label = { Text("Settings") },
                     selected = currentDestination == AppDestination.Settings,
                     onClick = {
-                        onNavigate(AppDestination.Settings)
                         scope.launch { drawerState.close() }
+                        onNavigate(AppDestination.Settings)
                     },
                     modifier = Modifier.padding(Dimens.paddingSmall),
                 )
