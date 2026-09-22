@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
-import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository
 
 /**
  * UI state for saved datasets view model.
@@ -28,7 +28,7 @@ data class SavedDatasetsViewState(
  * @param repository Repository for persisting and retrieving saved datasets.
  */
 class SavedDatasetsViewModel(
-    private val repository: ReferenceItemsRepository,
+    private val repository: SavedDatasetsRepository,
 ) : ViewModel() {
     /**
      * User intents supported by [SavedDatasetsViewModel].

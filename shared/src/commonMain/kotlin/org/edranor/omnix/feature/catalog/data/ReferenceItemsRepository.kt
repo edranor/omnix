@@ -29,27 +29,25 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.domain.query.QueryExpr
 import org.edranor.omnix.domain.query.QueryParser
+import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
 import org.edranor.omnix.domain.utils.FractionalMath
-import org.edranor.omnix.feature.catalog.domain.CalculatedFieldTransformer
 import org.edranor.omnix.feature.catalog.domain.CatalogReference
 import org.edranor.omnix.feature.catalog.domain.DataSourceModel
 import org.edranor.omnix.feature.catalog.domain.DerivedFieldsHelper
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.PublisherModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
-import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
-import org.edranor.omnix.feature.catalog.domain.SavedDatasetViewModel
 import org.edranor.omnix.feature.catalog.domain.TransformationRule
-import org.edranor.omnix.feature.catalog.domain.parseDateToNum
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.TagRepository
+import org.edranor.omnix.feature.catalog.domain.repository.TransformationRulesRepository
 import org.edranor.omnix.feature.catalog.domain.repository.VariantsRepository
 import org.edranor.omnix.feature.inventory.data.toDomainModel
 import org.edranor.omnix.feature.inventory.domain.InventorySummaryModel
@@ -71,7 +69,15 @@ class ReferenceItemsRepositoryImpl(
     private val tagRepository: TagRepository = TagRepository(database, dispatcher),
     private val variantsRepository: VariantsRepository = VariantsRepository(database, dispatcher),
     private val publishersRepository: PublishersRepository = PublishersRepository(database, dispatcher),
+    private val savedDatasetsRepository: SavedDatasetsRepository = SavedDatasetsRepository(database, dispatcher),
+    private val transformationRulesRepository: TransformationRulesRepository =
+        TransformationRulesRepository(
+            database,
+            org.edranor.omnix.data.repository.DatabaseSettingsRepository(database, dispatcher),
+            dispatcher,
+        ),
 ) : ReferenceItemsRepository,
+    SavedDatasetsRepository by savedDatasetsRepository,
     ImageRepository by imageRepository,
     TagRepository by tagRepository,
     VariantsRepository by variantsRepository {
@@ -528,84 +534,6 @@ class ReferenceItemsRepositoryImpl(
         }
     }
 
-    override fun getSavedDatasets(
-        categoryId: String,
-        targets: List<String>?,
-    ): Flow<List<SavedDatasetModel>> {
-        val query =
-            if (targets == null) {
-                queries.getSavedDatasetsByCategory(categoryId)
-            } else {
-                queries.getSavedDatasetsByCategoryAndTarget(categoryId, targets)
-            }
-        return query
-            .asFlow()
-            .mapToList(dispatcher)
-            .map { list -> list.map { it.toDomainModel() } }
-    }
-
-    override fun getAllSavedDatasetViews(): Flow<List<SavedDatasetViewModel>> {
-        return queries.getAllSavedDatasetViews()
-            .asFlow()
-            .mapToList(dispatcher)
-            .map { list -> list.map { it.toDomainModel() } }
-    }
-
-    override fun getSavedDatasetViews(
-        categoryId: String,
-        targets: List<String>?,
-    ): Flow<List<SavedDatasetViewModel>> {
-        val query =
-            if (targets == null) {
-                queries.getSavedDatasetViewsByCategory(categoryId)
-            } else {
-                queries.getSavedDatasetViewsByCategoryAndTarget(categoryId, targets)
-            }
-        return query
-            .asFlow()
-            .mapToList(dispatcher)
-            .map { list -> list.map { it.toDomainModel() } }
-    }
-
-    override suspend fun saveDataset(
-        categoryId: String,
-        name: String,
-        queryString: String,
-        sortQuery: String?,
-    ) = withContext(dispatcher) {
-        val id = kotlin.random.Random.nextLong().toString()
-        val target = determineDatasetTarget(queryString, sortQuery)
-        queries.insertSavedDataset(
-            id = id,
-            category_id = categoryId,
-            name = name,
-            query_string = queryString,
-            sort_query = sortQuery,
-            target = target,
-        )
-    }
-
-    override suspend fun deleteDataset(id: String) =
-        withContext(dispatcher) {
-            queries.deleteSavedDataset(id)
-        }
-
-    override suspend fun updateDataset(
-        id: String,
-        newQueryString: String,
-        newSortQuery: String?,
-    ) = withContext(dispatcher) {
-        val target = determineDatasetTarget(newQueryString, newSortQuery)
-        queries.updateSavedDataset(query_string = newQueryString, sort_query = newSortQuery, target = target, id = id)
-    }
-
-    override suspend fun renameDataset(
-        id: String,
-        newName: String,
-    ) = withContext(dispatcher) {
-        queries.renameSavedDataset(name = newName, id = id)
-    }
-
     override fun applyDenominationRuleRetroactively(
         sourceDenominationId: String,
         targetDenominationId: String,
@@ -763,56 +691,9 @@ class ReferenceItemsRepositoryImpl(
         return allKeys.toList()
     }
 
-    override suspend fun reapplyFormattingRules(rules: List<TransformationRule>) =
-        withContext(dispatcher) {
-            queries.transaction {
-                var offset = 0L
-                val limit = 500L
-                while (true) {
-                    val dbItems = queries.getAllReferenceItems(limit, offset).executeAsList()
-                    if (dbItems.isEmpty()) break
-
-                    for (dbItem in dbItems) {
-                        val model = dbItem.toDomainModel()
-
-                        val detailsJsonObject =
-                            kotlinx.serialization.json.JsonObject(
-                                model.details.mapValues { JsonPrimitive(it.value) },
-                            )
-                        val updatedDetails =
-                            CalculatedFieldTransformer.applyRules(
-                                sourceId = model.sourceId?.value,
-                                categoryName = null,
-                                details = detailsJsonObject,
-                                rules = rules,
-                            )
-
-                        val newIssueDateNum =
-                            model.issueDateNum
-                                ?: parseDateToNum(model.issueDate)
-
-                        if (updatedDetails.toString() != model.details.toString() || newIssueDateNum != model.issueDateNum) {
-                            queries.insertReferenceItem(
-                                id = model.id,
-                                category_id = model.categoryId?.value,
-                                country_id = model.countryId?.value,
-                                title = model.title,
-                                issue_year = model.issueYear,
-                                issue_date = model.issueDate,
-                                issue_date_num = newIssueDateNum,
-                                face_value = model.faceValue,
-                                face_value_num = model.faceValueNum,
-                                denomination_id = model.denominationId?.value,
-                                data_source_id = model.dataSourceId?.value,
-                                data_source_item_id = model.dataSourceItemId,
-                                details = updatedDetails.toString(),
-                            )
-                        }
-                    }
-                    offset += limit
-                }
-            }
-        }
+    override suspend fun reapplyFormattingRules(rules: List<TransformationRule>) {
+        transformationRulesRepository.reapplyFormattingRules(rules)
+    }
 }
 
 /**
@@ -825,6 +706,8 @@ class ReferenceItemsRepositoryImpl(
  * @param tagRepository Repository for managing tags.
  * @param variantsRepository Repository for managing variants.
  * @param publishersRepository Repository for managing publishers.
+ * @param savedDatasetsRepository Repository for managing saved datasets.
+ * @param transformationRulesRepository Repository for managing transformation rules.
  * @return Fully configured [ReferenceItemsRepository].
  */
 @Suppress("FunctionNaming", "ktlint:standard:function-naming")
@@ -836,6 +719,13 @@ fun ReferenceItemsRepository(
     tagRepository: TagRepository = TagRepository(database, dispatcher),
     variantsRepository: VariantsRepository = VariantsRepository(database, dispatcher),
     publishersRepository: PublishersRepository = PublishersRepository(database, dispatcher),
+    savedDatasetsRepository: SavedDatasetsRepository = SavedDatasetsRepository(database, dispatcher),
+    transformationRulesRepository: TransformationRulesRepository =
+        TransformationRulesRepository(
+            database,
+            org.edranor.omnix.data.repository.DatabaseSettingsRepository(database, dispatcher),
+            dispatcher,
+        ),
 ): ReferenceItemsRepositoryImpl =
     ReferenceItemsRepositoryImpl(
         database = database,
@@ -845,4 +735,6 @@ fun ReferenceItemsRepository(
         tagRepository = tagRepository,
         variantsRepository = variantsRepository,
         publishersRepository = publishersRepository,
+        savedDatasetsRepository = savedDatasetsRepository,
+        transformationRulesRepository = transformationRulesRepository,
     )

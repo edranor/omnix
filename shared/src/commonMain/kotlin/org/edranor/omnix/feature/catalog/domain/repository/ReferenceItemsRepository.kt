@@ -22,15 +22,13 @@ import org.edranor.omnix.feature.catalog.domain.CatalogReference
 import org.edranor.omnix.feature.catalog.domain.DataSourceModel
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
-import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
-import org.edranor.omnix.feature.catalog.domain.SavedDatasetViewModel
 import org.edranor.omnix.feature.inventory.domain.InventorySummaryModel
 
 /**
  * Domain interface for managing collectible reference items.
  */
 @Suppress("TooManyFunctions")
-interface ReferenceItemsRepository {
+interface ReferenceItemsRepository : SavedDatasetsRepository {
     /**
      * Retrieves a paged list of reference items.
      *
@@ -234,83 +232,6 @@ interface ReferenceItemsRepository {
     suspend fun reapplySchemaToCategory(
         categoryId: String,
         schema: List<FieldDefinition>,
-    )
-
-    /**
-     * Observes saved datasets (saved search filters) for a category.
-     *
-     * @param categoryId Category ID.
-     * @param targets Optional target scopes to filter.
-     * @return Flow emitting list of [SavedDatasetModel].
-     */
-    fun getSavedDatasets(
-        categoryId: String,
-        targets: List<String>? = null,
-    ): Flow<List<SavedDatasetModel>>
-
-    /**
-     * Observes all saved dataset views across all categories.
-     *
-     * @return Flow emitting list of [SavedDatasetViewModel].
-     */
-    fun getAllSavedDatasetViews(): Flow<List<SavedDatasetViewModel>>
-
-    /**
-     * Observes saved dataset views for a specific category.
-     *
-     * @param categoryId Category ID.
-     * @param targets Optional target scopes to filter.
-     * @return Flow emitting list of [SavedDatasetViewModel].
-     */
-    fun getSavedDatasetViews(
-        categoryId: String,
-        targets: List<String>? = null,
-    ): Flow<List<SavedDatasetViewModel>>
-
-    /**
-     * Creates and saves a new dataset filter.
-     *
-     * @param categoryId Category ID.
-     * @param name Dataset name.
-     * @param queryString Search query expression.
-     * @param sortQuery Optional sort expression.
-     */
-    suspend fun saveDataset(
-        categoryId: String,
-        name: String,
-        queryString: String,
-        sortQuery: String?,
-    )
-
-    /**
-     * Deletes a saved dataset filter by ID.
-     *
-     * @param id The dataset ID.
-     */
-    suspend fun deleteDataset(id: String)
-
-    /**
-     * Updates an existing saved dataset filter.
-     *
-     * @param id The dataset ID.
-     * @param newQueryString Updated search query.
-     * @param newSortQuery Optional updated sort query.
-     */
-    suspend fun updateDataset(
-        id: String,
-        newQueryString: String,
-        newSortQuery: String?,
-    )
-
-    /**
-     * Renames a saved dataset filter.
-     *
-     * @param id The dataset ID.
-     * @param newName The new name.
-     */
-    suspend fun renameDataset(
-        id: String,
-        newName: String,
     )
 
     /**

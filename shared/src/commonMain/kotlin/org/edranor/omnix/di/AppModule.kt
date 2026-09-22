@@ -23,7 +23,9 @@ import org.edranor.omnix.feature.catalog.domain.TransformationRulesManager
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.TagRepository
+import org.edranor.omnix.feature.catalog.domain.repository.TransformationRulesRepository
 import org.edranor.omnix.feature.catalog.domain.repository.VariantsRepository
 import org.edranor.omnix.feature.catalog.presentation.CatalogLayoutViewModel
 import org.edranor.omnix.feature.catalog.presentation.CatalogViewModel
@@ -87,7 +89,7 @@ val appModule =
                 imageRepository = get(),
             )
         }
-        factory { org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel(get()) }
+        factory { org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel(get<SavedDatasetsRepository>()) }
         factory { org.edranor.omnix.feature.catalog.presentation.CategorySchemaViewModel(get()) }
         factory { org.edranor.omnix.feature.catalog.presentation.AddToPageSetViewModel(get(), get()) }
         factory { PublishersViewModel(get()) }
@@ -124,7 +126,15 @@ val appModule =
                 variantsUseCase = get(),
             )
         }
-        factory { TransformationRulesViewModel(get(), get(), get(), get()) }
+        factory {
+            TransformationRulesViewModel(
+                rulesManager = get(),
+                dataSourcesRepository = get(),
+                categoriesRepository = get(),
+                referenceItemsRepository = getOrNull(),
+                transformationRulesRepository = getOrNull(),
+            )
+        }
         factory {
             org.edranor.omnix.feature.inventory.presentation.InventoryAllocationViewModel(
                 inventoryRepository = get(),
@@ -197,6 +207,10 @@ val repositoryModule =
                 normalizer = get(),
             )
         }
+        factory<SavedDatasetsRepository> { org.edranor.omnix.feature.catalog.data.SavedDatasetsRepository(get()) }
+        factory<TransformationRulesRepository> {
+            org.edranor.omnix.feature.catalog.data.TransformationRulesRepository(get(), get())
+        }
         factory<PublishersRepository> { org.edranor.omnix.feature.catalog.data.PublishersRepository(get()) }
         factory<ReferenceItemsRepository> {
             org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(
@@ -206,6 +220,8 @@ val repositoryModule =
                 tagRepository = get(),
                 variantsRepository = get(),
                 publishersRepository = get(),
+                savedDatasetsRepository = get(),
+                transformationRulesRepository = get(),
             )
         }
         factory<InventoryRepository> { org.edranor.omnix.feature.inventory.data.InventoryRepository(get(), driver = get()) }
