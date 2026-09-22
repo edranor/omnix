@@ -1,0 +1,140 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.inventory.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import org.edranor.omnix.feature.inventory.domain.InventoryStatus
+import org.edranor.omnix.theme.Dimens
+import kotlin.math.roundToInt
+
+/**
+ * Renders disposition tracking fields for sold or traded inventory items.
+ *
+ * @param selectedStatus Current inventory status (SOLD or TRADED).
+ * @param purchasePriceStr Purchase price text used to calculate realized gain/loss.
+ * @param soldPriceStr Realized sold price or trade credit text string.
+ * @param onSoldPriceChange Callback invoked when sold price text changes.
+ * @param soldDateStr Sold or traded date text string.
+ * @param onSoldDateChange Callback invoked when sold date text changes.
+ * @param dispositionNotesStr Buyer or disposition notes text string.
+ * @param onDispositionNotesChange Callback invoked when disposition notes text changes.
+ */
+@Composable
+fun InventoryDispositionSection(
+    selectedStatus: InventoryStatus,
+    purchasePriceStr: String,
+    soldPriceStr: String,
+    onSoldPriceChange: (String) -> Unit,
+    soldDateStr: String,
+    onSoldDateChange: (String) -> Unit,
+    dispositionNotesStr: String,
+    onDispositionNotesChange: (String) -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+    ) {
+        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+        Text(
+            if (selectedStatus == InventoryStatus.TRADED) "Trade Disposition" else "Sale Disposition",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+        )
+
+        OutlinedTextField(
+            value = soldPriceStr,
+            onValueChange = onSoldPriceChange,
+            label = {
+                Text(
+                    if (selectedStatus == InventoryStatus.TRADED) "Trade Credit / Realized Value" else "Sold Price",
+                )
+            },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        val purchaseVal = purchasePriceStr.toDoubleOrNull()
+        val soldVal = soldPriceStr.toDoubleOrNull()
+        if (purchaseVal != null && soldVal != null) {
+            val realized = soldVal - purchaseVal
+            val isGain = realized >= 0
+            Surface(
+                color = if (isGain) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
+                shape = RoundedCornerShape(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "Realized Gain / Loss:",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Text(
+                        "${if (isGain) "+" else ""}${((realized * 100).roundToInt() / 100.0)}",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isGain) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        }
+
+        OutlinedTextField(
+            value = soldDateStr,
+            onValueChange = onSoldDateChange,
+            label = {
+                Text(
+                    if (selectedStatus == InventoryStatus.TRADED) "Trade Date (YYYY-MM-DD)" else "Sold Date (YYYY-MM-DD)",
+                )
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        OutlinedTextField(
+            value = dispositionNotesStr,
+            onValueChange = onDispositionNotesChange,
+            label = {
+                Text(
+                    if (selectedStatus == InventoryStatus.TRADED) "Trade Details / Counterparty" else "Buyer / Disposition Notes",
+                )
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
