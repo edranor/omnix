@@ -29,6 +29,9 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.edranor.omnix.core.utils.DefaultFileSystemManager
+import org.edranor.omnix.core.utils.DefaultPlatformProcessLauncher
+import org.edranor.omnix.core.utils.DefaultTemplateManager
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
@@ -39,6 +42,7 @@ import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepos
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.reports.domain.AlbumEasyGenerator
 import org.edranor.omnix.feature.reports.domain.AlbumEasyRunner
+import org.edranor.omnix.feature.reports.domain.CatalogPickerOperationsUseCase
 import org.edranor.omnix.feature.reports.domain.GeneratePagePdfUseCase
 import org.edranor.omnix.feature.reports.domain.PageElementAlignment
 import org.edranor.omnix.feature.reports.domain.PageElementModel
@@ -47,6 +51,7 @@ import org.edranor.omnix.feature.reports.domain.PageElementType
 import org.edranor.omnix.feature.reports.domain.PageModel
 import org.edranor.omnix.feature.reports.domain.PageSetAutoLayoutEngine
 import org.edranor.omnix.feature.reports.domain.PageSetModel
+import org.edranor.omnix.feature.reports.domain.PageTemplateOperationsUseCase
 import org.edranor.omnix.feature.reports.domain.repository.PageSetRepository
 
 /**
@@ -62,6 +67,8 @@ import org.edranor.omnix.feature.reports.domain.repository.PageSetRepository
  * @param externalToolsLauncher Platform launcher for external editors and templates.
  * @param pagePdfGenerationUseCase Use case generating page PDF documents.
  * @param pageElementOperationsUseCase Use case managing element CRUD and layout operations.
+ * @param pageTemplateOperationsUseCase Use case managing template file operations and external editing.
+ * @param catalogPickerOperationsUseCase Use case managing catalog searches and autocomplete suggestions.
  * @param imageRepository Optional repository for querying image blobs.
  */
 @Suppress("TooManyFunctions")
@@ -78,6 +85,15 @@ class PageEditorViewModel(
         GeneratePagePdfUseCase(pageSetRepository, settingsRepository, albumEasyGenerator, albumEasyRunner, externalToolsLauncher),
     private val pageElementOperationsUseCase: PageElementOperationsUseCase =
         PageElementOperationsUseCase(pageSetRepository, autoLayoutEngine),
+    private val pageTemplateOperationsUseCase: PageTemplateOperationsUseCase =
+        PageTemplateOperationsUseCase(
+            settingsRepository,
+            DefaultFileSystemManager(externalToolsLauncher),
+            DefaultTemplateManager(externalToolsLauncher),
+            DefaultPlatformProcessLauncher(externalToolsLauncher),
+        ),
+    private val catalogPickerOperationsUseCase: CatalogPickerOperationsUseCase =
+        CatalogPickerOperationsUseCase(categoriesRepository, referenceItemsRepository),
     imageRepository: ImageRepository? = null,
 ) : ViewModel() {
     private val imageRepository: ImageRepository? =
@@ -219,8 +235,7 @@ class PageEditorViewModel(
     init {
         viewModelScope.launch {
             try {
-                val templatesLoc = resolveTemplatesDir()
-                val templatesList = externalToolsLauncher.listTemplates(templatesLoc)
+                val templatesList = pageTemplateOperationsUseCase.listTemplates()
                 _state.update { it.copy(templates = templatesList) }
             } catch (e: Exception) {
                 // ignore
@@ -251,17 +266,6 @@ class PageEditorViewModel(
                 }
             }
         }
-    }
-
-    private suspend fun resolveTemplatesDir(): String {
-        var templatesLoc = settingsRepository.templatesLocation.first()
-        if (templatesLoc.isBlank()) {
-            templatesLoc = externalToolsLauncher.getDefaultTemplatesDir()
-        }
-        if (templatesLoc.isNotBlank()) {
-            externalToolsLauncher.ensureDefaultTemplateExists(templatesLoc)
-        }
-        return templatesLoc
     }
 
     /**
@@ -317,15 +321,6 @@ class PageEditorViewModel(
         }
     }
 
-    private fun getActiveTemplateFilename(
-        page: PageModel?,
-        pageSet: PageSetModel?,
-    ): String {
-        return page?.templateFilename?.takeIf { it.isNotBlank() }
-            ?: pageSet?.templateFilename?.takeIf { it.isNotBlank() }
-            ?: org.edranor.omnix.core.utils.BuiltInTemplates.DEFAULT_TEMPLATE_NAME
-    }
-
     private fun handleUpdatePage(page: PageModel) {
         viewModelScope.launch {
             try {
@@ -333,10 +328,8 @@ class PageEditorViewModel(
                 val updatedPages = pageSetRepository.getPagesForPageSet(page.pageSetId)
                 _state.update { reduce(it, Action.SetPages(updatedPages)) }
 
-                val templatesLoc = resolveTemplatesDir()
-                val filename = getActiveTemplateFilename(page, _state.value.pageSet)
-                val tplContent = externalToolsLauncher.readTextFile(templatesLoc, filename) ?: ""
-                val templatesList = externalToolsLauncher.listTemplates(templatesLoc)
+                val tplContent = pageTemplateOperationsUseCase.loadTemplateContent(page, _state.value.pageSet)
+                val templatesList = pageTemplateOperationsUseCase.listTemplates()
                 _state.update { it.copy(templateContent = tplContent, templates = templatesList) }
 
                 recomputeRenderedMarkup(_state.value.pageSet, page, _state.value.elements, tplContent)
@@ -354,11 +347,9 @@ class PageEditorViewModel(
                 pageSetRepository.updatePageSet(pageSet)
                 _state.update { reduce(it, Action.SetPageSet(pageSet)) }
 
-                val templatesLoc = resolveTemplatesDir()
                 val curPage = _state.value.pages.find { it.id == currentPageId }
-                val filename = getActiveTemplateFilename(curPage, pageSet)
-                val tplContent = externalToolsLauncher.readTextFile(templatesLoc, filename) ?: ""
-                val templatesList = externalToolsLauncher.listTemplates(templatesLoc)
+                val tplContent = pageTemplateOperationsUseCase.loadTemplateContent(curPage, pageSet)
+                val templatesList = pageTemplateOperationsUseCase.listTemplates()
                 _state.update { it.copy(templateContent = tplContent, templates = templatesList) }
 
                 recomputeRenderedMarkup(pageSet, curPage, _state.value.elements, tplContent)
@@ -374,11 +365,10 @@ class PageEditorViewModel(
         val ps = _state.value.pageSet ?: return
         viewModelScope.launch {
             try {
-                val templatesLoc = resolveTemplatesDir()
                 val curPage = _state.value.pages.find { it.id == currentPageId }
-                val filename = getActiveTemplateFilename(curPage, ps)
-                val tplContent = externalToolsLauncher.readTextFile(templatesLoc, filename) ?: ""
-                val templatesList = externalToolsLauncher.listTemplates(templatesLoc)
+                val filename = pageTemplateOperationsUseCase.getActiveTemplateFilename(curPage, ps)
+                val tplContent = pageTemplateOperationsUseCase.loadTemplateContent(curPage, ps)
+                val templatesList = pageTemplateOperationsUseCase.listTemplates()
                 _state.update { it.copy(templateContent = tplContent, templates = templatesList) }
                 recomputeRenderedMarkup(ps, curPage, _state.value.elements, tplContent)
                 _state.update { reduce(it, Action.SetMessage("Template reloaded: $filename")) }
@@ -397,13 +387,8 @@ class PageEditorViewModel(
     private fun handleSearchPickerItems(action: Action.SearchPickerItems) {
         _state.update { reduce(it, Action.SetPickerSearchQuery(action.query)) }
         viewModelScope.launch {
-            val catId = categoriesRepository.getAllCategories().firstOrNull()?.firstOrNull()?.id
-            if (catId != null) {
-                val newItems = referenceItemsRepository.searchReferenceItemsPaged(action.query, 100, 0, catId).firstOrNull() ?: emptyList()
-                _state.update { reduce(it, Action.SetPickerItems(newItems)) }
-            } else {
-                _state.update { reduce(it, Action.SetPickerItems(emptyList())) }
-            }
+            val newItems = catalogPickerOperationsUseCase.searchItems(action.query)
+            _state.update { reduce(it, Action.SetPickerItems(newItems)) }
         }
     }
 
@@ -413,22 +398,12 @@ class PageEditorViewModel(
     suspend fun getPickerFieldSuggestions(
         field: String,
         query: String,
-    ): List<String> {
-        val catId = categoriesRepository.getAllCategories().firstOrNull()?.firstOrNull()?.id
-        return referenceItemsRepository.getFieldSuggestions(field, query, catId)
-    }
+    ): List<String> = catalogPickerOperationsUseCase.getFieldSuggestions(field, query)
 
     /**
      * Retrieves the count of items matching the given query string for the active catalog picker category.
      */
-    suspend fun getPickerMatchCount(query: String): Long {
-        val catId = categoriesRepository.getAllCategories().firstOrNull()?.firstOrNull()?.id
-        return if (catId != null) {
-            referenceItemsRepository.searchReferenceItemsCount(query, catId).firstOrNull() ?: 0L
-        } else {
-            0L
-        }
-    }
+    suspend fun getPickerMatchCount(query: String): Long = catalogPickerOperationsUseCase.getMatchCount(query)
 
     private fun handleAddItems(action: Action.AddItems) {
         val pageId = currentPageId ?: return
@@ -467,10 +442,8 @@ class PageEditorViewModel(
 
             val curPage = pages.find { it.id == action.pageId }
             // Load template content for visual preview dimensions fallback
-            val filename = getActiveTemplateFilename(curPage, ps)
-            val templatesLoc = resolveTemplatesDir()
-            val tplContent = externalToolsLauncher.readTextFile(templatesLoc, filename) ?: ""
-            val templatesList = externalToolsLauncher.listTemplates(templatesLoc)
+            val tplContent = pageTemplateOperationsUseCase.loadTemplateContent(curPage, ps)
+            val templatesList = pageTemplateOperationsUseCase.listTemplates()
             _state.update { it.copy(templateContent = tplContent, templates = templatesList) }
 
             recomputeRenderedMarkup(ps, curPage, elems, tplContent)
@@ -522,17 +495,8 @@ class PageEditorViewModel(
     private fun handleEditTemplateExternal() {
         val ps = _state.value.pageSet ?: return
         viewModelScope.launch {
-            val editorPath = settingsRepository.textEditorPath.first()
-            val templatesLoc = resolveTemplatesDir()
             val curPage = _state.value.pages.find { it.id == currentPageId }
-            val filename = getActiveTemplateFilename(curPage, ps)
-            val existing = externalToolsLauncher.readTextFile(templatesLoc, filename)
-            if (existing == null) {
-                externalToolsLauncher.createDefaultTemplate(templatesLoc, filename)
-            }
-            val separator = if (templatesLoc.endsWith("/") || templatesLoc.endsWith("\\")) "" else "/"
-            val fullPath = "$templatesLoc$separator$filename"
-            val launched = externalToolsLauncher.launchTextEditor(editorPath, fullPath)
+            val (launched, fullPath) = pageTemplateOperationsUseCase.launchExternalEditor(curPage, ps)
             if (!launched) {
                 _state.update { reduce(it, Action.SetMessage("Failed to open external editor for: $fullPath")) }
             }
@@ -542,14 +506,8 @@ class PageEditorViewModel(
     private fun handleOpenInternalTemplateEditor() {
         val ps = _state.value.pageSet ?: return
         viewModelScope.launch {
-            val templatesLoc = resolveTemplatesDir()
             val curPage = _state.value.pages.find { it.id == currentPageId }
-            val filename = getActiveTemplateFilename(curPage, ps)
-            var content = externalToolsLauncher.readTextFile(templatesLoc, filename)
-            if (content == null) {
-                externalToolsLauncher.createDefaultTemplate(templatesLoc, filename)
-                content = externalToolsLauncher.readTextFile(templatesLoc, filename) ?: ""
-            }
+            val content = pageTemplateOperationsUseCase.loadTemplateContent(curPage, ps)
             _state.update { it.copy(showTemplateEditorDialog = true, templateEditorContent = content) }
         }
     }
@@ -557,10 +515,8 @@ class PageEditorViewModel(
     private fun handleSaveInternalTemplate() {
         val ps = _state.value.pageSet ?: return
         viewModelScope.launch {
-            val templatesLoc = resolveTemplatesDir()
             val curPage = _state.value.pages.find { it.id == currentPageId }
-            val filename = getActiveTemplateFilename(curPage, ps)
-            val success = externalToolsLauncher.writeTextFile(templatesLoc, filename, _state.value.templateEditorContent)
+            val success = pageTemplateOperationsUseCase.saveTemplateContent(curPage, ps, _state.value.templateEditorContent)
             if (success) {
                 val newContent = _state.value.templateEditorContent
                 _state.update {

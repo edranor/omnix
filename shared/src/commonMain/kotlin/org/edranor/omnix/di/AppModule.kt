@@ -234,5 +234,8 @@ val repositoryModule =
         single<org.edranor.omnix.importer.CustomScriptRepository> { org.edranor.omnix.importer.CustomScriptRepository(get()) }
         single { org.edranor.omnix.core.domain.tools.CustomToolsManager(get()) }
         single { org.edranor.omnix.core.utils.ExternalToolsLauncher() }
+        single<org.edranor.omnix.core.utils.FileSystemManager> { org.edranor.omnix.core.utils.DefaultFileSystemManager(get()) }
+        single<org.edranor.omnix.core.utils.TemplateManager> { org.edranor.omnix.core.utils.DefaultTemplateManager(get()) }
+        single<org.edranor.omnix.core.utils.PlatformProcessLauncher> { org.edranor.omnix.core.utils.DefaultPlatformProcessLauncher(get()) }
         single { org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(get(), get()) }
     }
