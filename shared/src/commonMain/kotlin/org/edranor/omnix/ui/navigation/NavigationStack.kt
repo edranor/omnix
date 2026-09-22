@@ -18,11 +18,8 @@
 package org.edranor.omnix.ui.navigation
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 
 /**
  * Manages back-stack navigation state across [AppDestination] destinations.
@@ -52,8 +49,7 @@ class NavigationStack(
     /**
      * The currently active navigation destination at the top of the stack.
      */
-    var currentDestination: AppDestination by mutableStateOf(initialDestination)
-        private set
+    val currentDestination: AppDestination get() = _stack.lastOrNull() ?: initialDestination
 
     /**
      * Navigates to the specified [destination], pushing it onto the back-stack.
@@ -64,7 +60,6 @@ class NavigationStack(
     fun navigateTo(destination: AppDestination) {
         if (_stack.lastOrNull() == destination) return
         _stack.add(destination)
-        currentDestination = destination
     }
 
     /**
@@ -81,12 +76,10 @@ class NavigationStack(
     fun popBack(fallback: AppDestination? = null): Boolean {
         if (_stack.size > 1) {
             _stack.removeAt(_stack.lastIndex)
-            currentDestination = _stack.last()
             return true
         } else if (fallback != null && currentDestination != fallback) {
             _stack.clear()
             _stack.add(fallback)
-            currentDestination = fallback
             return true
         }
         return false
@@ -100,7 +93,6 @@ class NavigationStack(
     fun resetTo(destination: AppDestination) {
         _stack.clear()
         _stack.add(destination)
-        currentDestination = destination
     }
 
     /**
@@ -113,7 +105,6 @@ class NavigationStack(
             _stack.removeAt(_stack.lastIndex)
         }
         _stack.add(destination)
-        currentDestination = destination
     }
 }
 
