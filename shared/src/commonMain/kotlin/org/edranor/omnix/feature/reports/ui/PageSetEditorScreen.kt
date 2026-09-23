@@ -186,22 +186,3 @@ fun PageSetEditorScreen(
         }
     }
 }
-
-/**
- * Backwards compatible alias for [PageSetEditorScreen].
- */
-@Deprecated("Use PageSetEditorScreen instead")
-@Composable
-fun AlbumEditorScreen(
-    albumId: String,
-    onBack: () -> Unit,
-    onOpenPage: (String) -> Unit,
-    viewModel: PageSetEditorViewModel,
-) {
-    PageSetEditorScreen(
-        pageSetId = albumId,
-        onBack = onBack,
-        onOpenPage = onOpenPage,
-        viewModel = viewModel,
-    )
-}

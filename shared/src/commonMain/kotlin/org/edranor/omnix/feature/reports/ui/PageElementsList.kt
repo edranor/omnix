@@ -246,34 +246,6 @@ fun PageElementsList(
     }
 }
 
-/**
- * Backwards compatible alias for [PageElementsList].
- */
-@Deprecated("Use PageElementsList instead")
-@Composable
-fun AlbumElementsList(
-    elements: List<PageElementModel>,
-    itemDetails: Map<String, ReferenceItemModel>,
-    availableCounts: Map<String, Int> = emptyMap(),
-    onViewItemDetail: (String) -> Unit,
-    onReorder: ((from: Int, to: Int) -> Unit)? = null,
-    onDelete: (String) -> Unit,
-    onEdit: (PageElementModel) -> Unit,
-    onMount: ((PageElementModel) -> Unit)? = null,
-    onUnmount: ((PageElementModel) -> Unit)? = null,
-    onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
-) {
-    PageElementsList(
-        elements = elements,
-        itemDetails = itemDetails,
-        onViewItemDetail = onViewItemDetail,
-        onReorder = onReorder,
-        onDelete = onDelete,
-        onEdit = onEdit,
-        onLoadImageBlob = onLoadImageBlob,
-    )
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ElementTooltipIconButton(

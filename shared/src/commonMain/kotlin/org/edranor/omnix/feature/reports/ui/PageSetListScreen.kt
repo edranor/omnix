@@ -240,22 +240,3 @@ fun PageSetListScreen(
         }
     }
 }
-
-/**
- * Backwards compatible alias for [PageSetListScreen].
- */
-@Deprecated("Use PageSetListScreen instead")
-@Composable
-fun AlbumListScreen(
-    onBack: () -> Unit,
-    onViewAlbum: (String) -> Unit,
-    onManageTemplates: () -> Unit,
-    viewModel: PageSetListViewModel = koinViewModel(),
-) {
-    PageSetListScreen(
-        onBack = onBack,
-        onViewPageSet = onViewAlbum,
-        onManageTemplates = onManageTemplates,
-        viewModel = viewModel,
-    )
-}

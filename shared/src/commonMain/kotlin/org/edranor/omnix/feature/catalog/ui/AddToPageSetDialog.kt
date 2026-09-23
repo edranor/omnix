@@ -209,25 +209,3 @@ fun AddToPageSetDialog(
         },
     )
 }
-
-/**
- * Deprecated alias for backwards compatibility.
- */
-@Deprecated("Use AddToPageSetDialog instead")
-@Composable
-fun AddToAlbumDialog(
-    referenceItemId: String = "",
-    inventoryItemId: String? = null,
-    itemsToAdd: List<Pair<String, String?>>? = null,
-    onDismiss: () -> Unit,
-    onSuccess: () -> Unit,
-    viewModel: AddToPageSetViewModel = koinViewModel(),
-) {
-    AddToPageSetDialog(
-        referenceItemId = referenceItemId,
-        referenceItemIds = itemsToAdd?.map { it.first },
-        onDismiss = onDismiss,
-        onSuccess = onSuccess,
-        viewModel = viewModel,
-    )
-}

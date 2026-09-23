@@ -47,15 +47,7 @@ data class AddToPageSetViewState(
     val selectedPageSet: PageSetModel? = null,
     val selectedPage: PageModel? = null,
     val isConfirmMode: Boolean = false,
-) {
-    /** Deprecated alias for backwards compatibility. */
-    val albums: List<PageSetModel> get() = pageSets
-
-    /** Deprecated alias for backwards compatibility. */
-    val selectedAlbum: PageSetModel? get() = selectedPageSet
-}
-
-typealias AddToAlbumViewState = AddToPageSetViewState
+)
 
 /**
  * User intents for selecting target page set and page and adding item elements.
@@ -66,10 +58,6 @@ sealed interface AddToPageSetIntent {
 
     /** Intent to select a specific page set. */
     data class SelectPageSet(val pageSetId: String) : AddToPageSetIntent
-
-    /** Backwards-compatible intent to select an album. */
-    @Deprecated("Use SelectPageSet instead")
-    data class SelectAlbum(val albumId: String) : AddToPageSetIntent
 
     /** Intent to select a specific page within the active page set. */
     data class SelectPage(val pageId: String) : AddToPageSetIntent
@@ -99,13 +87,6 @@ sealed interface AddToPageSetIntent {
         val onSuccess: ((PageSetModel) -> Unit)? = null,
     ) : AddToPageSetIntent
 
-    /** Backwards-compatible intent to create an album. */
-    @Deprecated("Use CreatePageSet instead")
-    data class CreateAlbum(
-        val name: String,
-        val onSuccess: ((PageSetModel) -> Unit)? = null,
-    ) : AddToPageSetIntent
-
     /**
      * Intent to create a new page in the currently selected page set.
      *
@@ -120,8 +101,6 @@ sealed interface AddToPageSetIntent {
         val title: String? get() = name
     }
 }
-
-typealias AddToAlbumIntent = AddToPageSetIntent
 
 /**
  * Internal state mutation actions for the Add to Page Set workflow.
@@ -158,8 +137,6 @@ internal sealed interface AddToPageSetAction {
     object SelectionModeEntered : AddToPageSetAction
 }
 
-internal typealias AddToAlbumAction = AddToPageSetAction
-
 /**
  * ViewModel managing the workflow of placing a catalog item onto a page set page.
  *
@@ -186,7 +163,6 @@ class AddToPageSetViewModel(
         when (intent) {
             is AddToPageSetIntent.LoadInitialState -> handleLoadInitialState()
             is AddToPageSetIntent.SelectPageSet -> handleSelectPageSet(intent.pageSetId)
-            is AddToPageSetIntent.SelectAlbum -> handleSelectPageSet(intent.albumId)
             is AddToPageSetIntent.SelectPage -> handleSelectPage(intent.pageId)
             is AddToPageSetIntent.EnterSelectionMode -> reduce(AddToPageSetAction.SelectionModeEntered)
             is AddToPageSetIntent.AddReferenceItemToPage ->
@@ -200,7 +176,6 @@ class AddToPageSetViewModel(
                     intent.onSuccess,
                 )
             is AddToPageSetIntent.CreatePageSet -> handleCreatePageSet(intent.name, intent.onSuccess)
-            is AddToPageSetIntent.CreateAlbum -> handleCreatePageSet(intent.name, intent.onSuccess)
             is AddToPageSetIntent.CreatePage -> handleCreatePage(intent.name, intent.onSuccess)
         }
     }
@@ -285,12 +260,6 @@ class AddToPageSetViewModel(
         processIntent(AddToPageSetIntent.SelectPageSet(pageSetId))
     }
 
-    /** Backwards-compatible alias for [selectPageSet]. */
-    @Deprecated("Use selectPageSet instead")
-    fun selectAlbum(albumId: String) {
-        selectPageSet(albumId)
-    }
-
     private fun handleSelectPageSet(pageSetId: String) {
         viewModelScope.launch {
             val pageSet = _state.value.pageSets.find { it.id == pageSetId } ?: return@launch
@@ -320,16 +289,6 @@ class AddToPageSetViewModel(
         onSuccess: () -> Unit,
     ) {
         processIntent(AddToPageSetIntent.AddReferenceItemToPage(referenceItemId, onSuccess))
-    }
-
-    /** Backwards-compatible overload ignoring inventoryItemId. */
-    @Deprecated("Use addReferenceItemToPage without inventoryItemId instead")
-    fun addReferenceItemToPage(
-        referenceItemId: String,
-        inventoryItemId: String?,
-        onSuccess: () -> Unit,
-    ) {
-        addReferenceItemToPage(referenceItemId, onSuccess)
     }
 
     private fun handleAddReferenceItemToPage(
@@ -372,16 +331,6 @@ class AddToPageSetViewModel(
         onSuccess: () -> Unit,
     ) {
         processIntent(AddToPageSetIntent.AddMultipleItemsToPage(referenceItemIds, onSuccess))
-    }
-
-    /** Backwards-compatible overload mapping pairs of item IDs to reference item IDs. */
-    @Deprecated("Use addMultipleItemsToPage with reference item IDs instead")
-    fun addMultipleItemsToPage(
-        items: List<Pair<String, String?>>,
-        onSuccess: () -> Unit,
-        dummy: Unit = Unit,
-    ) {
-        addMultipleItemsToPage(items.map { it.first }, onSuccess)
     }
 
     private fun handleAddMultipleItemsToPage(
@@ -427,15 +376,6 @@ class AddToPageSetViewModel(
         onSuccess: ((PageSetModel) -> Unit)? = null,
     ) {
         processIntent(AddToPageSetIntent.CreatePageSet(name, onSuccess))
-    }
-
-    /** Backwards-compatible alias for [createPageSet]. */
-    @Deprecated("Use createPageSet instead")
-    fun createAlbum(
-        name: String,
-        onSuccess: ((PageSetModel) -> Unit)? = null,
-    ) {
-        createPageSet(name, onSuccess)
     }
 
     private fun handleCreatePageSet(
@@ -548,5 +488,3 @@ class AddToPageSetViewModel(
         }
     }
 }
-
-typealias AddToAlbumViewModel = AddToPageSetViewModel

@@ -295,26 +295,3 @@ fun PageEditorScreen(
         }
     }
 }
-
-/**
- * Backwards compatible alias for [PageEditorScreen].
- */
-@Deprecated("Use PageEditorScreen instead")
-@Composable
-fun AlbumPageEditorScreen(
-    pageId: String,
-    albumId: String,
-    onBack: () -> Unit,
-    onOpenPage: (String) -> Unit = {},
-    onViewItemDetail: (String) -> Unit = {},
-    viewModel: PageEditorViewModel = koinViewModel(),
-) {
-    PageEditorScreen(
-        pageId = pageId,
-        pageSetId = albumId,
-        onBack = onBack,
-        onOpenPage = onOpenPage,
-        onViewItemDetail = onViewItemDetail,
-        viewModel = viewModel,
-    )
-}

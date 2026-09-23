@@ -68,12 +68,15 @@ class TransformationRulesViewModelTest {
         categoriesRepository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null), null, testDispatcher)
         dataSourcesRepository = DataSourcesRepository(database, testDispatcher)
 
+        val transformationRulesRepository =
+            org.edranor.omnix.feature.catalog.data.TransformationRulesRepositoryImpl(database, databaseSettingsRepository, testDispatcher)
+
         viewModel =
             TransformationRulesViewModel(
                 rulesManager = rulesManager,
                 dataSourcesRepository = dataSourcesRepository,
                 categoriesRepository = categoriesRepository,
-                referenceItemsRepository = referenceItemsRepository,
+                transformationRulesRepository = transformationRulesRepository,
             )
     }
 

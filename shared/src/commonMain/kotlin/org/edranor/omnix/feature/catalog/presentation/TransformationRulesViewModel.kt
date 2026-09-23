@@ -26,7 +26,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.edranor.omnix.feature.catalog.domain.TransformationRule
 import org.edranor.omnix.feature.catalog.domain.TransformationRulesManager
-import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.TransformationRulesRepository
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 import org.edranor.omnix.feature.referencedata.domain.DataSourceModel
@@ -100,16 +99,14 @@ sealed interface TransformationRulesAction {
  * @param rulesManager Manager handling transformation rule storage and retrieval.
  * @param dataSourcesRepository Repository for data sources.
  * @param categoriesRepository Repository for categories.
- * @param referenceItemsRepository Optional legacy repository for executing rule reapplications.
- * @param transformationRulesRepository Optional repository for executing rule reapplications.
+ * @param transformationRulesRepository Repository for executing rule reapplications.
  */
 @OptIn(ExperimentalUuidApi::class)
 class TransformationRulesViewModel(
     private val rulesManager: TransformationRulesManager,
     dataSourcesRepository: DataSourcesRepository,
     categoriesRepository: CategoriesRepository,
-    private val referenceItemsRepository: ReferenceItemsRepository? = null,
-    private val transformationRulesRepository: TransformationRulesRepository? = null,
+    private val transformationRulesRepository: TransformationRulesRepository,
 ) : ViewModel() {
     private val _state = MutableStateFlow(TransformationRulesViewState())
 
@@ -243,11 +240,7 @@ class TransformationRulesViewModel(
     private fun reapplyRules(rules: List<TransformationRule>) {
         viewModelScope.launch {
             _state.update { reduce(it, TransformationRulesAction.IsApplyingChanged(true)) }
-            if (transformationRulesRepository != null) {
-                transformationRulesRepository.reapplyFormattingRules(rules)
-            } else {
-                referenceItemsRepository?.reapplyFormattingRules(rules)
-            }
+            transformationRulesRepository.reapplyFormattingRules(rules)
             _state.update { reduce(it, TransformationRulesAction.IsApplyingChanged(false)) }
         }
     }

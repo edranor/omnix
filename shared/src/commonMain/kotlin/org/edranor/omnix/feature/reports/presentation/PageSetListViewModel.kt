@@ -127,25 +127,6 @@ class PageSetListViewModel(
             val headerFontSize: Double? = 24.0,
         ) : Action
 
-        /** Deprecated alias. */
-        data class CreateAlbum(
-            val name: String,
-            val templateFilename: String?,
-            val title: String? = null,
-            val pageWidth: Double? = null,
-            val pageHeight: Double? = null,
-            val topMargin: Double? = null,
-            val bottomMargin: Double? = null,
-            val leftMargin: Double? = null,
-            val rightMargin: Double? = null,
-            val horizontalSpacing: Double? = null,
-            val verticalSpacing: Double? = null,
-            val mountBorderSize: Double? = null,
-            val header: String? = null,
-            val headerFont: String? = "TB",
-            val headerFontSize: Double? = 24.0,
-        ) : Action
-
         /** Deletes a page set by its identifier. */
         data class DeletePageSet(val id: String) : Action
 
@@ -182,24 +163,6 @@ class PageSetListViewModel(
             is Action.LoadTemplates -> handleLoadTemplates()
             is Action.ClearMessage -> handleClearMessage()
             is Action.CreatePageSet ->
-                handleCreatePageSet(
-                    name = action.name,
-                    templateFilename = action.templateFilename,
-                    title = action.title,
-                    pageWidth = action.pageWidth,
-                    pageHeight = action.pageHeight,
-                    topMargin = action.topMargin,
-                    bottomMargin = action.bottomMargin,
-                    leftMargin = action.leftMargin,
-                    rightMargin = action.rightMargin,
-                    horizontalSpacing = action.horizontalSpacing,
-                    verticalSpacing = action.verticalSpacing,
-                    mountBorderSize = action.mountBorderSize,
-                    header = action.header,
-                    headerFont = action.headerFont,
-                    headerFontSize = action.headerFontSize,
-                )
-            is Action.CreateAlbum ->
                 handleCreatePageSet(
                     name = action.name,
                     templateFilename = action.templateFilename,

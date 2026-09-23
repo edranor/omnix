@@ -170,8 +170,7 @@ val appModule =
                 rulesManager = get(),
                 dataSourcesRepository = get(),
                 categoriesRepository = get(),
-                referenceItemsRepository = getOrNull(),
-                transformationRulesRepository = getOrNull(),
+                transformationRulesRepository = get(),
             )
         }
         factory {
