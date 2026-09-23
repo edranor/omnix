@@ -171,4 +171,177 @@ class CatalogGalleryCaptionTest {
             evaluateGalleryCaption("\${Condition Code} - \${Condition Name}", detailedRow, allColumns),
         )
     }
+
+    @Test
+    fun testBracesWithoutDollarSignSyntax() {
+        val detailedItem =
+            inventoryItem.copy(
+                conditionCode = "VF",
+            )
+        val detailedRow = InventoryItemDetailsModel(detailedItem, referenceItem)
+
+        assertEquals("US-1847", evaluateGalleryCaption("{Catalog Ref}", detailedRow, allColumns))
+        assertEquals("VF", evaluateGalleryCaption("{Condition Code}", detailedRow, allColumns))
+        assertEquals("OWNED 2", evaluateGalleryCaption("{Status} {Quantity}", detailedRow, allColumns))
+        assertEquals("Vault Box A", evaluateGalleryCaption("{Location}", detailedRow, allColumns))
+        assertEquals("US-1847 VF", evaluateGalleryCaption("{Catalog Ref} {Condition Code}", detailedRow, allColumns))
+        assertEquals("Vault Box A", evaluateGalleryCaption("{Location|No Location}", detailedRow, allColumns))
+    }
+
+    @Test
+    fun testLegacyEscapedDollarSyntaxCompatibility() {
+        val detailedItem =
+            inventoryItem.copy(
+                conditionCode = "VF",
+            )
+        val detailedRow = InventoryItemDetailsModel(detailedItem, referenceItem)
+
+        assertEquals(
+            "US-1847 VF",
+            evaluateGalleryCaption("\${'$'}{Catalog Ref} \${'$'}{Condition Code}", detailedRow, allColumns),
+        )
+        assertEquals(
+            "OWNED 2",
+            evaluateGalleryCaption("\${'$'}{Status} \${'$'}{Quantity}", detailedRow, allColumns),
+        )
+        assertEquals(
+            "Vault Box A",
+            evaluateGalleryCaption("\${'$'}{Location}", detailedRow, allColumns),
+        )
+    }
+
+    @Test
+    fun testPartialAndEmptyFieldFallbacks() {
+        val emptyInvItem =
+            InventoryItemModel(
+                id = "inv-3",
+                referenceItemId = "ref-1",
+                conditionId = null,
+                status = InventoryStatus.OWNED,
+                purchasePrice = null,
+                acquisitionDate = null,
+                customAttributes = "{}",
+                locationQuantities = emptyList(),
+                conditionCode = null,
+            )
+        val emptyRow = InventoryItemDetailsModel(emptyInvItem, referenceItem)
+
+        // Status is present, Quantity is null -> "OWNED" without trailing space
+        assertEquals("OWNED", evaluateGalleryCaption("{Status} {Quantity}", emptyRow, allColumns))
+        assertEquals("OWNED", evaluateGalleryCaption("\${Status} \${Quantity}", emptyRow, allColumns))
+
+        // Catalog Ref present, Condition Code null -> "US-1847" without trailing space
+        assertEquals("US-1847", evaluateGalleryCaption("{Catalog Ref} {Condition Code}", emptyRow, allColumns))
+
+        // Location is null, no fallback -> returns null
+        assertNull(evaluateGalleryCaption("{Location}", emptyRow, allColumns))
+        assertNull(evaluateGalleryCaption("\${Location}", emptyRow, allColumns))
+
+        // Fallback provided
+        assertEquals("Unassigned", evaluateGalleryCaption("{Location|Unassigned}", emptyRow, allColumns))
+        assertEquals("Unassigned", evaluateGalleryCaption("\${Location|Unassigned}", emptyRow, allColumns))
+
+        // All fields empty in a template expression -> returns null
+        val noRefRow = InventoryItemDetailsModel(emptyInvItem, null)
+        assertNull(evaluateGalleryCaption("{Catalog Ref} {Condition Code}", noRefRow, allColumns))
+        assertNull(evaluateGalleryCaption("\${Catalog Ref} \${Condition Code}", noRefRow, allColumns))
+    }
+
+    @Test
+    fun testTokenResolutionWithoutAllColumns() {
+        val detailedItem =
+            inventoryItem.copy(
+                conditionCode = "VF",
+            )
+        val detailedRow = InventoryItemDetailsModel(detailedItem, referenceItem)
+
+        // Even with an empty columns list, core fields should resolve correctly
+        assertEquals("US-1847", evaluateGalleryCaption("{Catalog Ref}", detailedRow, emptyList()))
+        assertEquals("VF", evaluateGalleryCaption("{Condition Code}", detailedRow, emptyList()))
+        assertEquals("OWNED 2", evaluateGalleryCaption("{Status} {Quantity}", detailedRow, emptyList()))
+        assertEquals("Vault Box A", evaluateGalleryCaption("{Location}", detailedRow, emptyList()))
+    }
+
+    @Test
+    fun testItemAndInvPrefixes() {
+        val detailedItem =
+            inventoryItem.copy(
+                conditionCode = "VF",
+            )
+        val detailedRow = InventoryItemDetailsModel(detailedItem, referenceItem)
+
+        assertEquals("US-1847", evaluateGalleryCaption("{item.Catalog Ref}", detailedRow, allColumns))
+        assertEquals("US-1847", evaluateGalleryCaption("\${item.Catalog Ref}", detailedRow, allColumns))
+        assertEquals("Vault Box A", evaluateGalleryCaption("{inventory.Location}", detailedRow, allColumns))
+        assertEquals("OWNED", evaluateGalleryCaption("{inv.Status}", detailedRow, allColumns))
+        assertEquals("2", evaluateGalleryCaption("{inv.Quantity}", detailedRow, allColumns))
+        assertEquals("Benjamin Franklin 5c", evaluateGalleryCaption("{ref.Title}", detailedRow, allColumns))
+    }
+
+    @Test
+    fun testDanglingSeparatorsCleanedWhenTokensOmitted() {
+        val itemWithoutCondition =
+            inventoryItem.copy(
+                conditionCode = null,
+            )
+        val rowWithoutCondition = InventoryItemDetailsModel(itemWithoutCondition, referenceItem)
+
+        // Trailing separator trimmed
+        assertEquals(
+            "US-1847",
+            evaluateGalleryCaption("{Catalog Ref} - {Condition Code}", rowWithoutCondition, allColumns),
+        )
+        // Leading separator trimmed
+        assertEquals(
+            "US-1847",
+            evaluateGalleryCaption("{Condition Code} - {Catalog Ref}", rowWithoutCondition, allColumns),
+        )
+        // Comma separator trimmed
+        assertEquals(
+            "US-1847",
+            evaluateGalleryCaption("{Catalog Ref}, {Condition Code}", rowWithoutCondition, allColumns),
+        )
+
+        // When all tokens are null/empty, separators must not remain as ghost text
+        val noRefRow = InventoryItemDetailsModel(itemWithoutCondition, null)
+        assertNull(evaluateGalleryCaption("{Catalog Ref} - {Condition Code}", noRefRow, allColumns))
+        assertNull(evaluateGalleryCaption("{Catalog Ref}, {Condition Code}", noRefRow, allColumns))
+        assertNull(evaluateGalleryCaption("Ref: {Catalog Ref}", noRefRow, allColumns))
+    }
+
+    @Test
+    fun testReferenceFieldsResolutionWithoutAllColumns() {
+        val refWithAllFields =
+            referenceItem.copy(
+                denominationName = "Cent",
+                countryCode = "US",
+                countryName = "United States",
+            )
+        val detailedItem =
+            inventoryItem.copy(
+                conditionCode = "VF",
+            )
+        val detailedRow = InventoryItemDetailsModel(detailedItem, refWithAllFields)
+
+        assertEquals("1847-07-01", evaluateGalleryCaption("{Issue Date}", detailedRow, emptyList()))
+        assertEquals("1847", evaluateGalleryCaption("{Issue Year}", detailedRow, emptyList()))
+        assertEquals("5c Cent", evaluateGalleryCaption("{Face Value}", detailedRow, emptyList()))
+        assertEquals("Cent", evaluateGalleryCaption("{Denomination}", detailedRow, emptyList()))
+        assertEquals("US", evaluateGalleryCaption("{Country Code}", detailedRow, emptyList()))
+        assertEquals("United States", evaluateGalleryCaption("{Country}", detailedRow, emptyList()))
+    }
+
+    @Test
+    fun testUnrealizedGainLossResolution() {
+        val itemWithGains =
+            inventoryItem.copy(
+                realizedGainLoss = 25.5,
+                unrealizedGainLoss = 50.0,
+            )
+        val row = InventoryItemDetailsModel(itemWithGains, referenceItem)
+
+        assertEquals("50.0", evaluateGalleryCaption("{Unrealized Gain / Loss}", row, emptyList()))
+        assertEquals("50.0", evaluateGalleryCaption("{Unrealized Gain/Loss}", row, emptyList()))
+        assertEquals("25.5", evaluateGalleryCaption("{Gain / Loss}", row, emptyList()))
+    }
 }

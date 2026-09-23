@@ -46,6 +46,8 @@ class FormulaBindingsTest {
         assertEquals("dataSourceItemId", FormulaBindings.resolveAlias("data.source.item.id"))
         assertEquals("dataSourceItemId", FormulaBindings.resolveAlias("source.ref"))
         assertEquals("catalogCode", FormulaBindings.resolveAlias("catalog.ref"))
+        assertEquals("catalogCode", FormulaBindings.resolveAlias("catalog ref"))
+        assertEquals("catalogCode", FormulaBindings.resolveAlias("catalog_ref"))
         assertEquals("catalogCode", FormulaBindings.resolveAlias("catalog.code"))
         assertEquals("dataSource", FormulaBindings.resolveAlias("data.source"))
         assertEquals("dataSourceCode", FormulaBindings.resolveAlias("data.source.code"))

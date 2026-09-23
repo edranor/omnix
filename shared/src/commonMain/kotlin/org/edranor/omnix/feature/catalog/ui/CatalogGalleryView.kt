@@ -664,19 +664,35 @@ fun <T : TableRowData> evaluateGalleryCaption(
 ): String? {
     if (captionConfig.isNullOrBlank()) return null
 
-    return if (captionConfig.contains("\${")) {
-        val regex = Regex("\\$\\{([^}]+)\\}")
+    return if (captionConfig.contains("{") && captionConfig.contains("}")) {
+        val regex = Regex("(?:\\$\\{['\"]?\\$['\"]?\\}|\\$)?\\{([^}]+)\\}")
+        var anyTokenHadValue = false
+        var tokenCount = 0
         val evaluated =
             regex.replace(captionConfig) { matchResult ->
+                tokenCount++
                 val tokenStr = matchResult.groupValues[1]
                 val parts = tokenStr.split("|", limit = 2)
                 val fieldName = parts[0].trim()
                 val fallback = if (parts.size > 1) parts[1] else ""
 
                 val value = resolveGalleryFieldValue(fieldName, item, allColumns)
-                if (value.isNullOrBlank()) fallback else value
+                val resolved = if (value.isNullOrBlank()) fallback else value
+                if (resolved.isNotBlank()) {
+                    anyTokenHadValue = true
+                }
+                resolved
             }
-        evaluated.trim().takeIf { it.isNotBlank() }
+        if (tokenCount > 0 && !anyTokenHadValue) {
+            return null
+        }
+        val cleaned =
+            evaluated
+                .replace(Regex(" {2,}"), " ")
+                .trim()
+                .trim(',', '-', '–', '—', ':', ';', '/')
+                .trim()
+        cleaned.takeIf { it.isNotBlank() }
     } else {
         resolveGalleryFieldValue(captionConfig, item, allColumns)?.takeIf { it.isNotBlank() }
     }
@@ -691,15 +707,26 @@ fun <T : TableRowData> resolveGalleryFieldValue(
     item: T,
     allColumns: List<TableColumn>,
 ): String? {
-    val clean = fieldKeyOrName.trim()
-    if (clean.isEmpty()) return null
+    val raw = fieldKeyOrName.trim()
+    if (raw.isEmpty()) return null
+    val clean =
+        when {
+            raw.startsWith("item.", ignoreCase = true) -> raw.substring(5).trim()
+            raw.startsWith("inventory.", ignoreCase = true) -> raw.substring(10).trim()
+            raw.startsWith("inv.", ignoreCase = true) -> raw.substring(4).trim()
+            raw.startsWith("ref.", ignoreCase = true) -> raw.substring(4).trim()
+            else -> raw
+        }
 
     // 1. Try matching against provided allColumns
     val column =
         allColumns.find {
             it.id.equals(clean, ignoreCase = true) ||
                 it.title.equals(clean, ignoreCase = true) ||
-                it.internalName.equals(clean, ignoreCase = true)
+                it.internalName.equals(clean, ignoreCase = true) ||
+                it.id.equals(raw, ignoreCase = true) ||
+                it.title.equals(raw, ignoreCase = true) ||
+                it.internalName.equals(raw, ignoreCase = true)
         }
 
     if (column != null) {
@@ -735,12 +762,12 @@ fun <T : TableRowData> resolveGalleryFieldValue(
     // 3. Custom inventory attributes direct match
     val directCustomInv =
         item.inventoryCustomAttributes.entries.firstOrNull {
-            it.key.equals(clean, ignoreCase = true)
+            it.key.equals(clean, ignoreCase = true) || it.key.equals(raw, ignoreCase = true)
         }?.value
     if (!directCustomInv.isNullOrBlank()) return directCustomInv
 
     // 4. Catalog details direct match
     return item.referenceItem?.details?.entries?.firstOrNull {
-        it.key.equals(clean, ignoreCase = true)
+        it.key.equals(clean, ignoreCase = true) || it.key.equals(raw, ignoreCase = true)
     }?.value
 }

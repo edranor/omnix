@@ -28,16 +28,17 @@ object CoreFieldResolver {
             "id", "uuid", "item_uuid", "item uuid", "item id", "item_id" -> item.id
             "image" -> item.primaryImage
             "country" -> item.displayCountry
-            "country.code" -> item.countryCode
-            "country.short_name", "country.display_name" -> item.countryDisplayName ?: item.countryShortName
-            "catalog_code", "catalog ref" -> item.catalogCode
-            "issued" -> item.issueDate
-            "issue_year" -> item.issueYear?.toString()
+            "country.code", "country code", "country iso code", "country.iso_code" -> item.countryCode
+            "country.short_name", "country.display_name", "country short name", "country display name" ->
+                item.countryDisplayName ?: item.countryShortName
+            "catalog_code", "catalog ref", "catalog code", "catalog", "catalog_ref" -> item.catalogCode
+            "issued", "issue_date", "issue date", "date" -> item.issueDate
+            "issue_year", "issue year", "year" -> item.issueYear?.toString()
             "title" -> item.title
             "variant" -> null
-            "face_value" -> item.displayFaceValue
-            "face_value_num" -> item.faceValueNum?.toString()
-            "denomination" -> item.displayDenominationName
+            "face_value", "face value" -> item.displayFaceValue
+            "face_value_num", "face value num" -> item.faceValueNum?.toString()
+            "denomination", "denomination name", "denomination.name" -> item.displayDenominationName
             "source_ref", "source id", "source_id", "source ref", "sourceid", "sourceref",
             "data source item id", "data_source_item_id", "data.source.item.id",
             "data source id", "data_source_id",
@@ -47,8 +48,8 @@ object CoreFieldResolver {
                 ).takeIf { it.isNotBlank() }
             "data_source", "data source", "source", "source.name" -> item.dataSource ?: item.dataSourceId?.value
             "data_source_code", "data source code", "source_code", "source code" -> item.dataSourceCode
-            "publisher" -> item.defaultCatalogFullName ?: item.defaultCatalogName
-            "category" -> item.categoryName ?: item.categoryId?.value
+            "publisher", "publisher name", "publisher.name" -> item.defaultCatalogFullName ?: item.defaultCatalogName
+            "category", "category name", "category.name" -> item.categoryName ?: item.categoryId?.value
             "major_variant" -> item.majorVariantRootDataSourceItemId
             "minor_variant" -> item.minorVariantRootDataSourceItemId
             "overprint" -> item.overprintRootDataSourceItemId
@@ -67,8 +68,8 @@ object CoreFieldResolver {
         val clean = coreMapping.trim().removePrefix("fix_").removePrefix("dyn_").lowercase()
         return when (clean) {
             "id", "uuid", "item_uuid", "item uuid", "item id", "item_id" -> item.id
-            "inventory_status", "status" -> item.inventoryStatus
-            "purchase_price", "price" -> item.purchasePrice?.toString()
+            "inventory_status", "inventory status", "status" -> item.inventoryStatus
+            "purchase_price", "purchase price", "price" -> item.purchasePrice?.toString()
             "current_value", "current value", "catalog_value", "catalog value", "estimated_value", "estimated value", "value" ->
                 item.currentValue?.toString()
             "acquired_from", "acquired from", "vendor", "seller", "source" ->
@@ -81,14 +82,14 @@ object CoreFieldResolver {
                 item.dispositionNotes
             "realized_gain_loss", "realized gain loss", "gain_loss", "gain loss", "gain / loss", "gain/loss", "realized gain", "profit" ->
                 item.realizedGainLoss?.toString()
-            "unrealized_gain_loss", "unrealized gain loss", "unrealized gain", "appreciation" ->
+            "unrealized_gain_loss", "unrealized gain loss", "unrealized gain", "unrealized gain / loss", "unrealized gain/loss", "appreciation" ->
                 item.unrealizedGainLoss?.toString()
-            "acquisition_date", "date" -> item.acquisitionDate
+            "acquisition_date", "acquisition date", "date" -> item.acquisitionDate
             "quantity", "qty" -> item.inventoryQuantity?.toString()
-            "location" -> item.locationSummaries
-            "condition_code", "condition code", "grade_code", "grade code", "condition_grade.code", "condition_grade_code" ->
+            "location", "locations" -> item.locationSummaries
+            "condition_code", "condition code", "grade_code", "grade code", "condition_grade.code", "condition_grade_code", "condition grade code" ->
                 item.conditionCode ?: item.referenceItem?.let { getReferenceValue(it, coreMapping) }
-            "condition", "grade", "condition_name", "condition name", "condition_description", "condition_grade.description", "condition_grade_description", "condition_grade.name", "condition_grade_name" ->
+            "condition", "grade", "condition_name", "condition name", "condition_grade", "condition grade", "condition_description", "condition_grade.description", "condition_grade_description", "condition_grade.name", "condition_grade_name" ->
                 item.conditionName ?: item.referenceItem?.let { getReferenceValue(it, coreMapping) }
             "notes", "note", "remarks", "inventory_notes", "inventory notes", "item_notes", "item notes" ->
                 item.inventoryNotes ?: item.referenceItem?.let { getReferenceValue(it, coreMapping) }

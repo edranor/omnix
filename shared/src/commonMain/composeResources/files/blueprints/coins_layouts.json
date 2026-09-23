@@ -426,8 +426,8 @@
       "scope": "CATALOG_DETAILS",
       "template": [],
       "properties": {
-        "layoutElements": "[{\"type\":\"section\",\"id\":\"a6eaf6cc-5aa5-40a2-9f12-3f7dbf8a7556\",\"name\":\"${'$'}{Catalog Ref} ${'$'}{Title}\"},{\"type\":\"field\",\"id\":\"Country\",\"width\":\"small\",\"alignment\":\"start\",\"reserveSpace\":true},{\"type\":\"image\",\"id\":\"image_gallery\",\"width\":\"large\",\"alignment\":\"right\"},{\"type\":\"field\",\"id\":\"Issue Date\",\"width\":\"small\",\"alignment\":\"start\",\"wrap\":false,\"reserveSpace\":true},{\"type\":\"field\",\"id\":\"Face Value\",\"width\":\"small\",\"alignment\":\"start\",\"wrap\":false,\"reserveSpace\":true},{\"type\":\"field\",\"id\":\"Composition\",\"width\":\"small\",\"alignment\":\"start\",\"reserveSpace\":true},{\"type\":\"field\",\"id\":\"EdgeVariety\",\"width\":\"small\",\"alignment\":\"start\",\"reserveSpace\":true},{\"type\":\"field\",\"id\":\"Orientation\",\"width\":\"small\",\"alignment\":\"start\",\"reserveSpace\":true},{\"type\":\"field\",\"id\":\"Shape\",\"width\":\"small\",\"alignment\":\"start\",\"reserveSpace\":true},{\"type\":\"field\",\"id\":\"Inscriptions\",\"width\":\"x-large\",\"alignment\":\"start\",\"wrap\":false},{\"type\":\"field\",\"id\":\"Rim\",\"width\":\"full\",\"alignment\":\"start\",\"reserveSpace\":true},{\"type\":\"field\",\"id\":\"Weight\",\"width\":\"full\",\"alignment\":\"start\",\"wrap\":false},{\"type\":\"field\",\"id\":\"Thickness\",\"width\":\"full\",\"alignment\":\"start\",\"wrap\":false},{\"type\":\"field\",\"id\":\"Mints\",\"width\":\"full\",\"alignment\":\"start\",\"wrap\":false},{\"type\":\"field\",\"id\":\"Known mintage\",\"alignment\":\"start\",\"wrap\":false},{\"type\":\"field\",\"id\":\"Description\",\"width\":\"full\",\"alignment\":\"start\"},{\"type\":\"field\",\"id\":\"Variant Note\",\"width\":\"small\",\"wrap\":false},{\"type\":\"section\",\"id\":\"1a90e5bd-8fe4-4176-9d03-24c034dbd8da\",\"name\":\"Reference Information\"},{\"type\":\"field\",\"id\":\"Data Source\",\"width\":\"full\",\"alignment\":\"start\",\"wrap\":false},{\"type\":\"field\",\"id\":\"Data Source Item ID\",\"width\":\"full\",\"alignment\":\"start\",\"wrap\":false},{\"type\":\"field\",\"id\":\"id\",\"wrap\":false,\"editable\":false}]",
-        "variantSubHeadingExpression": "${'$'}{Variant Note}"
+        "layoutElements": "[{\"type\":\"section\",\"id\":\"a6eaf6cc-5aa5-40a2-9f12-3f7dbf8a7556\",\"name\":\"${Catalog Ref} ${Title}\"},{\"type\":\"field\",\"id\":\"Country\",\"width\":\"small\",\"alignment\":\"start\",\"reserveSpace\":true},{\"type\":\"image\",\"id\":\"image_gallery\",\"width\":\"large\",\"alignment\":\"right\"},{\"type\":\"field\",\"id\":\"Issue Date\",\"width\":\"small\",\"alignment\":\"start\",\"wrap\":false,\"reserveSpace\":true},{\"type\":\"field\",\"id\":\"Face Value\",\"width\":\"small\",\"alignment\":\"start\",\"wrap\":false,\"reserveSpace\":true},{\"type\":\"field\",\"id\":\"Composition\",\"width\":\"small\",\"alignment\":\"start\",\"reserveSpace\":true},{\"type\":\"field\",\"id\":\"EdgeVariety\",\"width\":\"small\",\"alignment\":\"start\",\"reserveSpace\":true},{\"type\":\"field\",\"id\":\"Orientation\",\"width\":\"small\",\"alignment\":\"start\",\"reserveSpace\":true},{\"type\":\"field\",\"id\":\"Shape\",\"width\":\"small\",\"alignment\":\"start\",\"reserveSpace\":true},{\"type\":\"field\",\"id\":\"Inscriptions\",\"width\":\"x-large\",\"alignment\":\"start\",\"wrap\":false},{\"type\":\"field\",\"id\":\"Rim\",\"width\":\"full\",\"alignment\":\"start\",\"reserveSpace\":true},{\"type\":\"field\",\"id\":\"Weight\",\"width\":\"full\",\"alignment\":\"start\",\"wrap\":false},{\"type\":\"field\",\"id\":\"Thickness\",\"width\":\"full\",\"alignment\":\"start\",\"wrap\":false},{\"type\":\"field\",\"id\":\"Mints\",\"width\":\"full\",\"alignment\":\"start\",\"wrap\":false},{\"type\":\"field\",\"id\":\"Known mintage\",\"alignment\":\"start\",\"wrap\":false},{\"type\":\"field\",\"id\":\"Description\",\"width\":\"full\",\"alignment\":\"start\"},{\"type\":\"field\",\"id\":\"Variant Note\",\"width\":\"small\",\"wrap\":false},{\"type\":\"section\",\"id\":\"1a90e5bd-8fe4-4176-9d03-24c034dbd8da\",\"name\":\"Reference Information\"},{\"type\":\"field\",\"id\":\"Data Source\",\"width\":\"full\",\"alignment\":\"start\",\"wrap\":false},{\"type\":\"field\",\"id\":\"Data Source Item ID\",\"width\":\"full\",\"alignment\":\"start\",\"wrap\":false},{\"type\":\"field\",\"id\":\"id\",\"wrap\":false,\"editable\":false}]",
+        "variantSubHeadingExpression": "${Variant Note}"
       }
     },
     {
@@ -447,7 +447,12 @@
     },
     {
       "scope": "INVENTORY_LIST_GALLERY",
-      "template": []
+      "template": [],
+      "properties": {
+        "captionFieldId": "${Catalog Ref} ${Condition Code}",
+        "captionFieldId2": "${Status} ${Quantity}",
+        "captionFieldId3": "${Location}"
+      }
     },
     {
       "scope": "INVENTORY_DETAILS",

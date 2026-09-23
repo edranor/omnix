@@ -91,6 +91,8 @@ object FormulaBindings {
             "source code" to "dataSourceCode",
             "source.code" to "dataSourceCode",
             "catalog.ref" to "catalogCode",
+            "catalog_ref" to "catalogCode",
+            "catalog ref" to "catalogCode",
             "catalog.code" to "catalogCode",
             "catalog" to "catalogCode",
             "catalog code" to "catalogCode",

@@ -62,7 +62,12 @@
     },
     {
       "scope": "INVENTORY_LIST_GALLERY",
-      "template": []
+      "template": [],
+      "properties": {
+        "captionFieldId": "${Catalog Ref} ${Condition Code}",
+        "captionFieldId2": "${Status} ${Quantity}",
+        "captionFieldId3": "${Location}"
+      }
     },
     {
       "scope": "INVENTORY_DETAILS",
