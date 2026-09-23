@@ -209,9 +209,9 @@ fun PageEditorDialogOrchestrator(
                             textAlignment = PageElementAlignment.fromString(alignment),
                             fontFamily = family,
                             fontSize = parsedSize,
-                            width = padding,
-                            hPosition = rightPadding,
-                            height = vSpace,
+                            padding = padding,
+                            rightPadding = rightPadding,
+                            vspace = vSpace,
                         ),
                     )
                 } else {
@@ -225,9 +225,9 @@ fun PageEditorDialogOrchestrator(
                                     textAlignment = PageElementAlignment.fromString(alignment),
                                     fontFamily = family,
                                     fontSize = parsedSize,
-                                    width = padding,
-                                    hPosition = rightPadding,
-                                    height = vSpace,
+                                    padding = padding,
+                                    rightPadding = rightPadding,
+                                    vspace = vSpace,
                                 ),
                             ),
                         )

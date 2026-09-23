@@ -183,6 +183,9 @@ class ReportsMapperTest {
                 font_size = 10.0,
                 h_position = 50.0,
                 v_position = 80.0,
+                padding = null,
+                vspace = null,
+                right_padding = null,
             )
 
         val domain = elementEntity.toDomainModel()
@@ -225,26 +228,32 @@ class ReportsMapperTest {
                 sequence = 2L,
                 element_type = "PARAGRAPH",
                 reference_item_id = null,
-                width = 4.0,
-                height = 12.0,
+                width = null,
+                height = null,
                 text_content = "Narrative paragraph content",
                 text_alignment = "JUSTIFY",
                 font_family = "TN",
                 font_size = 10.0,
-                h_position = 5.0,
+                h_position = null,
                 v_position = null,
+                padding = 4.0,
+                vspace = 12.0,
+                right_padding = 5.0,
             )
 
         val domain = elementEntity.toDomainModel()
         assertEquals(PageElementType.PARAGRAPH, domain.elementType)
         assertEquals(PageElementAlignment.JUSTIFY, domain.textAlignment)
         assertEquals("Narrative paragraph content", domain.textContent)
+        assertEquals(4.0, domain.padding)
+        assertEquals(12.0, domain.vspace)
+        assertEquals(5.0, domain.rightPadding)
 
         val convertedBack = domain.toEntity()
         assertEquals("PARAGRAPH", convertedBack.element_type)
-        assertEquals(elementEntity.width, convertedBack.width)
-        assertEquals(elementEntity.height, convertedBack.height)
-        assertEquals(elementEntity.h_position, convertedBack.h_position)
+        assertEquals(elementEntity.padding, convertedBack.padding)
+        assertEquals(elementEntity.vspace, convertedBack.vspace)
+        assertEquals(elementEntity.right_padding, convertedBack.right_padding)
     }
 
     @Test
@@ -264,6 +273,9 @@ class ReportsMapperTest {
                 font_size = null,
                 h_position = null,
                 v_position = null,
+                padding = null,
+                vspace = null,
+                right_padding = null,
             )
 
         val domain = elementEntity.toDomainModel()
@@ -287,6 +299,9 @@ class ReportsMapperTest {
                 font_size = null,
                 h_position = 20.0,
                 v_position = 30.0,
+                padding = 2.0,
+                vspace = 3.0,
+                right_padding = 4.0,
                 reference_title = "Penny Red",
                 reference_year = 1841L,
                 reference_date = "1841-02-10",
@@ -302,6 +317,9 @@ class ReportsMapperTest {
         assertEquals(PageElementAlignment.LEFT, domain.textAlignment)
         assertEquals(50.0, domain.width)
         assertEquals(30.0, domain.height)
+        assertEquals(2.0, domain.padding)
+        assertEquals(3.0, domain.vspace)
+        assertEquals(4.0, domain.rightPadding)
         assertEquals("Penny Red", domain.referenceTitle)
         assertEquals(1841L, domain.referenceYear)
         assertEquals("1841-02-10", domain.referenceDate)

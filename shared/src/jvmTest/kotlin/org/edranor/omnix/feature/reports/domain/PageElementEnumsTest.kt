@@ -126,8 +126,14 @@ class PageElementEnumsTest {
                 sequence = 1L,
                 elementType = "VERTICAL_SPACER",
                 textAlignment = "ES",
+                padding = 5.0,
+                vspace = 10.0,
+                rightPadding = 6.0,
             )
         assertEquals(PageElementType.VSPACER, model.elementType)
         assertEquals(PageElementAlignment.EQUAL_SPACING, model.textAlignment)
+        assertEquals(5.0, model.padding)
+        assertEquals(10.0, model.vspace)
+        assertEquals(6.0, model.rightPadding)
     }
 }

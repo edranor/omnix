@@ -78,6 +78,9 @@ class PageElementOperationsUseCase(
      * @param fontFamily Optional font family for text elements.
      * @param fontSize Optional font size for text elements.
      * @param hPosition Optional custom horizontal coordinate offset.
+     * @param padding Optional left or block padding in millimeters.
+     * @param vspace Optional vertical space below the element in millimeters.
+     * @param rightPadding Optional right padding in millimeters.
      * @return Updated list of [PageElementModel] for the page.
      */
     suspend fun addElement(
@@ -92,6 +95,9 @@ class PageElementOperationsUseCase(
         fontFamily: String? = null,
         fontSize: Double? = null,
         hPosition: Double? = null,
+        padding: Double? = null,
+        vspace: Double? = null,
+        rightPadding: Double? = null,
     ): List<PageElementModel> {
         val currentSeq = currentElements.maxOfOrNull { it.sequence } ?: 0L
         val newElement =
@@ -107,6 +113,9 @@ class PageElementOperationsUseCase(
                 textAlignment = textAlignment,
                 hPosition = hPosition,
                 vPosition = null,
+                padding = padding,
+                vspace = vspace,
+                rightPadding = rightPadding,
                 fontFamily = fontFamily,
                 fontSize = fontSize,
             )

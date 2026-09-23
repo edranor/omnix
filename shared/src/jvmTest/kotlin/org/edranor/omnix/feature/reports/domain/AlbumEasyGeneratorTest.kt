@@ -1355,9 +1355,9 @@ class AlbumEasyGeneratorTest {
                     textAlignment = "JUSTIFY",
                     fontFamily = "TN",
                     fontSize = 10.0,
-                    width = 5.0,
-                    height = 12.0,
-                    hPosition = 8.0,
+                    padding = 5.0,
+                    vspace = 12.0,
+                    rightPadding = 8.0,
                 )
 
             val output =
@@ -1415,7 +1415,7 @@ class AlbumEasyGeneratorTest {
                     textAlignment = "LEFT",
                     fontFamily = "HN",
                     fontSize = 11.0,
-                    width = 4.0,
+                    padding = 4.0,
                 )
 
             val paraNoParams =
@@ -1487,9 +1487,9 @@ class AlbumEasyGeneratorTest {
                     textAlignment = "JUSTIFY",
                     fontFamily = "TN",
                     fontSize = 12.0,
-                    width = 5.0,
-                    height = 10.0,
-                    hPosition = 8.0,
+                    padding = 5.0,
+                    vspace = 10.0,
+                    rightPadding = 8.0,
                 )
 
             val legacyTemplate =

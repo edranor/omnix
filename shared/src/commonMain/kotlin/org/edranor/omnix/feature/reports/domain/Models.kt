@@ -199,6 +199,9 @@ enum class PageElementAlignment(val code: String) {
  * @property textAlignment Alignment of text or row justification ([PageElementAlignment]).
  * @property hPosition Explicit horizontal coordinate offset in millimeters.
  * @property vPosition Explicit vertical coordinate offset in millimeters.
+ * @property padding Left or block padding in millimeters.
+ * @property vspace Vertical space below the element in millimeters.
+ * @property rightPadding Right padding in millimeters.
  * @property fontFamily Optional font family for text elements.
  * @property fontSize Optional font size for text elements.
  * @property referenceTitle Cached title of the referenced catalog item.
@@ -220,6 +223,9 @@ data class PageElementModel(
     val textAlignment: PageElementAlignment? = null,
     val hPosition: Double? = null,
     val vPosition: Double? = null,
+    val padding: Double? = null,
+    val vspace: Double? = null,
+    val rightPadding: Double? = null,
     val fontFamily: String? = null,
     val fontSize: Double? = null,
     val referenceTitle: String? = null,
@@ -244,6 +250,9 @@ data class PageElementModel(
         textAlignment: String? = null,
         hPosition: Double? = null,
         vPosition: Double? = null,
+        padding: Double? = null,
+        vspace: Double? = null,
+        rightPadding: Double? = null,
         fontFamily: String? = null,
         fontSize: Double? = null,
         referenceTitle: String? = null,
@@ -264,6 +273,9 @@ data class PageElementModel(
         textAlignment = PageElementAlignment.fromString(textAlignment),
         hPosition = hPosition,
         vPosition = vPosition,
+        padding = padding,
+        vspace = vspace,
+        rightPadding = rightPadding,
         fontFamily = fontFamily,
         fontSize = fontSize,
         referenceTitle = referenceTitle,

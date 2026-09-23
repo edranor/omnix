@@ -105,9 +105,9 @@ class AlbumEasyGenerator(
                                 else -> "JUSTIFIED"
                             }
 
-                        val pad = element.width ?: 0.0
-                        val vsp = element.height ?: 0.0
-                        val rPad = element.hPosition ?: pad
+                        val pad = if (isParagraph) (element.padding ?: 0.0) else (element.width ?: 0.0)
+                        val vsp = if (isParagraph) (element.vspace ?: 0.0) else (element.height ?: 0.0)
+                        val rPad = if (isParagraph) (element.rightPadding ?: pad) else (element.hPosition ?: pad)
 
                         val paragraphCommand = "PAGE_TEXT_PARAGRAPH_START ($fontFam $fontSizeVal $paragraphAlignment $pad $vsp $rPad)"
 

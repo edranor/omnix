@@ -104,10 +104,13 @@ fun Page_element.toDomainModel() =
         height = height,
         textContent = text_content,
         textAlignment = PageElementAlignment.fromString(text_alignment),
-        fontFamily = font_family,
-        fontSize = font_size,
         hPosition = h_position,
         vPosition = v_position,
+        padding = padding,
+        vspace = vspace,
+        rightPadding = right_padding,
+        fontFamily = font_family,
+        fontSize = font_size,
     )
 
 /** Maps a domain [PageElementModel] to a [Page_element] database entity. */
@@ -126,6 +129,9 @@ fun PageElementModel.toEntity() =
         font_size = fontSize,
         h_position = hPosition,
         v_position = vPosition,
+        padding = padding,
+        vspace = vspace,
+        right_padding = rightPadding,
     )
 
 /** Maps a [Printable_page_element_view] database view to a domain [PageElementModel]. */
@@ -140,10 +146,13 @@ fun Printable_page_element_view.toDomainModel() =
         height = height,
         textContent = text_content,
         textAlignment = PageElementAlignment.fromString(text_alignment),
-        fontFamily = font_family,
-        fontSize = font_size,
         hPosition = h_position,
         vPosition = v_position,
+        padding = padding,
+        vspace = vspace,
+        rightPadding = right_padding,
+        fontFamily = font_family,
+        fontSize = font_size,
         referenceTitle = reference_title,
         referenceYear = reference_year,
         referenceDate = reference_date,

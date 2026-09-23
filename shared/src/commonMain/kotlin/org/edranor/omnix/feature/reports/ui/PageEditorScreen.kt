@@ -187,9 +187,9 @@ fun PageEditorScreen(
                 newParagraphAlignment = element.textAlignment?.code ?: "JUSTIFY"
                 newParagraphFontFamily = element.fontFamily ?: "HN"
                 newParagraphFontSize = (element.fontSize ?: 10.0).toString()
-                newParagraphPadding = element.width?.toString() ?: ""
-                newParagraphRightPadding = element.hPosition?.toString() ?: ""
-                newParagraphVSpace = element.height?.toString() ?: ""
+                newParagraphPadding = element.padding?.toString() ?: ""
+                newParagraphRightPadding = element.rightPadding?.toString() ?: ""
+                newParagraphVSpace = element.vspace?.toString() ?: ""
                 showAddParagraphDialog = true
             }
             PageElementType.SPACER -> {

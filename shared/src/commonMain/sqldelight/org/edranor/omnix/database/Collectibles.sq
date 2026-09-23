@@ -311,6 +311,9 @@ CREATE TABLE page_element (
     font_size REAL CHECK (font_size IS NULL OR font_size > 0),
     h_position REAL CHECK (h_position IS NULL OR h_position >= 0),
     v_position REAL CHECK (v_position IS NULL OR v_position >= 0),
+    padding REAL CHECK (padding IS NULL OR padding >= 0),
+    vspace REAL CHECK (vspace IS NULL OR vspace >= 0),
+    right_padding REAL CHECK (right_padding IS NULL OR right_padding >= 0),
     UNIQUE (page_id, sequence)
 );
 
@@ -437,6 +440,9 @@ SELECT
     pe.font_size,
     pe.h_position,
     pe.v_position,
+    pe.padding,
+    pe.vspace,
+    pe.right_padding,
     ri.title AS reference_title,
     ri.issue_year AS reference_year,
     ri.issue_date AS reference_date,

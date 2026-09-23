@@ -481,8 +481,8 @@ fun PageVisualPreview(
                         val lineSpacingFactor = 1.15
                         val lineHeightSp = (fontSizeMm * scale * lineSpacingFactor).sp
 
-                        val padding = if (isParagraph) (element.width ?: 0.0) else 0.0
-                        val rightPadding = if (isParagraph) (element.hPosition ?: padding) else 0.0
+                        val padding = if (isParagraph) (element.padding ?: 0.0) else 0.0
+                        val rightPadding = if (isParagraph) (element.rightPadding ?: padding) else 0.0
                         val textLeftMm = hSpacing + padding
                         val textWidthMm = (usableWidth - (2 * hSpacing) - padding - rightPadding).coerceAtLeast(10.0)
 
@@ -539,7 +539,7 @@ fun PageVisualPreview(
                             )
                         }
 
-                        val postSpacing = if (isParagraph && element.height != null) element.height else vSpacing
+                        val postSpacing = if (isParagraph && element.vspace != null) element.vspace else vSpacing
                         currentY += textHeightMm + postSpacing
                     } else {
                         // It's a row of ITEMS and SPACERS

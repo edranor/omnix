@@ -203,6 +203,9 @@ open class PageSetRepository(
                 font_size = entity.font_size,
                 h_position = entity.h_position,
                 v_position = entity.v_position,
+                padding = entity.padding,
+                vspace = entity.vspace,
+                right_padding = entity.right_padding,
             )
         }
     }
@@ -223,6 +226,9 @@ open class PageSetRepository(
                 font_size = entity.font_size,
                 h_position = entity.h_position,
                 v_position = entity.v_position,
+                padding = entity.padding,
+                vspace = entity.vspace,
+                right_padding = entity.right_padding,
             )
         }
     }
@@ -255,6 +261,9 @@ open class PageSetRepository(
                     font_size = element.font_size,
                     h_position = element.h_position,
                     v_position = element.v_position,
+                    padding = element.padding,
+                    vspace = element.vspace,
+                    right_padding = element.right_padding,
                 )
             }
         }

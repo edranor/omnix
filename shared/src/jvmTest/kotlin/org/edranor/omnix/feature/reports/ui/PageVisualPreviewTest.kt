@@ -542,9 +542,9 @@ class PageVisualPreviewTest {
                 elementType = "PARAGRAPH",
                 textContent = paragraphText,
                 textAlignment = "JUSTIFY",
-                width = 5.0,
-                height = 10.0,
-                hPosition = 5.0,
+                padding = 5.0,
+                vspace = 10.0,
+                rightPadding = 5.0,
                 fontSize = 11.0,
             )
 
