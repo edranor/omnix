@@ -12,6 +12,7 @@ package org.edranor.omnix.feature.catalog.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
@@ -1212,5 +1213,123 @@ class CatalogGalleryViewTest {
 
         val gap = (boundsP2.left - boundsP1.right).value
         assertEquals(20f, gap, 1.0f)
+    }
+
+    @Test
+    fun testCatalogGalleryView_breakRowOnShapeChangeTrue_fullRowOfColumns_equalWidthAndNoSqueezing() {
+        val items = (1..9).map { createDummyItem("col-$it", title = "Stamp $it") }
+        val columns = listOf(TableColumn.CoreDetail("title", "Title", coreMapping = "title"))
+
+        // Available row width = 1380 - 24 = 1356dp
+        // maxColumns = (1356 + 12) / (140 + 12) = 1368 / 152 = 9
+        // totalGaps = 8 * 12 = 96dp
+        // actualCardWidth = (1356 - 96) / 9 = 1260 / 9 = 140dp
+        composeTestRule.setContent {
+            MaterialTheme {
+                Box(modifier = Modifier.requiredWidth(1380.dp)) {
+                    CatalogGalleryView(
+                        items = items,
+                        captionFieldId = "title",
+                        allColumns = columns,
+                        onNextPage = {},
+                        itemSize = 140f,
+                        forceSquareAspect = false,
+                        showImages = true,
+                        breakRowOnShapeChange = true,
+                        columnSpacing = 12f,
+                        rowSpacing = 12f,
+                    )
+                }
+            }
+        }
+
+        val widths =
+            (1..9).map { i ->
+                val bounds = composeTestRule.onNodeWithTag("gallery_card_col-$i").getUnclippedBoundsInRoot()
+                (bounds.right - bounds.left).value
+            }
+
+        // Verify all 9 cards have equal width and none (including the 9th column) is squeezed
+        val expectedWidth = 140f
+        for (i in 0 until 9) {
+            assertEquals(expectedWidth, widths[i], 1.0f, "Card ${i + 1} width should be equal to expected width")
+        }
+        assertEquals(widths[0], widths[8], 1.0f, "The 9th card must have equal width to the 1st card and not be squeezed")
+    }
+
+    @Test
+    fun testChunkItemsByShape_withImageDetectedAspectRatios_breaksRowsWhenMetadataAbsent() {
+        val p1 = createDummyItem("p1", title = "P1")
+        val p2 = createDummyItem("p2", title = "P2")
+        val l1 = createDummyItem("l1", title = "L1")
+        val s1 = createDummyItem("s1", title = "S1")
+
+        val detectedImageRatios =
+            mapOf(
+                "p1" to 0.7f,
+                "p2" to 0.75f,
+                "l1" to 1.5f,
+                "s1" to 1.0f,
+            )
+
+        val items = listOf(p1, p2, l1, s1)
+        val rows =
+            chunkItemsByShape(
+                items = items,
+                maxColumns = 4,
+                breakOnShapeChange = true,
+                getItemShape = { item ->
+                    val detectedRatio = detectedImageRatios[item.id]
+                    val ratio = resolveItemAspectRatio(item) ?: detectedRatio
+                    classifyItemShape(ratio, forceSquareAspect = false)
+                },
+            )
+
+        assertEquals(3, rows.size)
+        assertEquals(listOf(p1, p2), rows[0])
+        assertEquals(listOf(l1), rows[1])
+        assertEquals(listOf(s1), rows[2])
+    }
+
+    @Test
+    fun testCatalogGalleryView_imageDetectedAspectRatios_breaksRowsWhenMetadataAbsent() {
+        val p1 = createDummyItem("img-p1", title = "Img Portrait").copy(primaryImage = "db://image/blob-p1")
+        val l1 = createDummyItem("img-l1", title = "Img Landscape").copy(primaryImage = "db://image/blob-l1")
+        val portraitBytes = createTestImageBytes(100, 200)
+        val landscapeBytes = createTestImageBytes(200, 100)
+
+        val columns = listOf(TableColumn.CoreDetail("title", "Title", coreMapping = "title"))
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                Box(modifier = Modifier.width(600.dp)) {
+                    CatalogGalleryView(
+                        items = listOf(p1, l1),
+                        captionFieldId = "title",
+                        allColumns = columns,
+                        onNextPage = {},
+                        itemSize = 140f,
+                        forceSquareAspect = false,
+                        showImages = true,
+                        breakRowOnShapeChange = true,
+                        onLoadImageBlob = { id ->
+                            when (id) {
+                                "blob-p1" -> portraitBytes
+                                "blob-l1" -> landscapeBytes
+                                else -> null
+                            }
+                        },
+                    )
+                }
+            }
+        }
+
+        composeTestRule.waitForIdle()
+
+        // Verify portrait and landscape cards are in separate rows after detecting image aspect ratios
+        val p1Bounds = composeTestRule.onNodeWithTag("gallery_card_img-p1").getUnclippedBoundsInRoot()
+        val l1Bounds = composeTestRule.onNodeWithTag("gallery_card_img-l1").getUnclippedBoundsInRoot()
+
+        assertTrue(l1Bounds.top >= p1Bounds.bottom, "Landscape card should break to next row below portrait card")
     }
 }

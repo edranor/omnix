@@ -48,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -381,6 +382,7 @@ fun <T : TableRowData> CatalogGalleryView(
         }
     }
 
+    val imageAspectRatios = remember { mutableStateMapOf<String, Float>() }
     var lightboxItemIndex by remember { mutableStateOf<Int?>(null) }
 
     if (!breakRowOnShapeChange) {
@@ -414,6 +416,7 @@ fun <T : TableRowData> CatalogGalleryView(
                     tools = tools,
                     onExecuteTool = { tool -> item.referenceItem?.let { ref -> onExecuteTool?.invoke(tool, ref) } },
                     onImageClick = { lightboxItemIndex = index },
+                    onAspectRatioDetected = { ratio -> imageAspectRatios[item.id] = ratio },
                 )
             }
         }
@@ -421,27 +424,32 @@ fun <T : TableRowData> CatalogGalleryView(
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val isBounded = !maxWidth.value.isNaN() && maxWidth < androidx.compose.ui.unit.Dp.Infinity && maxWidth.value > 0f
             val containerWidth = if (isBounded) maxWidth else (itemSize * 3).dp
+            val availableWidth = (containerWidth - (columnSpacing * 2).dp).coerceAtLeast(1.dp)
             val maxColumns =
-                ((containerWidth.value + columnSpacing) / (itemSize + columnSpacing)).toInt().coerceAtLeast(1)
+                ((availableWidth.value + columnSpacing) / (itemSize + columnSpacing) + 0.001f).toInt().coerceAtLeast(1)
             val totalGaps = (maxColumns - 1) * columnSpacing
             val actualCardWidth =
-                ((containerWidth.value - totalGaps) / maxColumns).coerceAtLeast(1f).dp
+                ((availableWidth.value - totalGaps) / maxColumns).coerceAtLeast(1f).dp
 
             val maxColumnsForShape =
-                remember(containerWidth, actualCardWidth, columnSpacing) {
+                remember(availableWidth, actualCardWidth, columnSpacing) {
                     { shape: ItemShape ->
                         val shapeWidth = getGalleryCardWidth(actualCardWidth, shape, breakRowOnShapeChange = true).value
-                        ((containerWidth.value + columnSpacing) / (shapeWidth + columnSpacing)).toInt().coerceAtLeast(1)
+                        ((availableWidth.value + columnSpacing) / (shapeWidth + columnSpacing) + 0.001f).toInt().coerceAtLeast(1)
                     }
                 }
 
             val rows =
-                remember(items, maxColumns, forceSquareAspect, maxColumnsForShape, allColumns) {
+                remember(items, maxColumns, forceSquareAspect, maxColumnsForShape, allColumns, imageAspectRatios.size) {
                     chunkItemsByShape(
                         items = items,
                         maxColumns = maxColumns,
                         breakOnShapeChange = true,
-                        getItemShape = { classifyItemShape(resolveItemAspectRatio(it, allColumns), forceSquareAspect) },
+                        getItemShape = {
+                            val detectedRatio = imageAspectRatios[it.id]
+                            val ratio = resolveItemAspectRatio(it, allColumns) ?: detectedRatio
+                            classifyItemShape(ratio, forceSquareAspect)
+                        },
                         maxColumnsForShape = maxColumnsForShape,
                     )
                 }
@@ -488,8 +496,10 @@ fun <T : TableRowData> CatalogGalleryView(
                     val rowItems = rows[rowIndex]
                     val rowShape =
                         rowItems.firstOrNull()?.let {
+                            val detectedRatio = imageAspectRatios[it.id]
+                            val ratio = resolveItemAspectRatio(it, allColumns) ?: detectedRatio
                             classifyItemShape(
-                                resolveItemAspectRatio(it, allColumns),
+                                ratio,
                                 forceSquareAspect,
                             )
                         }
@@ -519,6 +529,7 @@ fun <T : TableRowData> CatalogGalleryView(
                                     onExecuteTool = { tool -> item.referenceItem?.let { ref -> onExecuteTool?.invoke(tool, ref) } },
                                     onImageClick = { lightboxItemIndex = items.indexOf(item) },
                                     cardAspectRatio = rowCardAspectRatio,
+                                    onAspectRatioDetected = { ratio -> imageAspectRatios[item.id] = ratio },
                                 )
                             }
                         }
@@ -560,6 +571,7 @@ fun <T : TableRowData> CatalogGalleryView(
  * @param onImageClick Callback invoked when clicking on the card image.
  * @param modifier Optional modifier to apply to the card.
  * @param cardAspectRatio Aspect ratio (width / height) applied to the card container when images are shown.
+ * @param onAspectRatioDetected Optional callback invoked when the image aspect ratio is detected.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -580,6 +592,7 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
     onImageClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     cardAspectRatio: Float = GALLERY_CARD_ASPECT_RATIO,
+    onAspectRatioDetected: ((Float) -> Unit)? = null,
 ) {
     var isDraggingOver by remember { mutableStateOf(false) }
 
@@ -655,6 +668,7 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
                             contentScale = if (forceSquareAspect) ContentScale.Crop else ContentScale.Fit,
                             enableHoverZoom = false,
                             onImageClick = onImageClick,
+                            onAspectRatioDetected = onAspectRatioDetected,
                             targetSize = 512,
                             matchImageAspect = true,
                             contentPadding = PaddingValues(4.dp),
