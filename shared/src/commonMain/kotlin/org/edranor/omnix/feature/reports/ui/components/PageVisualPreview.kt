@@ -497,6 +497,8 @@ fun PageVisualPreview(
                     rows.add(VisualPreviewRow(currentAlignment, currentRow, currentRowFontFamily, currentRowFontSize))
                 }
 
+                var lastRowWasText = false
+
                 for (previewRow in rows) {
                     val row = previewRow.elements
                     if (row.isEmpty()) {
@@ -511,6 +513,7 @@ fun PageVisualPreview(
                         continue
                     }
                     if (firstType == PageElementType.TEXT || firstType == PageElementType.PARAGRAPH) {
+                        lastRowWasText = true
                         val element = row.first()
                         val isParagraph = firstType == PageElementType.PARAGRAPH
                         val textStr = element.textContent ?: ""
@@ -588,11 +591,15 @@ fun PageVisualPreview(
                         currentY += textHeightMm + postSpacing
                     } else {
                         // It's a row of ITEMS, IMAGES, and SPACERS
+                        if (lastRowWasText) {
+                            currentY += vSpacing
+                            lastRowWasText = false
+                        }
                         val alignment = previewRow.alignment
                         val rowFontFamily = previewRow.fontFamily
                         val rowFontSizePt = previewRow.fontSizePt
                         val rowFontSizeMm = rowFontSizePt * 0.3528
-                        val textBelowHeightMm = rowFontSizeMm + 0.5
+                        val textBelowHeightMm = rowFontSizeMm + 1.2
 
                         val mountColor = pageSet.mountColor ?: "Black"
                         val isBlackMount = mountColor.equals("Black", ignoreCase = true)
@@ -718,7 +725,7 @@ fun PageVisualPreview(
                                             Modifier
                                                 .offset(
                                                     x = (currentX * scale).dp,
-                                                    y = ((currentY + h) * scale).dp,
+                                                    y = ((currentY + h + 1.0) * scale).dp,
                                                 )
                                                 .width((w * scale).dp),
                                     ) {
@@ -805,7 +812,7 @@ fun PageVisualPreview(
                                             Modifier
                                                 .offset(
                                                     x = (captionX * scale).dp,
-                                                    y = ((currentY + h) * scale).dp,
+                                                    y = ((currentY + h + 1.0) * scale).dp,
                                                 )
                                                 .width((captionWidth * scale).dp),
                                     ) {

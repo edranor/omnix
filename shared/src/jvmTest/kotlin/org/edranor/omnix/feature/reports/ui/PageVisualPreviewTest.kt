@@ -684,4 +684,47 @@ class PageVisualPreviewTest {
         composeTestRule.onNodeWithText("Designed by Edmund Dulac (head) and Eric Gill (frame)").assertIsDisplayed()
         composeTestRule.onNodeWithText("Issued to replace the brief 1936 Edward VIII series.").assertIsDisplayed()
     }
+
+    @Test
+    fun testPageVisualPreview_rendersRowFollowingTextWithSpacingAndCaption() {
+        val descElem =
+            PageElementModel(
+                id = "elem_desc",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "TEXT",
+                textContent = "Designed by Edmund Dulac (head) and Eric Gill (frame)",
+                fontSize = 10.0,
+            )
+        val stampItem =
+            ReferenceItemModel(
+                id = "ref_item_gb471",
+                title = "1/2d Pale Green",
+                catalogCode = "GB 471",
+                issueYear = 1937L,
+            )
+        val itemElem =
+            PageElementModel(
+                id = "elem_item_gb471",
+                pageId = "page_1",
+                sequence = 2L,
+                elementType = "ITEM",
+                referenceItemId = "ref_item_gb471",
+                width = 25.0,
+                height = 30.0,
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(descElem, itemElem),
+                itemDetails = mapOf("ref_item_gb471" to stampItem),
+            )
+        }
+
+        composeTestRule.onNodeWithText("Designed by Edmund Dulac (head) and Eric Gill (frame)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("GB 471").assertIsDisplayed()
+        composeTestRule.onNodeWithText("1937").assertIsDisplayed()
+    }
 }
