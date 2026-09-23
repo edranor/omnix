@@ -43,11 +43,14 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.kamel.image.KamelImage
 import io.kamel.image.asyncPainterResource
@@ -261,6 +264,32 @@ internal fun resolvePreviewFontStyle(familyCode: String?): FontStyle {
 }
 
 /**
+ * Resolves letter spacing (kerning / tracking) for preview text to closely match
+ * AlbumEasy / PDF Type 1 font metrics (especially Helvetica vs Noto Sans on desktop).
+ *
+ * @param familyCode Font family code or alias.
+ * @param isParagraph True if the element is a multi-line paragraph.
+ */
+internal fun resolvePreviewLetterSpacing(
+    familyCode: String?,
+    isParagraph: Boolean = false,
+): TextUnit {
+    val code = familyCode?.trim()?.uppercase() ?: "HN"
+    val isSerif =
+        code.startsWith("T") || code.contains("TIMES") || code.contains("SERIF") ||
+            code.contains("ROMAN") || code.contains("GARAMOND") || code.contains("GEORGIA")
+    val isMono =
+        code.startsWith("C") || code.contains("COURIER") || code.contains("MONO") ||
+            code.contains("CONSOLAS")
+
+    return when {
+        isSerif || isMono -> 0.sp
+        isParagraph -> (-0.02).em
+        else -> (-0.015).em
+    }
+}
+
+/**
  * Resolves the effective page dimensions, margins, and headers combining page overrides, template markup, and pageSet.
  */
 internal fun resolvePageLayout(
@@ -323,6 +352,7 @@ fun PageVisualPreview(
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     templateContent: String? = null,
     modifier: Modifier = Modifier,
+    onParagraphTextLayout: ((TextLayoutResult) -> Unit)? = null,
 ) {
     if (pageSet == null) {
         Box(modifier = modifier, contentAlignment = Alignment.Center) {
@@ -388,6 +418,7 @@ fun PageVisualPreview(
                     Text(
                         text = ah.text,
                         fontSize = (albumHeaderFontMm * scale).sp,
+                        letterSpacing = resolvePreviewLetterSpacing(ah.fontFamily),
                         fontFamily = resolvePreviewFontFamily(ah.fontFamily),
                         fontWeight = resolvePreviewFontWeight(ah.fontFamily).let { if (it == FontWeight.Normal) FontWeight.Bold else it },
                         fontStyle = resolvePreviewFontStyle(ah.fontFamily),
@@ -513,6 +544,9 @@ fun PageVisualPreview(
                         continue
                     }
                     if (firstType == PageElementType.TEXT || firstType == PageElementType.PARAGRAPH) {
+                        if (lastRowWasText) {
+                            currentY += vSpacing
+                        }
                         lastRowWasText = true
                         val element = row.first()
                         val isParagraph = firstType == PageElementType.PARAGRAPH
@@ -522,13 +556,14 @@ fun PageVisualPreview(
                         val fontSizePt = element.fontSize ?: page?.fontSize ?: 10.0
                         val fontSizeMm = fontSizePt * 0.3528
                         val fontSizeSp = (fontSizeMm * scale).sp
-                        val lineSpacingFactor = if (isParagraph) 1.05 else 1.65
-                        val lineHeightSp = (fontSizeMm * scale * (if (isParagraph) lineSpacingFactor else 1.05)).sp
+                        val lineSpacingFactor = if (isParagraph) 1.05 else 1.0
+                        val lineHeightSp = (fontSizeMm * scale * lineSpacingFactor).sp
 
                         val padding = if (isParagraph) (element.padding ?: 0.0) else 0.0
                         val rightPadding = if (isParagraph) (element.rightPadding ?: padding) else 0.0
-                        val textLeftMm = hSpacing + padding
-                        val textWidthMm = (usableWidth - (2 * hSpacing) - padding - rightPadding).coerceAtLeast(10.0)
+                        val borderInset = if (layout.hasBorder) 1.6 else 0.0
+                        val textLeftMm = hSpacing + padding + borderInset
+                        val textWidthMm = (usableWidth - (2 * (hSpacing + borderInset)) - padding - rightPadding).coerceAtLeast(10.0)
 
                         // Account for wrapped lines across text width
                         val approxCharWidthMm = maxOf(fontSizeMm * 0.52, 1.0)
@@ -551,8 +586,10 @@ fun PageVisualPreview(
                             } else {
                                 lines.size
                             }
-                        val calculatedHeightMm = totalEstimatedLines * (fontSizeMm * lineSpacingFactor)
-                        val textHeightMm = maxOf(calculatedHeightMm, fontSizeMm * lineSpacingFactor)
+                        val singleLineFactor = if (fontSizePt >= 16.0) 0.9 else 0.75
+                        val effectiveFactor = if (isParagraph) lineSpacingFactor else singleLineFactor
+                        val calculatedHeightMm = totalEstimatedLines * (fontSizeMm * effectiveFactor)
+                        val textHeightMm = maxOf(calculatedHeightMm, fontSizeMm * effectiveFactor)
 
                         val (boxAlignment, textAlignment) =
                             when (element.textAlignment) {
@@ -579,11 +616,13 @@ fun PageVisualPreview(
                                 text = if (isParagraph) lines.joinToString("\n\n") else textStr,
                                 fontSize = fontSizeSp,
                                 lineHeight = lineHeightSp,
+                                letterSpacing = resolvePreviewLetterSpacing(fontCode, isParagraph),
                                 fontFamily = resolvePreviewFontFamily(fontCode),
                                 fontWeight = resolvePreviewFontWeight(fontCode),
                                 fontStyle = resolvePreviewFontStyle(fontCode),
                                 textAlign = textAlignment,
                                 modifier = Modifier.fillMaxWidth().align(boxAlignment),
+                                onTextLayout = if (isParagraph) onParagraphTextLayout else null,
                             )
                         }
 
@@ -599,7 +638,8 @@ fun PageVisualPreview(
                         val rowFontFamily = previewRow.fontFamily
                         val rowFontSizePt = previewRow.fontSizePt
                         val rowFontSizeMm = rowFontSizePt * 0.3528
-                        val textBelowHeightMm = rowFontSizeMm + 1.2
+                        val captionGapMm = 1.4
+                        val textBelowHeightMm = rowFontSizeMm + captionGapMm
 
                         val mountColor = pageSet.mountColor ?: "Black"
                         val isBlackMount = mountColor.equals("Black", ignoreCase = true)
@@ -725,7 +765,7 @@ fun PageVisualPreview(
                                             Modifier
                                                 .offset(
                                                     x = (currentX * scale).dp,
-                                                    y = ((currentY + h + 1.0) * scale).dp,
+                                                    y = ((currentY + h + captionGapMm) * scale).dp,
                                                 )
                                                 .width((w * scale).dp),
                                     ) {
@@ -734,6 +774,7 @@ fun PageVisualPreview(
                                                 text = catCode,
                                                 fontSize = (rowFontSizeMm * scale).sp,
                                                 lineHeight = (rowFontSizeMm * scale).sp,
+                                                letterSpacing = resolvePreviewLetterSpacing(rowFontFamily),
                                                 fontFamily = resolvePreviewFontFamily(rowFontFamily),
                                                 color = Color.DarkGray,
                                                 modifier = Modifier.align(Alignment.TopStart),
@@ -746,6 +787,7 @@ fun PageVisualPreview(
                                                 text = yearStr,
                                                 fontSize = (rowFontSizeMm * scale).sp,
                                                 lineHeight = (rowFontSizeMm * scale).sp,
+                                                letterSpacing = resolvePreviewLetterSpacing(rowFontFamily),
                                                 fontFamily = resolvePreviewFontFamily(rowFontFamily),
                                                 color = Color.DarkGray,
                                                 modifier = Modifier.align(Alignment.TopEnd),
@@ -812,7 +854,7 @@ fun PageVisualPreview(
                                             Modifier
                                                 .offset(
                                                     x = (captionX * scale).dp,
-                                                    y = ((currentY + h + 1.0) * scale).dp,
+                                                    y = ((currentY + h + captionGapMm) * scale).dp,
                                                 )
                                                 .width((captionWidth * scale).dp),
                                     ) {
@@ -820,6 +862,7 @@ fun PageVisualPreview(
                                             text = element.imageCaption,
                                             fontSize = (rowFontSizeMm * scale).sp,
                                             lineHeight = (rowFontSizeMm * scale).sp,
+                                            letterSpacing = resolvePreviewLetterSpacing(rowFontFamily),
                                             fontFamily = resolvePreviewFontFamily(rowFontFamily),
                                             color = Color.DarkGray,
                                             modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),

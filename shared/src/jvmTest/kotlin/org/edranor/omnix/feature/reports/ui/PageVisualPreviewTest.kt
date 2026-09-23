@@ -21,9 +21,12 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.reports.domain.PageElementModel
 import org.edranor.omnix.feature.reports.domain.PageModel
@@ -39,6 +42,7 @@ import org.edranor.omnix.feature.reports.ui.components.resolvePageLayout
 import org.edranor.omnix.feature.reports.ui.components.resolvePreviewFontFamily
 import org.edranor.omnix.feature.reports.ui.components.resolvePreviewFontStyle
 import org.edranor.omnix.feature.reports.ui.components.resolvePreviewFontWeight
+import org.edranor.omnix.feature.reports.ui.components.resolvePreviewLetterSpacing
 import org.junit.Rule
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -438,6 +442,17 @@ class PageVisualPreviewTest {
     }
 
     @Test
+    fun testResolvePreviewLetterSpacing_returnsTighterKerningForSansSerif() {
+        assertEquals((-0.02).em, resolvePreviewLetterSpacing("HN", isParagraph = true))
+        assertEquals((-0.015).em, resolvePreviewLetterSpacing("HN", isParagraph = false))
+        assertEquals((-0.015).em, resolvePreviewLetterSpacing("HB", isParagraph = false))
+        assertEquals((-0.015).em, resolvePreviewLetterSpacing("HI", isParagraph = false))
+        assertEquals(0.sp, resolvePreviewLetterSpacing("TB", isParagraph = true))
+        assertEquals(0.sp, resolvePreviewLetterSpacing("TN", isParagraph = false))
+        assertEquals(0.sp, resolvePreviewLetterSpacing("CN", isParagraph = false))
+    }
+
+    @Test
     fun testPageVisualPreview_renders114CharFooterAndAlbumHeaderAboveBorder() {
         val full114CharFooter =
             "Recess-printed (intaglio) by Waterlow & Sons on paper watermarked with the Royal Cypher (Imperial Crown over G VI R)."
@@ -559,6 +574,81 @@ class PageVisualPreviewTest {
         }
 
         composeTestRule.onNodeWithText(paragraphText).assertIsDisplayed()
+    }
+
+    @Test
+    fun testPageVisualPreview_paragraphLineWrappingMatchesPdfMetrics() {
+        val fullParagraph =
+            "Issued to replace the brief 1936 Edward VIII series following the coronation of King George VI. The " +
+                "effigy was sculpted in bas-relief by Edmund Dulac after Hugh Cecil’s photographic portrait. The " +
+                "frames and lettering for the ½d to 6d values were designed by Eric Gill, incorporating the floral " +
+                "emblems of the four home nations, while the 7d to 1s denominations were designed entirely by " +
+                "Dulac. Printed by Harrison & Sons in photogravure on paper watermarked Multiple Royal Cypher " +
+                "(GVI R and Crown). Replaced in 1941–1942 by the \"Pale Colours\" issue due to wartime ink " +
+                "economies."
+
+        val paragraphElem =
+            PageElementModel(
+                id = "elem_para_full",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "PARAGRAPH",
+                textContent = fullParagraph,
+                textAlignment = "JUSTIFY",
+                padding = 0.0,
+                vspace = 0.0,
+                rightPadding = 0.0,
+                fontSize = 10.0,
+            )
+
+        val template =
+            """
+            ALBUM_PAGES_SIZE (210.0 297.0)
+            ALBUM_PAGES_MARGINS (20.0 20.0 20.0 20.0)
+            ALBUM_PAGES_SPACING (5.0 5.0)
+            ALBUM_PAGES_BORDER (0.5 0.1 0.0 1.0)
+            """.trimIndent()
+
+        var capturedLayout: TextLayoutResult? = null
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet =
+                    samplePageSet.copy(
+                        pageWidth = 210.0,
+                        pageHeight = 297.0,
+                        leftMargin = 20.0,
+                        rightMargin = 20.0,
+                        horizontalSpacing = 5.0,
+                    ),
+                page = samplePage.copy(fontSize = 10.0),
+                elements = listOf(paragraphElem),
+                itemDetails = emptyMap(),
+                templateContent = template,
+                onParagraphTextLayout = { capturedLayout = it },
+            )
+        }
+
+        val layout = capturedLayout ?: error("capturedLayout was null")
+        // Verify it wraps into 7 lines exactly matching the AlbumEasy PDF
+        assertEquals(7, layout.lineCount)
+
+        // Verify each line matches the exact word boundaries of AlbumEasy PDF
+        val line0 = fullParagraph.substring(layout.getLineStart(0), layout.getLineEnd(0)).trim()
+        val line1 = fullParagraph.substring(layout.getLineStart(1), layout.getLineEnd(1)).trim()
+        val line2 = fullParagraph.substring(layout.getLineStart(2), layout.getLineEnd(2)).trim()
+        val line3 = fullParagraph.substring(layout.getLineStart(3), layout.getLineEnd(3)).trim()
+        val line4 = fullParagraph.substring(layout.getLineStart(4), layout.getLineEnd(4)).trim()
+        val line5 = fullParagraph.substring(layout.getLineStart(5), layout.getLineEnd(5)).trim()
+        val line6 = fullParagraph.substring(layout.getLineStart(6), layout.getLineEnd(6)).trim()
+
+        assertTrue(line0.endsWith("The"), "Line 0 should end with 'The', was: '$line0'")
+        assertTrue(line1.endsWith("The"), "Line 1 should end with 'The', was: '$line1'")
+        assertTrue(line2.endsWith("floral"), "Line 2 should end with 'floral', was: '$line2'")
+        assertTrue(line3.endsWith("by"), "Line 3 should end with 'by', was: '$line3'")
+        assertTrue(line4.endsWith("Cypher"), "Line 4 should end with 'Cypher', was: '$line4'")
+        assertTrue(line5.endsWith("ink"), "Line 5 should end with 'ink', was: '$line5'")
+        assertEquals("economies.", line6)
     }
 
     @Test
