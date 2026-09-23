@@ -324,13 +324,77 @@ private fun ItemDetailsRoute(
     dest: AppDestination.ItemDetails,
     onBack: () -> Unit,
 ) {
-    val itemViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.catalog.presentation.ItemDetailsViewModel>()
+    if (dest.source == ItemDetailsSource.Inventory) {
+        InventoryItemDetailsRoute(dest = dest, onBack = onBack)
+    } else {
+        CatalogItemDetailsRoute(dest = dest, onBack = onBack)
+    }
+}
+
+@Composable
+private fun InventoryItemDetailsRoute(
+    dest: AppDestination.ItemDetails,
+    onBack: () -> Unit,
+) {
+    val inventoryViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel>()
     val catalogViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.catalog.presentation.CatalogViewModel>()
+    val inventoryState by inventoryViewModel.state.collectAsState()
+    val catalogState by catalogViewModel.state.collectAsState()
+
+    ItemDetailsScreenContent(
+        dest = dest,
+        onBack = onBack,
+        catalogViewModel = catalogViewModel,
+        searchQuery = inventoryState.searchQuery,
+        sortQuery = inventoryState.sortQuery,
+        activeCategoryId = inventoryState.activeCategoryId,
+        activeDatabaseName = inventoryState.activeDatabaseName,
+        categories = inventoryState.categories,
+        totalCount = catalogState.totalItems,
+        databaseTotalItems = catalogState.databaseTotalItems,
+    )
+}
+
+@Composable
+private fun CatalogItemDetailsRoute(
+    dest: AppDestination.ItemDetails,
+    onBack: () -> Unit,
+) {
+    val catalogViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.catalog.presentation.CatalogViewModel>()
+    val catalogState by catalogViewModel.state.collectAsState()
+
+    ItemDetailsScreenContent(
+        dest = dest,
+        onBack = onBack,
+        catalogViewModel = catalogViewModel,
+        searchQuery = catalogState.searchQuery,
+        sortQuery = catalogState.sortQuery,
+        activeCategoryId = catalogState.activeCategoryId,
+        activeDatabaseName = catalogState.activeDatabaseName,
+        categories = catalogState.categories,
+        totalCount = catalogState.totalItems,
+        databaseTotalItems = catalogState.databaseTotalItems,
+    )
+}
+
+@Composable
+private fun ItemDetailsScreenContent(
+    dest: AppDestination.ItemDetails,
+    onBack: () -> Unit,
+    catalogViewModel: org.edranor.omnix.feature.catalog.presentation.CatalogViewModel,
+    searchQuery: String,
+    sortQuery: String,
+    activeCategoryId: String?,
+    activeDatabaseName: String?,
+    categories: List<org.edranor.omnix.feature.referencedata.domain.CategoryModel>,
+    totalCount: Long,
+    databaseTotalItems: Long,
+) {
+    val itemViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.catalog.presentation.ItemDetailsViewModel>()
     val layoutViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.catalog.presentation.CatalogLayoutViewModel>()
     val settingsViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.settings.presentation.SettingsViewModel>()
     val datasetsViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel>()
 
-    val catalogState by catalogViewModel.state.collectAsState()
     val savedDatasets by datasetsViewModel.savedDatasets.collectAsState()
     val layoutState by layoutViewModel.state.collectAsState()
     val itemSettingsState by settingsViewModel.state.collectAsState()
@@ -346,14 +410,6 @@ private fun ItemDetailsRoute(
         coreSchema = catalogViewModel.getCoreSchema()
     }
 
-    val isFromInventory = dest.source == ItemDetailsSource.Inventory
-    val inventoryViewModel =
-        if (isFromInventory) {
-            org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel>()
-        } else {
-            null
-        }
-    val inventoryState = inventoryViewModel?.state?.collectAsState()?.value
     val itemState by itemViewModel.state.collectAsState()
 
     org.edranor.omnix.feature.catalog.ui.ReferenceItemDetailsScreen(
@@ -366,14 +422,14 @@ private fun ItemDetailsRoute(
         onLoadImageBlob = itemViewModel::loadImageBlob,
         onGetOrphanKeys = itemViewModel::getOrphanKeys,
         onSearchReferenceItem = itemViewModel::searchReferenceItems,
-        searchQuery = if (isFromInventory && inventoryState != null) inventoryState.searchQuery else catalogState.searchQuery,
-        sortQuery = if (isFromInventory && inventoryState != null) inventoryState.sortQuery else catalogState.sortQuery,
-        activeCategoryId = if (isFromInventory && inventoryState != null) inventoryState.activeCategoryId else catalogState.activeCategoryId,
-        activeDatabaseName = if (isFromInventory && inventoryState != null) inventoryState.activeDatabaseName else catalogState.activeDatabaseName,
-        categories = if (isFromInventory && inventoryState != null) inventoryState.categories else catalogState.categories,
+        searchQuery = searchQuery,
+        sortQuery = sortQuery,
+        activeCategoryId = activeCategoryId,
+        activeDatabaseName = activeDatabaseName,
+        categories = categories,
         savedDatasets = savedDatasets,
-        totalCount = catalogState.totalItems,
-        databaseTotalItems = catalogState.databaseTotalItems,
+        totalCount = totalCount,
+        databaseTotalItems = databaseTotalItems,
         layoutState = layoutState,
         onUpdateDetailSettings = layoutViewModel.layoutManager::updateDetailSettings,
         onUpdateEditSettings = layoutViewModel.layoutManager::updateEditSettings,
