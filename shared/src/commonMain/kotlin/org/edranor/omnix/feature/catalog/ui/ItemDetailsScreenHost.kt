@@ -1,0 +1,188 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.catalog.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import org.edranor.omnix.feature.catalog.domain.FieldDefinition
+import org.edranor.omnix.feature.catalog.presentation.CatalogLayoutViewModel
+import org.edranor.omnix.feature.catalog.presentation.CatalogViewModel
+import org.edranor.omnix.feature.catalog.presentation.ItemDetailsViewModel
+import org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel
+import org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel
+import org.edranor.omnix.feature.referencedata.domain.CategoryModel
+import org.edranor.omnix.feature.settings.presentation.SettingsViewModel
+import org.edranor.omnix.ui.navigation.AppDestination
+import org.edranor.omnix.ui.navigation.ItemDetailsSource
+import org.koin.compose.viewmodel.koinViewModel
+
+/**
+ * Host composable for the reference item details screen.
+ * Orchestrates multi-ViewModel lifecycle and state collection, isolating
+ * navigation routing from sub-ViewModel coordination.
+ */
+@Composable
+fun ItemDetailsScreenHost(
+    dest: AppDestination.ItemDetails,
+    onBack: () -> Unit,
+) {
+    if (dest.source == ItemDetailsSource.Inventory) {
+        InventoryItemDetailsRoute(dest = dest, onBack = onBack)
+    } else {
+        CatalogItemDetailsRoute(dest = dest, onBack = onBack)
+    }
+}
+
+@Composable
+private fun InventoryItemDetailsRoute(
+    dest: AppDestination.ItemDetails,
+    onBack: () -> Unit,
+) {
+    val inventoryViewModel = koinViewModel<InventoryListViewModel>()
+    val catalogViewModel = koinViewModel<CatalogViewModel>()
+    val inventoryState by inventoryViewModel.state.collectAsState()
+    val catalogState by catalogViewModel.state.collectAsState()
+
+    ItemDetailsScreenContent(
+        dest = dest,
+        onBack = onBack,
+        catalogViewModel = catalogViewModel,
+        searchQuery = inventoryState.searchQuery,
+        sortQuery = inventoryState.sortQuery,
+        activeCategoryId = inventoryState.activeCategoryId,
+        activeDatabaseName = inventoryState.activeDatabaseName,
+        categories = inventoryState.categories,
+        totalCount = catalogState.totalItems,
+        databaseTotalItems = catalogState.databaseTotalItems,
+    )
+}
+
+@Composable
+private fun CatalogItemDetailsRoute(
+    dest: AppDestination.ItemDetails,
+    onBack: () -> Unit,
+) {
+    val catalogViewModel = koinViewModel<CatalogViewModel>()
+    val catalogState by catalogViewModel.state.collectAsState()
+
+    ItemDetailsScreenContent(
+        dest = dest,
+        onBack = onBack,
+        catalogViewModel = catalogViewModel,
+        searchQuery = catalogState.searchQuery,
+        sortQuery = catalogState.sortQuery,
+        activeCategoryId = catalogState.activeCategoryId,
+        activeDatabaseName = catalogState.activeDatabaseName,
+        categories = catalogState.categories,
+        totalCount = catalogState.totalItems,
+        databaseTotalItems = catalogState.databaseTotalItems,
+    )
+}
+
+@Suppress("LongParameterList")
+@Composable
+private fun ItemDetailsScreenContent(
+    dest: AppDestination.ItemDetails,
+    onBack: () -> Unit,
+    catalogViewModel: CatalogViewModel,
+    searchQuery: String,
+    sortQuery: String,
+    activeCategoryId: String?,
+    activeDatabaseName: String?,
+    categories: List<CategoryModel>,
+    totalCount: Long,
+    databaseTotalItems: Long,
+) {
+    val itemViewModel = koinViewModel<ItemDetailsViewModel>()
+    val layoutViewModel = koinViewModel<CatalogLayoutViewModel>()
+    val settingsViewModel = koinViewModel<SettingsViewModel>()
+    val datasetsViewModel = koinViewModel<SavedDatasetsViewModel>()
+
+    val savedDatasets by datasetsViewModel.savedDatasets.collectAsState()
+    val layoutState by layoutViewModel.state.collectAsState()
+    val itemSettingsState by settingsViewModel.state.collectAsState()
+    val showCatalogsAsTab = itemSettingsState.showCatalogsAsTab
+    val showTagsAsTab = itemSettingsState.showTagsAsTab
+
+    var coreSchema by remember {
+        mutableStateOf(
+            emptyList<FieldDefinition>(),
+        )
+    }
+    LaunchedEffect(Unit) {
+        coreSchema = catalogViewModel.getCoreSchema()
+    }
+
+    val itemState by itemViewModel.state.collectAsState()
+
+    ReferenceItemDetailsScreen(
+        navigationContext =
+            ItemDetailsNavigationContext(
+                itemId = dest.itemId,
+                startInEditMode = dest.startInEditMode,
+                onBack = onBack,
+                searchQuery = searchQuery,
+                sortQuery = sortQuery,
+                activeCategoryId = activeCategoryId,
+                activeDatabaseName = activeDatabaseName,
+                categories = categories,
+                savedDatasets = savedDatasets,
+                totalCount = totalCount,
+                databaseTotalItems = databaseTotalItems,
+            ),
+        displayState =
+            ItemDetailsDisplayState(
+                state = itemState,
+                layoutState = layoutState,
+                coreSchema = coreSchema,
+                showCatalogsAsTab = showCatalogsAsTab,
+                showTagsAsTab = showTagsAsTab,
+            ),
+        layoutActions =
+            ItemDetailsLayoutActions(
+                onUpdateDetailSettings = layoutViewModel.layoutManager::updateDetailSettings,
+                onUpdateEditSettings = layoutViewModel.layoutManager::updateEditSettings,
+                onReloadLayout = layoutViewModel::reloadLayout,
+                onResetToBlueprint = layoutViewModel.layoutManager::resetToBlueprint,
+                onSetActiveCategory = layoutViewModel::setActiveCategory,
+                onUpdateShowTagsAsTab = {
+                    settingsViewModel.processIntent(
+                        SettingsViewModel.Intent.UpdateShowTagsAsTab(it),
+                    )
+                },
+                onUpdateShowCatalogsAsTab = {
+                    settingsViewModel.processIntent(
+                        SettingsViewModel.Intent.UpdateShowCatalogsAsTab(it),
+                    )
+                },
+            ),
+        actions =
+            ItemDetailsActions(
+                onIntent = itemViewModel::processIntent,
+                uiEvents = itemViewModel.uiEvents,
+                onLoadImageBlob = itemViewModel::loadImageBlob,
+                onGetOrphanKeys = itemViewModel::getOrphanKeys,
+                onSearchReferenceItem = itemViewModel::searchReferenceItems,
+            ),
+    )
+}

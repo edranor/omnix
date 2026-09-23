@@ -23,7 +23,6 @@ import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +34,7 @@ import kotlinx.coroutines.launch
 import org.edranor.omnix.di.appModule
 import org.edranor.omnix.di.repositoryModule
 import org.edranor.omnix.feature.catalog.ui.CatalogScreen
+import org.edranor.omnix.feature.catalog.ui.ItemDetailsScreenHost
 import org.edranor.omnix.feature.referencedata.ui.ReferenceDataScreen
 import org.edranor.omnix.feature.settings.ui.SettingsScreen
 import org.edranor.omnix.theme.DarkColors
@@ -247,7 +247,7 @@ fun App(
                                 navigationStack.popBack(fallback = AppDestination.Settings)
                             })
                         is AppDestination.ItemDetails ->
-                            ItemDetailsRoute(
+                            ItemDetailsScreenHost(
                                 dest = dest,
                                 onBack = {
                                     navigationStack.popBack(fallback = AppDestination.Catalog)
@@ -306,151 +306,4 @@ fun App(
             content = koinContent,
         )
     }
-}
-
-@Composable
-private fun ItemDetailsRoute(
-    dest: AppDestination.ItemDetails,
-    onBack: () -> Unit,
-) {
-    if (dest.source == ItemDetailsSource.Inventory) {
-        InventoryItemDetailsRoute(dest = dest, onBack = onBack)
-    } else {
-        CatalogItemDetailsRoute(dest = dest, onBack = onBack)
-    }
-}
-
-@Composable
-private fun InventoryItemDetailsRoute(
-    dest: AppDestination.ItemDetails,
-    onBack: () -> Unit,
-) {
-    val inventoryViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel>()
-    val catalogViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.catalog.presentation.CatalogViewModel>()
-    val inventoryState by inventoryViewModel.state.collectAsState()
-    val catalogState by catalogViewModel.state.collectAsState()
-
-    ItemDetailsScreenContent(
-        dest = dest,
-        onBack = onBack,
-        catalogViewModel = catalogViewModel,
-        searchQuery = inventoryState.searchQuery,
-        sortQuery = inventoryState.sortQuery,
-        activeCategoryId = inventoryState.activeCategoryId,
-        activeDatabaseName = inventoryState.activeDatabaseName,
-        categories = inventoryState.categories,
-        totalCount = catalogState.totalItems,
-        databaseTotalItems = catalogState.databaseTotalItems,
-    )
-}
-
-@Composable
-private fun CatalogItemDetailsRoute(
-    dest: AppDestination.ItemDetails,
-    onBack: () -> Unit,
-) {
-    val catalogViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.catalog.presentation.CatalogViewModel>()
-    val catalogState by catalogViewModel.state.collectAsState()
-
-    ItemDetailsScreenContent(
-        dest = dest,
-        onBack = onBack,
-        catalogViewModel = catalogViewModel,
-        searchQuery = catalogState.searchQuery,
-        sortQuery = catalogState.sortQuery,
-        activeCategoryId = catalogState.activeCategoryId,
-        activeDatabaseName = catalogState.activeDatabaseName,
-        categories = catalogState.categories,
-        totalCount = catalogState.totalItems,
-        databaseTotalItems = catalogState.databaseTotalItems,
-    )
-}
-
-@Composable
-private fun ItemDetailsScreenContent(
-    dest: AppDestination.ItemDetails,
-    onBack: () -> Unit,
-    catalogViewModel: org.edranor.omnix.feature.catalog.presentation.CatalogViewModel,
-    searchQuery: String,
-    sortQuery: String,
-    activeCategoryId: String?,
-    activeDatabaseName: String?,
-    categories: List<org.edranor.omnix.feature.referencedata.domain.CategoryModel>,
-    totalCount: Long,
-    databaseTotalItems: Long,
-) {
-    val itemViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.catalog.presentation.ItemDetailsViewModel>()
-    val layoutViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.catalog.presentation.CatalogLayoutViewModel>()
-    val settingsViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.settings.presentation.SettingsViewModel>()
-    val datasetsViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel>()
-
-    val savedDatasets by datasetsViewModel.savedDatasets.collectAsState()
-    val layoutState by layoutViewModel.state.collectAsState()
-    val itemSettingsState by settingsViewModel.state.collectAsState()
-    val showCatalogsAsTab = itemSettingsState.showCatalogsAsTab
-    val showTagsAsTab = itemSettingsState.showTagsAsTab
-
-    var coreSchema by remember {
-        mutableStateOf(
-            emptyList<org.edranor.omnix.feature.catalog.domain.FieldDefinition>(),
-        )
-    }
-    LaunchedEffect(Unit) {
-        coreSchema = catalogViewModel.getCoreSchema()
-    }
-
-    val itemState by itemViewModel.state.collectAsState()
-
-    org.edranor.omnix.feature.catalog.ui.ReferenceItemDetailsScreen(
-        navigationContext =
-            org.edranor.omnix.feature.catalog.ui.ItemDetailsNavigationContext(
-                itemId = dest.itemId,
-                startInEditMode = dest.startInEditMode,
-                onBack = onBack,
-                searchQuery = searchQuery,
-                sortQuery = sortQuery,
-                activeCategoryId = activeCategoryId,
-                activeDatabaseName = activeDatabaseName,
-                categories = categories,
-                savedDatasets = savedDatasets,
-                totalCount = totalCount,
-                databaseTotalItems = databaseTotalItems,
-            ),
-        displayState =
-            org.edranor.omnix.feature.catalog.ui.ItemDetailsDisplayState(
-                state = itemState,
-                layoutState = layoutState,
-                coreSchema = coreSchema,
-                showCatalogsAsTab = showCatalogsAsTab,
-                showTagsAsTab = showTagsAsTab,
-            ),
-        layoutActions =
-            org.edranor.omnix.feature.catalog.ui.ItemDetailsLayoutActions(
-                onUpdateDetailSettings = layoutViewModel.layoutManager::updateDetailSettings,
-                onUpdateEditSettings = layoutViewModel.layoutManager::updateEditSettings,
-                onReloadLayout = layoutViewModel::reloadLayout,
-                onResetToBlueprint = layoutViewModel.layoutManager::resetToBlueprint,
-                onSetActiveCategory = layoutViewModel::setActiveCategory,
-                onUpdateShowTagsAsTab = {
-                    settingsViewModel.processIntent(
-                        org.edranor.omnix.feature.settings.presentation.SettingsViewModel.Intent.UpdateShowTagsAsTab(it),
-                    )
-                },
-                onUpdateShowCatalogsAsTab = {
-                    settingsViewModel.processIntent(
-                        org.edranor.omnix.feature.settings.presentation.SettingsViewModel.Intent.UpdateShowCatalogsAsTab(
-                            it,
-                        ),
-                    )
-                },
-            ),
-        actions =
-            org.edranor.omnix.feature.catalog.ui.ItemDetailsActions(
-                onIntent = itemViewModel::processIntent,
-                uiEvents = itemViewModel.uiEvents,
-                onLoadImageBlob = itemViewModel::loadImageBlob,
-                onGetOrphanKeys = itemViewModel::getOrphanKeys,
-                onSearchReferenceItem = itemViewModel::searchReferenceItems,
-            ),
-    )
 }
