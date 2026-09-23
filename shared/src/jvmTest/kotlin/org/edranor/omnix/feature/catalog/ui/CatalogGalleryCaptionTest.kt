@@ -240,7 +240,10 @@ class CatalogGalleryCaptionTest {
 
         // All fields empty in a template expression -> returns null
         val noRefRow = InventoryItemDetailsModel(emptyInvItem, null)
-        assertNull(evaluateGalleryCaption("{Catalog Ref} {Condition Code}", noRefRow, allColumns))
+        assertNull(evaluateGalleryCaption("{Location} {Condition Code}", noRefRow, allColumns))
+        // Catalog Ref defaults to "n/a" when referenceItem is missing
+        assertEquals("n/a", evaluateGalleryCaption("{Catalog Ref} {Condition Code}", noRefRow, allColumns))
+        assertEquals("n/a", evaluateGalleryCaption("Catalog Ref", noRefRow, allColumns))
     }
 
     @Test
@@ -278,6 +281,7 @@ class CatalogGalleryCaptionTest {
         val itemWithoutCondition =
             inventoryItem.copy(
                 conditionCode = null,
+                conditionName = null,
             )
         val rowWithoutCondition = InventoryItemDetailsModel(itemWithoutCondition, referenceItem)
 
@@ -299,9 +303,14 @@ class CatalogGalleryCaptionTest {
 
         // When all tokens are null/empty, separators must not remain as ghost text
         val noRefRow = InventoryItemDetailsModel(itemWithoutCondition, null)
-        assertNull(evaluateGalleryCaption("{Catalog Ref} - {Condition Code}", noRefRow, allColumns))
-        assertNull(evaluateGalleryCaption("{Catalog Ref}, {Condition Code}", noRefRow, allColumns))
-        assertNull(evaluateGalleryCaption("Ref: {Catalog Ref}", noRefRow, allColumns))
+        assertNull(evaluateGalleryCaption("{Condition} - {Condition Code}", noRefRow, allColumns))
+        assertNull(evaluateGalleryCaption("{Condition}, {Condition Code}", noRefRow, allColumns))
+        assertNull(evaluateGalleryCaption("Grade: {Condition Code}", noRefRow, allColumns))
+
+        // When Catalog Ref is missing, it evaluates to "n/a"
+        assertEquals("n/a", evaluateGalleryCaption("{Catalog Ref} - {Condition Code}", noRefRow, allColumns))
+        assertEquals("n/a", evaluateGalleryCaption("{Catalog Ref}, {Condition Code}", noRefRow, allColumns))
+        assertEquals("Ref: n/a", evaluateGalleryCaption("Ref: {Catalog Ref}", noRefRow, allColumns))
     }
 
     @Test
@@ -338,5 +347,77 @@ class CatalogGalleryCaptionTest {
         assertEquals("50.0", evaluateGalleryCaption("{Unrealized Gain / Loss}", row, emptyList()))
         assertEquals("50.0", evaluateGalleryCaption("{Unrealized Gain/Loss}", row, emptyList()))
         assertEquals("25.5", evaluateGalleryCaption("{Gain / Loss}", row, emptyList()))
+    }
+
+    @Test
+    fun testIsCatalogRefField() {
+        assertEquals(true, isCatalogRefField("Catalog Ref"))
+        assertEquals(true, isCatalogRefField("catalog_code"))
+        assertEquals(true, isCatalogRefField("catalogCode"))
+        assertEquals(true, isCatalogRefField("catalog_ref"))
+        assertEquals(true, isCatalogRefField("catalog"))
+        assertEquals(true, isCatalogRefField("item.Catalog Ref"))
+        assertEquals(true, isCatalogRefField("ref.catalog_code"))
+        assertEquals(false, isCatalogRefField("title"))
+        assertEquals(false, isCatalogRefField("Location"))
+        assertEquals(false, isCatalogRefField("Condition Code"))
+
+        val customCol = TableColumn.CoreDetail("ref_num", "Ref Num", coreMapping = "catalog_code")
+        assertEquals(true, isCatalogRefField("ref_num", listOf(customCol)))
+        assertEquals(true, isCatalogRefField("Ref Num", listOf(customCol)))
+    }
+
+    @Test
+    fun testCatalogRefDisplaysNaWhenNotPresent() {
+        val itemWithoutRef =
+            referenceItem.copy(
+                catalogCode = null,
+            )
+        val itemWithBlankRef =
+            referenceItem.copy(
+                catalogCode = "   ",
+            )
+
+        // ReferenceItemModel directly (Catalog view)
+        assertEquals("n/a", evaluateGalleryCaption("Catalog Ref", itemWithoutRef, allColumns))
+        assertEquals("n/a", evaluateGalleryCaption("Catalog Ref", itemWithBlankRef, allColumns))
+        assertEquals("n/a", evaluateGalleryCaption("{Catalog Ref}", itemWithoutRef, allColumns))
+        assertEquals("n/a", evaluateGalleryCaption("catalog_code", itemWithoutRef, allColumns))
+        assertEquals("n/a", evaluateGalleryCaption("catalogCode", itemWithoutRef, allColumns))
+        assertEquals("n/a", evaluateGalleryCaption("{item.Catalog Ref}", itemWithoutRef, allColumns))
+        assertEquals("n/a", evaluateGalleryCaption("item.catalog_code", itemWithoutRef, allColumns))
+
+        // Template with explicit fallback should still respect explicit fallback
+        assertEquals("Custom", evaluateGalleryCaption("{Catalog Ref|Custom}", itemWithoutRef, allColumns))
+        assertEquals("None", evaluateGalleryCaption("{Catalog Ref|None}", itemWithoutRef, allColumns))
+
+        // InventoryItemDetailsModel with missing/blank reference item
+        val invRowWithoutRef =
+            InventoryItemDetailsModel(
+                inventoryItem = inventoryItem,
+                referenceItem = itemWithoutRef,
+            )
+        assertEquals("n/a", evaluateGalleryCaption("Catalog Ref", invRowWithoutRef, allColumns))
+        assertEquals("n/a", evaluateGalleryCaption("{Catalog Ref}", invRowWithoutRef, allColumns))
+        val invRowNoCond = invRowWithoutRef.copy(inventoryItem = inventoryItem.copy(conditionCode = null))
+        assertEquals(
+            "n/a",
+            evaluateGalleryCaption("{Catalog Ref} {Condition Code}", invRowNoCond, allColumns),
+        )
+        assertEquals("n/a MNH", evaluateGalleryCaption("{Catalog Ref} {Condition}", invRowWithoutRef, allColumns))
+
+        // InventoryItemDetailsModel with null referenceItem entirely
+        val invRowNullRef =
+            InventoryItemDetailsModel(
+                inventoryItem = inventoryItem,
+                referenceItem = null,
+            )
+        assertEquals("n/a", evaluateGalleryCaption("Catalog Ref", invRowNullRef, allColumns))
+        assertEquals("n/a", evaluateGalleryCaption("{Catalog Ref}", invRowNullRef, allColumns))
+
+        // When Catalog Ref is present, actual value is displayed
+        val itemWithRef = referenceItem.copy(catalogCode = "GB-462")
+        assertEquals("GB-462", evaluateGalleryCaption("Catalog Ref", itemWithRef, allColumns))
+        assertEquals("GB-462", evaluateGalleryCaption("{Catalog Ref}", itemWithRef, allColumns))
     }
 }

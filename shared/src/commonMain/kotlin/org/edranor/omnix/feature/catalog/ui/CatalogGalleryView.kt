@@ -726,10 +726,54 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
 }
 
 /**
+ * Checks whether the given field identifier or token refers to a catalog reference / code field.
+ */
+fun isCatalogRefField(
+    fieldKeyOrName: String,
+    allColumns: List<TableColumn> = emptyList(),
+): Boolean {
+    val raw = fieldKeyOrName.trim()
+    if (raw.isEmpty()) return false
+    val clean =
+        when {
+            raw.startsWith("item.", ignoreCase = true) -> raw.substring(5).trim()
+            raw.startsWith("inventory.", ignoreCase = true) -> raw.substring(10).trim()
+            raw.startsWith("inv.", ignoreCase = true) -> raw.substring(4).trim()
+            raw.startsWith("ref.", ignoreCase = true) -> raw.substring(4).trim()
+            else -> raw
+        }
+
+    val normalized = clean.lowercase().replace(" ", "").replace("_", "").replace("-", "")
+    if (normalized == "catalogref" || normalized == "catalogcode" || normalized == "catalog") {
+        return true
+    }
+
+    val column =
+        allColumns.find {
+            it.id.equals(clean, ignoreCase = true) ||
+                it.title.equals(clean, ignoreCase = true) ||
+                it.internalName.equals(clean, ignoreCase = true) ||
+                it.id.equals(raw, ignoreCase = true) ||
+                it.title.equals(raw, ignoreCase = true) ||
+                it.internalName.equals(raw, ignoreCase = true)
+        }
+    if (column != null) {
+        val mapping =
+            ((column as? TableColumn.CoreDetail)?.coreMapping ?: column.internalName)
+                .lowercase().replace(" ", "").replace("_", "").replace("-", "")
+        if (mapping == "catalogcode" || mapping == "catalogref" || mapping == "catalog") {
+            return true
+        }
+    }
+    return false
+}
+
+/**
  * Evaluates a gallery caption configuration against a [TableRowData] item.
  *
  * Supports both single field IDs/names (e.g. "Catalog Ref", "Location", "Quantity")
  * and template expressions (e.g. "{Catalog Ref} - {Location}" or "{Location|Unassigned} ({Quantity|1})").
+ * When a catalog reference field is missing or unassigned, it defaults to displaying "n/a".
  */
 fun <T : TableRowData> evaluateGalleryCaption(
     captionConfig: String?,
@@ -748,7 +792,14 @@ fun <T : TableRowData> evaluateGalleryCaption(
                 val tokenStr = matchResult.groupValues[1]
                 val parts = tokenStr.split("|", limit = 2)
                 val fieldName = parts[0].trim()
-                val fallback = if (parts.size > 1) parts[1] else ""
+                val fallback =
+                    if (parts.size > 1) {
+                        parts[1]
+                    } else if (isCatalogRefField(fieldName, allColumns)) {
+                        "n/a"
+                    } else {
+                        ""
+                    }
 
                 val value = resolveGalleryFieldValue(fieldName, item, allColumns)
                 val resolved = if (value.isNullOrBlank()) fallback else value
@@ -768,7 +819,12 @@ fun <T : TableRowData> evaluateGalleryCaption(
                 .trim()
         cleaned.takeIf { it.isNotBlank() }
     } else {
-        resolveGalleryFieldValue(captionConfig, item, allColumns)?.takeIf { it.isNotBlank() }
+        val value = resolveGalleryFieldValue(captionConfig, item, allColumns)?.takeIf { it.isNotBlank() }
+        if (value == null && isCatalogRefField(captionConfig, allColumns)) {
+            "n/a"
+        } else {
+            value
+        }
     }
 }
 
