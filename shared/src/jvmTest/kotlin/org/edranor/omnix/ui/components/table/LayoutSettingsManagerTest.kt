@@ -311,7 +311,7 @@ class LayoutSettingsManagerTest {
                 scope = LayoutScope.CATALOG_LIST_CARD,
                 template =
                     listOf(
-                        LayoutField(name = "catalog_code", visible = true, wrap = false, reserveSpace = false),
+                        LayoutField(name = "catalog ref", visible = true, wrap = false, reserveSpace = false),
                     ),
             )
         manager.saveLayout(blueprint)
@@ -366,18 +366,18 @@ class LayoutSettingsManagerTest {
                 scope = LayoutScope.CATALOG_LIST_CARD,
                 template =
                     listOf(
-                        LayoutField(name = "catalog_code", wrap = true, reserveSpace = true),
+                        LayoutField(name = "catalog ref", wrap = true, reserveSpace = true),
                     ),
             )
         manager.saveLayout(blueprint)
 
         val wraps = manager.loadFieldWraps("cat_load_wraps", LayoutScope.CATALOG_LIST_CARD, "stamps", allColumns)
-        assertEquals(true, wraps["catalog_code"])
+        assertEquals(true, wraps["catalog ref"])
         assertEquals(true, wraps["Catalog Ref"])
         assertEquals(true, wraps["country"])
 
         val reserveSpaces = manager.loadFieldReserveSpaces("cat_load_wraps", LayoutScope.CATALOG_LIST_CARD, "stamps", allColumns)
-        assertEquals(true, reserveSpaces["catalog_code"])
+        assertEquals(true, reserveSpaces["catalog ref"])
         assertEquals(true, reserveSpaces["Catalog Ref"])
         assertEquals(true, reserveSpaces["country"])
     }

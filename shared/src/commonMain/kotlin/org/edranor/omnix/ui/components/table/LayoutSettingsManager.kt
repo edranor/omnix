@@ -24,7 +24,7 @@ class LayoutSettingsManager(
     private val defaultsManager = LayoutDefaultsManager()
     private val json = Json { ignoreUnknownKeys = true }
 
-    private fun normalizeColumnName(name: String): String = LegacyColumnResolver.normalizeColumnName(name)
+    private fun normalizeColumnName(name: String): String = LayoutColumnResolver.normalizeColumnName(name)
 
     /**
      * Constructs the settings key for the given layout scope and category.
@@ -576,7 +576,7 @@ class LayoutSettingsManager(
         val map = mutableMapOf<String, Boolean>()
         for (f in layout.template) {
             map[f.name] = fieldSelector(f)
-            val resolved = LegacyColumnResolver.resolveColumn(f.name, allColMap)
+            val resolved = LayoutColumnResolver.resolveColumn(f.name, allColMap)
             if (resolved != null) {
                 map[resolved.id] = fieldSelector(f)
             }

@@ -77,9 +77,8 @@ class CoreSchemaManagerTest {
         val loadedManager = CoreSchemaManager(dbSettings, settings)
         val schema = loadedManager.getCoreSchema()
 
-        // It should contain CustomField plus missing defaults from DEFAULT_SCHEMA (due to migration)
+        assertEquals(1, schema.size)
         assertTrue(schema.any { it.name == "CustomField" })
-        assertTrue(schema.any { it.name == "Title" })
     }
 
     @Test

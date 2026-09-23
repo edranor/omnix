@@ -45,7 +45,7 @@ object TableLayoutAdapter {
         allColumns: List<TableColumn>,
         scope: LayoutScope,
     ): TableLayoutSettings {
-        val mergedFields = LegacyColumnResolver.mergeWithAllColumns(layout.template, allColumns, scope)
+        val mergedFields = LayoutColumnResolver.mergeWithAllColumns(layout.template, allColumns, scope)
         val visibleIds = mergedFields.filter { it.visible }.map { it.name }
         val allColMap = allColumns.associateBy { it.id }
         val visibleColumns =
@@ -83,7 +83,7 @@ object CardLayoutAdapter {
         allColumns: List<TableColumn>,
         scope: LayoutScope,
     ): CardLayoutSettings {
-        val mergedFields = LegacyColumnResolver.mergeWithAllColumns(layout.template, allColumns, scope)
+        val mergedFields = LayoutColumnResolver.mergeWithAllColumns(layout.template, allColumns, scope)
         val visibleIds = mergedFields.filter { it.visible }.map { it.name }
         val allColMap = allColumns.associateBy { it.id }
         val visibleColumns =
@@ -96,7 +96,7 @@ object CardLayoutAdapter {
         for (f in layout.template) {
             fieldWraps[f.name] = f.wrap
             fieldReserveSpaces[f.name] = f.reserveSpace
-            val resolved = LegacyColumnResolver.resolveColumn(f.name, allColMap)
+            val resolved = LayoutColumnResolver.resolveColumn(f.name, allColMap)
             if (resolved != null) {
                 fieldWraps[resolved.id] = f.wrap
                 fieldReserveSpaces[resolved.id] = f.reserveSpace
@@ -212,8 +212,7 @@ object DetailLayoutAdapter {
         val migratedLayoutElements =
             layoutElements.map { node ->
                 if (node is FieldNode) {
-                    val baseName = node.id.removePrefix("fix_").removePrefix("dyn_")
-                    val newBaseName = LegacyColumnResolver.normalizeColumnName(baseName)
+                    val newBaseName = LayoutColumnResolver.normalizeColumnName(node.id)
                     if (newBaseName != node.id) {
                         node.copy(id = newBaseName)
                     } else {
@@ -313,8 +312,7 @@ object EditLayoutAdapter {
         val migratedLayoutElements =
             layoutElements.map { node ->
                 if (node is FieldNode) {
-                    val baseName = node.id.removePrefix("fix_").removePrefix("dyn_")
-                    val newBaseName = LegacyColumnResolver.normalizeColumnName(baseName)
+                    val newBaseName = LayoutColumnResolver.normalizeColumnName(node.id)
                     if (newBaseName != node.id) {
                         node.copy(id = newBaseName)
                     } else {
@@ -329,7 +327,7 @@ object EditLayoutAdapter {
             return EditLayoutSettings(migratedLayoutElements)
         }
 
-        val mergedFields = LegacyColumnResolver.mergeWithAllColumns(layout.template, allColumns, scope)
+        val mergedFields = LayoutColumnResolver.mergeWithAllColumns(layout.template, allColumns, scope)
         val visibleFields = mergedFields.filter { it.visible }.map { FieldNode(id = it.name) }
         return EditLayoutSettings(visibleFields)
     }

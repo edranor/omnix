@@ -5,46 +5,6 @@ import kotlinx.serialization.json.Json
 import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
 import org.edranor.omnix.domain.repository.SettingsRepository
 
-private fun migrateLegacySchema(schema: List<FieldDefinition>): List<FieldDefinition> {
-    var modified = false
-    val newSchema =
-        schema.map { field ->
-            val legacyName = field.name
-            // Find a match in DEFAULT_SCHEMA either by exact coreMapping or by name match (ignoring case and underscores)
-            val defaultField =
-                CoreSchemaManager.DEFAULT_SCHEMA.find {
-                    it.core_mapping == field.core_mapping ||
-                        it.core_mapping == legacyName ||
-                        it.name.replace(" ", "_").equals(legacyName.replace(" ", "_"), ignoreCase = true)
-                }
-
-            val definitionChanged =
-                defaultField != null &&
-                    (field.name != defaultField.name || field.core_mapping != defaultField.core_mapping)
-            val readOnlyChanged = defaultField?.read_only == true && !field.read_only
-
-            if (definitionChanged || readOnlyChanged) {
-                modified = true
-                field.copy(
-                    name = defaultField.name,
-                    core_mapping = defaultField.core_mapping,
-                    read_only = if (defaultField.read_only) true else field.read_only,
-                )
-            } else {
-                field
-            }
-        }
-
-    val existingMappings = newSchema.mapNotNull { it.core_mapping?.lowercase() }.toSet()
-    val existingNames = newSchema.map { it.name.lowercase() }.toSet()
-    val missingDefaults =
-        CoreSchemaManager.DEFAULT_SCHEMA.filter { defaultField ->
-            (defaultField.core_mapping == null || defaultField.core_mapping.lowercase() !in existingMappings) &&
-                defaultField.name.lowercase() !in existingNames
-        }
-    return if (missingDefaults.isNotEmpty()) newSchema + missingDefaults else newSchema
-}
-
 class CoreSchemaManager(
     private val databaseSettingsRepository: DatabaseSettingsRepository,
     private val settingsRepository: SettingsRepository,
@@ -103,8 +63,7 @@ class CoreSchemaManager(
     fun getDatabaseSchema(): List<FieldDefinition>? {
         return databaseSettingsRepository.getSetting(SETTINGS_KEY)?.takeIf { it.isNotBlank() }?.let {
             try {
-                val parsed = json.decodeFromString<List<FieldDefinition>>(it)
-                migrateLegacySchema(parsed)
+                json.decodeFromString<List<FieldDefinition>>(it)
             } catch (e: Exception) {
                 null
             }
@@ -114,8 +73,7 @@ class CoreSchemaManager(
     fun getGlobalSchema(): List<FieldDefinition>? {
         return settingsRepository.getSetting(SETTINGS_KEY)?.takeIf { it.isNotBlank() }?.let {
             try {
-                val parsed = json.decodeFromString<List<FieldDefinition>>(it)
-                migrateLegacySchema(parsed)
+                json.decodeFromString<List<FieldDefinition>>(it)
             } catch (e: Exception) {
                 null
             }
