@@ -31,6 +31,7 @@ import org.edranor.omnix.ui.components.table.TableColumn
 import org.junit.Rule
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class CatalogGalleryViewTest {
@@ -902,6 +903,79 @@ class CatalogGalleryViewTest {
         assertEquals(listOf(p1), alternatingRows[0])
         assertEquals(listOf(s1), alternatingRows[1])
         assertEquals(listOf(l1), alternatingRows[2])
+    }
+
+    @Test
+    fun testResolveItemAspectRatio_variousFormatsAndAttributes() {
+        // Dimension with unit between numbers: "40 mm x 20 mm"
+        val itemMm = createDummyItem("mm1").copy(details = mapOf("Size" to "40 mm x 20 mm"))
+        assertEquals(2.0f, resolveItemAspectRatio(itemMm))
+        assertEquals(ItemShape.LANDSCAPE, classifyItemShape(resolveItemAspectRatio(itemMm), forceSquareAspect = false))
+
+        // Dimension with unit attached: "40mm x 20mm"
+        val itemAttached = createDummyItem("mm2").copy(details = mapOf("Size" to "40mm x 20mm"))
+        assertEquals(2.0f, resolveItemAspectRatio(itemAttached))
+
+        // Dimension with comma and multiplication symbol: "40,5 × 20,5 mm"
+        val itemComma = createDummyItem("comma").copy(details = mapOf("Size" to "40,5 × 20,5 mm"))
+        val ratioComma = resolveItemAspectRatio(itemComma)
+        assertNotNull(ratioComma)
+        assertTrue(ratioComma > 1.9f)
+
+        // Case-insensitive keys in details
+        val itemLower = createDummyItem("low").copy(details = mapOf("dimensions" to "20 x 40"))
+        assertEquals(0.5f, resolveItemAspectRatio(itemLower))
+        assertEquals(ItemShape.PORTRAIT, classifyItemShape(resolveItemAspectRatio(itemLower), forceSquareAspect = false))
+
+        // Orientation attribute
+        val itemHoriz = createDummyItem("h1").copy(details = mapOf("Orientation" to "Horizontal"))
+        assertEquals(1.4f, resolveItemAspectRatio(itemHoriz))
+        assertEquals(ItemShape.LANDSCAPE, classifyItemShape(resolveItemAspectRatio(itemHoriz), forceSquareAspect = false))
+
+        val itemVert = createDummyItem("v1").copy(details = mapOf("Orientation" to "Vertical"))
+        assertEquals(0.7f, resolveItemAspectRatio(itemVert))
+        assertEquals(ItemShape.PORTRAIT, classifyItemShape(resolveItemAspectRatio(itemVert), forceSquareAspect = false))
+
+        // Shape attribute
+        val itemRound = createDummyItem("r1").copy(details = mapOf("Shape" to "Round"))
+        assertEquals(1.0f, resolveItemAspectRatio(itemRound))
+        assertEquals(ItemShape.SQUARE, classifyItemShape(resolveItemAspectRatio(itemRound), forceSquareAspect = false))
+
+        // Format descriptive
+        val itemFmt = createDummyItem("fmt").copy(details = mapOf("Format" to "Horizontal"))
+        assertEquals(1.4f, resolveItemAspectRatio(itemFmt))
+
+        // Inventory custom attributes case-insensitive
+        val invRow =
+            object : TableRowData {
+                override val id: String get() = "inv1"
+                override val referenceItem: ReferenceItemModel? get() = null
+                override val inventoryCustomAttributes: Map<String, String> get() = mapOf("size" to "50 mm x 25 mm")
+            }
+        assertEquals(2.0f, resolveItemAspectRatio(invRow))
+
+        // Diameter
+        val itemDiam = createDummyItem("d1").copy(details = mapOf("Diameter" to "25 mm"))
+        assertEquals(1.0f, resolveItemAspectRatio(itemDiam))
+    }
+
+    @Test
+    fun testChunkItemsByShape_orientationAndUnitDimensions() {
+        val landscapeWithUnits = createDummyItem("l1").copy(details = mapOf("Size" to "40 mm x 20 mm"))
+        val portraitWithOrientation = createDummyItem("p1").copy(details = mapOf("Orientation" to "Vertical"))
+        val squareWithShape = createDummyItem("s1").copy(details = mapOf("Shape" to "Circular"))
+
+        val rows =
+            chunkItemsByShape(
+                items = listOf(landscapeWithUnits, portraitWithOrientation, squareWithShape),
+                maxColumns = 4,
+                breakOnShapeChange = true,
+                getItemShape = { classifyItemShape(resolveItemAspectRatio(it), forceSquareAspect = false) },
+            )
+        assertEquals(3, rows.size)
+        assertEquals(listOf(landscapeWithUnits), rows[0])
+        assertEquals(listOf(portraitWithOrientation), rows[1])
+        assertEquals(listOf(squareWithShape), rows[2])
     }
 
     @Test

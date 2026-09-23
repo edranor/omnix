@@ -229,12 +229,19 @@ fun PageEditorDialogOrchestrator(
         )
     }
 
+    val currentPage = pages.find { it.id == pageId }
+    val defaultFontFamily = currentPage?.fontFamily?.takeIf { it.isNotBlank() } ?: "HN"
+    val defaultFontSize = currentPage?.fontSize ?: 8.0
+
     if (showAddLineBreakDialog) {
         PageEditorLineBreakDialog(
             isEditing = editingElementId != null,
             initialAlignment = newRowAlignment,
             initialFontFamily = newLineBreakFontFamily,
             initialFontSize = newLineBreakFontSize,
+            customFonts = state.customFonts,
+            defaultFontFamily = defaultFontFamily,
+            defaultFontSize = defaultFontSize,
             onConfirm = { rowAlignment, family, parsedSize ->
                 if (editingElementId == null) {
                     viewModel.processIntent(
@@ -272,7 +279,6 @@ fun PageEditorDialogOrchestrator(
         )
     }
 
-    val currentPage = pages.find { it.id == pageId }
     if (showEditPageAttributesDialog && currentPage != null) {
         EditPageAttributesDialog(
             page = currentPage,

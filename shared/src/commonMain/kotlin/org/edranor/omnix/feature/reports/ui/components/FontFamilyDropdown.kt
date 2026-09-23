@@ -37,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.reports.domain.AlbumEasyBuiltInFonts
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
@@ -49,6 +50,9 @@ import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
  * @param customFonts List of user-configured TrueType fonts.
  * @param modifier Composable modifier.
  * @param label Label to display on the text field.
+ * @param placeholder Composable placeholder slot when value is empty.
+ * @param defaultOptionLabel Label for the default font option (e.g. "Default (HN)").
+ * @param textStyle Typography style applied to the field and dropdown items.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -58,12 +62,29 @@ fun FontFamilyDropdown(
     customFonts: List<AlbumEasyCustomFont> = emptyList(),
     modifier: Modifier = Modifier,
     label: @Composable (() -> Unit)? = { Text("Font Family") },
+    placeholder: @Composable (() -> Unit)? = null,
+    defaultOptionLabel: String? = null,
+    textStyle: TextStyle = MaterialTheme.typography.bodyMedium,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val allOptions = remember(customFonts) { AlbumEasyBuiltInFonts.getAllAvailableFonts(customFonts) }
 
     val selectedOption = allOptions.find { it.code.equals(fontFamily.trim(), ignoreCase = true) }
-    val displayValue = selectedOption?.displayName ?: fontFamily
+    val displayValue =
+        when {
+            selectedOption != null -> selectedOption.displayName
+            fontFamily.isNotBlank() -> fontFamily
+            defaultOptionLabel != null -> defaultOptionLabel
+            else -> ""
+        }
+
+    val effectivePlaceholder: @Composable (() -> Unit) =
+        placeholder ?: {
+            Text(
+                text = defaultOptionLabel ?: "HN",
+                style = textStyle,
+            )
+        }
 
     ExposedDropdownMenuBox(
         expanded = expanded,
@@ -74,7 +95,8 @@ fun FontFamilyDropdown(
             value = displayValue,
             onValueChange = { onFontFamilyChange(it) },
             label = label,
-            placeholder = { Text("HN") },
+            placeholder = effectivePlaceholder,
+            textStyle = textStyle,
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             modifier =
                 Modifier
@@ -91,6 +113,20 @@ fun FontFamilyDropdown(
             expanded = expanded,
             onDismissRequest = { expanded = false },
         ) {
+            if (defaultOptionLabel != null) {
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = defaultOptionLabel,
+                            style = textStyle,
+                        )
+                    },
+                    onClick = {
+                        onFontFamilyChange("")
+                        expanded = false
+                    },
+                )
+            }
             allOptions.forEach { option ->
                 DropdownMenuItem(
                     text = {
@@ -104,7 +140,7 @@ fun FontFamilyDropdown(
                             Column {
                                 Text(
                                     text = option.displayName,
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = textStyle,
                                 )
                                 Text(
                                     text = if (option.isCustom) "Custom Font" else "Built-in PDF",

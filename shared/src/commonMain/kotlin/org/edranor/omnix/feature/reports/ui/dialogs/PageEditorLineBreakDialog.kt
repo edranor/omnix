@@ -17,6 +17,7 @@
 
 package org.edranor.omnix.feature.reports.ui.dialogs
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,6 +39,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
+import org.edranor.omnix.feature.reports.ui.components.FontFamilyDropdown
 
 /**
  * Dialog for adding or editing a line break element with layout and font settings.
@@ -48,12 +51,18 @@ fun PageEditorLineBreakDialog(
     initialAlignment: String = "FS",
     initialFontFamily: String = "",
     initialFontSize: String = "",
+    customFonts: List<AlbumEasyCustomFont> = emptyList(),
+    defaultFontFamily: String = "HN",
+    defaultFontSize: Double = 8.0,
     onConfirm: (rowAlignment: String, fontFamily: String?, fontSize: Double?) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var rowAlignment by remember { mutableStateOf(initialAlignment) }
     var fontFamily by remember { mutableStateOf(initialFontFamily) }
     var fontSize by remember { mutableStateOf(initialFontSize) }
+
+    val defaultFontFamilyLabel = "Default ($defaultFontFamily)"
+    val defaultFontSizeLabel = "Default ($defaultFontSize)"
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -66,26 +75,35 @@ fun PageEditorLineBreakDialog(
                     modifier = Modifier.padding(bottom = 8.dp),
                 )
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.clickable { rowAlignment = "FS" },
+                ) {
                     RadioButton(
                         selected = rowAlignment == "FS",
                         onClick = { rowAlignment = "FS" },
                     )
-                    Text("Center (Fixed Gap)")
+                    Text("Center (Fixed Gap)", style = MaterialTheme.typography.bodyMedium)
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.clickable { rowAlignment = "ES" },
+                ) {
                     RadioButton(
                         selected = rowAlignment == "ES",
                         onClick = { rowAlignment = "ES" },
                     )
-                    Text("Spread Equally")
+                    Text("Spread Equally", style = MaterialTheme.typography.bodyMedium)
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.clickable { rowAlignment = "LS" },
+                ) {
                     RadioButton(
                         selected = rowAlignment == "LS",
                         onClick = { rowAlignment = "LS" },
                     )
-                    Text("Left Align")
+                    Text("Left Align", style = MaterialTheme.typography.bodyMedium)
                 }
                 Spacer(modifier = Modifier.height(12.dp))
                 Text("Row Captions Font:", style = MaterialTheme.typography.labelMedium)
@@ -93,19 +111,21 @@ fun PageEditorLineBreakDialog(
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    OutlinedTextField(
-                        value = fontFamily,
-                        onValueChange = { fontFamily = it },
-                        label = { Text("Font Family") },
-                        placeholder = { Text("HN") },
+                    FontFamilyDropdown(
+                        fontFamily = fontFamily,
+                        onFontFamilyChange = { fontFamily = it },
+                        customFonts = customFonts,
                         modifier = Modifier.weight(1f),
-                        singleLine = true,
+                        label = { Text("Font Family") },
+                        defaultOptionLabel = defaultFontFamilyLabel,
+                        textStyle = MaterialTheme.typography.bodyMedium,
                     )
                     OutlinedTextField(
                         value = fontSize,
                         onValueChange = { fontSize = it },
                         label = { Text("Font Size") },
-                        placeholder = { Text("10.0") },
+                        placeholder = { Text(defaultFontSizeLabel, style = MaterialTheme.typography.bodyMedium) },
+                        textStyle = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.weight(1f),
                         singleLine = true,
                     )

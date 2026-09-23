@@ -159,47 +159,101 @@ fun getGalleryCardWidth(
     }
 }
 
+private val DIMENSION_REGEX = Regex("""([\d.]+)\s*[a-zA-Z]*\s*[xX\u00D7*]\s*([\d.]+)""")
+
+private fun parseDimensionRatio(sizeStr: String?): Float? {
+    if (sizeStr.isNullOrBlank()) return null
+    val normalizedSize = sizeStr.replace(',', '.')
+    val match = DIMENSION_REGEX.find(normalizedSize) ?: return null
+    val w = match.groupValues[1].toFloatOrNull()
+    val h = match.groupValues[2].toFloatOrNull()
+    return if (w != null && h != null && h > 0f) w / h else null
+}
+
+private fun parseWidthHeightRatio(
+    wStr: String?,
+    hStr: String?,
+): Float? {
+    if (wStr.isNullOrBlank() || hStr.isNullOrBlank()) return null
+    val w = wStr.replace(',', '.').filter { it.isDigit() || it == '.' }.toFloatOrNull()
+    val h = hStr.replace(',', '.').filter { it.isDigit() || it == '.' }.toFloatOrNull()
+    return if (w != null && h != null && h > 0f) w / h else null
+}
+
+private fun parseDescriptiveAspect(text: String?): Float? {
+    if (text.isNullOrBlank()) return null
+    val lower = text.lowercase()
+    return when {
+        lower.contains("horizontal") || lower.contains("landscape") || lower.contains("horiz") -> 1.4f
+        lower.contains("vertical") || lower.contains("portrait") || lower.contains("vert") -> 0.7f
+        lower.contains("square") || lower.contains("round") || lower.contains("circular") ||
+            lower.contains("circle") || lower.contains("diamond") || lower.contains("rhombus") ||
+            lower.contains("triangle") || lower.contains("triangular") ||
+            lower.contains("hexagonal") || lower.contains("octagonal") -> 1.0f
+        else -> null
+    }
+}
+
 /**
  * Resolves an item's aspect ratio (width / height) from its reference item details or custom attributes.
  *
  * @param T The type of item implementing [TableRowData].
  * @param item The catalog or inventory item.
+ * @param allColumns Optional list of table columns to resolve attributes via column mappings.
  * @return The computed aspect ratio, or null if unspecified.
  */
-fun <T : TableRowData> resolveItemAspectRatio(item: T): Float? {
+fun <T : TableRowData> resolveItemAspectRatio(
+    item: T,
+    allColumns: List<TableColumn>? = null,
+): Float? {
     val details = item.referenceItem?.details ?: emptyMap()
-    val sizeStr =
-        details["Size"]
-            ?: details["Format"]
-            ?: details["Dimensions"]
-            ?: details["size"]
-            ?: details["dimensions"]
-            ?: item.inventoryCustomAttributes["Size"]
-            ?: item.inventoryCustomAttributes["Dimensions"]
-    if (!sizeStr.isNullOrBlank()) {
-        val normalizedSize = sizeStr.replace(',', '.')
-        val regex = Regex("""([\d.]+)\s*[xX\u00D7*]\s*([\d.]+)""")
-        val match = regex.find(normalizedSize)
-        if (match != null) {
-            val w = match.groupValues[1].toFloatOrNull()
-            val h = match.groupValues[2].toFloatOrNull()
-            if (w != null && h != null && h > 0f) {
-                return w / h
+    val invAttrs = item.inventoryCustomAttributes
+
+    fun findAttr(vararg keys: String): String? {
+        if (allColumns != null) {
+            for (key in keys) {
+                val resolved = resolveGalleryFieldValue(key, item, allColumns)
+                if (!resolved.isNullOrBlank()) return resolved
             }
         }
-    }
-    val wStr = details["Width"] ?: details["width"] ?: item.inventoryCustomAttributes["Width"]
-    val hStr = details["Height"] ?: details["height"] ?: item.inventoryCustomAttributes["Height"]
-    if (!wStr.isNullOrBlank() && !hStr.isNullOrBlank()) {
-        val w = wStr.replace(',', '.').filter { it.isDigit() || it == '.' }.toFloatOrNull()
-        val h = hStr.replace(',', '.').filter { it.isDigit() || it == '.' }.toFloatOrNull()
-        if (w != null && h != null && h > 0f) {
-            return w / h
+        for (key in keys) {
+            val dVal = details.entries.firstOrNull { it.key.equals(key, ignoreCase = true) }?.value
+            if (!dVal.isNullOrBlank()) return dVal
+            val iVal = invAttrs.entries.firstOrNull { it.key.equals(key, ignoreCase = true) }?.value
+            if (!iVal.isNullOrBlank()) return iVal
         }
+        return null
     }
+
+    // 1. Explicit dimensions in Size / Dimensions / Format
+    val sizeStr = findAttr("Size", "Dimensions", "Dimension", "Format")
+    parseDimensionRatio(sizeStr)?.let { return it }
+
+    // 2. Explicit Width and Height attributes
+    parseWidthHeightRatio(findAttr("Width"), findAttr("Height"))?.let { return it }
+
+    // 3. Descriptive Shape / Orientation / Format attributes
+    val candidateDescriptive =
+        listOfNotNull(
+            findAttr("Orientation"),
+            findAttr("Shape"),
+            findAttr("Format"),
+            sizeStr,
+        )
+    for (candidate in candidateDescriptive) {
+        parseDescriptiveAspect(candidate)?.let { return it }
+    }
+
+    // 4. Diameter (e.g. coins / circular tokens)
+    if (!findAttr("Diameter").isNullOrBlank()) {
+        return 1.0f
+    }
+
+    // 5. Banknote fallback
     if (item.isBanknote) {
         return 1.75f
     }
+
     return null
 }
 
@@ -382,12 +436,12 @@ fun <T : TableRowData> CatalogGalleryView(
                 }
 
             val rows =
-                remember(items, maxColumns, forceSquareAspect, maxColumnsForShape) {
+                remember(items, maxColumns, forceSquareAspect, maxColumnsForShape, allColumns) {
                     chunkItemsByShape(
                         items = items,
                         maxColumns = maxColumns,
                         breakOnShapeChange = true,
-                        getItemShape = { classifyItemShape(resolveItemAspectRatio(it), forceSquareAspect) },
+                        getItemShape = { classifyItemShape(resolveItemAspectRatio(it, allColumns), forceSquareAspect) },
                         maxColumnsForShape = maxColumnsForShape,
                     )
                 }
@@ -432,7 +486,13 @@ fun <T : TableRowData> CatalogGalleryView(
                     key = { rowIndex -> "gallery_row_${rows[rowIndex].firstOrNull()?.id ?: rowIndex}" },
                 ) { rowIndex ->
                     val rowItems = rows[rowIndex]
-                    val rowShape = rowItems.firstOrNull()?.let { classifyItemShape(resolveItemAspectRatio(it), forceSquareAspect) }
+                    val rowShape =
+                        rowItems.firstOrNull()?.let {
+                            classifyItemShape(
+                                resolveItemAspectRatio(it, allColumns),
+                                forceSquareAspect,
+                            )
+                        }
                     val rowCardWidth = getGalleryCardWidth(actualCardWidth, rowShape, breakRowOnShapeChange = true)
                     val rowCardAspectRatio = getGalleryCardAspectRatio(rowShape, breakRowOnShapeChange = true)
                     Row(
