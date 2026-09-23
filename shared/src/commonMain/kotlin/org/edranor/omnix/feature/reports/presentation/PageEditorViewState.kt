@@ -34,6 +34,7 @@ import org.edranor.omnix.feature.reports.domain.PageSetModel
  * @property message Transient status or notification message.
  * @property savedDatasets Available saved dataset filters for bulk adding elements.
  * @property pickerSearchQuery Current query in the catalog item picker modal.
+ * @property pickerSortQuery Current sort query string in the catalog item picker modal.
  * @property pickerItems Matching items currently shown in the picker.
  * @property pickerDataset Active dataset selected in the picker.
  * @property showTemplateEditorDialog Flag indicating if the template editor dialog is shown.
@@ -51,6 +52,7 @@ data class PageEditorViewState(
     val message: String? = null,
     val savedDatasets: List<SavedDatasetModel> = emptyList(),
     val pickerSearchQuery: String = "",
+    val pickerSortQuery: String = "",
     val pickerItems: List<ReferenceItemModel> = emptyList(),
     val pickerDataset: SavedDatasetModel? = null,
     val showTemplateEditorDialog: Boolean = false,

@@ -119,4 +119,68 @@ class CatalogPickerDialogTest {
         composeTestRule.onNodeWithText("Search Builder").assertIsDisplayed()
         composeTestRule.onNodeWithText("Add Condition").assertIsDisplayed()
     }
+
+    @Test
+    fun testCatalogPickerDialog_toggleSortBar() {
+        var sortQuery = ""
+
+        composeTestRule.setContent {
+            CatalogPickerDialog(
+                savedDatasets = listOf(sampleDataset),
+                searchQuery = "",
+                sortQuery = sortQuery,
+                selectedDataset = null,
+                items = listOf(sampleItem1),
+                onSearchQueryChange = {},
+                onSortQueryChange = { sortQuery = it },
+                onDatasetSelected = {},
+                onAddSelected = {},
+                onDismiss = {},
+            )
+        }
+
+        // Toggle Sort Bar icon should be displayed in the top bar
+        val toggleSortBarButton = composeTestRule.onNodeWithContentDescription("Toggle Sort Bar")
+        toggleSortBarButton.assertIsDisplayed()
+
+        // Initially sort bar is not displayed
+        composeTestRule.onNodeWithContentDescription("Close sort bar").assertDoesNotExist()
+
+        // Toggle sort bar on
+        toggleSortBarButton.performClick()
+
+        // Now sort bar is visible
+        composeTestRule.onNodeWithContentDescription("Close sort bar").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Sort Builder").assertIsDisplayed()
+
+        // Toggle sort bar off by clicking Close sort bar
+        composeTestRule.onNodeWithContentDescription("Close sort bar").performClick()
+        composeTestRule.onNodeWithContentDescription("Close sort bar").assertDoesNotExist()
+    }
+
+    @Test
+    fun testCatalogPickerDialog_opensSortBuilderDialog() {
+        composeTestRule.setContent {
+            CatalogPickerDialog(
+                savedDatasets = listOf(sampleDataset),
+                searchQuery = "",
+                sortQuery = "",
+                selectedDataset = null,
+                items = listOf(sampleItem1),
+                onSearchQueryChange = {},
+                onSortQueryChange = {},
+                onDatasetSelected = {},
+                onAddSelected = {},
+                onDismiss = {},
+                initialShowSortBar = true,
+            )
+        }
+
+        // Sort bar is shown, click Sort Builder icon
+        composeTestRule.onNodeWithContentDescription("Sort Builder").performClick()
+
+        // Verify Sort Builder dialog opened
+        composeTestRule.onNodeWithText("Sort Builder").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Add Condition").assertIsDisplayed()
+    }
 }

@@ -35,14 +35,26 @@ class CatalogPickerOperationsUseCase(
 
     /**
      * Searches reference items for the given query within the default active category.
+     *
+     * @param query Search filter expression.
+     * @param limit Maximum number of items to return.
+     * @param offset Result pagination offset.
+     * @param sortQuery Optional sort ordering clause.
      */
     suspend fun searchItems(
         query: String,
         limit: Long = 100L,
         offset: Long = 0L,
+        sortQuery: String? = null,
     ): List<ReferenceItemModel> {
         val catId = getDefaultCategoryId() ?: return emptyList()
-        return referenceItemsRepository.searchReferenceItemsPaged(query, limit, offset, catId).firstOrNull() ?: emptyList()
+        return referenceItemsRepository.searchReferenceItemsPaged(
+            query = query,
+            limit = limit,
+            offset = offset,
+            categoryId = catId,
+            sortQuery = sortQuery,
+        ).firstOrNull() ?: emptyList()
     }
 
     /**

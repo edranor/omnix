@@ -82,6 +82,7 @@ fun PageEditorDialogOrchestrator(
     val savedDatasets = state.savedDatasets
     val templates = state.templates
     val pickerSearchQuery = state.pickerSearchQuery
+    val pickerSortQuery = state.pickerSortQuery
     val pickerDataset = state.pickerDataset
     val pickerItems = state.pickerItems
 
@@ -106,8 +107,10 @@ fun PageEditorDialogOrchestrator(
             savedDatasets = savedDatasets,
             items = pickerItems,
             searchQuery = pickerSearchQuery,
+            sortQuery = pickerSortQuery,
             selectedDataset = pickerDataset,
             onSearchQueryChange = { viewModel.processIntent(PageEditorViewModel.Action.SearchPickerItems(it)) },
+            onSortQueryChange = { viewModel.processIntent(PageEditorViewModel.Action.SortPickerItems(it)) },
             onDatasetSelected = { viewModel.processIntent(PageEditorViewModel.Action.SetPickerDatasetIntent(it)) },
             onAddSelected = { itemIds ->
                 viewModel.processIntent(PageEditorViewModel.Action.AddItems(itemIds))

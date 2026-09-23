@@ -30,6 +30,7 @@ import kotlinx.coroutines.test.setMain
 import org.edranor.omnix.data.repository.SettingsRepository
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.edranor.omnix.feature.reports.data.PageSetRepository
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
@@ -227,5 +228,94 @@ class PageEditorViewModelTest {
             advanceUntilIdle()
 
             assertNull(viewModel.state.value.pickerDataset)
+        }
+
+    @Test
+    fun testSetPickerDataset_defaultsSortOrderToDatasetSort() =
+        runTest(testDispatcher) {
+            val dsWithSort =
+                SavedDatasetModel(
+                    id = "ds1",
+                    name = "Rare Items",
+                    categoryId = "cat1",
+                    queryString = "year > 1900",
+                    sortQuery = "year DESC",
+                    createdAt = "2026-01-01T00:00:00Z",
+                )
+            viewModel.processIntent(PageEditorViewModel.Action.SetPickerDatasetIntent(dsWithSort))
+            advanceUntilIdle()
+
+            assertEquals(dsWithSort, viewModel.state.value.pickerDataset)
+            assertEquals("year > 1900", viewModel.state.value.pickerSearchQuery)
+            assertEquals("year DESC", viewModel.state.value.pickerSortQuery)
+
+            // When dataset has no sortQuery, sortQuery defaults to empty string fallback
+            val dsWithoutSort =
+                SavedDatasetModel(
+                    id = "ds2",
+                    name = "All Century",
+                    categoryId = "cat1",
+                    queryString = "year > 1800",
+                    sortQuery = null,
+                    createdAt = "2026-01-01T00:00:00Z",
+                )
+            viewModel.processIntent(PageEditorViewModel.Action.SetPickerDatasetIntent(dsWithoutSort))
+            advanceUntilIdle()
+
+            assertEquals(dsWithoutSort, viewModel.state.value.pickerDataset)
+            assertEquals("year > 1800", viewModel.state.value.pickerSearchQuery)
+            assertEquals("", viewModel.state.value.pickerSortQuery)
+
+            // Selecting All Items (null) resets dataset, search query, and sort query
+            viewModel.processIntent(PageEditorViewModel.Action.SetPickerDatasetIntent(null))
+            advanceUntilIdle()
+
+            assertNull(viewModel.state.value.pickerDataset)
+            assertEquals("", viewModel.state.value.pickerSearchQuery)
+            assertEquals("", viewModel.state.value.pickerSortQuery)
+        }
+
+    @Test
+    fun testSetPickerSortQueryAndSortPickerItems() =
+        runTest(testDispatcher) {
+            viewModel.processIntent(PageEditorViewModel.Action.SetPickerSortQuery("title ASC"))
+            advanceUntilIdle()
+            assertEquals("title ASC", viewModel.state.value.pickerSortQuery)
+
+            viewModel.processIntent(PageEditorViewModel.Action.SortPickerItems("year DESC"))
+            advanceUntilIdle()
+            assertEquals("year DESC", viewModel.state.value.pickerSortQuery)
+        }
+
+    @Test
+    fun testLoadPageElements_withDatasetId_defaultsPickerDatasetAndSortQuery() =
+        runTest(testDispatcher) {
+            database.collectiblesQueries.insertCategory("cat1", "stamps", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertSavedDataset(
+                "ds_album",
+                "cat1",
+                "Album Dataset",
+                "year = 1920",
+                "issue_year DESC",
+                "CATALOG",
+            )
+            val pageWithDataset =
+                PageModel(
+                    id = "page2",
+                    pageSetId = "album1",
+                    sequence = 2L,
+                    name = "Page 2",
+                    datasetId = "ds_album",
+                    templateFilename = null,
+                )
+            pageSetRepository.insertPage(pageWithDataset)
+
+            viewModel.processIntent(PageEditorViewModel.Action.LoadPageElements("page2", "album1"))
+            advanceUntilIdle()
+
+            assertNotNull(viewModel.state.value.pickerDataset)
+            assertEquals("ds_album", viewModel.state.value.pickerDataset?.id)
+            assertEquals("year = 1920", viewModel.state.value.pickerSearchQuery)
+            assertEquals("issue_year DESC", viewModel.state.value.pickerSortQuery)
         }
 }

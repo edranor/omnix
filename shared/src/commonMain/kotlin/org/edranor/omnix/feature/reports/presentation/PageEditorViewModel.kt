@@ -139,6 +139,9 @@ class PageEditorViewModel(
         /** Sets search query string for the item picker modal. */
         data class SetPickerSearchQuery(val query: String) : Action
 
+        /** Sets sort query string for the item picker modal. */
+        data class SetPickerSortQuery(val query: String) : Action
+
         /** Sets matching items displayed in the item picker modal. */
         data class SetPickerItems(val items: List<ReferenceItemModel>) : Action
 
@@ -150,6 +153,9 @@ class PageEditorViewModel(
 
         /** Performs search query for catalog items in the picker modal. */
         data class SearchPickerItems(val query: String) : Action
+
+        /** Performs sort query update for catalog items in the picker modal. */
+        data class SortPickerItems(val query: String) : Action
 
         /** Adds a list of items to the page as new elements. */
         data class AddItems(val referenceItemIds: List<String>) : Action
@@ -280,6 +286,8 @@ class PageEditorViewModel(
         when (action) {
             is Action.SetPickerDatasetIntent -> handleSetPickerDataset(action)
             is Action.SearchPickerItems -> handleSearchPickerItems(action)
+            is Action.SetPickerSortQuery -> handleSortPickerItems(action.query)
+            is Action.SortPickerItems -> handleSortPickerItems(action.query)
             is Action.AddItems -> handleAddItems(action)
             is Action.ClearMessage -> handleClearMessage()
             is Action.GeneratePagePdf -> handleGeneratePagePdf()
@@ -383,15 +391,40 @@ class PageEditorViewModel(
     }
 
     private fun handleSetPickerDataset(action: Action.SetPickerDatasetIntent) {
-        _state.update { reduce(it, Action.SetPickerDataset(action.dataset)) }
-        processIntent(Action.SearchPickerItems(action.dataset?.queryString ?: ""))
+        val ds = action.dataset
+        val sort = ds?.sortQuery ?: ""
+        val query = ds?.queryString ?: ""
+        _state.update {
+            it.copy(
+                pickerDataset = ds,
+                pickerSearchQuery = query,
+                pickerSortQuery = sort,
+            )
+        }
+        executePickerSearch(query, sort)
     }
 
     private fun handleSearchPickerItems(action: Action.SearchPickerItems) {
-        _state.update { reduce(it, Action.SetPickerSearchQuery(action.query)) }
+        _state.update { it.copy(pickerSearchQuery = action.query) }
+        executePickerSearch(action.query, _state.value.pickerSortQuery)
+    }
+
+    private fun handleSortPickerItems(sortQuery: String) {
+        _state.update { it.copy(pickerSortQuery = sortQuery) }
+        executePickerSearch(_state.value.pickerSearchQuery, sortQuery)
+    }
+
+    private fun executePickerSearch(
+        query: String,
+        sortQuery: String,
+    ) {
         viewModelScope.launch {
-            val newItems = catalogPickerOperationsUseCase.searchItems(action.query)
-            _state.update { reduce(it, Action.SetPickerItems(newItems)) }
+            val newItems =
+                catalogPickerOperationsUseCase.searchItems(
+                    query = query,
+                    sortQuery = sortQuery.ifBlank { null },
+                )
+            _state.update { it.copy(pickerItems = newItems) }
         }
     }
 
@@ -466,8 +499,22 @@ class PageEditorViewModel(
                         )?.first()?.find { it.id == datasetId }
                     if (dsModel != null) {
                         processIntent(Action.SetPickerDatasetIntent(dsModel))
+                    } else {
+                        val fallback =
+                            org.edranor.omnix.feature.catalog.domain.SavedDatasetModel(
+                                id = ds.id,
+                                categoryId = ds.categoryId,
+                                name = ds.name,
+                                queryString = ds.queryString,
+                                sortQuery = ds.sortQuery,
+                                target = ds.target,
+                                createdAt = ds.createdAt,
+                            )
+                        processIntent(Action.SetPickerDatasetIntent(fallback))
                     }
                 }
+            } else {
+                executePickerSearch("", "")
             }
         }
     }
@@ -618,8 +665,14 @@ class PageEditorViewModel(
             is Action.SetMessage -> state.copy(message = action.message)
             is Action.SetSavedDatasets -> state.copy(savedDatasets = action.savedDatasets)
             is Action.SetPickerSearchQuery -> state.copy(pickerSearchQuery = action.query)
+            is Action.SetPickerSortQuery -> state.copy(pickerSortQuery = action.query)
             is Action.SetPickerItems -> state.copy(pickerItems = action.items)
-            is Action.SetPickerDataset -> state.copy(pickerDataset = action.dataset)
+            is Action.SetPickerDataset ->
+                state.copy(
+                    pickerDataset = action.dataset,
+                    pickerSearchQuery = action.dataset?.queryString ?: "",
+                    pickerSortQuery = action.dataset?.sortQuery ?: "",
+                )
             is Action.SetCustomFonts -> state.copy(customFonts = action.customFonts)
             else -> state
         }

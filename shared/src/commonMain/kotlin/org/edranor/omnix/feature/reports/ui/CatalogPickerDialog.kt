@@ -17,6 +17,7 @@
 
 package org.edranor.omnix.feature.reports.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -26,6 +27,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -37,11 +39,29 @@ import org.edranor.omnix.feature.catalog.domain.QueryChipHelper
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.catalog.ui.AdvancedSearchDialog
+import org.edranor.omnix.feature.catalog.ui.AdvancedSortDialog
 import org.edranor.omnix.feature.catalog.ui.components.CatalogSearchBar
+import org.edranor.omnix.feature.catalog.ui.components.CatalogSortBar
 import org.edranor.omnix.ui.components.pageUpDownScroll
 
 /**
  * Dialog allowing users to select items from their catalog or saved datasets to add to a report or page.
+ *
+ * @param savedDatasets Available saved datasets to filter items by.
+ * @param searchQuery Current search text filter.
+ * @param selectedDataset Active dataset model or null if all items are selected.
+ * @param items List of reference items to display.
+ * @param onSearchQueryChange Callback invoked when search query text changes.
+ * @param onDatasetSelected Callback invoked when a saved dataset is selected from dropdown.
+ * @param onAddSelected Callback invoked when user confirms adding selected items by their IDs.
+ * @param onLoadImageBlob Optional loader for image thumbnail bytes.
+ * @param onDismiss Callback invoked to close the dialog.
+ * @param fetchSuggestions Optional provider for autocomplete search suggestions.
+ * @param fetchMatchCount Optional provider for query result count.
+ * @param dynamicDetailFields Dynamic detail fields available for search and sort builder.
+ * @param sortQuery Current sort query string.
+ * @param onSortQueryChange Callback invoked when sort query changes.
+ * @param initialShowSortBar Whether the sort bar starts expanded.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -58,17 +78,27 @@ fun CatalogPickerDialog(
     fetchSuggestions: (suspend (String, String) -> List<String>)? = null,
     fetchMatchCount: (suspend (String) -> Long)? = null,
     dynamicDetailFields: List<String> = emptyList(),
+    sortQuery: String = "",
+    onSortQueryChange: (String) -> Unit = {},
+    initialShowSortBar: Boolean = false,
 ) {
     val selectedIds = remember { mutableStateListOf<String>() }
     var expanded by remember { mutableStateOf(false) }
     val currentDataset = savedDatasets.find { it.queryString == searchQuery && searchQuery.isNotEmpty() } ?: selectedDataset
     val currentDatasetName = currentDataset?.name ?: "All Items"
 
+    var showSortBar by remember { mutableStateOf(initialShowSortBar) }
     var searchModeRawText by remember { mutableStateOf(true) }
+    var sortModeRawText by remember { mutableStateOf(true) }
     var showAdvancedSearch by remember { mutableStateOf(false) }
+    var showAdvancedSort by remember { mutableStateOf(false) }
     val searchChips =
         remember(searchQuery) {
             QueryChipHelper.parseSearchChips(searchQuery)
+        }
+    val sortChips =
+        remember(sortQuery) {
+            QueryChipHelper.parseSortChips(sortQuery)
         }
     val effectiveDynamicDetails =
         remember(items, dynamicDetailFields) {
@@ -92,38 +122,58 @@ fun CatalogPickerDialog(
                 ) {
                     Text("Select Items to Add", style = MaterialTheme.typography.titleLarge)
 
-                    Box {
-                        OutlinedButton(
-                            onClick = { expanded = true },
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TooltipBox(
+                            positionProvider =
+                                TooltipDefaults.rememberTooltipPositionProvider(
+                                    positioning = TooltipAnchorPosition.Above,
+                                ),
+                            tooltip = { PlainTooltip { Text("Toggle Sort Bar") } },
+                            state = rememberTooltipState(),
                         ) {
-                            Text(
-                                text = "Dataset: $currentDatasetName",
-                                style = MaterialTheme.typography.labelLarge,
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Icon(
-                                imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                                contentDescription = "Select Dataset",
-                                modifier = Modifier.size(18.dp),
-                            )
+                            IconButton(onClick = { showSortBar = !showSortBar }) {
+                                Icon(
+                                    imageVector = Icons.Outlined.SwapVert,
+                                    contentDescription = "Toggle Sort Bar",
+                                )
+                            }
                         }
-                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                            DropdownMenuItem(
-                                text = { Text("All Items") },
-                                onClick = {
-                                    expanded = false
-                                    onDatasetSelected(null)
-                                },
-                            )
-                            savedDatasets.forEach { ds ->
+
+                        Spacer(modifier = Modifier.width(4.dp))
+
+                        Box {
+                            OutlinedButton(
+                                onClick = { expanded = true },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            ) {
+                                Text(
+                                    text = "Dataset: $currentDatasetName",
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Icon(
+                                    imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                    contentDescription = "Select Dataset",
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                                 DropdownMenuItem(
-                                    text = { Text(ds.name) },
+                                    text = { Text("All Items") },
                                     onClick = {
                                         expanded = false
-                                        onDatasetSelected(ds)
+                                        onDatasetSelected(null)
                                     },
                                 )
+                                savedDatasets.forEach { ds ->
+                                    DropdownMenuItem(
+                                        text = { Text(ds.name) },
+                                        onClick = {
+                                            expanded = false
+                                            onDatasetSelected(ds)
+                                        },
+                                    )
+                                }
                             }
                         }
                     }
@@ -140,6 +190,18 @@ fun CatalogPickerDialog(
                     onShowAdvancedSearch = { showAdvancedSearch = true },
                 )
 
+                AnimatedVisibility(visible = showSortBar) {
+                    CatalogSortBar(
+                        sortQuery = sortQuery,
+                        sortChips = sortChips,
+                        sortModeRawText = sortModeRawText,
+                        onSortModeRawTextChange = { sortModeRawText = it },
+                        onSortQueryChange = onSortQueryChange,
+                        onShowAdvancedSort = { showAdvancedSort = true },
+                        onClose = { showSortBar = false },
+                    )
+                }
+
                 if (showAdvancedSearch) {
                     AdvancedSearchDialog(
                         initialQuery = searchQuery,
@@ -152,6 +214,19 @@ fun CatalogPickerDialog(
                         fetchMatchCount = fetchMatchCount,
                         dynamicDetailFields = effectiveDynamicDetails,
                         showInventoryFields = false,
+                    )
+                }
+
+                if (showAdvancedSort) {
+                    AdvancedSortDialog(
+                        initialSortQuery = sortQuery,
+                        onDismissRequest = { showAdvancedSort = false },
+                        onApplySort = { queryStr ->
+                            onSortQueryChange(queryStr)
+                            showAdvancedSort = false
+                            showSortBar = true
+                        },
+                        dynamicDetailFields = effectiveDynamicDetails,
                     )
                 }
 
