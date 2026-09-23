@@ -539,14 +539,13 @@ class PageVisualPreviewTest {
                 id = "elem_para_1",
                 pageId = "page_1",
                 sequence = 1L,
-                elementType = "TEXT",
+                elementType = "PARAGRAPH",
                 textContent = paragraphText,
                 textAlignment = "JUSTIFY",
                 width = 5.0,
                 height = 10.0,
                 hPosition = 5.0,
                 fontSize = 11.0,
-                isParagraph = true,
             )
 
         composeTestRule.setContent {

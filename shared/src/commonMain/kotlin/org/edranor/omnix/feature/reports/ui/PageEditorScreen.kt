@@ -79,10 +79,15 @@ fun PageEditorScreen(
     var newTextAlignment by remember { mutableStateOf("CENTER") }
     var newFontFamily by remember { mutableStateOf("HN") }
     var newFontSize by remember { mutableStateOf("10.0") }
-    var newIsParagraph by remember { mutableStateOf(false) }
-    var newTextPadding by remember { mutableStateOf("") }
-    var newTextRightPadding by remember { mutableStateOf("") }
-    var newTextVSpace by remember { mutableStateOf("") }
+
+    var showAddParagraphDialog by remember { mutableStateOf(false) }
+    var newParagraphContent by remember { mutableStateOf("") }
+    var newParagraphAlignment by remember { mutableStateOf("JUSTIFY") }
+    var newParagraphFontFamily by remember { mutableStateOf("HN") }
+    var newParagraphFontSize by remember { mutableStateOf("10.0") }
+    var newParagraphPadding by remember { mutableStateOf("") }
+    var newParagraphRightPadding by remember { mutableStateOf("") }
+    var newParagraphVSpace by remember { mutableStateOf("") }
 
     var showAddLineBreakDialog by remember { mutableStateOf(false) }
     var newRowAlignment by remember { mutableStateOf("ES") }
@@ -127,14 +132,22 @@ fun PageEditorScreen(
         onNewFontFamilyChange = { newFontFamily = it },
         newFontSize = newFontSize,
         onNewFontSizeChange = { newFontSize = it },
-        newIsParagraph = newIsParagraph,
-        onNewIsParagraphChange = { newIsParagraph = it },
-        newTextPadding = newTextPadding,
-        onNewTextPaddingChange = { newTextPadding = it },
-        newTextRightPadding = newTextRightPadding,
-        onNewTextRightPaddingChange = { newTextRightPadding = it },
-        newTextVSpace = newTextVSpace,
-        onNewTextVSpaceChange = { newTextVSpace = it },
+        showAddParagraphDialog = showAddParagraphDialog,
+        onShowAddParagraphDialogChange = { showAddParagraphDialog = it },
+        newParagraphContent = newParagraphContent,
+        onNewParagraphContentChange = { newParagraphContent = it },
+        newParagraphAlignment = newParagraphAlignment,
+        onNewParagraphAlignmentChange = { newParagraphAlignment = it },
+        newParagraphFontFamily = newParagraphFontFamily,
+        onNewParagraphFontFamilyChange = { newParagraphFontFamily = it },
+        newParagraphFontSize = newParagraphFontSize,
+        onNewParagraphFontSizeChange = { newParagraphFontSize = it },
+        newParagraphPadding = newParagraphPadding,
+        onNewParagraphPaddingChange = { newParagraphPadding = it },
+        newParagraphRightPadding = newParagraphRightPadding,
+        onNewParagraphRightPaddingChange = { newParagraphRightPadding = it },
+        newParagraphVSpace = newParagraphVSpace,
+        onNewParagraphVSpaceChange = { newParagraphVSpace = it },
         showAddSpacerDialog = showAddSpacerDialog,
         onShowAddSpacerDialogChange = { showAddSpacerDialog = it },
         newSpacerWidth = newSpacerWidth,
@@ -164,14 +177,20 @@ fun PageEditorScreen(
         when (element.elementType) {
             PageElementType.TEXT -> {
                 newTextContent = element.textContent ?: ""
-                newTextAlignment = element.textAlignment?.code ?: (if (element.isParagraph) "JUSTIFY" else "CENTER")
+                newTextAlignment = element.textAlignment?.code ?: "CENTER"
                 newFontFamily = element.fontFamily ?: "HN"
                 newFontSize = (element.fontSize ?: 10.0).toString()
-                newIsParagraph = element.isParagraph
-                newTextPadding = element.width?.toString() ?: ""
-                newTextRightPadding = element.hPosition?.toString() ?: ""
-                newTextVSpace = element.height?.toString() ?: ""
                 showAddTextDialog = true
+            }
+            PageElementType.PARAGRAPH -> {
+                newParagraphContent = element.textContent ?: ""
+                newParagraphAlignment = element.textAlignment?.code ?: "JUSTIFY"
+                newParagraphFontFamily = element.fontFamily ?: "HN"
+                newParagraphFontSize = (element.fontSize ?: 10.0).toString()
+                newParagraphPadding = element.width?.toString() ?: ""
+                newParagraphRightPadding = element.hPosition?.toString() ?: ""
+                newParagraphVSpace = element.height?.toString() ?: ""
+                showAddParagraphDialog = true
             }
             PageElementType.SPACER -> {
                 newSpacerWidth = element.width?.toString() ?: "10.0"
@@ -215,11 +234,18 @@ fun PageEditorScreen(
                     newTextAlignment = "CENTER"
                     newFontFamily = "HN"
                     newFontSize = "10.0"
-                    newIsParagraph = false
-                    newTextPadding = ""
-                    newTextRightPadding = ""
-                    newTextVSpace = ""
                     showAddTextDialog = true
+                },
+                onAddParagraph = {
+                    editingElementId = null
+                    newParagraphContent = ""
+                    newParagraphAlignment = "JUSTIFY"
+                    newParagraphFontFamily = "HN"
+                    newParagraphFontSize = "10.0"
+                    newParagraphPadding = ""
+                    newParagraphRightPadding = ""
+                    newParagraphVSpace = ""
+                    showAddParagraphDialog = true
                 },
                 onAddHorizontalSpacer = {
                     editingElementId = null

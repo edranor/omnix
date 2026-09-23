@@ -90,10 +90,10 @@ class AlbumEasyGenerator(
                                 element.referenceFaceValue ?: ""
                             } else {
                                 refItem.displayFaceValue.takeIf { it != "Unknown" }
-                                    ?: (element.referenceFaceValue ?: refItem.faceValue ?: "")
+                                    ?: (element.referenceFaceValue ?: refItem.faceValue)
                             }
 
-                        val isParagraph = element.isParagraph
+                        val isParagraph = element.elementType == PageElementType.PARAGRAPH
                         val fontFam = element.fontFamily ?: page.fontFamily ?: "HN"
                         val fontSizeVal = element.fontSize ?: page.fontSize ?: 10.0
                         val paragraphAlignment =
@@ -102,7 +102,7 @@ class AlbumEasyGenerator(
                                 PageElementAlignment.RIGHT -> "RIGHT"
                                 PageElementAlignment.JUSTIFY -> "JUSTIFIED"
                                 PageElementAlignment.CENTER -> "CENTER"
-                                else -> if (isParagraph) "JUSTIFIED" else "CENTER"
+                                else -> "JUSTIFIED"
                             }
 
                         val pad = element.width
@@ -143,14 +143,13 @@ class AlbumEasyGenerator(
                                 val paragraphs = rawText.split(Regex("(?:\r?\n){2,}"))
                                 val formattedParagraphs =
                                     paragraphs.map { p ->
-                                        val lines = p.lines().map { it.trim() }.filter { it.isNotEmpty() }
-                                        lines.joinToString(" ")
+                                        p.lines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")
                                     }
-                                formattedParagraphs.joinToString(" \\n")
+                                formattedParagraphs.joinToString("\n\n")
                             }
 
                         mapOf(
-                            "type" to typeUpper,
+                            "type" to if (isParagraph) "PARAGRAPH" else typeUpper,
                             "title" to title,
                             "width" to w,
                             "height" to h,
@@ -162,7 +161,7 @@ class AlbumEasyGenerator(
                             "paragraph_alignment" to paragraphAlignment,
                             "paragraph_command" to paragraphCommand,
                             "paragraph_text" to paragraphText,
-                            "text_content" to escapedText,
+                            "text_content" to if (isParagraph) paragraphText else escapedText,
                             "text_alignment" to (element.textAlignment?.code ?: "CENTER"),
                             "font_family" to (element.fontFamily ?: page.fontFamily ?: "HN"),
                             "font_size" to (element.fontSize ?: page.fontSize ?: 10.0),
@@ -270,32 +269,44 @@ class AlbumEasyGenerator(
     ): String {
         val hasParagraphs =
             pages.any { (_, elems) ->
-                elems.any { it.elementType == PageElementType.TEXT && it.isParagraph }
+                elems.any { it.elementType == PageElementType.PARAGRAPH }
             }
-        if (!hasParagraphs || templateContent.contains("is_paragraph") || templateContent.contains("PAGE_TEXT_PARAGRAPH_START")) {
+        if (!hasParagraphs || templateContent.contains("""element.type == "PARAGRAPH"""") || templateContent.contains("""element.type == 'PARAGRAPH'""")) {
             return templateContent
         }
 
-        val textBlockRegex =
-            Regex(
-                """(\{%-?\s*(?:else)?if\s+element\.type\s*==\s*["']TEXT["']\s*-?%\}\s*)([\s\S]*?)(\{%-?\s*set\s+row_started\s*=\s*false\s*-?%\}|\{%-?\s*endif\s*-?%\})""",
+        val paragraphBlock =
+            """
+            {% elseif element.type == "PARAGRAPH" %}
+            {{ element.paragraph_command }}
+            {{ element.paragraph_text }}
+            PAGE_TEXT_PARAGRAPH_END
+            {% set row_started = false %}
+            """.trimIndent()
+
+        val elseIfRegex = Regex("""\{%\s*elseif\s+element\.type\s*==\s*["']TEXT["']\s*%\}""")
+        val ifRegex = Regex("""\{%\s*if\s+element\.type\s*==\s*["']TEXT["']\s*%\}""")
+
+        val elseIfMatch = elseIfRegex.find(templateContent)
+        val ifMatch = ifRegex.find(templateContent)
+
+        return if (elseIfMatch != null) {
+            templateContent.replaceRange(
+                elseIfMatch.range,
+                "$paragraphBlock\n${elseIfMatch.value}",
             )
-        val match = textBlockRegex.find(templateContent)
-        return if (match != null) {
-            val prefix = match.groupValues[1]
-            val inner = match.groupValues[2].trim()
-            val suffix = match.groupValues[3]
-            val paragraphBranch =
+        } else if (ifMatch != null) {
+            templateContent.replaceRange(
+                ifMatch.range,
                 """
-                |{% if element.is_paragraph %}
-                |{{ element.paragraph_command }}
-                |{{ element.paragraph_text }}
-                |PAGE_TEXT_PARAGRAPH_END
-                |{% else %}
-                |$inner
-                |{% endif %}
-                """.trimMargin()
-            templateContent.replaceRange(match.range, "$prefix\n$paragraphBranch\n$suffix")
+                {% if element.type == "PARAGRAPH" %}
+                {{ element.paragraph_command }}
+                {{ element.paragraph_text }}
+                PAGE_TEXT_PARAGRAPH_END
+                {% set row_started = false %}
+                {% elseif element.type == "TEXT" %}
+                """.trimIndent(),
+            )
         } else {
             templateContent
         }

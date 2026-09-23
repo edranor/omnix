@@ -554,7 +554,7 @@ class PageSetRepositoryTest {
                     id = "elem_para_repo",
                     pageId = "page_para_repo",
                     sequence = 1L,
-                    elementType = PageElementType.TEXT,
+                    elementType = PageElementType.PARAGRAPH,
                     textContent = "Historical narrative of definitives issue.",
                     textAlignment = PageElementAlignment.JUSTIFY,
                     fontFamily = "TN",
@@ -562,7 +562,6 @@ class PageSetRepositoryTest {
                     width = 6.0,
                     height = 15.0,
                     hPosition = 8.0,
-                    isParagraph = true,
                 )
             repository.insertElement(paragraphElement)
 
@@ -570,7 +569,7 @@ class PageSetRepositoryTest {
             assertEquals(1, loaded.size)
             val elem = loaded.first()
             assertEquals("elem_para_repo", elem.id)
-            assertEquals(true, elem.isParagraph)
+            assertEquals(PageElementType.PARAGRAPH, elem.elementType)
             assertEquals("Historical narrative of definitives issue.", elem.textContent)
             assertEquals(PageElementAlignment.JUSTIFY, elem.textAlignment)
             assertEquals("TN", elem.fontFamily)
@@ -594,6 +593,6 @@ class PageSetRepositoryTest {
             assertEquals(12.0, reloaded.hPosition)
             assertEquals(20.0, reloaded.height)
             assertEquals(PageElementAlignment.CENTER, reloaded.textAlignment)
-            assertEquals(true, reloaded.isParagraph)
+            assertEquals(PageElementType.PARAGRAPH, reloaded.elementType)
         }
 }

@@ -967,7 +967,6 @@ class DatabaseQueriesTest {
             font_size = 10.0,
             h_position = 10.0,
             v_position = 5.0,
-            is_paragraph = 0L,
         )
 
         // - Element 1: item element with reference item
@@ -985,7 +984,6 @@ class DatabaseQueriesTest {
             font_size = null,
             h_position = 50.0,
             v_position = 20.0,
-            is_paragraph = 0L,
         )
 
         // - Element on Page 2 (should not appear in page_1 query)
@@ -1003,7 +1001,6 @@ class DatabaseQueriesTest {
             font_size = null,
             h_position = 0.0,
             v_position = 0.0,
-            is_paragraph = 0L,
         )
 
         // 5. Query printable_page_element_view for page_1
@@ -1102,7 +1099,6 @@ class DatabaseQueriesTest {
                 font_size = null,
                 h_position = 0.0,
                 v_position = 0.0,
-                is_paragraph = 0L,
             )
         }
 
@@ -1128,7 +1124,6 @@ class DatabaseQueriesTest {
                 font_size = null,
                 h_position = 0.0,
                 v_position = 0.0,
-                is_paragraph = 0L,
             )
         }
     }

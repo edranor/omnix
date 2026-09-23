@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -52,35 +51,23 @@ fun PageEditorTextDialog(
     initialAlignment: String = "CENTER",
     initialFontFamily: String = "HN",
     initialFontSize: String = "10.0",
-    initialIsParagraph: Boolean = false,
-    initialPadding: String = "",
-    initialRightPadding: String = "",
-    initialVSpace: String = "",
     customFonts: List<AlbumEasyCustomFont> = emptyList(),
     onConfirm: (
         content: String,
         alignment: String,
         fontFamily: String,
         fontSize: Double,
-        isParagraph: Boolean,
-        padding: Double?,
-        rightPadding: Double?,
-        vSpace: Double?,
     ) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var content by remember { mutableStateOf(initialContent) }
-    var isParagraph by remember { mutableStateOf(initialIsParagraph) }
     var alignment by remember {
         mutableStateOf(
-            if (!initialIsParagraph && initialAlignment == "JUSTIFY") "CENTER" else initialAlignment,
+            if (initialAlignment == "JUSTIFY") "CENTER" else initialAlignment,
         )
     }
     var fontFamily by remember { mutableStateOf(initialFontFamily) }
     var fontSize by remember { mutableStateOf(initialFontSize) }
-    var padding by remember { mutableStateOf(initialPadding) }
-    var rightPadding by remember { mutableStateOf(initialRightPadding) }
-    var vSpace by remember { mutableStateOf(initialVSpace) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -119,70 +106,8 @@ fun PageEditorTextDialog(
                     )
                 }
 
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                val next = !isParagraph
-                                isParagraph = next
-                                if (!next && alignment == "JUSTIFY") {
-                                    alignment = "LEFT"
-                                }
-                            },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Checkbox(
-                        checked = isParagraph,
-                        onCheckedChange = { checked ->
-                            isParagraph = checked
-                            if (!checked && alignment == "JUSTIFY") {
-                                alignment = "LEFT"
-                            }
-                        },
-                    )
-                    Text("Paragraph Mode (flow & wrap text with padding/spacing)")
-                }
-
-                if (isParagraph) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        OutlinedTextField(
-                            value = padding,
-                            onValueChange = { padding = it },
-                            label = { Text("Padding (mm)") },
-                            placeholder = { Text("0.0") },
-                            modifier = Modifier.weight(1f),
-                            singleLine = true,
-                        )
-                        OutlinedTextField(
-                            value = rightPadding,
-                            onValueChange = { rightPadding = it },
-                            label = { Text("Right Pad (mm)") },
-                            placeholder = { Text("Same as pad") },
-                            modifier = Modifier.weight(1f),
-                            singleLine = true,
-                        )
-                        OutlinedTextField(
-                            value = vSpace,
-                            onValueChange = { vSpace = it },
-                            label = { Text("VSpace (mm)") },
-                            placeholder = { Text("Default") },
-                            modifier = Modifier.weight(1f),
-                            singleLine = true,
-                        )
-                    }
-                }
-
                 Text("Text Alignment:", style = MaterialTheme.typography.labelMedium)
-                val alignmentOptions =
-                    if (isParagraph) {
-                        listOf("LEFT", "CENTER", "RIGHT", "JUSTIFY")
-                    } else {
-                        listOf("LEFT", "CENTER", "RIGHT")
-                    }
+                val alignmentOptions = listOf("LEFT", "CENTER", "RIGHT")
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -201,7 +126,6 @@ fun PageEditorTextDialog(
                                     "LEFT" -> "Left"
                                     "CENTER" -> "Center"
                                     "RIGHT" -> "Right"
-                                    "JUSTIFY" -> "Justified"
                                     else -> align
                                 },
                             )
@@ -215,18 +139,11 @@ fun PageEditorTextDialog(
                 if (content.isNotBlank()) {
                     val parsedSize = fontSize.toDoubleOrNull() ?: 10.0
                     val family = fontFamily.ifBlank { "HN" }
-                    val parsedPadding = padding.toDoubleOrNull()
-                    val parsedRightPadding = rightPadding.toDoubleOrNull()
-                    val parsedVSpace = vSpace.toDoubleOrNull()
                     onConfirm(
                         content,
                         alignment,
                         family,
                         parsedSize,
-                        isParagraph,
-                        parsedPadding,
-                        parsedRightPadding,
-                        parsedVSpace,
                     )
                 }
             }) {

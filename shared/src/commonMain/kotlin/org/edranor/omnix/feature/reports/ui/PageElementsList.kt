@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.Delete
@@ -146,6 +147,7 @@ fun PageElementsList(
                                 when (element.elementType) {
                                     PageElementType.ITEM -> Icons.Outlined.PostAdd
                                     PageElementType.TEXT -> Icons.Outlined.TextFormat
+                                    PageElementType.PARAGRAPH -> Icons.AutoMirrored.Outlined.Notes
                                     PageElementType.SPACER -> Icons.AutoMirrored.Outlined.ArrowForward
                                     PageElementType.VSPACER -> Icons.Outlined.SwapVert
                                     PageElementType.LINE_BREAK -> Icons.Outlined.ArrowDownward
@@ -190,6 +192,12 @@ fun PageElementsList(
                                             Text(
                                                 text = "Text: ${element.textContent ?: ""}",
                                                 style = MaterialTheme.typography.bodySmall,
+                                            )
+                                        PageElementType.PARAGRAPH ->
+                                            Text(
+                                                text = "Paragraph: ${element.textContent ?: ""}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                maxLines = 1,
                                             )
                                         PageElementType.SPACER -> {
                                             val w = element.width ?: 10.0

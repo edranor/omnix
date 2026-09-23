@@ -26,6 +26,7 @@ import org.edranor.omnix.feature.reports.ui.CatalogPickerDialog
 import org.edranor.omnix.feature.reports.ui.dialogs.EditPageAttributesDialog
 import org.edranor.omnix.feature.reports.ui.dialogs.EditPageSetDialog
 import org.edranor.omnix.feature.reports.ui.dialogs.PageEditorLineBreakDialog
+import org.edranor.omnix.feature.reports.ui.dialogs.PageEditorParagraphDialog
 import org.edranor.omnix.feature.reports.ui.dialogs.PageEditorSpacerDialog
 import org.edranor.omnix.feature.reports.ui.dialogs.PageEditorTextDialog
 import org.edranor.omnix.feature.reports.ui.dialogs.PageEditorVSpacerDialog
@@ -53,14 +54,22 @@ fun PageEditorDialogOrchestrator(
     onNewFontFamilyChange: (String) -> Unit,
     newFontSize: String,
     onNewFontSizeChange: (String) -> Unit,
-    newIsParagraph: Boolean = false,
-    onNewIsParagraphChange: (Boolean) -> Unit = {},
-    newTextPadding: String = "",
-    onNewTextPaddingChange: (String) -> Unit = {},
-    newTextRightPadding: String = "",
-    onNewTextRightPaddingChange: (String) -> Unit = {},
-    newTextVSpace: String = "",
-    onNewTextVSpaceChange: (String) -> Unit = {},
+    showAddParagraphDialog: Boolean = false,
+    onShowAddParagraphDialogChange: (Boolean) -> Unit = {},
+    newParagraphContent: String = "",
+    onNewParagraphContentChange: (String) -> Unit = {},
+    newParagraphAlignment: String = "JUSTIFY",
+    onNewParagraphAlignmentChange: (String) -> Unit = {},
+    newParagraphFontFamily: String = "HN",
+    onNewParagraphFontFamilyChange: (String) -> Unit = {},
+    newParagraphFontSize: String = "10.0",
+    onNewParagraphFontSizeChange: (String) -> Unit = {},
+    newParagraphPadding: String = "",
+    onNewParagraphPaddingChange: (String) -> Unit = {},
+    newParagraphRightPadding: String = "",
+    onNewParagraphRightPaddingChange: (String) -> Unit = {},
+    newParagraphVSpace: String = "",
+    onNewParagraphVSpaceChange: (String) -> Unit = {},
     showAddSpacerDialog: Boolean,
     onShowAddSpacerDialogChange: (Boolean) -> Unit,
     newSpacerWidth: String,
@@ -141,12 +150,8 @@ fun PageEditorDialogOrchestrator(
             initialAlignment = newTextAlignment,
             initialFontFamily = newFontFamily,
             initialFontSize = newFontSize,
-            initialIsParagraph = newIsParagraph,
-            initialPadding = newTextPadding,
-            initialRightPadding = newTextRightPadding,
-            initialVSpace = newTextVSpace,
             customFonts = state.customFonts,
-            onConfirm = { content, alignment, family, parsedSize, isParagraph, padding, rightPadding, vSpace ->
+            onConfirm = { content, alignment, family, parsedSize ->
                 if (editingElementId == null) {
                     viewModel.processIntent(
                         PageEditorViewModel.Action.AddElement(
@@ -155,10 +160,6 @@ fun PageEditorDialogOrchestrator(
                             textAlignment = PageElementAlignment.fromString(alignment),
                             fontFamily = family,
                             fontSize = parsedSize,
-                            width = padding,
-                            hPosition = rightPadding,
-                            height = vSpace,
-                            isParagraph = isParagraph,
                         ),
                     )
                 } else {
@@ -167,6 +168,59 @@ fun PageEditorDialogOrchestrator(
                         viewModel.processIntent(
                             PageEditorViewModel.Action.UpdateElement(
                                 element.copy(
+                                    elementType = PageElementType.TEXT,
+                                    textContent = content,
+                                    textAlignment = PageElementAlignment.fromString(alignment),
+                                    fontFamily = family,
+                                    fontSize = parsedSize,
+                                ),
+                            ),
+                        )
+                    }
+                }
+                onNewTextContentChange("")
+                onShowAddTextDialogChange(false)
+                onEditingElementIdChange(null)
+            },
+            onDismiss = {
+                onShowAddTextDialogChange(false)
+                onEditingElementIdChange(null)
+            },
+        )
+    }
+
+    if (showAddParagraphDialog) {
+        PageEditorParagraphDialog(
+            isEditing = editingElementId != null,
+            initialContent = newParagraphContent,
+            initialAlignment = newParagraphAlignment,
+            initialFontFamily = newParagraphFontFamily,
+            initialFontSize = newParagraphFontSize,
+            initialPadding = newParagraphPadding,
+            initialRightPadding = newParagraphRightPadding,
+            initialVSpace = newParagraphVSpace,
+            customFonts = state.customFonts,
+            onConfirm = { content, alignment, family, parsedSize, padding, rightPadding, vSpace ->
+                if (editingElementId == null) {
+                    viewModel.processIntent(
+                        PageEditorViewModel.Action.AddElement(
+                            type = PageElementType.PARAGRAPH,
+                            textContent = content,
+                            textAlignment = PageElementAlignment.fromString(alignment),
+                            fontFamily = family,
+                            fontSize = parsedSize,
+                            width = padding,
+                            hPosition = rightPadding,
+                            height = vSpace,
+                        ),
+                    )
+                } else {
+                    val element = elements.find { it.id == editingElementId }
+                    if (element != null) {
+                        viewModel.processIntent(
+                            PageEditorViewModel.Action.UpdateElement(
+                                element.copy(
+                                    elementType = PageElementType.PARAGRAPH,
                                     textContent = content,
                                     textAlignment = PageElementAlignment.fromString(alignment),
                                     fontFamily = family,
@@ -174,22 +228,20 @@ fun PageEditorDialogOrchestrator(
                                     width = padding,
                                     hPosition = rightPadding,
                                     height = vSpace,
-                                    isParagraph = isParagraph,
                                 ),
                             ),
                         )
                     }
                 }
-                onNewTextContentChange("")
-                onNewIsParagraphChange(false)
-                onNewTextPaddingChange("")
-                onNewTextRightPaddingChange("")
-                onNewTextVSpaceChange("")
-                onShowAddTextDialogChange(false)
+                onNewParagraphContentChange("")
+                onNewParagraphPaddingChange("")
+                onNewParagraphRightPaddingChange("")
+                onNewParagraphVSpaceChange("")
+                onShowAddParagraphDialogChange(false)
                 onEditingElementIdChange(null)
             },
             onDismiss = {
-                onShowAddTextDialogChange(false)
+                onShowAddParagraphDialogChange(false)
                 onEditingElementIdChange(null)
             },
         )

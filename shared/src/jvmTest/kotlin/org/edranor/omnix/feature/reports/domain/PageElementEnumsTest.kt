@@ -26,6 +26,7 @@ class PageElementEnumsTest {
     fun testPageElementType_fromString_standardTypes() {
         assertEquals(PageElementType.ITEM, PageElementType.fromString("ITEM"))
         assertEquals(PageElementType.TEXT, PageElementType.fromString("TEXT"))
+        assertEquals(PageElementType.PARAGRAPH, PageElementType.fromString("PARAGRAPH"))
         assertEquals(PageElementType.SPACER, PageElementType.fromString("SPACER"))
         assertEquals(PageElementType.VSPACER, PageElementType.fromString("VSPACER"))
         assertEquals(PageElementType.LINE_BREAK, PageElementType.fromString("LINE_BREAK"))
@@ -35,6 +36,7 @@ class PageElementEnumsTest {
     fun testPageElementType_fromString_casingAndTrimming() {
         assertEquals(PageElementType.ITEM, PageElementType.fromString("item"))
         assertEquals(PageElementType.TEXT, PageElementType.fromString("  Text  "))
+        assertEquals(PageElementType.PARAGRAPH, PageElementType.fromString(" paragraph \n"))
         assertEquals(PageElementType.SPACER, PageElementType.fromString("spacer\n"))
         assertEquals(PageElementType.VSPACER, PageElementType.fromString("\tvspacer"))
         assertEquals(PageElementType.LINE_BREAK, PageElementType.fromString("line_break"))
@@ -42,6 +44,8 @@ class PageElementEnumsTest {
 
     @Test
     fun testPageElementType_fromString_aliases() {
+        assertEquals(PageElementType.PARAGRAPH, PageElementType.fromString("TEXT_AREA"))
+        assertEquals(PageElementType.PARAGRAPH, PageElementType.fromString("TEXT_BLOCK"))
         assertEquals(PageElementType.VSPACER, PageElementType.fromString("VERTICAL_SPACER"))
         assertEquals(PageElementType.VSPACER, PageElementType.fromString("vertical_spacer"))
         assertEquals(PageElementType.VSPACER, PageElementType.fromString("V_SPACER"))

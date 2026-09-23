@@ -78,7 +78,6 @@ class PageElementOperationsUseCase(
      * @param fontFamily Optional font family for text elements.
      * @param fontSize Optional font size for text elements.
      * @param hPosition Optional custom horizontal coordinate offset.
-     * @param isParagraph Whether this text element is formatted as a flowing paragraph.
      * @return Updated list of [PageElementModel] for the page.
      */
     suspend fun addElement(
@@ -93,7 +92,6 @@ class PageElementOperationsUseCase(
         fontFamily: String? = null,
         fontSize: Double? = null,
         hPosition: Double? = null,
-        isParagraph: Boolean = false,
     ): List<PageElementModel> {
         val currentSeq = currentElements.maxOfOrNull { it.sequence } ?: 0L
         val newElement =
@@ -111,7 +109,6 @@ class PageElementOperationsUseCase(
                 vPosition = null,
                 fontFamily = fontFamily,
                 fontSize = fontSize,
-                isParagraph = isParagraph,
             )
         pageSetRepository.insertElement(newElement)
         return pageSetRepository.getElementsForPage(pageId)

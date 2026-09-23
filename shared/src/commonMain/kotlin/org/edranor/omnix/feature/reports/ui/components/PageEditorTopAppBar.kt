@@ -74,6 +74,7 @@ fun PageEditorTopAppBar(
     onApplyAutoLayout: () -> Unit,
     onAddCatalogItem: () -> Unit,
     onAddTextArea: () -> Unit,
+    onAddParagraph: () -> Unit = {},
     onAddHorizontalSpacer: () -> Unit,
     onAddVerticalSpacer: () -> Unit,
     onAddLineBreak: () -> Unit,
@@ -161,6 +162,13 @@ fun PageEditorTopAppBar(
                         onClick = {
                             showAddMenu = false
                             onAddTextArea()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Add Paragraph") },
+                        onClick = {
+                            showAddMenu = false
+                            onAddParagraph()
                         },
                     )
                     DropdownMenuItem(

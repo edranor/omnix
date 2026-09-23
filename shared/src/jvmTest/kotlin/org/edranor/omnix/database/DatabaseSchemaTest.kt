@@ -198,13 +198,31 @@ class DatabaseSchemaTest {
             font_size = 14.0,
             h_position = null,
             v_position = null,
-            is_paragraph = 0L,
+        )
+
+        database.pageSetsQueries.insertPageElement(
+            id = "elem_para",
+            page_id = "page_test",
+            sequence = 2L,
+            element_type = "PARAGRAPH",
+            reference_item_id = null,
+            width = 5.0,
+            height = 8.0,
+            text_content = "Flowing narrative paragraph text.",
+            text_alignment = "JUSTIFY",
+            font_family = "HN",
+            font_size = 10.0,
+            h_position = 6.0,
+            v_position = null,
         )
 
         val elements = database.pageSetsQueries.getElementsForPage("page_test").executeAsList()
-        assertEquals(1, elements.size)
-        assertEquals("Welcome Text", elements.first().text_content)
-        assertEquals("CENTER", elements.first().text_alignment)
+        assertEquals(2, elements.size)
+        assertEquals("Welcome Text", elements[0].text_content)
+        assertEquals("CENTER", elements[0].text_alignment)
+        assertEquals("PARAGRAPH", elements[1].element_type)
+        assertEquals("Flowing narrative paragraph text.", elements[1].text_content)
+        assertEquals("JUSTIFY", elements[1].text_alignment)
 
         val pageSets = database.pageSetsQueries.getAllPageSets().executeAsList()
         assertEquals(1, pageSets.size)

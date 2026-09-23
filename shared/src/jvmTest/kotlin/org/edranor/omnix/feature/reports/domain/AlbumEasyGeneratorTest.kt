@@ -1350,7 +1350,7 @@ class AlbumEasyGeneratorTest {
                     id = "elem_p1",
                     pageId = "p_para",
                     sequence = 1L,
-                    elementType = "TEXT",
+                    elementType = "PARAGRAPH",
                     textContent = "Paragraph line 1\nParagraph line 2\n\nSecond block line 1",
                     textAlignment = "JUSTIFY",
                     fontFamily = "TN",
@@ -1358,7 +1358,6 @@ class AlbumEasyGeneratorTest {
                     width = 5.0,
                     height = 12.0,
                     hPosition = 8.0,
-                    isParagraph = true,
                 )
 
             val output =
@@ -1369,7 +1368,7 @@ class AlbumEasyGeneratorTest {
                 )
 
             assertTrue(output.contains("PAGE_TEXT_PARAGRAPH_START (TN 10.0 JUSTIFIED 5.0 12.0 8.0)"))
-            assertTrue(output.contains("Paragraph line 1 Paragraph line 2 \\nSecond block line 1"))
+            assertTrue(output.contains("Paragraph line 1\nParagraph line 2\n\nSecond block line 1"))
             assertTrue(output.contains("PAGE_TEXT_PARAGRAPH_END"))
         }
 
@@ -1411,13 +1410,12 @@ class AlbumEasyGeneratorTest {
                     id = "elem_p_pad",
                     pageId = "p_para2",
                     sequence = 1L,
-                    elementType = "TEXT",
+                    elementType = "PARAGRAPH",
                     textContent = "Simple paragraph with padding only.",
                     textAlignment = "LEFT",
                     fontFamily = "HN",
                     fontSize = 11.0,
                     width = 4.0,
-                    isParagraph = true,
                 )
 
             val paraNoParams =
@@ -1425,12 +1423,11 @@ class AlbumEasyGeneratorTest {
                     id = "elem_p_plain",
                     pageId = "p_para2",
                     sequence = 2L,
-                    elementType = "TEXT",
+                    elementType = "PARAGRAPH",
                     textContent = "Simple paragraph with default alignment.",
                     textAlignment = null,
                     fontFamily = null,
                     fontSize = null,
-                    isParagraph = true,
                 )
 
             val output =
@@ -1485,7 +1482,7 @@ class AlbumEasyGeneratorTest {
                     id = "elem_legacy_para",
                     pageId = "p_legacy",
                     sequence = 1L,
-                    elementType = "TEXT",
+                    elementType = "PARAGRAPH",
                     textContent = "Fallback paragraph in legacy template.",
                     textAlignment = "JUSTIFY",
                     fontFamily = "TN",
@@ -1493,7 +1490,6 @@ class AlbumEasyGeneratorTest {
                     width = 5.0,
                     height = 10.0,
                     hPosition = 8.0,
-                    isParagraph = true,
                 )
 
             val legacyTemplate =

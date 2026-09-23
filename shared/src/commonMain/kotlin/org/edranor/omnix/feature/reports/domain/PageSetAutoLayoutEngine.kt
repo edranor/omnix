@@ -80,8 +80,8 @@ class PageSetAutoLayoutEngine(
                 PageElementType.SPACER -> {
                     elemWidth = element.width ?: 10.0
                 }
-                PageElementType.TEXT, PageElementType.VSPACER -> {
-                    // Text areas and vertical spacers take full width or their own line
+                PageElementType.TEXT, PageElementType.PARAGRAPH, PageElementType.VSPACER -> {
+                    // Text areas, paragraphs, and vertical spacers take full width or their own line
                     elemWidth = usableWidth
                 }
                 PageElementType.LINE_BREAK -> {

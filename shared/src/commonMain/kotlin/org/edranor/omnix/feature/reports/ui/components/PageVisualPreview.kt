@@ -433,12 +433,12 @@ fun PageVisualPreview(
                             }
                             currentAlignment = element.textAlignment?.code ?: "FS"
                         }
-                        PageElementType.TEXT -> {
+                        PageElementType.TEXT, PageElementType.PARAGRAPH -> {
                             if (currentRow.isNotEmpty()) {
                                 rows.add(Pair(currentAlignment, currentRow))
                                 currentRow = mutableListOf()
                             }
-                            rows.add(Pair("TEXT", listOf(element)))
+                            rows.add(Pair(element.elementType.name, listOf(element)))
                         }
                         PageElementType.VSPACER -> {
                             if (currentRow.isNotEmpty()) {
@@ -468,8 +468,9 @@ fun PageVisualPreview(
                         currentY = (currentY + vSpace).coerceAtLeast(0.0)
                         continue
                     }
-                    if (firstType == PageElementType.TEXT) {
+                    if (firstType == PageElementType.TEXT || firstType == PageElementType.PARAGRAPH) {
                         val element = row.first()
+                        val isParagraph = firstType == PageElementType.PARAGRAPH
                         val textStr = element.textContent ?: ""
                         val fontCode = element.fontFamily ?: page?.fontFamily ?: "HN"
 
@@ -480,8 +481,8 @@ fun PageVisualPreview(
                         val lineSpacingFactor = 1.15
                         val lineHeightSp = (fontSizeMm * scale * lineSpacingFactor).sp
 
-                        val padding = if (element.isParagraph) (element.width ?: 0.0) else 0.0
-                        val rightPadding = if (element.isParagraph) (element.hPosition ?: padding) else 0.0
+                        val padding = if (isParagraph) (element.width ?: 0.0) else 0.0
+                        val rightPadding = if (isParagraph) (element.hPosition ?: padding) else 0.0
                         val textLeftMm = hSpacing + padding
                         val textWidthMm = (usableWidth - (2 * hSpacing) - padding - rightPadding).coerceAtLeast(10.0)
 
@@ -490,7 +491,7 @@ fun PageVisualPreview(
                         val maxCharsPerLine = maxOf(15, (textWidthMm / approxCharWidthMm).toInt())
 
                         val lines =
-                            if (element.isParagraph) {
+                            if (isParagraph) {
                                 textStr.split(Regex("(?:\r?\n){2,}|\\\\n")).map { para ->
                                     para.lines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ")
                                 }
@@ -511,7 +512,7 @@ fun PageVisualPreview(
                                 PageElementAlignment.RIGHT -> Alignment.TopEnd to TextAlign.End
                                 PageElementAlignment.JUSTIFY -> Alignment.TopStart to TextAlign.Justify
                                 else -> {
-                                    if (element.isParagraph) {
+                                    if (isParagraph) {
                                         Alignment.TopStart to TextAlign.Justify
                                     } else {
                                         Alignment.TopCenter to TextAlign.Center
@@ -527,7 +528,7 @@ fun PageVisualPreview(
                                     .heightIn(min = (textHeightMm * scale).dp),
                         ) {
                             Text(
-                                text = if (element.isParagraph) lines.joinToString("\n") else textStr,
+                                text = if (isParagraph) lines.joinToString("\n\n") else textStr,
                                 fontSize = fontSizeSp,
                                 lineHeight = lineHeightSp,
                                 fontFamily = resolvePreviewFontFamily(fontCode),
@@ -538,7 +539,7 @@ fun PageVisualPreview(
                             )
                         }
 
-                        val postSpacing = if (element.isParagraph && element.height != null) element.height else vSpacing
+                        val postSpacing = if (isParagraph && element.height != null) element.height else vSpacing
                         currentY += textHeightMm + postSpacing
                     } else {
                         // It's a row of ITEMS and SPACERS
@@ -572,7 +573,7 @@ fun PageVisualPreview(
                                         w = element.width ?: 10.0
                                         if (w < 0) w = 0.0 // Auto spacer acts as a 0-width item
                                     }
-                                    PageElementType.TEXT, PageElementType.VSPACER, PageElementType.LINE_BREAK -> {
+                                    PageElementType.TEXT, PageElementType.PARAGRAPH, PageElementType.VSPACER, PageElementType.LINE_BREAK -> {
                                         // Handled in separate rows
                                     }
                                 }
