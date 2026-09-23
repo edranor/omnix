@@ -213,7 +213,7 @@ val appModule =
         factory { org.edranor.omnix.feature.reports.domain.AlbumEasyGenerator(get(), get(), getOrNull()) }
         factory { org.edranor.omnix.feature.reports.presentation.TemplateManagementViewModel(get(), get(), get()) }
         factory { org.edranor.omnix.feature.reports.presentation.PageSetListViewModel(get(), get()) }
-        factory { org.edranor.omnix.feature.reports.presentation.PageSetEditorViewModel(get(), get(), get(), get()) }
+        factory { org.edranor.omnix.feature.reports.presentation.PageSetEditorViewModel(get(), get(), get(), get(), getOrNull()) }
         factory { org.edranor.omnix.feature.reports.domain.PageSetAutoLayoutEngine(get()) }
         factory {
             org.edranor.omnix.feature.reports.presentation.PageEditorViewModel(

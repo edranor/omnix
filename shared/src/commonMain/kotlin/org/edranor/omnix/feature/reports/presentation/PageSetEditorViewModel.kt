@@ -26,9 +26,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.domain.repository.SettingsRepository
+import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.reports.domain.AlbumEasyGenerator
 import org.edranor.omnix.feature.reports.domain.AlbumEasyRunner
+import org.edranor.omnix.feature.reports.domain.PageImageResolver
 import org.edranor.omnix.feature.reports.domain.PageModel
 import org.edranor.omnix.feature.reports.domain.PageSetModel
 import org.edranor.omnix.feature.reports.domain.repository.PageSetRepository
@@ -40,15 +42,17 @@ import org.edranor.omnix.feature.reports.domain.repository.PageSetRepository
  * @param settingsRepository Repository for global application settings.
  * @param albumEasyGenerator Generator creating AlbumEasy markup files.
  * @param albumEasyRunner Runner invoking the external AlbumEasy executable.
+ * @param imageRepository Optional repository for loading image blobs from database.
+ * @param externalToolsLauncher Platform launcher for external editors and templates.
  */
 class PageSetEditorViewModel(
     private val pageSetRepository: PageSetRepository,
     private val settingsRepository: SettingsRepository,
     private val albumEasyGenerator: AlbumEasyGenerator,
     private val albumEasyRunner: AlbumEasyRunner,
+    private val imageRepository: ImageRepository? = null,
+    private val externalToolsLauncher: ExternalToolsLauncher = ExternalToolsLauncher(),
 ) : ViewModel() {
-    private val externalToolsLauncher = ExternalToolsLauncher()
-
     /**
      * User intents supported by [PageSetEditorViewModel].
      */
@@ -289,10 +293,20 @@ class PageSetEditorViewModel(
                 return@launch
             }
 
+            val albumEasyOutLoc = settingsRepository.albumEasyOutputLocation.first()
+            val tempDir = albumEasyOutLoc.ifBlank { editorLoc.ifBlank { externalToolsLauncher.getGeneratedReportsDir() } }
+
             val pagesWithElements =
                 currentPages.map { page ->
                     val elements = pageSetRepository.getElementsForPage(page.id)
-                    Pair(page, elements)
+                    val resolvedElems =
+                        PageImageResolver.resolveImageElements(
+                            elements = elements,
+                            targetDir = tempDir,
+                            imageRepository = imageRepository,
+                            externalToolsLauncher = externalToolsLauncher,
+                        )
+                    Pair(page, resolvedElems)
                 }
 
             val hasCustomPageTemplates =
@@ -342,9 +356,6 @@ class PageSetEditorViewModel(
                     }
                 }
 
-            val albumEasyOutLoc = settingsRepository.albumEasyOutputLocation.first()
-
-            val tempDir = albumEasyOutLoc.ifBlank { editorLoc.ifBlank { externalToolsLauncher.getGeneratedReportsDir() } }
             val tempFile = "${currentPageSet.name.replace(" ", "_")}_PageSet.txt"
 
             externalToolsLauncher.writeTextFile(tempDir, tempFile, txtContent)

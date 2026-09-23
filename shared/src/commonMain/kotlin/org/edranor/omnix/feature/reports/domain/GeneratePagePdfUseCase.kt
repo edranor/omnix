@@ -94,22 +94,12 @@ class GeneratePagePdfUseCase(
         val tempDir = albumEasyOutLoc.ifBlank { editorLoc.ifBlank { externalToolsLauncher.getGeneratedReportsDir() } }
 
         val resolvedElems =
-            elems.map { elem ->
-                if (elem.elementType == PageElementType.IMAGE && elem.imagePath?.startsWith("db://image/") == true) {
-                    val blobId = elem.imagePath.removePrefix("db://image/")
-                    val blobBytes = imageRepository?.getImageBlob(blobId)
-                    if (blobBytes != null) {
-                        val imgFileName = "img_${blobId.replace("-", "_")}.png"
-                        externalToolsLauncher.writeBinaryFile(tempDir, imgFileName, blobBytes)
-                        val diskPath = if (tempDir.endsWith("/") || tempDir.endsWith("\\")) "$tempDir$imgFileName" else "$tempDir/$imgFileName"
-                        elem.copy(imagePath = diskPath)
-                    } else {
-                        elem
-                    }
-                } else {
-                    elem
-                }
-            }
+            PageImageResolver.resolveImageElements(
+                elements = elems,
+                targetDir = tempDir,
+                imageRepository = imageRepository,
+                externalToolsLauncher = externalToolsLauncher,
+            )
 
         val txtContent =
             albumEasyGenerator.generateContent(

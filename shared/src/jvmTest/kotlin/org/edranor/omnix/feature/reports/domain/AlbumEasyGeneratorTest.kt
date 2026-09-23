@@ -1369,7 +1369,11 @@ class AlbumEasyGeneratorTest {
 
             assertTrue(output.contains("PAGE_TEXT_PARAGRAPH_START (TN 10.0 JUSTIFIED 5.0 12.0 8.0)"))
             assertTrue(output.contains("Paragraph line 1\nParagraph line 2\n\nSecond block line 1"))
-            assertTrue(output.contains("PAGE_TEXT_PARAGRAPH_END"))
+            assertTrue(output.contains("\nPAGE_TEXT_PARAGRAPH_END"), "PAGE_TEXT_PARAGRAPH_END must be on its own line")
+            assertFalse(
+                output.contains(Regex("""[^\r\n]PAGE_TEXT_PARAGRAPH_END""")),
+                "PAGE_TEXT_PARAGRAPH_END must not be attached to text",
+            )
         }
 
     @Test
@@ -1441,7 +1445,11 @@ class AlbumEasyGeneratorTest {
             assertTrue(output.contains("Simple paragraph with padding only."))
             assertTrue(output.contains("PAGE_TEXT_PARAGRAPH_START (HN 10.0 JUSTIFIED 0.0 0.0 0.0)"))
             assertTrue(output.contains("Simple paragraph with default alignment."))
-            assertTrue(output.contains("PAGE_TEXT_PARAGRAPH_END"))
+            assertTrue(output.contains("\nPAGE_TEXT_PARAGRAPH_END"), "PAGE_TEXT_PARAGRAPH_END must be on its own line")
+            assertFalse(
+                output.contains(Regex("""[^\r\n]PAGE_TEXT_PARAGRAPH_END""")),
+                "PAGE_TEXT_PARAGRAPH_END must not be attached to text",
+            )
         }
 
     @Test

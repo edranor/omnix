@@ -37,6 +37,7 @@ import kotlin.test.assertFalse
 @OptIn(ExperimentalCoroutinesApi::class)
 class GeneratePagePdfUseCaseTest {
     private val testDispatcher = UnconfinedTestDispatcher()
+    private lateinit var driver: JdbcSqliteDriver
     private lateinit var database: OmnixDatabase
     private lateinit var pageSetRepository: PageSetRepository
     private lateinit var settingsRepository: SettingsRepository
@@ -45,9 +46,26 @@ class GeneratePagePdfUseCaseTest {
     @Before
     fun setup() {
         Dispatchers.setMain(testDispatcher)
-        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
         OmnixDatabase.Schema.create(driver)
         database = OmnixDatabase(driver)
+
+        database.collectiblesQueries.insertCategory("cat1", "stamps", "Stamps", "[]", "[]", null)
+        database.collectiblesQueries.insertReferenceItem(
+            id = "item1",
+            category_id = "cat1",
+            country_id = null,
+            title = "Test Item",
+            issue_year = 2020,
+            issue_date = "2020-01-01",
+            issue_date_num = 20200101L,
+            face_value = "1.0",
+            face_value_num = 1.0,
+            denomination_id = null,
+            data_source_id = null,
+            data_source_item_id = "t1",
+            details = "{}",
+        )
 
         pageSetRepository = PageSetRepository(database, testDispatcher)
         val referenceItemsRepository = ReferenceItemsRepository(database, driver, testDispatcher)
@@ -99,5 +117,103 @@ class GeneratePagePdfUseCaseTest {
             val result = useCase.generatePagePdf(pageSet, "page1")
             assertFalse(result.success)
             assertEquals("Error: AlbumEasy Executable Path is not configured in Settings.", result.message)
+        }
+
+    @Test
+    fun testGeneratePagePdf_resolvesImageElementAsRelativePathInGeneratedTxt() =
+        runTest(testDispatcher) {
+            val tempDir =
+                java.io.File(
+                    System.getProperty("java.io.tmpdir"),
+                    "omnix_gen_test_${System.currentTimeMillis()}",
+                ).apply { mkdirs() }
+            settingsRepository.updateAlbumEasyPath("dummy/AlbumEasy")
+            settingsRepository.updateAlbumEasyOutputLocation(tempDir.absolutePath)
+
+            val blobId = "77b1d8be-0bb5-4c47-9c80-224494e9f13e"
+            val fakeBytes = byteArrayOf(10, 20, 30)
+            val realImageRepo = org.edranor.omnix.feature.catalog.data.ImageRepository(database, testDispatcher)
+            realImageRepo.insertImage(
+                itemId = "item1",
+                imageData = fakeBytes,
+                imageId = blobId,
+            )
+
+            val referenceItemsRepository = ReferenceItemsRepository(database, driver, testDispatcher)
+            val albumEasyGenerator = AlbumEasyGenerator(referenceItemsRepository, org.edranor.omnix.core.utils.PebbleTemplateEngine())
+            val albumEasyRunner = AlbumEasyRunner()
+            val useCaseWithImages =
+                GeneratePagePdfUseCase(
+                    pageSetRepository = pageSetRepository,
+                    settingsRepository = settingsRepository,
+                    albumEasyGenerator = albumEasyGenerator,
+                    albumEasyRunner = albumEasyRunner,
+                    imageRepository = realImageRepo,
+                )
+
+            val pageSet =
+                PageSetModel(
+                    id = "album2",
+                    name = "Image Test Set",
+                    templateFilename = null,
+                    pageWidth = 215.9,
+                    pageHeight = 279.4,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 2.0,
+                )
+            pageSetRepository.insertPageSet(pageSet)
+
+            val page =
+                PageModel(
+                    id = "page_with_img",
+                    pageSetId = "album2",
+                    sequence = 1L,
+                    name = "Page With Image",
+                    datasetId = null,
+                    templateFilename = null,
+                )
+            pageSetRepository.insertPage(page)
+
+            val imgElem =
+                PageElementModel(
+                    id = "elem_img_1",
+                    pageId = "page_with_img",
+                    elementType = PageElementType.IMAGE,
+                    imagePath = "db://image/$blobId",
+                    imageCaption = "Watermark",
+                    width = 30.0,
+                    height = 30.0,
+                    sequence = 1,
+                )
+            pageSetRepository.insertElement(imgElem)
+
+            // Will fail at AlbumEasy execution due to dummy path, but text file & image file are created first
+            useCaseWithImages.generatePagePdf(pageSet, "page_with_img")
+
+            val expectedImageFileName = "img_77b1d8be_0bb5_4c47_9c80_224494e9f13e.png"
+            val writtenImgFile = java.io.File(tempDir, expectedImageFileName)
+            kotlin.test.assertTrue(writtenImgFile.exists(), "Extracted blob image must exist in output directory")
+
+            val txtFiles = tempDir.listFiles { _, name -> name.endsWith(".txt") }
+            kotlin.test.assertNotNull(txtFiles)
+            kotlin.test.assertTrue(txtFiles.isNotEmpty(), "Generated .txt album file must exist")
+            val generatedTxt = txtFiles.first().readText()
+
+            // Verify AlbumEasy command uses relative image path, NOT absolute path
+            kotlin.test.assertTrue(
+                generatedTxt.contains("""STAMP_ADD_IMG (30.0 30.0 "$expectedImageFileName""""),
+                "Generated AlbumEasy txt must contain relative image path. Found content:\n$generatedTxt",
+            )
+            assertFalse(
+                generatedTxt.contains(tempDir.absolutePath),
+                "Generated AlbumEasy txt must NEVER contain absolute directory path for images",
+            )
+
+            tempDir.deleteRecursively()
         }
 }

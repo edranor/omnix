@@ -104,6 +104,20 @@ expect class ExternalToolsLauncher() {
     ): Boolean
 
     /**
+     * Copies a file to a target directory.
+     *
+     * @param sourcePath Path to the source file.
+     * @param targetDirectory Directory to copy the file into.
+     * @param targetFilename Destination file name.
+     * @return true if successful, false otherwise.
+     */
+    fun copyFile(
+        sourcePath: String,
+        targetDirectory: String,
+        targetFilename: String,
+    ): Boolean
+
+    /**
      * Launches the specified file in the text editor executable.
      * If editorPath is empty, it may fall back to the OS default opener or fail.
      * @return true if launched successfully.

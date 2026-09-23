@@ -73,6 +73,20 @@ actual class ExternalToolsLauncher {
         content: ByteArray,
     ): Boolean = false
 
+    /**
+     * Copies a file to a target directory on iOS.
+     *
+     * @param sourcePath Path to the source file.
+     * @param targetDirectory Directory to copy the file into.
+     * @param targetFilename Destination file name.
+     * @return true if successful, false otherwise.
+     */
+    actual fun copyFile(
+        sourcePath: String,
+        targetDirectory: String,
+        targetFilename: String,
+    ): Boolean = false
+
     actual fun launchTextEditor(
         editorPath: String,
         filePath: String,

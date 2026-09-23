@@ -120,7 +120,7 @@ class AlbumEasyGenerator(
                                     paragraphs.map { p ->
                                         p.lines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")
                                     }
-                                formattedParagraphs.joinToString("\n\n")
+                                formattedParagraphs.joinToString("\n\n") + "\n"
                             }
 
                         mapOf(
@@ -240,7 +240,10 @@ class AlbumEasyGenerator(
         val withImage = resolveTemplateWithImageFallback(withParagraph, pages)
         val resolvedTemplate = resolveTemplateWithCustomFontsFallback(withImage, effectiveCustomFonts)
 
-        return templateEngine.render(resolvedTemplate, context)
+        val rendered = templateEngine.render(resolvedTemplate, context)
+        return rendered
+            .replace(Regex("""([^\r\n])(PAGE_TEXT_PARAGRAPH_END)"""), "$1\n$2")
+            .replace(Regex("""(PAGE_TEXT_PARAGRAPH_START\s*\([^)]*\))([^\r\n\s])"""), "$1\n$2")
     }
 
     private fun resolveTemplateWithImageFallback(

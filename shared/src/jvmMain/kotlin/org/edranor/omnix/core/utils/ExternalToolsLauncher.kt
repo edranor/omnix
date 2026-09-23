@@ -158,6 +158,32 @@ actual class ExternalToolsLauncher {
         }
     }
 
+    /**
+     * Copies a file to a target directory on JVM.
+     *
+     * @param sourcePath Path to the source file.
+     * @param targetDirectory Directory to copy the file into.
+     * @param targetFilename Destination file name.
+     * @return true if successful, false otherwise.
+     */
+    actual fun copyFile(
+        sourcePath: String,
+        targetDirectory: String,
+        targetFilename: String,
+    ): Boolean {
+        return try {
+            val src = File(sourcePath)
+            if (!src.exists()) return false
+            val dest = File(targetDirectory, targetFilename)
+            if (src.canonicalPath == dest.canonicalPath) return true
+            dest.parentFile?.mkdirs()
+            src.copyTo(dest, overwrite = true)
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     private fun isTestingEnvironment(): Boolean {
         return System.getProperty("org.gradle.test.worker") != null ||
             System.getProperty("omnix.test") != null
