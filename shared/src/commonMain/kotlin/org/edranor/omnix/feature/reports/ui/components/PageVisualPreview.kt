@@ -90,6 +90,16 @@ data class AlbumHeaderInfo(
 )
 
 /**
+ * Internal representation of a row of elements with alignment and font attributes for preview.
+ */
+private data class VisualPreviewRow(
+    val alignment: String,
+    val elements: List<PageElementModel>,
+    val fontFamily: String,
+    val fontSizePt: Double,
+)
+
+/**
  * Parses page width and height from template content if specified via ALBUM_PAGES_SIZE (w h).
  */
 internal fun parseTemplatePageSize(template: String?): Pair<Double, Double>? {
@@ -429,33 +439,54 @@ fun PageVisualPreview(
             ) {
                 var currentY = if (layout.hasBorder) 2.0 else 0.0
 
+                val defaultRowFontFamily = page?.fontFamily ?: "HN"
+                val defaultRowFontSize = page?.fontSize ?: 8.0
+
                 // Group elements into rows separated by LINE_BREAK or TEXT
-                val rows = mutableListOf<Pair<String, List<PageElementModel>>>()
+                val rows = mutableListOf<VisualPreviewRow>()
                 var currentRow = mutableListOf<PageElementModel>()
                 var currentAlignment = "FS"
+                var currentRowFontFamily = defaultRowFontFamily
+                var currentRowFontSize = defaultRowFontSize
 
                 for (element in elements) {
                     when (element.elementType) {
                         PageElementType.LINE_BREAK -> {
                             if (currentRow.isNotEmpty()) {
-                                rows.add(Pair(currentAlignment, currentRow))
+                                rows.add(VisualPreviewRow(currentAlignment, currentRow, currentRowFontFamily, currentRowFontSize))
                                 currentRow = mutableListOf()
                             }
                             currentAlignment = element.textAlignment?.code ?: "FS"
+                            currentRowFontFamily = element.fontFamily ?: defaultRowFontFamily
+                            currentRowFontSize = element.fontSize ?: defaultRowFontSize
                         }
                         PageElementType.TEXT, PageElementType.PARAGRAPH -> {
                             if (currentRow.isNotEmpty()) {
-                                rows.add(Pair(currentAlignment, currentRow))
+                                rows.add(VisualPreviewRow(currentAlignment, currentRow, currentRowFontFamily, currentRowFontSize))
                                 currentRow = mutableListOf()
                             }
-                            rows.add(Pair(element.elementType.name, listOf(element)))
+                            rows.add(
+                                VisualPreviewRow(
+                                    alignment = element.elementType.name,
+                                    elements = listOf(element),
+                                    fontFamily = element.fontFamily ?: defaultRowFontFamily,
+                                    fontSizePt = element.fontSize ?: defaultRowFontSize,
+                                ),
+                            )
                         }
                         PageElementType.VSPACER -> {
                             if (currentRow.isNotEmpty()) {
-                                rows.add(Pair(currentAlignment, currentRow))
+                                rows.add(VisualPreviewRow(currentAlignment, currentRow, currentRowFontFamily, currentRowFontSize))
                                 currentRow = mutableListOf()
                             }
-                            rows.add(Pair("VSPACER", listOf(element)))
+                            rows.add(
+                                VisualPreviewRow(
+                                    alignment = "VSPACER",
+                                    elements = listOf(element),
+                                    fontFamily = defaultRowFontFamily,
+                                    fontSizePt = defaultRowFontSize,
+                                ),
+                            )
                         }
                         PageElementType.ITEM, PageElementType.SPACER, PageElementType.IMAGE -> {
                             currentRow.add(element)
@@ -463,10 +494,11 @@ fun PageVisualPreview(
                     }
                 }
                 if (currentRow.isNotEmpty()) {
-                    rows.add(Pair(currentAlignment, currentRow))
+                    rows.add(VisualPreviewRow(currentAlignment, currentRow, currentRowFontFamily, currentRowFontSize))
                 }
 
-                for ((alignment, row) in rows) {
+                for (previewRow in rows) {
+                    val row = previewRow.elements
                     if (row.isEmpty()) {
                         currentY += 10.0 + vSpacing
                         continue
@@ -552,12 +584,22 @@ fun PageVisualPreview(
                         val postSpacing = if (isParagraph && element.vspace != null) element.vspace else vSpacing
                         currentY += textHeightMm + postSpacing
                     } else {
-                        // It's a row of ITEMS and SPACERS
+                        // It's a row of ITEMS, IMAGES, and SPACERS
+                        val alignment = previewRow.alignment
+                        val rowFontFamily = previewRow.fontFamily
+                        val rowFontSizePt = previewRow.fontSizePt
+                        val rowFontSizeMm = rowFontSizePt * 0.3528
+                        val textBelowHeightMm = rowFontSizeMm + 1.0
+
+                        val mountColor = pageSet.mountColor ?: "Black"
+                        val isBlackMount = mountColor.equals("Black", ignoreCase = true)
+
                         var rowMaxHeight = 0.0
                         val itemDimensions =
                             row.map { element ->
                                 var w = 0.0
                                 var h = 0.0
+                                var hasTextBelow = false
                                 when (element.elementType) {
                                     PageElementType.ITEM -> {
                                         val item = itemDetails[element.referenceItemId]
@@ -578,6 +620,9 @@ fun PageVisualPreview(
                                         }
                                         w = baseW + (mountBorder * 2)
                                         h = baseH + (mountBorder * 2)
+                                        val catCode = item?.catalogCode
+                                        val year = item?.issueYear ?: element.referenceYear
+                                        hasTextBelow = !catCode.isNullOrBlank() || year != null
                                     }
                                     PageElementType.IMAGE -> {
                                         val baseW = element.width ?: 20.0
@@ -585,6 +630,7 @@ fun PageVisualPreview(
                                         val borderOffset = if (element.showBorder) (mountBorder * 2) else 0.0
                                         w = baseW + borderOffset
                                         h = baseH + borderOffset
+                                        hasTextBelow = !element.imageCaption.isNullOrBlank()
                                     }
                                     PageElementType.SPACER -> {
                                         w = element.width ?: 10.0
@@ -594,7 +640,8 @@ fun PageVisualPreview(
                                         // Handled in separate rows
                                     }
                                 }
-                                if (h > rowMaxHeight) rowMaxHeight = h
+                                val effectiveH = h + if (hasTextBelow) textBelowHeightMm else 0.0
+                                if (effectiveH > rowMaxHeight) rowMaxHeight = effectiveH
                                 Pair(w, h)
                             }
 
@@ -630,15 +677,16 @@ fun PageVisualPreview(
                                 val refId = element.referenceItemId
                                 val item = itemDetails[refId]
                                 val textStr = element.sequence.toString()
-                                val color = Color.LightGray
+                                val mountBgColor = if (isBlackMount) Color.Black else Color(0xFFF2F2F2)
+                                val mountBorderColor = if (isBlackMount) Color.Black else Color.DarkGray
 
                                 Box(
                                     modifier =
                                         Modifier
                                             .offset(x = (currentX * scale).dp, y = (currentY * scale).dp)
                                             .size((w * scale).dp, (h * scale).dp)
-                                            .background(color)
-                                            .border(0.5.dp, Color.DarkGray),
+                                            .background(mountBgColor)
+                                            .border(0.5.dp, mountBorderColor),
                                 ) {
                                     if (item != null && onLoadImageBlob != null) {
                                         org.edranor.omnix.feature.catalog.ui.CatalogItemImage(
@@ -653,16 +701,56 @@ fun PageVisualPreview(
                                         Text(
                                             text = textStr,
                                             fontSize = (4.0 * scale).sp,
+                                            color = if (isBlackMount) Color.White else Color.DarkGray,
                                             modifier = Modifier.align(Alignment.Center),
                                         )
+                                    }
+                                }
+
+                                val catCode = item?.catalogCode
+                                val yearStr = (item?.issueYear ?: element.referenceYear)?.toString()
+                                if (!catCode.isNullOrBlank() || !yearStr.isNullOrBlank()) {
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .offset(
+                                                    x = (currentX * scale).dp,
+                                                    y = ((currentY + h + 0.25) * scale).dp,
+                                                )
+                                                .width((w * scale).dp),
+                                    ) {
+                                        if (!catCode.isNullOrBlank()) {
+                                            Text(
+                                                text = catCode,
+                                                fontSize = (rowFontSizeMm * scale).sp,
+                                                fontFamily = resolvePreviewFontFamily(rowFontFamily),
+                                                color = Color.DarkGray,
+                                                modifier = Modifier.align(Alignment.CenterStart),
+                                                maxLines = 1,
+                                                softWrap = false,
+                                            )
+                                        }
+                                        if (!yearStr.isNullOrBlank()) {
+                                            Text(
+                                                text = yearStr,
+                                                fontSize = (rowFontSizeMm * scale).sp,
+                                                fontFamily = resolvePreviewFontFamily(rowFontFamily),
+                                                color = Color.DarkGray,
+                                                modifier = Modifier.align(Alignment.CenterEnd),
+                                                maxLines = 1,
+                                                softWrap = false,
+                                            )
+                                        }
                                     }
                                 }
                             } else if (element.elementType == PageElementType.IMAGE) {
                                 val imgPath = element.imagePath ?: ""
                                 val hasBorder = element.showBorder
+                                val imgBgColor = if (isBlackMount) Color.Black else Color(0xFFF2F2F2)
+                                val imgBorderColor = if (isBlackMount) Color.Black else Color.DarkGray
                                 val borderModifier =
                                     if (hasBorder) {
-                                        Modifier.background(Color.LightGray).border(0.5.dp, Color.DarkGray)
+                                        Modifier.background(imgBgColor).border(0.5.dp, imgBorderColor)
                                     } else {
                                         Modifier
                                     }
@@ -702,14 +790,27 @@ fun PageVisualPreview(
                                             contentScale = ContentScale.Fit,
                                         )
                                     }
+                                }
 
-                                    if (!element.imageCaption.isNullOrBlank()) {
+                                if (!element.imageCaption.isNullOrBlank()) {
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .offset(
+                                                    x = (currentX * scale).dp,
+                                                    y = ((currentY + h + 0.25) * scale).dp,
+                                                )
+                                                .width((w * scale).dp),
+                                    ) {
                                         Text(
                                             text = element.imageCaption,
-                                            fontSize = (3.5 * scale).sp,
+                                            fontSize = (rowFontSizeMm * scale).sp,
+                                            fontFamily = resolvePreviewFontFamily(rowFontFamily),
                                             color = Color.DarkGray,
-                                            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 1.dp),
+                                            modifier = Modifier.fillMaxWidth(),
+                                            textAlign = TextAlign.Center,
                                             maxLines = 1,
+                                            softWrap = false,
                                         )
                                     }
                                 }

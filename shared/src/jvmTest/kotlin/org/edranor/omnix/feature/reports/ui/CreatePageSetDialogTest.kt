@@ -48,11 +48,12 @@ class CreatePageSetDialogTest {
         var createdTopM: Double? = null
         var createdHSpace: Double? = null
         var createdMountBorder: Double? = null
+        var createdMountColor: String? = null
 
         composeTestRule.setContent {
             CreatePageSetDialog(
                 templates = listOf("custom.jinja"),
-                onCreate = { name, template, _, w, h, topM, _, _, _, hSpace, _, mountBorder, _, _, _ ->
+                onCreate = { name, template, _, w, h, topM, _, _, _, hSpace, _, mountBorder, _, _, _, mountColor ->
                     createdName = name
                     createdTemplate = template
                     createdW = w
@@ -60,6 +61,7 @@ class CreatePageSetDialogTest {
                     createdTopM = topM
                     createdHSpace = hSpace
                     createdMountBorder = mountBorder
+                    createdMountColor = mountColor
                 },
                 onDismiss = {},
             )
@@ -83,6 +85,7 @@ class CreatePageSetDialogTest {
         assertEquals(20.0, createdTopM)
         assertEquals(5.0, createdHSpace)
         assertEquals(2.0, createdMountBorder)
+        assertEquals("Black", createdMountColor)
     }
 
     @Test
@@ -93,7 +96,7 @@ class CreatePageSetDialogTest {
         composeTestRule.setContent {
             CreatePageSetDialog(
                 templates = listOf("custom.jinja"),
-                onCreate = { _, _, _, w, h, _, _, _, _, _, _, _, _, _, _ ->
+                onCreate = { _, _, _, w, h, _, _, _, _, _, _, _, _, _, _, _ ->
                     createdW = w
                     createdH = h
                 },
@@ -139,7 +142,7 @@ class CreatePageSetDialogTest {
         composeTestRule.setContent {
             CreatePageSetDialog(
                 templates = listOf("special.jinja"),
-                onCreate = { _, template, _, _, _, topM, _, _, _, hSpace, _, mountBorder, _, _, _ ->
+                onCreate = { _, template, _, _, _, topM, _, _, _, hSpace, _, mountBorder, _, _, _, _ ->
                     createdTemplate = template
                     createdTopM = topM
                     createdHSpace = hSpace
@@ -196,7 +199,7 @@ class CreatePageSetDialogTest {
         composeTestRule.setContent {
             CreatePageSetDialog(
                 templates = listOf("custom.jinja"),
-                onCreate = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ ->
+                onCreate = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ ->
                     created = true
                 },
                 onDismiss = { dismissed = true },
@@ -219,7 +222,7 @@ class CreatePageSetDialogTest {
         composeTestRule.setContent {
             CreatePageSetDialog(
                 templates = listOf("custom.jinja"),
-                onCreate = { _, _, _, _, _, topM, _, _, _, hSpace, _, mountBorder, _, _, _ ->
+                onCreate = { _, _, _, _, _, topM, _, _, _, hSpace, _, mountBorder, _, _, _, _ ->
                     createdTopM = topM
                     createdHSpace = hSpace
                     createdMountBorder = mountBorder
@@ -259,5 +262,39 @@ class CreatePageSetDialogTest {
         assertEquals(28.0, createdTopM)
         assertEquals(8.5, createdHSpace)
         assertEquals(4.5, createdMountBorder)
+    }
+
+    @Test
+    fun testCreatePageSetDialog_selectClearMountColor_savesMountColorClear() {
+        var createdMountColor: String? = null
+
+        composeTestRule.setContent {
+            CreatePageSetDialog(
+                templates = listOf("custom.jinja"),
+                onCreate = { _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, mountColor ->
+                    createdMountColor = mountColor
+                },
+                onDismiss = {},
+            )
+        }
+
+        // Expand Advanced Settings
+        composeTestRule.onNodeWithText("Advanced Settings").performClick()
+        composeTestRule.waitForIdle()
+
+        // Select "Clear" from Mount Color dropdown
+        composeTestRule.onNodeWithText("Black").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Clear").performClick()
+        composeTestRule.waitForIdle()
+
+        // Fill Name and submit
+        composeTestRule.onNodeWithText("e.g. My Stamps 2026").performScrollTo().performTextInput("Clear Mount Set")
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Create").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("Clear", createdMountColor)
     }
 }

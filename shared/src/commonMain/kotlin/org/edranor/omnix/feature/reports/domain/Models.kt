@@ -21,6 +21,7 @@ package org.edranor.omnix.feature.reports.domain
  * @property header Optional header text of the page set.
  * @property headerFont Optional font family code for the page set header (defaults to "TB").
  * @property headerFontSize Optional font size in points for the page set header (defaults to 24.0).
+ * @property mountColor Color of stamp and image mounts (e.g. "Black" or "Clear").
  */
 data class PageSetModel(
     val id: String,
@@ -41,6 +42,7 @@ data class PageSetModel(
     val header: String? = null,
     val headerFont: String? = "TB",
     val headerFontSize: Double? = 24.0,
+    val mountColor: String? = "Black",
 )
 
 /**

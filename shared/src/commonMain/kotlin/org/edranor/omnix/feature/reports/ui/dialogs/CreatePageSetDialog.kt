@@ -77,6 +77,7 @@ fun CreatePageSetDialog(
         header: String?,
         headerFont: String?,
         headerFontSize: Double?,
+        mountColor: String?,
     ) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -95,6 +96,7 @@ fun CreatePageSetDialog(
     var newHSpacing by remember { mutableStateOf("5.0") }
     var newVSpacing by remember { mutableStateOf("5.0") }
     var newMountBorder by remember { mutableStateOf("2.0") }
+    var newMountColor by remember { mutableStateOf("Black") }
 
     var selectedTemplate by remember { mutableStateOf<String?>(null) }
     var templateDropdownExpanded by remember { mutableStateOf(false) }
@@ -325,13 +327,20 @@ fun CreatePageSetDialog(
                         )
                     }
 
-                    OutlinedTextField(
-                        value = newMountBorder,
-                        onValueChange = { newMountBorder = it },
-                        label = { Text("Mount Border (mm)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
+                        OutlinedTextField(
+                            value = newMountBorder,
+                            onValueChange = { newMountBorder = it },
+                            label = { Text("Mount Border (mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        org.edranor.omnix.feature.reports.ui.components.MountColorDropdown(
+                            selectedColor = newMountColor,
+                            onColorSelected = { newMountColor = it },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
         },
@@ -365,6 +374,7 @@ fun CreatePageSetDialog(
                         headerText,
                         newPageSetHeaderFont,
                         headerFontSizeVal,
+                        newMountColor,
                     )
                 }
             }) {

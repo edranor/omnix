@@ -49,6 +49,7 @@ class ReportsMapperTest {
                 header_ = "British Empire Header",
                 header_font = "TB",
                 header_font_size = 24.0,
+                mount_color = "Black",
                 created_at = "2026-01-01",
             )
 
@@ -58,6 +59,7 @@ class ReportsMapperTest {
         assertEquals("British Empire Header", domainModel.header)
         assertEquals("TB", domainModel.headerFont)
         assertEquals(24.0, domainModel.headerFontSize)
+        assertEquals("Black", domainModel.mountColor)
         assertEquals("standard.html", domainModel.templateFilename)
         assertEquals(210.0, domainModel.pageWidth)
         assertEquals(297.0, domainModel.pageHeight)
@@ -78,6 +80,7 @@ class ReportsMapperTest {
         assertEquals(pageSetEntity.header_, entityBack.header_)
         assertEquals(pageSetEntity.header_font, entityBack.header_font)
         assertEquals(pageSetEntity.header_font_size, entityBack.header_font_size)
+        assertEquals(pageSetEntity.mount_color, entityBack.mount_color)
         assertEquals(pageSetEntity.template_filename, entityBack.template_filename)
         assertEquals(pageSetEntity.page_width, entityBack.page_width)
         assertEquals(pageSetEntity.page_height, entityBack.page_height)

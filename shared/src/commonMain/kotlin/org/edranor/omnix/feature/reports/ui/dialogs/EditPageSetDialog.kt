@@ -74,6 +74,7 @@ fun EditPageSetDialog(
     var hSpacing by remember { mutableStateOf(pageSet.horizontalSpacing.toString()) }
     var vSpacing by remember { mutableStateOf(pageSet.verticalSpacing.toString()) }
     var mountBorder by remember { mutableStateOf(pageSet.mountBorderSize.toString()) }
+    var mountColor by remember { mutableStateOf(pageSet.mountColor ?: "Black") }
     var templateFilename by remember { mutableStateOf(pageSet.templateFilename) }
 
     var presetDropdownExpanded by remember { mutableStateOf(false) }
@@ -295,13 +296,20 @@ fun EditPageSetDialog(
                         )
                     }
 
-                    OutlinedTextField(
-                        value = mountBorder,
-                        onValueChange = { mountBorder = it },
-                        label = { Text("Mount Border (mm)") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(Dimens.spacingSmall)) {
+                        OutlinedTextField(
+                            value = mountBorder,
+                            onValueChange = { mountBorder = it },
+                            label = { Text("Mount Border (mm)") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        org.edranor.omnix.feature.reports.ui.components.MountColorDropdown(
+                            selectedColor = mountColor,
+                            onColorSelected = { mountColor = it },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
         },
@@ -335,6 +343,7 @@ fun EditPageSetDialog(
                             horizontalSpacing = hSpace,
                             verticalSpacing = vSpace,
                             mountBorderSize = mBorder,
+                            mountColor = mountColor,
                         ),
                     )
                 }

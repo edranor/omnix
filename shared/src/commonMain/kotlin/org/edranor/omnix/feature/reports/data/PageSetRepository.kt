@@ -76,6 +76,7 @@ open class PageSetRepository(
                 header_ = entity.header_,
                 header_font = entity.header_font,
                 header_font_size = entity.header_font_size,
+                mount_color = entity.mount_color,
             )
         }
     }
@@ -102,6 +103,7 @@ open class PageSetRepository(
                 header_ = entity.header_,
                 header_font = entity.header_font,
                 header_font_size = entity.header_font_size,
+                mount_color = entity.mount_color,
             )
         }
     }

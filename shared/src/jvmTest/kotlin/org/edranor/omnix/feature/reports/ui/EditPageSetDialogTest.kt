@@ -264,4 +264,34 @@ class EditPageSetDialogTest {
         composeTestRule.onNodeWithText("Select Default Dataset (optional):").assertDoesNotExist()
         composeTestRule.onNodeWithText("Associated Dataset").assertDoesNotExist()
     }
+
+    @Test
+    fun testEditPageSetDialog_modifyMountColor_savesMountColor() {
+        var savedPageSet: PageSetModel? = null
+
+        composeTestRule.setContent {
+            EditPageSetDialog(
+                pageSet = samplePageSet.copy(mountColor = "Black"),
+                templates = listOf("initial.jinja"),
+                onSave = { savedPageSet = it },
+                onDismiss = {},
+            )
+        }
+
+        // Expand accordion
+        composeTestRule.onNodeWithText("Advanced Settings").performClick()
+        composeTestRule.waitForIdle()
+
+        // Select "Clear" from Mount Color dropdown
+        composeTestRule.onNodeWithText("Black").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Clear").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.waitForIdle()
+
+        assertNotNull(savedPageSet)
+        assertEquals("Clear", savedPageSet.mountColor)
+    }
 }

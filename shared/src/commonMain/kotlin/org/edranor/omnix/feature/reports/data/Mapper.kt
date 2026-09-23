@@ -31,6 +31,7 @@ fun Page_set.toDomainModel(): PageSetModel =
         header = header_,
         headerFont = header_font ?: "TB",
         headerFontSize = header_font_size ?: 24.0,
+        mountColor = mount_color ?: "Black",
     )
 
 /** Maps a domain [PageSetModel] to a [Page_set] database entity. */
@@ -54,6 +55,7 @@ fun PageSetModel.toEntity(): Page_set =
         header_ = header,
         header_font = headerFont ?: "TB",
         header_font_size = headerFontSize ?: 24.0,
+        mount_color = mountColor ?: "Black",
         created_at = null,
     )
 

@@ -167,6 +167,7 @@ class DatabaseSchemaTest {
             header_ = "Custom Header",
             header_font = "TB",
             header_font_size = 24.0,
+            mount_color = "Black",
         )
 
         database.pageSetsQueries.insertPrintablePage(

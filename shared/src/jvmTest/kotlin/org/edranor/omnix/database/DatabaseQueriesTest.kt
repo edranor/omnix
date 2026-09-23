@@ -921,6 +921,7 @@ class DatabaseQueriesTest {
             header_ = "Canada Jubilee Header",
             header_font = "TB",
             header_font_size = 24.0,
+            mount_color = "Black",
         )
         pageSetsQueries.insertPrintablePage(
             id = "page_1",
@@ -1085,6 +1086,7 @@ class DatabaseQueriesTest {
             header_ = null,
             header_font = "TB",
             header_font_size = 24.0,
+            mount_color = "Black",
         )
         pageSetsQueries.insertPrintablePage(
             id = "test_page",

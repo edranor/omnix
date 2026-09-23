@@ -277,6 +277,7 @@ CREATE TABLE page_set (
     header TEXT,
     header_font TEXT DEFAULT 'TB',
     header_font_size REAL DEFAULT 24.0,
+    mount_color TEXT DEFAULT 'Black',
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 

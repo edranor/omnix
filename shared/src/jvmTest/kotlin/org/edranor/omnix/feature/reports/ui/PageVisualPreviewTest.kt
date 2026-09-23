@@ -24,6 +24,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.reports.domain.PageElementModel
 import org.edranor.omnix.feature.reports.domain.PageModel
 import org.edranor.omnix.feature.reports.domain.PageSetModel
@@ -558,5 +559,67 @@ class PageVisualPreviewTest {
         }
 
         composeTestRule.onNodeWithText(paragraphText).assertIsDisplayed()
+    }
+
+    @Test
+    fun testPageVisualPreview_displaysTextBelowStamps() {
+        val stampItem =
+            ReferenceItemModel(
+                id = "ref_item_1",
+                title = "King George VI 1d",
+                catalogCode = "SG 462",
+                issueYear = 1937L,
+            )
+
+        val itemElement =
+            PageElementModel(
+                id = "elem_item_1",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "ITEM",
+                referenceItemId = "ref_item_1",
+                width = 30.0,
+                height = 35.0,
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet.copy(mountColor = "Black"),
+                page = samplePage,
+                elements = listOf(itemElement),
+                itemDetails = mapOf("ref_item_1" to stampItem),
+            )
+        }
+
+        composeTestRule.onNodeWithText("SG 462").assertIsDisplayed()
+        composeTestRule.onNodeWithText("1937").assertIsDisplayed()
+    }
+
+    @Test
+    fun testPageVisualPreview_displaysImageCaptionBelow() {
+        val imageElement =
+            PageElementModel(
+                id = "elem_img_1",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "IMAGE",
+                imagePath = "db://image/wm_1",
+                imageCaption = "Crown Watermark Type W1",
+                width = 25.0,
+                height = 25.0,
+                showBorder = true,
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet.copy(mountColor = "Clear"),
+                page = samplePage,
+                elements = listOf(imageElement),
+                itemDetails = emptyMap(),
+                onLoadImageBlob = { null },
+            )
+        }
+
+        composeTestRule.onNodeWithText("Crown Watermark Type W1").assertIsDisplayed()
     }
 }

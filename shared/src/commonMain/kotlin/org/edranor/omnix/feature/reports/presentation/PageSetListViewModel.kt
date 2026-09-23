@@ -125,6 +125,7 @@ class PageSetListViewModel(
             val header: String? = null,
             val headerFont: String? = "TB",
             val headerFontSize: Double? = 24.0,
+            val mountColor: String? = "Black",
         ) : Action
 
         /** Deletes a page set by its identifier. */
@@ -179,6 +180,7 @@ class PageSetListViewModel(
                     header = action.header,
                     headerFont = action.headerFont,
                     headerFontSize = action.headerFontSize,
+                    mountColor = action.mountColor,
                 )
             is Action.DeletePageSet -> handleDeletePageSet(action.id)
             is Action.DeleteAlbum -> handleDeletePageSet(action.id)
@@ -260,6 +262,7 @@ class PageSetListViewModel(
         header: String? = null,
         headerFont: String? = "TB",
         headerFontSize: Double? = 24.0,
+        mountColor: String? = "Black",
     ) {
         viewModelScope.launch {
             try {
@@ -284,6 +287,7 @@ class PageSetListViewModel(
                         header = effectiveHeader,
                         headerFont = headerFont ?: "TB",
                         headerFontSize = headerFontSize ?: 24.0,
+                        mountColor = mountColor ?: "Black",
                     )
                 pageSetRepository.insertPageSet(pageSet)
                 processIntent(Action.LoadPageSets)

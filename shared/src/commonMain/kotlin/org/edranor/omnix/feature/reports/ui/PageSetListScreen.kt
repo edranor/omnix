@@ -107,6 +107,7 @@ fun PageSetListScreen(
                     header,
                     headerFont,
                     headerFontSize,
+                    mountColor,
                 ->
                 viewModel.processIntent(
                     PageSetListViewModel.Action.CreatePageSet(
@@ -125,6 +126,7 @@ fun PageSetListScreen(
                         header = header,
                         headerFont = headerFont,
                         headerFontSize = headerFontSize,
+                        mountColor = mountColor,
                     ),
                 )
                 showCreateDialog = false

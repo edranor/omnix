@@ -21,14 +21,14 @@ insertPageSet:
 INSERT INTO page_set (
     id, name, template_filename, page_width, page_height, top_margin, bottom_margin, left_margin, right_margin,
     horizontal_spacing, vertical_spacing, mount_border_size, default_header, default_sub_header, default_footer,
-    header, header_font, header_font_size
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    header, header_font, header_font_size, mount_color
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 updatePageSet:
 UPDATE page_set SET
     name = ?, template_filename = ?, page_width = ?, page_height = ?, top_margin = ?, bottom_margin = ?, left_margin = ?, right_margin = ?,
     horizontal_spacing = ?, vertical_spacing = ?, mount_border_size = ?, default_header = ?, default_sub_header = ?, default_footer = ?,
-    header = ?, header_font = ?, header_font_size = ?
+    header = ?, header_font = ?, header_font_size = ?, mount_color = ?
 WHERE id = ?;
 
 deletePageSet:
