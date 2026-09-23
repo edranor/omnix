@@ -159,7 +159,7 @@ fun getGalleryCardWidth(
     }
 }
 
-private val DIMENSION_REGEX = Regex("""([\d.]+)\s*[a-zA-Z]*\s*[xX\u00D7*]\s*([\d.]+)""")
+private val DIMENSION_REGEX = Regex("""([\d.]+)\s*[a-zA-Z"'″]*\s*[xX\u00D7*]\s*([\d.]+)""")
 
 private fun parseDimensionRatio(sizeStr: String?): Float? {
     if (sizeStr.isNullOrBlank()) return null
@@ -800,10 +800,10 @@ fun <T : TableRowData> resolveGalleryFieldValue(
             if (!customInv.isNullOrBlank()) return customInv
 
             // Then check catalog reference details
-            return item.referenceItem?.details?.get(column.jsonKey)
-                ?: column.aliases.firstNotNullOfOrNull {
-                    item.referenceItem?.details?.get(it)
-                }
+            return item.referenceItem?.details?.entries?.firstOrNull {
+                it.key.equals(column.jsonKey, ignoreCase = true) ||
+                    column.aliases.any { alias -> it.key.equals(alias, ignoreCase = true) }
+            }?.value
         }
 
         val coreMapping = (column as? TableColumn.CoreDetail)?.coreMapping ?: column.internalName

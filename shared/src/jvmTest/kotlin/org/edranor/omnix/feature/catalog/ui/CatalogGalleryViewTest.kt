@@ -957,6 +957,23 @@ class CatalogGalleryViewTest {
         // Diameter
         val itemDiam = createDummyItem("d1").copy(details = mapOf("Diameter" to "25 mm"))
         assertEquals(1.0f, resolveItemAspectRatio(itemDiam))
+
+        // Inches and quotes in dimensions
+        val itemInches = createDummyItem("inch").copy(details = mapOf("Size" to "2\" x 1\""))
+        assertEquals(2.0f, resolveItemAspectRatio(itemInches))
+        val itemInWord = createDummyItem("inWord").copy(details = mapOf("Size" to "2 in x 1 in"))
+        assertEquals(2.0f, resolveItemAspectRatio(itemInWord))
+
+        // Dynamic detail column with casing mismatch between jsonKey and details map
+        val dynamicCol =
+            TableColumn.DynamicDetail(
+                jsonKey = "size",
+                label = "Dimensions",
+            )
+        val itemCased = createDummyItem("cased").copy(details = mapOf("Size" to "40 x 20 mm"))
+        val resolved = resolveGalleryFieldValue("size", itemCased, listOf(dynamicCol))
+        assertEquals("40 x 20 mm", resolved)
+        assertEquals(2.0f, resolveItemAspectRatio(itemCased, listOf(dynamicCol)))
     }
 
     @Test

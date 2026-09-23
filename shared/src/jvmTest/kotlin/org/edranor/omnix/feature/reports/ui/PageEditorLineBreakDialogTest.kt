@@ -20,6 +20,7 @@ package org.edranor.omnix.feature.reports.ui
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -54,9 +55,73 @@ class PageEditorLineBreakDialogTest {
         // Font family dropdown should display "Default (HN)"
         composeTestRule.onNodeWithText("Default (HN)").assertIsDisplayed()
 
-        // Font size field should display "Default (8.0)" placeholder when focused
+        // Font size field should display "Default (8.0)" immediately without focus
+        composeTestRule.onNodeWithText("Default (8.0)").assertIsDisplayed()
+
+        // Font size field should continue displaying "Default (8.0)" placeholder when focused
         composeTestRule.onNodeWithText("Font Size").performClick()
         composeTestRule.onNodeWithText("Default (8.0)").assertIsDisplayed()
+    }
+
+    @Test
+    fun testPageEditorLineBreakDialog_defaultValues_confirmReturnsNulls() {
+        var confirmedFontFamily: String? = "UNSET"
+        var confirmedFontSize: Double? = 999.0
+
+        composeTestRule.setContent {
+            PageEditorLineBreakDialog(
+                isEditing = false,
+                initialAlignment = "FS",
+                initialFontFamily = "",
+                initialFontSize = "",
+                defaultFontFamily = "HN",
+                defaultFontSize = 8.0,
+                onConfirm = { _, family, size ->
+                    confirmedFontFamily = family
+                    confirmedFontSize = size
+                },
+                onDismiss = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("Add").performClick()
+
+        assertNull(confirmedFontFamily)
+        assertNull(confirmedFontSize)
+    }
+
+    @Test
+    fun testPageEditorLineBreakDialog_resetFontSizeToDefault_returnsNullSize() {
+        var confirmedFontSize: Double? = 999.0
+
+        composeTestRule.setContent {
+            PageEditorLineBreakDialog(
+                isEditing = true,
+                initialAlignment = "FS",
+                initialFontFamily = "",
+                initialFontSize = "",
+                defaultFontFamily = "HN",
+                defaultFontSize = 8.0,
+                onConfirm = { _, _, size ->
+                    confirmedFontSize = size
+                },
+                onDismiss = {},
+            )
+        }
+
+        // Enter a custom size
+        composeTestRule.onNodeWithText("Font Size").performTextReplacement("14.0")
+        composeTestRule.waitForIdle()
+
+        // Reset to default via trailing close icon
+        composeTestRule.onNodeWithContentDescription("Reset to default").performClick()
+        composeTestRule.waitForIdle()
+
+        // Save
+        composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.waitForIdle()
+
+        assertNull(confirmedFontSize)
     }
 
     @Test
