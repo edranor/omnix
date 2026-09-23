@@ -61,12 +61,18 @@ PAGE_VSPACE ({{ element.height }})
 {% set row_started = false %}
 
 {% elseif element.type == "TEXT" %}
+{% if element.is_paragraph %}
+{{ element.paragraph_command }}
+{{ element.paragraph_text }}
+PAGE_TEXT_PARAGRAPH_END
+{% else %}
 {% if element.text_alignment == "LEFT" %}
 PAGE_TEXT ({{ element.font_family }} {{ element.font_size }} "{{ element.text_content }}")
 {% elseif element.text_alignment == "RIGHT" %}
 PAGE_TEXT_RIGHT ({{ element.font_family }} {{ element.font_size }} "{{ element.text_content }}")
 {% else %}
 PAGE_TEXT_CENTRE ({{ element.font_family }} {{ element.font_size }} "{{ element.text_content }}")
+{% endif %}
 {% endif %}
 {% set row_started = false %}
 {% endif %}

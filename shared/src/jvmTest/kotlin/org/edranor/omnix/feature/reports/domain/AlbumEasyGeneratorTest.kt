@@ -1309,4 +1309,141 @@ class AlbumEasyGeneratorTest {
             assertTrue(output.contains("ALBUM_PAGES_SIZE (215.9 279.4)"))
             assertTrue(output.contains("ALBUM_PAGES_SPACING (5.0 6.0)"))
         }
+
+    @Test
+    fun testGenerateContent_rendersParagraphWithAllParameters() =
+        runTest {
+            setupData()
+
+            val pageSet =
+                PageSetModel(
+                    id = "ps_para",
+                    name = "Definitives Page Set",
+                    header = "King George VI",
+                    templateFilename = null,
+                    pageWidth = 215.9,
+                    pageHeight = 279.4,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 2.0,
+                    defaultHeader = null,
+                    defaultSubHeader = null,
+                    defaultFooter = null,
+                )
+
+            val page =
+                PageModel(
+                    id = "p_para",
+                    pageSetId = "ps_para",
+                    sequence = 1L,
+                    name = "Page 1",
+                    fontFamily = "HN",
+                    fontSize = 10.0,
+                )
+
+            val paragraphElement =
+                PageElementModel(
+                    id = "elem_p1",
+                    pageId = "p_para",
+                    sequence = 1L,
+                    elementType = "TEXT",
+                    textContent = "Paragraph line 1\nParagraph line 2\n\nSecond block line 1",
+                    textAlignment = "JUSTIFY",
+                    fontFamily = "TN",
+                    fontSize = 10.0,
+                    width = 5.0,
+                    height = 12.0,
+                    hPosition = 8.0,
+                    isParagraph = true,
+                )
+
+            val output =
+                generator.generateContent(
+                    pageSet,
+                    listOf(Pair(page, listOf(paragraphElement))),
+                    BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE,
+                )
+
+            assertTrue(output.contains("PAGE_TEXT_PARAGRAPH_START (TN 10.0 JUSTIFIED 5.0 12.0 8.0)"))
+            assertTrue(output.contains("Paragraph line 1 Paragraph line 2 \\nSecond block line 1"))
+            assertTrue(output.contains("PAGE_TEXT_PARAGRAPH_END"))
+        }
+
+    @Test
+    fun testGenerateContent_rendersParagraphWithDefaultAndPartialParameters() =
+        runTest {
+            setupData()
+
+            val pageSet =
+                PageSetModel(
+                    id = "ps_para2",
+                    name = "Album",
+                    header = null,
+                    templateFilename = null,
+                    pageWidth = 215.9,
+                    pageHeight = 279.4,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 2.0,
+                    defaultHeader = null,
+                    defaultSubHeader = null,
+                    defaultFooter = null,
+                )
+
+            val page =
+                PageModel(
+                    id = "p_para2",
+                    pageSetId = "ps_para2",
+                    sequence = 1L,
+                    name = "Page 1",
+                )
+
+            val paraWithPaddingOnly =
+                PageElementModel(
+                    id = "elem_p_pad",
+                    pageId = "p_para2",
+                    sequence = 1L,
+                    elementType = "TEXT",
+                    textContent = "Simple paragraph with padding only.",
+                    textAlignment = "LEFT",
+                    fontFamily = "HN",
+                    fontSize = 11.0,
+                    width = 4.0,
+                    isParagraph = true,
+                )
+
+            val paraNoParams =
+                PageElementModel(
+                    id = "elem_p_plain",
+                    pageId = "p_para2",
+                    sequence = 2L,
+                    elementType = "TEXT",
+                    textContent = "Simple paragraph with default alignment.",
+                    textAlignment = null,
+                    fontFamily = null,
+                    fontSize = null,
+                    isParagraph = true,
+                )
+
+            val output =
+                generator.generateContent(
+                    pageSet,
+                    listOf(Pair(page, listOf(paraWithPaddingOnly, paraNoParams))),
+                    BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE,
+                )
+
+            assertTrue(output.contains("PAGE_TEXT_PARAGRAPH_START (HN 11.0 LEFT 4.0)"))
+            assertTrue(output.contains("Simple paragraph with padding only."))
+            assertTrue(output.contains("PAGE_TEXT_PARAGRAPH_START (HN 10.0 JUSTIFIED)"))
+            assertTrue(output.contains("Simple paragraph with default alignment."))
+            assertTrue(output.contains("PAGE_TEXT_PARAGRAPH_END"))
+        }
 }

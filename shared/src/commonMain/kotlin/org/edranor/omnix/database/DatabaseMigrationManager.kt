@@ -37,6 +37,47 @@ class DatabaseMigrationManager {
         if (currentVer == 0L) {
             OmnixDatabase.Schema.create(driver).value
             driver.execute(null, "PRAGMA user_version = $schemaVer;", 0)
+        } else {
+            try {
+                driver.execute(
+                    null,
+                    "ALTER TABLE page_element ADD COLUMN is_paragraph INTEGER NOT NULL DEFAULT 0 CHECK (is_paragraph IN (0, 1));",
+                    0,
+                )
+                driver.execute(null, "DROP VIEW IF EXISTS printable_page_element_view;", 0)
+                driver.execute(
+                    null,
+                    """
+                    CREATE VIEW printable_page_element_view AS
+                    SELECT 
+                        pe.id,
+                        pe.page_id,
+                        pe.sequence,
+                        pe.element_type,
+                        pe.reference_item_id,
+                        pe.width,
+                        pe.height,
+                        pe.text_content,
+                        pe.text_alignment,
+                        pe.font_family,
+                        pe.font_size,
+                        pe.h_position,
+                        pe.v_position,
+                        pe.is_paragraph,
+                        ri.title AS reference_title,
+                        ri.issue_year AS reference_year,
+                        ri.issue_date AS reference_date,
+                        ri.face_value AS reference_face_value,
+                        ri.country_name AS reference_country_name,
+                        ri.primary_image_path AS reference_image_path
+                    FROM page_element pe
+                    LEFT JOIN reference_item_view ri ON pe.reference_item_id = ri.id;
+                    """.trimIndent(),
+                    0,
+                )
+            } catch (_: Exception) {
+                // Column already exists or already up-to-date
+            }
         }
     }
 

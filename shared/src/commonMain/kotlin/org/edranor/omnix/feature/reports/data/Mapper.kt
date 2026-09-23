@@ -108,6 +108,7 @@ fun Page_element.toDomainModel() =
         fontSize = font_size,
         hPosition = h_position,
         vPosition = v_position,
+        isParagraph = is_paragraph == 1L,
     )
 
 /** Maps a domain [PageElementModel] to a [Page_element] database entity. */
@@ -126,6 +127,7 @@ fun PageElementModel.toEntity() =
         font_size = fontSize,
         h_position = hPosition,
         v_position = vPosition,
+        is_paragraph = if (isParagraph) 1L else 0L,
     )
 
 /** Maps a [Printable_page_element_view] database view to a domain [PageElementModel]. */
@@ -150,4 +152,5 @@ fun Printable_page_element_view.toDomainModel() =
         referenceFaceValue = reference_face_value,
         referenceCountryName = reference_country_name,
         referenceImagePath = reference_image_path,
+        isParagraph = is_paragraph == 1L,
     )

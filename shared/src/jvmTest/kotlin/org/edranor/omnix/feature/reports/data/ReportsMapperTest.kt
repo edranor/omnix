@@ -183,6 +183,7 @@ class ReportsMapperTest {
                 font_size = 10.0,
                 h_position = 50.0,
                 v_position = 80.0,
+                is_paragraph = 1L,
             )
 
         val domain = elementEntity.toDomainModel()
@@ -199,6 +200,7 @@ class ReportsMapperTest {
         assertEquals(10.0, domain.fontSize)
         assertEquals(50.0, domain.hPosition)
         assertEquals(80.0, domain.vPosition)
+        assertEquals(true, domain.isParagraph)
 
         val convertedBack = domain.toEntity()
         assertEquals(elementEntity.id, convertedBack.id)
@@ -214,6 +216,7 @@ class ReportsMapperTest {
         assertEquals(elementEntity.font_size, convertedBack.font_size)
         assertEquals(elementEntity.h_position, convertedBack.h_position)
         assertEquals(elementEntity.v_position, convertedBack.v_position)
+        assertEquals(elementEntity.is_paragraph, convertedBack.is_paragraph)
     }
 
     @Test
@@ -233,10 +236,12 @@ class ReportsMapperTest {
                 font_size = null,
                 h_position = null,
                 v_position = null,
+                is_paragraph = 0L,
             )
 
         val domain = elementEntity.toDomainModel()
         assertEquals("", domain.pageId)
+        assertEquals(false, domain.isParagraph)
     }
 
     @Test
@@ -256,6 +261,7 @@ class ReportsMapperTest {
                 font_size = null,
                 h_position = 20.0,
                 v_position = 30.0,
+                is_paragraph = 0L,
                 reference_title = "Penny Red",
                 reference_year = 1841L,
                 reference_date = "1841-02-10",

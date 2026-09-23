@@ -23,6 +23,7 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.feature.reports.domain.PageElementAlignment
 import org.edranor.omnix.feature.reports.domain.PageElementModel
 import org.edranor.omnix.feature.reports.domain.PageElementType
 import org.edranor.omnix.feature.reports.domain.PageModel
@@ -525,5 +526,74 @@ class PageSetRepositoryTest {
             kotlin.test.assertFails {
                 repository.insertElement(element2SameSeq)
             }
+        }
+
+    @Test
+    fun testInsertAndRetrieveParagraphElement() =
+        runTest {
+            val pageSet =
+                PageSetModel(
+                    id = "ps_para_repo",
+                    name = "Para Set",
+                    header = "Header",
+                    templateFilename = null,
+                )
+            repository.insertPageSet(pageSet)
+
+            val page =
+                PageModel(
+                    id = "page_para_repo",
+                    pageSetId = "ps_para_repo",
+                    sequence = 1L,
+                    name = "Page 1",
+                )
+            repository.insertPage(page)
+
+            val paragraphElement =
+                PageElementModel(
+                    id = "elem_para_repo",
+                    pageId = "page_para_repo",
+                    sequence = 1L,
+                    elementType = PageElementType.TEXT,
+                    textContent = "Historical narrative of definitives issue.",
+                    textAlignment = PageElementAlignment.JUSTIFY,
+                    fontFamily = "TN",
+                    fontSize = 11.0,
+                    width = 6.0,
+                    height = 15.0,
+                    hPosition = 8.0,
+                    isParagraph = true,
+                )
+            repository.insertElement(paragraphElement)
+
+            val loaded = repository.getElementsForPage("page_para_repo")
+            assertEquals(1, loaded.size)
+            val elem = loaded.first()
+            assertEquals("elem_para_repo", elem.id)
+            assertEquals(true, elem.isParagraph)
+            assertEquals("Historical narrative of definitives issue.", elem.textContent)
+            assertEquals(PageElementAlignment.JUSTIFY, elem.textAlignment)
+            assertEquals("TN", elem.fontFamily)
+            assertEquals(11.0, elem.fontSize)
+            assertEquals(6.0, elem.width)
+            assertEquals(15.0, elem.height)
+            assertEquals(8.0, elem.hPosition)
+
+            // Update element
+            val updated =
+                elem.copy(
+                    width = 10.0,
+                    hPosition = 12.0,
+                    height = 20.0,
+                    textAlignment = PageElementAlignment.CENTER,
+                )
+            repository.updateElement(updated)
+
+            val reloaded = repository.getElementsForPage("page_para_repo").first()
+            assertEquals(10.0, reloaded.width)
+            assertEquals(12.0, reloaded.hPosition)
+            assertEquals(20.0, reloaded.height)
+            assertEquals(PageElementAlignment.CENTER, reloaded.textAlignment)
+            assertEquals(true, reloaded.isParagraph)
         }
 }

@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontFamily
@@ -413,7 +414,8 @@ fun PageVisualPreview(
                         .size(
                             width = (usableWidth * scale).dp,
                             height = (usableHeight * scale).dp,
-                        ),
+                        )
+                        .clipToBounds(),
             ) {
                 var currentY = if (layout.hasBorder) 2.0 else 0.0
 
@@ -475,40 +477,57 @@ fun PageVisualPreview(
                         // Calibrate font metrics (0.94) to match tight Type 1 Helvetica advances in PDF
                         val fontSizeMm = fontSizePt * 0.3528 * 0.94
                         val fontSizeSp = (fontSizeMm * scale).sp
-                        val lineSpacingFactor = 1.35
+                        val lineSpacingFactor = 1.15
                         val lineHeightSp = (fontSizeMm * scale * lineSpacingFactor).sp
 
-                        // Account for wrapped lines across usable width
-                        val approxCharWidthMm = maxOf(fontSizeMm * 0.50, 1.0)
-                        val maxCharsPerLine = maxOf(15, (usableWidth / approxCharWidthMm).toInt())
-                        val explicitLines = textStr.split('\n')
+                        val padding = if (element.isParagraph) (element.width ?: 0.0) else 0.0
+                        val rightPadding = if (element.isParagraph) (element.hPosition ?: padding) else 0.0
+                        val textLeftMm = hSpacing + padding
+                        val textWidthMm = (usableWidth - (2 * hSpacing) - padding - rightPadding).coerceAtLeast(10.0)
+
+                        // Account for wrapped lines across text width
+                        val approxCharWidthMm = maxOf(fontSizeMm * 0.48, 1.0)
+                        val maxCharsPerLine = maxOf(15, (textWidthMm / approxCharWidthMm).toInt())
+
+                        val lines =
+                            if (element.isParagraph) {
+                                textStr.split(Regex("(?:\r?\n){2,}|\\\\n")).map { para ->
+                                    para.lines().map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ")
+                                }
+                            } else {
+                                textStr.split('\n')
+                            }
+
                         val totalEstimatedLines =
-                            explicitLines.sumOf { line ->
+                            lines.sumOf { line ->
                                 maxOf(1, kotlin.math.ceil(line.length.toDouble() / maxCharsPerLine).toInt())
                             }
-                        val calculatedHeightMm =
-                            maxOf(
-                                element.height ?: 0.0,
-                                totalEstimatedLines * (fontSizeMm * lineSpacingFactor) + 2.0,
-                            )
-                        val textHeightMm = maxOf(calculatedHeightMm, 6.0)
+                        val calculatedHeightMm = totalEstimatedLines * (fontSizeMm * lineSpacingFactor)
+                        val textHeightMm = maxOf(calculatedHeightMm, fontSizeMm * lineSpacingFactor)
 
                         val (boxAlignment, textAlignment) =
                             when (element.textAlignment) {
                                 PageElementAlignment.LEFT -> Alignment.TopStart to TextAlign.Start
                                 PageElementAlignment.RIGHT -> Alignment.TopEnd to TextAlign.End
-                                else -> Alignment.TopCenter to TextAlign.Center
+                                PageElementAlignment.JUSTIFY -> Alignment.TopStart to TextAlign.Justify
+                                else -> {
+                                    if (element.isParagraph) {
+                                        Alignment.TopStart to TextAlign.Justify
+                                    } else {
+                                        Alignment.TopCenter to TextAlign.Center
+                                    }
+                                }
                             }
 
                         Box(
                             modifier =
                                 Modifier
-                                    .offset(x = 0.dp, y = (currentY * scale).dp)
-                                    .width((usableWidth * scale).dp)
+                                    .offset(x = (textLeftMm * scale).dp, y = (currentY * scale).dp)
+                                    .width((textWidthMm * scale).dp)
                                     .heightIn(min = (textHeightMm * scale).dp),
                         ) {
                             Text(
-                                text = textStr,
+                                text = if (element.isParagraph) lines.joinToString("\n") else textStr,
                                 fontSize = fontSizeSp,
                                 lineHeight = lineHeightSp,
                                 fontFamily = resolvePreviewFontFamily(fontCode),
@@ -518,7 +537,9 @@ fun PageVisualPreview(
                                 modifier = Modifier.fillMaxWidth().align(boxAlignment),
                             )
                         }
-                        currentY += textHeightMm + vSpacing
+
+                        val postSpacing = if (element.isParagraph && element.height != null) element.height else vSpacing
+                        currentY += textHeightMm + postSpacing
                     } else {
                         // It's a row of ITEMS and SPACERS
                         var rowMaxHeight = 0.0

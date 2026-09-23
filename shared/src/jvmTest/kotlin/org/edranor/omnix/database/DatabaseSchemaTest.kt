@@ -198,6 +198,7 @@ class DatabaseSchemaTest {
             font_size = 14.0,
             h_position = null,
             v_position = null,
+            is_paragraph = 0L,
         )
 
         val elements = database.pageSetsQueries.getElementsForPage("page_test").executeAsList()

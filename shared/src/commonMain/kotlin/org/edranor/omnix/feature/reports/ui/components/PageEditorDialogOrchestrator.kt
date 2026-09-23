@@ -53,6 +53,14 @@ fun PageEditorDialogOrchestrator(
     onNewFontFamilyChange: (String) -> Unit,
     newFontSize: String,
     onNewFontSizeChange: (String) -> Unit,
+    newIsParagraph: Boolean = false,
+    onNewIsParagraphChange: (Boolean) -> Unit = {},
+    newTextPadding: String = "",
+    onNewTextPaddingChange: (String) -> Unit = {},
+    newTextRightPadding: String = "",
+    onNewTextRightPaddingChange: (String) -> Unit = {},
+    newTextVSpace: String = "",
+    onNewTextVSpaceChange: (String) -> Unit = {},
     showAddSpacerDialog: Boolean,
     onShowAddSpacerDialogChange: (Boolean) -> Unit,
     newSpacerWidth: String,
@@ -133,8 +141,12 @@ fun PageEditorDialogOrchestrator(
             initialAlignment = newTextAlignment,
             initialFontFamily = newFontFamily,
             initialFontSize = newFontSize,
+            initialIsParagraph = newIsParagraph,
+            initialPadding = newTextPadding,
+            initialRightPadding = newTextRightPadding,
+            initialVSpace = newTextVSpace,
             customFonts = state.customFonts,
-            onConfirm = { content, alignment, family, parsedSize ->
+            onConfirm = { content, alignment, family, parsedSize, isParagraph, padding, rightPadding, vSpace ->
                 if (editingElementId == null) {
                     viewModel.processIntent(
                         PageEditorViewModel.Action.AddElement(
@@ -143,6 +155,10 @@ fun PageEditorDialogOrchestrator(
                             textAlignment = PageElementAlignment.fromString(alignment),
                             fontFamily = family,
                             fontSize = parsedSize,
+                            width = padding,
+                            hPosition = rightPadding,
+                            height = vSpace,
+                            isParagraph = isParagraph,
                         ),
                     )
                 } else {
@@ -155,12 +171,20 @@ fun PageEditorDialogOrchestrator(
                                     textAlignment = PageElementAlignment.fromString(alignment),
                                     fontFamily = family,
                                     fontSize = parsedSize,
+                                    width = padding,
+                                    hPosition = rightPadding,
+                                    height = vSpace,
+                                    isParagraph = isParagraph,
                                 ),
                             ),
                         )
                     }
                 }
                 onNewTextContentChange("")
+                onNewIsParagraphChange(false)
+                onNewTextPaddingChange("")
+                onNewTextRightPaddingChange("")
+                onNewTextVSpaceChange("")
                 onShowAddTextDialogChange(false)
                 onEditingElementIdChange(null)
             },

@@ -182,6 +182,8 @@ class PageEditorViewModel(
             val textAlignment: PageElementAlignment? = null,
             val fontFamily: String? = null,
             val fontSize: Double? = null,
+            val hPosition: Double? = null,
+            val isParagraph: Boolean = false,
         ) : Action {
             constructor(
                 type: String,
@@ -192,6 +194,8 @@ class PageEditorViewModel(
                 textAlignment: String? = null,
                 fontFamily: String? = null,
                 fontSize: Double? = null,
+                hPosition: Double? = null,
+                isParagraph: Boolean = false,
             ) : this(
                 type = PageElementType.fromString(type),
                 referenceItemId = referenceItemId,
@@ -201,6 +205,8 @@ class PageEditorViewModel(
                 textAlignment = PageElementAlignment.fromString(textAlignment),
                 fontFamily = fontFamily,
                 fontSize = fontSize,
+                hPosition = hPosition,
+                isParagraph = isParagraph,
             )
         }
 
@@ -539,6 +545,8 @@ class PageEditorViewModel(
                     textAlignment = action.textAlignment,
                     fontFamily = action.fontFamily,
                     fontSize = action.fontSize,
+                    hPosition = action.hPosition,
+                    isParagraph = action.isParagraph,
                 )
             _state.update { reduce(it, Action.SetElements(elems)) }
             fetchItemDetails(elems)

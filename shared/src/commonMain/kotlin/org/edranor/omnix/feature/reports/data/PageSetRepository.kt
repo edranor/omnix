@@ -203,6 +203,7 @@ open class PageSetRepository(
                 font_size = entity.font_size,
                 h_position = entity.h_position,
                 v_position = entity.v_position,
+                is_paragraph = entity.is_paragraph,
             )
         }
     }
@@ -223,6 +224,7 @@ open class PageSetRepository(
                 font_size = entity.font_size,
                 h_position = entity.h_position,
                 v_position = entity.v_position,
+                is_paragraph = entity.is_paragraph,
             )
         }
     }
@@ -255,6 +257,7 @@ open class PageSetRepository(
                     font_size = element.font_size,
                     h_position = element.h_position,
                     v_position = element.v_position,
+                    is_paragraph = element.is_paragraph,
                 )
             }
         }

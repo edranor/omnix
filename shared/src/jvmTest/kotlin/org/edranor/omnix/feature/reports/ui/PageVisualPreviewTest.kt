@@ -530,4 +530,34 @@ class PageVisualPreviewTest {
         assertEquals("C", headerInfo.alignment)
         assertEquals(8.5, headerInfo.padMm)
     }
+
+    @Test
+    fun testPageVisualPreview_rendersParagraphModeWithJustification() {
+        val paragraphText = "Issued between 1937 and 1939, this definitive series spans 14 values from ½d to 1s."
+        val paragraphElem =
+            PageElementModel(
+                id = "elem_para_1",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "TEXT",
+                textContent = paragraphText,
+                textAlignment = "JUSTIFY",
+                width = 5.0,
+                height = 10.0,
+                hPosition = 5.0,
+                fontSize = 11.0,
+                isParagraph = true,
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(paragraphElem),
+                itemDetails = emptyMap(),
+            )
+        }
+
+        composeTestRule.onNodeWithText(paragraphText).assertIsDisplayed()
+    }
 }

@@ -93,12 +93,75 @@ class AlbumEasyGenerator(
                                     ?: (element.referenceFaceValue ?: refItem.faceValue ?: "")
                             }
 
+                        val isParagraph = element.isParagraph
+                        val fontFam = element.fontFamily ?: page.fontFamily ?: "HN"
+                        val fontSizeVal = element.fontSize ?: page.fontSize ?: 10.0
+                        val paragraphAlignment =
+                            when (element.textAlignment) {
+                                PageElementAlignment.LEFT -> "LEFT"
+                                PageElementAlignment.RIGHT -> "RIGHT"
+                                PageElementAlignment.JUSTIFY -> "JUSTIFIED"
+                                PageElementAlignment.CENTER -> "CENTER"
+                                else -> if (isParagraph) "JUSTIFIED" else "CENTER"
+                            }
+
+                        val pad = element.width
+                        val vsp = element.height
+                        val rPad = element.hPosition
+
+                        val paragraphCommand =
+                            buildString {
+                                append("PAGE_TEXT_PARAGRAPH_START (")
+                                append(fontFam)
+                                append(" ")
+                                append(fontSizeVal)
+                                append(" ")
+                                append(paragraphAlignment)
+                                if (rPad != null) {
+                                    append(" ")
+                                    append(pad ?: 0.0)
+                                    append(" ")
+                                    append(vsp ?: 0.0)
+                                    append(" ")
+                                    append(rPad)
+                                } else if (vsp != null) {
+                                    append(" ")
+                                    append(pad ?: 0.0)
+                                    append(" ")
+                                    append(vsp)
+                                } else if (pad != null) {
+                                    append(" ")
+                                    append(pad)
+                                }
+                                append(")")
+                            }
+
+                        val paragraphText =
+                            if (rawText.isBlank()) {
+                                ""
+                            } else {
+                                val paragraphs = rawText.split(Regex("(?:\r?\n){2,}"))
+                                val formattedParagraphs =
+                                    paragraphs.map { p ->
+                                        val lines = p.lines().map { it.trim() }.filter { it.isNotEmpty() }
+                                        lines.joinToString(" ")
+                                    }
+                                formattedParagraphs.joinToString(" \\n")
+                            }
+
                         mapOf(
                             "type" to typeUpper,
                             "title" to title,
                             "width" to w,
                             "height" to h,
                             "v_space" to h,
+                            "is_paragraph" to isParagraph,
+                            "padding" to pad,
+                            "vspace" to vsp,
+                            "right_padding" to rPad,
+                            "paragraph_alignment" to paragraphAlignment,
+                            "paragraph_command" to paragraphCommand,
+                            "paragraph_text" to paragraphText,
                             "text_content" to escapedText,
                             "text_alignment" to (element.textAlignment?.code ?: "CENTER"),
                             "font_family" to (element.fontFamily ?: page.fontFamily ?: "HN"),

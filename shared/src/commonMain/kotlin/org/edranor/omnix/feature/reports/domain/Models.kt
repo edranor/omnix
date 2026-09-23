@@ -205,6 +205,7 @@ enum class PageElementAlignment(val code: String) {
  * @property referenceFaceValue Cached face value of the referenced catalog item.
  * @property referenceCountryName Cached country name of the referenced catalog item.
  * @property referenceImagePath Cached primary image path.
+ * @property isParagraph Whether this text element is formatted as a flowing paragraph block.
  */
 data class PageElementModel(
     val id: String,
@@ -226,6 +227,7 @@ data class PageElementModel(
     val referenceFaceValue: String? = null,
     val referenceCountryName: String? = null,
     val referenceImagePath: String? = null,
+    val isParagraph: Boolean = false,
 ) {
     /**
      * Secondary constructor accepting string representations for [elementType] and [textAlignment].
@@ -250,6 +252,7 @@ data class PageElementModel(
         referenceFaceValue: String? = null,
         referenceCountryName: String? = null,
         referenceImagePath: String? = null,
+        isParagraph: Boolean = false,
     ) : this(
         id = id,
         pageId = pageId,
@@ -270,5 +273,6 @@ data class PageElementModel(
         referenceFaceValue = referenceFaceValue,
         referenceCountryName = referenceCountryName,
         referenceImagePath = referenceImagePath,
+        isParagraph = isParagraph,
     )
 }
