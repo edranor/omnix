@@ -547,7 +547,6 @@ class CatalogViewModelTest {
                     repository = repository,
                     categoriesRepository = categoriesRepository,
                     settingsRepository = settingsRepository,
-                    executeToolUseCase = useCase,
                     customToolActionCoordinator = coordinator,
                     exportUseCases = null,
                     searchUseCases = null,

@@ -117,7 +117,6 @@ val appModule =
                 imageManagementUseCases = get(),
                 customToolsManager = getOrNull(),
                 coreSchemaManager = get(),
-                executeToolUseCase = getOrNull(),
                 categorySchemaUseCases = get(),
                 deleteCatalogItemsUseCase = get(),
                 inventoryRepository = get(),
@@ -125,8 +124,8 @@ val appModule =
                 variantsRepository = get(),
                 imageRepository = get(),
                 queryFilterCoordinator = get(),
-                bulkInventoryOperationsUseCase = getOrNull(),
-                customToolActionCoordinator = getOrNull(),
+                bulkInventoryOperationsUseCase = get(),
+                customToolActionCoordinator = get(),
             )
         }
         factory { org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel(get<SavedDatasetsRepository>()) }
@@ -159,12 +158,11 @@ val appModule =
                 searchUseCases = get(),
                 coreSchemaManager = get(),
                 categorySchemaUseCases = get(),
-                executeToolUseCase = getOrNull(),
+                executeToolUseCase = get(),
                 variantsUseCase = get(),
                 inventoryRepository = get(),
                 imageRepository = get(),
                 tagRepository = get(),
-                variantsRepository = get(),
             )
         }
         factory {
@@ -196,11 +194,10 @@ val appModule =
                 coreSchemaManager = get(),
                 exporter = getOrNull(),
                 categorySchemaUseCases = get(),
-                executeToolUseCase = getOrNull(),
                 customToolsManager = getOrNull(),
                 imageRepository = get(),
                 queryFilterCoordinator = get(),
-                customToolActionCoordinator = getOrNull(),
+                customToolActionCoordinator = get(),
                 savedDatasetsRepository = get(),
             )
         }

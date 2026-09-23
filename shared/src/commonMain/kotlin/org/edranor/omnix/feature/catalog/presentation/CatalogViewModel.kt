@@ -52,7 +52,6 @@ import org.edranor.omnix.feature.catalog.domain.usecase.BulkInventoryOperationsU
 import org.edranor.omnix.feature.catalog.domain.usecase.CategorySchemaUseCases
 import org.edranor.omnix.feature.catalog.domain.usecase.CustomToolActionCoordinator
 import org.edranor.omnix.feature.catalog.domain.usecase.DeleteCatalogItemsUseCase
-import org.edranor.omnix.feature.catalog.domain.usecase.ExecuteToolUseCase
 import org.edranor.omnix.feature.catalog.domain.usecase.ExportUseCases
 import org.edranor.omnix.feature.catalog.domain.usecase.ImageManagementUseCases
 import org.edranor.omnix.feature.catalog.domain.usecase.SearchUseCases
@@ -75,7 +74,6 @@ import org.edranor.omnix.ui.components.table.LayoutMode
  * @param imageManagementUseCases Use cases for managing catalog item images.
  * @param customToolsManager Manager of configured custom tools.
  * @param coreSchemaManager Manager defining the system core collectible schema.
- * @param executeToolUseCase Use case orchestrating custom tool execution and database updates.
  * @param categorySchemaUseCases Use cases managing dynamic category schemas and blueprint templates.
  * @param deleteCatalogItemsUseCase Use case executing single or batch item deletion.
  * @param inventoryRepository Repository for storage location lookup.
@@ -95,7 +93,6 @@ class CatalogViewModel(
     private val imageManagementUseCases: ImageManagementUseCases? = null,
     private val customToolsManager: CustomToolsManager? = null,
     val coreSchemaManager: CoreSchemaManager,
-    private val executeToolUseCase: ExecuteToolUseCase? = null,
     private val categorySchemaUseCases: CategorySchemaUseCases =
         CategorySchemaUseCases(categoriesRepository, coreSchemaManager, repository),
     private val deleteCatalogItemsUseCase: DeleteCatalogItemsUseCase =

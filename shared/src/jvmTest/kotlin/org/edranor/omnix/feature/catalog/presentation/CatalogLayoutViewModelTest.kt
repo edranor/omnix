@@ -358,4 +358,51 @@ class CatalogLayoutViewModelTest {
             assertTrue(dynamicCols.any { it.id == "color" })
             assertTrue(dynamicCols.any { it.id == "perforation" })
         }
+
+    @Test
+    fun testCustomCoreSchemaColumnsPreservedInLayoutAndDiscoveredKeys() =
+        runTest {
+            val customCoreManager =
+                org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                    databaseSettingsRepository,
+                    settingsRepository,
+                )
+            val customField =
+                org.edranor.omnix.feature.catalog.domain.FieldDefinition(
+                    name = "CustomCoreCol",
+                    label = "Custom Core Column",
+                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
+                )
+            customCoreManager.saveDatabaseSchema(listOf(customField))
+
+            val customViewModel =
+                CatalogLayoutViewModel(
+                    settingsRepository = settingsRepository,
+                    databaseSettingsRepository = databaseSettingsRepository,
+                    repository = referenceItemsRepository,
+                    categoriesRepository = categoriesRepository,
+                    coreSchemaManager = customCoreManager,
+                )
+
+            val state = customViewModel.state.first()
+            assertTrue(state.allColumns.any { it.id == "CustomCoreCol" })
+
+            val item =
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "item_custom",
+                    title = "Custom Item",
+                    categoryId = CategoryId("cat2"),
+                    defaultCatalogName = null,
+                    details = mapOf("color" to "blue"),
+                )
+            referenceItemsRepository.insertReferenceItem(item)
+
+            customViewModel.setActiveCategory("cat2")
+            customViewModel.discoverDynamicFields { _, _ -> }
+            advanceUntilIdle()
+
+            val updatedState = customViewModel.state.first()
+            assertTrue(updatedState.allColumns.any { it.id == "CustomCoreCol" })
+            assertTrue(updatedState.allColumns.any { it.id == "color" })
+        }
 }

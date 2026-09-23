@@ -54,6 +54,9 @@ abstract class BaseLayoutViewModel(
 
     protected open val extraAvailableStaticColumns: List<TableColumn> = emptyList()
 
+    protected val allAvailableStaticColumns: List<TableColumn>
+        get() = (coreSchemaManager?.getAvailableStaticColumns() ?: TableColumn.availableStaticColumns) + extraAvailableStaticColumns
+
     /**
      * Updates the active category filter and reloads corresponding layout settings.
      *
@@ -124,8 +127,7 @@ abstract class BaseLayoutViewModel(
                 // Ignore parse errors
             }
 
-            val staticCols = coreSchemaManager?.getAvailableStaticColumns() ?: TableColumn.availableStaticColumns
-            val allAvailable = staticCols + extraAvailableStaticColumns
+            val allAvailable = allAvailableStaticColumns
 
             var schemaAvailableCols =
                 (allAvailable.map { it.id } + (schemaAvailable ?: emptyList()))
@@ -155,7 +157,7 @@ abstract class BaseLayoutViewModel(
                     it.internalName in listOf("Images", "image")
                 }
             ) {
-                schemaAvailableCols = listOfNotNull(staticCols.find { it.internalName in listOf("Images", "image") }) + schemaAvailableCols
+                schemaAvailableCols = listOfNotNull(allAvailable.find { it.internalName in listOf("Images", "image") }) + schemaAvailableCols
             }
 
             val allCols = schemaAvailableCols // We use schema available cols as all cols directly now
@@ -269,7 +271,7 @@ abstract class BaseLayoutViewModel(
 
             val unseenDynamic = newDynamicColumns.filterNot { updatedAll.contains(it) }
             val unseenStatic =
-                (TableColumn.availableStaticColumns + extraAvailableStaticColumns).filterNot {
+                allAvailableStaticColumns.filterNot {
                     updatedAll.contains(
                         it,
                     )

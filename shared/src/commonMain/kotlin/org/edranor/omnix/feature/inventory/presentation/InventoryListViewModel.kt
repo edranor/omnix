@@ -35,7 +35,6 @@ import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsReposit
 import org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository
 import org.edranor.omnix.feature.catalog.domain.usecase.CategorySchemaUseCases
 import org.edranor.omnix.feature.catalog.domain.usecase.CustomToolActionCoordinator
-import org.edranor.omnix.feature.catalog.domain.usecase.ExecuteToolUseCase
 import org.edranor.omnix.feature.catalog.presentation.QueryFilterCoordinator
 import org.edranor.omnix.feature.catalog.presentation.QueryFilterState
 import org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel
@@ -86,7 +85,6 @@ data class InventoryListViewState(
  * @param coreSchemaManager Manager resolving core schema fields and rules.
  * @param exporter Optional exporter for generating CSV, HTML, and Markdown reports.
  * @param categorySchemaUseCases Use case coordinator for category schema management.
- * @param executeToolUseCase Use case orchestrating custom tool execution.
  * @param customToolsManager Manager of configured custom tools.
  * @param imageRepository Optional repository for querying image blobs.
  * @param queryFilterCoordinator Coordinator managing search, sort, and category filtering.
@@ -102,7 +100,6 @@ class InventoryListViewModel(
     private val exporter: org.edranor.omnix.exporter.InventoryExporter? = null,
     private val categorySchemaUseCases: CategorySchemaUseCases =
         CategorySchemaUseCases(categoriesRepository, coreSchemaManager, referenceItemsRepository),
-    private val executeToolUseCase: ExecuteToolUseCase? = null,
     private val customToolsManager: CustomToolsManager? = null,
     imageRepository: ImageRepository? = null,
     private val queryFilterCoordinator: QueryFilterCoordinator =

@@ -18,13 +18,9 @@
 package org.edranor.omnix.feature.catalog.ui
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.presentation.CatalogLayoutViewModel
 import org.edranor.omnix.feature.catalog.presentation.CatalogViewModel
 import org.edranor.omnix.feature.catalog.presentation.ItemDetailsViewModel
@@ -124,14 +120,7 @@ private fun ItemDetailsScreenContent(
     val showCatalogsAsTab = itemSettingsState.showCatalogsAsTab
     val showTagsAsTab = itemSettingsState.showTagsAsTab
 
-    var coreSchema by remember {
-        mutableStateOf(
-            emptyList<FieldDefinition>(),
-        )
-    }
-    LaunchedEffect(Unit) {
-        coreSchema = catalogViewModel.getCoreSchema()
-    }
+    val coreSchema = remember(catalogViewModel) { catalogViewModel.getCoreSchema() }
 
     val itemState by itemViewModel.state.collectAsState()
 

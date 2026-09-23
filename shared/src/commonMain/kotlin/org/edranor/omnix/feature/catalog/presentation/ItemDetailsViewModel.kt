@@ -99,7 +99,7 @@ class ItemDetailsViewModel(
     private val executeToolUseCase: ExecuteToolUseCase? = null,
     private val navigationUseCase: ItemDetailsNavigationUseCase =
         ItemDetailsNavigationUseCase(referenceItemsRepository),
-    private val variantsUseCase: LoadItemVariantsUseCase? = null,
+    variantsUseCase: LoadItemVariantsUseCase? = null,
     private val updateItemDetailsUseCase: UpdateItemDetailsUseCase =
         UpdateItemDetailsUseCase(referenceItemsRepository),
     private val inventoryRepository: org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository? = null,
@@ -109,7 +109,8 @@ class ItemDetailsViewModel(
 ) : ViewModel() {
     private val imageRepository: ImageRepository? = imageRepository
     private val tagRepository: TagRepository? = tagRepository
-    private val variantsRepository: VariantsRepository? = variantsRepository
+    private val variantsUseCase: LoadItemVariantsUseCase? =
+        variantsUseCase ?: variantsRepository?.let { LoadItemVariantsUseCase(it) }
 
     /**
      * User intents supported by the item details and editing view model.
