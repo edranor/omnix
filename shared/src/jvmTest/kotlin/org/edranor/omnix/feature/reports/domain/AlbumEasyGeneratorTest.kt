@@ -1437,9 +1437,9 @@ class AlbumEasyGeneratorTest {
                     BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE,
                 )
 
-            assertTrue(output.contains("PAGE_TEXT_PARAGRAPH_START (HN 11.0 LEFT 4.0)"))
+            assertTrue(output.contains("PAGE_TEXT_PARAGRAPH_START (HN 11.0 LEFT 4.0 0.0 4.0)"))
             assertTrue(output.contains("Simple paragraph with padding only."))
-            assertTrue(output.contains("PAGE_TEXT_PARAGRAPH_START (HN 10.0 JUSTIFIED)"))
+            assertTrue(output.contains("PAGE_TEXT_PARAGRAPH_START (HN 10.0 JUSTIFIED 0.0 0.0 0.0)"))
             assertTrue(output.contains("Simple paragraph with default alignment."))
             assertTrue(output.contains("PAGE_TEXT_PARAGRAPH_END"))
         }

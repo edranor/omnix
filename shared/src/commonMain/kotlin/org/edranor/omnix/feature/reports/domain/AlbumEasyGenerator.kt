@@ -105,36 +105,11 @@ class AlbumEasyGenerator(
                                 else -> "JUSTIFIED"
                             }
 
-                        val pad = element.width
-                        val vsp = element.height
-                        val rPad = element.hPosition
+                        val pad = element.width ?: 0.0
+                        val vsp = element.height ?: 0.0
+                        val rPad = element.hPosition ?: pad
 
-                        val paragraphCommand =
-                            buildString {
-                                append("PAGE_TEXT_PARAGRAPH_START (")
-                                append(fontFam)
-                                append(" ")
-                                append(fontSizeVal)
-                                append(" ")
-                                append(paragraphAlignment)
-                                if (rPad != null) {
-                                    append(" ")
-                                    append(pad ?: 0.0)
-                                    append(" ")
-                                    append(vsp ?: 0.0)
-                                    append(" ")
-                                    append(rPad)
-                                } else if (vsp != null) {
-                                    append(" ")
-                                    append(pad ?: 0.0)
-                                    append(" ")
-                                    append(vsp)
-                                } else if (pad != null) {
-                                    append(" ")
-                                    append(pad)
-                                }
-                                append(")")
-                            }
+                        val paragraphCommand = "PAGE_TEXT_PARAGRAPH_START ($fontFam $fontSizeVal $paragraphAlignment $pad $vsp $rPad)"
 
                         val paragraphText =
                             if (rawText.isBlank()) {
@@ -162,7 +137,7 @@ class AlbumEasyGenerator(
                             "paragraph_command" to paragraphCommand,
                             "paragraph_text" to paragraphText,
                             "text_content" to if (isParagraph) paragraphText else escapedText,
-                            "text_alignment" to (element.textAlignment?.code ?: "CENTER"),
+                            "text_alignment" to if (isParagraph) paragraphAlignment else (element.textAlignment?.code ?: "CENTER"),
                             "font_family" to (element.fontFamily ?: page.fontFamily ?: "HN"),
                             "font_size" to (element.fontSize ?: page.fontSize ?: 10.0),
                             "font" to (element.fontFamily ?: page.fontFamily ?: "HN"),
@@ -278,8 +253,8 @@ class AlbumEasyGenerator(
         val paragraphBlock =
             """
             {% elseif element.type == "PARAGRAPH" %}
-            {{ element.paragraph_command }}
-            {{ element.paragraph_text }}
+            PAGE_TEXT_PARAGRAPH_START ({{ element.font_family }} {{ element.font_size }} {{ element.text_alignment }} {{ element.padding }} {{ element.vspace }} {{ element.right_padding }})
+            {{ element.text_content }}
             PAGE_TEXT_PARAGRAPH_END
             {% set row_started = false %}
             """.trimIndent()
@@ -300,8 +275,8 @@ class AlbumEasyGenerator(
                 ifMatch.range,
                 """
                 {% if element.type == "PARAGRAPH" %}
-                {{ element.paragraph_command }}
-                {{ element.paragraph_text }}
+                PAGE_TEXT_PARAGRAPH_START ({{ element.font_family }} {{ element.font_size }} {{ element.text_alignment }} {{ element.padding }} {{ element.vspace }} {{ element.right_padding }})
+                {{ element.text_content }}
                 PAGE_TEXT_PARAGRAPH_END
                 {% set row_started = false %}
                 {% elseif element.type == "TEXT" %}
