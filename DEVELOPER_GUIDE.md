@@ -244,7 +244,7 @@ Both `CatalogViewModel` and `InventoryListViewModel` support scalable bulk execu
 
 Gallery cards support **three caption slots** — `captionFieldId` (primary), `captionFieldId2` (secondary), and `captionFieldId3` (tertiary) — persisted per category in the gallery layout blueprint properties (`LayoutSettingsManager`, `GalleryLayoutSettings`).
 
-- Each caption accepts either a plain field id/name or a **formula expression** containing `${...}` tokens with pipe fallbacks (e.g., `"${Catalog Ref} - ${Location|Unassigned} (Qty: ${Quantity|1})"`).
+- Each caption accepts either a plain field id/name or a **formula expression** containing `{...}` tokens with pipe fallbacks (e.g., `"{Catalog Ref} - {Location|Unassigned} (Qty: {Quantity|1})"`).
 - Evaluation lives in `CatalogGalleryView.kt`: `evaluateGalleryCaption(...)` handles template interpolation and `resolveGalleryFieldValue(...)` resolves tokens against table columns, `CoreFieldResolver` inventory mappings, `inventoryCustomAttributes`, and `referenceItem.details` (in that order).
 - Configuration UI: `ColumnSettingsPanel` (gallery section) provides Primary/Secondary/Tertiary dropdowns with "None", "Custom Expression…" (opens `FormulaEditorDialog`), and all available columns; intents flow through `LayoutIntent.SetGalleryCaptionFieldId/2/3`.
 

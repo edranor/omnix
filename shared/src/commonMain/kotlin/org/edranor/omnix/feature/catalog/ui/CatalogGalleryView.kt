@@ -655,7 +655,7 @@ fun <T : TableRowData> ReferenceItemGalleryCard(
  * Evaluates a gallery caption configuration against a [TableRowData] item.
  *
  * Supports both single field IDs/names (e.g. "Catalog Ref", "Location", "Quantity")
- * and template expressions (e.g. "${Catalog Ref} - ${Location}" or "${Location|Unassigned} (${Quantity|1})").
+ * and template expressions (e.g. "{Catalog Ref} - {Location}" or "{Location|Unassigned} ({Quantity|1})").
  */
 fun <T : TableRowData> evaluateGalleryCaption(
     captionConfig: String?,
@@ -665,7 +665,7 @@ fun <T : TableRowData> evaluateGalleryCaption(
     if (captionConfig.isNullOrBlank()) return null
 
     return if (captionConfig.contains("{") && captionConfig.contains("}")) {
-        val regex = Regex("(?:\\$\\{['\"]?\\$['\"]?\\}|\\$)?\\{([^}]+)\\}")
+        val regex = Regex("\\{([^}]+)\\}")
         var anyTokenHadValue = false
         var tokenCount = 0
         val evaluated =

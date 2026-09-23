@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
  * @param onDismissRequest Callback invoked when the user dismisses the dialog without saving.
  * @param onSave Callback invoked with the updated template string when saved.
  * @param title The dialog title.
+ * @param tokenFormatter Formatter function converting a field name into a token template expression (defaults to `{field}`).
  */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -26,6 +27,7 @@ fun FormulaEditorDialog(
     onDismissRequest: () -> Unit,
     onSave: (String) -> Unit,
     title: String = "Formula Editor",
+    tokenFormatter: (String) -> String = { "{$it}" },
 ) {
     var text by remember { mutableStateOf(initialTemplate) }
 
@@ -51,7 +53,7 @@ fun FormulaEditorDialog(
                 ) {
                     availableFields.forEach { field ->
                         AssistChip(
-                            onClick = { text += "\${$field}" },
+                            onClick = { text += tokenFormatter(field) },
                             label = { Text(field) },
                         )
                     }

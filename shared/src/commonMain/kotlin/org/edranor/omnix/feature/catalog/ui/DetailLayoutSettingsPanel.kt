@@ -213,6 +213,7 @@ fun DetailLayoutSettingsPanel(
                                 )
                                 showHeadingFormulaEditor = false
                             },
+                            tokenFormatter = { "\${$it}" },
                         )
                     }
 
@@ -230,6 +231,7 @@ fun DetailLayoutSettingsPanel(
                                 )
                                 showSubHeadingFormulaEditor = false
                             },
+                            tokenFormatter = { "\${$it}" },
                         )
                     }
                 }

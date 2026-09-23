@@ -233,6 +233,7 @@ fun SchemaEditorView(
                     }
                     formulaEditorFieldId = null
                 },
+                tokenFormatter = { "\${$it}" },
             )
         }
     }

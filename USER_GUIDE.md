@@ -215,7 +215,7 @@ From here, you can:
 
 - **Gallery View Specifics**:
   - **Three Caption Slots**: Configure a **Primary**, **Secondary**, and **Tertiary** caption shown under each gallery thumbnail. Each can be "None", any available column, or a **Custom Expression…** built with the formula editor.
-  - **Caption Formulas**: Captions support `${Field}` interpolation with pipe fallbacks, e.g. `${Catalog Ref} - ${Location|Unassigned} (Qty: ${Quantity|1})` or `${Condition} • ${Current Value|$0.00}`. Both catalog fields (Catalog Ref, Title, …) and inventory fields (Location, Quantity, Condition, Status, Purchase Price, Current Value, Acquired From, Sold Price, Sold Date, Realized Gain / Loss, Unrealized Gain / Loss) resolve automatically.
+  - **Caption Formulas**: Captions support `{Field}` interpolation with pipe fallbacks, e.g. `{Catalog Ref} - {Location|Unassigned} (Qty: {Quantity|1})` or `{Condition} • {Current Value|$0.00}`. Both catalog fields (Catalog Ref, Title, …) and inventory fields (Location, Quantity, Condition, Status, Purchase Price, Current Value, Acquired From, Sold Price, Sold Date, Realized Gain / Loss, Unrealized Gain / Loss) resolve automatically.
   - **Item Sizing, Spacing & Shape Breaks**: Configure independent sliders for **Item Size** (60–300dp), **Row Spacing** (4–48dp), and **Column Spacing** (4–48dp). Enable **Break Rows on Shape Change** to group stamps by geometry (portrait, square, landscape) with centered rows, shape-adaptive row heights, and aspect-matched stamp mounts.
 
 [![Gallery Layout Options](screenshots/gallery_layout_options.png)](screenshots/gallery_layout_options.png)

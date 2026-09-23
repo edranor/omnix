@@ -109,14 +109,14 @@ class CatalogGalleryCaptionTest {
 
     @Test
     fun testExpressionWithCatalogAndInventoryFields() {
-        val expression = "\${Catalog Ref} - \${Location} (Qty: \${Quantity})"
+        val expression = "{Catalog Ref} - {Location} (Qty: {Quantity})"
         val result = evaluateGalleryCaption(expression, tableRow, allColumns)
         assertEquals("US-1847 - Vault Box A (Qty: 2)", result)
     }
 
     @Test
     fun testExpressionWithConditionAndCustomAttributes() {
-        val expression = "\${Condition} | Gum: \${Gum} | \${Purchase Price}"
+        val expression = "{Condition} | Gum: {Gum} | {Purchase Price}"
         val result = evaluateGalleryCaption(expression, tableRow, allColumns)
         assertEquals("MNH | Gum: Superb | 150.0", result)
     }
@@ -136,7 +136,7 @@ class CatalogGalleryCaptionTest {
             )
         val emptyRow = InventoryItemDetailsModel(emptyInvItem, referenceItem)
 
-        val expression = "\${Location|No Location} [\${Condition|Raw}]"
+        val expression = "{Location|No Location} [{Condition|Raw}]"
         val result = evaluateGalleryCaption(expression, emptyRow, allColumns)
         assertEquals("No Location [Raw]", result)
     }
@@ -144,8 +144,8 @@ class CatalogGalleryCaptionTest {
     @Test
     fun testThreeCaptionsEvaluation() {
         val cap1 = evaluateGalleryCaption("Catalog Ref", tableRow, allColumns)
-        val cap2 = evaluateGalleryCaption("\${Location} (Qty: \${Quantity})", tableRow, allColumns)
-        val cap3 = evaluateGalleryCaption("\${Condition} - \${Purchase Price}", tableRow, allColumns)
+        val cap2 = evaluateGalleryCaption("{Location} (Qty: {Quantity})", tableRow, allColumns)
+        val cap3 = evaluateGalleryCaption("{Condition} - {Purchase Price}", tableRow, allColumns)
 
         assertEquals("US-1847", cap1)
         assertEquals("Vault Box A (Qty: 2)", cap2)
@@ -168,12 +168,12 @@ class CatalogGalleryCaptionTest {
         assertEquals("Very Fine", evaluateGalleryCaption("Condition Name", detailedRow, allColumns))
         assertEquals(
             "VF - Very Fine",
-            evaluateGalleryCaption("\${Condition Code} - \${Condition Name}", detailedRow, allColumns),
+            evaluateGalleryCaption("{Condition Code} - {Condition Name}", detailedRow, allColumns),
         )
     }
 
     @Test
-    fun testBracesWithoutDollarSignSyntax() {
+    fun testBracesSyntax() {
         val detailedItem =
             inventoryItem.copy(
                 conditionCode = "VF",
@@ -189,7 +189,7 @@ class CatalogGalleryCaptionTest {
     }
 
     @Test
-    fun testLegacyEscapedDollarSyntaxCompatibility() {
+    fun testExpressionWithMixedTextAndFormatting() {
         val detailedItem =
             inventoryItem.copy(
                 conditionCode = "VF",
@@ -197,16 +197,16 @@ class CatalogGalleryCaptionTest {
         val detailedRow = InventoryItemDetailsModel(detailedItem, referenceItem)
 
         assertEquals(
-            "US-1847 VF",
-            evaluateGalleryCaption("\${'$'}{Catalog Ref} \${'$'}{Condition Code}", detailedRow, allColumns),
+            "Ref: US-1847 | Grade: VF",
+            evaluateGalleryCaption("Ref: {Catalog Ref} | Grade: {Condition Code}", detailedRow, allColumns),
         )
         assertEquals(
-            "OWNED 2",
-            evaluateGalleryCaption("\${'$'}{Status} \${'$'}{Quantity}", detailedRow, allColumns),
+            "[US-1847]",
+            evaluateGalleryCaption("[{Catalog Ref}]", detailedRow, allColumns),
         )
         assertEquals(
-            "Vault Box A",
-            evaluateGalleryCaption("\${'$'}{Location}", detailedRow, allColumns),
+            "Price: $150.0",
+            evaluateGalleryCaption("Price: \${'$'}{Purchase Price}", detailedRow, allColumns),
         )
     }
 
@@ -228,23 +228,19 @@ class CatalogGalleryCaptionTest {
 
         // Status is present, Quantity is null -> "OWNED" without trailing space
         assertEquals("OWNED", evaluateGalleryCaption("{Status} {Quantity}", emptyRow, allColumns))
-        assertEquals("OWNED", evaluateGalleryCaption("\${Status} \${Quantity}", emptyRow, allColumns))
 
         // Catalog Ref present, Condition Code null -> "US-1847" without trailing space
         assertEquals("US-1847", evaluateGalleryCaption("{Catalog Ref} {Condition Code}", emptyRow, allColumns))
 
         // Location is null, no fallback -> returns null
         assertNull(evaluateGalleryCaption("{Location}", emptyRow, allColumns))
-        assertNull(evaluateGalleryCaption("\${Location}", emptyRow, allColumns))
 
         // Fallback provided
         assertEquals("Unassigned", evaluateGalleryCaption("{Location|Unassigned}", emptyRow, allColumns))
-        assertEquals("Unassigned", evaluateGalleryCaption("\${Location|Unassigned}", emptyRow, allColumns))
 
         // All fields empty in a template expression -> returns null
         val noRefRow = InventoryItemDetailsModel(emptyInvItem, null)
         assertNull(evaluateGalleryCaption("{Catalog Ref} {Condition Code}", noRefRow, allColumns))
-        assertNull(evaluateGalleryCaption("\${Catalog Ref} \${Condition Code}", noRefRow, allColumns))
     }
 
     @Test
@@ -271,7 +267,6 @@ class CatalogGalleryCaptionTest {
         val detailedRow = InventoryItemDetailsModel(detailedItem, referenceItem)
 
         assertEquals("US-1847", evaluateGalleryCaption("{item.Catalog Ref}", detailedRow, allColumns))
-        assertEquals("US-1847", evaluateGalleryCaption("\${item.Catalog Ref}", detailedRow, allColumns))
         assertEquals("Vault Box A", evaluateGalleryCaption("{inventory.Location}", detailedRow, allColumns))
         assertEquals("OWNED", evaluateGalleryCaption("{inv.Status}", detailedRow, allColumns))
         assertEquals("2", evaluateGalleryCaption("{inv.Quantity}", detailedRow, allColumns))
