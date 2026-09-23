@@ -317,5 +317,55 @@ class PageEditorViewModelTest {
             assertEquals("ds_album", viewModel.state.value.pickerDataset?.id)
             assertEquals("year = 1920", viewModel.state.value.pickerSearchQuery)
             assertEquals("issue_year DESC", viewModel.state.value.pickerSortQuery)
+
+            // When switching to a page without a dataset, picker state must be reset
+            viewModel.processIntent(PageEditorViewModel.Action.LoadPageElements("page1", "album1"))
+            advanceUntilIdle()
+
+            assertNull(viewModel.state.value.pickerDataset)
+            assertEquals("", viewModel.state.value.pickerSearchQuery)
+            assertEquals("", viewModel.state.value.pickerSortQuery)
+        }
+
+    @Test
+    fun testLoadPageElements_withNonExistentDatasetId_resetsPickerDatasetAndSortQuery() =
+        runTest(testDispatcher) {
+            val pageWithMissingDataset =
+                PageModel(
+                    id = "page3",
+                    pageSetId = "album1",
+                    sequence = 3L,
+                    name = "Page 3",
+                    datasetId = "deleted_ds",
+                    templateFilename = null,
+                )
+            pageSetRepository.insertPage(pageWithMissingDataset)
+
+            viewModel.processIntent(PageEditorViewModel.Action.LoadPageElements("page3", "album1"))
+            advanceUntilIdle()
+
+            assertNull(viewModel.state.value.pickerDataset)
+            assertEquals("", viewModel.state.value.pickerSearchQuery)
+            assertEquals("", viewModel.state.value.pickerSortQuery)
+        }
+
+    @Test
+    fun testSetPickerDataset_action_updatesPickerState() =
+        runTest(testDispatcher) {
+            val ds =
+                SavedDatasetModel(
+                    id = "ds_test",
+                    name = "Test DS",
+                    categoryId = "cat1",
+                    queryString = "country = 'UK'",
+                    sortQuery = "year ASC",
+                    createdAt = "2026-01-01T00:00:00Z",
+                )
+            viewModel.processIntent(PageEditorViewModel.Action.SetPickerDataset(ds))
+            advanceUntilIdle()
+
+            assertEquals(ds, viewModel.state.value.pickerDataset)
+            assertEquals("country = 'UK'", viewModel.state.value.pickerSearchQuery)
+            assertEquals("year ASC", viewModel.state.value.pickerSortQuery)
         }
 }

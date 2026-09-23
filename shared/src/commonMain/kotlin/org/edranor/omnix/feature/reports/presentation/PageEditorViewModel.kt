@@ -286,7 +286,6 @@ class PageEditorViewModel(
         when (action) {
             is Action.SetPickerDatasetIntent -> handleSetPickerDataset(action)
             is Action.SearchPickerItems -> handleSearchPickerItems(action)
-            is Action.SetPickerSortQuery -> handleSortPickerItems(action.query)
             is Action.SortPickerItems -> handleSortPickerItems(action.query)
             is Action.AddItems -> handleAddItems(action)
             is Action.ClearMessage -> handleClearMessage()
@@ -491,12 +490,16 @@ class PageEditorViewModel(
                 val allDatasets = pageSetRepository.getAllSavedDatasets().first()
                 val ds = allDatasets.find { it.id == datasetId }
                 if (ds != null) {
-                    val catId = categoriesRepository.getAllCategories().firstOrNull()?.firstOrNull()?.id ?: return@launch
+                    val catId = categoriesRepository.getAllCategories().firstOrNull()?.firstOrNull()?.id
                     val dsModel =
-                        savedDatasetsRepository?.getSavedDatasets(
-                            catId,
-                            listOf("CATALOG"),
-                        )?.first()?.find { it.id == datasetId }
+                        if (catId != null && savedDatasetsRepository != null) {
+                            savedDatasetsRepository.getSavedDatasets(
+                                catId,
+                                listOf("CATALOG"),
+                            ).first().find { it.id == datasetId }
+                        } else {
+                            null
+                        }
                     if (dsModel != null) {
                         processIntent(Action.SetPickerDatasetIntent(dsModel))
                     } else {
@@ -512,9 +515,11 @@ class PageEditorViewModel(
                             )
                         processIntent(Action.SetPickerDatasetIntent(fallback))
                     }
+                } else {
+                    processIntent(Action.SetPickerDatasetIntent(null))
                 }
             } else {
-                executePickerSearch("", "")
+                processIntent(Action.SetPickerDatasetIntent(null))
             }
         }
     }

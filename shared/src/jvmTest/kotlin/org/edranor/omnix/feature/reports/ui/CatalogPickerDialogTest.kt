@@ -11,6 +11,7 @@ import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.junit.Rule
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
@@ -182,5 +183,36 @@ class CatalogPickerDialogTest {
         // Verify Sort Builder dialog opened
         composeTestRule.onNodeWithText("Sort Builder").assertIsDisplayed()
         composeTestRule.onNodeWithText("Add Condition").assertIsDisplayed()
+    }
+
+    @Test
+    fun testCatalogPickerDialog_sortQueryDisplayedAndCleared() {
+        var updatedSortQuery: String? = null
+
+        composeTestRule.setContent {
+            CatalogPickerDialog(
+                savedDatasets = listOf(sampleDataset),
+                searchQuery = "",
+                sortQuery = "year DESC",
+                selectedDataset = null,
+                items = listOf(sampleItem1),
+                onSearchQueryChange = {},
+                onSortQueryChange = { updatedSortQuery = it },
+                onDatasetSelected = {},
+                onAddSelected = {},
+                onDismiss = {},
+                initialShowSortBar = true,
+            )
+        }
+
+        // Sort query text should be displayed in the sort bar text field
+        composeTestRule.onNodeWithText("year DESC").assertIsDisplayed()
+
+        // Clear sort icon should be displayed and functional
+        val clearSortButton = composeTestRule.onNodeWithContentDescription("Clear sort")
+        clearSortButton.assertIsDisplayed()
+        clearSortButton.performClick()
+
+        assertEquals("", updatedSortQuery)
     }
 }
