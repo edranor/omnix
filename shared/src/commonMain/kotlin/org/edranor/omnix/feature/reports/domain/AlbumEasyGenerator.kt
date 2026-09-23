@@ -96,6 +96,31 @@ class AlbumEasyGenerator(
                         val isParagraph = element.elementType == PageElementType.PARAGRAPH
                         val fontFam = element.fontFamily ?: page.fontFamily ?: "HN"
                         val fontSizeVal = element.fontSize ?: page.fontSize ?: 10.0
+
+                        val rawColors = refItem?.details?.get("Colors") ?: refItem?.details?.get("Color")
+                        val wrappedColors =
+                            if (!rawColors.isNullOrBlank()) {
+                                wrapBoxText(
+                                    text = rawColors,
+                                    boxWidthMm = w,
+                                    fontSizePt = fontSizeVal,
+                                    minMarginMm = 2.5,
+                                    newline = "\\n",
+                                )
+                            } else {
+                                ""
+                            }
+
+                        val effectiveRefItem =
+                            if (refItem != null && wrappedColors.isNotBlank()) {
+                                val detailsMap = refItem.details.toMutableMap()
+                                if (detailsMap.containsKey("Colors")) detailsMap["Colors"] = wrappedColors
+                                if (detailsMap.containsKey("Color")) detailsMap["Color"] = wrappedColors
+                                refItem.copy(details = detailsMap)
+                            } else {
+                                refItem
+                            }
+
                         val paragraphAlignment =
                             when (element.textAlignment) {
                                 PageElementAlignment.LEFT -> "LEFT"
@@ -144,13 +169,15 @@ class AlbumEasyGenerator(
                             "fontsize" to (element.fontSize ?: page.fontSize ?: 10.0),
                             "fontFamily" to (element.fontFamily ?: page.fontFamily ?: "HN"),
                             "fontSize" to (element.fontSize ?: page.fontSize ?: 10.0),
-                            "item" to refItem,
+                            "item" to effectiveRefItem,
                             "catalog_code" to (refItem?.catalogCode ?: ""),
                             "issue_year" to (refItem?.issueYear ?: ""),
                             "issue_date" to (refItem?.issueDate ?: ""),
                             "face_value" to formattedFaceValue,
                             "raw_face_value" to (refItem?.faceValue ?: ""),
                             "display_face_value" to formattedFaceValue,
+                            "colors" to wrappedColors,
+                            "wrapped_colors" to wrappedColors,
                             "country" to (refItem?.countryName ?: ""),
                             "country_name" to (refItem?.countryName ?: ""),
                             "country_short_name" to (refItem?.countryShortName ?: ""),
@@ -452,4 +479,61 @@ class AlbumEasyGenerator(
         }
         return null
     }
+}
+
+/**
+ * Wraps text inside a stamp or image border if any line approaches the border.
+ *
+ * @param text The input text (e.g. item colors or caption).
+ * @param boxWidthMm The width of the box/border in mm.
+ * @param fontSizePt The font size in points (default 8.0).
+ * @param minMarginMm The minimum margin in mm between text and border before wrapping (default 2.5 mm each side).
+ * @param newline The newline string to use between wrapped lines (e.g. "\\n" for AlbumEasy script, "\n" for UI).
+ * @return The text with line breaks inserted to prevent touching or getting close to the border.
+ */
+internal fun wrapBoxText(
+    text: String,
+    boxWidthMm: Double,
+    fontSizePt: Double = 8.0,
+    minMarginMm: Double = 2.5,
+    newline: String = "\\n",
+): String {
+    if (text.isBlank() || boxWidthMm <= 0.0) return text
+    val approxCharWidthMm = fontSizePt * 0.3528 * 0.44
+    val maxLineWidthMm = (boxWidthMm - (minMarginMm * 2.0)).coerceAtLeast(approxCharWidthMm * 4.0)
+    val maxChars = maxOf(4, (maxLineWidthMm / approxCharWidthMm).toInt())
+
+    val lines = text.split(Regex("\r?\n|\\\\n"))
+    return lines.joinToString(newline) { line ->
+        wrapLine(line.trim(), maxChars, newline)
+    }
+}
+
+private fun wrapLine(
+    line: String,
+    maxChars: Int,
+    newline: String,
+): String {
+    if (line.length <= maxChars) return line
+    val words = line.split(Regex("\\s+"))
+    if (words.size <= 1) return line
+
+    val result = mutableListOf<String>()
+    val currentLine = StringBuilder()
+
+    for (word in words) {
+        if (currentLine.isEmpty()) {
+            currentLine.append(word)
+        } else if (currentLine.length + 1 + word.length <= maxChars) {
+            currentLine.append(" ").append(word)
+        } else {
+            result.add(currentLine.toString())
+            currentLine.clear()
+            currentLine.append(word)
+        }
+    }
+    if (currentLine.isNotEmpty()) {
+        result.add(currentLine.toString())
+    }
+    return result.joinToString(newline)
 }

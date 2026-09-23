@@ -62,6 +62,7 @@ import org.edranor.omnix.feature.reports.domain.PageElementModel
 import org.edranor.omnix.feature.reports.domain.PageElementType
 import org.edranor.omnix.feature.reports.domain.PageModel
 import org.edranor.omnix.feature.reports.domain.PageSetModel
+import org.edranor.omnix.feature.reports.domain.wrapBoxText
 
 /**
  * Resolved layout metrics and decorative properties for rendering a printable page preview.
@@ -757,11 +758,45 @@ fun PageVisualPreview(
                                         )
                                     }
                                     if (item == null || item.primaryImage.isNullOrBlank() || onLoadImageBlob == null) {
+                                        val colors = item?.details?.get("Colors") ?: item?.details?.get("Color")
+                                        val fv =
+                                            item?.displayFaceValue?.takeIf {
+                                                it.isNotBlank() && it != "Unknown"
+                                            } ?: item?.faceValue
+                                        val wrappedColors =
+                                            if (!colors.isNullOrBlank()) {
+                                                wrapBoxText(
+                                                    text = colors,
+                                                    boxWidthMm = w,
+                                                    fontSizePt = rowFontSizePt,
+                                                    minMarginMm = 2.5,
+                                                    newline = "\n",
+                                                )
+                                            } else {
+                                                ""
+                                            }
+                                        val boxText =
+                                            buildString {
+                                                if (!fv.isNullOrBlank()) append(fv)
+                                                if (wrappedColors.isNotBlank()) {
+                                                    if (isNotEmpty()) append("\n\n")
+                                                    append(wrappedColors)
+                                                }
+                                                if (isEmpty()) append(textStr)
+                                            }
                                         Text(
-                                            text = textStr,
-                                            fontSize = (4.0 * scale).sp,
+                                            text = boxText,
+                                            fontSize = (rowFontSizeMm * scale).sp,
+                                            lineHeight = (rowFontSizeMm * scale * 1.15).sp,
+                                            letterSpacing = resolvePreviewLetterSpacing(rowFontFamily),
+                                            fontFamily = resolvePreviewFontFamily(rowFontFamily),
                                             color = if (isBlackMount) Color.White else Color.DarkGray,
-                                            modifier = Modifier.align(Alignment.Center),
+                                            textAlign = TextAlign.Center,
+                                            modifier =
+                                                Modifier
+                                                    .align(Alignment.Center)
+                                                    .padding(((mountBorder + 2.0) * scale).dp),
+                                            softWrap = true,
                                         )
                                     }
                                 }

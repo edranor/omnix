@@ -33,6 +33,7 @@ import org.edranor.omnix.feature.catalog.domain.DenominationId
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.junit.Before
 import org.junit.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -1697,5 +1698,106 @@ class AlbumEasyGeneratorTest {
                 )
 
             assertTrue(output.contains("STAMP_ADD_IMG (20.0 20.0 \"/images/wm.png\" \"\" \"Fallback Wmk\" \"\" NO_FRAME)"))
+        }
+
+    @Test
+    fun testWrapBoxText_wrapsWhenApproachingBorder() {
+        // In 21 mm box with 8pt font (max chars ~12)
+        assertEquals(
+            "Dark yellow\\ngreen",
+            wrapBoxText("Dark yellow green", boxWidthMm = 21.0, fontSizePt = 8.0, newline = "\\n"),
+        )
+        assertEquals(
+            "Black grey\\ngreen",
+            wrapBoxText("Black grey green", boxWidthMm = 21.0, fontSizePt = 8.0, newline = "\\n"),
+        )
+        assertEquals(
+            "Deep olive\\ngreen",
+            wrapBoxText("Deep olive green", boxWidthMm = 21.0, fontSizePt = 8.0, newline = "\\n"),
+        )
+        assertEquals(
+            "Turquoise\\nblue",
+            wrapBoxText("Turquoise blue", boxWidthMm = 21.0, fontSizePt = 8.0, newline = "\\n"),
+        )
+        assertEquals(
+            "Bright\\ncarmine",
+            wrapBoxText("Bright carmine", boxWidthMm = 21.0, fontSizePt = 8.0, newline = "\\n"),
+        )
+        assertEquals(
+            "Dark yellow\ngreen",
+            wrapBoxText("Dark yellow green", boxWidthMm = 21.0, fontSizePt = 8.0, newline = "\n"),
+        )
+
+        // Short texts that do not approach border stay on single line
+        assertEquals("Red", wrapBoxText("Red", boxWidthMm = 21.0, fontSizePt = 8.0))
+        assertEquals("Red Brown", wrapBoxText("Red Brown", boxWidthMm = 21.0, fontSizePt = 8.0))
+        assertEquals("Dark orange", wrapBoxText("Dark orange", boxWidthMm = 21.0, fontSizePt = 8.0))
+        assertEquals("Ultramarine", wrapBoxText("Ultramarine", boxWidthMm = 21.0, fontSizePt = 8.0))
+        assertEquals("Bistre brown", wrapBoxText("Bistre brown", boxWidthMm = 21.0, fontSizePt = 8.0))
+
+        // In 40 mm wide box, "Dark yellow green" has ample margin (> 10mm) and does not wrap
+        assertEquals("Dark yellow green", wrapBoxText("Dark yellow green", boxWidthMm = 40.0, fontSizePt = 8.0))
+    }
+
+    @Test
+    fun testGenerator_wrapsColorsInsideStampBoxWhenCloseToBorder() =
+        runTest {
+            val item =
+                ReferenceItemModel(
+                    id = "item_gb462",
+                    title = "1/2d Dark yellow green",
+                    catalogCode = "GB 462",
+                    faceValue = "1/2d",
+                    details = mapOf("Colors" to "Dark yellow green", "Size" to "21 x 24 mm"),
+                )
+            repository.insertReferenceItem(item)
+
+            val element =
+                PageElementModel(
+                    id = "elem_1",
+                    pageId = "p1",
+                    sequence = 1,
+                    elementType = PageElementType.ITEM,
+                    referenceItemId = "item_gb462",
+                    width = 21.0,
+                    height = 24.0,
+                    fontSize = 8.0,
+                )
+
+            val pageSet =
+                PageSetModel(
+                    id = "ps1",
+                    name = "GB Definitives",
+                    pageWidth = 215.9,
+                    pageHeight = 279.4,
+                )
+            val page =
+                PageModel(
+                    id = "p1",
+                    pageSetId = "ps1",
+                    sequence = 1L,
+                    name = "Page 1",
+                )
+
+            val template =
+                """
+                {% for page in pages %}
+                {% for element in page.elements %}
+                STAMP_ADD ({{ element.width }} {{ element.height }} "{{ element.face_value }}\n\n{{ element.item.details['Colors'] }}" "{{ element.catalog_code }}")
+                {% endfor %}
+                {% endfor %}
+                """.trimIndent()
+
+            val output =
+                generator.generateContent(
+                    pageSet,
+                    listOf(Pair(page, listOf(element))),
+                    template,
+                )
+
+            assertTrue(
+                output.contains("""STAMP_ADD (21.0 24.0 "1/2d\n\nDark yellow\ngreen""""),
+                "Expected output to contain wrapped 'Dark yellow\\ngreen', but was:\n$output",
+            )
         }
 }
