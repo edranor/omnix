@@ -96,10 +96,7 @@ sealed interface AddToPageSetIntent {
     data class CreatePage(
         val name: String? = null,
         val onSuccess: ((PageModel) -> Unit)? = null,
-    ) : AddToPageSetIntent {
-        /** Deprecated alias for name. */
-        val title: String? get() = name
-    }
+    ) : AddToPageSetIntent
 }
 
 /**

@@ -233,7 +233,7 @@ Both `CatalogViewModel` and `InventoryListViewModel` support scalable bulk execu
 
 `AddToPageSetViewModel` (`feature/catalog/presentation/AddToPageSetViewModel.kt`, registered as `factory { AddToPageSetViewModel(get(), get()) }` with `PageSetRepository` + `SettingsRepository`) powers `AddToPageSetDialog`:
 
-- **Confirm mode**: on load it resolves `settingsRepository.lastSelectedAlbumId/PageId`; if both exist, the dialog shows a one-tap "Add to: Page Set / Page" confirmation with a "Change Page Set/Page" escape hatch. After a successful add, the selection is persisted as the new last-used pair.
+- **Confirm mode**: on load it resolves `settingsRepository.lastSelectedPageSetId/PageId`; if both exist, the dialog shows a one-tap "Add to: Page Set / Page" confirmation with a "Change Page Set/Page" escape hatch. After a successful add, the selection is persisted as the new last-used pair.
 - **In-dialog creation (ViewModel-level)**: `CreatePageSet(name)` creates an A4 page set (210×297, 15mm margins, 5mm spacing, 0.5 mount border) plus an initial "Page 1"; `CreatePage(title?)` appends a page with the next sequence number. These intents are implemented and tested but not yet surfaced in `AddToPageSetDialog`'s UI.
 - **Decoupled from inventory**: digital page elements place catalog reference items on printable layouts and have no mounting side-effects on physical inventory items or storage locations.
 - **Entry points**: "Add to Page Set" context-menu item on catalog TABLE and CARD views (not Gallery) via `ReferenceItemContextMenu`, and on inventory rows/cards in `InventoryListScreen` (passing catalog reference ids).

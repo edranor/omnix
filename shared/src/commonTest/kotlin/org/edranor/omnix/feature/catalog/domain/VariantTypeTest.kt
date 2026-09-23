@@ -42,13 +42,6 @@ class VariantTypeTest {
     }
 
     @Test
-    fun testLegacyCacheKeyGeneration() {
-        assertEquals("major_ref100", VariantType.MAJOR.legacyCacheKey("ref100"))
-        assertEquals("minor_ref200", VariantType.MINOR.legacyCacheKey("ref200"))
-        assertEquals("overprint_ref300", VariantType.OVERPRINT.legacyCacheKey("ref300"))
-    }
-
-    @Test
     fun testFromKeyLookup() {
         assertEquals(VariantType.MAJOR, VariantType.fromKey("major"))
         assertEquals(VariantType.MAJOR, VariantType.fromKey("MAJOR"))

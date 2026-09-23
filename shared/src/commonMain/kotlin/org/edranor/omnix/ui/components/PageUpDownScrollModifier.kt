@@ -96,27 +96,6 @@ fun handlePageUpDown(
 }
 
 /**
- * Handles PageUp and PageDown key navigation for a scrollable container,
- * with optional backward-compatible onNextPage parameter.
- */
-fun handlePageUpDown(
-    key: Key,
-    keyEventType: KeyEventType,
-    viewportHeight: Int,
-    scrollableState: ScrollableState,
-    coroutineScope: CoroutineScope,
-    onNextPage: (() -> Unit)?,
-): Boolean =
-    handlePageUpDown(
-        key = key,
-        keyEventType = keyEventType,
-        viewportHeight = viewportHeight,
-        scrollableState = scrollableState,
-        coroutineScope = coroutineScope,
-        isModifierPressed = false,
-    )
-
-/**
  * Handles PageUp and PageDown key events for a scrollable container.
  *
  * Ignores key events if Ctrl, Alt, or Meta are pressed to avoid conflicting
@@ -144,23 +123,6 @@ fun handlePageUpDownKeyEvent(
         isModifierPressed = isModifier,
     )
 }
-
-/**
- * Handles PageUp and PageDown key events with optional backward-compatible onNextPage parameter.
- */
-fun handlePageUpDownKeyEvent(
-    keyEvent: KeyEvent,
-    viewportHeight: Int,
-    scrollableState: ScrollableState,
-    coroutineScope: CoroutineScope,
-    onNextPage: (() -> Unit)?,
-): Boolean =
-    handlePageUpDownKeyEvent(
-        keyEvent = keyEvent,
-        viewportHeight = viewportHeight,
-        scrollableState = scrollableState,
-        coroutineScope = coroutineScope,
-    )
 
 /**
  * Shared modifier builder that attaches focus requester, focusable, pointer interception,
@@ -236,15 +198,6 @@ fun Modifier.pageUpDownScroll(
     )
 
 /**
- * Backward-compatible overload with onNextPage parameter.
- */
-@Composable
-fun Modifier.pageUpDownScroll(
-    state: LazyListState,
-    onNextPage: (() -> Unit)?,
-): Modifier = pageUpDownScroll(state = state, autoFocus = true)
-
-/**
  * Enables Page Down and Page Up key scrolling on a [LazyGridState].
  *
  * Automatically requests keyboard focus when [autoFocus] is true, or upon pointer
@@ -262,15 +215,6 @@ fun Modifier.pageUpDownScroll(
         autoFocus = autoFocus,
         focusRequester = focusRequester,
     )
-
-/**
- * Backward-compatible overload with onNextPage parameter.
- */
-@Composable
-fun Modifier.pageUpDownScroll(
-    state: LazyGridState,
-    onNextPage: (() -> Unit)?,
-): Modifier = pageUpDownScroll(state = state, autoFocus = true)
 
 /**
  * Enables Page Down and Page Up key scrolling on a [ScrollState].

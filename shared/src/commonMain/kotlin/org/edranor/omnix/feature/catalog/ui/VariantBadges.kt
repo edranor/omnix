@@ -95,7 +95,7 @@ fun VariantBadges(
                 backgroundColor = if (isBase) majorBgBase else majorBg,
                 textColor = majorText,
                 variantType = VariantType.MAJOR,
-                variants = variantCache[VariantType.MAJOR.cacheKey(srcId, majorRoot)] ?: variantCache[VariantType.MAJOR.legacyCacheKey(majorRoot)],
+                variants = variantCache[VariantType.MAJOR.cacheKey(srcId, majorRoot)],
                 currentItemId = item.id,
                 rootSourceRef = majorRoot,
                 onLoadVariants = {
@@ -114,7 +114,7 @@ fun VariantBadges(
                 backgroundColor = if (isBase) minorBgBase else minorBg,
                 textColor = minorText,
                 variantType = VariantType.MINOR,
-                variants = variantCache[VariantType.MINOR.cacheKey(srcId, minorRoot)] ?: variantCache[VariantType.MINOR.legacyCacheKey(minorRoot)],
+                variants = variantCache[VariantType.MINOR.cacheKey(srcId, minorRoot)],
                 currentItemId = item.id,
                 rootSourceRef = minorRoot,
                 onLoadVariants = {
@@ -133,7 +133,7 @@ fun VariantBadges(
                 backgroundColor = if (isBase) ovpBgBase else ovpBg,
                 textColor = ovpText,
                 variantType = VariantType.OVERPRINT,
-                variants = variantCache[VariantType.OVERPRINT.cacheKey(srcId, ovpRoot)] ?: variantCache[VariantType.OVERPRINT.legacyCacheKey(ovpRoot)],
+                variants = variantCache[VariantType.OVERPRINT.cacheKey(srcId, ovpRoot)],
                 currentItemId = item.id,
                 rootSourceRef = ovpRoot,
                 onLoadVariants = {

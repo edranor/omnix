@@ -141,4 +141,73 @@ class DatabaseSchemaTest {
             ).value
         assertEquals(1L, secondVersion)
     }
+
+    @Test
+    fun testCleanSchemaDataOperations() {
+        val manager = DatabaseMigrationManager()
+        manager.migrateIfNeeded(driver)
+        val database = OmnixDatabase(driver)
+
+        database.pageSetsQueries.insertPageSet(
+            id = "ps_test",
+            name = "Test Page Set",
+            template_filename = null,
+            page_width = 210.0,
+            page_height = 297.0,
+            top_margin = 15.0,
+            bottom_margin = 15.0,
+            left_margin = 15.0,
+            right_margin = 15.0,
+            horizontal_spacing = 5.0,
+            vertical_spacing = 5.0,
+            mount_border_size = 0.5,
+            default_header = "Header",
+            default_sub_header = "SubHeader",
+            default_footer = "Footer",
+            header_ = "Custom Header",
+            header_font = "TB",
+            header_font_size = 24.0,
+        )
+
+        database.pageSetsQueries.insertPrintablePage(
+            id = "page_test",
+            page_set_id = "ps_test",
+            sequence = 1L,
+            name = "Page 1",
+            dataset_id = null,
+            template_filename = null,
+            row_spacing = 10.0,
+            col_spacing = 10.0,
+            font_family = "TB",
+            font_size = 12.0,
+            page_width = 210.0,
+            page_height = 297.0,
+        )
+
+        database.pageSetsQueries.insertPageElement(
+            id = "elem_test",
+            page_id = "page_test",
+            sequence = 1L,
+            element_type = "TEXT",
+            reference_item_id = null,
+            width = null,
+            height = null,
+            text_content = "Welcome Text",
+            text_alignment = "CENTER",
+            font_family = "TB",
+            font_size = 14.0,
+            h_position = null,
+            v_position = null,
+        )
+
+        val elements = database.pageSetsQueries.getElementsForPage("page_test").executeAsList()
+        assertEquals(1, elements.size)
+        assertEquals("Welcome Text", elements.first().text_content)
+        assertEquals("CENTER", elements.first().text_alignment)
+
+        val pageSets = database.pageSetsQueries.getAllPageSets().executeAsList()
+        assertEquals(1, pageSets.size)
+        assertEquals("Test Page Set", pageSets.first().name)
+        assertEquals("Custom Header", pageSets.first().header_)
+    }
 }

@@ -37,11 +37,6 @@ enum class VariantType(
         sourceRef: String,
     ): String = "${key}_${sourceId}_$sourceRef"
 
-    /**
-     * Generates a legacy cache key omitting the data source ID for backwards compatibility.
-     */
-    fun legacyCacheKey(sourceRef: String): String = "${key}_$sourceRef"
-
     companion object {
         /**
          * Resolves a [VariantType] from a string key (case-insensitive).

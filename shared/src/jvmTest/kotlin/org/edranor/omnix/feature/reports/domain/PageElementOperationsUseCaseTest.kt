@@ -120,7 +120,7 @@ class PageElementOperationsUseCaseTest {
                 operationsUseCase.addElement(
                     pageId = "page1",
                     currentElements = emptyList(),
-                    type = "TEXT",
+                    type = PageElementType.TEXT,
                     textContent = "Header Title",
                 )
             assertEquals(1, elements.size)
@@ -141,8 +141,8 @@ class PageElementOperationsUseCaseTest {
                     operationsUseCase.addElement(
                         pageId = "page1",
                         currentElements = currentElements,
-                        type = "LINE_BREAK",
-                        textAlignment = alignment,
+                        type = PageElementType.LINE_BREAK,
+                        textAlignment = PageElementAlignment.fromString(alignment),
                         fontFamily = "HN",
                         fontSize = 12.0,
                     )
@@ -161,7 +161,7 @@ class PageElementOperationsUseCaseTest {
                 operationsUseCase.addElement(
                     pageId = "page1",
                     currentElements = emptyList(),
-                    type = "TEXT",
+                    type = PageElementType.TEXT,
                     textContent = "Before Update",
                 )
             val elem = elements.first()

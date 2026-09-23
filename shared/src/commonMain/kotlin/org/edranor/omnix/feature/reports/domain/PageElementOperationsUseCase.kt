@@ -113,34 +113,6 @@ class PageElementOperationsUseCase(
     }
 
     /**
-     * Backwards-compatible overload for [addElement] accepting string type and alignment.
-     */
-    suspend fun addElement(
-        pageId: String,
-        currentElements: List<PageElementModel>,
-        type: String,
-        referenceItemId: String? = null,
-        width: Double? = null,
-        height: Double? = null,
-        textContent: String? = null,
-        textAlignment: String? = null,
-        fontFamily: String? = null,
-        fontSize: Double? = null,
-    ): List<PageElementModel> =
-        addElement(
-            pageId = pageId,
-            currentElements = currentElements,
-            type = PageElementType.fromString(type),
-            referenceItemId = referenceItemId,
-            width = width,
-            height = height,
-            textContent = textContent,
-            textAlignment = PageElementAlignment.fromString(textAlignment),
-            fontFamily = fontFamily,
-            fontSize = fontSize,
-        )
-
-    /**
      * Deletes a page element from a page.
      *
      * @param pageId Parent page ID.
