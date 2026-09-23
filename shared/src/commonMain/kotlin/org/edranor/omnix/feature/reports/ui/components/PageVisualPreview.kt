@@ -519,8 +519,8 @@ fun PageVisualPreview(
                         val fontSizePt = element.fontSize ?: page?.fontSize ?: 10.0
                         val fontSizeMm = fontSizePt * 0.3528
                         val fontSizeSp = (fontSizeMm * scale).sp
-                        val lineSpacingFactor = if (isParagraph) 1.05 else 1.4
-                        val lineHeightSp = (fontSizeMm * scale * lineSpacingFactor).sp
+                        val lineSpacingFactor = if (isParagraph) 1.05 else 1.65
+                        val lineHeightSp = (fontSizeMm * scale * (if (isParagraph) lineSpacingFactor else 1.05)).sp
 
                         val padding = if (isParagraph) (element.padding ?: 0.0) else 0.0
                         val rightPadding = if (isParagraph) (element.rightPadding ?: padding) else 0.0
@@ -592,7 +592,7 @@ fun PageVisualPreview(
                         val rowFontFamily = previewRow.fontFamily
                         val rowFontSizePt = previewRow.fontSizePt
                         val rowFontSizeMm = rowFontSizePt * 0.3528
-                        val textBelowHeightMm = rowFontSizeMm + 1.0
+                        val textBelowHeightMm = rowFontSizeMm + 0.5
 
                         val mountColor = pageSet.mountColor ?: "Black"
                         val isBlackMount = mountColor.equals("Black", ignoreCase = true)
@@ -718,7 +718,7 @@ fun PageVisualPreview(
                                             Modifier
                                                 .offset(
                                                     x = (currentX * scale).dp,
-                                                    y = ((currentY + h + 0.25) * scale).dp,
+                                                    y = ((currentY + h) * scale).dp,
                                                 )
                                                 .width((w * scale).dp),
                                     ) {
@@ -726,9 +726,10 @@ fun PageVisualPreview(
                                             Text(
                                                 text = catCode,
                                                 fontSize = (rowFontSizeMm * scale).sp,
+                                                lineHeight = (rowFontSizeMm * scale).sp,
                                                 fontFamily = resolvePreviewFontFamily(rowFontFamily),
                                                 color = Color.DarkGray,
-                                                modifier = Modifier.align(Alignment.CenterStart),
+                                                modifier = Modifier.align(Alignment.TopStart),
                                                 maxLines = 1,
                                                 softWrap = false,
                                             )
@@ -737,9 +738,10 @@ fun PageVisualPreview(
                                             Text(
                                                 text = yearStr,
                                                 fontSize = (rowFontSizeMm * scale).sp,
+                                                lineHeight = (rowFontSizeMm * scale).sp,
                                                 fontFamily = resolvePreviewFontFamily(rowFontFamily),
                                                 color = Color.DarkGray,
-                                                modifier = Modifier.align(Alignment.CenterEnd),
+                                                modifier = Modifier.align(Alignment.TopEnd),
                                                 maxLines = 1,
                                                 softWrap = false,
                                             )
@@ -796,21 +798,24 @@ fun PageVisualPreview(
                                 }
 
                                 if (!element.imageCaption.isNullOrBlank()) {
+                                    val captionWidth = maxOf(w, 40.0)
+                                    val captionX = currentX - (captionWidth - w) / 2.0
                                     Box(
                                         modifier =
                                             Modifier
                                                 .offset(
-                                                    x = (currentX * scale).dp,
-                                                    y = ((currentY + h + 0.25) * scale).dp,
+                                                    x = (captionX * scale).dp,
+                                                    y = ((currentY + h) * scale).dp,
                                                 )
-                                                .width((w * scale).dp),
+                                                .width((captionWidth * scale).dp),
                                     ) {
                                         Text(
                                             text = element.imageCaption,
                                             fontSize = (rowFontSizeMm * scale).sp,
+                                            lineHeight = (rowFontSizeMm * scale).sp,
                                             fontFamily = resolvePreviewFontFamily(rowFontFamily),
                                             color = Color.DarkGray,
-                                            modifier = Modifier.fillMaxWidth(),
+                                            modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),
                                             textAlign = TextAlign.Center,
                                             maxLines = 1,
                                             softWrap = false,
