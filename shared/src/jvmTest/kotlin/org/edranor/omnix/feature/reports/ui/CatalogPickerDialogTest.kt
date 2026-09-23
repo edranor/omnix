@@ -49,6 +49,71 @@ class CatalogPickerDialogTest {
             details = mapOf("Watermark" to "Small Crown"),
         )
 
+    private val sampleItem3 =
+        ReferenceItemModel(
+            id = "item-3",
+            title = "Four Pence Vermilion",
+            catalogCode = "SG 8",
+            categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId("cat-stamps"),
+            countryId = org.edranor.omnix.feature.catalog.domain.CountryId("cnt-uk"),
+            issueYear = 1855L,
+            issueDate = "1855-08-01",
+            faceValue = "4",
+            faceValueNum = 4.0,
+            denominationSymbol = "d",
+            denominationIsSymbolPrefix = false,
+            primaryImage = null,
+            details = emptyMap(),
+        )
+
+    private val sampleItem4 =
+        ReferenceItemModel(
+            id = "item-4",
+            title = "One Pound Brown",
+            catalogCode = "SG 12",
+            categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId("cat-stamps"),
+            countryId = org.edranor.omnix.feature.catalog.domain.CountryId("cnt-uk"),
+            issueYear = 1878L,
+            issueDate = "1878-01-01",
+            faceValue = "1",
+            faceValueNum = 1.0,
+            denominationSymbol = "£",
+            denominationIsSymbolPrefix = true,
+            primaryImage = null,
+            details = emptyMap(),
+        )
+
+    private val sampleItem5 =
+        ReferenceItemModel(
+            id = "item-5",
+            title = "Unknown Denomination",
+            catalogCode = "SG 99",
+            categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId("cat-stamps"),
+            countryId = org.edranor.omnix.feature.catalog.domain.CountryId("cnt-uk"),
+            issueYear = 1860L,
+            issueDate = "1860-01-01",
+            faceValue = null,
+            faceValueNum = null,
+            denominationSymbol = null,
+            primaryImage = null,
+            details = emptyMap(),
+        )
+
+    private val sampleItem6 =
+        ReferenceItemModel(
+            id = "item-6",
+            title = "Two Shillings Sixpence",
+            catalogCode = "SG 15",
+            categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId("cat-stamps"),
+            countryId = org.edranor.omnix.feature.catalog.domain.CountryId("cnt-uk"),
+            issueYear = 1880L,
+            issueDate = "1880-01-01",
+            faceValue = "2/6",
+            faceValueNum = 2.5,
+            primaryImage = null,
+            details = mapOf("_override_currency_suffix" to "d"),
+        )
+
     private val sampleDataset =
         SavedDatasetModel(
             id = "ds-1",
@@ -82,6 +147,8 @@ class CatalogPickerDialogTest {
         // Verify title and dataset button on top line
         composeTestRule.onNodeWithText("Select Items to Add").assertIsDisplayed()
         composeTestRule.onNodeWithText("Dataset: Line Engraved").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Toggle Search Bar").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Toggle Sort Bar").assertIsDisplayed()
 
         // Verify Search Builder icon is present in the search bar
         composeTestRule.onNodeWithContentDescription("Search Builder").assertIsDisplayed()
@@ -214,5 +281,94 @@ class CatalogPickerDialogTest {
         clearSortButton.performClick()
 
         assertEquals("", updatedSortQuery)
+    }
+
+    @Test
+    fun testCatalogPickerDialog_displaysFormattedFaceValue() {
+        composeTestRule.setContent {
+            CatalogPickerDialog(
+                savedDatasets = emptyList(),
+                searchQuery = "",
+                selectedDataset = null,
+                items = listOf(sampleItem3, sampleItem4, sampleItem5, sampleItem6),
+                onSearchQueryChange = {},
+                onDatasetSelected = {},
+                onAddSelected = {},
+                onDismiss = {},
+            )
+        }
+
+        // Verify formatted face values with currency symbols are displayed
+        composeTestRule.onNodeWithText("4d").assertIsDisplayed()
+        composeTestRule.onNodeWithText("£1").assertIsDisplayed()
+        composeTestRule.onNodeWithText("2/6d").assertIsDisplayed()
+
+        // Verify "Unknown" is not displayed when face value is null
+        composeTestRule.onNodeWithText("Unknown").assertDoesNotExist()
+    }
+
+    @Test
+    fun testCatalogPickerDialog_toggleSearchBar() {
+        composeTestRule.setContent {
+            CatalogPickerDialog(
+                savedDatasets = listOf(sampleDataset),
+                searchQuery = "",
+                selectedDataset = null,
+                items = listOf(sampleItem1),
+                onSearchQueryChange = {},
+                onDatasetSelected = {},
+                onAddSelected = {},
+                onDismiss = {},
+            )
+        }
+
+        // Toggle Search Bar icon should be displayed in the top bar
+        val toggleSearchBarButton = composeTestRule.onNodeWithContentDescription("Toggle Search Bar")
+        toggleSearchBarButton.assertIsDisplayed()
+
+        // Initially search bar is displayed
+        composeTestRule.onNodeWithContentDescription("Search Builder").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Close search bar").assertIsDisplayed()
+
+        // Toggle search bar off via Close search bar button
+        composeTestRule.onNodeWithContentDescription("Close search bar").performClick()
+
+        // Now search bar is hidden
+        composeTestRule.onNodeWithContentDescription("Search Builder").assertDoesNotExist()
+        composeTestRule.onNodeWithContentDescription("Close search bar").assertDoesNotExist()
+
+        // Toggle search bar back on via header icon
+        toggleSearchBarButton.performClick()
+
+        // Search bar is visible again
+        composeTestRule.onNodeWithContentDescription("Search Builder").assertIsDisplayed()
+
+        // Toggle search bar off via header icon
+        toggleSearchBarButton.performClick()
+        composeTestRule.onNodeWithContentDescription("Search Builder").assertDoesNotExist()
+    }
+
+    @Test
+    fun testCatalogPickerDialog_initialShowSearchBarFalse() {
+        composeTestRule.setContent {
+            CatalogPickerDialog(
+                savedDatasets = listOf(sampleDataset),
+                searchQuery = "",
+                selectedDataset = null,
+                items = listOf(sampleItem1),
+                onSearchQueryChange = {},
+                onDatasetSelected = {},
+                onAddSelected = {},
+                onDismiss = {},
+                initialShowSearchBar = false,
+            )
+        }
+
+        // Initially search bar should be hidden
+        composeTestRule.onNodeWithContentDescription("Search Builder").assertDoesNotExist()
+
+        // Click toggle to open
+        composeTestRule.onNodeWithContentDescription("Toggle Search Bar").performClick()
+        composeTestRule.onNodeWithContentDescription("Search Builder").assertIsDisplayed()
     }
 }

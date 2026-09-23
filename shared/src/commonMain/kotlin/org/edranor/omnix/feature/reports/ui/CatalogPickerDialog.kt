@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -62,6 +63,7 @@ import org.edranor.omnix.ui.components.pageUpDownScroll
  * @param sortQuery Current sort query string.
  * @param onSortQueryChange Callback invoked when sort query changes.
  * @param initialShowSortBar Whether the sort bar starts expanded.
+ * @param initialShowSearchBar Whether the search bar starts expanded.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -81,12 +83,14 @@ fun CatalogPickerDialog(
     sortQuery: String = "",
     onSortQueryChange: (String) -> Unit = {},
     initialShowSortBar: Boolean = false,
+    initialShowSearchBar: Boolean = true,
 ) {
     val selectedIds = remember { mutableStateListOf<String>() }
     var expanded by remember { mutableStateOf(false) }
     val currentDataset = savedDatasets.find { it.queryString == searchQuery && searchQuery.isNotEmpty() } ?: selectedDataset
     val currentDatasetName = currentDataset?.name ?: "All Items"
 
+    var showSearchBar by remember { mutableStateOf(initialShowSearchBar) }
     var showSortBar by remember { mutableStateOf(initialShowSortBar) }
     var searchModeRawText by remember { mutableStateOf(true) }
     var sortModeRawText by remember { mutableStateOf(true) }
@@ -123,6 +127,22 @@ fun CatalogPickerDialog(
                     Text("Select Items to Add", style = MaterialTheme.typography.titleLarge)
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        TooltipBox(
+                            positionProvider =
+                                TooltipDefaults.rememberTooltipPositionProvider(
+                                    positioning = TooltipAnchorPosition.Above,
+                                ),
+                            tooltip = { PlainTooltip { Text("Toggle Search Bar") } },
+                            state = rememberTooltipState(),
+                        ) {
+                            IconButton(onClick = { showSearchBar = !showSearchBar }) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Search,
+                                    contentDescription = "Toggle Search Bar",
+                                )
+                            }
+                        }
+
                         TooltipBox(
                             positionProvider =
                                 TooltipDefaults.rememberTooltipPositionProvider(
@@ -181,14 +201,17 @@ fun CatalogPickerDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                CatalogSearchBar(
-                    searchQuery = searchQuery,
-                    searchChips = searchChips,
-                    searchModeRawText = searchModeRawText,
-                    onSearchModeRawTextChange = { searchModeRawText = it },
-                    onSearchQueryChange = onSearchQueryChange,
-                    onShowAdvancedSearch = { showAdvancedSearch = true },
-                )
+                AnimatedVisibility(visible = showSearchBar) {
+                    CatalogSearchBar(
+                        searchQuery = searchQuery,
+                        searchChips = searchChips,
+                        searchModeRawText = searchModeRawText,
+                        onSearchModeRawTextChange = { searchModeRawText = it },
+                        onSearchQueryChange = onSearchQueryChange,
+                        onShowAdvancedSearch = { showAdvancedSearch = true },
+                        onClose = { showSearchBar = false },
+                    )
+                }
 
                 AnimatedVisibility(visible = showSortBar) {
                     CatalogSortBar(
@@ -277,9 +300,11 @@ fun CatalogPickerDialog(
                                     val displayText = item.catalogCode?.takeIf { it.isNotBlank() } ?: item.title
                                     Text(displayText, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
                                     Spacer(modifier = Modifier.height(4.dp))
-                                    if (!item.faceValue.isNullOrBlank()) {
+                                    val formattedFaceValue =
+                                        item.displayFaceValue.takeIf { it.isNotBlank() && it != "Unknown" } ?: item.faceValue
+                                    if (!formattedFaceValue.isNullOrBlank()) {
                                         Text(
-                                            item.faceValue,
+                                            formattedFaceValue,
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
