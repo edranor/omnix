@@ -58,19 +58,7 @@ class InventoryLayoutViewModelTest {
     private lateinit var tempDir: java.io.File
 
     @Before
-    fun setupStaticColumns() {
-        org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns =
-            listOf(
-                org.edranor.omnix.ui.components.table.TableColumn.CoreDetail("image", "Image"),
-                org.edranor.omnix.ui.components.table.TableColumn.CoreDetail("title", "Title"),
-                org.edranor.omnix.ui.components.table.TableColumn.CoreDetail("country", "Country"),
-                org.edranor.omnix.ui.components.table.TableColumn.CoreDetail("catalog_code", "Catalog"),
-            )
-    }
-
-    @Before
     fun setup() {
-        println(org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns.size)
         val testDispatcher = UnconfinedTestDispatcher()
         Dispatchers.setMain(testDispatcher)
 
@@ -134,7 +122,7 @@ class InventoryLayoutViewModelTest {
             // After loading, all columns should be populated with defaults
             val state = viewModel.state.value
             assertTrue(state.allColumns.isNotEmpty())
-            assertTrue(state.allColumns.contains(TableColumn.CoreDetail("image", "Image")))
+            assertTrue(state.allColumns.any { it.internalName in listOf("Images", "image") })
         }
 
     @Test
@@ -146,7 +134,7 @@ class InventoryLayoutViewModelTest {
             viewModel.setActiveCategory(categoryId)
             advanceUntilIdle()
 
-            val titleCol = TableColumn.CoreDetail("title", "Title")
+            val titleCol = viewModel.state.value.allColumns.first { it.internalName in listOf("Title", "title") }
             // Default is usually Left
             assertEquals(ColumnAlignment.Left, titleCol.alignment)
 

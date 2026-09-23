@@ -144,6 +144,26 @@ class CoreSchemaManager(
         return DEFAULT_SCHEMA
     }
 
+    /**
+     * Resolves the static table columns for catalog items from the active core collectible schema.
+     */
+    fun getAvailableStaticColumns(): List<org.edranor.omnix.ui.components.table.TableColumn> {
+        return getCoreSchema().map {
+            org.edranor.omnix.ui.components.table.TableColumn.CoreDetail(
+                name = it.name,
+                label = it.label ?: it.name,
+                coreMapping = it.core_mapping,
+            )
+        }
+    }
+
+    /**
+     * Resolves the static table columns for inventory items.
+     */
+    fun getAvailableInventoryColumns(): List<org.edranor.omnix.ui.components.table.TableColumn> {
+        return org.edranor.omnix.ui.components.table.TableColumn.availableInventoryColumns
+    }
+
     fun saveDatabaseSchema(schema: List<FieldDefinition>?) {
         if (schema == null) {
             databaseSettingsRepository.deleteSetting(SETTINGS_KEY)

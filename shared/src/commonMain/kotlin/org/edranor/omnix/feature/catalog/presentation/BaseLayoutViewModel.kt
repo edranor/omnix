@@ -124,7 +124,8 @@ abstract class BaseLayoutViewModel(
                 // Ignore parse errors
             }
 
-            val allAvailable = TableColumn.availableStaticColumns + extraAvailableStaticColumns
+            val staticCols = coreSchemaManager?.getAvailableStaticColumns() ?: TableColumn.availableStaticColumns
+            val allAvailable = staticCols + extraAvailableStaticColumns
 
             var schemaAvailableCols =
                 (allAvailable.map { it.id } + (schemaAvailable ?: emptyList()))
@@ -151,10 +152,10 @@ abstract class BaseLayoutViewModel(
                         }
                     }
             if (schemaAvailableCols.none {
-                    it.internalName == "image"
+                    it.internalName in listOf("Images", "image")
                 }
             ) {
-                schemaAvailableCols = listOfNotNull(TableColumn.availableStaticColumns.find { it.internalName == "image" }) + schemaAvailableCols
+                schemaAvailableCols = listOfNotNull(staticCols.find { it.internalName in listOf("Images", "image") }) + schemaAvailableCols
             }
 
             val allCols = schemaAvailableCols // We use schema available cols as all cols directly now

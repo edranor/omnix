@@ -52,17 +52,6 @@ class PublishersViewModelTest {
     private lateinit var testDispatcher: kotlinx.coroutines.test.TestDispatcher
 
     @Before
-    fun setupStaticColumns() {
-        org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns =
-            listOf(
-                org.edranor.omnix.ui.components.table.TableColumn.CoreDetail("image", "Image"),
-                org.edranor.omnix.ui.components.table.TableColumn.CoreDetail("title", "Title"),
-                org.edranor.omnix.ui.components.table.TableColumn.CoreDetail("country", "Country"),
-                org.edranor.omnix.ui.components.table.TableColumn.CoreDetail("catalog_code", "Catalog"),
-            )
-    }
-
-    @Before
     fun setup() {
         testDispatcher = UnconfinedTestDispatcher()
         Dispatchers.setMain(testDispatcher)

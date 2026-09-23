@@ -59,19 +59,7 @@ class CatalogLayoutViewModelTest {
     private lateinit var tempDir: File
 
     @Before
-    fun setupStaticColumns() {
-        org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns =
-            listOf(
-                org.edranor.omnix.ui.components.table.TableColumn.CoreDetail("image", "Image"),
-                org.edranor.omnix.ui.components.table.TableColumn.CoreDetail("title", "Title"),
-                org.edranor.omnix.ui.components.table.TableColumn.CoreDetail("country", "Country"),
-                org.edranor.omnix.ui.components.table.TableColumn.CoreDetail("catalog_code", "Catalog"),
-            )
-    }
-
-    @Before
     fun setup() {
-        println(org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns.size)
         val testDispatcher = UnconfinedTestDispatcher()
         Dispatchers.setMain(testDispatcher)
 
@@ -87,12 +75,14 @@ class CatalogLayoutViewModelTest {
         categoriesRepository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null), null, testDispatcher)
         referenceItemsRepository = ReferenceItemsRepository(database, driver, testDispatcher)
 
+        val coreSchemaManager = org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(databaseSettingsRepository, settingsRepository)
         viewModel =
             CatalogLayoutViewModel(
                 settingsRepository = settingsRepository,
                 databaseSettingsRepository = databaseSettingsRepository,
                 repository = referenceItemsRepository,
                 categoriesRepository = categoriesRepository,
+                coreSchemaManager = coreSchemaManager,
             )
     }
 
@@ -132,7 +122,7 @@ class CatalogLayoutViewModelTest {
             // After loading, all columns should be populated with defaults
             val state = viewModel.state.value
             assertTrue(state.allColumns.isNotEmpty())
-            assertTrue(state.allColumns.contains(TableColumn.CoreDetail("image", "Image")))
+            assertTrue(state.allColumns.any { it.internalName in listOf("Images", "image") })
         }
 
     @Test
@@ -144,7 +134,7 @@ class CatalogLayoutViewModelTest {
             viewModel.setActiveCategory(categoryId)
             advanceUntilIdle()
 
-            val titleCol = TableColumn.CoreDetail("title", "Title")
+            val titleCol = viewModel.state.value.allColumns.first { it.internalName in listOf("Title", "title") }
             // Default is usually Left
             assertEquals(ColumnAlignment.Left, titleCol.alignment)
 

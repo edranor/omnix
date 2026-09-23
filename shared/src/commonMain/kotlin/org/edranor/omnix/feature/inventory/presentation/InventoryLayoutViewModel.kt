@@ -38,7 +38,8 @@ class InventoryLayoutViewModel(
     override val detailsScope = org.edranor.omnix.feature.catalog.domain.LayoutScope.INVENTORY_DETAILS
     override val editScope = org.edranor.omnix.feature.catalog.domain.LayoutScope.INVENTORY_EDIT
 
-    override val extraAvailableStaticColumns: List<TableColumn> = TableColumn.availableInventoryColumns
+    override val extraAvailableStaticColumns: List<TableColumn>
+        get() = coreSchemaManager?.getAvailableInventoryColumns() ?: TableColumn.availableInventoryColumns
 
     override fun getCategoryFields(
         category: org.edranor.omnix.feature.referencedata.domain.CategoryModel?,

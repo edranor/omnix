@@ -38,7 +38,6 @@ import org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.edranor.omnix.feature.referencedata.data.ConditionsRepository
 import org.edranor.omnix.ui.components.table.LayoutMode
-import org.edranor.omnix.ui.components.table.TableColumn
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -61,17 +60,6 @@ class InventoryListScreenTest {
     private lateinit var coreSchemaManager: CoreSchemaManager
     private lateinit var listViewModel: InventoryListViewModel
     private lateinit var layoutViewModel: InventoryLayoutViewModel
-
-    @Before
-    fun setupStaticColumns() {
-        TableColumn.availableStaticColumns =
-            listOf(
-                TableColumn.CoreDetail("image", "Image"),
-                TableColumn.CoreDetail("title", "Title"),
-                TableColumn.CoreDetail("country", "Country"),
-                TableColumn.CoreDetail("catalog_code", "Catalog"),
-            )
-    }
 
     @Before
     fun setup() {

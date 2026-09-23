@@ -86,13 +86,18 @@ open class TableColumn(
     }
 
     companion object {
-        // Will be hydrated from CoreSchemaManager.
-        // For now, these lists act as a bridge so we don't break the entire app before Dependency Injection handles it.
-        var availableStaticColumns: List<TableColumn> =
+        /** Default static columns derived from default core schema. */
+        val defaultStaticColumns: List<TableColumn> =
             org.edranor.omnix.feature.catalog.domain.CoreSchemaManager.DEFAULT_SCHEMA.map {
                 CoreDetail(it.name, it.label ?: it.name, coreMapping = it.core_mapping)
             }
-        var availableInventoryColumns: List<TableColumn> =
+
+        /** All available static columns that the user can choose from by default. */
+        val availableStaticColumns: List<TableColumn>
+            get() = defaultStaticColumns
+
+        /** All available static inventory columns that the user can choose from. */
+        val availableInventoryColumns: List<TableColumn> =
             listOf(
                 CoreDetail("Location", "Location", coreMapping = "location"),
                 CoreDetail("Quantity", "Quantity", coreMapping = "quantity"),

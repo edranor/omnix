@@ -100,13 +100,6 @@ fun App(
 
         var showCoreSchemaEditor by remember { mutableStateOf(false) }
         var showImportOverridesEditor by remember { mutableStateOf(false) }
-        LaunchedEffect(Unit) {
-            val schema = catalogViewModel.getCoreSchema()
-            org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns =
-                schema.map {
-                    org.edranor.omnix.ui.components.table.TableColumn.CoreDetail(it.name, it.label ?: it.name, coreMapping = it.core_mapping)
-                }
-        }
 
         val settingsState by settingsViewModel.state.collectAsState()
         val fontScale = settingsState.fontScaleMultiplier
@@ -121,11 +114,7 @@ fun App(
                 org.edranor.omnix.feature.settings.ui.CoreSchemaEditorDialog(
                     coreSchemaManager = catalogViewModel.coreSchemaManager,
                     onSaved = {
-                        val resolvedSchema = catalogViewModel.getCoreSchema()
-                        org.edranor.omnix.ui.components.table.TableColumn.availableStaticColumns =
-                            resolvedSchema.map {
-                                org.edranor.omnix.ui.components.table.TableColumn.CoreDetail(it.name, it.label ?: it.name, coreMapping = it.core_mapping)
-                            }
+                        catalogViewModel.triggerReapplySchema()
                         showCoreSchemaEditor = false
                     },
                     onDismissRequest = { showCoreSchemaEditor = false },
