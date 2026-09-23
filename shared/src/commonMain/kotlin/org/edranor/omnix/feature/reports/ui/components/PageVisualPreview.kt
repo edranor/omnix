@@ -267,27 +267,35 @@ internal fun resolvePreviewFontStyle(familyCode: String?): FontStyle {
  * Resolves letter spacing (kerning / tracking) for preview text to closely match
  * AlbumEasy / PDF Type 1 font metrics (especially Helvetica vs Noto Sans on desktop).
  *
- * @param familyCode Font family code or alias.
+ * @param fontFamily Resolved Compose FontFamily.
  * @param isParagraph True if the element is a multi-line paragraph.
+ */
+internal fun resolvePreviewLetterSpacing(
+    fontFamily: FontFamily,
+    isParagraph: Boolean = false,
+): TextUnit {
+    return when (fontFamily) {
+        FontFamily.Serif, FontFamily.Monospace -> 0.sp
+        else -> if (isParagraph) (-0.02).em else (-0.015).em
+    }
+}
+
+/**
+ * Resolves letter spacing for preview text by font code.
  */
 internal fun resolvePreviewLetterSpacing(
     familyCode: String?,
     isParagraph: Boolean = false,
-): TextUnit {
-    val code = familyCode?.trim()?.uppercase() ?: "HN"
-    val isSerif =
-        code.startsWith("T") || code.contains("TIMES") || code.contains("SERIF") ||
-            code.contains("ROMAN") || code.contains("GARAMOND") || code.contains("GEORGIA")
-    val isMono =
-        code.startsWith("C") || code.contains("COURIER") || code.contains("MONO") ||
-            code.contains("CONSOLAS")
+): TextUnit = resolvePreviewLetterSpacing(resolvePreviewFontFamily(familyCode), isParagraph)
 
-    return when {
-        isSerif || isMono -> 0.sp
-        isParagraph -> (-0.02).em
-        else -> (-0.015).em
-    }
-}
+/**
+ * Resolves letter spacing for preview text by font code and optional custom fonts.
+ */
+internal fun resolvePreviewLetterSpacing(
+    familyCode: String?,
+    customFonts: List<AlbumEasyCustomFont>,
+    isParagraph: Boolean = false,
+): TextUnit = resolvePreviewLetterSpacing(resolvePreviewFontFamily(familyCode, customFonts), isParagraph)
 
 /**
  * Resolves the effective page dimensions, margins, and headers combining page overrides, template markup, and pageSet.
@@ -561,6 +569,7 @@ fun PageVisualPreview(
 
                         val padding = if (isParagraph) (element.padding ?: 0.0) else 0.0
                         val rightPadding = if (isParagraph) (element.rightPadding ?: padding) else 0.0
+                        // Default AlbumEasy border inset: outer width (0.5) + inner width (0.1) + padding (1.0) = 1.6 mm
                         val borderInset = if (layout.hasBorder) 1.6 else 0.0
                         val textLeftMm = hSpacing + padding + borderInset
                         val textWidthMm = (usableWidth - (2 * (hSpacing + borderInset)) - padding - rightPadding).coerceAtLeast(10.0)

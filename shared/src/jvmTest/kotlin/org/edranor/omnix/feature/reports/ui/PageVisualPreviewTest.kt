@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.reports.domain.PageElementModel
 import org.edranor.omnix.feature.reports.domain.PageModel
 import org.edranor.omnix.feature.reports.domain.PageSetModel
@@ -450,6 +451,18 @@ class PageVisualPreviewTest {
         assertEquals(0.sp, resolvePreviewLetterSpacing("TB", isParagraph = true))
         assertEquals(0.sp, resolvePreviewLetterSpacing("TN", isParagraph = false))
         assertEquals(0.sp, resolvePreviewLetterSpacing("CN", isParagraph = false))
+
+        // Directly with resolved FontFamily
+        assertEquals(0.sp, resolvePreviewLetterSpacing(FontFamily.Serif))
+        assertEquals(0.sp, resolvePreviewLetterSpacing(FontFamily.Monospace))
+        assertEquals((-0.015).em, resolvePreviewLetterSpacing(FontFamily.SansSerif))
+        assertEquals((-0.02).em, resolvePreviewLetterSpacing(FontFamily.SansSerif, isParagraph = true))
+
+        // Custom font resolution (e.g. CF1 mapping to Times New Roman)
+        val customTimes = listOf(AlbumEasyCustomFont(alias = "CF1", fontName = "Times New Roman"))
+        assertEquals(0.sp, resolvePreviewLetterSpacing("CF1", customFonts = customTimes))
+        val customSans = listOf(AlbumEasyCustomFont(alias = "CF2", fontName = "Arial"))
+        assertEquals((-0.02).em, resolvePreviewLetterSpacing("CF2", customFonts = customSans, isParagraph = true))
     }
 
     @Test
