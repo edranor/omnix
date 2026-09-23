@@ -30,7 +30,6 @@ import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.CoreSchemaManager
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
-import org.edranor.omnix.feature.catalog.domain.ToolExecutor
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository
@@ -87,7 +86,7 @@ data class InventoryListViewState(
  * @param coreSchemaManager Manager resolving core schema fields and rules.
  * @param exporter Optional exporter for generating CSV, HTML, and Markdown reports.
  * @param categorySchemaUseCases Use case coordinator for category schema management.
- * @param toolExecutor Engine for launching external custom tools or plugins.
+ * @param executeToolUseCase Use case orchestrating custom tool execution.
  * @param customToolsManager Manager of configured custom tools.
  * @param imageRepository Optional repository for querying image blobs.
  * @param queryFilterCoordinator Coordinator managing search, sort, and category filtering.
@@ -103,30 +102,16 @@ class InventoryListViewModel(
     private val exporter: org.edranor.omnix.exporter.InventoryExporter? = null,
     private val categorySchemaUseCases: CategorySchemaUseCases =
         CategorySchemaUseCases(categoriesRepository, coreSchemaManager, referenceItemsRepository),
-    toolExecutor: ToolExecutor? = null,
+    private val executeToolUseCase: ExecuteToolUseCase? = null,
     private val customToolsManager: CustomToolsManager? = null,
     imageRepository: ImageRepository? = null,
-    queryFilterCoordinator: QueryFilterCoordinator? = null,
-    customToolActionCoordinator: CustomToolActionCoordinator? = null,
+    private val queryFilterCoordinator: QueryFilterCoordinator =
+        QueryFilterCoordinator(settingsRepository),
+    private val customToolActionCoordinator: CustomToolActionCoordinator? = null,
     savedDatasetsRepository: SavedDatasetsRepository? = null,
 ) : ViewModel() {
     private val imageRepository: ImageRepository? = imageRepository
     private val savedDatasetsRepository: SavedDatasetsRepository? = savedDatasetsRepository
-
-    private val executeToolUseCase: ExecuteToolUseCase? =
-        if (toolExecutor != null) {
-            ExecuteToolUseCase(toolExecutor, referenceItemsRepository, this.imageRepository)
-        } else {
-            null
-        }
-
-    private val queryFilterCoordinator: QueryFilterCoordinator =
-        queryFilterCoordinator ?: QueryFilterCoordinator(settingsRepository)
-
-    private val customToolActionCoordinator: CustomToolActionCoordinator? =
-        customToolActionCoordinator ?: executeToolUseCase?.let {
-            CustomToolActionCoordinator(it)
-        }
 
     private val _uiEvents = MutableSharedFlow<String>()
     val uiEvents: SharedFlow<String> = _uiEvents.asSharedFlow()

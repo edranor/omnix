@@ -71,6 +71,41 @@ val appModule =
         factory { org.edranor.omnix.feature.catalog.domain.usecase.ImageManagementUseCases(get()) }
         factory { org.edranor.omnix.feature.catalog.domain.usecase.LoadItemVariantsUseCase(get()) }
         factory { org.edranor.omnix.feature.catalog.domain.usecase.SearchUseCases(get()) }
+        factory {
+            org.edranor.omnix.feature.catalog.domain.usecase.ExecuteToolUseCase(
+                toolExecutor = get(),
+                repository = get(),
+                imageRepository = getOrNull(),
+            )
+        }
+        factory {
+            org.edranor.omnix.feature.catalog.domain.usecase.CustomToolActionCoordinator(
+                executeToolUseCase = get(),
+            )
+        }
+        factory {
+            org.edranor.omnix.feature.catalog.presentation.QueryFilterCoordinator(
+                settingsRepository = getOrNull(),
+            )
+        }
+        factory {
+            org.edranor.omnix.feature.catalog.domain.usecase.CategorySchemaUseCases(
+                categoriesRepository = get(),
+                coreSchemaManager = get(),
+                referenceItemsRepository = get(),
+            )
+        }
+        factory {
+            org.edranor.omnix.feature.catalog.domain.usecase.DeleteCatalogItemsUseCase(
+                repository = get(),
+            )
+        }
+        factory {
+            org.edranor.omnix.feature.catalog.domain.usecase.BulkInventoryOperationsUseCase(
+                repository = get(),
+                inventoryRepository = get(),
+            )
+        }
         factory { CatalogLayoutViewModel(get(), get(), get(), get(), get()) }
         factory {
             CatalogViewModel(
@@ -80,13 +115,18 @@ val appModule =
                 exportUseCases = get(),
                 searchUseCases = get(),
                 imageManagementUseCases = get(),
-                toolExecutor = getOrNull(),
                 customToolsManager = getOrNull(),
                 coreSchemaManager = get(),
+                executeToolUseCase = getOrNull(),
+                categorySchemaUseCases = get(),
+                deleteCatalogItemsUseCase = get(),
                 inventoryRepository = get(),
                 conditionsRepository = getOrNull(),
                 variantsRepository = get(),
                 imageRepository = get(),
+                queryFilterCoordinator = get(),
+                bulkInventoryOperationsUseCase = getOrNull(),
+                customToolActionCoordinator = getOrNull(),
             )
         }
         factory { org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel(get<SavedDatasetsRepository>()) }
@@ -114,16 +154,17 @@ val appModule =
                 categoriesRepository = get(),
                 dataSourcesRepository = get(),
                 customToolsManager = getOrNull(),
-                toolExecutor = getOrNull(),
                 databaseSettingsRepository = getOrNull(),
                 imageManagementUseCases = get(),
                 searchUseCases = get(),
                 coreSchemaManager = get(),
+                categorySchemaUseCases = get(),
+                executeToolUseCase = getOrNull(),
+                variantsUseCase = get(),
                 inventoryRepository = get(),
                 imageRepository = get(),
                 tagRepository = get(),
                 variantsRepository = get(),
-                variantsUseCase = get(),
             )
         }
         factory {
@@ -154,9 +195,12 @@ val appModule =
                 settingsRepository = get(),
                 coreSchemaManager = get(),
                 exporter = getOrNull(),
-                toolExecutor = getOrNull(),
+                categorySchemaUseCases = get(),
+                executeToolUseCase = getOrNull(),
                 customToolsManager = getOrNull(),
                 imageRepository = get(),
+                queryFilterCoordinator = get(),
+                customToolActionCoordinator = getOrNull(),
                 savedDatasetsRepository = get(),
             )
         }

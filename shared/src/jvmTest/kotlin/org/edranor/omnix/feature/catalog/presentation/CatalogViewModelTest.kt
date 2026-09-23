@@ -541,12 +541,14 @@ class CatalogViewModelTest {
                     }
                 }
             val useCase = org.edranor.omnix.feature.catalog.domain.usecase.ExecuteToolUseCase(mockExecutor, repository)
+            val coordinator = org.edranor.omnix.feature.catalog.domain.usecase.CustomToolActionCoordinator(useCase)
             val viewModel =
                 CatalogViewModel(
                     repository = repository,
                     categoriesRepository = categoriesRepository,
                     settingsRepository = settingsRepository,
                     executeToolUseCase = useCase,
+                    customToolActionCoordinator = coordinator,
                     exportUseCases = null,
                     searchUseCases = null,
                     imageManagementUseCases = null,
@@ -613,6 +615,11 @@ class CatalogViewModelTest {
                             settingsRepository,
                         ),
                     inventoryRepository = invRepo,
+                    bulkInventoryOperationsUseCase =
+                        org.edranor.omnix.feature.catalog.domain.usecase.BulkInventoryOperationsUseCase(
+                            repository,
+                            invRepo,
+                        ),
                 )
 
             viewModel.setActiveCategory(category.id)
@@ -690,6 +697,11 @@ class CatalogViewModelTest {
                         ),
                     inventoryRepository = invRepo,
                     conditionsRepository = condRepo,
+                    bulkInventoryOperationsUseCase =
+                        org.edranor.omnix.feature.catalog.domain.usecase.BulkInventoryOperationsUseCase(
+                            repository,
+                            invRepo,
+                        ),
                 )
 
             viewModel.setActiveCategory(category.id)
@@ -770,6 +782,11 @@ class CatalogViewModelTest {
                             settingsRepository,
                         ),
                     inventoryRepository = invRepo,
+                    bulkInventoryOperationsUseCase =
+                        org.edranor.omnix.feature.catalog.domain.usecase.BulkInventoryOperationsUseCase(
+                            repository,
+                            invRepo,
+                        ),
                 )
 
             viewModel.setActiveCategory(category.id)

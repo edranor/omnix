@@ -66,12 +66,22 @@ class ItemDetailsViewModelTest {
 
         val settings = com.russhwolf.settings.MapSettings()
         val settingsRepository = org.edranor.omnix.data.repository.SettingsRepository(settings)
+        val imageManagementUseCases =
+            org.edranor.omnix.feature.catalog.domain.usecase.ImageManagementUseCases(imageRepository)
+        val variantsUseCase =
+            org.edranor.omnix.feature.catalog.domain.usecase.LoadItemVariantsUseCase(variantsRepository)
         viewModel =
             ItemDetailsViewModel(
                 referenceItemsRepository = referenceItemsRepository,
                 categoriesRepository = categoriesRepository,
                 dataSourcesRepository = dataSourcesRepository,
-                coreSchemaManager = org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(org.edranor.omnix.data.repository.DatabaseSettingsRepository(database, testDispatcher), settingsRepository),
+                coreSchemaManager =
+                    org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                        org.edranor.omnix.data.repository.DatabaseSettingsRepository(database, testDispatcher),
+                        settingsRepository,
+                    ),
+                imageManagementUseCases = imageManagementUseCases,
+                variantsUseCase = variantsUseCase,
                 inventoryRepository = inventoryRepository,
                 imageRepository = imageRepository,
                 tagRepository = tagRepository,
@@ -875,7 +885,12 @@ class ItemDetailsViewModelTest {
                             org.edranor.omnix.data.repository.DatabaseSettingsRepository(database, testDispatcher),
                             settingsRepository,
                         ),
-                    toolExecutor = mockExecutor,
+                    executeToolUseCase =
+                        org.edranor.omnix.feature.catalog.domain.usecase.ExecuteToolUseCase(
+                            mockExecutor,
+                            referenceItemsRepository,
+                            null,
+                        ),
                 )
 
             customVm.processIntent(ItemDetailsViewModel.Intent.LoadItem("item_tool_test"))

@@ -44,7 +44,6 @@ import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.CoreSchemaManager
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
-import org.edranor.omnix.feature.catalog.domain.ToolExecutor
 import org.edranor.omnix.feature.catalog.domain.VariantType
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
@@ -74,7 +73,6 @@ import org.edranor.omnix.ui.components.table.LayoutMode
  * @param exportUseCases Use cases for exporting catalog data to CSV or JSON formats.
  * @param searchUseCases Use cases for querying items and counting matches.
  * @param imageManagementUseCases Use cases for managing catalog item images.
- * @param toolExecutor Engine for launching external custom tools or plugins.
  * @param customToolsManager Manager of configured custom tools.
  * @param coreSchemaManager Manager defining the system core collectible schema.
  * @param executeToolUseCase Use case orchestrating custom tool execution and database updates.
@@ -94,11 +92,10 @@ class CatalogViewModel(
     private val settingsRepository: SettingsRepository,
     private val exportUseCases: ExportUseCases? = null,
     private val searchUseCases: SearchUseCases? = null,
-    imageManagementUseCases: ImageManagementUseCases? = null,
-    private val toolExecutor: ToolExecutor? = null,
+    private val imageManagementUseCases: ImageManagementUseCases? = null,
     private val customToolsManager: CustomToolsManager? = null,
     val coreSchemaManager: CoreSchemaManager,
-    executeToolUseCase: ExecuteToolUseCase? = null,
+    private val executeToolUseCase: ExecuteToolUseCase? = null,
     private val categorySchemaUseCases: CategorySchemaUseCases =
         CategorySchemaUseCases(categoriesRepository, coreSchemaManager, repository),
     private val deleteCatalogItemsUseCase: DeleteCatalogItemsUseCase =
@@ -107,30 +104,13 @@ class CatalogViewModel(
     private val conditionsRepository: ConditionsRepository? = null,
     variantsRepository: VariantsRepository? = null,
     imageRepository: ImageRepository? = null,
-    queryFilterCoordinator: QueryFilterCoordinator? = null,
-    bulkInventoryOperationsUseCase: BulkInventoryOperationsUseCase? = null,
-    customToolActionCoordinator: CustomToolActionCoordinator? = null,
+    private val queryFilterCoordinator: QueryFilterCoordinator =
+        QueryFilterCoordinator(settingsRepository),
+    private val bulkInventoryOperationsUseCase: BulkInventoryOperationsUseCase? = null,
+    private val customToolActionCoordinator: CustomToolActionCoordinator? = null,
 ) : ViewModel() {
     private val variantsRepository: VariantsRepository? = variantsRepository
     private val imageRepository: ImageRepository? = imageRepository
-    private val imageManagementUseCases: ImageManagementUseCases? =
-        imageManagementUseCases ?: this.imageRepository?.let { ImageManagementUseCases(it) }
-    private val executeToolUseCase: ExecuteToolUseCase? =
-        executeToolUseCase ?: if (toolExecutor != null) {
-            ExecuteToolUseCase(toolExecutor, repository, this.imageRepository)
-        } else {
-            null
-        }
-    private val queryFilterCoordinator: QueryFilterCoordinator =
-        queryFilterCoordinator ?: QueryFilterCoordinator(settingsRepository)
-    private val bulkInventoryOperationsUseCase: BulkInventoryOperationsUseCase? =
-        bulkInventoryOperationsUseCase ?: inventoryRepository?.let {
-            BulkInventoryOperationsUseCase(repository, it)
-        }
-    private val customToolActionCoordinator: CustomToolActionCoordinator? =
-        customToolActionCoordinator ?: this.executeToolUseCase?.let {
-            CustomToolActionCoordinator(it)
-        }
     private val _state = MutableStateFlow(CatalogViewState())
     val state: StateFlow<CatalogViewState> = _state.asStateFlow()
 

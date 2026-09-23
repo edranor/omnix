@@ -41,7 +41,6 @@ import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.PublisherModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
-import org.edranor.omnix.feature.catalog.domain.ToolExecutor
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.TagRepository
@@ -68,7 +67,6 @@ import org.edranor.omnix.feature.referencedata.domain.repository.DataSourcesRepo
  * @param categoriesRepository Repository for category definitions and lookup.
  * @param dataSourcesRepository Repository for external data sources.
  * @param customToolsManager Manager of available custom external tools.
- * @param toolExecutor Tool execution engine.
  * @param databaseSettingsRepository Repository for global database-backed preferences.
  * @param imageManagementUseCases Use cases managing item images.
  * @param searchUseCases Use cases for catalog searching.
@@ -90,19 +88,18 @@ class ItemDetailsViewModel(
     private val categoriesRepository: CategoriesRepository,
     private val dataSourcesRepository: DataSourcesRepository,
     private val customToolsManager: CustomToolsManager? = null,
-    private val toolExecutor: ToolExecutor? = null,
     private val databaseSettingsRepository: DatabaseSettingsRepository? = null,
-    imageManagementUseCases: ImageManagementUseCases? = null,
+    private val imageManagementUseCases: ImageManagementUseCases? = null,
     private val searchUseCases: SearchUseCases = SearchUseCases(referenceItemsRepository),
     private val coreSchemaManager: CoreSchemaManager,
     private val categorySchemaUseCases: CategorySchemaUseCases =
         CategorySchemaUseCases(categoriesRepository, coreSchemaManager, referenceItemsRepository),
     private val autocompleteUseCase: ItemDetailsAutocompleteUseCase =
         ItemDetailsAutocompleteUseCase(referenceItemsRepository, categoriesRepository, coreSchemaManager),
-    executeToolUseCase: ExecuteToolUseCase? = null,
+    private val executeToolUseCase: ExecuteToolUseCase? = null,
     private val navigationUseCase: ItemDetailsNavigationUseCase =
         ItemDetailsNavigationUseCase(referenceItemsRepository),
-    variantsUseCase: LoadItemVariantsUseCase? = null,
+    private val variantsUseCase: LoadItemVariantsUseCase? = null,
     private val updateItemDetailsUseCase: UpdateItemDetailsUseCase =
         UpdateItemDetailsUseCase(referenceItemsRepository),
     private val inventoryRepository: org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository? = null,
@@ -113,19 +110,6 @@ class ItemDetailsViewModel(
     private val imageRepository: ImageRepository? = imageRepository
     private val tagRepository: TagRepository? = tagRepository
     private val variantsRepository: VariantsRepository? = variantsRepository
-
-    private val executeToolUseCase: ExecuteToolUseCase? =
-        executeToolUseCase ?: if (toolExecutor != null) {
-            ExecuteToolUseCase(toolExecutor, referenceItemsRepository, this.imageRepository)
-        } else {
-            null
-        }
-
-    private val imageManagementUseCases: ImageManagementUseCases? =
-        imageManagementUseCases ?: this.imageRepository?.let { ImageManagementUseCases(it) }
-
-    private val variantsUseCase: LoadItemVariantsUseCase? =
-        variantsUseCase ?: this.variantsRepository?.let { LoadItemVariantsUseCase(it) }
 
     /**
      * User intents supported by the item details and editing view model.
