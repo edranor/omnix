@@ -71,12 +71,12 @@ FROM printable_page WHERE page_set_id = ? ORDER BY sequence ASC;
 
 insertPageElement:
 INSERT INTO page_element (
-    id, page_id, sequence, element_type, reference_item_id, width, height, text_content, text_alignment, font_family, font_size, h_position, v_position, padding, vspace, right_padding
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    id, page_id, sequence, element_type, reference_item_id, width, height, text_content, text_alignment, font_family, font_size, h_position, v_position, padding, vspace, right_padding, image_path, image_caption, show_border
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 updatePageElement:
 UPDATE page_element SET
-    sequence = ?, element_type = ?, reference_item_id = ?, width = ?, height = ?, text_content = ?, text_alignment = ?, font_family = ?, font_size = ?, h_position = ?, v_position = ?, padding = ?, vspace = ?, right_padding = ?
+    sequence = ?, element_type = ?, reference_item_id = ?, width = ?, height = ?, text_content = ?, text_alignment = ?, font_family = ?, font_size = ?, h_position = ?, v_position = ?, padding = ?, vspace = ?, right_padding = ?, image_path = ?, image_caption = ?, show_border = ?
 WHERE id = ?;
 
 deletePageElement:

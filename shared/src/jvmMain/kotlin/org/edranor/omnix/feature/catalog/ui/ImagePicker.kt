@@ -96,3 +96,68 @@ actual fun rememberImagePickerLauncher(onImagePicked: (ByteArray) -> Unit): () -
         }
     }
 }
+
+/**
+ * Creates a file dialog launcher on JVM that lets the user select an image file and returns its path.
+ *
+ * @param onPathPicked Callback invoked with the selected absolute image file path.
+ * @return A lambda to launch the file picker dialog.
+ */
+@Composable
+actual fun rememberImagePathPickerLauncher(onPathPicked: (String) -> Unit): () -> Unit {
+    val currentOnPathPicked by rememberUpdatedState(onPathPicked)
+    val (errorPath, setErrorPath) = remember { mutableStateOf<String?>(null) }
+
+    if (errorPath != null) {
+        AlertDialog(
+            onDismissRequest = { setErrorPath(null) },
+            title = { Text("File Not Found") },
+            text = {
+                Text(
+                    "File does not exist or could not be read.\n\nPath:\n$errorPath\n\n" +
+                        "Please check that the file path does not contain unsupported characters.",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { setErrorPath(null) }) {
+                    Text("OK")
+                }
+            },
+        )
+    }
+
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    return remember(scope) {
+        {
+            scope.launch {
+                delay(300)
+                SwingUtilities.invokeLater {
+                    val activeFrame =
+                        java.awt.Frame.getFrames().firstOrNull { it.isActive }
+                            ?: java.awt.Frame.getFrames().firstOrNull { it.isShowing && it.title.isNotEmpty() }
+
+                    val dialog = FileDialog(activeFrame, "Select Image File", FileDialog.LOAD)
+                    dialog.isAlwaysOnTop = true
+                    dialog.isVisible = true
+                    val dir = dialog.directory
+                    val fname = dialog.file
+                    val selectedFile =
+                        dialog.files.firstOrNull()
+                            ?: if (!dir.isNullOrBlank() && !fname.isNullOrBlank()) {
+                                File(dir, fname)
+                            } else {
+                                null
+                            }
+
+                    if (selectedFile != null) {
+                        if (selectedFile.exists() && selectedFile.isFile) {
+                            currentOnPathPicked(selectedFile.absolutePath)
+                        } else {
+                            setErrorPath(selectedFile.absolutePath)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

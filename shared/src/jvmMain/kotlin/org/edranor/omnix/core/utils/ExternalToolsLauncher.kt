@@ -135,6 +135,29 @@ actual class ExternalToolsLauncher {
         }
     }
 
+    /**
+     * Writes binary content to a file on JVM.
+     *
+     * @param directoryPath Target directory.
+     * @param filename Target file name.
+     * @param content Binary byte array content.
+     * @return true if successful, false otherwise.
+     */
+    actual fun writeBinaryFile(
+        directoryPath: String,
+        filename: String,
+        content: ByteArray,
+    ): Boolean {
+        return try {
+            val file = File(directoryPath, filename)
+            file.parentFile?.mkdirs()
+            file.writeBytes(content)
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     private fun isTestingEnvironment(): Boolean {
         return System.getProperty("org.gradle.test.worker") != null ||
             System.getProperty("omnix.test") != null

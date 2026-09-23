@@ -81,6 +81,9 @@ class PageElementOperationsUseCase(
      * @param padding Optional left or block padding in millimeters.
      * @param vspace Optional vertical space below the element in millimeters.
      * @param rightPadding Optional right padding in millimeters.
+     * @param imagePath Optional image URI or local file path for image elements.
+     * @param imageCaption Optional caption below the image.
+     * @param showBorder Whether to draw a frame/border around the image element.
      * @return Updated list of [PageElementModel] for the page.
      */
     suspend fun addElement(
@@ -98,6 +101,9 @@ class PageElementOperationsUseCase(
         padding: Double? = null,
         vspace: Double? = null,
         rightPadding: Double? = null,
+        imagePath: String? = null,
+        imageCaption: String? = null,
+        showBorder: Boolean = false,
     ): List<PageElementModel> {
         val currentSeq = currentElements.maxOfOrNull { it.sequence } ?: 0L
         val newElement =
@@ -118,6 +124,9 @@ class PageElementOperationsUseCase(
                 rightPadding = rightPadding,
                 fontFamily = fontFamily,
                 fontSize = fontSize,
+                imagePath = imagePath,
+                imageCaption = imageCaption,
+                showBorder = showBorder,
             )
         pageSetRepository.insertElement(newElement)
         return pageSetRepository.getElementsForPage(pageId)

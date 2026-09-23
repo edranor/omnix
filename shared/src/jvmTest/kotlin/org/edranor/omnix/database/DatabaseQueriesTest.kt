@@ -970,6 +970,9 @@ class DatabaseQueriesTest {
             padding = null,
             vspace = null,
             right_padding = null,
+            image_path = null,
+            image_caption = null,
+            show_border = 0L,
         )
 
         // - Element 1: item element with reference item
@@ -990,6 +993,9 @@ class DatabaseQueriesTest {
             padding = null,
             vspace = null,
             right_padding = null,
+            image_path = null,
+            image_caption = null,
+            show_border = 0L,
         )
 
         // - Element on Page 2 (should not appear in page_1 query)
@@ -1010,6 +1016,9 @@ class DatabaseQueriesTest {
             padding = null,
             vspace = null,
             right_padding = null,
+            image_path = null,
+            image_caption = null,
+            show_border = 0L,
         )
 
         // 5. Query printable_page_element_view for page_1
@@ -1111,6 +1120,9 @@ class DatabaseQueriesTest {
                 padding = null,
                 vspace = null,
                 right_padding = null,
+                image_path = null,
+                image_caption = null,
+                show_border = 0L,
             )
         }
 
@@ -1139,6 +1151,9 @@ class DatabaseQueriesTest {
                 padding = null,
                 vspace = null,
                 right_padding = null,
+                image_path = null,
+                image_caption = null,
+                show_border = 0L,
             )
         }
     }

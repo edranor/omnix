@@ -206,6 +206,9 @@ open class PageSetRepository(
                 padding = entity.padding,
                 vspace = entity.vspace,
                 right_padding = entity.right_padding,
+                image_path = entity.image_path,
+                image_caption = entity.image_caption,
+                show_border = entity.show_border,
             )
         }
     }
@@ -229,6 +232,9 @@ open class PageSetRepository(
                 padding = entity.padding,
                 vspace = entity.vspace,
                 right_padding = entity.right_padding,
+                image_path = entity.image_path,
+                image_caption = entity.image_caption,
+                show_border = entity.show_border,
             )
         }
     }
@@ -264,6 +270,9 @@ open class PageSetRepository(
                     padding = element.padding,
                     vspace = element.vspace,
                     right_padding = element.right_padding,
+                    image_path = element.image_path,
+                    image_caption = element.image_caption,
+                    show_border = element.show_border,
                 )
             }
         }

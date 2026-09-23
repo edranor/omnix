@@ -201,6 +201,9 @@ class DatabaseSchemaTest {
             padding = null,
             vspace = null,
             right_padding = null,
+            image_path = null,
+            image_caption = null,
+            show_border = 0L,
         )
 
         database.pageSetsQueries.insertPageElement(
@@ -220,10 +223,35 @@ class DatabaseSchemaTest {
             padding = 5.0,
             vspace = 8.0,
             right_padding = 6.0,
+            image_path = null,
+            image_caption = null,
+            show_border = 0L,
+        )
+
+        database.pageSetsQueries.insertPageElement(
+            id = "elem_img",
+            page_id = "page_test",
+            sequence = 3L,
+            element_type = "IMAGE",
+            reference_item_id = null,
+            width = 30.0,
+            height = 30.0,
+            text_content = null,
+            text_alignment = null,
+            font_family = null,
+            font_size = null,
+            h_position = null,
+            v_position = null,
+            padding = null,
+            vspace = null,
+            right_padding = null,
+            image_path = "db://image/wm_123",
+            image_caption = "Crown Watermark",
+            show_border = 1L,
         )
 
         val elements = database.pageSetsQueries.getElementsForPage("page_test").executeAsList()
-        assertEquals(2, elements.size)
+        assertEquals(3, elements.size)
         assertEquals("Welcome Text", elements[0].text_content)
         assertEquals("CENTER", elements[0].text_alignment)
         assertEquals("PARAGRAPH", elements[1].element_type)
@@ -232,6 +260,10 @@ class DatabaseSchemaTest {
         assertEquals(5.0, elements[1].padding)
         assertEquals(8.0, elements[1].vspace)
         assertEquals(6.0, elements[1].right_padding)
+        assertEquals("IMAGE", elements[2].element_type)
+        assertEquals("db://image/wm_123", elements[2].image_path)
+        assertEquals("Crown Watermark", elements[2].image_caption)
+        assertEquals(1L, elements[2].show_border)
 
         val pageSets = database.pageSetsQueries.getAllPageSets().executeAsList()
         assertEquals(1, pageSets.size)

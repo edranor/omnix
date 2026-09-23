@@ -30,6 +30,7 @@ class PageElementEnumsTest {
         assertEquals(PageElementType.SPACER, PageElementType.fromString("SPACER"))
         assertEquals(PageElementType.VSPACER, PageElementType.fromString("VSPACER"))
         assertEquals(PageElementType.LINE_BREAK, PageElementType.fromString("LINE_BREAK"))
+        assertEquals(PageElementType.IMAGE, PageElementType.fromString("IMAGE"))
     }
 
     @Test
@@ -40,6 +41,7 @@ class PageElementEnumsTest {
         assertEquals(PageElementType.SPACER, PageElementType.fromString("spacer\n"))
         assertEquals(PageElementType.VSPACER, PageElementType.fromString("\tvspacer"))
         assertEquals(PageElementType.LINE_BREAK, PageElementType.fromString("line_break"))
+        assertEquals(PageElementType.IMAGE, PageElementType.fromString("  image \t"))
     }
 
     @Test
@@ -52,6 +54,9 @@ class PageElementEnumsTest {
         assertEquals(PageElementType.VSPACER, PageElementType.fromString("v_spacer"))
         assertEquals(PageElementType.LINE_BREAK, PageElementType.fromString("LINEBREAK"))
         assertEquals(PageElementType.LINE_BREAK, PageElementType.fromString("linebreak"))
+        assertEquals(PageElementType.IMAGE, PageElementType.fromString("IMG"))
+        assertEquals(PageElementType.IMAGE, PageElementType.fromString("PICTURE"))
+        assertEquals(PageElementType.IMAGE, PageElementType.fromString("img"))
     }
 
     @Test

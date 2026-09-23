@@ -111,6 +111,9 @@ fun Page_element.toDomainModel() =
         rightPadding = right_padding,
         fontFamily = font_family,
         fontSize = font_size,
+        imagePath = image_path,
+        imageCaption = image_caption,
+        showBorder = show_border == 1L,
     )
 
 /** Maps a domain [PageElementModel] to a [Page_element] database entity. */
@@ -132,6 +135,9 @@ fun PageElementModel.toEntity() =
         padding = padding,
         vspace = vspace,
         right_padding = rightPadding,
+        image_path = imagePath,
+        image_caption = imageCaption,
+        show_border = if (showBorder) 1L else 0L,
     )
 
 /** Maps a [Printable_page_element_view] database view to a domain [PageElementModel]. */
@@ -159,4 +165,7 @@ fun Printable_page_element_view.toDomainModel() =
         referenceFaceValue = reference_face_value,
         referenceCountryName = reference_country_name,
         referenceImagePath = reference_image_path,
+        imagePath = image_path,
+        imageCaption = image_caption,
+        showBorder = show_border == 1L,
     )

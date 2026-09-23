@@ -595,4 +595,67 @@ class PageSetRepositoryTest {
             assertEquals(PageElementAlignment.CENTER, reloaded.textAlignment)
             assertEquals(PageElementType.PARAGRAPH, reloaded.elementType)
         }
+
+    @Test
+    fun testInsertAndRetrieveImageElement() =
+        runTest {
+            val pageSet =
+                PageSetModel(
+                    id = "ps_img_repo",
+                    name = "Image Set",
+                    header = "Header",
+                    templateFilename = null,
+                )
+            repository.insertPageSet(pageSet)
+
+            val page =
+                PageModel(
+                    id = "page_img_repo",
+                    pageSetId = "ps_img_repo",
+                    sequence = 1L,
+                    name = "Page 1",
+                )
+            repository.insertPage(page)
+
+            val imageElement =
+                PageElementModel(
+                    id = "elem_img_repo",
+                    pageId = "page_img_repo",
+                    sequence = 1L,
+                    elementType = PageElementType.IMAGE,
+                    width = 25.0,
+                    height = 25.0,
+                    imagePath = "db://image/watermark_99",
+                    imageCaption = "Inverted Watermark",
+                    showBorder = false,
+                )
+            repository.insertElement(imageElement)
+
+            val loaded = repository.getElementsForPage("page_img_repo")
+            assertEquals(1, loaded.size)
+            val elem = loaded.first()
+            assertEquals("elem_img_repo", elem.id)
+            assertEquals(PageElementType.IMAGE, elem.elementType)
+            assertEquals("db://image/watermark_99", elem.imagePath)
+            assertEquals("Inverted Watermark", elem.imageCaption)
+            assertEquals(false, elem.showBorder)
+            assertEquals(25.0, elem.width)
+            assertEquals(25.0, elem.height)
+
+            // Update image element (toggle showBorder to true and change caption)
+            val updated =
+                elem.copy(
+                    imageCaption = "Crown Watermark",
+                    showBorder = true,
+                    width = 30.0,
+                    height = 30.0,
+                )
+            repository.updateElement(updated)
+
+            val reloaded = repository.getElementsForPage("page_img_repo").first()
+            assertEquals("Crown Watermark", reloaded.imageCaption)
+            assertEquals(true, reloaded.showBorder)
+            assertEquals(30.0, reloaded.width)
+            assertEquals(30.0, reloaded.height)
+        }
 }

@@ -301,7 +301,7 @@ CREATE TABLE page_element (
     id TEXT PRIMARY KEY,
     page_id TEXT REFERENCES printable_page(id) ON DELETE CASCADE,
     sequence INTEGER NOT NULL CHECK (sequence >= 0),
-    element_type TEXT NOT NULL CHECK (element_type IN ('ITEM', 'TEXT', 'PARAGRAPH', 'SPACER', 'VSPACER', 'LINE_BREAK')),
+    element_type TEXT NOT NULL CHECK (element_type IN ('ITEM', 'TEXT', 'PARAGRAPH', 'IMAGE', 'SPACER', 'VSPACER', 'LINE_BREAK')),
     reference_item_id TEXT REFERENCES reference_item(id) ON DELETE SET NULL,
     width REAL CHECK (width IS NULL OR width >= 0),
     height REAL CHECK (height IS NULL OR height >= 0),
@@ -314,6 +314,9 @@ CREATE TABLE page_element (
     padding REAL CHECK (padding IS NULL OR padding >= 0),
     vspace REAL CHECK (vspace IS NULL OR vspace >= 0),
     right_padding REAL CHECK (right_padding IS NULL OR right_padding >= 0),
+    image_path TEXT,
+    image_caption TEXT,
+    show_border INTEGER NOT NULL DEFAULT 0 CHECK (show_border IN (0, 1)),
     UNIQUE (page_id, sequence)
 );
 
@@ -443,6 +446,9 @@ SELECT
     pe.padding,
     pe.vspace,
     pe.right_padding,
+    pe.image_path,
+    pe.image_caption,
+    pe.show_border,
     ri.title AS reference_title,
     ri.issue_year AS reference_year,
     ri.issue_date AS reference_date,

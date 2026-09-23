@@ -77,6 +77,11 @@ class PageSetAutoLayoutEngine(
                     }
                     if (elemWidth == 0.0) elemWidth = 40.0 + (mountSize * 2) // Default fallback
                 }
+                PageElementType.IMAGE -> {
+                    val baseW = element.width ?: 20.0
+                    val borderOffset = if (element.showBorder) (mountSize * 2) else 0.0
+                    elemWidth = baseW + borderOffset
+                }
                 PageElementType.SPACER -> {
                     elemWidth = element.width ?: 10.0
                 }

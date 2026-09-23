@@ -75,6 +75,7 @@ fun PageEditorTopAppBar(
     onAddCatalogItem: () -> Unit,
     onAddTextArea: () -> Unit,
     onAddParagraph: () -> Unit = {},
+    onAddImage: () -> Unit = {},
     onAddHorizontalSpacer: () -> Unit,
     onAddVerticalSpacer: () -> Unit,
     onAddLineBreak: () -> Unit,
@@ -169,6 +170,13 @@ fun PageEditorTopAppBar(
                         onClick = {
                             showAddMenu = false
                             onAddParagraph()
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Add Image") },
+                        onClick = {
+                            showAddMenu = false
+                            onAddImage()
                         },
                     )
                     DropdownMenuItem(

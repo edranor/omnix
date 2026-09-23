@@ -65,13 +65,13 @@ import org.edranor.omnix.feature.reports.domain.repository.PageSetRepository
  * @param albumEasyGenerator Markup generator for AlbumEasy.
  * @param albumEasyRunner Process runner for AlbumEasy.
  * @param categoriesRepository Repository for categories.
+ * @param imageRepository Optional repository for querying image blobs.
+ * @param savedDatasetsRepository Optional repository for managing saved datasets.
  * @param externalToolsLauncher Platform launcher for external editors and templates.
  * @param pagePdfGenerationUseCase Use case generating page PDF documents.
  * @param pageElementOperationsUseCase Use case managing element CRUD and layout operations.
  * @param pageTemplateOperationsUseCase Use case managing template file operations and external editing.
  * @param catalogPickerOperationsUseCase Use case managing catalog searches and autocomplete suggestions.
- * @param imageRepository Optional repository for querying image blobs.
- * @param savedDatasetsRepository Optional repository for managing saved datasets.
  */
 @Suppress("TooManyFunctions")
 class PageEditorViewModel(
@@ -82,9 +82,18 @@ class PageEditorViewModel(
     private val albumEasyGenerator: AlbumEasyGenerator,
     private val albumEasyRunner: AlbumEasyRunner,
     private val categoriesRepository: CategoriesRepository,
+    imageRepository: ImageRepository? = null,
+    savedDatasetsRepository: SavedDatasetsRepository? = null,
     private val externalToolsLauncher: ExternalToolsLauncher = ExternalToolsLauncher(),
     private val pagePdfGenerationUseCase: GeneratePagePdfUseCase =
-        GeneratePagePdfUseCase(pageSetRepository, settingsRepository, albumEasyGenerator, albumEasyRunner, externalToolsLauncher),
+        GeneratePagePdfUseCase(
+            pageSetRepository,
+            settingsRepository,
+            albumEasyGenerator,
+            albumEasyRunner,
+            externalToolsLauncher,
+            imageRepository,
+        ),
     private val pageElementOperationsUseCase: PageElementOperationsUseCase =
         PageElementOperationsUseCase(pageSetRepository, autoLayoutEngine),
     private val pageTemplateOperationsUseCase: PageTemplateOperationsUseCase =
@@ -96,8 +105,6 @@ class PageEditorViewModel(
         ),
     private val catalogPickerOperationsUseCase: CatalogPickerOperationsUseCase =
         CatalogPickerOperationsUseCase(categoriesRepository, referenceItemsRepository),
-    imageRepository: ImageRepository? = null,
-    savedDatasetsRepository: SavedDatasetsRepository? = null,
 ) : ViewModel() {
     private val imageRepository: ImageRepository? = imageRepository
     private val savedDatasetsRepository: SavedDatasetsRepository? = savedDatasetsRepository
@@ -186,6 +193,9 @@ class PageEditorViewModel(
             val padding: Double? = null,
             val vspace: Double? = null,
             val rightPadding: Double? = null,
+            val imagePath: String? = null,
+            val imageCaption: String? = null,
+            val showBorder: Boolean = false,
         ) : Action {
             constructor(
                 type: String,
@@ -200,6 +210,9 @@ class PageEditorViewModel(
                 padding: Double? = null,
                 vspace: Double? = null,
                 rightPadding: Double? = null,
+                imagePath: String? = null,
+                imageCaption: String? = null,
+                showBorder: Boolean = false,
             ) : this(
                 type = PageElementType.fromString(type),
                 referenceItemId = referenceItemId,
@@ -213,6 +226,9 @@ class PageEditorViewModel(
                 padding = padding,
                 vspace = vspace,
                 rightPadding = rightPadding,
+                imagePath = imagePath,
+                imageCaption = imageCaption,
+                showBorder = showBorder,
             )
         }
 
@@ -555,6 +571,9 @@ class PageEditorViewModel(
                     padding = action.padding,
                     vspace = action.vspace,
                     rightPadding = action.rightPadding,
+                    imagePath = action.imagePath,
+                    imageCaption = action.imageCaption,
+                    showBorder = action.showBorder,
                 )
             _state.update { reduce(it, Action.SetElements(elems)) }
             fetchItemDetails(elems)

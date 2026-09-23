@@ -103,6 +103,14 @@ fun PageEditorScreen(
     var showAddVSpacerDialog by remember { mutableStateOf(false) }
     var newVSpacerHeight by remember { mutableStateOf("10.0") }
 
+    var showAddImageDialog by remember { mutableStateOf(false) }
+    var newImagePath by remember { mutableStateOf("") }
+    var newImageReferenceItemId by remember { mutableStateOf<String?>(null) }
+    var newImageWidth by remember { mutableStateOf("20.0") }
+    var newImageHeight by remember { mutableStateOf("20.0") }
+    var newImageCaption by remember { mutableStateOf("") }
+    var newImageShowBorder by remember { mutableStateOf(false) }
+
     var editingElementId by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(pageId, pageSetId) {
@@ -148,6 +156,20 @@ fun PageEditorScreen(
         onNewParagraphRightPaddingChange = { newParagraphRightPadding = it },
         newParagraphVSpace = newParagraphVSpace,
         onNewParagraphVSpaceChange = { newParagraphVSpace = it },
+        showAddImageDialog = showAddImageDialog,
+        onShowAddImageDialogChange = { showAddImageDialog = it },
+        newImagePath = newImagePath,
+        onNewImagePathChange = { newImagePath = it },
+        newImageReferenceItemId = newImageReferenceItemId,
+        onNewImageReferenceItemIdChange = { newImageReferenceItemId = it },
+        newImageWidth = newImageWidth,
+        onNewImageWidthChange = { newImageWidth = it },
+        newImageHeight = newImageHeight,
+        onNewImageHeightChange = { newImageHeight = it },
+        newImageCaption = newImageCaption,
+        onNewImageCaptionChange = { newImageCaption = it },
+        newImageShowBorder = newImageShowBorder,
+        onNewImageShowBorderChange = { newImageShowBorder = it },
         showAddSpacerDialog = showAddSpacerDialog,
         onShowAddSpacerDialogChange = { showAddSpacerDialog = it },
         newSpacerWidth = newSpacerWidth,
@@ -206,6 +228,15 @@ fun PageEditorScreen(
                 newLineBreakFontSize = element.fontSize?.toString() ?: ""
                 showAddLineBreakDialog = true
             }
+            PageElementType.IMAGE -> {
+                newImagePath = element.imagePath ?: ""
+                newImageReferenceItemId = element.referenceItemId
+                newImageWidth = (element.width ?: 20.0).toString()
+                newImageHeight = (element.height ?: 20.0).toString()
+                newImageCaption = element.imageCaption ?: ""
+                newImageShowBorder = element.showBorder
+                showAddImageDialog = true
+            }
             PageElementType.ITEM -> {
                 showAddItemDialog = true
             }
@@ -246,6 +277,16 @@ fun PageEditorScreen(
                     newParagraphRightPadding = ""
                     newParagraphVSpace = ""
                     showAddParagraphDialog = true
+                },
+                onAddImage = {
+                    editingElementId = null
+                    newImagePath = ""
+                    newImageReferenceItemId = null
+                    newImageWidth = "20.0"
+                    newImageHeight = "20.0"
+                    newImageCaption = ""
+                    newImageShowBorder = false
+                    showAddImageDialog = true
                 },
                 onAddHorizontalSpacer = {
                     editingElementId = null

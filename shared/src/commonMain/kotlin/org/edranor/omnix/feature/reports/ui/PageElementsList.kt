@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PostAdd
 import androidx.compose.material.icons.outlined.SwapVert
@@ -148,11 +149,13 @@ fun PageElementsList(
                                     PageElementType.ITEM -> Icons.Outlined.PostAdd
                                     PageElementType.TEXT -> Icons.Outlined.TextFormat
                                     PageElementType.PARAGRAPH -> Icons.AutoMirrored.Outlined.Notes
+                                    PageElementType.IMAGE -> Icons.Outlined.Image
                                     PageElementType.SPACER -> Icons.AutoMirrored.Outlined.ArrowForward
                                     PageElementType.VSPACER -> Icons.Outlined.SwapVert
                                     PageElementType.LINE_BREAK -> Icons.Outlined.ArrowDownward
                                 }
                             val catalogItem = if (element.elementType == PageElementType.ITEM) itemDetails[element.referenceItemId] else null
+                            val isImageElem = element.elementType == PageElementType.IMAGE && !element.imagePath.isNullOrBlank()
                             if (catalogItem != null) {
                                 CatalogItemImage(
                                     item = catalogItem,
@@ -161,6 +164,42 @@ fun PageElementsList(
                                     enableHoverZoom = false,
                                     enableLightbox = false,
                                 )
+                            } else if (isImageElem) {
+                                val path = element.imagePath
+                                if (path.startsWith("db://image/")) {
+                                    val blobId = path.removePrefix("db://image/")
+                                    var bytes by remember(path) { mutableStateOf<ByteArray?>(null) }
+                                    LaunchedEffect(path) {
+                                        bytes = onLoadImageBlob?.invoke(blobId)
+                                    }
+                                    val bmp =
+                                        remember(bytes) {
+                                            bytes?.let {
+                                                org.edranor.omnix.core.utils.decodeImageBitmap(it, targetSize = 128)
+                                            }
+                                        }
+                                    if (bmp != null) {
+                                        androidx.compose.foundation.Image(
+                                            bitmap = bmp,
+                                            contentDescription = "Image element preview",
+                                            modifier = Modifier.size(48.dp).padding(end = Dimens.paddingMedium),
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Image,
+                                            contentDescription = null,
+                                            modifier = Modifier.padding(end = Dimens.paddingMedium),
+                                            tint = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Image,
+                                        contentDescription = null,
+                                        modifier = Modifier.padding(end = Dimens.paddingMedium),
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
                             } else {
                                 Icon(
                                     imageVector = icon,
@@ -199,6 +238,14 @@ fun PageElementsList(
                                                 style = MaterialTheme.typography.bodySmall,
                                                 maxLines = 1,
                                             )
+                                        PageElementType.IMAGE -> {
+                                            val captionText = if (!element.imageCaption.isNullOrBlank()) " (${element.imageCaption})" else ""
+                                            val frameText = if (element.showBorder) "Frame" else "No frame"
+                                            Text(
+                                                text = "Size: ${element.width ?: 20.0} × ${element.height ?: 20.0} mm | $frameText$captionText",
+                                                style = MaterialTheme.typography.bodySmall,
+                                            )
+                                        }
                                         PageElementType.SPACER -> {
                                             val w = element.width ?: 10.0
                                             if (w < 0) {

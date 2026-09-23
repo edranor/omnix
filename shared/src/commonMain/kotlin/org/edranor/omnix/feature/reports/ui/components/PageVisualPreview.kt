@@ -17,6 +17,7 @@
 
 package org.edranor.omnix.feature.reports.ui.components
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -31,17 +32,26 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.kamel.image.KamelImage
+import io.kamel.image.asyncPainterResource
+import org.edranor.omnix.core.utils.decodeImageBitmap
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.reports.domain.PageElementAlignment
@@ -447,7 +457,7 @@ fun PageVisualPreview(
                             }
                             rows.add(Pair("VSPACER", listOf(element)))
                         }
-                        PageElementType.ITEM, PageElementType.SPACER -> {
+                        PageElementType.ITEM, PageElementType.SPACER, PageElementType.IMAGE -> {
                             currentRow.add(element)
                         }
                     }
@@ -569,6 +579,13 @@ fun PageVisualPreview(
                                         w = baseW + (mountBorder * 2)
                                         h = baseH + (mountBorder * 2)
                                     }
+                                    PageElementType.IMAGE -> {
+                                        val baseW = element.width ?: 20.0
+                                        val baseH = element.height ?: 20.0
+                                        val borderOffset = if (element.showBorder) (mountBorder * 2) else 0.0
+                                        w = baseW + borderOffset
+                                        h = baseH + borderOffset
+                                    }
                                     PageElementType.SPACER -> {
                                         w = element.width ?: 10.0
                                         if (w < 0) w = 0.0 // Auto spacer acts as a 0-width item
@@ -637,6 +654,62 @@ fun PageVisualPreview(
                                             text = textStr,
                                             fontSize = (4.0 * scale).sp,
                                             modifier = Modifier.align(Alignment.Center),
+                                        )
+                                    }
+                                }
+                            } else if (element.elementType == PageElementType.IMAGE) {
+                                val imgPath = element.imagePath ?: ""
+                                val hasBorder = element.showBorder
+                                val borderModifier =
+                                    if (hasBorder) {
+                                        Modifier.background(Color.LightGray).border(0.5.dp, Color.DarkGray)
+                                    } else {
+                                        Modifier
+                                    }
+
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .offset(x = (currentX * scale).dp, y = (currentY * scale).dp)
+                                            .size((w * scale).dp, (h * scale).dp)
+                                            .then(borderModifier),
+                                ) {
+                                    val imagePadding = if (hasBorder) (mountBorder * scale).dp else 0.dp
+                                    if (imgPath.startsWith("db://image/") && onLoadImageBlob != null) {
+                                        val imageId = imgPath.removePrefix("db://image/")
+                                        var imageBytes by remember(imageId) { mutableStateOf<ByteArray?>(null) }
+                                        LaunchedEffect(imageId) {
+                                            imageBytes = onLoadImageBlob(imageId)
+                                        }
+                                        val bitmap =
+                                            remember(imageBytes) {
+                                                imageBytes?.let { decodeImageBitmap(it) }
+                                            }
+                                        if (bitmap != null) {
+                                            Image(
+                                                bitmap = bitmap,
+                                                contentDescription = element.imageCaption,
+                                                modifier = Modifier.fillMaxSize().padding(imagePadding),
+                                                contentScale = ContentScale.Fit,
+                                            )
+                                        }
+                                    } else if (imgPath.isNotBlank()) {
+                                        val painterResource = asyncPainterResource(data = "file://$imgPath")
+                                        KamelImage(
+                                            resource = painterResource,
+                                            contentDescription = element.imageCaption,
+                                            modifier = Modifier.fillMaxSize().padding(imagePadding),
+                                            contentScale = ContentScale.Fit,
+                                        )
+                                    }
+
+                                    if (!element.imageCaption.isNullOrBlank()) {
+                                        Text(
+                                            text = element.imageCaption,
+                                            fontSize = (3.5 * scale).sp,
+                                            color = Color.DarkGray,
+                                            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 1.dp),
+                                            maxLines = 1,
                                         )
                                     }
                                 }

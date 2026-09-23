@@ -66,6 +66,13 @@ PAGE_TEXT_PARAGRAPH_START ({{ element.font_family }} {{ element.font_size }} {{ 
 PAGE_TEXT_PARAGRAPH_END
 {% set row_started = false %}
 
+{% elseif element.type == "IMAGE" %}
+{% if not row_started %}
+ROW_START_FS ({{ page.font_family }} {{ page.font_size }} 0.25 {{ page.col_spacing }})
+{% set row_started = true %}
+{% endif %}
+STAMP_ADD_IMG ({{ element.width }} {{ element.height }} "{{ element.image_path }}" "" "{{ element.caption }}" ""{% if not element.show_border %} NO_FRAME{% endif %})
+
 {% elseif element.type == "TEXT" %}
 {% if element.text_alignment == "LEFT" %}
 PAGE_TEXT ({{ element.font_family }} {{ element.font_size }} "{{ element.text_content }}")

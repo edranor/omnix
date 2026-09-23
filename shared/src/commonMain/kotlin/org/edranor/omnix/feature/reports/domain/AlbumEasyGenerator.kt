@@ -161,6 +161,10 @@ class AlbumEasyGenerator(
                             "source_code" to (refItem?.sourceCode ?: ""),
                             "source_full_name" to (refItem?.sourceFullName ?: ""),
                             "denomination_name" to (refItem?.denominationName ?: ""),
+                            "image_path" to (element.imagePath ?: ""),
+                            "caption" to (element.imageCaption ?: ""),
+                            "image_caption" to (element.imageCaption ?: ""),
+                            "show_border" to element.showBorder,
                         )
                     }
 
@@ -233,9 +237,89 @@ class AlbumEasyGenerator(
 
         val withVSpacer = resolveTemplateWithVSpacerFallback(templateContent, pages)
         val withParagraph = resolveTemplateWithParagraphFallback(withVSpacer, pages)
-        val resolvedTemplate = resolveTemplateWithCustomFontsFallback(withParagraph, effectiveCustomFonts)
+        val withImage = resolveTemplateWithImageFallback(withParagraph, pages)
+        val resolvedTemplate = resolveTemplateWithCustomFontsFallback(withImage, effectiveCustomFonts)
 
         return templateEngine.render(resolvedTemplate, context)
+    }
+
+    private fun resolveTemplateWithImageFallback(
+        templateContent: String,
+        pages: List<Pair<PageModel, List<PageElementModel>>>,
+    ): String {
+        val hasImages =
+            pages.any { (_, elems) ->
+                elems.any { it.elementType == PageElementType.IMAGE }
+            }
+        if (!hasImages || templateContent.contains("""element.type == "IMAGE"""") || templateContent.contains("""element.type == 'IMAGE'""")) {
+            return templateContent
+        }
+
+        val imageBlock =
+            """
+            {% elseif element.type == "IMAGE" %}
+            {% if not row_started %}
+            ROW_START_FS ({{ page.font_family }} {{ page.font_size }} 0.25 {{ page.col_spacing }})
+            {% set row_started = true %}
+            {% endif %}
+            STAMP_ADD_IMG ({{ element.width }} {{ element.height }} "{{ element.image_path }}" "" "{{ element.caption }}" ""{% if not element.show_border %} NO_FRAME{% endif %})
+            """.trimIndent()
+
+        val elseIfRegex = Regex("""\{%\s*elseif\s+element\.type\s*==\s*["'](?:TEXT|SPACER|VSPACER|PARAGRAPH)["']\s*%\}""")
+        val ifTextRegex = Regex("""\{%\s*if\s+element\.type\s*==\s*["']TEXT["']\s*%\}""")
+        val ifItemRegex = Regex("""\{%\s*(?:if|elseif)\s+element\.type\s*==\s*["']ITEM["']\s*%\}""")
+        val endIfRegex = Regex("""\{%\s*endif\s*%\}""")
+        val endForRegex = Regex("""\{%\s*endfor\s*%\}""")
+
+        val elseIfMatch = elseIfRegex.find(templateContent)
+        val ifTextMatch = ifTextRegex.find(templateContent)
+        val ifItemMatch = ifItemRegex.find(templateContent)
+
+        return if (elseIfMatch != null) {
+            templateContent.replaceRange(
+                elseIfMatch.range,
+                "$imageBlock\n${elseIfMatch.value}",
+            )
+        } else if (ifTextMatch != null) {
+            templateContent.replaceRange(
+                ifTextMatch.range,
+                """
+                {% if element.type == "IMAGE" %}
+                {% if not row_started %}
+                ROW_START_FS ({{ page.font_family }} {{ page.font_size }} 0.25 {{ page.col_spacing }})
+                {% set row_started = true %}
+                {% endif %}
+                STAMP_ADD_IMG ({{ element.width }} {{ element.height }} "{{ element.image_path }}" "" "{{ element.caption }}" ""{% if not element.show_border %} NO_FRAME{% endif %})
+                {% elseif element.type == "TEXT" %}
+                """.trimIndent(),
+            )
+        } else if (ifItemMatch != null) {
+            val endIfMatch = endIfRegex.find(templateContent, startIndex = ifItemMatch.range.last)
+            if (endIfMatch != null) {
+                templateContent.replaceRange(
+                    endIfMatch.range,
+                    "$imageBlock\n${endIfMatch.value}",
+                )
+            } else {
+                templateContent
+            }
+        } else {
+            val endForMatch = endForRegex.find(templateContent)
+            if (endForMatch != null) {
+                val standaloneBlock =
+                    """
+                    {% if element.type == "IMAGE" %}
+                    STAMP_ADD_IMG ({{ element.width }} {{ element.height }} "{{ element.image_path }}" "" "{{ element.caption }}" ""{% if not element.show_border %} NO_FRAME{% endif %})
+                    {% endif %}
+                    """.trimIndent()
+                templateContent.replaceRange(
+                    endForMatch.range,
+                    "$standaloneBlock\n${endForMatch.value}",
+                )
+            } else {
+                templateContent
+            }
+        }
     }
 
     private fun resolveTemplateWithParagraphFallback(

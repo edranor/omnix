@@ -25,6 +25,7 @@ import org.edranor.omnix.feature.reports.presentation.PageEditorViewState
 import org.edranor.omnix.feature.reports.ui.CatalogPickerDialog
 import org.edranor.omnix.feature.reports.ui.dialogs.EditPageAttributesDialog
 import org.edranor.omnix.feature.reports.ui.dialogs.EditPageSetDialog
+import org.edranor.omnix.feature.reports.ui.dialogs.PageEditorImageDialog
 import org.edranor.omnix.feature.reports.ui.dialogs.PageEditorLineBreakDialog
 import org.edranor.omnix.feature.reports.ui.dialogs.PageEditorParagraphDialog
 import org.edranor.omnix.feature.reports.ui.dialogs.PageEditorSpacerDialog
@@ -70,6 +71,20 @@ fun PageEditorDialogOrchestrator(
     onNewParagraphRightPaddingChange: (String) -> Unit = {},
     newParagraphVSpace: String = "",
     onNewParagraphVSpaceChange: (String) -> Unit = {},
+    showAddImageDialog: Boolean = false,
+    onShowAddImageDialogChange: (Boolean) -> Unit = {},
+    newImagePath: String = "",
+    onNewImagePathChange: (String) -> Unit = {},
+    newImageReferenceItemId: String? = null,
+    onNewImageReferenceItemIdChange: (String?) -> Unit = {},
+    newImageWidth: String = "",
+    onNewImageWidthChange: (String) -> Unit = {},
+    newImageHeight: String = "",
+    onNewImageHeightChange: (String) -> Unit = {},
+    newImageCaption: String = "",
+    onNewImageCaptionChange: (String) -> Unit = {},
+    newImageShowBorder: Boolean = false,
+    onNewImageShowBorderChange: (Boolean) -> Unit = {},
     showAddSpacerDialog: Boolean,
     onShowAddSpacerDialogChange: (Boolean) -> Unit,
     newSpacerWidth: String,
@@ -242,6 +257,69 @@ fun PageEditorDialogOrchestrator(
             },
             onDismiss = {
                 onShowAddParagraphDialogChange(false)
+                onEditingElementIdChange(null)
+            },
+        )
+    }
+
+    if (showAddImageDialog) {
+        val pageItems =
+            elements
+                .filter { it.elementType == PageElementType.ITEM }
+                .mapNotNull { it.referenceItemId?.let { id -> state.itemDetails[id] } }
+                .distinctBy { it.id }
+
+        PageEditorImageDialog(
+            isEditing = editingElementId != null,
+            initialImagePath = newImagePath,
+            initialReferenceItemId = newImageReferenceItemId,
+            initialWidth = newImageWidth,
+            initialHeight = newImageHeight,
+            initialCaption = newImageCaption,
+            initialShowBorder = newImageShowBorder,
+            pageItems = pageItems,
+            onLoadImageBlob = { viewModel.loadImageBlob(it) },
+            onConfirm = { path, refId, width, height, caption, border ->
+                if (editingElementId == null) {
+                    viewModel.processIntent(
+                        PageEditorViewModel.Action.AddElement(
+                            type = PageElementType.IMAGE,
+                            referenceItemId = refId,
+                            width = width,
+                            height = height,
+                            imagePath = path,
+                            imageCaption = caption,
+                            showBorder = border,
+                        ),
+                    )
+                } else {
+                    val element = elements.find { it.id == editingElementId }
+                    if (element != null) {
+                        viewModel.processIntent(
+                            PageEditorViewModel.Action.UpdateElement(
+                                element.copy(
+                                    referenceItemId = refId,
+                                    width = width,
+                                    height = height,
+                                    imagePath = path,
+                                    imageCaption = caption,
+                                    showBorder = border,
+                                ),
+                            ),
+                        )
+                    }
+                }
+                onNewImagePathChange("")
+                onNewImageReferenceItemIdChange(null)
+                onNewImageWidthChange("")
+                onNewImageHeightChange("")
+                onNewImageCaptionChange("")
+                onNewImageShowBorderChange(false)
+                onShowAddImageDialogChange(false)
+                onEditingElementIdChange(null)
+            },
+            onDismiss = {
+                onShowAddImageDialogChange(false)
                 onEditingElementIdChange(null)
             },
         )

@@ -23,3 +23,14 @@ import androidx.compose.runtime.Composable
 actual fun rememberImagePickerLauncher(onImagePicked: (ByteArray) -> Unit): () -> Unit {
     return {}
 }
+
+/**
+ * Creates a file dialog launcher on Android that lets the user select an image file and returns its path.
+ *
+ * @param onPathPicked Callback invoked with the selected image file path.
+ * @return A lambda to launch the file picker.
+ */
+@Composable
+actual fun rememberImagePathPickerLauncher(onPathPicked: (String) -> Unit): () -> Unit {
+    return {}
+}

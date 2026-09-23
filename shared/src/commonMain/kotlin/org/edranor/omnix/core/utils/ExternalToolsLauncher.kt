@@ -94,6 +94,16 @@ expect class ExternalToolsLauncher() {
     ): Boolean
 
     /**
+     * Writes binary content to a file.
+     * @return true if successful, false otherwise.
+     */
+    fun writeBinaryFile(
+        directoryPath: String,
+        filename: String,
+        content: ByteArray,
+    ): Boolean
+
+    /**
      * Launches the specified file in the text editor executable.
      * If editorPath is empty, it may fall back to the OS default opener or fail.
      * @return true if launched successfully.

@@ -141,6 +141,17 @@ actual fun rememberImagePickerLauncher(onImagePicked: (ByteArray) -> Unit): () -
     }
 }
 
+/**
+ * Creates a file dialog launcher on iOS that lets the user select an image file and returns its path.
+ *
+ * @param onPathPicked Callback invoked with the selected image file path.
+ * @return A lambda to launch the file picker.
+ */
+@Composable
+actual fun rememberImagePathPickerLauncher(onPathPicked: (String) -> Unit): () -> Unit {
+    return {}
+}
+
 @OptIn(ExperimentalForeignApi::class)
 private fun NSData.toByteArray(): ByteArray {
     val bytes = ByteArray(this.length.toInt())

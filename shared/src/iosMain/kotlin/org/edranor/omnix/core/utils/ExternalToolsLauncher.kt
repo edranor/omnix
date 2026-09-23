@@ -59,6 +59,20 @@ actual class ExternalToolsLauncher {
         content: String,
     ): Boolean = false
 
+    /**
+     * Writes binary content to a file on iOS.
+     *
+     * @param directoryPath Target directory.
+     * @param filename Target file name.
+     * @param content Binary byte array content.
+     * @return true if successful, false otherwise.
+     */
+    actual fun writeBinaryFile(
+        directoryPath: String,
+        filename: String,
+        content: ByteArray,
+    ): Boolean = false
+
     actual fun launchTextEditor(
         editorPath: String,
         filePath: String,

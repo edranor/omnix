@@ -186,6 +186,9 @@ class ReportsMapperTest {
                 padding = null,
                 vspace = null,
                 right_padding = null,
+                image_path = null,
+                image_caption = null,
+                show_border = 0L,
             )
 
         val domain = elementEntity.toDomainModel()
@@ -202,6 +205,9 @@ class ReportsMapperTest {
         assertEquals(10.0, domain.fontSize)
         assertEquals(50.0, domain.hPosition)
         assertEquals(80.0, domain.vPosition)
+        assertEquals(null, domain.imagePath)
+        assertEquals(null, domain.imageCaption)
+        assertEquals(false, domain.showBorder)
 
         val convertedBack = domain.toEntity()
         assertEquals(elementEntity.id, convertedBack.id)
@@ -239,6 +245,9 @@ class ReportsMapperTest {
                 padding = 4.0,
                 vspace = 12.0,
                 right_padding = 5.0,
+                image_path = null,
+                image_caption = null,
+                show_border = 0L,
             )
 
         val domain = elementEntity.toDomainModel()
@@ -254,6 +263,50 @@ class ReportsMapperTest {
         assertEquals(elementEntity.padding, convertedBack.padding)
         assertEquals(elementEntity.vspace, convertedBack.vspace)
         assertEquals(elementEntity.right_padding, convertedBack.right_padding)
+    }
+
+    @Test
+    fun testImageElementMapping_roundTrip() {
+        val elementEntity =
+            Page_element(
+                id = "elem_img_1",
+                page_id = "page_1",
+                sequence = 3L,
+                element_type = "IMAGE",
+                reference_item_id = "ref_1",
+                width = 25.0,
+                height = 25.0,
+                text_content = null,
+                text_alignment = null,
+                font_family = null,
+                font_size = null,
+                h_position = null,
+                v_position = null,
+                padding = null,
+                vspace = null,
+                right_padding = null,
+                image_path = "db://image/watermark_456",
+                image_caption = "Watermark Diagram",
+                show_border = 1L,
+            )
+
+        val domain = elementEntity.toDomainModel()
+        assertEquals("elem_img_1", domain.id)
+        assertEquals("page_1", domain.pageId)
+        assertEquals(PageElementType.IMAGE, domain.elementType)
+        assertEquals("ref_1", domain.referenceItemId)
+        assertEquals(25.0, domain.width)
+        assertEquals(25.0, domain.height)
+        assertEquals("db://image/watermark_456", domain.imagePath)
+        assertEquals("Watermark Diagram", domain.imageCaption)
+        assertEquals(true, domain.showBorder)
+
+        val convertedBack = domain.toEntity()
+        assertEquals(elementEntity.id, convertedBack.id)
+        assertEquals(elementEntity.element_type, convertedBack.element_type)
+        assertEquals("db://image/watermark_456", convertedBack.image_path)
+        assertEquals("Watermark Diagram", convertedBack.image_caption)
+        assertEquals(1L, convertedBack.show_border)
     }
 
     @Test
@@ -276,6 +329,9 @@ class ReportsMapperTest {
                 padding = null,
                 vspace = null,
                 right_padding = null,
+                image_path = null,
+                image_caption = null,
+                show_border = 0L,
             )
 
         val domain = elementEntity.toDomainModel()
@@ -302,6 +358,9 @@ class ReportsMapperTest {
                 padding = 2.0,
                 vspace = 3.0,
                 right_padding = 4.0,
+                image_path = "db://image/img_1",
+                image_caption = "Sample Caption",
+                show_border = 1L,
                 reference_title = "Penny Red",
                 reference_year = 1841L,
                 reference_date = "1841-02-10",
@@ -320,6 +379,9 @@ class ReportsMapperTest {
         assertEquals(2.0, domain.padding)
         assertEquals(3.0, domain.vspace)
         assertEquals(4.0, domain.rightPadding)
+        assertEquals("db://image/img_1", domain.imagePath)
+        assertEquals("Sample Caption", domain.imageCaption)
+        assertEquals(true, domain.showBorder)
         assertEquals("Penny Red", domain.referenceTitle)
         assertEquals(1841L, domain.referenceYear)
         assertEquals("1841-02-10", domain.referenceDate)

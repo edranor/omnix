@@ -1517,4 +1517,177 @@ class AlbumEasyGeneratorTest {
             assertTrue(output.contains("Fallback paragraph in legacy template."))
             assertTrue(output.contains("PAGE_TEXT_PARAGRAPH_END"))
         }
+
+    @Test
+    fun testGenerateContent_withImageElement_noFrameWhenBorderOff() =
+        runTest {
+            val pageSet =
+                PageSetModel(
+                    id = "ps_img_1",
+                    name = "Images Page Set",
+                    templateFilename = null,
+                    pageWidth = 215.9,
+                    pageHeight = 279.4,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 2.0,
+                    defaultHeader = null,
+                    defaultSubHeader = null,
+                    defaultFooter = null,
+                )
+
+            val page =
+                PageModel(
+                    id = "p_img_1",
+                    pageSetId = "ps_img_1",
+                    sequence = 1L,
+                    name = "Page 1",
+                )
+
+            val imgElem =
+                PageElementModel(
+                    id = "elem_img_no_border",
+                    pageId = "p_img_1",
+                    sequence = 1L,
+                    elementType = "IMAGE",
+                    width = 25.0,
+                    height = 30.0,
+                    imagePath = "/path/to/watermark.png",
+                    imageCaption = "Crown Wmk",
+                    showBorder = false,
+                )
+
+            val output =
+                generator.generateContent(
+                    pageSet,
+                    listOf(Pair(page, listOf(imgElem))),
+                    BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE,
+                )
+
+            assertTrue(output.contains("STAMP_ADD_IMG (25.0 30.0 \"/path/to/watermark.png\" \"\" \"Crown Wmk\" \"\" NO_FRAME)"))
+        }
+
+    @Test
+    fun testGenerateContent_withImageElement_withFrameWhenBorderOn() =
+        runTest {
+            val pageSet =
+                PageSetModel(
+                    id = "ps_img_2",
+                    name = "Images Page Set",
+                    templateFilename = null,
+                    pageWidth = 215.9,
+                    pageHeight = 279.4,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 2.0,
+                    defaultHeader = null,
+                    defaultSubHeader = null,
+                    defaultFooter = null,
+                )
+
+            val page =
+                PageModel(
+                    id = "p_img_2",
+                    pageSetId = "ps_img_2",
+                    sequence = 1L,
+                    name = "Page 1",
+                )
+
+            val imgElem =
+                PageElementModel(
+                    id = "elem_img_bordered",
+                    pageId = "p_img_2",
+                    sequence = 1L,
+                    elementType = "IMAGE",
+                    width = 40.0,
+                    height = 50.0,
+                    imagePath = "/path/to/photo.jpg",
+                    imageCaption = "Postage Stamp Museum",
+                    showBorder = true,
+                )
+
+            val output =
+                generator.generateContent(
+                    pageSet,
+                    listOf(Pair(page, listOf(imgElem))),
+                    BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE,
+                )
+
+            assertTrue(output.contains("STAMP_ADD_IMG (40.0 50.0 \"/path/to/photo.jpg\" \"\" \"Postage Stamp Museum\" \"\")"))
+            assertFalse(output.contains("NO_FRAME"))
+        }
+
+    @Test
+    fun testGenerateContent_withImageElement_fallbackInLegacyCustomTemplate() =
+        runTest {
+            val pageSet =
+                PageSetModel(
+                    id = "ps_img_legacy",
+                    name = "Legacy Custom Template Page Set",
+                    templateFilename = null,
+                    pageWidth = 215.9,
+                    pageHeight = 279.4,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 2.0,
+                    defaultHeader = null,
+                    defaultSubHeader = null,
+                    defaultFooter = null,
+                )
+
+            val page =
+                PageModel(
+                    id = "p_legacy_img",
+                    pageSetId = "ps_img_legacy",
+                    sequence = 1L,
+                    name = "Page 1",
+                )
+
+            val imgElem =
+                PageElementModel(
+                    id = "elem_legacy_img",
+                    pageId = "p_legacy_img",
+                    sequence = 1L,
+                    elementType = "IMAGE",
+                    width = 20.0,
+                    height = 20.0,
+                    imagePath = "/images/wm.png",
+                    imageCaption = "Fallback Wmk",
+                    showBorder = false,
+                )
+
+            val legacyCustomTemplate =
+                """
+                ALBUM_TITLE ("{{ page_set.name }}")
+                {% for page in pages %}
+                PAGE_START
+                {% for element in page.elements %}
+                {% if element.type == "ITEM" %}
+                STAMP_ADD ({{ element.width }} {{ element.height }} "" "" "")
+                {% endif %}
+                {% endfor %}
+                {% endfor %}
+                """.trimIndent()
+
+            val output =
+                generator.generateContent(
+                    pageSet,
+                    listOf(Pair(page, listOf(imgElem))),
+                    legacyCustomTemplate,
+                )
+
+            assertTrue(output.contains("STAMP_ADD_IMG (20.0 20.0 \"/images/wm.png\" \"\" \"Fallback Wmk\" \"\" NO_FRAME)"))
+        }
 }
