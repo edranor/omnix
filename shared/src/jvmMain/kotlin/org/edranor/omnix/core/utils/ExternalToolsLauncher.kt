@@ -198,13 +198,6 @@ actual class ExternalToolsLauncher {
         return dir.absolutePath
     }
 
-    actual fun getTransferDir(): String {
-        val userHome = System.getProperty("user.home") ?: "."
-        val dir = java.io.File(userHome, "Documents/Omnix/Data/Imports")
-        if (!dir.exists()) dir.mkdirs()
-        return dir.absolutePath
-    }
-
     actual fun getTempDir(): String {
         return System.getProperty("java.io.tmpdir") ?: "."
     }

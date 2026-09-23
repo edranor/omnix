@@ -47,12 +47,6 @@ interface SettingsRepository {
     /** Updates the default layouts directory path. */
     fun updateDefaultLayoutsLocation(path: String)
 
-    /** Observable state of the default directory for import/export file transfers (legacy). */
-    val defaultTransferLocation: StateFlow<String>
-
-    /** Updates the default transfer directory path (legacy). */
-    fun updateDefaultTransferLocation(path: String)
-
     /** Observable state of the default directory for imported files. */
     val defaultImportLocation: StateFlow<String>
 
@@ -89,11 +83,11 @@ interface SettingsRepository {
     /** Updates the default database workspace directory path. */
     fun updateDefaultDatabaseLocation(path: String)
 
-    /** Observable state of the last selected album ID in the reports feature. */
-    val lastSelectedAlbumId: StateFlow<String>
+    /** Observable state of the last selected page set ID in the reports feature. */
+    val lastSelectedPageSetId: StateFlow<String>
 
-    /** Updates the last selected album ID. */
-    fun updateLastSelectedAlbumId(id: String)
+    /** Updates the last selected page set ID. */
+    fun updateLastSelectedPageSetId(id: String)
 
     /** Observable state of the last selected page ID in the album editor. */
     val lastSelectedPageId: StateFlow<String>

@@ -83,10 +83,6 @@ actual class ExternalToolsLauncher {
         return ""
     }
 
-    actual fun getTransferDir(): String {
-        return ""
-    }
-
     actual fun getTempDir(): String {
         return platform.Foundation.NSTemporaryDirectory()
     }

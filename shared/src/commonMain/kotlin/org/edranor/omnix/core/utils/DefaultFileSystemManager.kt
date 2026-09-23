@@ -47,8 +47,6 @@ class DefaultFileSystemManager(
 
     override fun getExportDir(): String = launcher.getExportDir()
 
-    override fun getTransferDir(): String = launcher.getTransferDir()
-
     override fun getLayoutsDir(): String = launcher.getLayoutsDir()
 
     override fun getReferenceDataDir(): String = launcher.getReferenceDataDir()

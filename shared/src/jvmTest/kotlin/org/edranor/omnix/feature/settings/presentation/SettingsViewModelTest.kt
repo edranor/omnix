@@ -81,14 +81,6 @@ class SettingsViewModelTest {
         }
 
     @org.junit.Test
-    fun testUpdateDefaultTransferLocation() =
-        kotlinx.coroutines.test.runTest {
-            viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultTransferLocation("/transfer"))
-            advanceUntilIdle()
-            kotlin.test.assertEquals("/transfer", viewModel.state.value.defaultTransferLocation)
-        }
-
-    @org.junit.Test
     fun testUpdateDefaultImportLocation() =
         kotlinx.coroutines.test.runTest {
             viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultImportLocation("/import"))

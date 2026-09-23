@@ -43,19 +43,10 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
 
     private fun getDbKey(suffix: String): String = "${_activeDatabaseName.value}.$suffix"
 
-    init {
-        // Clean up legacy unnamespaced keys to prevent cross-database filter leakage
-        removeSetting("last_active_category_id")
-        removeSetting("last_search_query")
-        removeSetting("last_sort_query")
-        removeSetting("last_selected_album_id")
-        removeSetting("last_selected_page_id")
-    }
-
     override fun updateActiveDatabaseName(name: String) {
         upsertSetting("active_database_name", name)
         _activeDatabaseName.value = name
-        _lastSelectedAlbumId.value = getSetting(getDbKey("last_selected_album_id"), "")
+        _lastSelectedPageSetId.value = getSetting(getDbKey("last_selected_page_set_id"), "")
         _lastSelectedPageId.value = getSetting(getDbKey("last_selected_page_id"), "")
         _lastActiveCategoryId.value = getSetting(getDbKey("last_active_category_id"), "")
         _lastSearchQuery.value = getSetting(getDbKey("last_search_query"), "")
@@ -81,14 +72,6 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
     override fun updateDefaultLayoutsLocation(path: String) {
         upsertSetting("default_layouts_location", path)
         _defaultLayoutsLocation.value = path
-    }
-
-    private val _defaultTransferLocation = MutableStateFlow(getSetting("default_transfer_location", ""))
-    override val defaultTransferLocation: StateFlow<String> = _defaultTransferLocation.asStateFlow()
-
-    override fun updateDefaultTransferLocation(path: String) {
-        upsertSetting("default_transfer_location", path)
-        _defaultTransferLocation.value = path
     }
 
     private val _defaultImportLocation = MutableStateFlow(getSetting("default_import_location", ""))
@@ -139,12 +122,12 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
         _defaultDatabaseLocation.value = path
     }
 
-    private val _lastSelectedAlbumId = MutableStateFlow(getSetting(getDbKey("last_selected_album_id"), ""))
-    override val lastSelectedAlbumId: StateFlow<String> = _lastSelectedAlbumId.asStateFlow()
+    private val _lastSelectedPageSetId = MutableStateFlow(getSetting(getDbKey("last_selected_page_set_id"), ""))
+    override val lastSelectedPageSetId: StateFlow<String> = _lastSelectedPageSetId.asStateFlow()
 
-    override fun updateLastSelectedAlbumId(id: String) {
-        upsertSetting(getDbKey("last_selected_album_id"), id)
-        _lastSelectedAlbumId.value = id
+    override fun updateLastSelectedPageSetId(id: String) {
+        upsertSetting(getDbKey("last_selected_page_set_id"), id)
+        _lastSelectedPageSetId.value = id
     }
 
     private val _lastSelectedPageId = MutableStateFlow(getSetting(getDbKey("last_selected_page_id"), ""))

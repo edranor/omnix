@@ -114,11 +114,6 @@ expect class ExternalToolsLauncher() {
     fun getExportDir(): String
 
     /**
-     * Gets the system temporary directory (legacy).
-     */
-    fun getTransferDir(): String
-
-    /**
      * Gets the directory used for storing table and report layouts.
      *
      * @return Path string to the layouts directory.

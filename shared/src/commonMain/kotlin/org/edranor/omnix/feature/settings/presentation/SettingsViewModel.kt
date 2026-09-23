@@ -40,7 +40,6 @@ data class SettingsViewState(
     val showMigrationCompleteDialog: Boolean = false,
     val defaultBackupLocation: String = "",
     val defaultLayoutsLocation: String = "",
-    val defaultTransferLocation: String = "",
     val defaultImportLocation: String = "",
     val defaultExportLocation: String = "",
     val referenceDataLocation: String = "",
@@ -79,8 +78,6 @@ class SettingsViewModel(
         data class UpdateDefaultBackupLocation(val path: String) : Intent
 
         data class UpdateDefaultLayoutsLocation(val path: String) : Intent
-
-        data class UpdateDefaultTransferLocation(val path: String) : Intent
 
         /** Updates default directory for importing CSV or JSON data files. */
         data class UpdateDefaultImportLocation(val path: String) : Intent
@@ -150,12 +147,6 @@ class SettingsViewModel(
             settingsRepository.defaultLayoutsLocation.collect {
                     v ->
                 _state.update { it.copy(defaultLayoutsLocation = v) }
-            }
-        }
-        viewModelScope.launch(dispatcher) {
-            settingsRepository.defaultTransferLocation.collect {
-                    v ->
-                _state.update { it.copy(defaultTransferLocation = v) }
             }
         }
         viewModelScope.launch(dispatcher) {
@@ -237,7 +228,6 @@ class SettingsViewModel(
             is Intent.UpdateFontScaleMultiplier -> settingsRepository.updateFontScaleMultiplier(intent.scale)
             is Intent.UpdateDefaultBackupLocation -> settingsRepository.updateDefaultBackupLocation(intent.path)
             is Intent.UpdateDefaultLayoutsLocation -> settingsRepository.updateDefaultLayoutsLocation(intent.path)
-            is Intent.UpdateDefaultTransferLocation -> settingsRepository.updateDefaultTransferLocation(intent.path)
             is Intent.UpdateDefaultImportLocation -> settingsRepository.updateDefaultImportLocation(intent.path)
             is Intent.UpdateDefaultExportLocation -> settingsRepository.updateDefaultExportLocation(intent.path)
             is Intent.UpdateReferenceDataLocation -> settingsRepository.updateReferenceDataLocation(intent.path)

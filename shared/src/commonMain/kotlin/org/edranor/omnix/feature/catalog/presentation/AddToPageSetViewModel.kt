@@ -250,7 +250,7 @@ class AddToPageSetViewModel(
             val allPageSets = pageSetRepository.getAllPageSets()
 
             if (allPageSets.isNotEmpty()) {
-                val lastPageSetId = settingsRepository.lastSelectedAlbumId.value
+                val lastPageSetId = settingsRepository.lastSelectedPageSetId.value
                 val lastPageId = settingsRepository.lastSelectedPageId.value
 
                 var initialPageSet = allPageSets.find { it.id == lastPageSetId }
@@ -359,7 +359,7 @@ class AddToPageSetViewModel(
 
             pageSetRepository.insertElement(newElement)
 
-            settingsRepository.updateLastSelectedAlbumId(pageSetId)
+            settingsRepository.updateLastSelectedPageSetId(pageSetId)
             settingsRepository.updateLastSelectedPageId(pageId)
 
             onSuccess()
@@ -414,7 +414,7 @@ class AddToPageSetViewModel(
                 pageSetRepository.insertElement(newElement)
             }
 
-            settingsRepository.updateLastSelectedAlbumId(pageSetId)
+            settingsRepository.updateLastSelectedPageSetId(pageSetId)
             settingsRepository.updateLastSelectedPageId(pageId)
 
             onSuccess()
@@ -494,7 +494,7 @@ class AddToPageSetViewModel(
                 ),
             )
 
-            settingsRepository.updateLastSelectedAlbumId(pageSetId)
+            settingsRepository.updateLastSelectedPageSetId(pageSetId)
             settingsRepository.updateLastSelectedPageId(pageId)
 
             onSuccess?.invoke(pageSet)
@@ -541,7 +541,7 @@ class AddToPageSetViewModel(
                 ),
             )
 
-            settingsRepository.updateLastSelectedAlbumId(currentPageSet.id)
+            settingsRepository.updateLastSelectedPageSetId(currentPageSet.id)
             settingsRepository.updateLastSelectedPageId(pageId)
 
             onSuccess?.invoke(page)

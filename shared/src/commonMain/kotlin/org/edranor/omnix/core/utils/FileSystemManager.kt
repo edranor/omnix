@@ -52,9 +52,6 @@ interface FileSystemManager {
     /** Directory for exporting data. */
     fun getExportDir(): String
 
-    /** Legacy system temporary directory. */
-    fun getTransferDir(): String
-
     /** Directory storing table and report layouts. */
     fun getLayoutsDir(): String
 
