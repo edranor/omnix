@@ -155,8 +155,7 @@ class InventoryAllocationViewModel(
     private val categoriesRepository: CategoriesRepository,
     imageRepository: ImageRepository? = null,
 ) : ViewModel() {
-    private val imageRepository: ImageRepository? =
-        imageRepository ?: (referenceItemsRepository as? ImageRepository)
+    private val imageRepository: ImageRepository? = imageRepository
 
     private val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 

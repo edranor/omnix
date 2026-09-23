@@ -15,8 +15,11 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.feature.catalog.data.ImageRepository
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepositoryImpl
+import org.edranor.omnix.feature.catalog.data.TagRepository
+import org.edranor.omnix.feature.catalog.data.VariantsRepository
 import org.edranor.omnix.feature.catalog.domain.CategoryId
 import org.edranor.omnix.feature.catalog.domain.CountryId
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel
@@ -36,6 +39,9 @@ class ItemDetailsViewModelTest {
     private lateinit var driver: JdbcSqliteDriver
     private lateinit var database: OmnixDatabase
     private lateinit var referenceItemsRepository: ReferenceItemsRepositoryImpl
+    private lateinit var imageRepository: ImageRepository
+    private lateinit var tagRepository: TagRepository
+    private lateinit var variantsRepository: VariantsRepository
     private lateinit var categoriesRepository: CategoriesRepository
     private lateinit var dataSourcesRepository: DataSourcesRepository
     private lateinit var inventoryRepository: org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
@@ -62,6 +68,9 @@ class ItemDetailsViewModelTest {
         database = OmnixDatabase(driver)
 
         referenceItemsRepository = ReferenceItemsRepository(database, driver, testDispatcher)
+        imageRepository = ImageRepository(database, testDispatcher)
+        tagRepository = TagRepository(database, testDispatcher)
+        variantsRepository = VariantsRepository(database, dispatcher = testDispatcher)
         categoriesRepository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null), null, testDispatcher)
         dataSourcesRepository = DataSourcesRepository(database, testDispatcher)
         inventoryRepository = org.edranor.omnix.feature.inventory.data.InventoryRepository(database, testDispatcher, driver)
@@ -75,6 +84,9 @@ class ItemDetailsViewModelTest {
                 dataSourcesRepository = dataSourcesRepository,
                 coreSchemaManager = org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(org.edranor.omnix.data.repository.DatabaseSettingsRepository(database, testDispatcher), settingsRepository),
                 inventoryRepository = inventoryRepository,
+                imageRepository = imageRepository,
+                tagRepository = tagRepository,
+                variantsRepository = variantsRepository,
             )
     }
 
@@ -324,14 +336,14 @@ class ItemDetailsViewModelTest {
 
             viewModel.processIntent(ItemDetailsViewModel.Intent.AddImage(byteArrayOf(1, 2, 3), false))
             advanceUntilIdle()
-            val imagesAfterFirst = referenceItemsRepository.getImagesForReferenceItem("item3").first()
+            val imagesAfterFirst = imageRepository.getImagesForReferenceItem("item3").first()
             assertEquals(1, imagesAfterFirst.size)
             val firstImageId = imagesAfterFirst[0].id
             assertEquals(1L, imagesAfterFirst[0].isPrimary)
 
             viewModel.processIntent(ItemDetailsViewModel.Intent.AddImage(byteArrayOf(4, 5, 6), false))
             advanceUntilIdle()
-            val imagesAfterSecond = referenceItemsRepository.getImagesForReferenceItem("item3").first()
+            val imagesAfterSecond = imageRepository.getImagesForReferenceItem("item3").first()
             assertEquals(2, imagesAfterSecond.size)
             val secondImageId = imagesAfterSecond[1].id
             assertEquals(0L, imagesAfterSecond[1].isPrimary)
@@ -340,7 +352,7 @@ class ItemDetailsViewModelTest {
             viewModel.processIntent(ItemDetailsViewModel.Intent.SetPrimaryImage(secondImageId))
             advanceUntilIdle()
 
-            val imagesAfterPrimary = referenceItemsRepository.getImagesForReferenceItem("item3").first()
+            val imagesAfterPrimary = imageRepository.getImagesForReferenceItem("item3").first()
             assertEquals(0L, imagesAfterPrimary.first { it.id == firstImageId }.isPrimary)
             assertEquals(1L, imagesAfterPrimary.first { it.id == secondImageId }.isPrimary)
 
@@ -356,7 +368,7 @@ class ItemDetailsViewModelTest {
             )
             advanceUntilIdle()
 
-            val imagesAfterSave = referenceItemsRepository.getImagesForReferenceItem("item3").first()
+            val imagesAfterSave = imageRepository.getImagesForReferenceItem("item3").first()
             assertEquals(1L, imagesAfterSave.first { it.id == firstImageId }.isPrimary)
             assertEquals(0L, imagesAfterSave.first { it.id == secondImageId }.isPrimary)
         }
@@ -670,7 +682,7 @@ class ItemDetailsViewModelTest {
 
             // Mutate Item 1's images in the database.
             // Item 1's observation flows should be cancelled, so this mutation must NOT leak into active state.
-            referenceItemsRepository.insertImage(
+            imageRepository.insertImage(
                 itemId = "item_leak_1",
                 imageData = byteArrayOf(7, 8, 9),
                 originalFilename = "leak.png",
@@ -792,7 +804,7 @@ class ItemDetailsViewModelTest {
                         catalogCode = null, defaultCatalogName = null, details = emptyMap(),
                     )
                 referenceItemsRepository.insertReferenceItem(item)
-                referenceItemsRepository.insertImage(
+                imageRepository.insertImage(
                     itemId = "rapid_item_$i",
                     imageData = byteArrayOf(i.toByte()),
                     originalFilename = "img_$i.png",

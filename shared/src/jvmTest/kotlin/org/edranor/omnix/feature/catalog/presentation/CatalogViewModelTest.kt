@@ -15,7 +15,9 @@ import kotlinx.coroutines.test.setMain
 import org.edranor.omnix.data.repository.DatabaseSettingsRepository
 import org.edranor.omnix.data.repository.SettingsRepository
 import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.feature.catalog.data.ImageRepository
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.data.VariantsRepository
 import org.edranor.omnix.feature.catalog.domain.VariantType
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.edranor.omnix.ui.components.table.LayoutMode
@@ -33,6 +35,8 @@ class CatalogViewModelTest {
     private lateinit var categoriesRepository: CategoriesRepository
     private lateinit var settingsRepository: SettingsRepository
     private lateinit var databaseSettingsRepository: DatabaseSettingsRepository
+    private lateinit var variantsRepository: VariantsRepository
+    private lateinit var imageRepository: ImageRepository
 
     @Before
     fun setupStaticColumns() {
@@ -60,6 +64,8 @@ class CatalogViewModelTest {
         val settings = com.russhwolf.settings.MapSettings()
         settingsRepository = SettingsRepository(settings)
         databaseSettingsRepository = DatabaseSettingsRepository(database, testDispatcher)
+        variantsRepository = VariantsRepository(database, testDispatcher)
+        imageRepository = ImageRepository(database, testDispatcher)
     }
 
     @After
@@ -133,6 +139,8 @@ class CatalogViewModelTest {
                             databaseSettingsRepository,
                             settingsRepository,
                         ),
+                    variantsRepository = variantsRepository,
+                    imageRepository = imageRepository,
                 )
 
             assertTrue(viewModel.state.value.variantCache.isEmpty())
@@ -228,6 +236,8 @@ class CatalogViewModelTest {
                             databaseSettingsRepository,
                             settingsRepository,
                         ),
+                    variantsRepository = variantsRepository,
+                    imageRepository = imageRepository,
                 )
             viewModel.loadMinorVariants("source1", "ref1")
             runCurrent()
@@ -385,6 +395,8 @@ class CatalogViewModelTest {
                     databaseSettingsRepository,
                     settingsRepository,
                 ),
+            variantsRepository = variantsRepository,
+            imageRepository = imageRepository,
         )
     }
 

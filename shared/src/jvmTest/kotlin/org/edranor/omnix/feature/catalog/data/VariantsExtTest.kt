@@ -18,6 +18,7 @@ import kotlin.test.assertNotNull
 class VariantsExtTest {
     private lateinit var database: OmnixDatabase
     private lateinit var repository: ReferenceItemsRepositoryImpl
+    private lateinit var variantsRepository: VariantsRepository
 
     @BeforeTest
     fun setup() {
@@ -25,6 +26,7 @@ class VariantsExtTest {
         OmnixDatabase.Schema.create(driver)
         database = OmnixDatabase(driver)
         repository = ReferenceItemsRepository(database, driver)
+        variantsRepository = VariantsRepository(database, normalizer = org.edranor.omnix.importer.ColnectVariantNormalizer())
 
         database.collectiblesQueries.insertCategory("cat1", "stamps", "Stamps", "[]", "[]", null)
         database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
@@ -58,7 +60,7 @@ class VariantsExtTest {
             repository.insertReferenceItem(rootItem)
             repository.insertReferenceItem(variantItem)
 
-            repository.normalizeMinorVariantRoots()
+            variantsRepository.normalizeMinorVariantRoots()
 
             val fetchedRoot = repository.getReferenceItemById("root1").first()
             val fetchedVar = repository.getReferenceItemById("var1").first()
@@ -68,7 +70,7 @@ class VariantsExtTest {
             assertEquals("group_123", fetchedRoot.minorVariantRootDataSourceItemId)
             assertEquals("group_123", fetchedVar.minorVariantRootDataSourceItemId)
 
-            val minorVariants = repository.getMinorVariants("src_colnect", "group_123").first()
+            val minorVariants = variantsRepository.getMinorVariants("src_colnect", "group_123").first()
             assertEquals(2, minorVariants.size)
         }
 
@@ -103,7 +105,7 @@ class VariantsExtTest {
             repository.insertReferenceItem(itemA)
             repository.insertReferenceItem(itemB)
 
-            repository.normalizeMinorVariantRoots()
+            variantsRepository.normalizeMinorVariantRoots()
 
             val fetchedA = repository.getReferenceItemById("item_a").first()
             val fetchedB = repository.getReferenceItemById("item_b").first()

@@ -38,6 +38,7 @@ import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.reports.domain.AlbumEasyGenerator
@@ -70,6 +71,7 @@ import org.edranor.omnix.feature.reports.domain.repository.PageSetRepository
  * @param pageTemplateOperationsUseCase Use case managing template file operations and external editing.
  * @param catalogPickerOperationsUseCase Use case managing catalog searches and autocomplete suggestions.
  * @param imageRepository Optional repository for querying image blobs.
+ * @param savedDatasetsRepository Optional repository for managing saved datasets.
  */
 @Suppress("TooManyFunctions")
 class PageEditorViewModel(
@@ -95,9 +97,10 @@ class PageEditorViewModel(
     private val catalogPickerOperationsUseCase: CatalogPickerOperationsUseCase =
         CatalogPickerOperationsUseCase(categoriesRepository, referenceItemsRepository),
     imageRepository: ImageRepository? = null,
+    savedDatasetsRepository: SavedDatasetsRepository? = null,
 ) : ViewModel() {
-    private val imageRepository: ImageRepository? =
-        imageRepository ?: (referenceItemsRepository as? ImageRepository)
+    private val imageRepository: ImageRepository? = imageRepository
+    private val savedDatasetsRepository: SavedDatasetsRepository? = savedDatasetsRepository
 
     private val _state = MutableStateFlow(PageEditorViewState())
 
@@ -243,8 +246,8 @@ class PageEditorViewModel(
         }
         viewModelScope.launch {
             categoriesRepository.getAllCategories().map { cats -> cats.firstOrNull()?.id }.flatMapLatest { categoryId ->
-                if (categoryId != null) {
-                    referenceItemsRepository.getSavedDatasets(categoryId, listOf("CATALOG"))
+                if (categoryId != null && savedDatasetsRepository != null) {
+                    savedDatasetsRepository.getSavedDatasets(categoryId, listOf("CATALOG"))
                 } else {
                     flowOf(emptyList())
                 }
@@ -457,10 +460,10 @@ class PageEditorViewModel(
                 if (ds != null) {
                     val catId = categoriesRepository.getAllCategories().firstOrNull()?.firstOrNull()?.id ?: return@launch
                     val dsModel =
-                        referenceItemsRepository.getSavedDatasets(
+                        savedDatasetsRepository?.getSavedDatasets(
                             catId,
                             listOf("CATALOG"),
-                        ).first().find { it.id == datasetId }
+                        )?.first()?.find { it.id == datasetId }
                     if (dsModel != null) {
                         processIntent(Action.SetPickerDatasetIntent(dsModel))
                     }

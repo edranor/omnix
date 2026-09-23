@@ -17,7 +17,7 @@ class BulkImageImportUseCase(
     imageRepository: ImageRepository? = null,
 ) {
     private val imageRepository: ImageRepository =
-        imageRepository ?: (referenceItemsRepository as? ImageRepository)
+        imageRepository
             ?: throw IllegalArgumentException("ImageRepository must be provided")
     private val mutex = Mutex()
     private var cachedDataSources: List<DataSourceModel>? = null

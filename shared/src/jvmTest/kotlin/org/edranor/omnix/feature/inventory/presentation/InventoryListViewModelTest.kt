@@ -31,6 +31,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.data.SavedDatasetsRepository
 import org.edranor.omnix.feature.inventory.data.InventoryRepository
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.junit.After
@@ -45,6 +46,7 @@ class InventoryListViewModelTest {
     private lateinit var inventoryRepository: InventoryRepository
     private lateinit var categoriesRepository: CategoriesRepository
     private lateinit var referenceItemsRepository: ReferenceItemsRepository
+    private lateinit var savedDatasetsRepository: SavedDatasetsRepository
     private lateinit var settingsRepository: org.edranor.omnix.domain.repository.SettingsRepository
     private lateinit var coreSchemaManager: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager
 
@@ -71,6 +73,7 @@ class InventoryListViewModelTest {
         inventoryRepository = InventoryRepository(database, dispatcher = testDispatcher, driver = driver)
         categoriesRepository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null), null, testDispatcher)
         referenceItemsRepository = ReferenceItemsRepository(database, driver, testDispatcher)
+        savedDatasetsRepository = SavedDatasetsRepository(database, testDispatcher)
         settingsRepository = org.edranor.omnix.data.repository.SettingsRepository(com.russhwolf.settings.MapSettings())
         val dbSettings = org.edranor.omnix.data.repository.DatabaseSettingsRepository(database, testDispatcher)
         coreSchemaManager = org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(dbSettings, settingsRepository)
@@ -87,6 +90,7 @@ class InventoryListViewModelTest {
         referenceItems: ReferenceItemsRepository = referenceItemsRepository,
         settings: org.edranor.omnix.domain.repository.SettingsRepository = settingsRepository,
         schemaManager: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager = coreSchemaManager,
+        savedDatasets: SavedDatasetsRepository = savedDatasetsRepository,
     ): InventoryListViewModel {
         return InventoryListViewModel(
             repository = repository,
@@ -94,6 +98,7 @@ class InventoryListViewModelTest {
             referenceItemsRepository = referenceItems,
             settingsRepository = settings,
             coreSchemaManager = schemaManager,
+            savedDatasetsRepository = savedDatasets,
         )
     }
 

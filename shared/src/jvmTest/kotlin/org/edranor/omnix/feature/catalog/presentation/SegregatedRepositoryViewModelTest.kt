@@ -99,6 +99,9 @@ class SegregatedRepositoryViewModelTest {
         assertNull(pureRepo as? ImageRepositoryInterface)
         assertNull(pureRepo as? VariantsRepositoryInterface)
         assertNull(pureRepo as? TagRepositoryInterface)
+        assertNull(impl as? ImageRepositoryInterface)
+        assertNull(impl as? VariantsRepositoryInterface)
+        assertNull(impl as? TagRepositoryInterface)
     }
 
     @Test

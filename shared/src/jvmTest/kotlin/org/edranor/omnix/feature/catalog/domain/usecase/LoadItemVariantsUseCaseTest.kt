@@ -44,6 +44,7 @@ class LoadItemVariantsUseCaseTest {
     private val testDispatcher = UnconfinedTestDispatcher()
     private lateinit var database: OmnixDatabase
     private lateinit var repository: ReferenceItemsRepositoryImpl
+    private lateinit var variantsRepository: org.edranor.omnix.feature.catalog.data.VariantsRepository
     private lateinit var variantsUseCase: LoadItemVariantsUseCase
 
     @Before
@@ -53,7 +54,8 @@ class LoadItemVariantsUseCaseTest {
         OmnixDatabase.Schema.create(driver)
         database = OmnixDatabase(driver)
         repository = ReferenceItemsRepository(database, driver, testDispatcher)
-        variantsUseCase = LoadItemVariantsUseCase(repository)
+        variantsRepository = org.edranor.omnix.feature.catalog.data.VariantsRepository(database, dispatcher = testDispatcher)
+        variantsUseCase = LoadItemVariantsUseCase(variantsRepository)
 
         runTest(testDispatcher) {
             database.collectiblesQueries.insertCategory("cat1", "C1", "Cat 1", "[]", "[]", null)

@@ -43,10 +43,7 @@ import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.PublisherModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.TransformationRule
-import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
-import org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository
-import org.edranor.omnix.feature.catalog.domain.repository.TagRepository
 import org.edranor.omnix.feature.catalog.domain.repository.TransformationRulesRepository
 import org.edranor.omnix.feature.catalog.domain.repository.VariantsRepository
 import org.edranor.omnix.feature.inventory.data.toDomainModel
@@ -65,22 +62,15 @@ class ReferenceItemsRepositoryImpl(
     private val database: OmnixDatabase,
     private val driver: app.cash.sqldelight.db.SqlDriver,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
-    private val imageRepository: ImageRepository = ImageRepository(database, dispatcher),
-    private val tagRepository: TagRepository = TagRepository(database, dispatcher),
     private val variantsRepository: VariantsRepository = VariantsRepository(database, dispatcher),
     private val publishersRepository: PublishersRepository = PublishersRepository(database, dispatcher),
-    private val savedDatasetsRepository: SavedDatasetsRepository = SavedDatasetsRepository(database, dispatcher),
     private val transformationRulesRepository: TransformationRulesRepository =
         TransformationRulesRepository(
             database,
             org.edranor.omnix.data.repository.DatabaseSettingsRepository(database, dispatcher),
             dispatcher,
         ),
-) : ReferenceItemsRepository,
-    SavedDatasetsRepository by savedDatasetsRepository,
-    ImageRepository by imageRepository,
-    TagRepository by tagRepository,
-    VariantsRepository by variantsRepository {
+) : ReferenceItemsRepository {
     internal val queries = database.collectiblesQueries
     internal val dbDispatcher = dispatcher
 
@@ -702,11 +692,8 @@ class ReferenceItemsRepositoryImpl(
  * @param database Omnix database instance.
  * @param driver SQLDelight driver instance.
  * @param dispatcher Coroutine dispatcher for database operations.
- * @param imageRepository Repository for managing images.
- * @param tagRepository Repository for managing tags.
  * @param variantsRepository Repository for managing variants.
  * @param publishersRepository Repository for managing publishers.
- * @param savedDatasetsRepository Repository for managing saved datasets.
  * @param transformationRulesRepository Repository for managing transformation rules.
  * @return Fully configured [ReferenceItemsRepository].
  */
@@ -715,11 +702,8 @@ fun ReferenceItemsRepository(
     database: OmnixDatabase,
     driver: app.cash.sqldelight.db.SqlDriver,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
-    imageRepository: ImageRepository = ImageRepository(database, dispatcher),
-    tagRepository: TagRepository = TagRepository(database, dispatcher),
     variantsRepository: VariantsRepository = VariantsRepository(database, dispatcher),
     publishersRepository: PublishersRepository = PublishersRepository(database, dispatcher),
-    savedDatasetsRepository: SavedDatasetsRepository = SavedDatasetsRepository(database, dispatcher),
     transformationRulesRepository: TransformationRulesRepository =
         TransformationRulesRepository(
             database,
@@ -731,10 +715,7 @@ fun ReferenceItemsRepository(
         database = database,
         driver = driver,
         dispatcher = dispatcher,
-        imageRepository = imageRepository,
-        tagRepository = tagRepository,
         variantsRepository = variantsRepository,
         publishersRepository = publishersRepository,
-        savedDatasetsRepository = savedDatasetsRepository,
         transformationRulesRepository = transformationRulesRepository,
     )

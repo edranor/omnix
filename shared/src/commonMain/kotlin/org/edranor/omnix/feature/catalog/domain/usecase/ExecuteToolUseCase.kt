@@ -20,7 +20,7 @@ import kotlin.io.encoding.ExperimentalEncodingApi
 class ExecuteToolUseCase(
     private val toolExecutor: ToolExecutor,
     private val repository: ReferenceItemsRepository,
-    private val imageRepository: ImageRepository? = repository as? ImageRepository,
+    private val imageRepository: ImageRepository? = null,
 ) {
     /**
      * Executes a tool against an individual reference item and updates the item if instructed.

@@ -45,10 +45,8 @@ class OmnixJsonImporter(
     imageRepository: ImageRepository? = null,
     private val settingsRepository: org.edranor.omnix.domain.repository.SettingsRepository? = null,
 ) {
-    private val variantsRepository: VariantsRepository? =
-        variantsRepository ?: (referenceItemsRepository as? VariantsRepository)
-    private val imageRepository: ImageRepository? =
-        imageRepository ?: (referenceItemsRepository as? ImageRepository)
+    private val variantsRepository: VariantsRepository? = variantsRepository
+    private val imageRepository: ImageRepository? = imageRepository
 
     private val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 

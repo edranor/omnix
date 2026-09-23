@@ -19,7 +19,8 @@ class BulkImageImportCollisionTest {
         OmnixDatabase.Schema.create(driver)
         database = OmnixDatabase(driver)
         val repository = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver)
-        useCase = BulkImageImportUseCase(repository)
+        val imageRepository = org.edranor.omnix.feature.catalog.data.ImageRepository(database)
+        useCase = BulkImageImportUseCase(repository, imageRepository)
         database.collectiblesQueries.insertCategory("CAT-1", "code", "Stamps", "[]", "[]", null)
         database.collectiblesQueries.insertDataSource("DS-1", "Colnect", "Cn")
 

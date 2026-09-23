@@ -133,8 +133,8 @@ class ImportOrchestrator(
                 result.settingsToImport?.let { combinedSettings.putAll(it) }
             }
         }
-        val refRepo = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver)
-        refRepo.normalizeMinorVariantRoots()
+        val variantsRepo = org.edranor.omnix.feature.catalog.data.VariantsRepository(database)
+        variantsRepo.normalizeMinorVariantRoots()
         onComplete(totalImported, combinedSettings)
     }
 }

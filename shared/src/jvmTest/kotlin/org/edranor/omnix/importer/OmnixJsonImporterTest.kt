@@ -39,6 +39,7 @@ class OmnixJsonImporterTest {
     private lateinit var driver: SqlDriver
     private lateinit var importer: OmnixJsonImporter
     private lateinit var referenceItemsRepository: ReferenceItemsRepositoryImpl
+    private lateinit var variantsRepository: org.edranor.omnix.feature.catalog.data.VariantsRepository
 
     @BeforeTest
     fun setup() {
@@ -46,6 +47,7 @@ class OmnixJsonImporterTest {
         OmnixDatabase.Schema.create(driver)
         database = OmnixDatabase(driver)
         referenceItemsRepository = ReferenceItemsRepository(database, driver)
+        variantsRepository = org.edranor.omnix.feature.catalog.data.VariantsRepository(database, normalizer = org.edranor.omnix.importer.ColnectVariantNormalizer())
 
         importer =
             OmnixJsonImporter(
@@ -54,6 +56,7 @@ class OmnixJsonImporterTest {
                 PublishersRepository(database),
                 referenceItemsRepository,
                 DataSourcesRepository(database),
+                variantsRepository = variantsRepository,
             )
     }
 
@@ -314,7 +317,7 @@ class OmnixJsonImporterTest {
             assertEquals("coin_1893_hash1", item1.minorVariantRootDataSourceItemId)
             assertEquals("coin_1893_hash1", item2.minorVariantRootDataSourceItemId)
 
-            val variants = referenceItemsRepository.getMinorVariants("src_colnect", "coin_1893_hash1").first()
+            val variants = variantsRepository.getMinorVariants("src_colnect", "coin_1893_hash1").first()
             assertEquals(2, variants.size)
         }
 

@@ -40,6 +40,7 @@ class JsonExporterTest {
     private lateinit var exporter: JsonExporter
     private lateinit var categoriesRepository: CategoriesRepository
     private lateinit var referenceItemsRepository: org.edranor.omnix.feature.catalog.data.ReferenceItemsRepositoryImpl
+    private lateinit var imageRepository: org.edranor.omnix.feature.catalog.data.ImageRepository
 
     @BeforeTest
     fun setup() {
@@ -49,6 +50,7 @@ class JsonExporterTest {
 
         categoriesRepository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null))
         referenceItemsRepository = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver)
+        imageRepository = org.edranor.omnix.feature.catalog.data.ImageRepository(database)
         exporter =
             JsonExporter(
                 categoriesRepository,
@@ -57,6 +59,7 @@ class JsonExporterTest {
                 PublishersRepository(database),
                 org.edranor.omnix.data.repository.DatabaseSettingsRepository(database),
                 referenceItemsRepository,
+                imageRepository = imageRepository,
             )
     }
 
@@ -128,7 +131,7 @@ class JsonExporterTest {
                 )
             referenceItemsRepository.insertReferenceItem(item)
             val rawBytes = byteArrayOf(1, 2, 3, 4)
-            referenceItemsRepository.insertImage(item.id, rawBytes, "sample.png")
+            imageRepository.insertImage(item.id, rawBytes, "sample.png")
 
             val json = exporter.exportJson(listOf(item), catId, includeImages = true)
 

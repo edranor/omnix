@@ -59,7 +59,7 @@ import org.koin.dsl.module
 val appModule =
     module {
         factory { org.edranor.omnix.exporter.CsvExporter(get(), get(), get(), get(), get()) }
-        factory { org.edranor.omnix.exporter.JsonExporter(get(), get(), get(), get(), get(), get()) }
+        factory { org.edranor.omnix.exporter.JsonExporter(get(), get(), get(), get(), get(), get(), get()) }
         factory {
             org.edranor.omnix.feature.catalog.domain.usecase.ExportUseCases(
                 get(),
@@ -157,6 +157,7 @@ val appModule =
                 toolExecutor = getOrNull(),
                 customToolsManager = getOrNull(),
                 imageRepository = get(),
+                savedDatasetsRepository = get(),
             )
         }
         factory {
@@ -184,6 +185,7 @@ val appModule =
                 albumEasyRunner = get(),
                 categoriesRepository = get(),
                 imageRepository = get(),
+                savedDatasetsRepository = get(),
             )
         }
     }
@@ -216,11 +218,8 @@ val repositoryModule =
             org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(
                 database = get(),
                 driver = get(),
-                imageRepository = get(),
-                tagRepository = get(),
                 variantsRepository = get(),
                 publishersRepository = get(),
-                savedDatasetsRepository = get(),
                 transformationRulesRepository = get(),
             )
         }

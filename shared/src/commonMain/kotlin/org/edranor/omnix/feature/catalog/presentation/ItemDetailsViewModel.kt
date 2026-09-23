@@ -110,14 +110,9 @@ class ItemDetailsViewModel(
     tagRepository: TagRepository? = null,
     variantsRepository: VariantsRepository? = null,
 ) : ViewModel() {
-    private val imageRepository: ImageRepository? =
-        imageRepository ?: (referenceItemsRepository as? ImageRepository)
-
-    private val tagRepository: TagRepository? =
-        tagRepository ?: (referenceItemsRepository as? TagRepository)
-
-    private val variantsRepository: VariantsRepository? =
-        variantsRepository ?: (referenceItemsRepository as? VariantsRepository)
+    private val imageRepository: ImageRepository? = imageRepository
+    private val tagRepository: TagRepository? = tagRepository
+    private val variantsRepository: VariantsRepository? = variantsRepository
 
     private val executeToolUseCase: ExecuteToolUseCase? =
         executeToolUseCase ?: if (toolExecutor != null) {

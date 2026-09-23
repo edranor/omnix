@@ -103,8 +103,7 @@ class JsonExporter(
     private val referenceItemsRepository: ReferenceItemsRepository,
     imageRepository: ImageRepository? = null,
 ) {
-    private val imageRepository: ImageRepository? =
-        imageRepository ?: (referenceItemsRepository as? ImageRepository)
+    private val imageRepository: ImageRepository? = imageRepository
 
     /**
      * Exports reference items to a JSON string formatted for Omnix import.

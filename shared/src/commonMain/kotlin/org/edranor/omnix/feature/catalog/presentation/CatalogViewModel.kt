@@ -111,10 +111,8 @@ class CatalogViewModel(
     bulkInventoryOperationsUseCase: BulkInventoryOperationsUseCase? = null,
     customToolActionCoordinator: CustomToolActionCoordinator? = null,
 ) : ViewModel() {
-    private val variantsRepository: VariantsRepository? =
-        variantsRepository ?: (repository as? VariantsRepository)
-    private val imageRepository: ImageRepository? =
-        imageRepository ?: (repository as? ImageRepository)
+    private val variantsRepository: VariantsRepository? = variantsRepository
+    private val imageRepository: ImageRepository? = imageRepository
     private val imageManagementUseCases: ImageManagementUseCases? =
         imageManagementUseCases ?: this.imageRepository?.let { ImageManagementUseCases(it) }
     private val executeToolUseCase: ExecuteToolUseCase? =

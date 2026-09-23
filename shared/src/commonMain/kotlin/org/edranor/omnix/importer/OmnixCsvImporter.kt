@@ -48,8 +48,7 @@ class OmnixCsvImporter(
     private val dataSourcesRepository: DataSourcesRepository,
     variantsRepository: VariantsRepository? = null,
 ) {
-    private val variantsRepository: VariantsRepository? =
-        variantsRepository ?: (referenceItemsRepository as? VariantsRepository)
+    private val variantsRepository: VariantsRepository? = variantsRepository
 
     @Suppress("CyclomaticComplexMethod")
     private val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }

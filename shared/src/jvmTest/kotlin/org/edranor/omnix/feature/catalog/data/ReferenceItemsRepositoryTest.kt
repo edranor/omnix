@@ -42,6 +42,9 @@ class ReferenceItemsRepositoryTest {
     private lateinit var database: OmnixDatabase
     private lateinit var repository: ReferenceItemsRepositoryImpl
     private lateinit var categoriesRepository: CategoriesRepository
+    private lateinit var tagRepository: TagRepository
+    private lateinit var variantsRepository: VariantsRepository
+    private lateinit var imageRepository: ImageRepository
 
     @Before
     fun setup() {
@@ -52,6 +55,9 @@ class ReferenceItemsRepositoryTest {
         val testDispatcher = UnconfinedTestDispatcher()
         repository = ReferenceItemsRepository(database, driver, testDispatcher)
         categoriesRepository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null), null, testDispatcher)
+        tagRepository = TagRepository(database, testDispatcher)
+        variantsRepository = VariantsRepository(database, normalizer = org.edranor.omnix.importer.ColnectVariantNormalizer(), dispatcher = testDispatcher)
+        imageRepository = ImageRepository(database, testDispatcher)
     }
 
     @Test
@@ -161,7 +167,7 @@ class ReferenceItemsRepositoryTest {
                 ),
             )
 
-            val tags = repository.getAllTags().first()
+            val tags = tagRepository.getAllTags().first()
             assertEquals(listOf("Animals", "Birds", "Cats", "Dogs"), tags)
         }
 
@@ -259,20 +265,20 @@ class ReferenceItemsRepositoryTest {
             )
 
             val dummyBytes = byteArrayOf(1, 2, 3, 4, 5)
-            repository.insertImage(itemId, dummyBytes, "DATABASE_BLOB")
+            imageRepository.insertImage(itemId, dummyBytes, "DATABASE_BLOB")
 
             val image = database.collectiblesQueries.getPrimaryImageForReferenceItem(itemId).executeAsOneOrNull()
             assertEquals("DATABASE_BLOB", image?.original_filename)
-            val imageData = image?.id?.let { repository.getImageBlob(it) }
+            val imageData = image?.id?.let { imageRepository.getImageBlob(it) }
             assertEquals(5, imageData?.size)
             assertEquals(dummyBytes.toList(), imageData?.toList())
 
-            val images = repository.getImagesForReferenceItem(itemId).first()
+            val images = imageRepository.getImagesForReferenceItem(itemId).first()
             assertEquals(1, images.size)
             assertNotNull(images[0].imageData)
             assertEquals(dummyBytes.toList(), images[0].imageData?.toList())
 
-            val allImages = repository.getAllReferenceItemImages()
+            val allImages = imageRepository.getAllReferenceItemImages()
             val insertedImage = allImages.find { it.id == images[0].id }
             assertNotNull(insertedImage)
             assertNotNull(insertedImage.imageData)
@@ -290,17 +296,17 @@ class ReferenceItemsRepositoryTest {
 
             val imageBytes1 = byteArrayOf(10, 20, 30)
             val imageBytes2 = byteArrayOf(40, 50, 60)
-            repository.insertImage(itemId, imageBytes1, "front.png")
-            repository.insertImage(itemId, imageBytes2, "back.png")
+            imageRepository.insertImage(itemId, imageBytes1, "front.png")
+            imageRepository.insertImage(itemId, imageBytes2, "back.png")
 
-            val images = repository.getImagesForReferenceItem(itemId).first()
+            val images = imageRepository.getImagesForReferenceItem(itemId).first()
             assertEquals(2, images.size)
             assertNotNull(images[0].imageData)
             assertEquals(imageBytes1.toList(), images[0].imageData?.toList())
             assertNotNull(images[1].imageData)
             assertEquals(imageBytes2.toList(), images[1].imageData?.toList())
 
-            val allImages = repository.getAllReferenceItemImages()
+            val allImages = imageRepository.getAllReferenceItemImages()
             val allForThisItem = allImages.filter { it.referenceItemId == itemId }
             assertEquals(2, allForThisItem.size)
             val allMap = allForThisItem.associateBy { it.originalFilename }
@@ -324,9 +330,9 @@ class ReferenceItemsRepositoryTest {
             val identicalBytes = byteArrayOf(9, 9, 9, 9, 9)
 
             // Upload to first item
-            repository.insertImage(item1Id, identicalBytes, "image1")
+            imageRepository.insertImage(item1Id, identicalBytes, "image1")
             // Upload to second item
-            repository.insertImage(item2Id, identicalBytes, "image2")
+            imageRepository.insertImage(item2Id, identicalBytes, "image2")
 
             val imageCount = database.collectiblesQueries.countImages().executeAsOne()
             assertEquals(1L, imageCount, "Images table should only have 1 row for identical blobs")
@@ -341,20 +347,20 @@ class ReferenceItemsRepositoryTest {
             val itemId = "item_primary_test"
             repository.insertReferenceItem(createDummyItem(itemId, "Item Primary Test"))
 
-            val id1 = repository.insertImage(itemId, byteArrayOf(1), "img1.png", isPrimary = true, sortOrder = 0)
-            val id2 = repository.insertImage(itemId, byteArrayOf(2), "img2.png", isPrimary = false, sortOrder = 1)
-            val id3 = repository.insertImage(itemId, byteArrayOf(3), "img3.png", isPrimary = false, sortOrder = 2)
+            val id1 = imageRepository.insertImage(itemId, byteArrayOf(1), "img1.png", isPrimary = true, sortOrder = 0)
+            val id2 = imageRepository.insertImage(itemId, byteArrayOf(2), "img2.png", isPrimary = false, sortOrder = 1)
+            val id3 = imageRepository.insertImage(itemId, byteArrayOf(3), "img3.png", isPrimary = false, sortOrder = 2)
 
             // Initially img1 is primary
-            val initialImages = repository.getImagesForReferenceItem(itemId).first()
+            val initialImages = imageRepository.getImagesForReferenceItem(itemId).first()
             assertEquals(1L, initialImages.first { it.id == id1 }.isPrimary)
             assertEquals(0L, initialImages.first { it.id == id2 }.isPrimary)
             assertEquals(0L, initialImages.first { it.id == id3 }.isPrimary)
 
             // Set img2 as primary
-            repository.setPrimaryImage(itemId, id2)
+            imageRepository.setPrimaryImage(itemId, id2)
 
-            val updatedImages = repository.getImagesForReferenceItem(itemId).first()
+            val updatedImages = imageRepository.getImagesForReferenceItem(itemId).first()
             assertEquals(0L, updatedImages.first { it.id == id1 }.isPrimary)
             assertEquals(1L, updatedImages.first { it.id == id2 }.isPrimary)
             assertEquals(0L, updatedImages.first { it.id == id3 }.isPrimary)
@@ -364,9 +370,9 @@ class ReferenceItemsRepositoryTest {
             assertEquals(id2, primaryFromQuery.id)
 
             // Set img3 as primary using setReferenceItemImagePrimary
-            repository.setReferenceItemImagePrimary(itemId, id3)
+            imageRepository.setReferenceItemImagePrimary(itemId, id3)
 
-            val finalImages = repository.getImagesForReferenceItem(itemId).first()
+            val finalImages = imageRepository.getImagesForReferenceItem(itemId).first()
             assertEquals(0L, finalImages.first { it.id == id1 }.isPrimary)
             assertEquals(0L, finalImages.first { it.id == id2 }.isPrimary)
             assertEquals(1L, finalImages.first { it.id == id3 }.isPrimary)
@@ -386,24 +392,24 @@ class ReferenceItemsRepositoryTest {
             repository.insertReferenceItem(createDummyItem(itemA, "Item A"))
             repository.insertReferenceItem(createDummyItem(itemB, "Item B"))
 
-            val idA1 = repository.insertImage(itemA, byteArrayOf(1), "a1.png", isPrimary = true, sortOrder = 0)
-            val idA2 = repository.insertImage(itemA, byteArrayOf(2), "a2.png", isPrimary = false, sortOrder = 1)
+            val idA1 = imageRepository.insertImage(itemA, byteArrayOf(1), "a1.png", isPrimary = true, sortOrder = 0)
+            val idA2 = imageRepository.insertImage(itemA, byteArrayOf(2), "a2.png", isPrimary = false, sortOrder = 1)
 
-            val idB1 = repository.insertImage(itemB, byteArrayOf(3), "b1.png", isPrimary = true, sortOrder = 0)
-            val idB2 = repository.insertImage(itemB, byteArrayOf(4), "b2.png", isPrimary = false, sortOrder = 1)
+            val idB1 = imageRepository.insertImage(itemB, byteArrayOf(3), "b1.png", isPrimary = true, sortOrder = 0)
+            val idB2 = imageRepository.insertImage(itemB, byteArrayOf(4), "b2.png", isPrimary = false, sortOrder = 1)
 
             // Both items have their respective first image as primary
-            assertEquals(1L, repository.getImagesForReferenceItem(itemA).first().first { it.id == idA1 }.isPrimary)
-            assertEquals(1L, repository.getImagesForReferenceItem(itemB).first().first { it.id == idB1 }.isPrimary)
+            assertEquals(1L, imageRepository.getImagesForReferenceItem(itemA).first().first { it.id == idA1 }.isPrimary)
+            assertEquals(1L, imageRepository.getImagesForReferenceItem(itemB).first().first { it.id == idB1 }.isPrimary)
 
             // Setting primary on Item A should not affect Item B
-            repository.setPrimaryImage(itemA, idA2)
+            imageRepository.setPrimaryImage(itemA, idA2)
 
-            val imagesA = repository.getImagesForReferenceItem(itemA).first()
+            val imagesA = imageRepository.getImagesForReferenceItem(itemA).first()
             assertEquals(0L, imagesA.first { it.id == idA1 }.isPrimary)
             assertEquals(1L, imagesA.first { it.id == idA2 }.isPrimary)
 
-            val imagesB = repository.getImagesForReferenceItem(itemB).first()
+            val imagesB = imageRepository.getImagesForReferenceItem(itemB).first()
             assertEquals(1L, imagesB.first { it.id == idB1 }.isPrimary)
             assertEquals(0L, imagesB.first { it.id == idB2 }.isPrimary)
         }
@@ -419,18 +425,18 @@ class ReferenceItemsRepositoryTest {
             repository.insertReferenceItem(createDummyItem(itemA, "Item Insert A"))
             repository.insertReferenceItem(createDummyItem(itemB, "Item Insert B"))
 
-            val idA1 = repository.insertImage(itemA, byteArrayOf(1), "a1.png", isPrimary = true, sortOrder = 0)
-            val idB1 = repository.insertImage(itemB, byteArrayOf(2), "b1.png", isPrimary = true, sortOrder = 0)
+            val idA1 = imageRepository.insertImage(itemA, byteArrayOf(1), "a1.png", isPrimary = true, sortOrder = 0)
+            val idB1 = imageRepository.insertImage(itemB, byteArrayOf(2), "b1.png", isPrimary = true, sortOrder = 0)
 
             // Insert a new primary image into itemA
-            val idA2 = repository.insertImage(itemA, byteArrayOf(3), "a2.png", isPrimary = true, sortOrder = 1)
+            val idA2 = imageRepository.insertImage(itemA, byteArrayOf(3), "a2.png", isPrimary = true, sortOrder = 1)
 
-            val imagesA = repository.getImagesForReferenceItem(itemA).first()
+            val imagesA = imageRepository.getImagesForReferenceItem(itemA).first()
             assertEquals(0L, imagesA.first { it.id == idA1 }.isPrimary)
             assertEquals(1L, imagesA.first { it.id == idA2 }.isPrimary)
 
             // Item B must remain untouched
-            val imagesB = repository.getImagesForReferenceItem(itemB).first()
+            val imagesB = imageRepository.getImagesForReferenceItem(itemB).first()
             assertEquals(1L, imagesB.first { it.id == idB1 }.isPrimary)
         }
 
@@ -597,15 +603,15 @@ class ReferenceItemsRepositoryTest {
             assertEquals("ovp_root", fetched.overprintRootDataSourceItemId)
             assertEquals("ovp_root", fetched.overprintRootSourceRef)
 
-            val majorVariants = repository.getMajorVariants("src_colnect", "maj_root").first()
+            val majorVariants = variantsRepository.getMajorVariants("src_colnect", "maj_root").first()
             assertEquals(1, majorVariants.size)
             assertEquals("item-var", majorVariants[0].id)
 
-            val minorVariants = repository.getMinorVariants("src_colnect", "min_root").first()
+            val minorVariants = variantsRepository.getMinorVariants("src_colnect", "min_root").first()
             assertEquals(1, minorVariants.size)
             assertEquals("item-var", minorVariants[0].id)
 
-            val overprintVariants = repository.getOverprintVariants("src_colnect", "ovp_root").first()
+            val overprintVariants = variantsRepository.getOverprintVariants("src_colnect", "ovp_root").first()
             assertEquals(1, overprintVariants.size)
             assertEquals("item-var", overprintVariants[0].id)
         }

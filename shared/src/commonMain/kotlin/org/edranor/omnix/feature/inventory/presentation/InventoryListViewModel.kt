@@ -33,6 +33,7 @@ import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.ToolExecutor
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository
 import org.edranor.omnix.feature.catalog.domain.usecase.CategorySchemaUseCases
 import org.edranor.omnix.feature.catalog.domain.usecase.CustomToolActionCoordinator
 import org.edranor.omnix.feature.catalog.domain.usecase.ExecuteToolUseCase
@@ -91,6 +92,7 @@ data class InventoryListViewState(
  * @param imageRepository Optional repository for querying image blobs.
  * @param queryFilterCoordinator Coordinator managing search, sort, and category filtering.
  * @param customToolActionCoordinator Coordinator managing custom tool execution workflows.
+ * @param savedDatasetsRepository Optional repository for managing saved datasets.
  */
 class InventoryListViewModel(
     private val repository: InventoryRepository,
@@ -106,9 +108,10 @@ class InventoryListViewModel(
     imageRepository: ImageRepository? = null,
     queryFilterCoordinator: QueryFilterCoordinator? = null,
     customToolActionCoordinator: CustomToolActionCoordinator? = null,
+    savedDatasetsRepository: SavedDatasetsRepository? = null,
 ) : ViewModel() {
-    private val imageRepository: ImageRepository? =
-        imageRepository ?: (referenceItemsRepository as? ImageRepository)
+    private val imageRepository: ImageRepository? = imageRepository
+    private val savedDatasetsRepository: SavedDatasetsRepository? = savedDatasetsRepository
 
     private val executeToolUseCase: ExecuteToolUseCase? =
         if (toolExecutor != null) {
@@ -169,7 +172,7 @@ class InventoryListViewModel(
     @OptIn(ExperimentalCoroutinesApi::class)
     val savedDatasets: StateFlow<List<org.edranor.omnix.feature.catalog.domain.SavedDatasetModel>> =
         _state.map { it.activeCategoryId }.filterNotNull().distinctUntilChanged().flatMapLatest { categoryId ->
-            referenceItemsRepository.getSavedDatasets(categoryId, listOf("CATALOG", "INVENTORY"))
+            savedDatasetsRepository?.getSavedDatasets(categoryId, listOf("CATALOG", "INVENTORY")) ?: flowOf(emptyList())
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     init {
@@ -220,7 +223,7 @@ class InventoryListViewModel(
     ) {
         val categoryId = _state.value.activeCategoryId ?: return
         viewModelScope.launch {
-            referenceItemsRepository.saveDataset(categoryId, name, query, sortQuery)
+            savedDatasetsRepository?.saveDataset(categoryId, name, query, sortQuery)
         }
     }
 
@@ -231,7 +234,7 @@ class InventoryListViewModel(
      */
     fun deleteDataset(id: String) {
         viewModelScope.launch {
-            referenceItemsRepository.deleteDataset(id)
+            savedDatasetsRepository?.deleteDataset(id)
         }
     }
 
@@ -248,7 +251,7 @@ class InventoryListViewModel(
         sortQuery: String?,
     ) {
         viewModelScope.launch {
-            referenceItemsRepository.updateDataset(id, query, sortQuery)
+            savedDatasetsRepository?.updateDataset(id, query, sortQuery)
         }
     }
 
@@ -263,7 +266,7 @@ class InventoryListViewModel(
         newName: String,
     ) {
         viewModelScope.launch {
-            referenceItemsRepository.renameDataset(id, newName)
+            savedDatasetsRepository?.renameDataset(id, newName)
         }
     }
 
