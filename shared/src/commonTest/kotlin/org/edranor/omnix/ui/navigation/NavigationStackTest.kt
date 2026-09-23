@@ -133,10 +133,10 @@ class NavigationStackTest {
         nav.navigateTo(AppDestination.PageSets)
         assertEquals(2, nav.size)
 
-        nav.replaceCurrent(AppDestination.Albums)
-        assertEquals(AppDestination.Albums, nav.currentDestination)
+        nav.replaceCurrent(AppDestination.Settings)
+        assertEquals(AppDestination.Settings, nav.currentDestination)
         assertEquals(2, nav.size)
-        assertEquals(listOf(AppDestination.Catalog, AppDestination.Albums), nav.stack)
+        assertEquals(listOf(AppDestination.Catalog, AppDestination.Settings), nav.stack)
     }
 
     @Test

@@ -253,7 +253,7 @@ fun App(
                                     navigationStack.popBack(fallback = AppDestination.Catalog)
                                 },
                             )
-                        is AppDestination.PageSets, is AppDestination.Albums ->
+                        is AppDestination.PageSets ->
                             org.edranor.omnix.feature.reports.ui.PageSetListScreen(
                                 onBack = { navigationStack.popBack(fallback = AppDestination.Catalog) },
                                 onViewPageSet = { navigationStack.navigateTo(AppDestination.PageSetEditor(it)) },
@@ -266,13 +266,6 @@ fun App(
                                 pageSetId = dest.pageSetId,
                                 onBack = { navigationStack.popBack(fallback = AppDestination.PageSets) },
                                 onOpenPage = { pageId -> navigationStack.navigateTo(AppDestination.PageEditor(pageId, dest.pageSetId)) },
-                                viewModel = org.koin.compose.viewmodel.koinViewModel(),
-                            )
-                        is AppDestination.AlbumEditor ->
-                            org.edranor.omnix.feature.reports.ui.PageSetEditorScreen(
-                                pageSetId = dest.albumId,
-                                onBack = { navigationStack.popBack(fallback = AppDestination.PageSets) },
-                                onOpenPage = { pageId -> navigationStack.navigateTo(AppDestination.PageEditor(pageId, dest.albumId)) },
                                 viewModel = org.koin.compose.viewmodel.koinViewModel(),
                             )
                         is AppDestination.PageEditor ->

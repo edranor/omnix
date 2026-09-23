@@ -101,7 +101,6 @@ data class DrawerConfigurationActions(
  * @param modifier Modifier to apply to the navigation drawer container.
  * @param content The main screen content to display inside the drawer container.
  */
-@Suppress("DEPRECATION")
 @Composable
 fun AppNavigationDrawer(
     drawerState: DrawerState,
@@ -169,10 +168,8 @@ fun AppNavigationDrawer(
                     label = { Text("Page Sets & Reports") },
                     selected =
                         currentDestination == AppDestination.PageSets ||
-                            currentDestination == AppDestination.Albums ||
                             currentDestination is AppDestination.Templates ||
                             currentDestination is AppDestination.PageSetEditor ||
-                            currentDestination is AppDestination.AlbumEditor ||
                             currentDestination is AppDestination.PageEditor,
                     onClick = { pageSetsMenuExpanded = !pageSetsMenuExpanded },
                     modifier = Modifier.padding(Dimens.paddingSmall),
@@ -188,9 +185,7 @@ fun AppNavigationDrawer(
                         label = { Text("Page Sets") },
                         selected =
                             currentDestination == AppDestination.PageSets ||
-                                currentDestination == AppDestination.Albums ||
                                 currentDestination is AppDestination.PageSetEditor ||
-                                currentDestination is AppDestination.AlbumEditor ||
                                 currentDestination is AppDestination.PageEditor,
                         onClick = {
                             scope.launch { drawerState.close() }

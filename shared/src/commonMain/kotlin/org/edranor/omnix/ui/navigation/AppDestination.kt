@@ -60,10 +60,6 @@ sealed class AppDestination {
     /** Destination for the page sets list screen. */
     data object PageSets : AppDestination()
 
-    /** Legacy alias for the page sets list screen. */
-    @Deprecated("Use PageSets instead")
-    data object Albums : AppDestination()
-
     /**
      * Destination for editing a specific page set.
      *
@@ -72,23 +68,12 @@ sealed class AppDestination {
     data class PageSetEditor(val pageSetId: String) : AppDestination()
 
     /**
-     * Legacy alias for editing a specific page set.
-     *
-     * @property albumId Unique identifier of the page set (album) being edited.
-     */
-    @Deprecated("Use PageSetEditor instead")
-    data class AlbumEditor(val albumId: String) : AppDestination()
-
-    /**
      * Destination for editing a specific printable page within a page set.
      *
      * @property pageId Unique identifier of the specific page within the page set.
      * @property pageSetId Unique identifier of the parent page set containing this page.
      */
-    data class PageEditor(val pageId: String, val pageSetId: String) : AppDestination() {
-        /** Legacy property returning [pageSetId] for backwards compatibility. */
-        val albumId: String get() = pageSetId
-    }
+    data class PageEditor(val pageId: String, val pageSetId: String) : AppDestination()
 
     /**
      * Destination for viewing and editing item details.
