@@ -64,7 +64,7 @@ class ReferenceDataOverridesManagerTest {
             ReferenceDataOverrides(
                 globalDefaultCatalog = "SG",
                 categories = listOf(CategorySeed(name = "Stamps", code = "stamps", defaultCatalog = "SG")),
-                countries = listOf(CountrySeed(name = "France", code = "FR", shortName = "FRA")),
+                countries = listOf(CountrySeed(name = "France", code = "FR", displayName = "FRA")),
                 locations =
                     listOf(
                         LocationSeed(name = "Box 1", type = "Box"),

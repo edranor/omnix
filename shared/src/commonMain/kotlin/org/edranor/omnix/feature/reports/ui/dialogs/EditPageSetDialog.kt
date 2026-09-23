@@ -61,7 +61,7 @@ fun EditPageSetDialog(
     onDismiss: () -> Unit,
 ) {
     var name by remember { mutableStateOf(pageSet.name) }
-    var header by remember { mutableStateOf(pageSet.header ?: pageSet.title ?: "") }
+    var header by remember { mutableStateOf(pageSet.header ?: "") }
     var headerFont by remember { mutableStateOf(pageSet.headerFont ?: "TB") }
     var headerFontSize by remember { mutableStateOf((pageSet.headerFontSize ?: 24.0).toString()) }
     var selectedPreset by remember { mutableStateOf(PageSizePreset.fromDimensions(pageSet.pageWidth, pageSet.pageHeight)) }

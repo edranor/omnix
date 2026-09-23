@@ -146,6 +146,3 @@ interface PageSetRepository {
         elements: List<PageElementModel>,
     )
 }
-
-@Deprecated("Use PageSetRepository instead", ReplaceWith("PageSetRepository"))
-typealias AlbumRepository = PageSetRepository

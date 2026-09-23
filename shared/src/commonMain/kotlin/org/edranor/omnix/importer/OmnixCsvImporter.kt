@@ -142,7 +142,7 @@ class OmnixCsvImporter(
                     try {
                         val countryModel = Json.decodeFromString<CountryModel>(omnixCountryJson)
                         countryCode = countryModel.code
-                        countryShortName = countryModel.shortName
+                        countryShortName = countryModel.displayName
                         parsedCountryId = countryModel.id
                     } catch (e: Exception) {
                         println("Failed to parse omnix_country: $e")

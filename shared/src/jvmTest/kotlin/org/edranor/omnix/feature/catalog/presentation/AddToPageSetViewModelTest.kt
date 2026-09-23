@@ -82,14 +82,12 @@ class AddToPageSetViewModelTest {
             assertEquals("Great Britain 1952-1970", state.selectedPageSet?.name)
             assertEquals(1, state.pages.size)
             assertEquals("Page 1", state.selectedPage?.name)
-            assertEquals("Page 1", state.selectedPage?.title)
 
             // Now add another page
             viewModel.createPage("Page 2 - Commemoratives")
             val stateAfterPage = viewModel.state.value
             assertEquals(2, stateAfterPage.pages.size)
             assertEquals("Page 2 - Commemoratives", stateAfterPage.selectedPage?.name)
-            assertEquals("Page 2 - Commemoratives", stateAfterPage.selectedPage?.title)
         }
 
     @Test

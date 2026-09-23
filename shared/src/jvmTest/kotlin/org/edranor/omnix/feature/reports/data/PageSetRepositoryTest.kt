@@ -85,7 +85,6 @@ class PageSetRepositoryTest {
             assertEquals("My Custom Album Header", retrievedPageSet.header)
             assertEquals("HB", retrievedPageSet.headerFont)
             assertEquals(28.0, retrievedPageSet.headerFontSize)
-            assertEquals("My Custom Album Header", retrievedPageSet.title)
 
             // Test updatePageSet
             val updated =
@@ -105,13 +104,11 @@ class PageSetRepositoryTest {
             // Test clearing header via copy(header = null)
             val cleared = updated.copy(header = null)
             assertNull(cleared.header)
-            assertNull(cleared.title)
             repository.updatePageSet(cleared)
 
             val reloadedCleared = repository.getPageSetById("pageset_1")
             assertNotNull(reloadedCleared)
             assertNull(reloadedCleared.header)
-            assertNull(reloadedCleared.title)
         }
 
     @Test

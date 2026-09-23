@@ -124,7 +124,7 @@ class OmnixJsonImporter(
                             countriesRepository.getOrCreateCountry(
                                 countryModel.name,
                                 countryModel.code,
-                                countryModel.shortName,
+                                countryModel.displayName,
                                 countryModel.id,
                             )
                     }

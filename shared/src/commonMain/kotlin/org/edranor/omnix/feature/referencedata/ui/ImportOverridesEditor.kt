@@ -363,7 +363,7 @@ private fun CountryListEditor(
                         val text = it.takeIf { it.isNotBlank() }
                         onUpdate(
                             items.toMutableList().apply {
-                                this[index] = item.copy(displayName = text, shortName = text)
+                                this[index] = item.copy(displayName = text)
                             },
                         )
                     },

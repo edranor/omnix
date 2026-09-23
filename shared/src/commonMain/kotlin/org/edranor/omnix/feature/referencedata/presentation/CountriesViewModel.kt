@@ -72,10 +72,7 @@ class CountriesViewModel(
             val code: String,
             val displayName: String,
             val defaultCatalogs: Map<String, String?>,
-        ) : Intent {
-            /** Backward compatibility alias for [displayName]. */
-            val shortName: String get() = displayName
-        }
+        ) : Intent
     }
 
     /**

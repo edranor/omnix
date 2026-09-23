@@ -124,7 +124,6 @@ class PageSetListViewModelTest {
             assertEquals(1, pageSets.size)
             val created = pageSets[0]
             assertEquals("A4 Page Set", created.name)
-            assertEquals("My A4 Album", created.title)
             assertEquals("My A4 Album", created.header)
             assertEquals("TB", created.headerFont)
             assertEquals(24.0, created.headerFontSize)
@@ -157,7 +156,6 @@ class PageSetListViewModelTest {
             val pageSets = viewModel.state.first().pageSets
             val created = pageSets.first { it.name == "Special Album" }
             assertEquals("Special Header", created.header)
-            assertEquals("Special Header", created.title)
             assertEquals("TR", created.headerFont)
             assertEquals(28.0, created.headerFontSize)
         }

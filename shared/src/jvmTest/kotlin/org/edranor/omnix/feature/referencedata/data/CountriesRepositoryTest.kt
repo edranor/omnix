@@ -78,7 +78,7 @@ class CountriesRepositoryTest {
             val updated = repository.getAllCountries().first()
             assertEquals(1, updated.size)
             assertEquals("GB", updated[0].code)
-            assertEquals("UK", updated[0].shortName)
+            assertEquals("UK", updated[0].displayName)
         }
 
     @Test

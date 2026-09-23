@@ -31,8 +31,6 @@ import org.edranor.omnix.feature.reports.domain.PageSetModel
 import org.edranor.omnix.feature.reports.domain.SavedDatasetModel
 import org.edranor.omnix.feature.reports.domain.repository.PageSetRepository as PageSetRepositoryInterface
 
-typealias AlbumRepository = PageSetRepository
-
 /**
  * Implementation of [PageSetRepositoryInterface] providing data operations for printable page sets,
  * pages, and page elements backed by SQLDelight database.

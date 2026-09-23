@@ -125,7 +125,6 @@ class ReferenceDataMapperTest {
         assertEquals("Germany", model.name)
         assertEquals("DE", model.code)
         assertEquals("GER", model.displayName)
-        assertEquals("GER", model.shortName)
 
         val summary =
             Country_summary_view(

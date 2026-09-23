@@ -58,7 +58,6 @@ class ReportsMapperTest {
         assertEquals("British Empire Header", domainModel.header)
         assertEquals("TB", domainModel.headerFont)
         assertEquals(24.0, domainModel.headerFontSize)
-        assertEquals("British Empire Header", domainModel.title)
         assertEquals("standard.html", domainModel.templateFilename)
         assertEquals(210.0, domainModel.pageWidth)
         assertEquals(297.0, domainModel.pageHeight)
@@ -118,7 +117,6 @@ class ReportsMapperTest {
         assertEquals("ps_1", domain.pageSetId)
         assertEquals(1L, domain.sequence)
         assertEquals("Page 1 Title", domain.name)
-        assertEquals("Page 1 Title", domain.title)
         assertEquals("ds_1", domain.datasetId)
         assertEquals("page1.html", domain.templateFilename)
         assertEquals(6.0, domain.rowSpacing)
@@ -164,7 +162,6 @@ class ReportsMapperTest {
 
         val domain = pageEntity.toDomainModel()
         assertEquals("", domain.pageSetId)
-        assertEquals("", domain.albumId)
         assertEquals(null, domain.pageWidth)
         assertEquals(null, domain.pageHeight)
     }

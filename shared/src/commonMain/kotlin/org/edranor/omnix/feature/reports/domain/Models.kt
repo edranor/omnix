@@ -41,12 +41,7 @@ data class PageSetModel(
     val header: String? = null,
     val headerFont: String? = "TB",
     val headerFontSize: Double? = 24.0,
-) {
-    /** Deprecated alias for backwards compatibility. */
-    val title: String? get() = header
-}
-
-typealias AlbumModel = PageSetModel
+)
 
 /**
  * Standard page size presets with dimensions in millimeters.
@@ -121,13 +116,7 @@ data class PageModel(
     val fontSize: Double? = null,
     val pageWidth: Double? = null,
     val pageHeight: Double? = null,
-) {
-    /** Deprecated alias for backwards compatibility during migration. */
-    val albumId: String get() = pageSetId
-
-    /** Compatibility alias for templates or legacy references */
-    val title: String? get() = name
-}
+)
 
 /**
  * Visual element types supported on printable album pages.

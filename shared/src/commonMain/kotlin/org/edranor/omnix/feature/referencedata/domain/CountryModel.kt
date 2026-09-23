@@ -33,10 +33,7 @@ data class CountryModel(
     val name: String,
     val code: String?,
     val displayName: String?,
-) {
-    /** Backward compatibility alias for [displayName]. */
-    val shortName: String? get() = displayName
-}
+)
 
 /**
  * Domain model representing aggregated collection statistics for a country.
@@ -52,7 +49,4 @@ data class CountrySummaryModel(
     val totalInventoryItems: Long,
     val ownedCount: Long,
     val wantedCount: Long,
-) {
-    /** Backward compatibility alias for [displayName]. */
-    val shortName: String? get() = displayName
-}
+)
