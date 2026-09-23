@@ -35,76 +35,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.FieldDataType
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
-import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.theme.Dimens
-import org.edranor.omnix.ui.components.table.EditLayoutSettings
 import org.edranor.omnix.ui.components.table.SpacerNode
-
-/**
- * A tab content composable that renders the dynamic and fixed details fields for the item being edited.
- */
-@Composable
-fun EditDetailsTab(
-    title: String,
-    onTitleChange: (String) -> Unit,
-    issueDate: String,
-    onIssueDateChange: (String) -> Unit,
-    faceValue: String,
-    onFaceValueChange: (String) -> Unit,
-    denominationText: String?,
-    onDenominationTextChange: (String) -> Unit,
-    displayCountry: String,
-    onDisplayCountryChange: (String) -> Unit,
-    publisherName: String,
-    onPublisherNameChange: (String) -> Unit,
-    catalogRef: String,
-    onCatalogRefChange: (String) -> Unit,
-    sourceRef: String,
-    item: ReferenceItemModel,
-    detailsList: SnapshotStateList<Pair<String, String>>,
-    availableDynamicKeys: List<String>,
-    validationRules: List<FieldDefinition>,
-    editSettings: EditLayoutSettings? = null,
-    onUpdateSchema: ((List<FieldDefinition>) -> Unit)? = null,
-    autocompleteValues: Map<String, List<String>> = emptyMap(),
-    readOnlyKeys: List<String> = emptyList(),
-    userAddedKeys: Set<String> = emptySet(),
-) {
-    val state =
-        EditDetailsFormState(
-            title = title,
-            onTitleChange = onTitleChange,
-            issueDate = issueDate,
-            onIssueDateChange = onIssueDateChange,
-            faceValue = faceValue,
-            onFaceValueChange = onFaceValueChange,
-            denominationText = denominationText,
-            onDenominationTextChange = onDenominationTextChange,
-            displayCountry = displayCountry,
-            onDisplayCountryChange = onDisplayCountryChange,
-            publisherName = publisherName,
-            onPublisherNameChange = onPublisherNameChange,
-            catalogRef = catalogRef,
-            onCatalogRefChange = onCatalogRefChange,
-            sourceRef = sourceRef,
-            item = item,
-            detailsList = detailsList,
-            availableDynamicKeys = availableDynamicKeys,
-            validationRules = validationRules,
-            editSettings = editSettings,
-            onUpdateSchema = onUpdateSchema,
-            autocompleteValues = autocompleteValues,
-            readOnlyKeys = readOnlyKeys,
-            userAddedKeys = userAddedKeys,
-        )
-    EditDetailsTab(state = state)
-}
 
 /**
  * Renders the catalog item edit form using an [EditDetailsFormState] model.

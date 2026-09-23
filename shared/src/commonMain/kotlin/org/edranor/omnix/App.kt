@@ -402,43 +402,55 @@ private fun ItemDetailsScreenContent(
     val itemState by itemViewModel.state.collectAsState()
 
     org.edranor.omnix.feature.catalog.ui.ReferenceItemDetailsScreen(
-        itemId = dest.itemId,
-        startInEditMode = dest.startInEditMode,
-        onBack = onBack,
-        state = itemState,
-        onIntent = itemViewModel::processIntent,
-        uiEvents = itemViewModel.uiEvents,
-        onLoadImageBlob = itemViewModel::loadImageBlob,
-        onGetOrphanKeys = itemViewModel::getOrphanKeys,
-        onSearchReferenceItem = itemViewModel::searchReferenceItems,
-        searchQuery = searchQuery,
-        sortQuery = sortQuery,
-        activeCategoryId = activeCategoryId,
-        activeDatabaseName = activeDatabaseName,
-        categories = categories,
-        savedDatasets = savedDatasets,
-        totalCount = totalCount,
-        databaseTotalItems = databaseTotalItems,
-        layoutState = layoutState,
-        onUpdateDetailSettings = layoutViewModel.layoutManager::updateDetailSettings,
-        onUpdateEditSettings = layoutViewModel.layoutManager::updateEditSettings,
-        onReloadLayout = layoutViewModel::reloadLayout,
-        onResetToBlueprint = layoutViewModel.layoutManager::resetToBlueprint,
-        onSetActiveCategory = layoutViewModel::setActiveCategory,
-        showCatalogsAsTab = showCatalogsAsTab,
-        showTagsAsTab = showTagsAsTab,
-        onUpdateShowTagsAsTab = {
-            settingsViewModel.processIntent(
-                org.edranor.omnix.feature.settings.presentation.SettingsViewModel.Intent.UpdateShowTagsAsTab(it),
-            )
-        },
-        onUpdateShowCatalogsAsTab = {
-            settingsViewModel.processIntent(
-                org.edranor.omnix.feature.settings.presentation.SettingsViewModel.Intent.UpdateShowCatalogsAsTab(
-                    it,
-                ),
-            )
-        },
-        coreSchema = coreSchema,
+        navigationContext =
+            org.edranor.omnix.feature.catalog.ui.ItemDetailsNavigationContext(
+                itemId = dest.itemId,
+                startInEditMode = dest.startInEditMode,
+                onBack = onBack,
+                searchQuery = searchQuery,
+                sortQuery = sortQuery,
+                activeCategoryId = activeCategoryId,
+                activeDatabaseName = activeDatabaseName,
+                categories = categories,
+                savedDatasets = savedDatasets,
+                totalCount = totalCount,
+                databaseTotalItems = databaseTotalItems,
+            ),
+        displayState =
+            org.edranor.omnix.feature.catalog.ui.ItemDetailsDisplayState(
+                state = itemState,
+                layoutState = layoutState,
+                coreSchema = coreSchema,
+                showCatalogsAsTab = showCatalogsAsTab,
+                showTagsAsTab = showTagsAsTab,
+            ),
+        layoutActions =
+            org.edranor.omnix.feature.catalog.ui.ItemDetailsLayoutActions(
+                onUpdateDetailSettings = layoutViewModel.layoutManager::updateDetailSettings,
+                onUpdateEditSettings = layoutViewModel.layoutManager::updateEditSettings,
+                onReloadLayout = layoutViewModel::reloadLayout,
+                onResetToBlueprint = layoutViewModel.layoutManager::resetToBlueprint,
+                onSetActiveCategory = layoutViewModel::setActiveCategory,
+                onUpdateShowTagsAsTab = {
+                    settingsViewModel.processIntent(
+                        org.edranor.omnix.feature.settings.presentation.SettingsViewModel.Intent.UpdateShowTagsAsTab(it),
+                    )
+                },
+                onUpdateShowCatalogsAsTab = {
+                    settingsViewModel.processIntent(
+                        org.edranor.omnix.feature.settings.presentation.SettingsViewModel.Intent.UpdateShowCatalogsAsTab(
+                            it,
+                        ),
+                    )
+                },
+            ),
+        actions =
+            org.edranor.omnix.feature.catalog.ui.ItemDetailsActions(
+                onIntent = itemViewModel::processIntent,
+                uiEvents = itemViewModel.uiEvents,
+                onLoadImageBlob = itemViewModel::loadImageBlob,
+                onGetOrphanKeys = itemViewModel::getOrphanKeys,
+                onSearchReferenceItem = itemViewModel::searchReferenceItems,
+            ),
     )
 }

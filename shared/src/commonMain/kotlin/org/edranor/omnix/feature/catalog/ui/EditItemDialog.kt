@@ -438,47 +438,56 @@ fun EditItemDialog(
                             when (selectedTabIndex) {
                                 0 ->
                                     EditDetailsTab(
-                                        title = title,
-                                        onTitleChange = { title = it },
-                                        issueDate = issueDate,
-                                        onIssueDateChange = { issueDate = it },
-                                        faceValue = faceValue,
-                                        onFaceValueChange = { faceValue = it },
-                                        denominationText = denominationText,
-                                        onDenominationTextChange = { denominationText = it },
-                                        displayCountry = displayCountry,
-                                        onDisplayCountryChange = { displayCountry = it },
-                                        publisherName = publisherName,
-                                        onPublisherNameChange = { publisherName = it },
-                                        catalogRef = catalogRef,
-                                        onCatalogRefChange = { newValue ->
-                                            catalogRef = newValue
-                                            val pubCode = item.defaultCatalogName
-                                            val pubFullName = item.defaultCatalogFullName
-                                            if (pubCode != null && pubFullName != null) {
-                                                val index = catalogsList.indexOfFirst { it.code == pubCode }
-                                                if (index != -1) {
-                                                    catalogsList[index] = catalogsList[index].copy(value = newValue)
-                                                } else {
-                                                    catalogsList.add(
-                                                        org.edranor.omnix.feature.catalog.domain.CatalogReference(
-                                                            code = pubCode,
-                                                            name = pubFullName,
-                                                            value = newValue,
-                                                        ),
-                                                    )
-                                                }
-                                            }
-                                        },
-                                        sourceRef = org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.resolveSourceRef(item),
-                                        item = item,
-                                        detailsList = detailsList,
-                                        availableDynamicKeys = availableDynamicKeys,
-                                        validationRules = validationRules,
-                                        editSettings = org.edranor.omnix.ui.components.table.EditLayoutSettings(currentEditVisibleFields),
-                                        autocompleteValues = autocompleteValues,
-                                        readOnlyKeys = readOnlyKeys,
-                                        userAddedKeys = userAddedKeys,
+                                        state =
+                                            EditDetailsFormState(
+                                                title = title,
+                                                onTitleChange = { title = it },
+                                                issueDate = issueDate,
+                                                onIssueDateChange = { issueDate = it },
+                                                faceValue = faceValue,
+                                                onFaceValueChange = { faceValue = it },
+                                                denominationText = denominationText,
+                                                onDenominationTextChange = { denominationText = it },
+                                                displayCountry = displayCountry,
+                                                onDisplayCountryChange = { displayCountry = it },
+                                                publisherName = publisherName,
+                                                onPublisherNameChange = { publisherName = it },
+                                                catalogRef = catalogRef,
+                                                onCatalogRefChange = { newValue ->
+                                                    catalogRef = newValue
+                                                    val pubCode = item.defaultCatalogName
+                                                    val pubFullName = item.defaultCatalogFullName
+                                                    if (pubCode != null && pubFullName != null) {
+                                                        val index = catalogsList.indexOfFirst { it.code == pubCode }
+                                                        if (index != -1) {
+                                                            catalogsList[index] = catalogsList[index].copy(value = newValue)
+                                                        } else {
+                                                            catalogsList.add(
+                                                                org.edranor.omnix.feature.catalog.domain.CatalogReference(
+                                                                    code = pubCode,
+                                                                    name = pubFullName,
+                                                                    value = newValue,
+                                                                ),
+                                                            )
+                                                        }
+                                                    }
+                                                },
+                                                sourceRef =
+                                                    org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.resolveSourceRef(
+                                                        item,
+                                                    ),
+                                                item = item,
+                                                detailsList = detailsList,
+                                                availableDynamicKeys = availableDynamicKeys,
+                                                validationRules = validationRules,
+                                                editSettings =
+                                                    org.edranor.omnix.ui.components.table.EditLayoutSettings(
+                                                        currentEditVisibleFields,
+                                                    ),
+                                                autocompleteValues = autocompleteValues,
+                                                readOnlyKeys = readOnlyKeys,
+                                                userAddedKeys = userAddedKeys,
+                                            ),
                                     )
                                 1 ->
                                     EditImagesTab(

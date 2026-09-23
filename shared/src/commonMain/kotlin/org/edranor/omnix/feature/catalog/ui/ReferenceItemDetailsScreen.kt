@@ -60,45 +60,52 @@ import org.edranor.omnix.theme.Dimens
  * This screen provides tabs for viewing the item's properties (split by general and specifics based on the schema),
  * viewing associated images, managing tags, and exploring related variant items.
  *
- * @param itemId The unique ID of the reference item to load and display.
- * @param startInEditMode If true, automatically opens the EditItemDialog when the screen loads.
- * @param onBack Callback invoked to navigate back to the previous screen.
- * @param viewModel The view model managing the state for this specific item's details.
- * @param layoutViewModel The view model providing the ordered lists of fields for the UI schema.
+ * @param navigationContext Context containing navigation, category, search, and dataset parameters.
+ * @param displayState UI display state including item details state, table layout state, and tab visibility flags.
+ * @param layoutActions Actions for updating catalog layout settings, tab visibility, and resetting blueprints.
+ * @param actions Domain actions and event streams for interacting with the item details ViewModel.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 fun ReferenceItemDetailsScreen(
-    itemId: String,
-    startInEditMode: Boolean = false,
-    onBack: () -> Unit,
-    state: org.edranor.omnix.feature.catalog.presentation.ItemDetailsViewState,
-    onIntent: (ItemDetailsViewModel.Intent) -> Unit,
-    uiEvents: kotlinx.coroutines.flow.SharedFlow<String>,
-    onLoadImageBlob: suspend (String) -> ByteArray?,
-    onGetOrphanKeys: suspend (String) -> List<String>,
-    onSearchReferenceItem: suspend (String, String?) -> List<org.edranor.omnix.feature.catalog.domain.ReferenceItemModel>,
-    searchQuery: String,
-    sortQuery: String,
-    activeCategoryId: String?,
-    activeDatabaseName: String?,
-    categories: List<org.edranor.omnix.feature.referencedata.domain.CategoryModel>,
-    savedDatasets: List<org.edranor.omnix.feature.catalog.domain.SavedDatasetModel>,
-    totalCount: Long,
-    databaseTotalItems: Long,
-    layoutState: org.edranor.omnix.ui.components.table.LayoutState,
-    onUpdateDetailSettings: (org.edranor.omnix.ui.components.table.DetailLayoutSettings) -> Unit,
-    onUpdateEditSettings: (List<org.edranor.omnix.ui.components.table.LayoutNode>) -> Unit,
-    onReloadLayout: () -> Unit,
-    onResetToBlueprint: () -> Unit,
-    onSetActiveCategory: (String) -> Unit,
-    showCatalogsAsTab: Boolean,
-    showTagsAsTab: Boolean,
-    onUpdateShowCatalogsAsTab: (Boolean) -> Unit,
-    onUpdateShowTagsAsTab: (Boolean) -> Unit,
-    coreSchema: List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>,
+    navigationContext: ItemDetailsNavigationContext,
+    displayState: ItemDetailsDisplayState,
+    layoutActions: ItemDetailsLayoutActions,
+    actions: ItemDetailsActions,
 ) {
+    val itemId = navigationContext.itemId
+    val startInEditMode = navigationContext.startInEditMode
+    val onBack = navigationContext.onBack
+    val searchQuery = navigationContext.searchQuery
+    val sortQuery = navigationContext.sortQuery
+    val activeCategoryId = navigationContext.activeCategoryId
+    val activeDatabaseName = navigationContext.activeDatabaseName
+    val categories = navigationContext.categories
+    val savedDatasets = navigationContext.savedDatasets
+    val totalCount = navigationContext.totalCount
+    val databaseTotalItems = navigationContext.databaseTotalItems
+
+    val state = displayState.state
+    val layoutState = displayState.layoutState
+    val coreSchema = displayState.coreSchema
+    val showCatalogsAsTab = displayState.showCatalogsAsTab
+    val showTagsAsTab = displayState.showTagsAsTab
+
+    val onUpdateDetailSettings = layoutActions.onUpdateDetailSettings
+    val onUpdateEditSettings = layoutActions.onUpdateEditSettings
+    val onReloadLayout = layoutActions.onReloadLayout
+    val onResetToBlueprint = layoutActions.onResetToBlueprint
+    val onSetActiveCategory = layoutActions.onSetActiveCategory
+    val onUpdateShowCatalogsAsTab = layoutActions.onUpdateShowCatalogsAsTab
+    val onUpdateShowTagsAsTab = layoutActions.onUpdateShowTagsAsTab
+
+    val onIntent = actions.onIntent
+    val uiEvents = actions.uiEvents
+    val onLoadImageBlob = actions.onLoadImageBlob
+    val onGetOrphanKeys = actions.onGetOrphanKeys
+    val onSearchReferenceItem = actions.onSearchReferenceItem
+
     LaunchedEffect(searchQuery, sortQuery, activeCategoryId, itemId) {
         onIntent(ItemDetailsViewModel.Intent.InitNavigation(searchQuery, sortQuery, activeCategoryId, itemId))
     }
