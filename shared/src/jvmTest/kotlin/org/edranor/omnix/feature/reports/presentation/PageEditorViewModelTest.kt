@@ -42,6 +42,7 @@ import org.edranor.omnix.feature.reports.domain.PageSetModel
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
+import java.io.File
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -56,6 +57,7 @@ class PageEditorViewModelTest {
     private lateinit var categoriesRepository: CategoriesRepository
     private lateinit var settingsRepository: SettingsRepository
     private lateinit var viewModel: PageEditorViewModel
+    private lateinit var tempDir: File
 
     @Before
     fun setup() {
@@ -74,6 +76,9 @@ class PageEditorViewModelTest {
                 testDispatcher,
             )
         settingsRepository = SettingsRepository(com.russhwolf.settings.MapSettings())
+        tempDir = File.createTempFile("omnix_page_editor_test_", "_dir")
+        tempDir.delete()
+        tempDir.mkdirs()
 
         val autoLayoutEngine = PageSetAutoLayoutEngine(referenceItemsRepository)
         val albumEasyGenerator = AlbumEasyGenerator(referenceItemsRepository, org.edranor.omnix.core.utils.PebbleTemplateEngine())
@@ -91,6 +96,7 @@ class PageEditorViewModelTest {
             )
 
         runTest(testDispatcher) {
+            settingsRepository.updateTemplatesLocation(tempDir.absolutePath)
             val pageSet =
                 PageSetModel(
                     id = "album1",
@@ -126,6 +132,7 @@ class PageEditorViewModelTest {
     @After
     fun tearDown() {
         viewModel.viewModelScope.cancel()
+        tempDir.deleteRecursively()
         Dispatchers.resetMain()
     }
 
