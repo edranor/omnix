@@ -622,4 +622,66 @@ class PageVisualPreviewTest {
 
         composeTestRule.onNodeWithText("Crown Watermark Type W1").assertIsDisplayed()
     }
+
+    @Test
+    fun testPageVisualPreview_rendersFullPageFlowWithCorrectHeadingsAndParagraph() {
+        val titleElem =
+            PageElementModel(
+                id = "elem_t",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "TEXT",
+                textContent = "King George VI 1937-1952",
+                fontSize = 20.0,
+            )
+        val subtitleElem =
+            PageElementModel(
+                id = "elem_st",
+                pageId = "page_1",
+                sequence = 2L,
+                elementType = "TEXT",
+                textContent = "Low Value Definitives 1937-39",
+                fontSize = 14.0,
+            )
+        val vspaceElem =
+            PageElementModel(
+                id = "elem_vs",
+                pageId = "page_1",
+                sequence = 3L,
+                elementType = "VSPACER",
+                height = 10.0,
+            )
+        val descElem =
+            PageElementModel(
+                id = "elem_desc",
+                pageId = "page_1",
+                sequence = 4L,
+                elementType = "TEXT",
+                textContent = "Designed by Edmund Dulac (head) and Eric Gill (frame)",
+                fontSize = 10.0,
+            )
+        val paraElem =
+            PageElementModel(
+                id = "elem_p",
+                pageId = "page_1",
+                sequence = 5L,
+                elementType = "PARAGRAPH",
+                textContent = "Issued to replace the brief 1936 Edward VIII series.",
+                fontSize = 10.0,
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(titleElem, subtitleElem, vspaceElem, descElem, paraElem),
+                itemDetails = emptyMap(),
+            )
+        }
+
+        composeTestRule.onNodeWithText("King George VI 1937-1952").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Low Value Definitives 1937-39").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Designed by Edmund Dulac (head) and Eric Gill (frame)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Issued to replace the brief 1936 Edward VIII series.").assertIsDisplayed()
+    }
 }

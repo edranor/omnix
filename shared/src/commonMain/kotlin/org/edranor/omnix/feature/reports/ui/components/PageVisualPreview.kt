@@ -517,10 +517,9 @@ fun PageVisualPreview(
                         val fontCode = element.fontFamily ?: page?.fontFamily ?: "HN"
 
                         val fontSizePt = element.fontSize ?: page?.fontSize ?: 10.0
-                        // Calibrate font metrics (0.94) to match tight Type 1 Helvetica advances in PDF
-                        val fontSizeMm = fontSizePt * 0.3528 * 0.94
+                        val fontSizeMm = fontSizePt * 0.3528
                         val fontSizeSp = (fontSizeMm * scale).sp
-                        val lineSpacingFactor = 1.15
+                        val lineSpacingFactor = if (isParagraph) 1.05 else 1.4
                         val lineHeightSp = (fontSizeMm * scale * lineSpacingFactor).sp
 
                         val padding = if (isParagraph) (element.padding ?: 0.0) else 0.0
@@ -529,7 +528,7 @@ fun PageVisualPreview(
                         val textWidthMm = (usableWidth - (2 * hSpacing) - padding - rightPadding).coerceAtLeast(10.0)
 
                         // Account for wrapped lines across text width
-                        val approxCharWidthMm = maxOf(fontSizeMm * 0.48, 1.0)
+                        val approxCharWidthMm = maxOf(fontSizeMm * 0.52, 1.0)
                         val maxCharsPerLine = maxOf(15, (textWidthMm / approxCharWidthMm).toInt())
 
                         val lines =
@@ -542,8 +541,12 @@ fun PageVisualPreview(
                             }
 
                         val totalEstimatedLines =
-                            lines.sumOf { line ->
-                                maxOf(1, kotlin.math.ceil(line.length.toDouble() / maxCharsPerLine).toInt())
+                            if (isParagraph) {
+                                lines.sumOf { line ->
+                                    maxOf(1, kotlin.math.ceil(line.length.toDouble() / maxCharsPerLine).toInt())
+                                }
+                            } else {
+                                lines.size
                             }
                         val calculatedHeightMm = totalEstimatedLines * (fontSizeMm * lineSpacingFactor)
                         val textHeightMm = maxOf(calculatedHeightMm, fontSizeMm * lineSpacingFactor)
@@ -581,7 +584,7 @@ fun PageVisualPreview(
                             )
                         }
 
-                        val postSpacing = if (isParagraph && element.vspace != null) element.vspace else vSpacing
+                        val postSpacing = element.vspace ?: 0.0
                         currentY += textHeightMm + postSpacing
                     } else {
                         // It's a row of ITEMS, IMAGES, and SPACERS
