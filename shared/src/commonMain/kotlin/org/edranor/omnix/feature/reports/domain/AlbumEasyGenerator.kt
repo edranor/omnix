@@ -258,9 +258,47 @@ class AlbumEasyGenerator(
             )
 
         val withVSpacer = resolveTemplateWithVSpacerFallback(templateContent, pages)
-        val resolvedTemplate = resolveTemplateWithCustomFontsFallback(withVSpacer, effectiveCustomFonts)
+        val withParagraph = resolveTemplateWithParagraphFallback(withVSpacer, pages)
+        val resolvedTemplate = resolveTemplateWithCustomFontsFallback(withParagraph, effectiveCustomFonts)
 
         return templateEngine.render(resolvedTemplate, context)
+    }
+
+    private fun resolveTemplateWithParagraphFallback(
+        templateContent: String,
+        pages: List<Pair<PageModel, List<PageElementModel>>>,
+    ): String {
+        val hasParagraphs =
+            pages.any { (_, elems) ->
+                elems.any { it.elementType == PageElementType.TEXT && it.isParagraph }
+            }
+        if (!hasParagraphs || templateContent.contains("is_paragraph") || templateContent.contains("PAGE_TEXT_PARAGRAPH_START")) {
+            return templateContent
+        }
+
+        val textBlockRegex =
+            Regex(
+                """(\{%-?\s*(?:else)?if\s+element\.type\s*==\s*["']TEXT["']\s*-?%\}\s*)([\s\S]*?)(\{%-?\s*set\s+row_started\s*=\s*false\s*-?%\}|\{%-?\s*endif\s*-?%\})""",
+            )
+        val match = textBlockRegex.find(templateContent)
+        return if (match != null) {
+            val prefix = match.groupValues[1]
+            val inner = match.groupValues[2].trim()
+            val suffix = match.groupValues[3]
+            val paragraphBranch =
+                """
+                |{% if element.is_paragraph %}
+                |{{ element.paragraph_command }}
+                |{{ element.paragraph_text }}
+                |PAGE_TEXT_PARAGRAPH_END
+                |{% else %}
+                |$inner
+                |{% endif %}
+                """.trimMargin()
+            templateContent.replaceRange(match.range, "$prefix\n$paragraphBranch\n$suffix")
+        } else {
+            templateContent
+        }
     }
 
     private fun resolveTemplateWithCustomFontsFallback(

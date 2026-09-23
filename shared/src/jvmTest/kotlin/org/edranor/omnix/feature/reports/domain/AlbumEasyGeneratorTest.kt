@@ -1446,4 +1446,79 @@ class AlbumEasyGeneratorTest {
             assertTrue(output.contains("Simple paragraph with default alignment."))
             assertTrue(output.contains("PAGE_TEXT_PARAGRAPH_END"))
         }
+
+    @Test
+    fun testGenerateContent_rendersParagraphWithLegacyTemplateFallback() =
+        runTest {
+            setupData()
+
+            val pageSet =
+                PageSetModel(
+                    id = "ps_legacy",
+                    name = "Legacy Album",
+                    header = null,
+                    templateFilename = null,
+                    pageWidth = 215.9,
+                    pageHeight = 279.4,
+                    topMargin = 20.0,
+                    bottomMargin = 20.0,
+                    leftMargin = 20.0,
+                    rightMargin = 20.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 2.0,
+                    defaultHeader = null,
+                    defaultSubHeader = null,
+                    defaultFooter = null,
+                )
+
+            val page =
+                PageModel(
+                    id = "p_legacy",
+                    pageSetId = "ps_legacy",
+                    sequence = 1L,
+                    name = "Page 1",
+                )
+
+            val paraElem =
+                PageElementModel(
+                    id = "elem_legacy_para",
+                    pageId = "p_legacy",
+                    sequence = 1L,
+                    elementType = "TEXT",
+                    textContent = "Fallback paragraph in legacy template.",
+                    textAlignment = "JUSTIFY",
+                    fontFamily = "TN",
+                    fontSize = 12.0,
+                    width = 5.0,
+                    height = 10.0,
+                    hPosition = 8.0,
+                    isParagraph = true,
+                )
+
+            val legacyTemplate =
+                """
+                ALBUM_TITLE ("{{ page_set.name }}")
+                {% for page in pages %}
+                PAGE_START
+                {% for element in page.elements %}
+                {% if element.type == "TEXT" %}
+                PAGE_TEXT_CENTRE ({{ element.font_family }} {{ element.font_size }} "{{ element.text_content }}")
+                {% set row_started = false %}
+                {% endif %}
+                {% endfor %}
+                {% endfor %}
+                """.trimIndent()
+
+            val output =
+                generator.generateContent(
+                    pageSet,
+                    listOf(Pair(page, listOf(paraElem))),
+                    legacyTemplate,
+                )
+
+            assertTrue(output.contains("PAGE_TEXT_PARAGRAPH_START (TN 12.0 JUSTIFIED 5.0 10.0 8.0)"))
+            assertTrue(output.contains("Fallback paragraph in legacy template."))
+            assertTrue(output.contains("PAGE_TEXT_PARAGRAPH_END"))
+        }
 }
