@@ -46,7 +46,6 @@ class ReportsMapperTest {
                 default_header = "British Empire",
                 default_sub_header = "Reign of Queen Victoria",
                 default_footer = "Page {page}",
-                title = "British Empire Classics Title",
                 header_ = "British Empire Header",
                 header_font = "TB",
                 header_font_size = 24.0,
@@ -80,7 +79,6 @@ class ReportsMapperTest {
         assertEquals(pageSetEntity.header_, entityBack.header_)
         assertEquals(pageSetEntity.header_font, entityBack.header_font)
         assertEquals(pageSetEntity.header_font_size, entityBack.header_font_size)
-        assertEquals(pageSetEntity.header_, entityBack.title)
         assertEquals(pageSetEntity.template_filename, entityBack.template_filename)
         assertEquals(pageSetEntity.page_width, entityBack.page_width)
         assertEquals(pageSetEntity.page_height, entityBack.page_height)
@@ -103,10 +101,7 @@ class ReportsMapperTest {
                 id = "page_1",
                 page_set_id = "ps_1",
                 sequence = 1L,
-                title = "Page 1 Title",
-                header_ = "Header Text",
-                sub_header = "Sub Header Text",
-                footer = "Footer Text",
+                name = "Page 1 Title",
                 dataset_id = "ds_1",
                 template_filename = "page1.html",
                 row_spacing = 6.0,
@@ -137,10 +132,7 @@ class ReportsMapperTest {
         assertEquals(pageEntity.id, convertedBack.id)
         assertEquals(pageEntity.page_set_id, convertedBack.page_set_id)
         assertEquals(pageEntity.sequence, convertedBack.sequence)
-        assertEquals(pageEntity.title, convertedBack.title)
-        assertEquals(null, convertedBack.header_)
-        assertEquals(null, convertedBack.sub_header)
-        assertEquals(null, convertedBack.footer)
+        assertEquals(pageEntity.name, convertedBack.name)
         assertEquals(pageEntity.dataset_id, convertedBack.dataset_id)
         assertEquals(pageEntity.template_filename, convertedBack.template_filename)
         assertEquals(pageEntity.row_spacing, convertedBack.row_spacing)
@@ -158,10 +150,7 @@ class ReportsMapperTest {
                 id = "page_null_album",
                 page_set_id = null,
                 sequence = 2L,
-                title = "Orphan Page",
-                header_ = null,
-                sub_header = null,
-                footer = null,
+                name = "Orphan Page",
                 dataset_id = null,
                 template_filename = null,
                 row_spacing = null,
