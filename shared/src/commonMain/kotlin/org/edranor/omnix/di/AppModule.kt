@@ -180,6 +180,8 @@ val appModule =
                 referenceItemsRepository = get(),
                 categoriesRepository = get(),
                 imageRepository = get(),
+                currenciesRepository = getOrNull(),
+                certificationServicesRepository = getOrNull(),
             )
         }
         factory { org.edranor.omnix.feature.inventory.presentation.LocationManagementViewModel(get()) }
@@ -226,6 +228,23 @@ val appModule =
                 categoriesRepository = get(),
                 imageRepository = get(),
                 savedDatasetsRepository = get(),
+            )
+        }
+        factory {
+            org.edranor.omnix.feature.referencedata.presentation.CurrenciesViewModel(get())
+        }
+        factory {
+            org.edranor.omnix.feature.referencedata.presentation.CertificationServicesViewModel(get(), getOrNull())
+        }
+        factory {
+            org.edranor.omnix.feature.referencedata.domain.ReferenceDataImporter(
+                categoriesRepository = get(),
+                countriesRepository = get(),
+                publishersRepository = get(),
+                inventoryRepository = get(),
+                settingsRepository = getOrNull(),
+                currenciesRepository = get(),
+                certificationServicesRepository = getOrNull(),
             )
         }
     }
@@ -283,6 +302,12 @@ val repositoryModule =
         single<SettingsRepository> { org.edranor.omnix.data.repository.SettingsRepository(get()) }
         single<DatabaseSettingsRepository> { org.edranor.omnix.data.repository.DatabaseSettingsRepository(get()) }
         factory<ConditionsRepository> { org.edranor.omnix.feature.referencedata.data.ConditionsRepository(get()) }
+        factory<org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepository> {
+            org.edranor.omnix.feature.referencedata.data.CurrenciesRepository(get())
+        }
+        factory<org.edranor.omnix.feature.referencedata.domain.repository.CertificationServicesRepository> {
+            org.edranor.omnix.feature.referencedata.data.CertificationServicesRepositoryImpl(get())
+        }
         factory { org.edranor.omnix.feature.catalog.domain.BulkImageImportUseCase(get(), get()) }
         single { TransformationRulesManager(get()) }
 

@@ -19,6 +19,8 @@ package org.edranor.omnix.feature.inventory.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -95,83 +97,108 @@ fun InventoryDynamicAttributesSection(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
     ) {
-        dynamicSchemaFields.forEach { field ->
-            val currentValue =
-                dynamicValues[field.name]
-                    ?: dynamicValues.entries.firstOrNull { it.key.equals(field.name, ignoreCase = true) }?.value
-
-            when (field.type) {
-                FieldDataType.LIST -> {
-                    var expanded by remember { mutableStateOf(false) }
-                    ExposedDropdownMenuBox(
-                        expanded = expanded,
-                        onExpandedChange = { expanded = !expanded },
-                    ) {
-                        OutlinedTextField(
-                            value = currentValue ?: "Select ${field.label ?: field.name}",
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text(field.label ?: field.name) },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                            modifier =
-                                Modifier
-                                    .menuAnchor(
-                                        androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
-                                        true,
-                                    )
-                                    .fillMaxWidth(),
-                        )
-                        ExposedDropdownMenu(
-                            expanded = expanded,
-                            onDismissRequest = { expanded = false },
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("None") },
-                                onClick = {
-                                    val existingKey =
-                                        dynamicValues.keys.firstOrNull {
-                                            it.equals(field.name, ignoreCase = true)
-                                        }
-                                    if (existingKey != null) {
-                                        dynamicValues.remove(existingKey)
-                                    }
-                                    expanded = false
-                                },
-                            )
-                            field.allowed_values?.forEach { value ->
-                                DropdownMenuItem(
-                                    text = { Text(value) },
-                                    onClick = {
-                                        val existingKey =
-                                            dynamicValues.keys.firstOrNull {
-                                                it.equals(field.name, ignoreCase = true)
-                                            }
-                                        if (existingKey != null && existingKey != field.name) {
-                                            dynamicValues.remove(existingKey)
-                                        }
-                                        dynamicValues[field.name] = value
-                                        expanded = false
-                                    },
-                                )
-                            }
-                        }
-                    }
-                }
-                else -> {
-                    OutlinedTextField(
-                        value = currentValue ?: "",
-                        onValueChange = { newValue ->
-                            val existingKey = dynamicValues.keys.firstOrNull { it.equals(field.name, ignoreCase = true) }
-                            if (existingKey != null && existingKey != field.name) {
-                                dynamicValues.remove(existingKey)
-                            }
-                            dynamicValues[field.name] = newValue
-                        },
-                        label = { Text(field.label ?: field.name) },
-                        modifier = Modifier.fillMaxWidth(),
+        dynamicSchemaFields.chunked(2).forEach { rowFields ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+            ) {
+                rowFields.forEach { field ->
+                    DynamicSchemaFieldItem(
+                        field = field,
+                        dynamicValues = dynamicValues,
+                        modifier = Modifier.weight(1f),
                     )
                 }
+                if (rowFields.size == 1) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DynamicSchemaFieldItem(
+    field: InventoryFieldDefinition,
+    dynamicValues: SnapshotStateMap<String, String>,
+    modifier: Modifier = Modifier,
+) {
+    val currentValue =
+        dynamicValues[field.name]
+            ?: dynamicValues.entries.firstOrNull { it.key.equals(field.name, ignoreCase = true) }?.value
+
+    when (field.type) {
+        FieldDataType.LIST -> {
+            var expanded by remember { mutableStateOf(false) }
+            ExposedDropdownMenuBox(
+                expanded = expanded,
+                onExpandedChange = { expanded = !expanded },
+                modifier = modifier,
+            ) {
+                OutlinedTextField(
+                    value = currentValue ?: "Select ${field.label ?: field.name}",
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text(field.label ?: field.name) },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+                    modifier =
+                        Modifier
+                            .menuAnchor(
+                                androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                true,
+                            )
+                            .fillMaxWidth(),
+                )
+                ExposedDropdownMenu(
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false },
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("None") },
+                        onClick = {
+                            val existingKey =
+                                dynamicValues.keys.firstOrNull {
+                                    it.equals(field.name, ignoreCase = true)
+                                }
+                            if (existingKey != null) {
+                                dynamicValues.remove(existingKey)
+                            }
+                            expanded = false
+                        },
+                    )
+                    field.allowed_values?.forEach { value ->
+                        DropdownMenuItem(
+                            text = { Text(value) },
+                            onClick = {
+                                val existingKey =
+                                    dynamicValues.keys.firstOrNull {
+                                        it.equals(field.name, ignoreCase = true)
+                                    }
+                                if (existingKey != null && existingKey != field.name) {
+                                    dynamicValues.remove(existingKey)
+                                }
+                                dynamicValues[field.name] = value
+                                expanded = false
+                            },
+                        )
+                    }
+                }
+            }
+        }
+        else -> {
+            OutlinedTextField(
+                value = currentValue ?: "",
+                onValueChange = { newValue ->
+                    val existingKey = dynamicValues.keys.firstOrNull { it.equals(field.name, ignoreCase = true) }
+                    if (existingKey != null && existingKey != field.name) {
+                        dynamicValues.remove(existingKey)
+                    }
+                    dynamicValues[field.name] = newValue
+                },
+                label = { Text(field.label ?: field.name) },
+                modifier = modifier,
+            )
         }
     }
 }

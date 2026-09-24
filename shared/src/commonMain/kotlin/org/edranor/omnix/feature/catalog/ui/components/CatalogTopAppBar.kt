@@ -2,6 +2,7 @@ package org.edranor.omnix.feature.catalog.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.MoreVert
@@ -40,12 +41,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import omnix.shared.generated.resources.Res
 import omnix.shared.generated.resources.str
 import omnix.shared.generated.resources.str_1
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.catalog.ui.WishlistAddIcon
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
+import org.edranor.omnix.ui.components.DatasetSelectorChip
 import org.edranor.omnix.ui.components.table.LayoutMode
 import org.jetbrains.compose.resources.stringResource
 
@@ -88,16 +92,16 @@ fun CatalogTopAppBar(
     TopAppBar(
         title = {
             val activeCat = categories.find { it.id == activeCategoryId }
-            val currentDataset = savedDatasets.find { it.queryString == searchQuery && searchQuery.isNotEmpty() }
             val titleText = activeCat?.let { "Catalog - ${it.name}" } ?: "Catalog"
-            val displayTitle = if (currentDataset != null) "$titleText - ${currentDataset.name}" else titleText
 
             Box {
                 TextButton(onClick = { showCategoryDropdown = true }) {
                     Text(
-                        displayTitle,
+                        titleText,
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(stringResource(Res.string.str), color = MaterialTheme.colorScheme.onPrimaryContainer)
                 }
@@ -124,37 +128,6 @@ fun CatalogTopAppBar(
                                 showCategoryDropdown = false
                             },
                         )
-                        if (cat.id == activeCategoryId && savedDatasets.isNotEmpty()) {
-                            DropdownMenuItem(
-                                text = { Text("  ↳ All items", style = MaterialTheme.typography.bodyMedium) },
-                                onClick = {
-                                    onSetSearchQuery("")
-                                    showCategoryDropdown = false
-                                },
-                            )
-                            savedDatasets.forEach { dataset ->
-                                DropdownMenuItem(
-                                    text = { Text("  ↳ ${dataset.name}", style = MaterialTheme.typography.bodyMedium) },
-                                    onClick = {
-                                        onSetSearchQuery(dataset.queryString)
-                                        if (dataset.sortQuery != null) {
-                                            onSetSortQuery(dataset.sortQuery)
-                                        } else {
-                                            onSetSortQuery("")
-                                        }
-                                        showCategoryDropdown = false
-                                    },
-                                )
-                            }
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                text = { Text("  Manage Datasets...", style = MaterialTheme.typography.bodyMedium) },
-                                onClick = {
-                                    onShowManageDatasetsDialog()
-                                    showCategoryDropdown = false
-                                },
-                            )
-                        }
                     }
                 }
             }
@@ -165,6 +138,17 @@ fun CatalogTopAppBar(
             }
         },
         actions = {
+            DatasetSelectorChip(
+                savedDatasets = savedDatasets,
+                searchQuery = searchQuery,
+                totalCount = totalCount,
+                onSetSearchQuery = onSetSearchQuery,
+                onSetSortQuery = onSetSortQuery,
+                onShowSaveDataset = onShowSaveDatasetDialog,
+                onShowManageDatasets = onShowManageDatasetsDialog,
+                modifier = Modifier.padding(end = 4.dp),
+            )
+
             var showMoreActionsMenu by remember { mutableStateOf(false) }
 
             val layoutSettingsLabel =

@@ -52,10 +52,15 @@ class ReferenceDataImporterTest {
         database = OmnixDatabase(driver)
         inventoryRepository = InventoryRepository(database, testDispatcher)
         publishersRepository = org.edranor.omnix.feature.catalog.data.PublishersRepository(database)
+        val currenciesRepository = org.edranor.omnix.feature.referencedata.data.CurrenciesRepository(database, testDispatcher)
+        val certificationServicesRepository =
+            org.edranor.omnix.feature.referencedata.data.CertificationServicesRepositoryImpl(database, testDispatcher)
         importer =
             ReferenceDataImporter(
                 inventoryRepository = inventoryRepository,
                 publishersRepository = publishersRepository,
+                currenciesRepository = currenciesRepository,
+                certificationServicesRepository = certificationServicesRepository,
             )
     }
 
@@ -145,6 +150,51 @@ class ReferenceDataImporterTest {
             val pub = database.collectiblesQueries.getPublisherByCode("SG").executeAsOneOrNull()
             kotlin.test.assertNotNull(pub)
             assertEquals("Stanley Gibbons", pub.name)
+        }
+
+    @Test
+    fun testImportReferenceData_seedsCurrencies() =
+        runTest {
+            val overrides =
+                ReferenceDataOverrides(
+                    currencies =
+                        listOf(
+                            CurrencySeed(code = "XYZ", name = "Test Currency", symbol = "X", rateToBase = 2.5, isBase = false),
+                        ),
+                )
+
+            importer.importReferenceData(overrides)
+
+            val xyz = database.collectiblesQueries.getCurrencyRateByCode("XYZ").executeAsOneOrNull()
+            kotlin.test.assertNotNull(xyz)
+            assertEquals("XYZ", xyz.code)
+            assertEquals(2.5, xyz.rate_to_base)
+        }
+
+    @Test
+    fun testImportReferenceData_seedsCertificationServices() =
+        runTest {
+            val overrides =
+                ReferenceDataOverrides(
+                    certificationServices =
+                        listOf(
+                            CertificationServiceSeed(
+                                code = "BGS",
+                                name = "Beckett",
+                                categoryId = null,
+                                websiteUrl = "https://beckett.com",
+                                verificationUrlPattern = "https://beckett.com/cert/{certNumber}",
+                            ),
+                        ),
+                )
+
+            importer.importReferenceData(overrides)
+
+            val bgs = database.collectiblesQueries.getCertificationServiceByCode("BGS").executeAsOneOrNull()
+            kotlin.test.assertNotNull(bgs)
+            assertEquals("BGS", bgs.code)
+            assertEquals("Beckett", bgs.name)
+            assertEquals("https://beckett.com/cert/{certNumber}", bgs.verification_url_pattern)
         }
 
     @Test

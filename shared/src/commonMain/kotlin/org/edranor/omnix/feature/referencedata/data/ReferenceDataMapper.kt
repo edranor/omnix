@@ -73,6 +73,8 @@ fun Category_summary_view.toDomainModel(gradingDefaultsManager: CategoryGradingD
         totalInventoryItems = total_inventory_items,
         ownedCount = owned_count,
         wantedCount = wanted_count,
+        totalPurchaseCost = total_purchase_cost,
+        totalCurrentValue = total_current_value,
     )
 }
 
@@ -114,6 +116,8 @@ fun Country_summary_view.toDomainModel(): CountrySummaryModel {
         totalInventoryItems = total_inventory_items,
         ownedCount = owned_count,
         wantedCount = wanted_count,
+        totalPurchaseCost = total_purchase_cost,
+        totalCurrentValue = total_current_value,
     )
 }
 

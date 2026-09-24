@@ -17,6 +17,8 @@
 
 package org.edranor.omnix.feature.inventory.ui
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenuItem
@@ -30,9 +32,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import org.edranor.omnix.feature.inventory.domain.LocationModel
+import org.edranor.omnix.theme.Dimens
 
 /**
  * Renders the inventory location selection dropdown and allocation quantity input field.
@@ -60,67 +64,75 @@ fun InventoryLocationQuantitySection(
 ) {
     var locationExpanded by remember { mutableStateOf(false) }
 
-    ExposedDropdownMenuBox(
-        expanded = locationExpanded,
-        onExpandedChange = { locationExpanded = !locationExpanded },
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+        verticalAlignment = Alignment.Top,
     ) {
-        val selectedLocationName = locations.find { it.id == selectedLocationId }?.let { it.fullPath ?: it.name } ?: "Select Location"
-        OutlinedTextField(
-            value = selectedLocationName,
-            onValueChange = {},
-            readOnly = true,
-            label = { Text(if (isLocationRequired) "Location *" else "Location (Optional)") },
-            isError = isLocationRequired && !isLocationSelected,
-            supportingText =
-                if (isLocationRequired && !isLocationSelected) {
-                    { Text("Location is required") }
-                } else {
-                    null
-                },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = locationExpanded) },
-            modifier =
-                Modifier
-                    .menuAnchor(
-                        androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
-                        true,
-                    )
-                    .fillMaxWidth(),
-        )
-        ExposedDropdownMenu(
+        ExposedDropdownMenuBox(
             expanded = locationExpanded,
-            onDismissRequest = { locationExpanded = false },
+            onExpandedChange = { locationExpanded = !locationExpanded },
+            modifier = Modifier.weight(2f),
         ) {
-            DropdownMenuItem(
-                text = { Text("None") },
-                onClick = {
-                    onLocationSelected(null)
-                    locationExpanded = false
-                },
+            val selectedLocationName =
+                locations.find { it.id == selectedLocationId }?.let { it.fullPath ?: it.name } ?: "Select Location"
+            OutlinedTextField(
+                value = selectedLocationName,
+                onValueChange = {},
+                readOnly = true,
+                label = { Text(if (isLocationRequired) "Location *" else "Location (Optional)") },
+                isError = isLocationRequired && !isLocationSelected,
+                supportingText =
+                    if (isLocationRequired && !isLocationSelected) {
+                        { Text("Location is required") }
+                    } else {
+                        null
+                    },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = locationExpanded) },
+                modifier =
+                    Modifier
+                        .menuAnchor(
+                            androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                            true,
+                        )
+                        .fillMaxWidth(),
             )
-            locations.forEach { location ->
+            ExposedDropdownMenu(
+                expanded = locationExpanded,
+                onDismissRequest = { locationExpanded = false },
+            ) {
                 DropdownMenuItem(
-                    text = { Text(location.fullPath ?: location.name) },
+                    text = { Text("None") },
                     onClick = {
-                        onLocationSelected(location.id)
+                        onLocationSelected(null)
                         locationExpanded = false
                     },
                 )
+                locations.forEach { location ->
+                    DropdownMenuItem(
+                        text = { Text(location.fullPath ?: location.name) },
+                        onClick = {
+                            onLocationSelected(location.id)
+                            locationExpanded = false
+                        },
+                    )
+                }
             }
         }
-    }
 
-    OutlinedTextField(
-        value = quantityStr,
-        onValueChange = onQuantityChange,
-        label = { Text("Quantity") },
-        isError = !isQuantityValid,
-        supportingText =
-            if (!isQuantityValid) {
-                { Text("Quantity must be greater than 0") }
-            } else {
-                null
-            },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        modifier = Modifier.fillMaxWidth(),
-    )
+        OutlinedTextField(
+            value = quantityStr,
+            onValueChange = onQuantityChange,
+            label = { Text("Quantity") },
+            isError = !isQuantityValid,
+            supportingText =
+                if (!isQuantityValid) {
+                    { Text("Quantity must be greater than 0") }
+                } else {
+                    null
+                },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.weight(1f),
+        )
+    }
 }

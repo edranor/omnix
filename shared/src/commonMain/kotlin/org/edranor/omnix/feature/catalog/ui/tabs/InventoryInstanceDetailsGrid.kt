@@ -19,14 +19,15 @@ package org.edranor.omnix.feature.catalog.ui.tabs
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
@@ -39,11 +40,17 @@ import org.edranor.omnix.feature.catalog.domain.matches
 import org.edranor.omnix.feature.inventory.domain.InventorySummaryModel
 import org.edranor.omnix.theme.Dimens
 
+private data class InventoryFieldData(
+    val label: String,
+    val value: String,
+    val valueColor: Color? = null,
+    val valueWeight: FontWeight? = null,
+)
+
 /**
  * Responsive details grid for an inventory instance displaying condition,
  * location, financial information, and dynamic attributes.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun InventoryInstanceDetailsGrid(
     summary: InventorySummaryModel,
@@ -111,110 +118,145 @@ fun InventoryInstanceDetailsGrid(
                 }
             }
 
-        FlowRow(
+        val fin = summary.financialDetails
+        val totalAcqCost = (fin?.purchasePrice ?: 0.0) + (fin?.costAdditional ?: 0.0)
+        val costBase = if (totalAcqCost > 0.0) totalAcqCost else fin?.purchasePrice
+        val isGain = (fin?.realizedGainLoss ?: fin?.unrealizedGainLoss ?: 0.0) >= 0
+        val gainLossColor = if (isGain) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+
+        val items =
+            remember(
+                conditionText,
+                summary,
+                fin,
+                dynamicFields,
+                gainLossColor,
+            ) {
+                buildList {
+                    if (conditionText != null) {
+                        add(InventoryFieldData("Condition", conditionText))
+                    }
+                    val locationValue =
+                        if (summary.locationName != null) {
+                            "${summary.locationName} (Qty: ${summary.quantity ?: 1})"
+                        } else {
+                            "Unassigned (Qty: ${summary.quantity ?: 1})"
+                        }
+                    add(InventoryFieldData("Location", locationValue))
+                    if (fin?.currency != null && fin.currency.isNotBlank() && fin.currency != "USD") {
+                        add(InventoryFieldData("Currency", fin.currency))
+                    }
+                    if (fin?.purchasePrice != null) {
+                        add(InventoryFieldData("Purchase Price", fin.purchasePrice.toString()))
+                    }
+                    if (fin?.costAdditional != null && fin.costAdditional > 0.0) {
+                        add(InventoryFieldData("Additional Costs", fin.costAdditional.toString()))
+                    }
+                    if (fin?.originalPurchasePrice != null) {
+                        val origCurr = fin.originalCurrency?.takeIf { it.isNotBlank() } ?: fin.currency
+                        val origPriceStr = if (origCurr.isNotBlank()) "$origCurr ${fin.originalPurchasePrice}" else fin.originalPurchasePrice.toString()
+                        add(InventoryFieldData("Original Price", origPriceStr))
+                    }
+                    if (fin?.currentValue != null) {
+                        add(InventoryFieldData("Current Value", fin.currentValue.toString()))
+                    }
+                    if (summary.acquiredFrom != null) {
+                        add(InventoryFieldData("Source", summary.acquiredFrom))
+                    }
+                    if (summary.acquisitionDate != null) {
+                        add(InventoryFieldData("Acquired", summary.acquisitionDate))
+                    }
+                    if (fin?.soldPrice != null) {
+                        val label = if (summary.status == "TRADED") "Trade Credit" else "Sold Price"
+                        add(InventoryFieldData(label, fin.soldPrice.toString()))
+                    }
+                    if (summary.soldDate != null) {
+                        val label = if (summary.status == "TRADED") "Trade Date" else "Sold Date"
+                        add(InventoryFieldData(label, summary.soldDate))
+                    }
+                    if (summary.soldTo != null && summary.soldTo.isNotBlank()) {
+                        val label = if (summary.status == "TRADED") "Traded To" else "Sold To"
+                        add(InventoryFieldData(label, summary.soldTo))
+                    }
+                    if (fin?.realizedGainLoss != null) {
+                        val valueStr = formatGainLossWithRoi(fin.realizedGainLoss, costBase)
+                        add(
+                            InventoryFieldData(
+                                label = "Realized Gain/Loss",
+                                value = valueStr,
+                                valueColor = gainLossColor,
+                                valueWeight = FontWeight.SemiBold,
+                            ),
+                        )
+                    } else if (fin?.unrealizedGainLoss != null) {
+                        val valueStr = formatGainLossWithRoi(fin.unrealizedGainLoss, costBase)
+                        add(
+                            InventoryFieldData(
+                                label = "Unrealized Gain/Loss",
+                                value = valueStr,
+                                valueColor = gainLossColor,
+                                valueWeight = FontWeight.SemiBold,
+                            ),
+                        )
+                    }
+                    val cert = summary.certification
+                    if (cert?.service != null && cert.service.isNotBlank()) {
+                        add(InventoryFieldData("Grading Service", cert.service))
+                    }
+                    if (cert?.certNumber != null && cert.certNumber.isNotBlank()) {
+                        add(InventoryFieldData("Cert Number", cert.certNumber))
+                    }
+                    if (cert?.grade != null && cert.grade.isNotBlank()) {
+                        add(InventoryFieldData("Grade", cert.grade))
+                    }
+                    if (cert?.url != null && cert.url.isNotBlank()) {
+                        add(InventoryFieldData("Verification URL", cert.url))
+                    }
+                    dynamicFields.forEach { (label, value) ->
+                        add(InventoryFieldData(label, value))
+                    }
+                }
+            }
+
+        val targetColumns = minOf(columns, items.size).coerceAtLeast(1)
+        val base = if (items.isNotEmpty()) items.size / targetColumns else 0
+        val remainder = if (items.isNotEmpty()) items.size % targetColumns else 0
+        val chunkedColumns = ArrayList<List<InventoryFieldData>>(targetColumns)
+        var startIndex = 0
+        for (i in 0 until targetColumns) {
+            val size = base + if (i < remainder) 1 else 0
+            if (size > 0 && startIndex < items.size) {
+                chunkedColumns.add(items.subList(startIndex, startIndex + size))
+                startIndex += size
+            }
+        }
+
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(columnSpacing),
             verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
         ) {
-            if (conditionText != null) {
-                InventoryFieldItem(
-                    label = "Condition",
-                    value = conditionText,
-                    modifier = Modifier.width(itemWidth),
-                )
-            }
-            val locationValue =
-                if (summary.locationName != null) {
-                    "${summary.locationName} (Qty: ${summary.quantity ?: 1})"
-                } else {
-                    "Unassigned (Qty: ${summary.quantity ?: 1})"
+            if (chunkedColumns.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(columnSpacing),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    chunkedColumns.forEach { colFields ->
+                        Column(
+                            modifier = Modifier.width(itemWidth),
+                            verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+                        ) {
+                            colFields.forEach { field ->
+                                InventoryFieldItem(
+                                    label = field.label,
+                                    value = field.value,
+                                    valueColor = field.valueColor ?: MaterialTheme.colorScheme.onSurface,
+                                    valueWeight = field.valueWeight ?: FontWeight.Medium,
+                                )
+                            }
+                        }
+                    }
                 }
-            InventoryFieldItem(
-                label = "Location",
-                value = locationValue,
-                modifier = Modifier.width(itemWidth),
-            )
-            if (summary.purchasePrice != null) {
-                InventoryFieldItem(
-                    label = "Purchase Price",
-                    value = summary.purchasePrice.toString(),
-                    modifier = Modifier.width(itemWidth),
-                )
-            }
-            if (summary.currentValue != null) {
-                InventoryFieldItem(
-                    label = "Current Value",
-                    value = summary.currentValue.toString(),
-                    modifier = Modifier.width(itemWidth),
-                )
-            }
-            if (summary.acquiredFrom != null) {
-                InventoryFieldItem(
-                    label = "Source",
-                    value = summary.acquiredFrom,
-                    modifier = Modifier.width(itemWidth),
-                )
-            }
-            if (summary.acquisitionDate != null) {
-                InventoryFieldItem(
-                    label = "Acquired",
-                    value = summary.acquisitionDate,
-                    modifier = Modifier.width(itemWidth),
-                )
-            }
-            if (summary.soldPrice != null) {
-                val label = if (summary.status == "TRADED") "Trade Credit" else "Sold Price"
-                InventoryFieldItem(
-                    label = label,
-                    value = summary.soldPrice.toString(),
-                    modifier = Modifier.width(itemWidth),
-                )
-            }
-            if (summary.soldDate != null) {
-                val label = if (summary.status == "TRADED") "Trade Date" else "Sold Date"
-                InventoryFieldItem(
-                    label = label,
-                    value = summary.soldDate,
-                    modifier = Modifier.width(itemWidth),
-                )
-            }
-            if (summary.realizedGainLoss != null) {
-                val isGain = summary.realizedGainLoss >= 0
-                val valueStr = formatGainLossWithRoi(summary.realizedGainLoss, summary.purchasePrice)
-                InventoryFieldItem(
-                    label = "Realized Gain/Loss",
-                    value = valueStr,
-                    valueColor =
-                        if (isGain) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.error
-                        },
-                    valueWeight = FontWeight.SemiBold,
-                    modifier = Modifier.width(itemWidth),
-                )
-            } else if (summary.unrealizedGainLoss != null) {
-                val isGain = summary.unrealizedGainLoss >= 0
-                val valueStr = formatGainLossWithRoi(summary.unrealizedGainLoss, summary.purchasePrice)
-                InventoryFieldItem(
-                    label = "Unrealized Gain/Loss",
-                    value = valueStr,
-                    valueColor =
-                        if (isGain) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.error
-                        },
-                    valueWeight = FontWeight.SemiBold,
-                    modifier = Modifier.width(itemWidth),
-                )
-            }
-            dynamicFields.forEach { (label, value) ->
-                InventoryFieldItem(
-                    label = label,
-                    value = value,
-                    modifier = Modifier.width(itemWidth),
-                )
             }
             if (summary.dispositionNotes != null) {
                 val label = if (summary.status == "TRADED") "Trade Details" else "Disposition"

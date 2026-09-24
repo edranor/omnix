@@ -49,4 +49,6 @@ data class CountrySummaryModel(
     val totalInventoryItems: Long,
     val ownedCount: Long,
     val wantedCount: Long,
+    val totalPurchaseCost: Double = 0.0,
+    val totalCurrentValue: Double = 0.0,
 )

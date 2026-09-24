@@ -216,5 +216,33 @@ class ReferenceDataOverridesManagerTest {
         assertEquals("Yt", overrides.catalogAliases["Yvert"])
         assertEquals("KM", overrides.catalogAliases["Krause"])
         assertEquals("P", overrides.catalogAliases["Pick"])
+
+        assertTrue(overrides.currencies.isNotEmpty(), "Currencies should be populated in colnect_reference_data.json")
+        val gbp = overrides.currencies.find { it.code == "GBP" }
+        kotlin.test.assertNotNull(gbp)
+        assertTrue(gbp.isBase)
+        assertEquals(1.0, gbp.rateToBase)
+
+        val usd = overrides.currencies.find { it.code == "USD" }
+        kotlin.test.assertNotNull(usd)
+        kotlin.test.assertFalse(usd.isBase)
+
+        val eur = overrides.currencies.find { it.code == "EUR" }
+        kotlin.test.assertNotNull(eur)
+        assertEquals("Euro", eur.name)
+
+        assertTrue(
+            overrides.certificationServices.isNotEmpty(),
+            "Certification services should be populated in colnect_reference_data.json",
+        )
+        val ace = overrides.certificationServices.find { it.code == "ACE" }
+        kotlin.test.assertNotNull(ace)
+        assertEquals("Ace Grading", ace.name)
+        val lcgs = overrides.certificationServices.find { it.code == "LCGS" }
+        kotlin.test.assertNotNull(lcgs)
+        assertEquals("London Coin Grading Service", lcgs.name)
+        val bpa = overrides.certificationServices.find { it.code == "BPA" }
+        kotlin.test.assertNotNull(bpa)
+        assertEquals("British Philatelic Association", bpa.name)
     }
 }

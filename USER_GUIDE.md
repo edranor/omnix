@@ -178,10 +178,17 @@ Key item actions include:
 ### Advanced Search & Grouping
 Omnix supports powerful querying using both a visual **Advanced Search Dialog** and a text-based **Search Bar**.
 
-- **Visual Query Builder**: Clicking the advanced search icon opens a visual builder where you can add conditions row by row (e.g., `Year >= 1950`, `Face Value IS NULL`, `ID NOT IN ('uuid1', 'uuid2')`).
-- **Supported Operators**: The query engine and visual builder support standard operators (`=`, `!=`, `<`, `>`, `<=`, `>=`), string matching (`LIKE`, `STARTSWITH`, `ENDSWITH`, `INCLUDES`), existence (`IS NULL`, `IS NOT NULL`), and set membership:
+- **Visual Query Builder**: Clicking the advanced search icon opens a visual builder where you can add conditions row by row (e.g., `Year >= 1950`, `Face Value IS NULL`, `ID NOT IN ('uuid1', 'uuid2')`, `Catalog Code GLOB "GB*[0-9]"`).
+- **Supported Operators**: The query engine and visual builder support standard comparison operators (`=`, `!=`, `<`, `>`, `<=`, `>=`), string matching (`LIKE`, `NOT LIKE`, `STARTSWITH`, `ENDSWITH`, `INCLUDES`), Unix wildcard pattern matching (`GLOB`, `NOT GLOB`), existence (`IS NULL`, `IS NOT NULL`), and set membership:
   - **`IN`**: Matches items where the field value belongs to a list of options (e.g., `year IN (1937, 1938)`).
   - **`NOT IN`**: Excludes items matching a list of options (e.g., `id NOT IN ('uuid1', 'uuid2')`).
+  - **`GLOB` / `NOT GLOB`**: Native pattern matching supporting Unix shell-style wildcards and character classes. Unlike `LIKE` (which uses SQL `%` and `_` wildcards and does not support regex character classes), `GLOB` supports:
+    - `*`: Matches zero or more characters (e.g., `GB*`).
+    - `?`: Matches exactly one character.
+    - `[...]`: Matches any character enclosed in the brackets or character range (e.g., `[0-9]` for digits, `[a-z]` for lowercase letters).
+    - `[^...]`: Inverts the character class to match any character NOT enclosed in the brackets (e.g., `[^0-9]`).
+    - *Example*: `catalog.code GLOB "GB*[0-9]"` matches catalog codes starting with `GB` that end with a number (excluding letter suffix variants like `GB 463a`). Conversely, `catalog.code NOT GLOB "*[0-9]"` isolates items ending with letters (sub-types/variants). Note that `GLOB` is case-sensitive.
+  - **`NOT LIKE`**: Excludes items whose field matches a SQL wildcard pattern (e.g., `title NOT LIKE "%Overprint%"`).
 - **Grouping Limitation**: The visual query builder creates a *flat* list of conditions sequentially (`A AND B OR C`). It does **not** currently support nested logic or parentheses grouping.
 - **Declarative Query Engine & Natural Aliases**: Under the hood, Omnix's `DynamicQueryBuilder` uses a declarative column registry (`QueryColumnRegistry`) to map intuitive field names (such as `id`, `uuid`, `country`, `year`, `face_value`, `publisher`, `format`, `series`, `color`, `composition`, `watermark`, `perforation`, `status`, `location`) directly to database columns and dynamic JSON paths, allowing natural queries without memorizing internal database column names.
 - **Power User Text Queries**: If you need complex nested logic, you can type it directly into the main search text bar using parentheses. For example: `face_value IS NULL AND (catalog.code != "GB 504d" OR catalog.code IS NULL)`.

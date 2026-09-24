@@ -72,33 +72,22 @@ class InventoryRepositoryImpl(
             }
     }
 
-    override suspend fun insertInventoryItem(item: InventoryItemModel) {
-        withContext(dispatcher) {
-            queries.transaction {
-                queries.insertInventoryItem(
-                    id = item.id,
-                    reference_item_id = item.referenceItemId,
-                    condition_id = item.conditionId,
-                    status = item.status.name,
-                    purchase_price = item.purchasePrice,
-                    acquisition_date = item.acquisitionDate,
-                    custom_attributes = item.customAttributes,
-                    current_value = item.currentValue,
-                    acquired_from = item.acquiredFrom,
-                    sold_price = item.soldPrice,
-                    sold_date = item.soldDate,
-                    disposition_notes = item.dispositionNotes,
-                )
+    override fun getAllCurrencies(): Flow<List<String>> {
+        return queries.getAllCurrencyRates()
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list -> list.map { it.code } }
+    }
 
-                item.locationQuantities.forEach { locationQuantity ->
-                    queries.insertOrUpdateLocationQuantity(
-                        inventory_item_id = item.id,
-                        location_id = locationQuantity.locationId,
-                        quantity = locationQuantity.quantity.toLong(),
-                    )
-                }
-            }
-        }
+    override fun getBaseCurrency(): Flow<String?> {
+        return queries.getAllCurrencyRates()
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list -> list.firstOrNull { it.is_base == 1L }?.code ?: list.firstOrNull()?.code }
+    }
+
+    override suspend fun insertInventoryItem(item: InventoryItemModel) {
+        insertInventoryItems(listOf(item))
     }
 
     override suspend fun insertInventoryItems(items: List<InventoryItemModel>) {
@@ -112,15 +101,44 @@ class InventoryRepositoryImpl(
                             reference_item_id = item.referenceItemId,
                             condition_id = item.conditionId,
                             status = item.status.name,
-                            purchase_price = item.purchasePrice,
-                            acquisition_date = item.acquisitionDate,
                             custom_attributes = item.customAttributes,
-                            current_value = item.currentValue,
+                            acquisition_date = item.acquisitionDate,
+                            acquisition_date_num = item.acquisitionDateNum,
                             acquired_from = item.acquiredFrom,
-                            sold_price = item.soldPrice,
                             sold_date = item.soldDate,
+                            sold_date_num = item.soldDateNum,
+                            sold_to = item.soldTo,
                             disposition_notes = item.dispositionNotes,
                         )
+
+                        if (item.financialDetails != null) {
+                            val fin = item.financialDetails
+                            queries.insertInventoryItemFinancial(
+                                inventory_item_id = item.id,
+                                currency = fin.currency,
+                                purchase_price = fin.purchasePrice,
+                                original_purchase_price = fin.originalPurchasePrice,
+                                original_currency = fin.originalCurrency,
+                                cost_additional = fin.costAdditional ?: 0.0,
+                                current_value = fin.currentValue,
+                                sold_price = fin.soldPrice,
+                            )
+                        } else {
+                            queries.deleteInventoryItemFinancial(item.id)
+                        }
+
+                        if (item.certification != null) {
+                            val cert = item.certification
+                            queries.insertInventoryItemCertification(
+                                inventory_item_id = item.id,
+                                cert_service = cert.service,
+                                cert_number = cert.certNumber,
+                                cert_grade = cert.grade,
+                                cert_url = cert.url,
+                            )
+                        } else {
+                            queries.deleteInventoryItemCertification(item.id)
+                        }
 
                         item.locationQuantities.forEach { locationQuantity ->
                             queries.insertOrUpdateLocationQuantity(
@@ -142,15 +160,44 @@ class InventoryRepositoryImpl(
                     id = item.id,
                     condition_id = item.conditionId,
                     status = item.status.name,
-                    purchase_price = item.purchasePrice,
-                    acquisition_date = item.acquisitionDate,
                     custom_attributes = item.customAttributes,
-                    current_value = item.currentValue,
+                    acquisition_date = item.acquisitionDate,
+                    acquisition_date_num = item.acquisitionDateNum,
                     acquired_from = item.acquiredFrom,
-                    sold_price = item.soldPrice,
                     sold_date = item.soldDate,
+                    sold_date_num = item.soldDateNum,
+                    sold_to = item.soldTo,
                     disposition_notes = item.dispositionNotes,
                 )
+
+                if (item.financialDetails != null) {
+                    val fin = item.financialDetails
+                    queries.insertInventoryItemFinancial(
+                        inventory_item_id = item.id,
+                        currency = fin.currency,
+                        purchase_price = fin.purchasePrice,
+                        original_purchase_price = fin.originalPurchasePrice,
+                        original_currency = fin.originalCurrency,
+                        cost_additional = fin.costAdditional ?: 0.0,
+                        current_value = fin.currentValue,
+                        sold_price = fin.soldPrice,
+                    )
+                } else {
+                    queries.deleteInventoryItemFinancial(item.id)
+                }
+
+                if (item.certification != null) {
+                    val cert = item.certification
+                    queries.insertInventoryItemCertification(
+                        inventory_item_id = item.id,
+                        cert_service = cert.service,
+                        cert_number = cert.certNumber,
+                        cert_grade = cert.grade,
+                        cert_url = cert.url,
+                    )
+                } else {
+                    queries.deleteInventoryItemCertification(item.id)
+                }
 
                 queries.deleteAllLocationMappingsForInventoryItem(item.id)
 

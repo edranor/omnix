@@ -76,6 +76,42 @@ data class LocationSeed(
 )
 
 /**
+ * Seed definition for a currency in reference data override files.
+ *
+ * @property code Unique 3-letter currency code (e.g. USD, EUR, GBP).
+ * @property name Full name of the currency.
+ * @property symbol Optional currency symbol.
+ * @property rateToBase Conversion rate relative to the base currency.
+ * @property isBase Whether this is designated as the base currency.
+ */
+@Serializable
+data class CurrencySeed(
+    val code: String,
+    val name: String,
+    val symbol: String? = null,
+    val rateToBase: Double = 1.0,
+    val isBase: Boolean = false,
+)
+
+/**
+ * Seed definition for a certification/grading service in reference data override files.
+ *
+ * @property code Short acronym or identifier (e.g. PSA, PCGS, NGC).
+ * @property name Full name of the certification company.
+ * @property categoryId Optional category ID this service specializes in.
+ * @property websiteUrl Main website URL of the service.
+ * @property verificationUrlPattern URL lookup pattern containing {certNumber}.
+ */
+@Serializable
+data class CertificationServiceSeed(
+    val code: String,
+    val name: String,
+    val categoryId: String? = null,
+    val websiteUrl: String? = null,
+    val verificationUrlPattern: String? = null,
+)
+
+/**
  * Container model for user-defined reference data overrides serialized to JSON.
  *
  * @property globalDefaultCatalog Default catalog code applied when no category-level default is set.
@@ -85,6 +121,8 @@ data class LocationSeed(
  * @property locations List of seed storage locations to override or insert.
  * @property publishers Map of publisher codes to display names.
  * @property catalogAliases Map of alias names to canonical catalog codes.
+ * @property currencies List of seed currency rates to override or insert.
+ * @property certificationServices List of seed certification services to override or insert.
  */
 @Serializable
 data class ReferenceDataOverrides(
@@ -95,4 +133,6 @@ data class ReferenceDataOverrides(
     val locations: List<LocationSeed> = emptyList(),
     val publishers: Map<String, String> = emptyMap(),
     val catalogAliases: Map<String, String> = emptyMap(),
+    val currencies: List<CurrencySeed> = emptyList(),
+    val certificationServices: List<CertificationServiceSeed> = emptyList(),
 )

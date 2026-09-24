@@ -124,11 +124,21 @@ class DynamicQueryBuilder {
                     sql.append(column).append(" LIKE ?")
                     val likeValue = expr.value.toString().replace("*", "%").replace("?", "_")
                     binds.add(likeValue)
+                } else if (expr.operator.equals("NOT LIKE", ignoreCase = true)) {
+                    val likeValue = expr.value.toString().replace("*", "%").replace("?", "_")
+                    sql.append("(").append(column).append(" NOT LIKE ? OR ").append(column).append(" IS NULL)")
+                    binds.add(likeValue)
+                } else if (expr.operator.equals("GLOB", ignoreCase = true)) {
+                    sql.append(column).append(" GLOB ?")
+                    binds.add(expr.value.toString())
+                } else if (expr.operator.equals("NOT GLOB", ignoreCase = true)) {
+                    sql.append("(").append(column).append(" NOT GLOB ? OR ").append(column).append(" IS NULL)")
+                    binds.add(expr.value.toString())
                 } else if (expr.operator.equals("IS NULL", ignoreCase = true) || expr.operator.equals("IS NOT NULL", ignoreCase = true)) {
                     sql.append(column).append(" ").append(expr.operator.uppercase())
                 } else {
                     val sqlOperator = if (expr.operator == ":") "=" else expr.operator
-                    if (sqlOperator == "!=" || sqlOperator == "<>" || sqlOperator.equals("NOT LIKE", ignoreCase = true)) {
+                    if (sqlOperator == "!=" || sqlOperator == "<>") {
                         sql.append("(").append(column).append(" ").append(sqlOperator).append(" ? OR ").append(column).append(" IS NULL)")
                     } else {
                         sql.append(column).append(" ").append(sqlOperator).append(" ?")

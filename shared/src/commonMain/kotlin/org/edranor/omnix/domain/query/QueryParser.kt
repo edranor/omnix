@@ -173,7 +173,7 @@ class QueryParser(private val input: String) {
                     "AND" -> tokens.add(Token(TokenType.AND, text, start))
                     "OR" -> tokens.add(Token(TokenType.OR, text, start))
                     "IN" -> tokens.add(Token(TokenType.IN, text, start))
-                    "LIKE", "STARTSWITH", "ENDSWITH", "INCLUDES" -> tokens.add(Token(TokenType.OPERATOR, text.uppercase(), start))
+                    "LIKE", "STARTSWITH", "ENDSWITH", "INCLUDES", "GLOB" -> tokens.add(Token(TokenType.OPERATOR, text.uppercase(), start))
                     "IS" -> {
                         val savedCursor = cursor
                         val parsed = parseIsOperator(cursor, input, savedCursor, start, text)
@@ -310,21 +310,25 @@ class QueryParser(private val input: String) {
     }
 
     private fun parseCondition(field: String): QueryExpr? {
-        val isNotIn =
+        val nextToken = if (pos + 1 < tokens.size) tokens[pos + 1] else null
+        val isNotOperator =
             peek().type == TokenType.IDENTIFIER &&
                 peek().value.equals("NOT", ignoreCase = true) &&
-                pos + 1 < tokens.size &&
-                tokens[pos + 1].type == TokenType.IN
+                (
+                    nextToken?.type == TokenType.IN ||
+                        nextToken?.value.equals("LIKE", ignoreCase = true) ||
+                        nextToken?.value.equals("GLOB", ignoreCase = true)
+                )
 
-        if (peek().type != TokenType.OPERATOR && peek().type != TokenType.IN && !isNotIn) {
+        if (peek().type != TokenType.OPERATOR && peek().type != TokenType.IN && !isNotOperator) {
             return null
         }
 
         val op =
-            if (isNotIn) {
+            if (isNotOperator) {
                 next()
-                next()
-                "NOT IN"
+                val second = next()
+                "NOT ${second.value.uppercase()}"
             } else {
                 val opToken = next()
                 if (opToken.type == TokenType.IN) "IN" else opToken.value

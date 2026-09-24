@@ -28,6 +28,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.feature.inventory.domain.FinancialDetails
 import org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel
 import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
@@ -159,7 +160,11 @@ class InventoryRepositoryTest {
 
             repository.insertInventoryItem(item)
 
-            val updatedItem = item.copy(purchasePrice = 25.0, status = InventoryStatus.WANTED)
+            val updatedItem =
+                item.copy(
+                    status = InventoryStatus.WANTED,
+                    financialDetails = item.financialDetails?.copy(purchasePrice = 25.0),
+                )
             repository.updateInventoryItem(updatedItem)
 
             val items = repository.getAllInventoryItems().first()
@@ -470,7 +475,7 @@ class InventoryRepositoryTest {
             assertEquals(1, item.locationQuantities[0].quantity)
 
             // Update item details without losing location
-            repository.updateInventoryItem(item.copy(purchasePrice = 25.00))
+            repository.updateInventoryItem(item.copy(financialDetails = item.financialDetails?.copy(purchasePrice = 25.00)))
             val updatedItem = repository.getInventoryItemById("inv_page_item").first()
             kotlin.test.assertNotNull(updatedItem)
             assertEquals(25.00, updatedItem.purchasePrice)
@@ -1367,46 +1372,49 @@ class InventoryRepositoryTest {
                     referenceItemId = null,
                     conditionId = null,
                     status = InventoryStatus.OWNED,
-                    purchasePrice = 120.0,
-                    acquisitionDate = "2024-01-15",
                     customAttributes = "{}",
                     locationQuantities = emptyList(),
-                    currentValue = 180.0,
+                    acquisitionDate = "2024-01-15",
                     acquiredFrom = "Local Coin Shop",
-                    soldPrice = null,
-                    soldDate = null,
-                    dispositionNotes = null,
+                    financialDetails =
+                        FinancialDetails(
+                            purchasePrice = 120.0,
+                            currentValue = 180.0,
+                        ),
                 )
 
             repository.insertInventoryItem(item)
 
             val retrieved = repository.getInventoryItemById("inv-financial-1").first()
             kotlin.test.assertNotNull(retrieved)
-            assertEquals(120.0, retrieved.purchasePrice)
-            assertEquals(180.0, retrieved.currentValue)
+            assertEquals(120.0, retrieved.financialDetails?.purchasePrice)
+            assertEquals(180.0, retrieved.financialDetails?.currentValue)
             assertEquals("Local Coin Shop", retrieved.acquiredFrom)
-            assertEquals(60.0, retrieved.unrealizedGainLoss)
-            kotlin.test.assertNull(retrieved.soldPrice)
-            kotlin.test.assertNull(retrieved.realizedGainLoss)
+            assertEquals(60.0, retrieved.financialDetails?.unrealizedGainLoss)
+            kotlin.test.assertNull(retrieved.financialDetails?.soldPrice)
+            kotlin.test.assertNull(retrieved.financialDetails?.realizedGainLoss)
 
             // Update item to SOLD
             val soldItem =
                 retrieved.copy(
                     status = InventoryStatus.SOLD,
-                    soldPrice = 200.0,
                     soldDate = "2024-06-01",
                     dispositionNotes = "Sold to private buyer",
+                    financialDetails =
+                        retrieved.financialDetails?.copy(
+                            soldPrice = 200.0,
+                        ),
                 )
             repository.updateInventoryItem(soldItem)
 
             val updated = repository.getInventoryItemById("inv-financial-1").first()
             kotlin.test.assertNotNull(updated)
             assertEquals(InventoryStatus.SOLD, updated.status)
-            assertEquals(200.0, updated.soldPrice)
+            assertEquals(200.0, updated.financialDetails?.soldPrice)
             assertEquals("2024-06-01", updated.soldDate)
             assertEquals("Sold to private buyer", updated.dispositionNotes)
-            assertEquals(80.0, updated.realizedGainLoss) // 200.0 - 120.0
-            assertEquals(60.0, updated.unrealizedGainLoss) // 180.0 - 120.0
+            assertEquals(80.0, updated.financialDetails?.realizedGainLoss) // 200.0 - 120.0
+            assertEquals(60.0, updated.financialDetails?.unrealizedGainLoss) // 180.0 - 120.0
 
             // Test TRADED status item
             val tradedItem =
@@ -1415,24 +1423,41 @@ class InventoryRepositoryTest {
                     referenceItemId = null,
                     conditionId = null,
                     status = InventoryStatus.TRADED,
-                    purchasePrice = 50.0,
-                    acquisitionDate = "2024-02-01",
                     customAttributes = "{}",
                     locationQuantities = emptyList(),
-                    currentValue = 90.0,
+                    acquisitionDate = "2024-02-01",
                     acquiredFrom = "Heritage Auctions",
-                    soldPrice = 75.0,
                     soldDate = "2024-07-10",
                     dispositionNotes = "Traded for 1909-S VDB",
+                    financialDetails =
+                        FinancialDetails(
+                            purchasePrice = 50.0,
+                            currentValue = 90.0,
+                            soldPrice = 75.0,
+                        ),
                 )
             repository.insertInventoryItem(tradedItem)
 
             val retrievedTraded = repository.getInventoryItemById("inv-traded-1").first()
             kotlin.test.assertNotNull(retrievedTraded)
             assertEquals(InventoryStatus.TRADED, retrievedTraded.status)
-            assertEquals(75.0, retrievedTraded.soldPrice)
-            assertEquals(25.0, retrievedTraded.realizedGainLoss) // 75.0 - 50.0
-            assertEquals(40.0, retrievedTraded.unrealizedGainLoss) // 90.0 - 50.0
+            assertEquals(75.0, retrievedTraded.financialDetails?.soldPrice)
+            assertEquals(25.0, retrievedTraded.financialDetails?.realizedGainLoss) // 75.0 - 50.0
+            assertEquals(40.0, retrievedTraded.financialDetails?.unrealizedGainLoss) // 90.0 - 50.0
             assertEquals("Heritage Auctions", retrievedTraded.acquiredFrom)
+        }
+
+    @Test
+    fun testGetAllCurrenciesAndGetBaseCurrency() =
+        runTest {
+            database.collectiblesQueries.insertCurrencyRate("USD", "US Dollar", "$", 1.30, 0L)
+            database.collectiblesQueries.insertCurrencyRate("GBP", "British Pound", "£", 1.0, 1L)
+            database.collectiblesQueries.insertCurrencyRate("EUR", "Euro", "€", 1.15, 0L)
+
+            val currencies = repository.getAllCurrencies().first()
+            assertEquals(listOf("GBP", "EUR", "USD"), currencies)
+
+            val baseCurrency = repository.getBaseCurrency().first()
+            assertEquals("GBP", baseCurrency)
         }
 }

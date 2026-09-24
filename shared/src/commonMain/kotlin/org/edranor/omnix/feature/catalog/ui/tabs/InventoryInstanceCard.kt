@@ -27,10 +27,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Inventory
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -48,6 +48,7 @@ import org.edranor.omnix.feature.catalog.ui.CatalogImageBadge
 import org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel
 import org.edranor.omnix.feature.inventory.domain.InventorySummaryModel
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.TooltipIconButton
 
 /**
  * Card component displaying an inventory copy instance, including status,
@@ -66,6 +67,7 @@ fun InventoryInstanceCard(
     cardImageSize: Float = 120f,
     inventorySchema: List<FieldDefinition> = emptyList(),
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
+    onViewInInventory: ((String) -> Unit)? = null,
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -142,16 +144,36 @@ fun InventoryInstanceCard(
                         CatalogImageBadge()
                     }
                 }
-                IconButton(
-                    onClick = { onEditItem(summary.id) },
-                    modifier = Modifier.size(32.dp),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Edit,
-                        contentDescription = "Edit Item",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp),
-                    )
+                    if (onViewInInventory != null) {
+                        TooltipIconButton(
+                            text = "View in Inventory",
+                            onClick = { onViewInInventory(summary.id) },
+                            modifier = Modifier.size(32.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Inventory,
+                                contentDescription = "View in Inventory",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                    TooltipIconButton(
+                        text = "Edit Item",
+                        onClick = { onEditItem(summary.id) },
+                        modifier = Modifier.size(32.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Edit,
+                            contentDescription = "Edit Item",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
             }
 

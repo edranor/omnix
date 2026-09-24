@@ -50,6 +50,20 @@ interface InventoryRepository {
     fun getAllInventoryItems(): Flow<List<InventoryItemModel>>
 
     /**
+     * Observes all available currency codes in the database.
+     *
+     * @return Flow emitting list of currency code strings.
+     */
+    fun getAllCurrencies(): Flow<List<String>>
+
+    /**
+     * Observes the active base currency code in the database.
+     *
+     * @return Flow emitting base currency code string, or null if no currencies are defined.
+     */
+    fun getBaseCurrency(): Flow<String?>
+
+    /**
      * Inserts a new inventory item record.
      *
      * @param item The inventory item to persist.

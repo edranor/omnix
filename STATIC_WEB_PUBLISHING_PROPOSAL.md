@@ -3,7 +3,9 @@
 ## Executive Summary
 This document proposes the architecture and implementation strategy for the **Omnix Static Website Publishing** feature. The primary goal is to empower collectors to effortlessly generate, publish, and host a modern, fast, and searchable static web showcase of their collection, trade lists, and wanted items—without monthly hosting fees, proprietary cloud lock-in, or exposure of private financial or location data.
 
-By combining Omnix’s dynamic catalog schema with a structured **Markdown + Frontmatter** export pipeline and modern static site generators (SSGs) such as **Astro**, collectors achieve a decentralized, professional web presence with zero ongoing maintenance.
+By combining Omnix’s dynamic catalog schema and **Template Reporting Engine** (`report_definition` powered by `PebbleTemplateEngine`) with modern static site generators (SSGs) such as **Astro**, collectors achieve a decentralized, professional web presence with zero ongoing maintenance.
+
+Rather than maintaining a separate, bespoke export subsystem, **Static Web Publishing is realized as a first-class batch execution mode of Omnix's unified Template Reporting Engine**.
 
 ---
 
@@ -17,26 +19,28 @@ By combining Omnix’s dynamic catalog schema with a structured **Markdown + Fro
 ### The Omnix Advantage
 1. **100% Data Sovereignty:** The collector owns their domain, repository, and static files.
 2. **Zero-Cost Hosting:** Static sites can be hosted completely free on **GitHub Pages**, **Cloudflare Pages**, or **Netlify**.
-3. **Privacy First:** The publishing pipeline rigorously filters out private acquisition costs, home storage locations, and sensitive personal notes, exporting only public reference and trade metadata.
-4. **Blazing Speed & SEO:** Pre-rendered HTML loads instantly on desktop and mobile, with full offline search capabilities via client-side indexing.
+3. **Privacy First:** Automated sanitization rigorously filters out private acquisition costs, home storage locations, and sensitive personal notes, exporting only public reference and trade metadata.
+4. **Template-Driven Flexibility:** Leveraging Pebble templates, users are not locked into rigid schemas; they can customize frontmatter, add dynamic category attributes, or target alternative static site engines (Hugo, Quartz, Jekyll, Obsidian).
+5. **Blazing Speed & SEO:** Pre-rendered HTML loads instantly on desktop and mobile, with full offline search capabilities via client-side indexing.
 
 ---
 
 ## 2. Architecture & Data Flow
 
-The publishing architecture separates the **data extraction and privacy filtering** inside Omnix from the **presentation rendering and hosting** in the web ecosystem.
+The publishing architecture unifies data selection, privacy filtering, and template rendering within Omnix's **Template Reporting Engine**, outputting directly into an SSG project structure.
 
 ```mermaid
 flowchart LR
     subgraph Omnix["Omnix Desktop / Mobile"]
-        DB[("SQLite Database")] --> QueryEngine["Catalog Filter Query<br/>(e.g., Status = FOR_TRADE | WANTED)"]
-        QueryEngine --> PrivacyFilter["Privacy & Sanitization Filter<br/>(Strips purchase prices & storage locations)"]
-        PrivacyFilter --> Exporter["Markdown + Frontmatter Exporter<br/>(Plugin or Native QuickJS/Kotlin)"]
+        DB[("SQLite Database")] --> QueryEngine["Dataset Filter Query<br/>(e.g., Status = FOR_TRADE | WANTED)"]
+        QueryEngine --> PrivacyFilter["Privacy & Sanitization Filter<br/>(Driven by parameters_schema)"]
+        PrivacyFilter --> ReportEngine["Template Reporting Engine<br/>(report_definition + Pebble)"]
+        ReportEngine --> ImageProc["Image Optimizer<br/>(WebP extraction & resizing)"]
     end
 
-    subgraph OutputFolder["Target Directory / Git Workspace"]
-        Exporter --> MD["/content/items/*.md<br/>(YAML Frontmatter + Notes)"]
-        Exporter --> Img["/public/images/*<br/>(Optimized WebP / JPEG Assets)"]
+    subgraph OutputFolder["Target Directory (Astro / Git Workspace)"]
+        ReportEngine --> MD["src/content/items/{id}.md<br/>(Pebble-rendered YAML + Notes)"]
+        ImageProc --> Img["public/images/items/{hash}.webp"]
     end
 
     subgraph SSG["Static Site Generator (Astro / Starlight)"]
@@ -53,71 +57,95 @@ flowchart LR
 
 ---
 
-## 3. The Markdown Content Protocol
+## 3. The Template-Driven Markdown Content Protocol
 
-Each exported catalog item is serialized as a single `.md` file inside the SSG's content directory (e.g. `src/content/items/{item_id}.md`).
+Instead of hardcoding frontmatter generation in Kotlin, each exported item is rendered via a **Report Definition** (`report_definition` with `output_format = 'MARKDOWN'`). This gives collectors total freedom to add or format fields.
 
-### 3.1 YAML Frontmatter Schema
-The frontmatter encapsulates structured attributes derived from both core database columns and dynamic category schemas:
+### 3.1 Pebble Frontmatter Template
+The system report definition `Astro Web Showcase` renders items using the following Pebble template:
 
-```yaml
+```jinja
 ---
-id: "b2f67a80-33e1-482d-8e4a-95ef6219bce3"
-title: "1840 1d Penny Black (Plate 1b)"
-category: "Stamps"
-country: "United Kingdom"
-issue_year: 1840
-issue_date: "1840-05-06"
-face_value: "1d"
-catalog_numbers:
-  - system: "Stanley Gibbons"
-    code: "SG 2"
-  - system: "Scott"
-    code: "1"
-status: "FOR_TRADE"          # Options: "COLLECTION", "FOR_TRADE", "WANTED", "FOR_SALE"
-condition: "Fine Used"
-grade_code: "FU"
-price_estimate: 150.00        # Optional public asking / catalog valuation (if configured)
+id: "{{ item.id }}"
+title: "{{ item.title }}"
+category: "{{ item.category_name }}"
+{% if item.country_name %}
+country: "{{ item.country_name }}"
+{% endif %}
+issue_year: {{ item.issue_year }}
+{% if item.issue_date %}
+issue_date: "{{ item.issue_date }}"
+{% endif %}
+face_value: "{{ item.face_value }}"
+catalog_code: "{{ item.catalog_code }}"
+status: "{{ item.status }}"
+{% if not parameters.redact_conditions and item.condition_name %}
+condition: "{{ item.condition_name }}"
+grade_code: "{{ item.condition_code }}"
+{% endif %}
+{% if not parameters.redact_financials and item.current_value %}
+price_estimate: {{ item.current_value }}
+{% endif %}
+{% if item.primary_image %}
 images:
-  primary: "/images/items/b2f67a80_primary.webp"
-  alt: "/images/items/b2f67a80_back.webp"
+  primary: "/images/items/{{ item.primary_image }}.webp"
+{% endif %}
 tags:
-  - "Line Engraved"
-  - "Queen Victoria"
-  - "Plate 1b"
+{% for tag in item.tags %}
+  - "{{ tag }}"
+{% endfor %}
 custom_fields:
-  cancellation: "Red Maltese Cross"
-  watermark: "Small Crown"
-  perforation: "Imperforate"
-published_at: "2026-09-13T16:00:00Z"
+{% for entry in item.custom_attributes %}
+  {{ entry.key }}: "{{ entry.value }}"
+{% endfor %}
+published_at: "{{ report.generated_at }}"
 ---
-Four clear, balanced margins. Crisp strike of the red Maltese Cross cancellation with no thins or creases.
+{{ item.public_notes }}
 ```
 
 ### 3.2 Asset Management & Optimization
-* High-resolution raw collection photos are compressed and optionally converted to **WebP** during export.
-* Asset paths in Markdown reference relative public asset directories (e.g. `public/images/items/`).
+* High-resolution raw collection photos are compressed and converted to **WebP** during export.
+* Asset paths in Markdown reference relative public asset directories (`public/images/items/`).
 
 ---
 
 ## 4. Privacy & Sanitization Guardrails
 
-A critical requirement of this feature is ensuring that high-value collection inventories do not accidentally leak sensitive real-world security information.
+A critical requirement is ensuring that high-value collection inventories do not accidentally leak sensitive real-world security information.
 
-### Strict Redaction Rules
-During export, the pipeline enforces an explicit whitelist filter:
-1. **Stripped by Default:**
-   * `purchase_price`, `purchase_date`, `purchase_from`
-   * `storage_location_id`, `location_name`, album shelf/binder coordinates
-   * `inventory_notes`, private provenance records
-   * Certificate serial numbers (unless explicitly unmasked by the user)
-2. **Exportable by Default:**
-   * Catalog title, country, year, face value, denomination
-   * Public condition grade and description
-   * High-resolution item photos
-   * Public description and historical notes
-   * Trade status (`COLLECTION`, `FOR_TRADE`, `WANTED`, `FOR_SALE`)
-   * Public asking price or trade equivalent (if entered in trade-specific fields)
+### Declarative Sanitization via `parameters_schema`
+Privacy toggles are declared directly in the report definition's `parameters_schema`:
+
+```json
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "redact_financials": {
+      "type": "boolean",
+      "default": true,
+      "description": "Strip purchase prices, vendors, and cost breakdown"
+    },
+    "redact_locations": {
+      "type": "boolean",
+      "default": true,
+      "description": "Strip storage locations, shelf identifiers, and vault names"
+    },
+    "redact_cert_numbers": {
+      "type": "boolean",
+      "default": true,
+      "description": "Mask third-party grading certificate numbers"
+    },
+    "redact_private_notes": {
+      "type": "boolean",
+      "default": true,
+      "description": "Exclude internal/admin remarks, keeping only public item description"
+    }
+  }
+}
+```
+
+The `ReportExecutionEngine` enforces this sanitization on the context model *before* passing it to the Pebble template evaluator.
 
 ---
 
@@ -134,58 +162,58 @@ While the Markdown export format is SSG-agnostic (working equally well with Hugo
 4. **Component Islands for Interactive Features:**
    Enables isolated interactive components (e.g., interactive high-resolution image zoom, light/dark mode toggling, and filtering by category or condition) using lightweight Preact, Vue, or Svelte components.
 5. **Pre-configured Starter Template:**
-   Omnix can provide an official GitHub template repo: `omnix-web-starter`. Users simply click **"Use this template"** on GitHub, connect it to Cloudflare Pages or GitHub Pages (free), and point Omnix’s exporter to the cloned directory.
+   Omnix provides an official GitHub template repo: `omnix-web-starter`. Users simply click **"Use this template"** on GitHub, connect it to Cloudflare Pages or GitHub Pages (free), and point Omnix’s report runner to the cloned directory.
 
 ---
 
-## 6. Implementation Strategies
+## 6. Unified Architecture: Template Reporting as the Generator
 
-### Approach A: As an Omnix Local Plugin (Quick-to-Deploy, Fully Decoupled)
-* Implemented as an Omnix `LOCAL_PLUGIN` (written in Node.js, Python, or utilizing the embedded QuickJS engine).
-* **Workflow:**
-  1. User selects items in the Table view or runs a query (e.g., `status = 'FOR_TRADE'`).
-  2. User clicks **Bulk Actions -> Export to Web Showcase**.
-  3. Omnix passes the items via `stdin` JSON to the plugin.
-  4. The plugin writes Markdown files and copies images to the configured Astro project path.
-  5. *Optional:* The plugin executes `git add . && git commit -m "Update collection" && git push` to automatically trigger a continuous deployment build on Cloudflare Pages or GitHub Actions.
+Rather than introducing an isolated plugin system or writing a bespoke `StaticWebExporter`, Static Web Publishing leverages the core reporting pipeline:
 
-### Approach B: As a First-Class Native Exporter in `shared`
-* Implemented alongside `CsvExporter` and `JsonExporter` in `org.edranor.omnix.exporter`.
-* Adds an **"Export Static Web Directory"** dialog directly in the desktop and mobile settings.
-* Completely self-contained within the KMP codebase, utilizing Pebble or Kotlin kotlinx.serialization for frontmatter generation.
+1. **Execution Modes (`report_definition.execution_mode`)**:
+   * `SINGLE_FILE`: Generates one output file (e.g. Valuation PDF, HTML Wantlist).
+   * `DIRECTORY_BUNDLE`: Evaluates the template iteratively per item in the dataset, writing individual `{id}.md` files to `src/content/items/` and exporting images to `public/images/items/`.
+2. **Dataset & Query Integration**:
+   * Users can select items directly from the catalog table, run saved dataset queries (e.g., `status IN ('FOR_TRADE', 'WANTED')`), or export an entire collection category.
+3. **No Code Redundancy**:
+   * Uses the pre-existing `PebbleTemplateEngine` registered in Koin.
+   * Shared caching, variable aliasing (snake_case accessors on `ReferenceItemModel`), and formatting helpers are shared across PDF reports, AlbumEasy scripts, and web publishing.
 
 ---
 
 ## 7. Phased Implementation Roadmap
 
-### Phase 1: Core Markdown & Image Exporter
-* Define the standardized `omnix-item` frontmatter schema.
-* Implement the export engine (sanitization filter, frontmatter formatting, WebP image copy).
-* Support exporting:
-  * Single items.
-  * Filtered queries (e.g., all `WANTED` or `FOR_TRADE` items).
-  * Entire categories.
+### Phase 1: Reporting Engine Multi-File Bundle Support
+* Add `DIRECTORY_BUNDLE` execution mode to the `ReportExecutionEngine`.
+* Implement the image optimization and export pipeline (WebP conversion).
+* Implement context sanitization driven by `parameters_schema`.
 
-### Phase 2: Official `omnix-web-starter` Astro Theme
-* Create an open-source, mobile-first Astro starter repository:
+### Phase 2: Official System Report Definitions & Starter Theme
+* Seed built-in system reports (`is_system = 1`):
+  * **Astro Web Showcase** (Multi-file Markdown + Frontmatter + WebP images).
+  * **Single-Page HTML Catalog** (Self-contained offline HTML showcase).
+  * **Markdown Wantlist / Tradelist** (Single-document Markdown table).
+* Publish the open-source `omnix-web-starter` Astro theme repository:
   * Grid / Gallery view with badge indicators (`FOR TRADE`, `WANTED`).
   * Instant Pagefind client-side search across tags, years, and catalog numbers.
   * Clean Item Detail view with high-resolution image pan and zoom.
   * Direct "Contact Collector about this Item" mailto / Formspree button.
-* 1-click deploy buttons for Cloudflare Pages, Netlify, and GitHub Pages.
+  * 1-click deploy buttons for Cloudflare Pages, Netlify, and GitHub Pages.
 
-### Phase 3: Automated One-Click Publishing
-* Integrate automatic Git commit/push support into the desktop client or plugin.
-* Webhook trigger support: Omnix calls a deploy hook URL (e.g. Cloudflare deploy hook) after syncing Markdown files.
+### Phase 3: Automated One-Click Publishing & Deployment Hooks
+* Integrate post-export action runners:
+  * Git commit & push directly from desktop client.
+  * Webhook trigger: Omnix calls a deploy hook URL (e.g. Cloudflare deploy hook) after syncing Markdown files.
 
 ---
 
 ## 8. Summary of Benefits
 
-| Feature | Legacy / Proprietary Approach | Omnix Static Web Publishing |
+| Feature | Legacy / Proprietary Approach | Omnix Static Web Publishing via Template Reporting |
 | :--- | :--- | :--- |
 | **Hosting Cost** | $10–$30/month for web hosting or SaaS | **$0 / forever** (GitHub / Cloudflare Pages) |
 | **Data Ownership** | Trapped in proprietary database | **Clean Markdown + YAML** on local disk and Git |
 | **Privacy** | High risk of leaking home inventory | **Automated sanitization** of financial and location data |
 | **Performance** | Sluggish dynamic database queries | **Sub-second static HTML** with offline client search |
-| **Customization** | Locked templates | **Unlimited CSS/HTML/Astro theme freedom** |
+| **Customization** | Locked templates | **Full Pebble template control**; target Astro, Hugo, or Quartz |
+| **Architecture** | Bespoke exporter subsystem | **100% unified with Template Reporting engine** |

@@ -30,7 +30,12 @@ object SearchBuilderHelper {
     private val SOURCE_ALIASES = listOf("source", "source_name", "source name")
 
     val OPERATORS =
-        listOf("=", "!=", "<", ">", "<=", ">=", "LIKE", "STARTSWITH", "ENDSWITH", "INCLUDES", "IN", "NOT IN", "IS NULL", "IS NOT NULL")
+        listOf(
+            "=", "!=", "<", ">", "<=", ">=",
+            "LIKE", "NOT LIKE", "GLOB", "NOT GLOB",
+            "STARTSWITH", "ENDSWITH", "INCLUDES",
+            "IN", "NOT IN", "IS NULL", "IS NOT NULL",
+        )
 
     val LOGICAL_OPS = listOf("AND", "OR")
 
@@ -232,7 +237,7 @@ object SearchBuilderHelper {
             if (cond.operator == "IS NULL" || cond.operator == "IS NOT NULL") {
                 "$actualField ${cond.operator} $opPart".trim()
             } else {
-                val isStringOp = cond.operator in listOf("LIKE", "STARTSWITH", "ENDSWITH", "INCLUDES")
+                val isStringOp = cond.operator in listOf("LIKE", "NOT LIKE", "GLOB", "NOT GLOB", "STARTSWITH", "ENDSWITH", "INCLUDES")
                 val isLikeOrHasSpace = cond.value.contains(Regex("[\\s'\"]")) || isStringOp
                 val isListOp = cond.operator in listOf("IN", "NOT IN")
                 val valueStr =

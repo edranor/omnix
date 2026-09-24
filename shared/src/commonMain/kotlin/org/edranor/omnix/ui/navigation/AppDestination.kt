@@ -26,6 +26,31 @@ enum class ItemDetailsSource {
 }
 
 /**
+ * Tab destinations available within the item details screen.
+ *
+ * @property tabName The display title for the tab in the UI.
+ */
+enum class ItemDetailsTab(val tabName: String) {
+    /** General item information and attribute details. */
+    Details("Details"),
+
+    /** Item images and gallery. */
+    Images("Images"),
+
+    /** Catalog listings and cross-references. */
+    Catalogs("Catalogs"),
+
+    /** Item tags and categorization labels. */
+    Tags("Tags"),
+
+    /** Related major, minor, and overprint variants. */
+    Variants("Variants"),
+
+    /** Inventory instances and collection status. */
+    Inventory("Inventory"),
+}
+
+/**
  * Represents the main navigation destinations within the application.
  */
 sealed class AppDestination {
@@ -47,8 +72,30 @@ sealed class AppDestination {
     /** Destination for layout blueprint import and export screen. */
     data object BlueprintManager : AppDestination()
 
-    /** Destination for user inventory instances and collection tracking. */
-    data object Inventory : AppDestination()
+    /**
+     * Destination for user inventory instances and collection tracking.
+     *
+     * @property initialSearchQuery Optional search query to filter inventory upon navigation.
+     * @property initialCategoryId Optional category identifier to switch to upon navigation.
+     * @property returnDestination Optional destination to navigate back to when closing this inventory view.
+     */
+    data class Inventory(
+        val initialSearchQuery: String? = null,
+        val initialCategoryId: String? = null,
+        val returnDestination: AppDestination? = null,
+    ) : AppDestination() {
+        /**
+         * Whether this inventory destination has initial query or category filter criteria.
+         */
+        val hasInitialFilter: Boolean
+            get() = initialSearchQuery != null || initialCategoryId != null
+
+        /**
+         * Whether navigating back from this inventory view should be enabled.
+         */
+        val hasReturnPath: Boolean
+            get() = returnDestination != null || hasInitialFilter
+    }
 
     /**
      * Destination for report and page set templates management.
@@ -82,11 +129,18 @@ sealed class AppDestination {
      * @property startInEditMode Whether the item details screen should immediately open in edit mode.
      * @property source The origin context from which the item details screen was opened.
      * @property returnDestination Optional destination to navigate back to when closing the details view.
+     * @property initialTab The initially active tab on the item details screen.
      */
     data class ItemDetails(
         val itemId: String,
         val startInEditMode: Boolean = false,
         val source: ItemDetailsSource = ItemDetailsSource.Catalog,
         val returnDestination: AppDestination? = null,
+        val initialTab: ItemDetailsTab =
+            if (source == ItemDetailsSource.Inventory) {
+                ItemDetailsTab.Inventory
+            } else {
+                ItemDetailsTab.Details
+            },
     ) : AppDestination()
 }

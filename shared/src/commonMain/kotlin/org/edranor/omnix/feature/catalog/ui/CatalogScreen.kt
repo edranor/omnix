@@ -314,6 +314,7 @@ fun CatalogScreen(
                             )
                         },
                         onShowAdvancedSearch = { showAdvancedSearch = true },
+                        onClose = { showSearchBar = false },
                     )
                 }
 
@@ -329,6 +330,7 @@ fun CatalogScreen(
                             )
                         },
                         onShowAdvancedSort = { showAdvancedSort = true },
+                        onClose = { showSortBar = false },
                     )
                 }
 
@@ -347,7 +349,7 @@ fun CatalogScreen(
                         },
                     )
                 } else {
-                    val filterKey = "${activeDatabaseName}__${searchQuery}__${activeCategoryId}__$sortQuery"
+                    val filterKey = "${activeDatabaseName}__$activeCategoryId"
                     key(filterKey, layoutMode) {
                         val maxIndex = (currentItems.size - 1).coerceAtLeast(0)
                         val isGallery = layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.GALLERY
@@ -416,6 +418,14 @@ fun CatalogScreen(
                                         listState.firstVisibleItemScrollOffset,
                                     )
                                 }
+                            }
+                        }
+
+                        LaunchedEffect(searchQuery, sortQuery) {
+                            if (isGallery) {
+                                gridState.scrollToItem(0)
+                            } else {
+                                listState.scrollToItem(0)
                             }
                         }
 
@@ -528,6 +538,7 @@ fun CatalogScreen(
                             cardMaxHeight = cardMaxHeight,
                             cardLabelWidth = cardLabelWidth,
                             cardColumnWidth = cardColumnWidth,
+                            autoFocus = !showSearchBar,
                         )
                     }
                 }

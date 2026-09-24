@@ -129,7 +129,7 @@ class CategorySchemaDatabaseTest {
                 denomination_id = null,
                 details = "{}",
             )
-            queries.insertInventoryItem("coin_inv_1", "coin_ref_1", null, "OWNED", 50.0, "2024-01-01", "{}", null, null, null, null, null)
+            queries.insertInventoryItem("coin_inv_1", "coin_ref_1", null, "OWNED", "{}", null, null, null, null, null, null, null)
 
             val updatedSummary = repository.getCategorySummaryById(coinCat.id).first()
             assertNotNull(updatedSummary)

@@ -65,6 +65,7 @@ class ImportOrchestrator(
                             org.edranor.omnix.feature.referencedata.data.DataSourcesRepository(database),
                             invRepo,
                             settingsRepository = settingsRepository,
+                            currenciesRepository = org.edranor.omnix.feature.referencedata.data.CurrenciesRepository(database),
                         )
                     val jsImporter = org.edranor.omnix.importer.CustomQuickJsImporter(jsonImporter, script.scriptContent)
                     result = jsImporter.importCsv(content, file.name)
@@ -86,6 +87,7 @@ class ImportOrchestrator(
                             org.edranor.omnix.feature.referencedata.data.DataSourcesRepository(database),
                             invRepo,
                             settingsRepository = settingsRepository,
+                            currenciesRepository = org.edranor.omnix.feature.referencedata.data.CurrenciesRepository(database),
                         )
                     result = importer.importJson(content)
                 } else if (file.extension == "csv" && OmnixCsvImporter.isOmnixFormat(content)) {
@@ -123,6 +125,7 @@ class ImportOrchestrator(
                             org.edranor.omnix.feature.referencedata.data.DataSourcesRepository(database),
                             invRepo,
                             settingsRepository = settingsRepository,
+                            currenciesRepository = org.edranor.omnix.feature.referencedata.data.CurrenciesRepository(database),
                         )
                     val jsImporter = org.edranor.omnix.importer.ColnectQuickJsImporter(jsonImporter)
                     result = jsImporter.importCsv(content, file.name)

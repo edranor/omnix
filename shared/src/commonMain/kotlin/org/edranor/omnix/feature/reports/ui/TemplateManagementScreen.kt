@@ -33,8 +33,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
@@ -248,6 +248,17 @@ fun TemplateManagementScreen(
         topBar = {
             TopAppBar(
                 title = { Text("Manage Templates") },
+                navigationIcon = {
+                    TooltipIconButton(
+                        text = "Back",
+                        onClick = onBack,
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = "Back",
+                        )
+                    }
+                },
                 actions = {
                     TooltipIconButton(
                         text = "Refresh Templates",
@@ -260,12 +271,6 @@ fun TemplateManagementScreen(
                         onClick = { showCreateDialog = true },
                     ) {
                         Icon(imageVector = Icons.Outlined.Add, contentDescription = "New Template")
-                    }
-                    TooltipIconButton(
-                        text = "Close",
-                        onClick = onBack,
-                    ) {
-                        Icon(imageVector = Icons.Outlined.Close, contentDescription = "Close")
                     }
                 },
                 modifier =

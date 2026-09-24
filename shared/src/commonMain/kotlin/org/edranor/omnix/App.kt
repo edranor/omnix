@@ -45,6 +45,7 @@ import org.edranor.omnix.ui.components.navigation.DrawerConfigurationActions
 import org.edranor.omnix.ui.components.navigation.DrawerDatabaseActions
 import org.edranor.omnix.ui.navigation.AppDestination
 import org.edranor.omnix.ui.navigation.ItemDetailsSource
+import org.edranor.omnix.ui.navigation.ItemDetailsTab
 import org.edranor.omnix.ui.navigation.rememberNavigationStack
 import org.koin.compose.KoinApplication
 import org.koin.compose.KoinContext
@@ -191,21 +192,31 @@ fun App(
                                     scope.launch { onImportRequested() }
                                 },
                                 onExportCsvRequested = onExportRequested,
-                                onQuickSwitch = { navigationStack.replaceCurrent(AppDestination.Inventory) },
+                                onQuickSwitch = { navigationStack.replaceCurrent(AppDestination.Inventory()) },
                             )
 
                         is AppDestination.Inventory ->
                             org.edranor.omnix.feature.inventory.ui.InventoryListScreen(
                                 onOpenDrawer = { scope.launch { drawerState.open() } },
+                                onBack =
+                                    if (dest.hasReturnPath) {
+                                        { navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog) }
+                                    } else {
+                                        null
+                                    },
                                 onViewItem = { itemId ->
                                     navigationStack.navigateTo(
                                         AppDestination.ItemDetails(
                                             itemId = itemId,
                                             startInEditMode = false,
                                             source = ItemDetailsSource.Inventory,
+                                            initialTab = ItemDetailsTab.Inventory,
+                                            returnDestination = dest,
                                         ),
                                     )
                                 },
+                                initialSearchQuery = dest.initialSearchQuery,
+                                initialCategoryId = dest.initialCategoryId,
                                 onExportRequested = onExportRequested,
                                 onQuickSwitch = { navigationStack.replaceCurrent(AppDestination.Catalog) },
                             )
@@ -250,7 +261,18 @@ fun App(
                             ItemDetailsScreenHost(
                                 dest = dest,
                                 onBack = {
-                                    navigationStack.popBack(fallback = AppDestination.Catalog)
+                                    navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
+                                },
+                                onViewInInventory = { _, categoryId, searchQuery ->
+                                    val returnDest = dest.copy(initialTab = ItemDetailsTab.Inventory)
+                                    navigationStack.replaceCurrent(returnDest)
+                                    navigationStack.navigateTo(
+                                        AppDestination.Inventory(
+                                            initialSearchQuery = searchQuery,
+                                            initialCategoryId = categoryId,
+                                            returnDestination = returnDest,
+                                        ),
+                                    )
                                 },
                             )
                         is AppDestination.PageSets ->

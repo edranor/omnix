@@ -153,10 +153,10 @@ fun AppNavigationDrawer(
 
                 NavigationDrawerItem(
                     label = { Text("Inventory") },
-                    selected = currentDestination == AppDestination.Inventory,
+                    selected = currentDestination is AppDestination.Inventory,
                     onClick = {
                         scope.launch { drawerState.close() }
-                        onNavigate(AppDestination.Inventory)
+                        onNavigate(AppDestination.Inventory())
                     },
                     modifier = Modifier.padding(Dimens.paddingSmall),
                 )

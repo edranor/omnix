@@ -62,6 +62,28 @@ class CatalogSortBarTest {
     }
 
     @Test
+    fun testCatalogSortBar_ClearSortInvokesCallback() {
+        var updatedQuery: String? = null
+
+        composeTestRule.setContent {
+            CatalogSortBar(
+                sortQuery = "catalog.code ASC",
+                sortChips = listOf(SortExpr("catalog.code", isAscending = true)),
+                sortModeRawText = false,
+                onSortModeRawTextChange = {},
+                onSortQueryChange = { updatedQuery = it },
+                onShowAdvancedSort = {},
+                onClose = {},
+            )
+        }
+
+        val clearButton = composeTestRule.onNodeWithContentDescription("Clear sort")
+        clearButton.assertIsDisplayed()
+        clearButton.performClick()
+        kotlin.test.assertEquals("", updatedQuery)
+    }
+
+    @Test
     fun testCatalogSortBar_RawTextModeDisplaysRawQuery() {
         composeTestRule.setContent {
             CatalogSortBar(

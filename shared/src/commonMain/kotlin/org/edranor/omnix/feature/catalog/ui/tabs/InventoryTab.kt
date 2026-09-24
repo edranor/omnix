@@ -73,6 +73,7 @@ fun InventoryTab(
     catalogItem: ReferenceItemModel? = null,
     catalogPrimaryImage: String? = catalogItem?.primaryImage,
     cardImageSize: Float = 120f,
+    onViewInInventory: ((inventoryItemId: String) -> Unit)? = null,
 ) {
     val handleAdd = onAddInstance ?: onAddToCollection
 
@@ -180,6 +181,7 @@ fun InventoryTab(
                     cardImageSize = cardImageSize,
                     inventorySchema = inventorySchema,
                     onLoadImageBlob = onLoadImageBlob,
+                    onViewInInventory = onViewInInventory,
                 )
             }
         }

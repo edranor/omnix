@@ -66,6 +66,7 @@ class ColnectReferenceDataImportTest {
         val referenceItemsRepo = ReferenceItemsRepository(database, driver)
         val dataSourcesRepo = DataSourcesRepository(database)
         val inventoryRepo = InventoryRepository(database)
+        val currenciesRepo = org.edranor.omnix.feature.referencedata.data.CurrenciesRepository(database)
 
         val jsonImporter =
             OmnixJsonImporter(
@@ -76,6 +77,7 @@ class ColnectReferenceDataImportTest {
                 dataSourcesRepository = dataSourcesRepo,
                 inventoryRepository = inventoryRepo,
                 settingsRepository = settingsRepository,
+                currenciesRepository = currenciesRepo,
             )
 
         return TestContext(database, driver, jsonImporter, settingsRepository)
@@ -273,5 +275,39 @@ class ColnectReferenceDataImportTest {
             } finally {
                 tempDir.deleteRecursively()
             }
+        }
+
+    @Test
+    fun testColnectImportSeedsCurrencies() =
+        runTest {
+            val context = setupTestEnvironment()
+            val database = context.database
+            val jsonImporter = context.jsonImporter
+
+            val scriptFile =
+                File("../tools/colnect_to_omnix.js").takeIf { it.exists() }
+                    ?: File("tools/colnect_to_omnix.js")
+            val customImporter = CustomQuickJsImporter(jsonImporter, scriptFile.readText())
+
+            val csvFile =
+                File("src/jvmTest/resources/test_colnect.csv").takeIf { it.exists() }
+                    ?: File("shared/src/jvmTest/resources/test_colnect.csv")
+            val csvContent = csvFile.readText()
+
+            val result = customImporter.importCsv(csvContent, csvFile.name)
+            assertEquals(1, result.importedCount)
+
+            // Verify currencies are present in currency_rate table
+            val currencies = database.collectiblesQueries.getAllCurrencyRates().executeAsList()
+            assertTrue(currencies.isNotEmpty(), "Currencies should be seeded")
+            val gbp = currencies.find { it.code == "GBP" }
+            assertNotNull(gbp)
+            assertEquals(1L, gbp.is_base)
+            val usd = currencies.find { it.code == "USD" }
+            assertNotNull(usd)
+            assertEquals(0L, usd.is_base)
+            val eur = currencies.find { it.code == "EUR" }
+            assertNotNull(eur)
+            assertEquals(0L, eur.is_base)
         }
 }

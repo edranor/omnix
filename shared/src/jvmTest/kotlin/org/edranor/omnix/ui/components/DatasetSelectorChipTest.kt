@@ -1,0 +1,219 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.ui.components
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
+import org.junit.Rule
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalTestApi::class)
+class DatasetSelectorChipTest {
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    private val sampleDataset1 =
+        SavedDatasetModel(
+            id = "ds-1",
+            categoryId = "cat-1",
+            name = "Penny Black Study",
+            queryString = "title:Penny Black",
+            sortQuery = "year:asc",
+            createdAt = "2026-01-01T00:00:00Z",
+        )
+
+    private val sampleDataset2 =
+        SavedDatasetModel(
+            id = "ds-2",
+            categoryId = "cat-1",
+            name = "Rare Issues",
+            queryString = "rarity:rare",
+            sortQuery = null,
+            createdAt = "2026-01-02T00:00:00Z",
+        )
+
+    @Test
+    fun testDatasetSelectorChip_displaysAllItemsWhenNoFilterAndNoSavedDatasets() {
+        var manageDatasetsOpened = false
+
+        composeTestRule.setContent {
+            DatasetSelectorChip(
+                savedDatasets = emptyList(),
+                searchQuery = "",
+                totalCount = 0L,
+                onSetSearchQuery = {},
+                onShowSaveDataset = {},
+                onShowManageDatasets = { manageDatasetsOpened = true },
+            )
+        }
+
+        // "All Items" pill should be displayed even with no saved datasets
+        composeTestRule.onNodeWithText("All Items").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Clear dataset").assertDoesNotExist()
+        composeTestRule.onNodeWithContentDescription("Clear filter").assertDoesNotExist()
+
+        // Clicking the pill should open the dropdown menu
+        composeTestRule.onNodeWithText("All Items").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("All items").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Manage Datasets...").assertIsDisplayed()
+
+        // Clicking Manage Datasets... triggers callback
+        composeTestRule.onNodeWithText("Manage Datasets...").performClick()
+        composeTestRule.waitForIdle()
+        assertTrue(manageDatasetsOpened)
+    }
+
+    @Test
+    fun testDatasetSelectorChip_savedDatasetActive_displaysPillAndClears() {
+        var querySet = ""
+
+        composeTestRule.setContent {
+            DatasetSelectorChip(
+                savedDatasets = listOf(sampleDataset1, sampleDataset2),
+                searchQuery = "title:Penny Black",
+                totalCount = 42L,
+                onSetSearchQuery = { querySet = it },
+                onShowSaveDataset = {},
+                onShowManageDatasets = {},
+            )
+        }
+
+        // Verify dataset name and count displayed
+        composeTestRule.onNodeWithText("Penny Black Study (42)").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Clear dataset").assertIsDisplayed()
+
+        // Click clear button
+        composeTestRule.onNodeWithContentDescription("Clear dataset").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals("", querySet)
+    }
+
+    @Test
+    fun testDatasetSelectorChip_savedDatasetActive_dropdownSelectsDifferentDataset() {
+        var selectedQuery = ""
+        var selectedSort: String? = null
+
+        composeTestRule.setContent {
+            DatasetSelectorChip(
+                savedDatasets = listOf(sampleDataset1, sampleDataset2),
+                searchQuery = "title:Penny Black",
+                totalCount = 42L,
+                onSetSearchQuery = { selectedQuery = it },
+                onSetSortQuery = { selectedSort = it },
+                onShowSaveDataset = {},
+                onShowManageDatasets = {},
+            )
+        }
+
+        // Open menu by clicking on the chip
+        composeTestRule.onNodeWithText("Penny Black Study (42)").performClick()
+        composeTestRule.waitForIdle()
+
+        // Dropdown menu should show All items, Penny Black Study, Rare Issues, Save, Manage
+        composeTestRule.onNodeWithText("All items").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Rare Issues").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Save Current Filter as Dataset...").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Manage Datasets...").assertIsDisplayed()
+
+        // Click Rare Issues
+        composeTestRule.onNodeWithText("Rare Issues").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals("rarity:rare", selectedQuery)
+        assertEquals("", selectedSort)
+    }
+
+    @Test
+    fun testDatasetSelectorChip_adHocFilterActive_displaysFilteredCountAndOptions() {
+        var querySet = "active"
+        var saveDatasetOpened = false
+
+        composeTestRule.setContent {
+            DatasetSelectorChip(
+                savedDatasets = listOf(sampleDataset1),
+                searchQuery = "year:1840",
+                totalCount = 15L,
+                onSetSearchQuery = { querySet = it },
+                onShowSaveDataset = { saveDatasetOpened = true },
+                onShowManageDatasets = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("Filtered (15)").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Clear filter").assertIsDisplayed()
+
+        // Open menu
+        composeTestRule.onNodeWithText("Filtered (15)").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Save as Dataset...").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Clear Filter").assertIsDisplayed()
+
+        // Click Save as Dataset...
+        composeTestRule.onNodeWithText("Save as Dataset...").performClick()
+        composeTestRule.waitForIdle()
+        assertTrue(saveDatasetOpened)
+
+        // Clear filter via clear button
+        composeTestRule.onNodeWithContentDescription("Clear filter").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals("", querySet)
+    }
+
+    @Test
+    fun testDatasetSelectorChip_allItemsSourceSelector_whenSavedDatasetsExist() {
+        var selectedQuery = ""
+        var selectedSort: String? = null
+
+        composeTestRule.setContent {
+            DatasetSelectorChip(
+                savedDatasets = listOf(sampleDataset1),
+                searchQuery = "",
+                totalCount = 100L,
+                onSetSearchQuery = { selectedQuery = it },
+                onSetSortQuery = { selectedSort = it },
+                onShowSaveDataset = {},
+                onShowManageDatasets = {},
+            )
+        }
+
+        // Displays subtle "All Items" selector
+        composeTestRule.onNodeWithText("All Items").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Clear dataset").assertDoesNotExist()
+        composeTestRule.onNodeWithContentDescription("Clear filter").assertDoesNotExist()
+
+        // Open dropdown
+        composeTestRule.onNodeWithText("All Items").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Penny Black Study").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Penny Black Study").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("title:Penny Black", selectedQuery)
+        assertEquals("year:asc", selectedSort)
+    }
+}

@@ -233,15 +233,15 @@ CREATE TABLE inventory_item (
     reference_item_id TEXT REFERENCES reference_item(id),
     condition_id INTEGER REFERENCES condition_grade(id),
     status TEXT DEFAULT 'OWNED' CHECK (status IN ('OWNED', 'WANTED', 'SOLD', 'TRADED', 'IN_TRANSIT')),
-    purchase_price REAL CHECK (purchase_price IS NULL OR purchase_price >= 0),
     acquisition_date TEXT,
-    custom_attributes TEXT DEFAULT '{}' CHECK (custom_attributes IS NULL OR json_valid(custom_attributes)),
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-    current_value REAL CHECK (current_value IS NULL OR current_value >= 0),
+    acquisition_date_num INTEGER CHECK (acquisition_date_num IS NULL OR (acquisition_date_num >= 10000101 AND acquisition_date_num <= 99991231)),
     acquired_from TEXT,
-    sold_price REAL CHECK (sold_price IS NULL OR sold_price >= 0),
     sold_date TEXT,
-    disposition_notes TEXT
+    sold_date_num INTEGER CHECK (sold_date_num IS NULL OR (sold_date_num >= 10000101 AND sold_date_num <= 99991231)),
+    sold_to TEXT,
+    disposition_notes TEXT,
+    custom_attributes TEXT DEFAULT '{}' CHECK (custom_attributes IS NULL OR json_valid(custom_attributes)),
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE inventory_item_location_quantity (
@@ -253,6 +253,8 @@ CREATE TABLE inventory_item_location_quantity (
 
 CREATE INDEX idx_inventory_item_reference_item ON inventory_item(reference_item_id);
 CREATE INDEX idx_inventory_item_status ON inventory_item(status);
+CREATE INDEX idx_inventory_item_acq_date ON inventory_item(acquisition_date_num);
+CREATE INDEX idx_inventory_item_sold_date ON inventory_item(sold_date_num);
 
 -- ==============================================================================
 -- 3. PRESENTATION LAYER (The Bolt-On Page Set Engine)
@@ -346,21 +348,32 @@ SELECT
     i.reference_item_id,
     i.condition_id,
     i.status,
-    i.purchase_price,
-    i.acquisition_date,
     i.custom_attributes,
     i.created_at,
-    i.current_value,
-    i.acquired_from,
-    i.sold_price,
+    iif.currency,
+    iif.purchase_price,
+    iif.original_purchase_price,
+    iif.original_currency,
+    iif.cost_additional,
+    iif.current_value,
+    iif.sold_price,
+    i.acquisition_date,
+    i.acquisition_date_num,
     i.sold_date,
+    i.sold_date_num,
+    i.acquired_from,
+    i.sold_to,
     i.disposition_notes,
+    iic.cert_service,
+    iic.cert_number,
+    iic.cert_grade,
+    iic.cert_url,
     CASE
-        WHEN i.sold_price IS NOT NULL AND i.purchase_price IS NOT NULL THEN i.sold_price - i.purchase_price
+        WHEN iif.sold_price IS NOT NULL THEN iif.sold_price - (COALESCE(iif.purchase_price, 0.0) + COALESCE(iif.cost_additional, 0.0))
         ELSE NULL
     END AS realized_gain_loss,
     CASE
-        WHEN i.current_value IS NOT NULL AND i.purchase_price IS NOT NULL THEN i.current_value - i.purchase_price
+        WHEN iif.current_value IS NOT NULL THEN iif.current_value - (COALESCE(iif.purchase_price, 0.0) + COALESCE(iif.cost_additional, 0.0))
         ELSE NULL
     END AS unrealized_gain_loss,
     cond.code AS condition_code,
@@ -405,6 +418,8 @@ SELECT
         ''
     ) AS locations_string
 FROM inventory_item i
+LEFT JOIN inventory_item_financial iif ON i.id = iif.inventory_item_id
+LEFT JOIN inventory_item_certification iic ON i.id = iic.inventory_item_id
 LEFT JOIN condition_grade cond ON i.condition_id = cond.id
 LEFT JOIN reference_item_view riv ON i.reference_item_id = riv.id;
 
@@ -423,10 +438,13 @@ SELECT
     COUNT(DISTINCT ri.id) AS total_reference_items,
     COUNT(DISTINCT ii.id) AS total_inventory_items,
     COALESCE(SUM(CASE WHEN ii.status = 'OWNED' THEN 1 ELSE 0 END), 0) AS owned_count,
-    COALESCE(SUM(CASE WHEN ii.status = 'WANTED' THEN 1 ELSE 0 END), 0) AS wanted_count
+    COALESCE(SUM(CASE WHEN ii.status = 'WANTED' THEN 1 ELSE 0 END), 0) AS wanted_count,
+    COALESCE(SUM(CASE WHEN ii.status = 'OWNED' THEN iif.purchase_price + COALESCE(iif.cost_additional, 0.0) ELSE 0 END), 0.0) AS total_purchase_cost,
+    COALESCE(SUM(CASE WHEN ii.status = 'OWNED' THEN iif.current_value ELSE 0 END), 0.0) AS total_current_value
 FROM category_schema cs
 LEFT JOIN reference_item ri ON ri.category_id = cs.id
 LEFT JOIN inventory_item ii ON ii.reference_item_id = ri.id
+LEFT JOIN inventory_item_financial iif ON ii.id = iif.inventory_item_id
 GROUP BY cs.id;
 
 CREATE VIEW printable_page_element_view AS
@@ -469,10 +487,13 @@ SELECT
     COUNT(DISTINCT ri.id) AS total_reference_items,
     COUNT(DISTINCT ii.id) AS total_inventory_items,
     COALESCE(SUM(CASE WHEN ii.status = 'OWNED' THEN 1 ELSE 0 END), 0) AS owned_count,
-    COALESCE(SUM(CASE WHEN ii.status = 'WANTED' THEN 1 ELSE 0 END), 0) AS wanted_count
+    COALESCE(SUM(CASE WHEN ii.status = 'WANTED' THEN 1 ELSE 0 END), 0) AS wanted_count,
+    COALESCE(SUM(CASE WHEN ii.status = 'OWNED' THEN iif.purchase_price + COALESCE(iif.cost_additional, 0.0) ELSE 0 END), 0.0) AS total_purchase_cost,
+    COALESCE(SUM(CASE WHEN ii.status = 'OWNED' THEN iif.current_value ELSE 0 END), 0.0) AS total_current_value
 FROM country c
 LEFT JOIN reference_item ri ON ri.country_id = c.id
 LEFT JOIN inventory_item ii ON ii.reference_item_id = ri.id
+LEFT JOIN inventory_item_financial iif ON ii.id = iif.inventory_item_id
 GROUP BY c.id;
 
 CREATE VIEW publisher_summary_view AS
@@ -508,6 +529,182 @@ FROM location l
 LEFT JOIN category_schema cat ON l.category_id = cat.id OR l.category_id = cat.code
 LEFT JOIN location p1 ON l.parent_location_id = p1.id
 LEFT JOIN location p2 ON p1.parent_location_id = p2.id;
+
+
+-- ==============================================================================
+-- 4. CURRENCY & EXCHANGE RATES
+-- ==============================================================================
+
+CREATE TABLE currency_rate (
+    code TEXT PRIMARY KEY CHECK (length(trim(code)) = 3),
+    name TEXT NOT NULL,
+    symbol TEXT,
+    rate_to_base REAL NOT NULL DEFAULT 1.0 CHECK (rate_to_base > 0),
+    is_base INTEGER NOT NULL DEFAULT 0 CHECK (is_base IN (0, 1)),
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+-- ==============================================================================
+-- 5. PRICE HISTORY & VALUATION LAYER
+-- ==============================================================================
+
+CREATE TABLE reference_item_price_history (
+    id TEXT PRIMARY KEY,
+    reference_item_id TEXT NOT NULL REFERENCES reference_item(id) ON DELETE CASCADE,
+    publisher_id TEXT REFERENCES publisher(id) ON DELETE SET NULL,
+    condition_id INTEGER REFERENCES condition_grade(id) ON DELETE SET NULL,
+    price_date TEXT NOT NULL CHECK (length(trim(price_date)) > 0),
+    price_date_num INTEGER CHECK (price_date_num IS NULL OR (price_date_num >= 10000101 AND price_date_num <= 99991231)),
+    price REAL NOT NULL CHECK (price >= 0),
+    currency TEXT NOT NULL DEFAULT 'USD' REFERENCES currency_rate(code) ON DELETE RESTRICT,
+    price_type TEXT NOT NULL DEFAULT 'CATALOG' CHECK (price_type IN ('CATALOG', 'AUCTION', 'RETAIL', 'ESTIMATE')),
+    source_notes TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (reference_item_id, publisher_id, condition_id, price_date_num)
+);
+
+CREATE INDEX idx_ref_price_hist_item_date ON reference_item_price_history(reference_item_id, price_date_num DESC);
+CREATE INDEX idx_ref_price_hist_pub ON reference_item_price_history(publisher_id);
+
+CREATE TABLE inventory_item_valuation_history (
+    id TEXT PRIMARY KEY,
+    inventory_item_id TEXT NOT NULL REFERENCES inventory_item(id) ON DELETE CASCADE,
+    valuation_date TEXT NOT NULL CHECK (length(trim(valuation_date)) > 0),
+    valuation_date_num INTEGER CHECK (valuation_date_num IS NULL OR (valuation_date_num >= 10000101 AND valuation_date_num <= 99991231)),
+    value REAL NOT NULL CHECK (value >= 0),
+    currency TEXT NOT NULL DEFAULT 'USD' REFERENCES currency_rate(code) ON DELETE RESTRICT,
+    valuation_type TEXT NOT NULL DEFAULT 'REVALUATION' CHECK (valuation_type IN ('PURCHASE', 'INSURANCE_APPRAISAL', 'REVALUATION', 'OFFER')),
+    notes TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (inventory_item_id, valuation_date_num, valuation_type)
+);
+
+CREATE INDEX idx_inv_val_hist_item_date ON inventory_item_valuation_history(inventory_item_id, valuation_date_num DESC);
+
+CREATE TABLE portfolio_snapshot (
+    id TEXT PRIMARY KEY,
+    snapshot_date TEXT NOT NULL CHECK (length(trim(snapshot_date)) > 0),
+    snapshot_date_num INTEGER NOT NULL CHECK (snapshot_date_num >= 10000101 AND snapshot_date_num <= 99991231),
+    category_id TEXT REFERENCES category_schema(id) ON DELETE CASCADE,
+    total_items INTEGER NOT NULL CHECK (total_items >= 0),
+    total_purchase_cost REAL NOT NULL CHECK (total_purchase_cost >= 0),
+    total_valuation REAL NOT NULL CHECK (total_valuation >= 0),
+    currency TEXT NOT NULL DEFAULT 'USD' REFERENCES currency_rate(code) ON DELETE RESTRICT,
+    notes TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (snapshot_date_num, category_id)
+);
+
+CREATE INDEX idx_portfolio_snapshot_date ON portfolio_snapshot(snapshot_date_num DESC);
+CREATE INDEX idx_portfolio_snapshot_cat ON portfolio_snapshot(category_id);
+
+-- ==============================================================================
+-- 6. INVENTORY ITEM EXTENSION TABLES (Financial & Certification)
+-- ==============================================================================
+
+CREATE TABLE inventory_item_financial (
+    inventory_item_id TEXT PRIMARY KEY REFERENCES inventory_item(id) ON DELETE CASCADE,
+    currency TEXT NOT NULL DEFAULT 'USD' REFERENCES currency_rate(code) ON DELETE RESTRICT,
+    purchase_price REAL CHECK (purchase_price IS NULL OR purchase_price >= 0),
+    original_purchase_price REAL CHECK (original_purchase_price IS NULL OR original_purchase_price >= 0),
+    original_currency TEXT REFERENCES currency_rate(code) ON DELETE RESTRICT,
+    cost_additional REAL DEFAULT 0.0 CHECK (cost_additional IS NULL OR cost_additional >= 0),
+    current_value REAL CHECK (current_value IS NULL OR current_value >= 0),
+    sold_price REAL CHECK (sold_price IS NULL OR sold_price >= 0),
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE certification_service (
+    code TEXT PRIMARY KEY CHECK (length(trim(code)) > 0),
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+    category_id TEXT REFERENCES category_schema(id) ON DELETE SET NULL,
+    website_url TEXT,
+    verification_url_pattern TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE inventory_item_certification (
+    inventory_item_id TEXT PRIMARY KEY REFERENCES inventory_item(id) ON DELETE CASCADE,
+    cert_service TEXT NOT NULL CHECK (length(trim(cert_service)) > 0),
+    cert_number TEXT NOT NULL CHECK (length(trim(cert_number)) > 0),
+    cert_grade TEXT,
+    cert_url TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_inv_item_cert ON inventory_item_certification(cert_service, cert_number);
+
+-- ==============================================================================
+-- 7. REPORTING LAYER & VIEWS
+-- ==============================================================================
+
+CREATE TABLE report_definition (
+    id TEXT PRIMARY KEY,
+    category_id TEXT REFERENCES category_schema(id) ON DELETE CASCADE,
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+    description TEXT,
+    report_type TEXT NOT NULL DEFAULT 'INVENTORY' CHECK (report_type IN ('INVENTORY', 'VALUATION', 'FINANCIAL', 'CATALOG', 'WANTLIST', 'PRICE_TREND', 'CUSTOM')),
+    execution_mode TEXT NOT NULL DEFAULT 'SINGLE_FILE' CHECK (execution_mode IN ('SINGLE_FILE', 'DIRECTORY_BUNDLE')),
+    dataset_id TEXT REFERENCES saved_dataset(id) ON DELETE SET NULL,
+    query_override TEXT,
+    output_format TEXT NOT NULL DEFAULT 'HTML' CHECK (output_format IN ('HTML', 'MARKDOWN', 'CSV', 'JSON', 'TEXT')),
+    template_content TEXT NOT NULL CHECK (length(trim(template_content)) > 0),
+    parameters_schema TEXT DEFAULT '{}' CHECK (parameters_schema IS NULL OR json_valid(parameters_schema)),
+    is_system INTEGER NOT NULL DEFAULT 0 CHECK (is_system IN (0, 1)),
+    is_favorite INTEGER NOT NULL DEFAULT 0 CHECK (is_favorite IN (0, 1)),
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (category_id, name)
+);
+
+CREATE INDEX idx_report_def_category ON report_definition(category_id);
+CREATE INDEX idx_report_def_type ON report_definition(report_type);
+CREATE INDEX idx_report_def_fav ON report_definition(is_favorite);
+
+CREATE VIEW report_definition_view AS
+SELECT 
+    rd.id,
+    rd.category_id,
+    cs.name AS category_name,
+    cs.code AS category_code,
+    rd.name,
+    rd.description,
+    rd.report_type,
+    rd.execution_mode,
+    rd.dataset_id,
+    sd.name AS dataset_name,
+    rd.query_override,
+    rd.output_format,
+    rd.template_content,
+    rd.parameters_schema,
+    rd.is_system,
+    rd.is_favorite,
+    rd.sort_order,
+    rd.created_at,
+    rd.updated_at
+FROM report_definition rd
+LEFT JOIN category_schema cs ON rd.category_id = cs.id
+LEFT JOIN saved_dataset sd ON rd.dataset_id = sd.id;
+
+CREATE VIEW reference_item_latest_price_view AS
+SELECT 
+    ph.reference_item_id,
+    ph.publisher_id,
+    pub.name AS publisher_name,
+    ph.condition_id,
+    cg.code AS condition_code,
+    ph.price,
+    ph.currency,
+    ph.price_date,
+    ph.price_date_num
+FROM (
+    SELECT reference_item_id, publisher_id, condition_id, price, currency, price_date, MAX(price_date_num) AS price_date_num
+    FROM reference_item_price_history
+    GROUP BY reference_item_id, publisher_id, condition_id
+) ph
+LEFT JOIN publisher pub ON ph.publisher_id = pub.id
+LEFT JOIN condition_grade cg ON ph.condition_id = cg.id;
 
 
 -- ==============================================================================
@@ -849,7 +1046,11 @@ deleteReferenceItem:
 DELETE FROM reference_item WHERE id = ?;
 
 insertInventoryItem:
-INSERT INTO inventory_item (id, reference_item_id, condition_id, status, purchase_price, acquisition_date, custom_attributes, current_value, acquired_from, sold_price, sold_date, disposition_notes)
+INSERT INTO inventory_item (
+    id, reference_item_id, condition_id, status, custom_attributes,
+    acquisition_date, acquisition_date_num, acquired_from,
+    sold_date, sold_date_num, sold_to, disposition_notes
+)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 getInventoryItemsForReferenceItem:
@@ -901,8 +1102,115 @@ WHERE ((:categoryId IS NULL OR category_id = :categoryId) AND (
 
 updateInventoryItem:
 UPDATE inventory_item 
-SET condition_id = ?, status = ?, purchase_price = ?, acquisition_date = ?, custom_attributes = ?, current_value = ?, acquired_from = ?, sold_price = ?, sold_date = ?, disposition_notes = ?
+SET condition_id = ?, status = ?, custom_attributes = ?,
+    acquisition_date = ?, acquisition_date_num = ?, acquired_from = ?,
+    sold_date = ?, sold_date_num = ?, sold_to = ?, disposition_notes = ?
 WHERE id = ?;
+
+insertInventoryItemFinancial:
+INSERT OR REPLACE INTO inventory_item_financial (
+    inventory_item_id, currency, purchase_price, original_purchase_price, original_currency,
+    cost_additional, current_value, sold_price
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
+deleteInventoryItemFinancial:
+DELETE FROM inventory_item_financial WHERE inventory_item_id = ?;
+
+getInventoryItemFinancial:
+SELECT * FROM inventory_item_financial WHERE inventory_item_id = ?;
+
+insertInventoryItemCertification:
+INSERT OR REPLACE INTO inventory_item_certification (
+    inventory_item_id, cert_service, cert_number, cert_grade, cert_url
+) VALUES (?, ?, ?, ?, ?);
+
+deleteInventoryItemCertification:
+DELETE FROM inventory_item_certification WHERE inventory_item_id = ?;
+
+getInventoryItemCertification:
+SELECT * FROM inventory_item_certification WHERE inventory_item_id = ?;
+
+getAllCertificationServices:
+SELECT * FROM certification_service ORDER BY code ASC;
+
+getCertificationServicesByCategoryId:
+SELECT * FROM certification_service
+WHERE category_id IS NULL OR category_id = ?
+ORDER BY code ASC;
+
+getCertificationServiceByCode:
+SELECT * FROM certification_service WHERE code = ?;
+
+insertCertificationService:
+INSERT OR REPLACE INTO certification_service (code, name, category_id, website_url, verification_url_pattern)
+VALUES (?, ?, ?, ?, ?);
+
+deleteCertificationService:
+DELETE FROM certification_service WHERE code = ?;
+
+countCertificationServiceUsages:
+SELECT COUNT(*) FROM inventory_item_certification WHERE cert_service = ?;
+
+insertCurrencyRate:
+INSERT OR REPLACE INTO currency_rate (code, name, symbol, rate_to_base, is_base)
+VALUES (?, ?, ?, ?, ?);
+
+getAllCurrencyRates:
+SELECT * FROM currency_rate ORDER BY is_base DESC, code ASC;
+
+getCurrencyRateByCode:
+SELECT * FROM currency_rate WHERE code = ?;
+
+deleteCurrencyRate:
+DELETE FROM currency_rate WHERE code = ?;
+
+updateCurrencyRate:
+UPDATE currency_rate
+SET name = ?, symbol = ?, rate_to_base = ?, is_base = ?, updated_at = CURRENT_TIMESTAMP
+WHERE code = ?;
+
+clearBaseCurrency:
+UPDATE currency_rate SET is_base = 0;
+
+setBaseCurrency:
+UPDATE currency_rate SET is_base = 1, rate_to_base = 1.0 WHERE code = ?;
+
+countInventoryItemsUsingCurrency:
+SELECT COUNT(*) FROM inventory_item_financial WHERE currency = ? OR original_currency = ?;
+
+insertReferenceItemPrice:
+INSERT OR REPLACE INTO reference_item_price_history (
+    id, reference_item_id, publisher_id, condition_id, price_date, price_date_num, price, currency, price_type, source_notes
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+getPriceHistoryForReferenceItem:
+SELECT * FROM reference_item_price_history
+WHERE reference_item_id = ?
+ORDER BY price_date_num DESC;
+
+getLatestPriceForReferenceItem:
+SELECT * FROM reference_item_latest_price_view
+WHERE reference_item_id = ?;
+
+insertInventoryItemValuation:
+INSERT OR REPLACE INTO inventory_item_valuation_history (
+    id, inventory_item_id, valuation_date, valuation_date_num, value, currency, valuation_type, notes
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
+getValuationHistoryForInventoryItem:
+SELECT * FROM inventory_item_valuation_history
+WHERE inventory_item_id = ?
+ORDER BY valuation_date_num DESC;
+
+insertPortfolioSnapshot:
+INSERT OR REPLACE INTO portfolio_snapshot (
+    id, snapshot_date, snapshot_date_num, category_id, total_items, total_purchase_cost, total_valuation, currency, notes
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+getPortfolioSnapshotsByCategory:
+SELECT * FROM portfolio_snapshot
+WHERE (:categoryId IS NULL OR category_id = :categoryId)
+ORDER BY snapshot_date_num DESC;
 
 deleteInventoryItem:
 DELETE FROM inventory_item WHERE id = ?;
@@ -1332,7 +1640,7 @@ SELECT i.id,
        cond.code AS condition_code,
        cond.description AS condition_name,
        i.status,
-       i.purchase_price,
+       iif.purchase_price,
        i.acquisition_date,
        loc.location_name,
        loc.quantity,
@@ -1345,22 +1653,33 @@ SELECT i.id,
        ), '') AS primary_image_hash,
        (SELECT COUNT(*) FROM inventory_item_image img WHERE img.inventory_item_id = i.id) AS image_count,
        i.custom_attributes,
-       i.current_value,
+       iif.current_value,
        i.acquired_from,
-       i.sold_price,
+       iif.sold_price,
        i.sold_date,
        i.disposition_notes,
        CASE
-           WHEN i.sold_price IS NOT NULL AND i.purchase_price IS NOT NULL THEN i.sold_price - i.purchase_price
+           WHEN iif.sold_price IS NOT NULL THEN iif.sold_price - (COALESCE(iif.purchase_price, 0.0) + COALESCE(iif.cost_additional, 0.0))
            ELSE NULL
        END AS realized_gain_loss,
        CASE
-           WHEN i.current_value IS NOT NULL AND i.purchase_price IS NOT NULL THEN i.current_value - i.purchase_price
+           WHEN iif.current_value IS NOT NULL THEN iif.current_value - (COALESCE(iif.purchase_price, 0.0) + COALESCE(iif.cost_additional, 0.0))
            ELSE NULL
-       END AS unrealized_gain_loss
+       END AS unrealized_gain_loss,
+       iif.currency,
+       iif.cost_additional,
+       iif.original_purchase_price,
+       iif.original_currency,
+       i.sold_to,
+       cert.cert_service,
+       cert.cert_number,
+       cert.cert_grade,
+       cert.cert_url
 FROM inventory_item i
 LEFT JOIN condition_grade cond ON i.condition_id = cond.id
 LEFT JOIN inventory_item_location_view loc ON i.id = loc.inventory_item_id
+LEFT JOIN inventory_item_financial iif ON i.id = iif.inventory_item_id
+LEFT JOIN inventory_item_certification cert ON i.id = cert.inventory_item_id
 WHERE i.reference_item_id = ?;
 
 getAllDataSourceItemIdsForDataSource:
@@ -1371,3 +1690,27 @@ SELECT details
 FROM reference_item
 WHERE category_id = ?
 LIMIT 2000;
+
+getAllReportDefinitions:
+SELECT * FROM report_definition_view
+ORDER BY sort_order ASC, name ASC;
+
+getReportDefinitionsByCategory:
+SELECT * FROM report_definition_view
+WHERE category_id = :categoryId OR category_id IS NULL
+ORDER BY sort_order ASC, name ASC;
+
+getReportDefinitionById:
+SELECT * FROM report_definition_view
+WHERE id = ?;
+
+insertReportDefinition:
+INSERT OR REPLACE INTO report_definition (
+    id, category_id, name, description, report_type, execution_mode, dataset_id,
+    query_override, output_format, template_content, parameters_schema,
+    is_system, is_favorite, sort_order
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+deleteReportDefinition:
+DELETE FROM report_definition WHERE id = ?;
+

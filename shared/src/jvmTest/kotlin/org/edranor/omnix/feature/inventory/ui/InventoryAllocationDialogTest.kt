@@ -32,6 +32,7 @@ import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.inventory.presentation.InventoryAllocationIntent
 import org.edranor.omnix.feature.inventory.presentation.InventoryAllocationViewModel
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
+import org.edranor.omnix.feature.referencedata.data.CertificationServicesRepositoryImpl
 import org.edranor.omnix.feature.referencedata.data.ConditionsRepository
 import org.junit.After
 import org.junit.Before
@@ -71,12 +72,14 @@ class InventoryAllocationDialogTest {
             )
         referenceItemsRepository = ReferenceItemsRepository(database, driver, testDispatcher)
 
+        val certificationServicesRepository = CertificationServicesRepositoryImpl(database, testDispatcher)
         viewModel =
             InventoryAllocationViewModel(
                 inventoryRepository = inventoryRepository,
                 conditionsRepository = conditionsRepository,
                 referenceItemsRepository = referenceItemsRepository,
                 categoriesRepository = categoriesRepository,
+                certificationServicesRepository = certificationServicesRepository,
             )
     }
 
@@ -135,9 +138,12 @@ class InventoryAllocationDialogTest {
             // Dynamic "Notes" field should be displayed
             composeTestRule.onNodeWithText("Notes").assertIsDisplayed()
 
-            // Verify core fields like "Purchase Price", "Quantity" are not duplicated
-            composeTestRule.onAllNodesWithText("Purchase Price").assertCountEquals(1)
+            // Verify core field Quantity is not duplicated on Details tab
             composeTestRule.onAllNodesWithText("Quantity").assertCountEquals(1)
+
+            // Switch to Financials tab to verify Purchase Price is not duplicated
+            composeTestRule.onNodeWithText("Financials").performClick()
+            composeTestRule.onAllNodesWithText("Purchase Price").assertCountEquals(1)
         }
 
     @Test
@@ -382,22 +388,31 @@ class InventoryAllocationDialogTest {
             composeTestRule.onNodeWithText("Owned").performClick()
             composeTestRule.onNodeWithText("Sold").performClick()
 
-            // Disposed items don't require location; Save should be enabled
+            // Disposed items don't require location; Save should be enabled on Details tab
             composeTestRule.onAllNodesWithText("Location (Optional)").assertCountEquals(1)
+            composeTestRule.onNodeWithText("Save").assertIsEnabled()
+
+            // Switch to Financials tab to see disposition fields
+            composeTestRule.onNodeWithText("Financials").performClick()
             composeTestRule.onAllNodesWithText("Sale Disposition").assertCountEquals(1)
             composeTestRule.onAllNodesWithText("Sold Price").assertCountEquals(1)
             composeTestRule.onAllNodesWithText("Sold Date (YYYY-MM-DD)").assertCountEquals(1)
+            composeTestRule.onAllNodesWithText("Sold To (Buyer)").assertCountEquals(1)
             composeTestRule.onAllNodesWithText("Buyer / Disposition Notes").assertCountEquals(1)
             composeTestRule.onNodeWithText("Save").assertIsEnabled()
 
             // Switch to TRADED
+            composeTestRule.onNodeWithText("Details").performClick()
             composeTestRule.onNodeWithText("Sold").performClick()
             composeTestRule.onNodeWithText("Traded").performClick()
 
+            // Switch back to Financials tab
+            composeTestRule.onNodeWithText("Financials").performClick()
             composeTestRule.onAllNodesWithText("Trade Disposition").assertCountEquals(1)
             composeTestRule.onAllNodesWithText("Trade Credit / Realized Value").assertCountEquals(1)
             composeTestRule.onAllNodesWithText("Trade Date (YYYY-MM-DD)").assertCountEquals(1)
             composeTestRule.onAllNodesWithText("Trade Details / Counterparty").assertCountEquals(1)
+            composeTestRule.onAllNodesWithText("Trade Notes").assertCountEquals(1)
             composeTestRule.onNodeWithText("Save").assertIsEnabled()
         }
 
@@ -428,6 +443,9 @@ class InventoryAllocationDialogTest {
                 }
             }
 
+            // Switch to Financials tab
+            composeTestRule.onNodeWithText("Financials").performClick()
+
             // Enter purchase price and current value
             composeTestRule.onNodeWithText("Purchase Price").performTextInput("100")
             composeTestRule.onNodeWithText("Current Value").performTextInput("150")
@@ -436,9 +454,13 @@ class InventoryAllocationDialogTest {
             composeTestRule.onAllNodesWithText("Unrealized Gain / Loss:").assertCountEquals(1)
             composeTestRule.onAllNodesWithText("+50.0").assertCountEquals(1)
 
-            // Switch to SOLD
+            // Switch back to Details tab to change status to SOLD
+            composeTestRule.onNodeWithText("Details").performClick()
             composeTestRule.onNodeWithText("Owned").performClick()
             composeTestRule.onNodeWithText("Sold").performClick()
+
+            // Switch back to Financials tab
+            composeTestRule.onNodeWithText("Financials").performClick()
 
             // Enter sold price
             composeTestRule.onNodeWithText("Sold Price").performTextInput("180")
@@ -446,5 +468,441 @@ class InventoryAllocationDialogTest {
             // Realized gain badge should appear (+80.0)
             composeTestRule.onAllNodesWithText("Realized Gain / Loss:").assertCountEquals(1)
             composeTestRule.onAllNodesWithText("+80.0").assertCountEquals(1)
+        }
+
+    @Test
+    fun testInventoryAllocationDialog_tabNavigationAndCertificationFields() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_cert", "CRT", "Cert Cat", "[]", "[]", null)
+            val refItem =
+                ReferenceItemModel(
+                    id = "ref_cert_test",
+                    categoryId = CategoryId("cat_cert"),
+                    title = "Cert Stamp",
+                )
+            referenceItemsRepository.insertReferenceItem(refItem)
+            advanceUntilIdle()
+
+            viewModel.processIntent(InventoryAllocationIntent.LoadSchemaForReferenceItem("ref_cert_test"))
+            advanceUntilIdle()
+
+            composeTestRule.setContent {
+                MaterialTheme {
+                    InventoryAllocationDialog(
+                        referenceItemId = "ref_cert_test",
+                        initialStatus = InventoryStatus.WANTED,
+                        onDismiss = {},
+                        viewModel = viewModel,
+                    )
+                }
+            }
+
+            // Tabs should all be displayed
+            composeTestRule.onNodeWithText("Details").assertIsDisplayed()
+            composeTestRule.onNodeWithText("Financials").assertIsDisplayed()
+            composeTestRule.onNodeWithText("Certification").assertIsDisplayed()
+            composeTestRule.onNodeWithText("Item Photos (0)").assertIsDisplayed()
+
+            // Navigate to Certification tab
+            composeTestRule.onNodeWithText("Certification").performClick()
+
+            // Verify certification section fields
+            composeTestRule.onNodeWithText("Certification Service").assertIsDisplayed()
+            composeTestRule.onNodeWithText("Cert Number").assertIsDisplayed()
+            composeTestRule.onNodeWithText("Grade (e.g. MS 70, Gem Mint 10)").assertIsDisplayed()
+            composeTestRule.onNodeWithText("Online Verification URL").assertIsDisplayed()
+
+            database.collectiblesQueries.insertCertificationService(
+                "PSA",
+                "Professional Sports Authenticator",
+                null,
+                "https://www.psacard.com",
+                "https://www.psacard.com/cert/{certNumber}",
+            )
+            advanceUntilIdle()
+
+            // Open dropdown and select PSA
+            composeTestRule.onNodeWithText("Certification Service").performClick()
+            composeTestRule.onNodeWithText("PSA").performClick()
+            composeTestRule.onNodeWithText("Cert Number").performTextInput("12345678")
+            composeTestRule.onNodeWithText("Grade (e.g. MS 70, Gem Mint 10)").performTextInput("Gem Mint 10")
+
+            // Save should be enabled (since status is WANTED)
+            composeTestRule.onNodeWithText("Save").assertIsEnabled()
+            composeTestRule.onNodeWithText("Save").performClick()
+            advanceUntilIdle()
+
+            // Verify item was inserted with certification details
+            val items = database.collectiblesQueries.getInventoryItemsForReferenceItem("ref_cert_test").executeAsList()
+            kotlin.test.assertEquals(1, items.size)
+            val insertedId = items.first().id
+            val certRow = database.collectiblesQueries.getInventoryItemCertification(insertedId).executeAsOneOrNull()
+            kotlin.test.assertNotNull(certRow)
+            kotlin.test.assertEquals("PSA", certRow.cert_service)
+            kotlin.test.assertEquals("12345678", certRow.cert_number)
+            kotlin.test.assertEquals("Gem Mint 10", certRow.cert_grade)
+        }
+
+    @Test
+    fun testInventoryAllocationDialog_editingItem_prepopulatesFinancialsAndCertification() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_edit_test", "EDT", "Edit Cat", "[]", "[]", null)
+            val refItem =
+                ReferenceItemModel(
+                    id = "ref_edit_item",
+                    categoryId = CategoryId("cat_edit_test"),
+                    title = "Edit Test Stamp",
+                )
+            referenceItemsRepository.insertReferenceItem(refItem)
+            database.collectiblesQueries.insertLocation("loc_edit", "cat_edit_test", null, "ALBUM", "Album Edit")
+
+            val itemId = "inv_edit_1"
+            database.collectiblesQueries.insertInventoryItem(
+                id = itemId,
+                reference_item_id = "ref_edit_item",
+                condition_id = null,
+                status = "OWNED",
+                custom_attributes = "{}",
+                acquisition_date = "2024-04-10",
+                acquisition_date_num = 20240410L,
+                acquired_from = "Auction House",
+                sold_date = null,
+                sold_date_num = null,
+                sold_to = null,
+                disposition_notes = null,
+            )
+            database.collectiblesQueries.insertOrUpdateLocationQuantity(itemId, "loc_edit", 1L)
+            database.collectiblesQueries.insertInventoryItemFinancial(
+                inventory_item_id = itemId,
+                currency = "USD",
+                purchase_price = 85.0,
+                original_purchase_price = 70.0,
+                original_currency = "GBP",
+                cost_additional = 12.5,
+                current_value = 120.0,
+                sold_price = null,
+            )
+            database.collectiblesQueries.insertInventoryItemCertification(
+                inventory_item_id = itemId,
+                cert_service = "PCGS",
+                cert_number = "998877",
+                cert_grade = "MS 65",
+                cert_url = "https://pcgs.com/cert/998877",
+            )
+            advanceUntilIdle()
+
+            viewModel.processIntent(InventoryAllocationIntent.LoadItemForEditing(itemId))
+            advanceUntilIdle()
+
+            composeTestRule.setContent {
+                MaterialTheme {
+                    InventoryAllocationDialog(
+                        referenceItemId = "ref_edit_item",
+                        inventoryItemId = itemId,
+                        initialStatus = InventoryStatus.OWNED,
+                        onDismiss = {},
+                        viewModel = viewModel,
+                    )
+                }
+            }
+
+            // Verify all 4 tabs are present when editing existing item
+            composeTestRule.onNodeWithText("Details").assertIsDisplayed()
+            composeTestRule.onNodeWithText("Financials").assertIsDisplayed()
+            composeTestRule.onNodeWithText("Certification").assertIsDisplayed()
+            composeTestRule.onNodeWithText("Item Photos (0)").assertIsDisplayed()
+
+            // Navigate to Financials tab and verify pre-populated values
+            composeTestRule.onNodeWithText("Financials").performClick()
+            composeTestRule.onNodeWithText("12.5").assertIsDisplayed()
+            composeTestRule.onNodeWithText("70.0").assertIsDisplayed()
+            composeTestRule.onNodeWithText("GBP").assertIsDisplayed()
+            composeTestRule.onNodeWithText("2024-04-10").assertIsDisplayed()
+
+            // Navigate to Certification tab and verify pre-populated values
+            composeTestRule.onNodeWithText("Certification").performClick()
+            composeTestRule.onNodeWithText("PCGS").assertIsDisplayed()
+            composeTestRule.onNodeWithText("998877").assertIsDisplayed()
+            composeTestRule.onNodeWithText("MS 65").assertIsDisplayed()
+            composeTestRule.onNodeWithText("https://pcgs.com/cert/998877").assertIsDisplayed()
+
+            // Update grade and save
+            composeTestRule.onNodeWithText("MS 65").performTextClearance()
+            composeTestRule.onNodeWithText("Grade (e.g. MS 70, Gem Mint 10)").performTextInput("MS 66")
+
+            composeTestRule.onNodeWithText("Save").assertIsEnabled()
+            composeTestRule.onNodeWithText("Save").performClick()
+            advanceUntilIdle()
+
+            val updatedCert = database.collectiblesQueries.getInventoryItemCertification(itemId).executeAsOneOrNull()
+            kotlin.test.assertNotNull(updatedCert)
+            kotlin.test.assertEquals("MS 66", updatedCert.cert_grade)
+            kotlin.test.assertEquals("PCGS", updatedCert.cert_service)
+        }
+
+    @Test
+    fun testInventoryAllocationDialog_defaultsCurrencyToPortfolioBaseCurrency() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_curr_test", "CUR", "Currency Cat", "[]", "[]", null)
+            val refItem =
+                ReferenceItemModel(
+                    id = "ref_curr_test",
+                    categoryId = CategoryId("cat_curr_test"),
+                    title = "Currency Test Item",
+                )
+            referenceItemsRepository.insertReferenceItem(refItem)
+
+            // Seed currencies: GBP is base (1), USD and EUR are non-base (0)
+            database.collectiblesQueries.insertCurrencyRate("USD", "US Dollar", "$", 1.30, 0L)
+            database.collectiblesQueries.insertCurrencyRate("GBP", "British Pound", "£", 1.0, 1L)
+            database.collectiblesQueries.insertCurrencyRate("EUR", "Euro", "€", 1.15, 0L)
+            advanceUntilIdle()
+
+            viewModel.processIntent(InventoryAllocationIntent.LoadSchemaForReferenceItem("ref_curr_test"))
+            advanceUntilIdle()
+
+            composeTestRule.setContent {
+                MaterialTheme {
+                    InventoryAllocationDialog(
+                        referenceItemId = "ref_curr_test",
+                        initialStatus = InventoryStatus.WANTED,
+                        onDismiss = {},
+                        viewModel = viewModel,
+                    )
+                }
+            }
+
+            // Switch to Financials tab
+            composeTestRule.onNodeWithText("Financials").performClick()
+
+            // The currency field should default to "GBP" (the active base currency)
+            composeTestRule.onNodeWithText("GBP").assertIsDisplayed()
+
+            // Enter a purchase price (Max Price for WANTED)
+            composeTestRule.onNodeWithText("Max Price").performTextInput("45.0")
+
+            // Save item
+            composeTestRule.onNodeWithText("Save").performClick()
+            advanceUntilIdle()
+
+            // Verify item was inserted with currency = "GBP"
+            val items = database.collectiblesQueries.getInventoryItemsForReferenceItem("ref_curr_test").executeAsList()
+            kotlin.test.assertEquals(1, items.size)
+            val insertedId = items.first().id
+            val financialRow = database.collectiblesQueries.getInventoryItemFinancial(insertedId).executeAsOneOrNull()
+            kotlin.test.assertNotNull(financialRow)
+            kotlin.test.assertEquals("GBP", financialRow.currency)
+            kotlin.test.assertEquals(45.0, financialRow.purchase_price)
+        }
+
+    @Test
+    fun testInventoryAllocationDialog_allowsUserToOverrideDefaultCurrency() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_override_test", "OVR", "Override Cat", "[]", "[]", null)
+            val refItem =
+                ReferenceItemModel(
+                    id = "ref_override_test",
+                    categoryId = CategoryId("cat_override_test"),
+                    title = "Override Currency Item",
+                )
+            referenceItemsRepository.insertReferenceItem(refItem)
+
+            // Seed currencies: GBP is base (1), USD and EUR are non-base (0)
+            database.collectiblesQueries.insertCurrencyRate("USD", "US Dollar", "$", 1.30, 0L)
+            database.collectiblesQueries.insertCurrencyRate("GBP", "British Pound", "£", 1.0, 1L)
+            database.collectiblesQueries.insertCurrencyRate("EUR", "Euro", "€", 1.15, 0L)
+            advanceUntilIdle()
+
+            viewModel.processIntent(InventoryAllocationIntent.LoadSchemaForReferenceItem("ref_override_test"))
+            advanceUntilIdle()
+
+            composeTestRule.setContent {
+                MaterialTheme {
+                    InventoryAllocationDialog(
+                        referenceItemId = "ref_override_test",
+                        initialStatus = InventoryStatus.WANTED,
+                        onDismiss = {},
+                        viewModel = viewModel,
+                    )
+                }
+            }
+
+            // Switch to Financials tab
+            composeTestRule.onNodeWithText("Financials").performClick()
+
+            // Initially shows "GBP"
+            composeTestRule.onNodeWithText("GBP").assertIsDisplayed()
+
+            // Click currency dropdown and select "USD"
+            composeTestRule.onNodeWithText("GBP").performClick()
+            composeTestRule.onNodeWithText("USD").performClick()
+
+            // Now shows "USD"
+            composeTestRule.onNodeWithText("USD").assertIsDisplayed()
+
+            // Enter a purchase price (Max Price for WANTED)
+            composeTestRule.onNodeWithText("Max Price").performTextInput("75.0")
+
+            // Save item
+            composeTestRule.onNodeWithText("Save").performClick()
+            advanceUntilIdle()
+
+            // Verify item was inserted with currency = "USD"
+            val items = database.collectiblesQueries.getInventoryItemsForReferenceItem("ref_override_test").executeAsList()
+            kotlin.test.assertEquals(1, items.size)
+            val insertedId = items.first().id
+            val financialRow = database.collectiblesQueries.getInventoryItemFinancial(insertedId).executeAsOneOrNull()
+            kotlin.test.assertNotNull(financialRow)
+            kotlin.test.assertEquals("USD", financialRow.currency)
+            kotlin.test.assertEquals(75.0, financialRow.purchase_price)
+        }
+
+    @Test
+    fun testInventoryAllocationDialog_viewInInventory_rendersButtonAndTriggersCallback() =
+        runTest {
+            var dismissed = false
+            var viewedInventoryItemId: String? = null
+
+            composeTestRule.setContent {
+                MaterialTheme {
+                    InventoryAllocationDialog(
+                        referenceItemId = "ref_1",
+                        inventoryItemId = "inv_existing_1",
+                        initialStatus = InventoryStatus.OWNED,
+                        onDismiss = { dismissed = true },
+                        onViewInInventory = { viewedInventoryItemId = it },
+                        viewModel = viewModel,
+                    )
+                }
+            }
+
+            composeTestRule.onNodeWithText("View in Inventory").assertIsDisplayed()
+            composeTestRule.onNodeWithText("View in Inventory").performClick()
+
+            kotlin.test.assertTrue(dismissed)
+            kotlin.test.assertEquals("inv_existing_1", viewedInventoryItemId)
+        }
+
+    @Test
+    fun testInventoryAllocationDialog_addingItem_showsFourTabsAndStagedPhotosWork() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_staged_test", "STG", "Staged Cat", "[]", "[]", null)
+            val refItem =
+                ReferenceItemModel(
+                    id = "ref_staged_item",
+                    categoryId = CategoryId("cat_staged_test"),
+                    title = "Staged Photo Test Stamp",
+                )
+            referenceItemsRepository.insertReferenceItem(refItem)
+            advanceUntilIdle()
+
+            viewModel.processIntent(InventoryAllocationIntent.LoadSchemaForReferenceItem("ref_staged_item"))
+            advanceUntilIdle()
+
+            composeTestRule.setContent {
+                MaterialTheme {
+                    InventoryAllocationDialog(
+                        referenceItemId = "ref_staged_item",
+                        initialStatus = InventoryStatus.WANTED,
+                        onDismiss = {},
+                        viewModel = viewModel,
+                    )
+                }
+            }
+
+            // All 4 tabs should be visible when adding an item
+            composeTestRule.onNodeWithText("Details").assertIsDisplayed()
+            composeTestRule.onNodeWithText("Financials").assertIsDisplayed()
+            composeTestRule.onNodeWithText("Certification").assertIsDisplayed()
+            composeTestRule.onNodeWithText("Item Photos (0)").assertIsDisplayed()
+
+            // Navigate to Item Photos tab
+            composeTestRule.onNodeWithText("Item Photos (0)").performClick()
+            advanceUntilIdle()
+
+            // Add a staged photo via viewModel
+            val dummyImageBytes = byteArrayOf(1, 2, 3, 4)
+            viewModel.processIntent(InventoryAllocationIntent.AddImage(dummyImageBytes, "My specimen photo"))
+            advanceUntilIdle()
+
+            // Tab title updates with photo count
+            composeTestRule.onNodeWithText("Item Photos (1)").assertIsDisplayed()
+
+            // Save button should be available even on Photos tab
+            composeTestRule.onNodeWithText("Save").assertIsEnabled()
+            composeTestRule.onNodeWithText("Save").performClick()
+            advanceUntilIdle()
+
+            // Verify item was created and image was saved in repository
+            val items = database.collectiblesQueries.getInventoryItemsForReferenceItem("ref_staged_item").executeAsList()
+            kotlin.test.assertEquals(1, items.size)
+            val newItemId = items.first().id
+            val images = database.collectiblesQueries.getImagesForInventoryItem(newItemId).executeAsList()
+            kotlin.test.assertEquals(1, images.size)
+            kotlin.test.assertEquals("My specimen photo", images.first().caption)
+            kotlin.test.assertEquals(1L, images.first().is_primary)
+        }
+
+    @Test
+    fun testInventoryAllocationDialog_certificationTab_rendersServicesAndSavesData() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_cert_test", "CRT", "Cert Cat", "[]", "[]", null)
+            val refItem =
+                ReferenceItemModel(
+                    id = "ref_cert_item",
+                    categoryId = CategoryId("cat_cert_test"),
+                    title = "Certified Stamp Item",
+                )
+            referenceItemsRepository.insertReferenceItem(refItem)
+            database.collectiblesQueries.insertCertificationService(
+                "ACE",
+                "Ace Grading",
+                null,
+                "https://acegrading.com",
+                "https://acegrading.com/lookup/{certNumber}",
+            )
+            advanceUntilIdle()
+
+            viewModel.processIntent(InventoryAllocationIntent.LoadSchemaForReferenceItem("ref_cert_item"))
+            advanceUntilIdle()
+
+            composeTestRule.setContent {
+                MaterialTheme {
+                    InventoryAllocationDialog(
+                        referenceItemId = "ref_cert_item",
+                        initialStatus = InventoryStatus.WANTED,
+                        onDismiss = {},
+                        viewModel = viewModel,
+                    )
+                }
+            }
+
+            // Click Certification tab
+            composeTestRule.onNodeWithText("Certification").performClick()
+            advanceUntilIdle()
+
+            // Certification fields should be displayed
+            composeTestRule.onNodeWithText("Certification Service").assertIsDisplayed()
+            composeTestRule.onNodeWithText("Cert Number").assertIsDisplayed()
+            composeTestRule.onNodeWithText("Grade (e.g. MS 70, Gem Mint 10)").assertIsDisplayed()
+
+            // Select ACE from dropdown
+            composeTestRule.onNodeWithText("Certification Service").performClick()
+            composeTestRule.onNodeWithText("ACE").performClick()
+
+            // Fill in cert details
+            composeTestRule.onNodeWithText("Cert Number").performTextInput("CERT999")
+            composeTestRule.onNodeWithText("Grade (e.g. MS 70, Gem Mint 10)").performTextInput("Gem Mint 10")
+
+            // Save item
+            composeTestRule.onNodeWithText("Save").performClick()
+            advanceUntilIdle()
+
+            // Verify persisted item has certification details
+            val items = database.collectiblesQueries.getInventoryItemsForReferenceItem("ref_cert_item").executeAsList()
+            kotlin.test.assertEquals(1, items.size)
+            kotlin.test.assertEquals("ACE", items.first().cert_service)
+            kotlin.test.assertEquals("CERT999", items.first().cert_number)
+            kotlin.test.assertEquals("Gem Mint 10", items.first().cert_grade)
         }
 }

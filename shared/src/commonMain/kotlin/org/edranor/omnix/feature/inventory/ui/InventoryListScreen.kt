@@ -42,7 +42,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import org.edranor.omnix.core.utils.getFormattedTimestamp
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.catalog.ui.components.CatalogBottomAppBar
 import org.edranor.omnix.feature.catalog.ui.components.CatalogSearchBar
@@ -68,6 +67,9 @@ import org.koin.compose.viewmodel.koinViewModel
  * @param onCloseRequest Callback invoked to request closing or exiting.
  * @param onExportRequested Callback invoked to export current inventory data.
  * @param onQuickSwitch Callback invoked to quick switch databases.
+ * @param onBack Optional callback to navigate back to the previous screen when navigated as a sub-flow.
+ * @param initialSearchQuery Optional search query to filter inventory upon navigation.
+ * @param initialCategoryId Optional category identifier to switch to upon navigation.
  * @param viewModel ViewModel providing inventory list state and actions.
  * @param layoutViewModel ViewModel managing table/card/gallery layouts.
  * @param allocationViewModel Optional ViewModel for managing inventory allocations.
@@ -80,6 +82,9 @@ fun InventoryListScreen(
     onCloseRequest: () -> Unit = {},
     onExportRequested: (content: String, defaultFileName: String) -> Unit = { _, _ -> },
     onQuickSwitch: () -> Unit = {},
+    onBack: (() -> Unit)? = null,
+    initialSearchQuery: String? = null,
+    initialCategoryId: String? = null,
     viewModel: InventoryListViewModel = koinViewModel(),
     layoutViewModel: InventoryLayoutViewModel = koinViewModel(),
     allocationViewModel: InventoryAllocationViewModel? = null,
@@ -144,6 +149,15 @@ fun InventoryListScreen(
 
     LaunchedEffect(activeCategoryId) {
         layoutViewModel.setActiveCategory(activeCategoryId)
+    }
+
+    LaunchedEffect(initialSearchQuery, initialCategoryId) {
+        if (!initialCategoryId.isNullOrBlank()) {
+            viewModel.processIntent(InventoryListViewModel.Intent.SetActiveCategory(initialCategoryId))
+        }
+        if (initialSearchQuery != null) {
+            viewModel.processIntent(InventoryListViewModel.Intent.SetSearchQuery(initialSearchQuery))
+        }
     }
 
     InventoryDialogOrchestrator(
@@ -267,36 +281,6 @@ fun InventoryListScreen(
                     showSettingsPanel = false
                     showSchemaEditor = false
                 },
-                onExportCsv = {
-                    coroutineScope.launch {
-                        val csvContent = viewModel.exportCsv(layoutState.tableSettings.visibleColumns)
-                        if (csvContent != null) {
-                            val catName = categories.find { it.id == activeCategoryId }?.name ?: "export"
-                            val timestamp = getFormattedTimestamp()
-                            onExportRequested(csvContent, "omnix_inventory_${catName.lowercase()}_$timestamp.csv")
-                        }
-                    }
-                },
-                onExportHtml = {
-                    coroutineScope.launch {
-                        val htmlContent = viewModel.exportHtml(layoutState.tableSettings.visibleColumns)
-                        if (htmlContent != null) {
-                            val catName = categories.find { it.id == activeCategoryId }?.name ?: "export"
-                            val timestamp = getFormattedTimestamp()
-                            onExportRequested(htmlContent, "omnix_inventory_${catName.lowercase()}_$timestamp.html")
-                        }
-                    }
-                },
-                onExportMarkdown = {
-                    coroutineScope.launch {
-                        val mdContent = viewModel.exportMarkdown(layoutState.tableSettings.visibleColumns)
-                        if (mdContent != null) {
-                            val catName = categories.find { it.id == activeCategoryId }?.name ?: "export"
-                            val timestamp = getFormattedTimestamp()
-                            onExportRequested(mdContent, "omnix_inventory_${catName.lowercase()}_$timestamp.md")
-                        }
-                    }
-                },
                 onShowBulkStatus = { showBulkStatusDialog = true },
                 onShowBulkTransferLocation = { showBulkTransferLocationDialog = true },
                 onBulkAddToPageSet = {
@@ -323,6 +307,7 @@ fun InventoryListScreen(
                     }
                 },
                 onShowBulkDelete = { showBulkDeleteDialog = true },
+                onBack = onBack,
             )
         },
     ) { paddingValues ->
@@ -433,6 +418,7 @@ fun InventoryListScreen(
                             }
                         },
                         onExecuteTool = { tool, refItem -> viewModel.executeTool(tool, refItem) },
+                        autoFocus = !showSearchBar,
                     )
                 }
             }

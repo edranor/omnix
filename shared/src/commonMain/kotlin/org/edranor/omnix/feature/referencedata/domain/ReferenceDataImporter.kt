@@ -21,7 +21,9 @@ import kotlinx.serialization.json.Json
 import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.CertificationServicesRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepository
 
 /**
  * Service for importing, seeding, and syncing reference data (locations, categories, countries, denominations)
@@ -32,6 +34,8 @@ import org.edranor.omnix.feature.referencedata.domain.repository.CountriesReposi
  * @param publishersRepository Optional publishers repository.
  * @param inventoryRepository Optional inventory repository.
  * @param settingsRepository Optional settings repository for locating reference data.
+ * @param currenciesRepository Optional currencies repository.
+ * @param certificationServicesRepository Optional certification services repository.
  */
 class ReferenceDataImporter(
     private val categoriesRepository: CategoriesRepository? = null,
@@ -39,6 +43,8 @@ class ReferenceDataImporter(
     private val publishersRepository: PublishersRepository? = null,
     private val inventoryRepository: InventoryRepository? = null,
     settingsRepository: org.edranor.omnix.domain.repository.SettingsRepository? = null,
+    private val currenciesRepository: CurrenciesRepository? = null,
+    private val certificationServicesRepository: CertificationServicesRepository? = null,
 ) {
     private val overridesManager = ReferenceDataOverridesManager(settingsRepository)
     private val jsonParser = Json { ignoreUnknownKeys = true }
@@ -141,6 +147,36 @@ class ReferenceDataImporter(
                     denom.symbol,
                 )
             }
+        }
+
+        // Seed currencies
+        overrides.currencies.forEach { curr ->
+            currenciesRepository?.upsertCurrency(
+                CurrencyModel(
+                    code = curr.code,
+                    name = curr.name,
+                    symbol = curr.symbol,
+                    rateToBase = curr.rateToBase,
+                    isBase = curr.isBase,
+                ),
+            )
+        }
+
+        // Seed certification services
+        if (overrides.certificationServices.isNotEmpty()) {
+            overrides.certificationServices.forEach { service ->
+                certificationServicesRepository?.upsertCertificationService(
+                    CertificationServiceModel(
+                        code = service.code,
+                        name = service.name,
+                        categoryId = service.categoryId,
+                        websiteUrl = service.websiteUrl,
+                        verificationUrlPattern = service.verificationUrlPattern,
+                    ),
+                )
+            }
+        } else {
+            certificationServicesRepository?.seedDefaultsIfEmpty()
         }
     }
 

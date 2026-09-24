@@ -215,7 +215,10 @@ fun ReferenceItemDetailsScreen(
             add("Variants")
             add("Inventory")
         }
-    var selectedTabName by remember { mutableStateOf("Details") }
+    val initialTabName = navigationContext.initialTab.tabName
+    var selectedTabName by remember(navigationContext.itemId, initialTabName) {
+        mutableStateOf(if (tabs.contains(initialTabName)) initialTabName else "Details")
+    }
     val selectedTabIndex = tabs.indexOf(selectedTabName).coerceAtLeast(0)
 
     var showSettings by remember { mutableStateOf(false) }
@@ -380,6 +383,16 @@ fun ReferenceItemDetailsScreen(
                                             inventorySchema = state.inventorySchema,
                                             catalogItem = currentItem,
                                             cardImageSize = layoutState.cardSettings.imageSize,
+                                            onViewInInventory =
+                                                navigationContext.onViewInInventory?.let { callback ->
+                                                    { invId ->
+                                                        val query =
+                                                            currentItem?.catalogCode?.takeIf { it.isNotBlank() }
+                                                                ?: currentItem?.title?.takeIf { it.isNotBlank() }
+                                                                ?: invId
+                                                        callback(invId, currentItem?.categoryId?.value, query)
+                                                    }
+                                                },
                                         )
                                 }
                             }
@@ -535,6 +548,18 @@ fun ReferenceItemDetailsScreen(
                     editingInventoryItemId = null
                     allocationStatus = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED
                 },
+                onViewInInventory =
+                    navigationContext.onViewInInventory?.let { callback ->
+                        { invId ->
+                            showAllocationDialog = false
+                            editingInventoryItemId = null
+                            val query =
+                                item?.catalogCode?.takeIf { it.isNotBlank() }
+                                    ?: item?.title?.takeIf { it.isNotBlank() }
+                                    ?: invId
+                            callback(invId, item?.categoryId?.value, query)
+                        }
+                    },
             )
         }
     }

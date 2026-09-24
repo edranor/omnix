@@ -24,7 +24,9 @@ import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.VariantsRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.CertificationServicesRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.DataSourcesRepository
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
@@ -44,6 +46,8 @@ class OmnixJsonImporter(
     variantsRepository: VariantsRepository? = null,
     imageRepository: ImageRepository? = null,
     private val settingsRepository: org.edranor.omnix.domain.repository.SettingsRepository? = null,
+    private val currenciesRepository: CurrenciesRepository? = null,
+    private val certificationServicesRepository: CertificationServicesRepository? = null,
 ) {
     private val variantsRepository: VariantsRepository? = variantsRepository
     private val imageRepository: ImageRepository? = imageRepository
@@ -94,6 +98,28 @@ class OmnixJsonImporter(
         for (override in allOverrides) {
             for ((code, name) in override.publishers) {
                 publishersRepository.getOrCreatePublisher(code, name)
+            }
+            for (curr in override.currencies) {
+                currenciesRepository?.upsertCurrency(
+                    org.edranor.omnix.feature.referencedata.domain.CurrencyModel(
+                        code = curr.code,
+                        name = curr.name,
+                        symbol = curr.symbol,
+                        rateToBase = curr.rateToBase,
+                        isBase = curr.isBase,
+                    ),
+                )
+            }
+            for (service in override.certificationServices) {
+                certificationServicesRepository?.upsertCertificationService(
+                    org.edranor.omnix.feature.referencedata.domain.CertificationServiceModel(
+                        code = service.code,
+                        name = service.name,
+                        categoryId = service.categoryId,
+                        websiteUrl = service.websiteUrl,
+                        verificationUrlPattern = service.verificationUrlPattern,
+                    ),
+                )
             }
         }
 

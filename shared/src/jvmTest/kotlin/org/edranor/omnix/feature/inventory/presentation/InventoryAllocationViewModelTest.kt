@@ -162,7 +162,7 @@ class InventoryAllocationViewModelTest {
             val updatedSummary = refItemsRepository.getInventorySummaryForReferenceItem("ref1").first()
             assertEquals(1, updatedSummary.size)
             assertEquals("WANTED", updatedSummary[0].status)
-            assertEquals(20.0, updatedSummary[0].purchasePrice)
+            assertEquals(20.0, updatedSummary[0].financialDetails?.purchasePrice)
             assertEquals<Long>(3L, updatedSummary[0].quantity?.toLong() ?: 0L)
         }
 
@@ -498,12 +498,12 @@ class InventoryAllocationViewModelTest {
 
             val summary = refItemsRepository.getInventorySummaryForReferenceItem("ref_fin_1").first()
             assertEquals(1, summary.size)
-            assertEquals(120.0, summary[0].purchasePrice)
-            assertEquals(250.0, summary[0].currentValue)
+            assertEquals(120.0, summary[0].financialDetails?.purchasePrice)
+            assertEquals(250.0, summary[0].financialDetails?.currentValue)
             assertEquals("Heritage Auctions", summary[0].acquiredFrom)
-            assertEquals(130.0, summary[0].unrealizedGainLoss)
-            assertNull(summary[0].soldPrice)
-            assertNull(summary[0].realizedGainLoss)
+            assertEquals(130.0, summary[0].financialDetails?.unrealizedGainLoss)
+            assertNull(summary[0].financialDetails?.soldPrice)
+            assertNull(summary[0].financialDetails?.realizedGainLoss)
         }
 
     @Test
@@ -570,16 +570,16 @@ class InventoryAllocationViewModelTest {
             val summaries = refItemsRepository.getInventorySummaryForReferenceItem("ref_disp_1").first()
             assertEquals(2, summaries.size)
             val soldSummary = summaries.first { it.status == "SOLD" }
-            assertEquals(75.0, soldSummary.soldPrice)
+            assertEquals(75.0, soldSummary.financialDetails?.soldPrice)
             assertEquals("2024-05-10", soldSummary.soldDate)
             assertEquals("Sold to John Doe", soldSummary.dispositionNotes)
-            assertEquals(45.0, soldSummary.realizedGainLoss) // 75 - 30
+            assertEquals(45.0, soldSummary.financialDetails?.realizedGainLoss) // 75 - 30
 
             val tradedSummary = summaries.first { it.status == "TRADED" }
-            assertEquals(85.0, tradedSummary.soldPrice)
+            assertEquals(85.0, tradedSummary.financialDetails?.soldPrice)
             assertEquals("2024-06-15", tradedSummary.soldDate)
             assertEquals("Traded for silver dollar", tradedSummary.dispositionNotes)
-            assertEquals(45.0, tradedSummary.realizedGainLoss) // 85 - 40
+            assertEquals(45.0, tradedSummary.financialDetails?.realizedGainLoss) // 85 - 40
         }
 
     @Test
@@ -644,13 +644,285 @@ class InventoryAllocationViewModelTest {
             val editingItem = viewModel.state.value.editingItem
             assertNotNull(editingItem)
             assertEquals(InventoryStatus.SOLD, editingItem.status)
-            assertEquals(50.0, editingItem.purchasePrice)
-            assertEquals(110.0, editingItem.currentValue)
+            assertEquals(50.0, editingItem.financialDetails?.purchasePrice)
+            assertEquals(110.0, editingItem.financialDetails?.currentValue)
             assertEquals("Local Dealer", editingItem.acquiredFrom)
-            assertEquals(125.0, editingItem.soldPrice)
+            assertEquals(125.0, editingItem.financialDetails?.soldPrice)
             assertEquals("2024-08-20", editingItem.soldDate)
             assertEquals("Sold to private collector", editingItem.dispositionNotes)
-            assertEquals(75.0, editingItem.realizedGainLoss)
-            assertEquals(60.0, editingItem.unrealizedGainLoss)
+            assertEquals(75.0, editingItem.financialDetails?.realizedGainLoss)
+            assertEquals(60.0, editingItem.financialDetails?.unrealizedGainLoss)
+        }
+
+    @Test
+    fun testAllocateAndEditWithFinancialsAndCertification() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_fin_cert", "FC", "Fin Cert Cat", "[]", "[]", null)
+            val refItem =
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "ref_fc_1",
+                    categoryId = CategoryId("cat_fin_cert"),
+                    title = "Graded Coin",
+                )
+            val refItemsRepo = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver, testDispatcher)
+            refItemsRepo.insertReferenceItem(refItem)
+            database.collectiblesQueries.insertLocation("loc_fc", "cat_fin_cert", null, "SLAB_BOX", "Slab Box 1")
+
+            viewModel.processIntent(
+                InventoryAllocationIntent.AllocateItem(
+                    referenceItemId = "ref_fc_1",
+                    status = InventoryStatus.OWNED,
+                    conditionId = null,
+                    purchasePrice = 100.0,
+                    costAdditional = 15.0,
+                    currentValue = 150.0,
+                    originalPurchasePrice = 90.0,
+                    originalCurrency = "GBP",
+                    currency = "EUR",
+                    acquisitionDate = "2024-03-01",
+                    customAttributesMap = emptyMap(),
+                    locationQuantities = listOf(InventoryItemLocationQuantityModel("loc_fc", "Slab Box 1", 1)),
+                    certService = "PCGS",
+                    certNumber = "987654321",
+                    certGrade = "MS 65",
+                    certUrl = "https://www.pcgs.com/cert/987654321",
+                ),
+            )
+            advanceUntilIdle()
+
+            val summaryList = refItemsRepo.getInventorySummaryForReferenceItem("ref_fc_1").first()
+            assertEquals(1, summaryList.size)
+            val summary = summaryList[0]
+            val itemId = summary.id
+
+            // Check summary fields mapped
+            assertEquals("EUR", summary.currency)
+            assertEquals(100.0, summary.financialDetails?.purchasePrice)
+            assertEquals(15.0, summary.costAdditional)
+            assertEquals(90.0, summary.originalPurchasePrice)
+            assertEquals("GBP", summary.originalCurrency)
+            // Unrealized gain = 150 - (100 + 15) = 35
+            assertEquals(35.0, summary.financialDetails?.unrealizedGainLoss)
+
+            assertEquals("PCGS", summary.certService)
+            assertEquals("987654321", summary.certNumber)
+            assertEquals("MS 65", summary.certGrade)
+            assertEquals("https://www.pcgs.com/cert/987654321", summary.certUrl)
+
+            // Update item with disposition and new cert grade
+            viewModel.processIntent(
+                InventoryAllocationIntent.UpdateItem(
+                    inventoryItemId = itemId,
+                    referenceItemId = "ref_fc_1",
+                    status = InventoryStatus.SOLD,
+                    conditionId = null,
+                    purchasePrice = 100.0,
+                    costAdditional = 20.0,
+                    currentValue = 160.0,
+                    originalPurchasePrice = 90.0,
+                    originalCurrency = "GBP",
+                    currency = "EUR",
+                    soldPrice = 200.0,
+                    soldDate = "2024-09-01",
+                    soldTo = "Alice Smith",
+                    dispositionNotes = "Sold online",
+                    acquisitionDate = "2024-03-01",
+                    customAttributesMap = emptyMap(),
+                    locationQuantities = emptyList(),
+                    certService = "PCGS",
+                    certNumber = "987654321",
+                    certGrade = "MS 66",
+                    certUrl = "https://www.pcgs.com/cert/987654321",
+                ),
+            )
+            advanceUntilIdle()
+
+            viewModel.processIntent(InventoryAllocationIntent.LoadItemForEditing(itemId))
+            advanceUntilIdle()
+
+            val editingItem = viewModel.state.value.editingItem
+            assertNotNull(editingItem)
+            assertEquals(InventoryStatus.SOLD, editingItem.status)
+            assertEquals(20.0, editingItem.financialDetails?.costAdditional)
+            // Realized gain = 200 - (100 + 20) = 80
+            assertEquals(80.0, editingItem.financialDetails?.realizedGainLoss)
+            assertEquals("Alice Smith", editingItem.soldTo)
+            assertEquals("MS 66", editingItem.certification?.grade)
+        }
+
+    @Test
+    fun testAllocateItem_rejectsNegativeFinancialValues() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_neg", "NEG", "Negative Test", "[]", "[]", null)
+            val refItem =
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "ref_neg_1",
+                    categoryId = CategoryId("cat_neg"),
+                    title = "Item Neg",
+                )
+            org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver, testDispatcher).insertReferenceItem(refItem)
+            database.collectiblesQueries.insertLocation("loc_neg", "cat_neg", null, "BOX", "Box Neg")
+
+            // Test negative purchase price
+            viewModel.processIntent(
+                InventoryAllocationIntent.AllocateItem(
+                    referenceItemId = "ref_neg_1",
+                    status = InventoryStatus.OWNED,
+                    conditionId = null,
+                    purchasePrice = -10.0,
+                    customAttributesMap = emptyMap(),
+                    locationQuantities = listOf(InventoryItemLocationQuantityModel("loc_neg", "Box Neg", 1)),
+                ),
+            )
+            advanceUntilIdle()
+            assertEquals("Purchase price cannot be negative", viewModel.state.value.errorMessage)
+
+            // Test negative additional cost
+            viewModel.processIntent(
+                InventoryAllocationIntent.AllocateItem(
+                    referenceItemId = "ref_neg_1",
+                    status = InventoryStatus.OWNED,
+                    conditionId = null,
+                    purchasePrice = 10.0,
+                    costAdditional = -5.0,
+                    customAttributesMap = emptyMap(),
+                    locationQuantities = listOf(InventoryItemLocationQuantityModel("loc_neg", "Box Neg", 1)),
+                ),
+            )
+            advanceUntilIdle()
+            assertEquals("Additional costs cannot be negative", viewModel.state.value.errorMessage)
+        }
+
+    @Test
+    fun testAllocateItem_rejectsIncompleteCertification() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_ic", "IC", "Incomplete Cert", "[]", "[]", null)
+            val refItem =
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "ref_ic_1",
+                    categoryId = CategoryId("cat_ic"),
+                    title = "Item IC",
+                )
+            org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver, testDispatcher).insertReferenceItem(refItem)
+
+            // Cert service provided without cert number
+            viewModel.processIntent(
+                InventoryAllocationIntent.AllocateItem(
+                    referenceItemId = "ref_ic_1",
+                    status = InventoryStatus.WANTED,
+                    conditionId = null,
+                    customAttributesMap = emptyMap(),
+                    locationQuantities = emptyList(),
+                    certService = "PSA",
+                    certNumber = "",
+                ),
+            )
+            advanceUntilIdle()
+            assertEquals(
+                "Certification requires both a grading service and certification number",
+                viewModel.state.value.errorMessage,
+            )
+
+            // Cert number provided without cert service
+            viewModel.processIntent(
+                InventoryAllocationIntent.AllocateItem(
+                    referenceItemId = "ref_ic_1",
+                    status = InventoryStatus.WANTED,
+                    conditionId = null,
+                    customAttributesMap = emptyMap(),
+                    locationQuantities = emptyList(),
+                    certService = "",
+                    certNumber = "12345678",
+                ),
+            )
+            advanceUntilIdle()
+            assertEquals(
+                "Certification requires both a grading service and certification number",
+                viewModel.state.value.errorMessage,
+            )
+        }
+
+    @Test
+    fun testUpdateItem_clearingCertificationDeletesRecord() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_clear", "CLR", "Clear Cert", "[]", "[]", null)
+            val refItem =
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "ref_clear_1",
+                    categoryId = CategoryId("cat_clear"),
+                    title = "Item Clear",
+                )
+            val refItemsRepo = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver, testDispatcher)
+            refItemsRepo.insertReferenceItem(refItem)
+
+            // Allocate item with certification
+            viewModel.processIntent(
+                InventoryAllocationIntent.AllocateItem(
+                    referenceItemId = "ref_clear_1",
+                    status = InventoryStatus.WANTED,
+                    conditionId = null,
+                    customAttributesMap = emptyMap(),
+                    locationQuantities = emptyList(),
+                    certService = "NGC",
+                    certNumber = "555555",
+                    certGrade = "MS 70",
+                ),
+            )
+            advanceUntilIdle()
+
+            val items = database.collectiblesQueries.getInventoryItemsForReferenceItem("ref_clear_1").executeAsList()
+            assertEquals(1, items.size)
+            val itemId = items.first().id
+            assertNotNull(database.collectiblesQueries.getInventoryItemCertification(itemId).executeAsOneOrNull())
+
+            // Update item with blank certification fields
+            viewModel.processIntent(
+                InventoryAllocationIntent.UpdateItem(
+                    inventoryItemId = itemId,
+                    referenceItemId = "ref_clear_1",
+                    status = InventoryStatus.WANTED,
+                    conditionId = null,
+                    customAttributesMap = emptyMap(),
+                    locationQuantities = emptyList(),
+                    certService = "",
+                    certNumber = "",
+                    certGrade = "",
+                    certUrl = "",
+                ),
+            )
+            advanceUntilIdle()
+
+            // Certification row should be deleted
+            assertNull(database.collectiblesQueries.getInventoryItemCertification(itemId).executeAsOneOrNull())
+        }
+
+    @Test
+    fun testCurrenciesAndBaseCurrencyLoadedFromRepository() =
+        runTest {
+            database.collectiblesQueries.insertCurrencyRate("USD", "US Dollar", "$", 1.30, 0L)
+            database.collectiblesQueries.insertCurrencyRate("GBP", "British Pound", "£", 1.0, 1L)
+            database.collectiblesQueries.insertCurrencyRate("EUR", "Euro", "€", 1.15, 0L)
+
+            val categoriesRepository =
+                org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
+                    database,
+                    org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                    null,
+                    testDispatcher,
+                )
+            val referenceItemsRepository =
+                org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver, testDispatcher)
+
+            val newVm =
+                InventoryAllocationViewModel(
+                    inventoryRepository = inventoryRepository,
+                    conditionsRepository = conditionsRepository,
+                    referenceItemsRepository = referenceItemsRepository,
+                    categoriesRepository = categoriesRepository,
+                )
+            advanceUntilIdle()
+
+            assertEquals("GBP", newVm.state.value.baseCurrency)
+            assertEquals(listOf("GBP", "EUR", "USD"), newVm.state.value.currencies)
         }
 }

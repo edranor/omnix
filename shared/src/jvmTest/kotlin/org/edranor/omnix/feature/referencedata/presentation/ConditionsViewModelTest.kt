@@ -150,13 +150,13 @@ class ConditionsViewModelTest {
                 reference_item_id = "ref1",
                 condition_id = condition.id,
                 status = "OWNED",
-                purchase_price = null,
-                acquisition_date = null,
                 custom_attributes = "{}",
-                current_value = null,
+                acquisition_date = null,
+                acquisition_date_num = null,
                 acquired_from = null,
-                sold_price = null,
                 sold_date = null,
+                sold_date_num = null,
+                sold_to = null,
                 disposition_notes = null,
             )
 

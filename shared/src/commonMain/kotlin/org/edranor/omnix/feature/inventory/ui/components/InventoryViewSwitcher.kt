@@ -45,6 +45,7 @@ fun InventoryViewSwitcher(
     onAddToAlbum: (String) -> Unit,
     onExecuteTool: (CustomTool, ReferenceItemModel) -> Unit,
     onExcludeFromView: ((String) -> Unit)? = null,
+    autoFocus: Boolean = true,
 ) {
     when (layoutMode) {
         LayoutMode.TABLE -> {
@@ -81,6 +82,7 @@ fun InventoryViewSwitcher(
                 onExcludeFromView = onExcludeFromView,
                 tools = customTools,
                 onExecuteTool = onExecuteTool,
+                autoFocus = autoFocus,
             )
         }
         LayoutMode.CARD -> {
@@ -131,6 +133,7 @@ fun InventoryViewSwitcher(
                 onExcludeFromView = onExcludeFromView,
                 tools = customTools,
                 onExecuteTool = onExecuteTool,
+                autoFocus = autoFocus,
             )
         }
         LayoutMode.GALLERY -> {
@@ -153,6 +156,7 @@ fun InventoryViewSwitcher(
                 onViewReferenceItem = onOpenInventoryItem,
                 tools = customTools,
                 onExecuteTool = onExecuteTool,
+                autoFocus = autoFocus,
             )
         }
     }

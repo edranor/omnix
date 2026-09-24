@@ -48,8 +48,10 @@ import omnix.shared.generated.resources.*
 import org.edranor.omnix.feature.catalog.presentation.PublishersViewModel
 import org.edranor.omnix.feature.catalog.ui.CatalogEditor
 import org.edranor.omnix.feature.referencedata.presentation.CategoriesViewModel
+import org.edranor.omnix.feature.referencedata.presentation.CertificationServicesViewModel
 import org.edranor.omnix.feature.referencedata.presentation.ConditionsViewModel
 import org.edranor.omnix.feature.referencedata.presentation.CountriesViewModel
+import org.edranor.omnix.feature.referencedata.presentation.CurrenciesViewModel
 import org.edranor.omnix.feature.referencedata.presentation.DataSourcesViewModel
 import org.edranor.omnix.feature.referencedata.presentation.DenominationsViewModel
 import org.edranor.omnix.theme.Dimens
@@ -69,7 +71,18 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 fun ReferenceDataScreen(onBack: () -> Unit) {
-    val tables = listOf("Publishers", "Categories", "Conditions", "Countries", "Data Sources", "Denominations", "Locations").sorted()
+    val tables =
+        listOf(
+            "Publishers",
+            "Categories",
+            "Certification Services",
+            "Conditions",
+            "Countries",
+            "Currencies",
+            "Data Sources",
+            "Denominations",
+            "Locations",
+        ).sorted()
     var selectedTable by remember { mutableStateOf(tables.first()) }
 
     Scaffold(
@@ -310,6 +323,59 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                             onCancelDelete = { vm.processIntent(ConditionsViewModel.Intent.CancelDeleteCondition) },
                             onSave = { code, desc, catId -> vm.processIntent(ConditionsViewModel.Intent.SaveCondition(code, desc, catId)) },
                             onClearError = { vm.processIntent(ConditionsViewModel.Intent.ClearError) },
+                        )
+                    }
+                    "Certification Services" -> {
+                        val vm: CertificationServicesViewModel = koinViewModel()
+                        val state by vm.state.collectAsState()
+                        val services by vm.services.collectAsState(initial = emptyList())
+                        val categories by vm.categories.collectAsState()
+
+                        CertificationServiceEditor(
+                            services = services,
+                            categories = categories,
+                            editingService = state.editingService,
+                            deletingService = state.deletingService,
+                            isAdding = state.isAddingService,
+                            appError = state.appError,
+                            onSetAdding = { vm.processIntent(CertificationServicesViewModel.Intent.SetAddingService(it)) },
+                            onSetEditing = { vm.processIntent(CertificationServicesViewModel.Intent.SetEditingService(it)) },
+                            onAttemptDelete = { vm.processIntent(CertificationServicesViewModel.Intent.AttemptDeleteService(it)) },
+                            onConfirmDelete = { vm.processIntent(CertificationServicesViewModel.Intent.ConfirmDeleteService) },
+                            onCancelDelete = { vm.processIntent(CertificationServicesViewModel.Intent.CancelDeleteService) },
+                            onSave = { code, name, categoryId, websiteUrl, verificationUrlPattern ->
+                                vm.processIntent(
+                                    CertificationServicesViewModel.Intent.SaveService(
+                                        code,
+                                        name,
+                                        categoryId,
+                                        websiteUrl,
+                                        verificationUrlPattern,
+                                    ),
+                                )
+                            },
+                            onClearError = { vm.processIntent(CertificationServicesViewModel.Intent.ClearError) },
+                        )
+                    }
+                    "Currencies" -> {
+                        val vm: CurrenciesViewModel = koinViewModel()
+                        val state by vm.state.collectAsState()
+                        val currencies by vm.currencies.collectAsState(initial = emptyList())
+                        CurrencyEditor(
+                            currencies = currencies,
+                            editingCurrency = state.editingCurrency,
+                            deletingCurrency = state.deletingCurrency,
+                            isAdding = state.isAddingCurrency,
+                            appError = state.appError,
+                            onSetAdding = { vm.processIntent(CurrenciesViewModel.Intent.SetAddingCurrency(it)) },
+                            onSetEditing = { vm.processIntent(CurrenciesViewModel.Intent.SetEditingCurrency(it)) },
+                            onAttemptDelete = { vm.processIntent(CurrenciesViewModel.Intent.AttemptDeleteCurrency(it)) },
+                            onConfirmDelete = { vm.processIntent(CurrenciesViewModel.Intent.ConfirmDeleteCurrency) },
+                            onCancelDelete = { vm.processIntent(CurrenciesViewModel.Intent.CancelDeleteCurrency) },
+                            onSave = { code, name, symbol, rateToBase, isBase ->
+                                vm.processIntent(CurrenciesViewModel.Intent.SaveCurrency(code, name, symbol, rateToBase, isBase))
+                            },
+                            onClearError = { vm.processIntent(CurrenciesViewModel.Intent.ClearError) },
                         )
                     }
                     "Locations" -> {

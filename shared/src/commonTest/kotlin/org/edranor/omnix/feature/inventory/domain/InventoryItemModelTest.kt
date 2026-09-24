@@ -20,6 +20,7 @@ package org.edranor.omnix.feature.inventory.domain
 import org.edranor.omnix.feature.inventory.data.toDomainModel
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class InventoryItemModelTest {
@@ -91,14 +92,14 @@ class InventoryItemModelTest {
                 reference_item_id = "ref1",
                 condition_id = 2L,
                 status = null,
-                purchase_price = null,
-                acquisition_date = null,
                 custom_attributes = null,
                 created_at = null,
-                current_value = null,
+                acquisition_date = null,
+                acquisition_date_num = null,
                 acquired_from = null,
-                sold_price = null,
                 sold_date = null,
+                sold_date_num = null,
+                sold_to = null,
                 disposition_notes = null,
             )
 
@@ -122,15 +123,15 @@ class InventoryItemModelTest {
                 reference_item_id = null,
                 condition_id = null,
                 status = "WANTED",
-                purchase_price = 15.50,
-                acquisition_date = "2023-10-01",
                 custom_attributes = "{\"notes\":\"Test\"}",
                 created_at = null,
-                current_value = 25.0,
-                acquired_from = "eBay",
-                sold_price = 30.0,
-                sold_date = "2024-05-01",
-                disposition_notes = "Sold on forum",
+                acquisition_date = null,
+                acquisition_date_num = null,
+                acquired_from = null,
+                sold_date = null,
+                sold_date_num = null,
+                sold_to = null,
+                disposition_notes = null,
             )
 
         val locationQuantities =
@@ -141,18 +142,11 @@ class InventoryItemModelTest {
         val model = dbEntity.toDomainModel(locationQuantities)
 
         assertEquals(InventoryStatus.WANTED, model.status)
-        assertEquals(15.50, model.purchasePrice)
-        assertEquals("2023-10-01", model.acquisitionDate)
+        assertEquals(null, model.purchasePrice)
+        assertEquals(null, model.acquisitionDate)
         assertEquals("{\"notes\":\"Test\"}", model.customAttributes)
         assertEquals(1, model.locationQuantities.size)
         assertEquals("Album 1", model.locationQuantities[0].locationName)
-        assertEquals(25.0, model.currentValue)
-        assertEquals("eBay", model.acquiredFrom)
-        assertEquals(30.0, model.soldPrice)
-        assertEquals("2024-05-01", model.soldDate)
-        assertEquals("Sold on forum", model.dispositionNotes)
-        assertEquals(14.50, model.realizedGainLoss)
-        assertEquals(9.50, model.unrealizedGainLoss)
     }
 
     @Test
@@ -215,10 +209,28 @@ class InventoryItemModelTest {
                 reference_item_id = "ref-100",
                 condition_id = 4L,
                 status = "OWNED",
-                purchase_price = 45.0,
-                acquisition_date = "2024-02-15",
                 custom_attributes = "{\"grade\":\"superb\"}",
                 created_at = "2024-02-15 10:00:00",
+                currency = "USD",
+                purchase_price = 45.0,
+                original_purchase_price = 40.0,
+                original_currency = "GBP",
+                cost_additional = 5.0,
+                current_value = 60.0,
+                sold_price = 70.0,
+                acquisition_date = "2024-02-15",
+                acquisition_date_num = 20240215L,
+                sold_date = "2024-03-01",
+                sold_date_num = 20240301L,
+                acquired_from = "Local Shop",
+                sold_to = "Collector Joe",
+                disposition_notes = "Traded to friend",
+                cert_service = "PSA",
+                cert_number = "12345678",
+                cert_grade = "9",
+                cert_url = "https://psa.com/cert/12345678",
+                realized_gain_loss = 25.0,
+                unrealized_gain_loss = 15.0,
                 condition_code = "VF",
                 condition_grade = "VF",
                 condition_description = "Very Fine",
@@ -227,6 +239,8 @@ class InventoryItemModelTest {
                 country_name = "United Kingdom",
                 issue_year = 1840L,
                 primary_image_path = "db://image/img1",
+                inventory_image_path = null,
+                all_inventory_images_string = "",
                 catalog_code = "SG 1",
                 face_value = "1d",
                 face_value_num = 1.0,
@@ -236,15 +250,6 @@ class InventoryItemModelTest {
                 quantity = 3.0,
                 location = "Vault",
                 locations_string = "loc1::Vault::1|||loc2::Album A::2",
-                inventory_image_path = null,
-                all_inventory_images_string = "",
-                current_value = 60.0,
-                acquired_from = "Local Shop",
-                sold_price = 70.0,
-                sold_date = "2024-03-01",
-                disposition_notes = "Traded to friend",
-                realized_gain_loss = 25.0,
-                unrealized_gain_loss = 15.0,
             )
 
         val domain = itemView.toDomainModel()
@@ -271,5 +276,18 @@ class InventoryItemModelTest {
         assertEquals("Traded to friend", domain.dispositionNotes)
         assertEquals(25.0, domain.realizedGainLoss)
         assertEquals(15.0, domain.unrealizedGainLoss)
+        assertNotNull(domain.financialDetails)
+        assertEquals("USD", domain.financialDetails?.currency)
+        assertEquals(40.0, domain.financialDetails?.originalPurchasePrice)
+        assertEquals("GBP", domain.financialDetails?.originalCurrency)
+        assertEquals(5.0, domain.financialDetails?.costAdditional)
+        assertEquals(20240215L, domain.acquisitionDateNum)
+        assertEquals(20240301L, domain.soldDateNum)
+        assertEquals("Collector Joe", domain.soldTo)
+        assertNotNull(domain.certification)
+        assertEquals("PSA", domain.certification?.service)
+        assertEquals("12345678", domain.certification?.certNumber)
+        assertEquals("9", domain.certification?.grade)
+        assertEquals("https://psa.com/cert/12345678", domain.certification?.url)
     }
 }

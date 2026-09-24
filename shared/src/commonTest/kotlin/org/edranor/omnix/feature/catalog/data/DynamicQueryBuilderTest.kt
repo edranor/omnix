@@ -59,6 +59,33 @@ class DynamicQueryBuilderTest {
     }
 
     @Test
+    fun testBuildWhereClauseNotLike() {
+        val builder = DynamicQueryBuilder()
+        val ast = QueryExpr.Condition("title", "NOT LIKE", "%King George%")
+        val sql = builder.buildWhereClause(ast, null)
+        assertTrue(sql.contains("(title NOT LIKE ? OR title IS NULL)"))
+        assertEquals("%King George%", builder.binds[0])
+    }
+
+    @Test
+    fun testBuildWhereClauseGlob() {
+        val builder = DynamicQueryBuilder()
+        val ast = QueryExpr.Condition("catalog.code", "GLOB", "GB*[0-9]")
+        val sql = builder.buildWhereClause(ast, null)
+        assertTrue(sql.contains("catalog_code GLOB ?"))
+        assertEquals("GB*[0-9]", builder.binds[0])
+    }
+
+    @Test
+    fun testBuildWhereClauseNotGlob() {
+        val builder = DynamicQueryBuilder()
+        val ast = QueryExpr.Condition("catalog.code", "NOT GLOB", "*[0-9]")
+        val sql = builder.buildWhereClause(ast, null)
+        assertTrue(sql.contains("(catalog_code NOT GLOB ? OR catalog_code IS NULL)"))
+        assertEquals("*[0-9]", builder.binds[0])
+    }
+
+    @Test
     fun testBuildWhereClauseIn() {
         val builder = DynamicQueryBuilder()
         val ast = QueryExpr.Condition("country.code", "IN", listOf("GB", "US"))

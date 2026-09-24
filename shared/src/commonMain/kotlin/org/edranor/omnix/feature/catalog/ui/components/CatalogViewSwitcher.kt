@@ -58,6 +58,7 @@ fun CatalogViewSwitcher(
     cardLabelColumnWidth: Float? = null,
     cardColumnWidth: Float = 230f,
     onExcludeFromView: ((String) -> Unit)? = null,
+    autoFocus: Boolean = true,
 ) {
     when (layoutMode) {
         LayoutMode.TABLE -> {
@@ -87,6 +88,7 @@ fun CatalogViewSwitcher(
                 onExcludeFromView = onExcludeFromView,
                 tools = tools,
                 onExecuteTool = onExecuteTool,
+                autoFocus = autoFocus,
             )
         }
         LayoutMode.CARD -> {
@@ -124,6 +126,7 @@ fun CatalogViewSwitcher(
                 tools = tools,
                 onExecuteTool = onExecuteTool,
                 listState = listState,
+                autoFocus = autoFocus,
             )
         }
         LayoutMode.GALLERY -> {
@@ -148,6 +151,7 @@ fun CatalogViewSwitcher(
                 onExecuteTool = onExecuteTool,
                 gridState = gridState,
                 listState = listState,
+                autoFocus = autoFocus,
             )
         }
         else -> {}

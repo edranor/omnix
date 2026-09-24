@@ -110,12 +110,14 @@ fun processImportedCsv(
     val koin = koinApp.koin
     val jsonImporter =
         org.edranor.omnix.importer.OmnixJsonImporter(
-            koin.get(),
-            koin.get(),
-            koin.get(),
-            koin.get(),
-            koin.get(),
-            koin.get(),
+            categoriesRepository = koin.get(),
+            countriesRepository = koin.get(),
+            publishersRepository = koin.get(),
+            referenceItemsRepository = koin.get(),
+            dataSourcesRepository = koin.get(),
+            inventoryRepository = koin.getOrNull(),
+            settingsRepository = koin.getOrNull(),
+            currenciesRepository = koin.getOrNull(),
         )
     val customScriptRepo = koin.get<org.edranor.omnix.importer.CustomScriptRepository>()
     val script = customScriptId?.let { customScriptRepo.getScriptById(it) }

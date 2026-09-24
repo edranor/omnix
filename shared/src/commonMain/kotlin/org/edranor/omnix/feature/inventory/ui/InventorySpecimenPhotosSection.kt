@@ -49,14 +49,16 @@ import org.edranor.omnix.theme.Dimens
  *
  * @param state Current inventory allocation state containing catalog reference and images.
  * @param viewModel ViewModel handling image add, reorder, caption, and delete intents.
+ * @param modifier Modifier for styling the layout container.
  */
 @Composable
 fun InventorySpecimenPhotosSection(
     state: InventoryAllocationViewState,
     viewModel: InventoryAllocationViewModel,
+    modifier: Modifier = Modifier.fillMaxWidth().height(500.dp),
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth().height(480.dp),
+        modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
     ) {
         val catalogItem = state.catalogItem

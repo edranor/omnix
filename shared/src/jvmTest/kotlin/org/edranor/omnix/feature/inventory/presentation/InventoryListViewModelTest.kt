@@ -285,8 +285,6 @@ class InventoryListViewModelTest {
                     referenceItemId = "ref_item_1",
                     conditionId = null,
                     status = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED,
-                    purchasePrice = null,
-                    acquisitionDate = null,
                     customAttributes = "{}",
                 )
             inventoryRepository.insertInventoryItem(invItem)
@@ -347,9 +345,8 @@ class InventoryListViewModelTest {
                         referenceItemId = "ref_sort_vm_$index",
                         conditionId = null,
                         status = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED,
-                        purchasePrice = price,
-                        acquisitionDate = null,
                         customAttributes = "{}",
+                        financialDetails = org.edranor.omnix.feature.inventory.domain.FinancialDetails(purchasePrice = price),
                     )
                 inventoryRepository.insertInventoryItem(invItem)
             }
@@ -382,9 +379,8 @@ class InventoryListViewModelTest {
                     referenceItemId = null,
                     conditionId = null,
                     status = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED,
-                    purchasePrice = 15.0,
-                    acquisitionDate = null,
                     customAttributes = "{}",
+                    financialDetails = org.edranor.omnix.feature.inventory.domain.FinancialDetails(purchasePrice = 15.0),
                 )
             inventoryRepository.insertInventoryItem(invItem)
             advanceUntilIdle()
@@ -423,9 +419,8 @@ class InventoryListViewModelTest {
                         referenceItemId = "ref_$id",
                         conditionId = null,
                         status = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED,
-                        purchasePrice = 10.0,
-                        acquisitionDate = null,
                         customAttributes = "{}",
+                        financialDetails = org.edranor.omnix.feature.inventory.domain.FinancialDetails(purchasePrice = 10.0),
                     )
                 inventoryRepository.insertInventoryItem(invItem)
             }
@@ -464,9 +459,8 @@ class InventoryListViewModelTest {
                     referenceItemId = "ref_status_test",
                     conditionId = null,
                     status = org.edranor.omnix.feature.inventory.domain.InventoryStatus.WANTED,
-                    purchasePrice = 10.0,
-                    acquisitionDate = null,
                     customAttributes = "{}",
+                    financialDetails = org.edranor.omnix.feature.inventory.domain.FinancialDetails(purchasePrice = 10.0),
                 )
             inventoryRepository.insertInventoryItem(invItem)
             advanceUntilIdle()
@@ -512,9 +506,8 @@ class InventoryListViewModelTest {
                     referenceItemId = "ref_loc_test",
                     conditionId = null,
                     status = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED,
-                    purchasePrice = 10.0,
-                    acquisitionDate = null,
                     customAttributes = "{}",
+                    financialDetails = org.edranor.omnix.feature.inventory.domain.FinancialDetails(purchasePrice = 10.0),
                 )
             inventoryRepository.insertInventoryItem(invItem)
             advanceUntilIdle()

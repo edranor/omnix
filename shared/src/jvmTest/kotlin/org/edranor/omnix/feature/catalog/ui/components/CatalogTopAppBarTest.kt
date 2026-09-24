@@ -4,10 +4,11 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.catalog.ui.dialogs.BulkAddToInventoryDialog
 import org.edranor.omnix.feature.catalog.ui.dialogs.BulkAddToWishlistDialog
 import org.edranor.omnix.feature.inventory.domain.LocationModel
@@ -187,5 +188,61 @@ class CatalogTopAppBarTest {
 
         composeTestRule.onNodeWithText("No locations available. Please create a location first.").assertIsDisplayed()
         composeTestRule.onNodeWithText("Add").assertIsNotEnabled()
+    }
+
+    @Test
+    fun testCatalogTopAppBar_displaysDatasetSelectorChip_andClearsQuery() {
+        var queryCleared = false
+        val sampleDataset =
+            SavedDatasetModel(
+                id = "ds-1",
+                categoryId = "cat-1",
+                name = "Penny Black Study",
+                queryString = "title:Penny Black",
+                sortQuery = null,
+                createdAt = "2026-01-01T00:00:00Z",
+            )
+
+        composeTestRule.setContent {
+            CatalogTopAppBar(
+                categories =
+                    listOf(
+                        CategoryModel(id = "cat-1", name = "Coins", code = "coins", schemaDefinition = "[]", defaultCatalogId = null),
+                    ),
+                activeCategoryId = "cat-1",
+                savedDatasets = listOf(sampleDataset),
+                searchQuery = "title:Penny Black",
+                sortQuery = "",
+                layoutMode = LayoutMode.TABLE,
+                totalCount = 42L,
+                showSettingsPanel = false,
+                showSearchBar = false,
+                showSortBar = false,
+                onOpenDrawer = {},
+                onQuickSwitch = {},
+                onSetActiveCategory = {},
+                onSetSearchQuery = { if (it.isEmpty()) queryCleared = true },
+                onSetSortQuery = {},
+                onSetLayoutMode = {},
+                onShowManageDatasetsDialog = {},
+                onShowSaveDatasetDialog = {},
+                onShowBulkDeleteDialog = {},
+                onSetShowSettingsPanel = {},
+                onSetShowSearchBar = {},
+                onSetShowSortBar = {},
+                onExportCsvClick = {},
+            )
+        }
+
+        // Title displays clean category name
+        composeTestRule.onNodeWithText("Catalog - Coins").assertIsDisplayed()
+
+        // Dataset chip displays name and count
+        composeTestRule.onNodeWithText("Penny Black Study (42)").assertIsDisplayed()
+
+        // Clear dataset button
+        composeTestRule.onNodeWithContentDescription("Clear dataset").performClick()
+        composeTestRule.waitForIdle()
+        assertTrue(queryCleared)
     }
 }

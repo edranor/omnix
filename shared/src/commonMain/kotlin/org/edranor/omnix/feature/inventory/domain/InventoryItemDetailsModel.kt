@@ -35,14 +35,14 @@ data class InventoryItemDetailsModel(
     override val isOwnedImage: Boolean get() = inventoryItem.inventoryImage != null
     override val id: String get() = inventoryItem.id
     override val inventoryStatus: String? get() = inventoryItem.status.name
-    override val purchasePrice: Double? get() = inventoryItem.purchasePrice
-    override val currentValue: Double? get() = inventoryItem.currentValue
+    override val purchasePrice: Double? get() = inventoryItem.financialDetails?.purchasePrice
+    override val currentValue: Double? get() = inventoryItem.financialDetails?.currentValue
     override val acquiredFrom: String? get() = inventoryItem.acquiredFrom
-    override val soldPrice: Double? get() = inventoryItem.soldPrice
+    override val soldPrice: Double? get() = inventoryItem.financialDetails?.soldPrice
     override val soldDate: String? get() = inventoryItem.soldDate
     override val dispositionNotes: String? get() = inventoryItem.dispositionNotes
-    override val realizedGainLoss: Double? get() = inventoryItem.realizedGainLoss
-    override val unrealizedGainLoss: Double? get() = inventoryItem.unrealizedGainLoss
+    override val realizedGainLoss: Double? get() = inventoryItem.financialDetails?.realizedGainLoss
+    override val unrealizedGainLoss: Double? get() = inventoryItem.financialDetails?.unrealizedGainLoss
     override val acquisitionDate: String? get() = inventoryItem.acquisitionDate
     override val inventoryQuantity: Int? get() = inventoryItem.locationQuantities.sumOf { it.quantity }.takeIf { it > 0 }
     override val locationSummaries: String? get() =

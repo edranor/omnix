@@ -17,6 +17,9 @@
 
 package org.edranor.omnix.feature.inventory.domain
 
+import kotlinx.serialization.Serializable
+import org.edranor.omnix.feature.catalog.domain.parseDateToNum
+
 enum class InventoryStatus { OWNED, WANTED, SOLD, TRADED, IN_TRANSIT }
 
 data class InventoryItemLocationQuantityModel(
@@ -25,13 +28,38 @@ data class InventoryItemLocationQuantityModel(
     val quantity: Int,
 )
 
+/**
+ * Financial metrics and monetary details for an inventory item.
+ */
+@Serializable
+data class FinancialDetails(
+    val currency: String = "USD",
+    val purchasePrice: Double? = null,
+    val originalPurchasePrice: Double? = null,
+    val originalCurrency: String? = null,
+    val costAdditional: Double? = 0.0,
+    val currentValue: Double? = null,
+    val soldPrice: Double? = null,
+    val realizedGainLoss: Double? = null,
+    val unrealizedGainLoss: Double? = null,
+)
+
+/**
+ * Third-party certification and grading details for an inventory item.
+ */
+@Serializable
+data class CertificationDetails(
+    val service: String,
+    val certNumber: String,
+    val grade: String? = null,
+    val url: String? = null,
+)
+
 data class InventoryItemModel(
     val id: String,
     val referenceItemId: String?,
     val conditionId: Long?,
     val status: InventoryStatus,
-    val purchasePrice: Double?,
-    val acquisitionDate: String?,
     val customAttributes: String,
     val locationQuantities: List<InventoryItemLocationQuantityModel> = emptyList(),
     val conditionName: String? = null,
@@ -39,14 +67,107 @@ data class InventoryItemModel(
     val primaryImage: String? = null,
     val inventoryImage: String? = null,
     val inventoryImages: List<String> = emptyList(),
-    val currentValue: Double? = null,
+    val acquisitionDate: String? = null,
+    val acquisitionDateNum: Long? = null,
     val acquiredFrom: String? = null,
-    val soldPrice: Double? = null,
     val soldDate: String? = null,
+    val soldDateNum: Long? = null,
+    val soldTo: String? = null,
     val dispositionNotes: String? = null,
-    val realizedGainLoss: Double? = null,
-    val unrealizedGainLoss: Double? = null,
-)
+    val financialDetails: FinancialDetails? = null,
+    val certification: CertificationDetails? = null,
+) {
+    val purchasePrice: Double? get() = financialDetails?.purchasePrice
+    val currentValue: Double? get() = financialDetails?.currentValue
+    val soldPrice: Double? get() = financialDetails?.soldPrice
+    val realizedGainLoss: Double? get() = financialDetails?.realizedGainLoss
+    val unrealizedGainLoss: Double? get() = financialDetails?.unrealizedGainLoss
+    val currency: String? get() = financialDetails?.currency
+    val costAdditional: Double? get() = financialDetails?.costAdditional
+    val originalPurchasePrice: Double? get() = financialDetails?.originalPurchasePrice
+    val originalCurrency: String? get() = financialDetails?.originalCurrency
+
+    constructor(
+        id: String,
+        referenceItemId: String?,
+        conditionId: Long?,
+        status: InventoryStatus,
+        purchasePrice: Double?,
+        acquisitionDate: String?,
+        customAttributes: String,
+        locationQuantities: List<InventoryItemLocationQuantityModel> = emptyList(),
+        conditionName: String? = null,
+        conditionCode: String? = null,
+        primaryImage: String? = null,
+        inventoryImage: String? = null,
+        inventoryImages: List<String> = emptyList(),
+        currentValue: Double? = null,
+        acquiredFrom: String? = null,
+        soldPrice: Double? = null,
+        soldDate: String? = null,
+        dispositionNotes: String? = null,
+        realizedGainLoss: Double? = null,
+        unrealizedGainLoss: Double? = null,
+        financialDetails: FinancialDetails? =
+            buildItemFinancialDetails(
+                purchasePrice,
+                currentValue,
+                soldPrice,
+                realizedGainLoss,
+                unrealizedGainLoss,
+            ),
+        certification: CertificationDetails? = null,
+    ) : this(
+        id = id,
+        referenceItemId = referenceItemId,
+        conditionId = conditionId,
+        status = status,
+        customAttributes = customAttributes,
+        locationQuantities = locationQuantities,
+        conditionName = conditionName,
+        conditionCode = conditionCode,
+        primaryImage = primaryImage,
+        inventoryImage = inventoryImage,
+        inventoryImages = inventoryImages,
+        acquisitionDate = acquisitionDate,
+        acquisitionDateNum = parseDateToNum(acquisitionDate),
+        acquiredFrom = acquiredFrom,
+        soldDate = soldDate,
+        soldDateNum = parseDateToNum(soldDate),
+        soldTo = null,
+        dispositionNotes = dispositionNotes,
+        financialDetails = financialDetails,
+        certification = certification,
+    )
+}
+
+private fun buildItemFinancialDetails(
+    purchasePrice: Double?,
+    currentValue: Double?,
+    soldPrice: Double?,
+    realizedGainLoss: Double?,
+    unrealizedGainLoss: Double?,
+): FinancialDetails? {
+    val hasFinancials =
+        listOf(
+            purchasePrice,
+            currentValue,
+            soldPrice,
+            realizedGainLoss,
+            unrealizedGainLoss,
+        ).any { it != null }
+    return if (hasFinancials) {
+        FinancialDetails(
+            purchasePrice = purchasePrice,
+            currentValue = currentValue,
+            soldPrice = soldPrice,
+            realizedGainLoss = realizedGainLoss,
+            unrealizedGainLoss = unrealizedGainLoss,
+        )
+    } else {
+        null
+    }
+}
 
 fun parseLocationsString(locationsString: String?): List<InventoryItemLocationQuantityModel> {
     if (locationsString.isNullOrBlank()) return emptyList()

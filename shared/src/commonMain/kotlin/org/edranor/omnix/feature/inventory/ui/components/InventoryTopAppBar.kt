@@ -19,8 +19,10 @@ package org.edranor.omnix.feature.inventory.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ViewList
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.CollectionsBookmark
@@ -30,7 +32,6 @@ import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.ViewAgenda
@@ -61,12 +62,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import omnix.shared.generated.resources.Res
 import omnix.shared.generated.resources.str
 import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.core.domain.tools.CustomToolType
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
+import org.edranor.omnix.ui.components.DatasetSelectorChip
 import org.edranor.omnix.ui.components.table.LayoutMode
 
 /**
@@ -93,30 +97,28 @@ fun InventoryTopAppBar(
     onToggleSortBar: () -> Unit,
     onToggleSettingsPanel: () -> Unit,
     onSetLayoutMode: (LayoutMode) -> Unit,
-    onExportCsv: () -> Unit,
-    onExportHtml: () -> Unit,
-    onExportMarkdown: () -> Unit,
     onShowBulkStatus: () -> Unit,
     onShowBulkTransferLocation: () -> Unit,
     onBulkAddToPageSet: () -> Unit,
     onExecuteBulkTool: (CustomTool) -> Unit,
     onShowBulkDelete: () -> Unit,
+    onBack: (() -> Unit)? = null,
 ) {
     var showCategoryDropdown by remember { mutableStateOf(false) }
 
     TopAppBar(
         title = {
             val activeCat = categories.find { it.id == activeCategoryId }
-            val currentDataset = savedDatasets.find { it.queryString == searchQuery && searchQuery.isNotEmpty() }
             val titleText = activeCat?.let { "Inventory - ${it.name}" } ?: "Inventory"
-            val displayTitle = if (currentDataset != null) "$titleText - ${currentDataset.name}" else titleText
 
             Box {
                 TextButton(onClick = { showCategoryDropdown = true }) {
                     Text(
-                        displayTitle,
+                        titleText,
                         style = MaterialTheme.typography.titleLarge,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         org.jetbrains.compose.resources.stringResource(Res.string.str),
@@ -146,35 +148,6 @@ fun InventoryTopAppBar(
                                 showCategoryDropdown = false
                             },
                         )
-                        if (cat.id == activeCategoryId && savedDatasets.isNotEmpty()) {
-                            DropdownMenuItem(
-                                text = { Text("  ↳ All items", style = MaterialTheme.typography.bodyMedium) },
-                                onClick = {
-                                    onSetSearchQuery("")
-                                    showCategoryDropdown = false
-                                },
-                            )
-                            savedDatasets.forEach { dataset ->
-                                DropdownMenuItem(
-                                    text = { Text("  ↳ ${dataset.name}", style = MaterialTheme.typography.bodyMedium) },
-                                    onClick = {
-                                        onSetSearchQuery(dataset.queryString)
-                                        if (dataset.sortQuery != null) {
-                                            onSetSortQuery(dataset.sortQuery)
-                                        }
-                                        showCategoryDropdown = false
-                                    },
-                                )
-                            }
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                text = { Text("  Manage Datasets...", style = MaterialTheme.typography.bodyMedium) },
-                                onClick = {
-                                    onShowManageDatasets()
-                                    showCategoryDropdown = false
-                                },
-                            )
-                        }
                     }
                 }
             }
@@ -197,11 +170,37 @@ fun InventoryTopAppBar(
                 navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             ),
         navigationIcon = {
-            IconButton(onClick = onOpenDrawer) {
-                Icon(Icons.Outlined.Menu, contentDescription = "Menu")
+            if (onBack != null) {
+                TooltipBox(
+                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = TooltipAnchorPosition.Above),
+                    tooltip = { PlainTooltip { Text("Back") } },
+                    state = rememberTooltipState(),
+                ) {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = "Back",
+                        )
+                    }
+                }
+            } else {
+                IconButton(onClick = onOpenDrawer) {
+                    Icon(Icons.Outlined.Menu, contentDescription = "Menu")
+                }
             }
         },
         actions = {
+            DatasetSelectorChip(
+                savedDatasets = savedDatasets,
+                searchQuery = searchQuery,
+                totalCount = totalCount,
+                onSetSearchQuery = onSetSearchQuery,
+                onSetSortQuery = onSetSortQuery,
+                onShowSaveDataset = onShowSaveDataset,
+                onShowManageDatasets = onShowManageDatasets,
+                modifier = Modifier.padding(end = 4.dp),
+            )
+
             TooltipBox(
                 positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = TooltipAnchorPosition.Above),
                 tooltip = { PlainTooltip { Text("Toggle Search Bar") } },
@@ -308,31 +307,7 @@ fun InventoryTopAppBar(
                     expanded = showMoreActionsMenu,
                     onDismissRequest = { showMoreActionsMenu = false },
                 ) {
-                    DropdownMenuItem(
-                        text = { Text("Export to CSV") },
-                        leadingIcon = { Icon(Icons.Outlined.Share, contentDescription = "Export") },
-                        onClick = {
-                            showMoreActionsMenu = false
-                            onExportCsv()
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Export to HTML") },
-                        onClick = {
-                            showMoreActionsMenu = false
-                            onExportHtml()
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Export to Markdown") },
-                        onClick = {
-                            showMoreActionsMenu = false
-                            onExportMarkdown()
-                        },
-                    )
-
                     if (totalCount > 0) {
-                        HorizontalDivider()
                         DropdownMenuItem(
                             text = { Text("Bulk Change Status...") },
                             leadingIcon = { Icon(Icons.Outlined.SwapHoriz, contentDescription = null) },

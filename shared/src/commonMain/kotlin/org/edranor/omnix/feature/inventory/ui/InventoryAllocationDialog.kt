@@ -18,9 +18,11 @@
 package org.edranor.omnix.feature.inventory.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
@@ -52,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
 import org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
@@ -69,6 +72,7 @@ import org.koin.compose.viewmodel.koinViewModel
  * @param initialStatus Initial inventory status to pre-select.
  * @param onDismiss Callback invoked when the dialog is dismissed or canceled.
  * @param onViewCatalogItem Optional callback to navigate to the catalog item view.
+ * @param onViewInInventory Optional callback to navigate to the inventory item view.
  * @param viewModel ViewModel managing inventory allocation and editing state.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -79,6 +83,7 @@ fun InventoryAllocationDialog(
     initialStatus: InventoryStatus,
     onDismiss: () -> Unit,
     onViewCatalogItem: ((String) -> Unit)? = null,
+    onViewInInventory: ((String) -> Unit)? = null,
     viewModel: InventoryAllocationViewModel = koinViewModel<InventoryAllocationViewModel>(),
 ) {
     val state = viewModel.state.collectAsState()
@@ -87,12 +92,23 @@ fun InventoryAllocationDialog(
 
     var selectedStatus by remember(initialStatus) { mutableStateOf(initialStatus) }
     var selectedConditionId by remember { mutableStateOf<Long?>(null) }
+    var currency by remember { mutableStateOf(state.value.baseCurrency) }
+    var userModifiedCurrency by remember(inventoryItemId) { mutableStateOf(false) }
     var purchasePriceStr by remember { mutableStateOf("") }
+    var costAdditionalStr by remember { mutableStateOf("") }
+    var originalPurchasePriceStr by remember { mutableStateOf("") }
+    var originalCurrencyStr by remember { mutableStateOf("") }
+    var acquisitionDateStr by remember { mutableStateOf("") }
     var currentValueStr by remember { mutableStateOf("") }
     var acquiredFromStr by remember { mutableStateOf("") }
     var soldPriceStr by remember { mutableStateOf("") }
     var soldDateStr by remember { mutableStateOf("") }
+    var soldToStr by remember { mutableStateOf("") }
     var dispositionNotesStr by remember { mutableStateOf("") }
+    var certServiceStr by remember { mutableStateOf("") }
+    var certNumberStr by remember { mutableStateOf("") }
+    var certGradeStr by remember { mutableStateOf("") }
+    var certUrlStr by remember { mutableStateOf("") }
     var quantityStr by remember { mutableStateOf("1") }
     var selectedLocationId by remember { mutableStateOf<String?>(null) }
 
@@ -115,17 +131,39 @@ fun InventoryAllocationDialog(
         }
     }
 
+    LaunchedEffect(state.value.baseCurrency, state.value.currencies) {
+        if (inventoryItemId == null && !userModifiedCurrency) {
+            val effectiveBase =
+                state.value.baseCurrency.takeIf { it.isNotBlank() }
+                    ?: state.value.currencies.firstOrNull()
+            if (effectiveBase != null) {
+                currency = effectiveBase
+            }
+        }
+    }
+
     LaunchedEffect(state.value.editingItem, inventoryItemId) {
         val item = state.value.editingItem
         if (item != null && item.id == inventoryItemId && !initializedFromEdit) {
             selectedStatus = if (initialStatus != item.status) initialStatus else item.status
             selectedConditionId = item.conditionId
-            purchasePriceStr = item.purchasePrice?.toString() ?: ""
-            currentValueStr = item.currentValue?.toString() ?: ""
+            currency = item.financialDetails?.currency ?: state.value.baseCurrency
+            purchasePriceStr = item.financialDetails?.purchasePrice?.toString() ?: ""
+            costAdditionalStr = item.financialDetails?.costAdditional?.takeIf { it > 0.0 }?.toString() ?: ""
+            originalPurchasePriceStr = item.financialDetails?.originalPurchasePrice?.toString() ?: ""
+            originalCurrencyStr = item.financialDetails?.originalCurrency ?: ""
+            acquisitionDateStr = item.acquisitionDate ?: ""
+            currentValueStr = item.financialDetails?.currentValue?.toString() ?: ""
             acquiredFromStr = item.acquiredFrom ?: ""
-            soldPriceStr = item.soldPrice?.toString() ?: ""
+            soldPriceStr = item.financialDetails?.soldPrice?.toString() ?: ""
             soldDateStr = item.soldDate ?: ""
+            soldToStr = item.soldTo ?: ""
             dispositionNotesStr = item.dispositionNotes ?: ""
+
+            certServiceStr = item.certification?.service ?: ""
+            certNumberStr = item.certification?.certNumber ?: ""
+            certGradeStr = item.certification?.grade ?: ""
+            certUrlStr = item.certification?.url ?: ""
 
             dynamicValues.clear()
             val attributesMap = viewModel.parseCustomAttributes(item.customAttributes)
@@ -148,10 +186,17 @@ fun InventoryAllocationDialog(
 
     val coroutineScope = rememberCoroutineScope()
     var selectedTabIndex by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Details", "Item Photos (${state.value.itemImages.size})")
+    val tabs =
+        listOf(
+            "Details",
+            "Financials",
+            "Certification",
+            "Item Photos (${state.value.itemImages.size})",
+        )
 
     AlertDialog(
-        modifier = if (inventoryItemId != null) Modifier.widthIn(min = 600.dp, max = 800.dp) else Modifier,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+        modifier = Modifier.fillMaxWidth(0.92f).widthIn(min = 720.dp, max = 1100.dp),
         onDismissRequest = onDismiss,
         title = {
             InventoryDialogTitle(
@@ -163,192 +208,280 @@ fun InventoryAllocationDialog(
             )
         },
         text = {
-            if (inventoryItemId != null && selectedTabIndex == 1) {
-                InventorySpecimenPhotosSection(state = state.value, viewModel = viewModel)
-            } else {
-                val scrollState = rememberScrollState()
-                Column(
-                    modifier = Modifier.fillMaxWidth().verticalScroll(scrollState),
-                    verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
-                ) {
-                    InventoryStatusDropdown(
-                        selectedStatus = selectedStatus,
-                        onStatusSelected = { selectedStatus = it },
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(500.dp),
+            ) {
+                val isPhotosTab = selectedTabIndex == 3
+                if (isPhotosTab) {
+                    InventorySpecimenPhotosSection(
+                        state = state.value,
+                        viewModel = viewModel,
+                        modifier = Modifier.fillMaxSize(),
                     )
+                } else {
+                    val scrollState = rememberScrollState()
+                    Column(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .verticalScroll(scrollState),
+                        verticalArrangement = Arrangement.spacedBy(Dimens.paddingMedium),
+                    ) {
+                        when (selectedTabIndex) {
+                            0 -> {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+                                ) {
+                                    InventoryStatusDropdown(
+                                        selectedStatus = selectedStatus,
+                                        onStatusSelected = { selectedStatus = it },
+                                        modifier = Modifier.weight(1f),
+                                    )
 
-                    InventoryConditionDropdown(
-                        conditions = conditions,
-                        selectedConditionId = selectedConditionId,
-                        onConditionSelected = { selectedConditionId = it },
-                    )
+                                    InventoryConditionDropdown(
+                                        conditions = conditions,
+                                        selectedConditionId = selectedConditionId,
+                                        onConditionSelected = { selectedConditionId = it },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
 
-                    InventoryDynamicAttributesSection(
-                        inventorySchema = state.value.inventorySchema,
-                        dynamicValues = dynamicValues,
-                    )
+                                InventoryDynamicAttributesSection(
+                                    inventorySchema = state.value.inventorySchema,
+                                    dynamicValues = dynamicValues,
+                                )
 
-                    val isDisposed = selectedStatus == InventoryStatus.SOLD || selectedStatus == InventoryStatus.TRADED
-                    val isLocationRequired = selectedStatus != InventoryStatus.WANTED && !isDisposed
-                    val isLocationSelected = !selectedLocationId.isNullOrBlank()
+                                val isDisposed = selectedStatus == InventoryStatus.SOLD || selectedStatus == InventoryStatus.TRADED
+                                val isLocationRequired = selectedStatus != InventoryStatus.WANTED && !isDisposed
+                                val isLocationSelected = !selectedLocationId.isNullOrBlank()
 
-                    if (selectedStatus != InventoryStatus.WANTED) {
-                        val parsedQty = quantityStr.toIntOrNull()
-                        val isQuantityValid =
-                            if (selectedStatus != InventoryStatus.WANTED && !isDisposed) {
-                                parsedQty != null && parsedQty > 0
-                            } else if (isDisposed && isLocationSelected) {
-                                parsedQty != null && parsedQty > 0
-                            } else {
-                                true
+                                if (selectedStatus != InventoryStatus.WANTED) {
+                                    val parsedQty = quantityStr.toIntOrNull()
+                                    val isQuantityValid =
+                                        if (selectedStatus != InventoryStatus.WANTED && !isDisposed) {
+                                            parsedQty != null && parsedQty > 0
+                                        } else if (isDisposed && isLocationSelected) {
+                                            parsedQty != null && parsedQty > 0
+                                        } else {
+                                            true
+                                        }
+
+                                    InventoryLocationQuantitySection(
+                                        locations = locations,
+                                        selectedLocationId = selectedLocationId,
+                                        onLocationSelected = { selectedLocationId = it },
+                                        isLocationRequired = isLocationRequired,
+                                        isLocationSelected = isLocationSelected,
+                                        quantityStr = quantityStr,
+                                        onQuantityChange = { quantityStr = it },
+                                        isQuantityValid = isQuantityValid,
+                                    )
+                                }
                             }
+                            1 -> {
+                                val isDisposed = selectedStatus == InventoryStatus.SOLD || selectedStatus == InventoryStatus.TRADED
+                                InventoryFinancialsSection(
+                                    selectedStatus = selectedStatus,
+                                    purchasePriceStr = purchasePriceStr,
+                                    onPurchasePriceChange = { purchasePriceStr = it },
+                                    currentValueStr = currentValueStr,
+                                    onCurrentValueChange = { currentValueStr = it },
+                                    acquiredFromStr = acquiredFromStr,
+                                    onAcquiredFromChange = { acquiredFromStr = it },
+                                    isDisposed = isDisposed,
+                                    currency = currency,
+                                    onCurrencyChange = {
+                                        currency = it
+                                        userModifiedCurrency = true
+                                    },
+                                    currencies = state.value.currencies,
+                                    costAdditionalStr = costAdditionalStr,
+                                    onCostAdditionalChange = { costAdditionalStr = it },
+                                    originalPurchasePriceStr = originalPurchasePriceStr,
+                                    onOriginalPurchasePriceChange = { originalPurchasePriceStr = it },
+                                    originalCurrencyStr = originalCurrencyStr,
+                                    onOriginalCurrencyChange = { originalCurrencyStr = it },
+                                    acquisitionDateStr = acquisitionDateStr,
+                                    onAcquisitionDateChange = { acquisitionDateStr = it },
+                                )
 
-                        InventoryLocationQuantitySection(
-                            locations = locations,
-                            selectedLocationId = selectedLocationId,
-                            onLocationSelected = { selectedLocationId = it },
-                            isLocationRequired = isLocationRequired,
-                            isLocationSelected = isLocationSelected,
-                            quantityStr = quantityStr,
-                            onQuantityChange = { quantityStr = it },
-                            isQuantityValid = isQuantityValid,
-                        )
-                    }
+                                if (isDisposed) {
+                                    InventoryDispositionSection(
+                                        selectedStatus = selectedStatus,
+                                        purchasePriceStr = purchasePriceStr,
+                                        soldPriceStr = soldPriceStr,
+                                        onSoldPriceChange = { soldPriceStr = it },
+                                        soldDateStr = soldDateStr,
+                                        onSoldDateChange = { soldDateStr = it },
+                                        dispositionNotesStr = dispositionNotesStr,
+                                        onDispositionNotesChange = { dispositionNotesStr = it },
+                                        costAdditionalStr = costAdditionalStr,
+                                        soldToStr = soldToStr,
+                                        onSoldToChange = { soldToStr = it },
+                                    )
+                                }
+                            }
+                            2 -> {
+                                InventoryCertificationSection(
+                                    certService = certServiceStr,
+                                    onCertServiceChange = { certServiceStr = it },
+                                    certNumber = certNumberStr,
+                                    onCertNumberChange = { certNumberStr = it },
+                                    certGrade = certGradeStr,
+                                    onCertGradeChange = { certGradeStr = it },
+                                    certUrl = certUrlStr,
+                                    onCertUrlChange = { certUrlStr = it },
+                                    certificationServices = state.value.certificationServices,
+                                )
+                            }
+                        }
 
-                    InventoryFinancialsSection(
-                        selectedStatus = selectedStatus,
-                        purchasePriceStr = purchasePriceStr,
-                        onPurchasePriceChange = { purchasePriceStr = it },
-                        currentValueStr = currentValueStr,
-                        onCurrentValueChange = { currentValueStr = it },
-                        acquiredFromStr = acquiredFromStr,
-                        onAcquiredFromChange = { acquiredFromStr = it },
-                        isDisposed = isDisposed,
-                    )
-
-                    if (isDisposed) {
-                        InventoryDispositionSection(
-                            selectedStatus = selectedStatus,
-                            purchasePriceStr = purchasePriceStr,
-                            soldPriceStr = soldPriceStr,
-                            onSoldPriceChange = { soldPriceStr = it },
-                            soldDateStr = soldDateStr,
-                            onSoldDateChange = { soldDateStr = it },
-                            dispositionNotesStr = dispositionNotesStr,
-                            onDispositionNotesChange = { dispositionNotesStr = it },
-                        )
-                    }
-
-                    state.value.errorMessage?.let { errorMsg ->
-                        Text(
-                            text = errorMsg,
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
+                        state.value.errorMessage?.let { errorMsg ->
+                            Text(
+                                text = errorMsg,
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
                     }
                 }
             }
         },
         confirmButton = {
-            if (inventoryItemId != null && selectedTabIndex == 1) {
-                TextButton(onClick = onDismiss) {
-                    Text("Done")
+            val isDisposed = selectedStatus == InventoryStatus.SOLD || selectedStatus == InventoryStatus.TRADED
+            val isLocationRequired = selectedStatus != InventoryStatus.WANTED && !isDisposed
+            val isLocationSelected = !selectedLocationId.isNullOrBlank()
+            val parsedQty = quantityStr.toIntOrNull()
+            val isQuantityValid =
+                if (selectedStatus != InventoryStatus.WANTED && !isDisposed) {
+                    parsedQty != null && parsedQty > 0
+                } else if (isDisposed && isLocationSelected) {
+                    parsedQty != null && parsedQty > 0
+                } else {
+                    true
                 }
-            } else {
-                val isDisposed = selectedStatus == InventoryStatus.SOLD || selectedStatus == InventoryStatus.TRADED
-                val isLocationRequired = selectedStatus != InventoryStatus.WANTED && !isDisposed
-                val isLocationSelected = !selectedLocationId.isNullOrBlank()
-                val parsedQty = quantityStr.toIntOrNull()
-                val isQuantityValid =
-                    if (selectedStatus != InventoryStatus.WANTED && !isDisposed) {
-                        parsedQty != null && parsedQty > 0
-                    } else if (isDisposed && isLocationSelected) {
-                        parsedQty != null && parsedQty > 0
-                    } else {
-                        true
-                    }
-                val isSaveEnabled = (!isLocationRequired || isLocationSelected) && isQuantityValid
+            val isSaveEnabled = (!isLocationRequired || isLocationSelected) && isQuantityValid
 
-                TextButton(
-                    enabled = isSaveEnabled,
-                    onClick = {
-                        val price = purchasePriceStr.toDoubleOrNull()
-                        val currVal = currentValueStr.toDoubleOrNull()
-                        val acqFrom = acquiredFromStr.takeIf { it.isNotBlank() }
-                        val soldVal = soldPriceStr.toDoubleOrNull()
-                        val sDate = soldDateStr.takeIf { it.isNotBlank() }
-                        val dispNotes = dispositionNotesStr.takeIf { it.isNotBlank() }
-                        val qty = quantityStr.toIntOrNull() ?: 1
-                        val locationQuantities =
-                            if (selectedStatus != InventoryStatus.WANTED) {
-                                selectedLocationId?.let { locId ->
-                                    val selectedLocName = locations.find { it.id == locId }?.name
-                                    listOf(InventoryItemLocationQuantityModel(locId, selectedLocName, qty))
-                                } ?: emptyList()
-                            } else {
-                                emptyList()
-                            }
-
-                        coroutineScope.launch {
-                            if (inventoryItemId != null) {
-                                viewModel.processIntent(
-                                    InventoryAllocationIntent.UpdateItem(
-                                        inventoryItemId = inventoryItemId,
-                                        referenceItemId = referenceItemId,
-                                        status = selectedStatus,
-                                        conditionId = selectedConditionId,
-                                        purchasePrice = price,
-                                        acquisitionDate = state.value.editingItem?.acquisitionDate,
-                                        customAttributesMap = dynamicValues.toMap(),
-                                        locationQuantities = locationQuantities,
-                                        currentValue = currVal,
-                                        acquiredFrom = acqFrom,
-                                        soldPrice = soldVal,
-                                        soldDate = sDate,
-                                        dispositionNotes = dispNotes,
-                                    ),
-                                )
-                            } else {
-                                viewModel.processIntent(
-                                    InventoryAllocationIntent.AllocateItem(
-                                        referenceItemId = referenceItemId,
-                                        status = selectedStatus,
-                                        conditionId = selectedConditionId,
-                                        purchasePrice = price,
-                                        acquisitionDate = null,
-                                        customAttributesMap = dynamicValues.toMap(),
-                                        locationQuantities = locationQuantities,
-                                        currentValue = currVal,
-                                        acquiredFrom = acqFrom,
-                                        soldPrice = soldVal,
-                                        soldDate = sDate,
-                                        dispositionNotes = dispNotes,
-                                    ),
-                                )
-                            }
+            TextButton(
+                enabled = isSaveEnabled,
+                onClick = {
+                    val price = purchasePriceStr.toDoubleOrNull()
+                    val costAdd = costAdditionalStr.toDoubleOrNull()
+                    val origPrice = originalPurchasePriceStr.toDoubleOrNull()
+                    val origCurr = originalCurrencyStr.takeIf { it.isNotBlank() }
+                    val acqDate = acquisitionDateStr.takeIf { it.isNotBlank() }
+                    val currVal = currentValueStr.toDoubleOrNull()
+                    val acqFrom = acquiredFromStr.takeIf { it.isNotBlank() }
+                    val soldVal = soldPriceStr.toDoubleOrNull()
+                    val sDate = soldDateStr.takeIf { it.isNotBlank() }
+                    val sTo = soldToStr.takeIf { it.isNotBlank() }
+                    val dispNotes = dispositionNotesStr.takeIf { it.isNotBlank() }
+                    val cService = certServiceStr.takeIf { it.isNotBlank() }
+                    val cNumber = certNumberStr.takeIf { it.isNotBlank() }
+                    val cGrade = certGradeStr.takeIf { it.isNotBlank() }
+                    val cUrl = certUrlStr.takeIf { it.isNotBlank() }
+                    val qty = quantityStr.toIntOrNull() ?: 1
+                    val locationQuantities =
+                        if (selectedStatus != InventoryStatus.WANTED) {
+                            selectedLocationId?.let { locId ->
+                                val selectedLocName = locations.find { it.id == locId }?.name
+                                listOf(InventoryItemLocationQuantityModel(locId, selectedLocName, qty))
+                            } ?: emptyList()
+                        } else {
+                            emptyList()
                         }
-                    },
-                ) {
-                    Text("Save")
-                }
+
+                    coroutineScope.launch {
+                        if (inventoryItemId != null) {
+                            viewModel.processIntent(
+                                InventoryAllocationIntent.UpdateItem(
+                                    inventoryItemId = inventoryItemId,
+                                    referenceItemId = referenceItemId,
+                                    status = selectedStatus,
+                                    conditionId = selectedConditionId,
+                                    purchasePrice = price,
+                                    acquisitionDate = acqDate,
+                                    customAttributesMap = dynamicValues.toMap(),
+                                    locationQuantities = locationQuantities,
+                                    currentValue = currVal,
+                                    acquiredFrom = acqFrom,
+                                    soldPrice = soldVal,
+                                    soldDate = sDate,
+                                    dispositionNotes = dispNotes,
+                                    currency = currency,
+                                    costAdditional = costAdd,
+                                    originalPurchasePrice = origPrice,
+                                    originalCurrency = origCurr,
+                                    soldTo = sTo,
+                                    certService = cService,
+                                    certNumber = cNumber,
+                                    certGrade = cGrade,
+                                    certUrl = cUrl,
+                                ),
+                            )
+                        } else {
+                            viewModel.processIntent(
+                                InventoryAllocationIntent.AllocateItem(
+                                    referenceItemId = referenceItemId,
+                                    status = selectedStatus,
+                                    conditionId = selectedConditionId,
+                                    purchasePrice = price,
+                                    acquisitionDate = acqDate,
+                                    customAttributesMap = dynamicValues.toMap(),
+                                    locationQuantities = locationQuantities,
+                                    currentValue = currVal,
+                                    acquiredFrom = acqFrom,
+                                    soldPrice = soldVal,
+                                    soldDate = sDate,
+                                    dispositionNotes = dispNotes,
+                                    currency = currency,
+                                    costAdditional = costAdd,
+                                    originalPurchasePrice = origPrice,
+                                    originalCurrency = origCurr,
+                                    soldTo = sTo,
+                                    certService = cService,
+                                    certNumber = cNumber,
+                                    certGrade = cGrade,
+                                    certUrl = cUrl,
+                                ),
+                            )
+                        }
+                    }
+                },
+            ) {
+                Text("Save")
             }
         },
         dismissButton = {
-            if (inventoryItemId == null || selectedTabIndex == 0) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (onViewCatalogItem != null && referenceItemId.isNotBlank()) {
-                        TextButton(
-                            onClick = {
-                                onDismiss()
-                                onViewCatalogItem(referenceItemId)
-                            },
-                        ) {
-                            Text("View Catalog Item")
-                        }
-                        Spacer(modifier = Modifier.width(Dimens.paddingSmall))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (onViewCatalogItem != null && referenceItemId.isNotBlank()) {
+                    TextButton(
+                        onClick = {
+                            onDismiss()
+                            onViewCatalogItem(referenceItemId)
+                        },
+                    ) {
+                        Text("View Catalog Item")
                     }
-                    TextButton(onClick = onDismiss) {
-                        Text("Cancel")
+                    Spacer(modifier = Modifier.width(Dimens.paddingSmall))
+                }
+                if (onViewInInventory != null && !inventoryItemId.isNullOrBlank()) {
+                    TextButton(
+                        onClick = {
+                            onDismiss()
+                            onViewInInventory(inventoryItemId)
+                        },
+                    ) {
+                        Text("View in Inventory")
                     }
+                    Spacer(modifier = Modifier.width(Dimens.paddingSmall))
+                }
+                TextButton(onClick = onDismiss) {
+                    Text("Cancel")
                 }
             }
         },
@@ -363,24 +496,24 @@ private fun InventoryDialogTitle(
     tabs: List<String>,
     onTabSelected: (Int) -> Unit,
 ) {
-    if (inventoryItemId != null) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Text("Edit Inventory Item")
-            Spacer(Modifier.height(Dimens.paddingSmall))
-            PrimaryTabRow(selectedTabIndex = selectedTabIndex) {
-                tabs.forEachIndexed { index, tabTitle ->
-                    Tab(
-                        selected = selectedTabIndex == index,
-                        onClick = { onTabSelected(index) },
-                        text = { Text(tabTitle) },
-                    )
-                }
+    val titleText =
+        when {
+            inventoryItemId != null -> "Edit Inventory Item"
+            selectedStatus == InventoryStatus.WANTED -> "Add to Wishlist"
+            else -> "Add to Collection"
+        }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(titleText)
+        Spacer(Modifier.height(Dimens.paddingSmall))
+        PrimaryTabRow(selectedTabIndex = selectedTabIndex) {
+            tabs.forEachIndexed { index, tabTitle ->
+                Tab(
+                    selected = selectedTabIndex == index,
+                    onClick = { onTabSelected(index) },
+                    text = { Text(tabTitle) },
+                )
             }
         }
-    } else if (selectedStatus == InventoryStatus.WANTED) {
-        Text("Add to Wishlist")
-    } else {
-        Text("Add to Collection")
     }
 }
 
@@ -389,12 +522,14 @@ private fun InventoryDialogTitle(
 private fun InventoryStatusDropdown(
     selectedStatus: InventoryStatus,
     onStatusSelected: (InventoryStatus) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var statusExpanded by remember { mutableStateOf(false) }
 
     ExposedDropdownMenuBox(
         expanded = statusExpanded,
         onExpandedChange = { statusExpanded = !statusExpanded },
+        modifier = modifier,
     ) {
         OutlinedTextField(
             value =
@@ -448,12 +583,14 @@ private fun InventoryConditionDropdown(
     conditions: List<ConditionModel>,
     selectedConditionId: Long?,
     onConditionSelected: (Long?) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var conditionExpanded by remember { mutableStateOf(false) }
 
     ExposedDropdownMenuBox(
         expanded = conditionExpanded,
         onExpandedChange = { conditionExpanded = !conditionExpanded },
+        modifier = modifier,
     ) {
         OutlinedTextField(
             value =

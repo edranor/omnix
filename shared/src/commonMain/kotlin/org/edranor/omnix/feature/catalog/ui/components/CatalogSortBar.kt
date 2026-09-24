@@ -6,9 +6,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.FilterListOff
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material3.*
@@ -73,7 +73,7 @@ fun CatalogSortBar(
                     state = rememberTooltipState(),
                 ) {
                     IconButton(onClick = { onSortQueryChange("") }) {
-                        Icon(imageVector = Icons.Outlined.Clear, contentDescription = "Clear sort")
+                        Icon(imageVector = Icons.Outlined.FilterListOff, contentDescription = "Clear sort")
                     }
                 }
             }

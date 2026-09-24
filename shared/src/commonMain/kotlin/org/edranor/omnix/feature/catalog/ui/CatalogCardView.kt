@@ -108,6 +108,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> CatalogCardView(
     )? = null,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
+    autoFocus: Boolean = true,
 ) {
     Column(
         modifier = modifier.fillMaxSize(),
@@ -127,7 +128,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> CatalogCardView(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .pageUpDownScroll(listState),
+                    .pageUpDownScroll(listState, autoFocus = autoFocus),
         ) {
             itemsIndexed(
                 items = items,

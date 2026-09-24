@@ -57,6 +57,8 @@ data class CategorySummaryModel(
     val totalInventoryItems: Long = 0,
     val ownedCount: Long = 0,
     val wantedCount: Long = 0,
+    val totalPurchaseCost: Double = 0.0,
+    val totalCurrentValue: Double = 0.0,
 ) {
     fun toCategoryModel(): CategoryModel =
         CategoryModel(

@@ -19,14 +19,20 @@
 
 package org.edranor.omnix.feature.catalog.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.ui.tabs.InventoryTab
+import org.edranor.omnix.feature.inventory.domain.FinancialDetails
 import org.edranor.omnix.feature.inventory.domain.InventorySummaryModel
 import org.junit.Rule
 import java.awt.image.BufferedImage
@@ -570,5 +576,71 @@ class InventoryTabTest {
         composeTestRule.onNodeWithText("cert_no: 5678").assertIsDisplayed()
         composeTestRule.onNodeWithText("Secret Key:").assertDoesNotExist()
         composeTestRule.onNodeWithText("hidden123").assertDoesNotExist()
+    }
+
+    @Test
+    fun testInventoryTab_viewInInventory_triggersCallback() {
+        var viewedInventoryItemId: String? = null
+        val items =
+            listOf(
+                InventorySummaryModel(
+                    id = "inv-test-view-1",
+                    status = "OWNED",
+                ),
+            )
+
+        composeTestRule.setContent {
+            InventoryTab(
+                inventorySummary = items,
+                onEditItem = {},
+                onViewInInventory = { viewedInventoryItemId = it },
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("View in Inventory").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("View in Inventory").performClick()
+        assertEquals("inv-test-view-1", viewedInventoryItemId)
+    }
+
+    @Test
+    fun testInventoryTab_cardFieldsFlowByColumnInsteadOfRow() {
+        val items =
+            listOf(
+                InventorySummaryModel(
+                    id = "inv-flow-test",
+                    status = "OWNED",
+                    conditionCode = "VF",
+                    locationName = "Box 1",
+                    financialDetails =
+                        FinancialDetails(
+                            purchasePrice = 10.0,
+                            currentValue = 25.0,
+                            costAdditional = 2.0,
+                        ),
+                    acquiredFrom = "Shop A",
+                ),
+            )
+
+        composeTestRule.setContent {
+            Box(modifier = Modifier.width(900.dp)) {
+                InventoryTab(
+                    inventorySummary = items,
+                    onEditItem = {},
+                )
+            }
+        }
+
+        val conditionPos = composeTestRule.onNodeWithText("Condition: VF").getBoundsInRoot()
+        val locationPos = composeTestRule.onNodeWithText("Location: Box 1 (Qty: 1)").getBoundsInRoot()
+        val purchasePricePos = composeTestRule.onNodeWithText("Purchase Price: 10.0").getBoundsInRoot()
+
+        // In column-first flow:
+        // Column 0 has Condition (top) and Location (bottom)
+        assertEquals(conditionPos.left, locationPos.left)
+        assertTrue(locationPos.top > conditionPos.top)
+
+        // Column 1 has Purchase Price (to the right of Condition in Column 0, at the top)
+        assertTrue(purchasePricePos.left > conditionPos.left)
+        assertEquals(conditionPos.top, purchasePricePos.top)
     }
 }

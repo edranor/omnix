@@ -138,13 +138,13 @@ class DatabaseQueriesTest {
             reference_item_id = "ref1",
             condition_id = null,
             status = "OWNED",
-            purchase_price = null,
-            acquisition_date = null,
             custom_attributes = "{}",
-            current_value = null,
+            acquisition_date = null,
+            acquisition_date_num = null,
             acquired_from = null,
-            sold_price = null,
             sold_date = null,
+            sold_date_num = null,
+            sold_to = null,
             disposition_notes = null,
         )
         queries.insertInventoryItem(
@@ -152,13 +152,13 @@ class DatabaseQueriesTest {
             reference_item_id = "ref1",
             condition_id = null,
             status = "OWNED",
-            purchase_price = null,
-            acquisition_date = null,
             custom_attributes = "{}",
-            current_value = null,
+            acquisition_date = null,
+            acquisition_date_num = null,
             acquired_from = null,
-            sold_price = null,
             sold_date = null,
+            sold_date_num = null,
+            sold_to = null,
             disposition_notes = null,
         )
 
@@ -248,13 +248,13 @@ class DatabaseQueriesTest {
             reference_item_id = "ref1",
             condition_id = null,
             status = "OWNED",
-            purchase_price = null,
-            acquisition_date = null,
             custom_attributes = "{}",
-            current_value = null,
+            acquisition_date = null,
+            acquisition_date_num = null,
             acquired_from = null,
-            sold_price = null,
             sold_date = null,
+            sold_date_num = null,
+            sold_to = null,
             disposition_notes = null,
         )
         queries.insertOrUpdateLocationQuantity("inv1", "loc1", 5)
@@ -422,14 +422,24 @@ class DatabaseQueriesTest {
             reference_item_id = "ref_test_1",
             condition_id = 10L,
             status = "OWNED",
-            purchase_price = 1500.0,
-            acquisition_date = "2023-05-01",
             custom_attributes = "{\"grade\":95}",
-            current_value = null,
+            acquisition_date = "2023-05-01",
+            acquisition_date_num = 20230501L,
             acquired_from = null,
-            sold_price = null,
             sold_date = null,
+            sold_date_num = null,
+            sold_to = null,
             disposition_notes = null,
+        )
+        queries.insertInventoryItemFinancial(
+            inventory_item_id = "inv_full",
+            currency = "USD",
+            purchase_price = 1500.0,
+            original_purchase_price = null,
+            original_currency = null,
+            cost_additional = null,
+            current_value = null,
+            sold_price = null,
         )
         queries.insertOrUpdateLocationQuantity("inv_full", "loc_box_1", 4)
         queries.insertOrUpdateLocationQuantity("inv_full", "loc_page_1", 1)
@@ -461,13 +471,13 @@ class DatabaseQueriesTest {
             reference_item_id = "ref_test_1",
             condition_id = null,
             status = "WANTED",
-            purchase_price = null,
-            acquisition_date = null,
             custom_attributes = "{}",
-            current_value = null,
+            acquisition_date = null,
+            acquisition_date_num = null,
             acquired_from = null,
-            sold_price = null,
             sold_date = null,
+            sold_date_num = null,
+            sold_to = null,
             disposition_notes = null,
         )
         val emptyItemView = queries.getInventoryItemById("inv_empty_loc").executeAsOne()
@@ -515,9 +525,9 @@ class DatabaseQueriesTest {
             details = "{}",
         )
 
-        queries.insertInventoryItem("inv_s1", "ref_stamp_1", null, "OWNED", 10.0, null, "{}", null, null, null, null, null)
-        queries.insertInventoryItem("inv_c1", "ref_coin_1", null, "OWNED", 25.0, null, "{}", null, null, null, null, null)
-        queries.insertInventoryItem("inv_standalone", null, null, "OWNED", null, null, "{}", null, null, null, null, null)
+        queries.insertInventoryItem("inv_s1", "ref_stamp_1", null, "OWNED", "{}", null, null, null, null, null, null, null)
+        queries.insertInventoryItem("inv_c1", "ref_coin_1", null, "OWNED", "{}", null, null, null, null, null, null, null)
+        queries.insertInventoryItem("inv_standalone", null, null, "OWNED", "{}", null, null, null, null, null, null, null)
 
         // Search by query matching title
         val stampResults =
@@ -591,7 +601,17 @@ class DatabaseQueriesTest {
         queries.insertLocation("loc_storage", null, null, "BOX", "Storage Binder")
         queries.insertLocation("loc_alb_summary", null, null, "ALBUM", "Album Summary")
 
-        queries.insertInventoryItem("inv_sum_1", "ref_summary_test", null, "OWNED", 12.0, "2024-01-01", "{}", null, null, null, null, null)
+        queries.insertInventoryItem("inv_sum_1", "ref_summary_test", null, "OWNED", "{}", "2024-01-01", 20240101L, null, null, null, null, null)
+        queries.insertInventoryItemFinancial(
+            inventory_item_id = "inv_sum_1",
+            currency = "USD",
+            purchase_price = 12.0,
+            original_purchase_price = null,
+            original_currency = null,
+            cost_additional = null,
+            current_value = null,
+            sold_price = null,
+        )
         queries.insertOrUpdateLocationQuantity("inv_sum_1", "loc_storage", 5)
         queries.insertOrUpdateLocationQuantity("inv_sum_1", "loc_alb_summary", 1)
 
@@ -637,14 +657,24 @@ class DatabaseQueriesTest {
             reference_item_id = "ref_sum_enh",
             condition_id = condId,
             status = "OWNED",
-            purchase_price = 100.0,
-            acquisition_date = "2024-06-01",
             custom_attributes = customJson,
-            current_value = 250.0,
+            acquisition_date = "2024-06-01",
+            acquisition_date_num = 20240601L,
             acquired_from = "Christie's",
-            sold_price = null,
             sold_date = null,
+            sold_date_num = null,
+            sold_to = null,
             disposition_notes = null,
+        )
+        queries.insertInventoryItemFinancial(
+            inventory_item_id = "inv_sum_enh_1",
+            currency = "USD",
+            purchase_price = 100.0,
+            original_purchase_price = null,
+            original_currency = null,
+            cost_additional = null,
+            current_value = 250.0,
+            sold_price = null,
         )
         queries.insertOrUpdateLocationQuantity("inv_sum_enh_1", "loc_enh_vault", 1)
 
@@ -702,7 +732,17 @@ class DatabaseQueriesTest {
         val condId = queries.getAllConditions(10, 0).executeAsList().first { it.code == "VF" }.id
         queries.insertLocation("loc_box_img", null, null, "BOX", "Vault Box A")
 
-        queries.insertInventoryItem("inv_img_item", "ref_images_test", condId, "OWNED", 45.0, "2024-06-01", "{}", null, null, null, null, null)
+        queries.insertInventoryItem("inv_img_item", "ref_images_test", condId, "OWNED", "{}", "2024-06-01", 20240601L, null, null, null, null, null)
+        queries.insertInventoryItemFinancial(
+            inventory_item_id = "inv_img_item",
+            currency = "USD",
+            purchase_price = 45.0,
+            original_purchase_price = null,
+            original_currency = null,
+            cost_additional = null,
+            current_value = null,
+            sold_price = null,
+        )
         queries.insertOrUpdateLocationQuantity("inv_img_item", "loc_box_img", 1)
         queries.insertLocation("loc_box_img_2", null, null, "BOX", "Vault Box B")
         queries.insertOrUpdateLocationQuantity("inv_img_item", "loc_box_img_2", 2)
@@ -812,11 +852,11 @@ class DatabaseQueriesTest {
             details = "{}",
         )
 
-        queries.insertInventoryItem("inv_1", "ref_full_1", null, "OWNED", 10.0, "2024-01-01", "{}", null, null, null, null, null)
-        queries.insertInventoryItem("inv_2", "ref_full_1", null, "OWNED", 15.0, "2024-01-02", "{}", null, null, null, null, null)
-        queries.insertInventoryItem("inv_3", "ref_full_2", null, "WANTED", 20.0, "2024-01-03", "{}", null, null, null, null, null)
-        queries.insertInventoryItem("inv_4", "ref_full_2", null, "SOLD", 25.0, "2024-01-04", "{}", null, null, null, null, null)
-        queries.insertInventoryItem("inv_5", "ref_full_3", null, "TRADED", 30.0, "2024-01-05", "{}", null, null, null, null, null)
+        queries.insertInventoryItem("inv_1", "ref_full_1", null, "OWNED", "{}", null, null, null, null, null, null, null)
+        queries.insertInventoryItem("inv_2", "ref_full_1", null, "OWNED", "{}", null, null, null, null, null, null, null)
+        queries.insertInventoryItem("inv_3", "ref_full_2", null, "WANTED", "{}", null, null, null, null, null, null, null)
+        queries.insertInventoryItem("inv_4", "ref_full_2", null, "SOLD", "{}", null, null, null, null, null, null, null)
+        queries.insertInventoryItem("inv_5", "ref_full_3", null, "TRADED", "{}", null, null, null, null, null, null, null)
 
         val allSummaries = queries.getAllCategorySummaries().executeAsList()
         assertEquals(3, allSummaries.size)
@@ -851,7 +891,7 @@ class DatabaseQueriesTest {
         kotlin.test.assertNull(nullByCode)
 
         // Dynamic mutation: update status of inv_1 from OWNED to WANTED
-        queries.updateInventoryItem(null, "WANTED", 10.0, "2024-01-01", "{}", null, null, null, null, null, "inv_1")
+        queries.updateInventoryItem(null, "WANTED", "{}", null, null, null, null, null, null, null, "inv_1")
         val updatedSummary = queries.getCategorySummaryById("cat_full").executeAsOne()
         assertEquals(3L, updatedSummary.total_reference_items)
         assertEquals(5L, updatedSummary.total_inventory_items)
@@ -1198,8 +1238,8 @@ class DatabaseQueriesTest {
             details = "{}",
         )
 
-        queries.insertInventoryItem("inv_us_1", "ref_us_1", null, "OWNED", 10.0, "2024-01-01", "{}", null, null, null, null, null)
-        queries.insertInventoryItem("inv_us_2", "ref_us_1", null, "WANTED", 20.0, "2024-01-02", "{}", null, null, null, null, null)
+        queries.insertInventoryItem("inv_us_1", "ref_us_1", null, "OWNED", "{}", null, null, null, null, null, null, null)
+        queries.insertInventoryItem("inv_us_2", "ref_us_1", null, "WANTED", "{}", null, null, null, null, null, null, null)
 
         // UK: 1 reference item with 1 OWNED inventory item
         queries.insertReferenceItem(
@@ -1217,7 +1257,7 @@ class DatabaseQueriesTest {
             data_source_item_id = null,
             details = "{}",
         )
-        queries.insertInventoryItem("inv_uk_1", "ref_uk_1", null, "OWNED", 100.0, "2024-01-01", "{}", null, null, null, null, null)
+        queries.insertInventoryItem("inv_uk_1", "ref_uk_1", null, "OWNED", "{}", null, null, null, null, null, null, null)
 
         // Germany: 0 items
 
@@ -1289,8 +1329,8 @@ class DatabaseQueriesTest {
         queries.insertPublisherCode("ref_pub_2", "pub_scott", "SC#101")
         queries.insertPublisherCode("ref_pub_2", "pub_michel", "MI#200")
 
-        queries.insertInventoryItem("inv_pub_1", "ref_pub_1", null, "OWNED", 15.0, null, "{}", null, null, null, null, null)
-        queries.insertInventoryItem("inv_pub_2", "ref_pub_2", null, "WANTED", 25.0, null, "{}", null, null, null, null, null)
+        queries.insertInventoryItem("inv_pub_1", "ref_pub_1", null, "OWNED", "{}", null, null, null, null, null, null, null)
+        queries.insertInventoryItem("inv_pub_2", "ref_pub_2", null, "WANTED", "{}", null, null, null, null, null, null, null)
 
         val summaries = queries.getAllPublisherSummaries().executeAsList()
         assertTrue(summaries.size >= 3)
@@ -1421,7 +1461,7 @@ class DatabaseQueriesTest {
             details = "{}",
         )
 
-        // Test inserting all valid status values: OWNED, WANTED, SOLD, TRADED, IN_TRANSIT
+        queries.insertCurrencyRate("USD", "US Dollar", "$", 1.0, 1L)
         val statuses = listOf("OWNED", "WANTED", "SOLD", "TRADED", "IN_TRANSIT")
         statuses.forEachIndexed { index, status ->
             queries.insertInventoryItem(
@@ -1429,14 +1469,24 @@ class DatabaseQueriesTest {
                 reference_item_id = "ref_summary_fin",
                 condition_id = null,
                 status = status,
-                purchase_price = 100.0,
-                acquisition_date = "2024-01-01",
                 custom_attributes = "{}",
-                current_value = 150.0,
+                acquisition_date = "2024-01-01",
+                acquisition_date_num = 20240101L,
                 acquired_from = "Vendor $index",
-                sold_price = if (status == "SOLD" || status == "TRADED") 180.0 else null,
                 sold_date = if (status == "SOLD" || status == "TRADED") "2024-06-01" else null,
+                sold_date_num = if (status == "SOLD" || status == "TRADED") 20240601L else null,
+                sold_to = null,
                 disposition_notes = if (status == "SOLD" || status == "TRADED") "Buyer $index" else null,
+            )
+            queries.insertInventoryItemFinancial(
+                inventory_item_id = "inv_status_$index",
+                currency = "USD",
+                purchase_price = 100.0,
+                original_purchase_price = null,
+                original_currency = null,
+                cost_additional = 0.0,
+                current_value = 150.0,
+                sold_price = if (status == "SOLD" || status == "TRADED") 180.0 else null,
             )
         }
 

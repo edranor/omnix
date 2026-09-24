@@ -19,8 +19,10 @@ package org.edranor.omnix.feature.catalog.domain.usecase
 
 import kotlinx.coroutines.flow.firstOrNull
 import org.edranor.omnix.core.utils.generateUuidString
+import org.edranor.omnix.feature.catalog.domain.parseDateToNum
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.presentation.BulkAddToInventoryOptions
+import org.edranor.omnix.feature.inventory.domain.FinancialDetails
 import org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel
 import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
@@ -54,16 +56,30 @@ class BulkInventoryOperationsUseCase(
 
         val inventoryItems =
             allItems.map { refItem ->
+                val hasFinancials =
+                    listOf(
+                        options.purchasePrice,
+                        options.currentValue,
+                    ).any { it != null }
+                val financialDetails =
+                    if (hasFinancials) {
+                        FinancialDetails(
+                            purchasePrice = options.purchasePrice,
+                            currentValue = options.currentValue,
+                        )
+                    } else {
+                        null
+                    }
+
+                val acqDate = options.acquisitionDate?.takeIf { it.isNotBlank() }
+                val acqFrom = options.acquiredFrom?.takeIf { it.isNotBlank() }
+
                 InventoryItemModel(
                     id = "inv_" + generateUuidString(),
                     referenceItemId = refItem.id,
                     conditionId = options.conditionId,
                     status = options.status,
-                    purchasePrice = options.purchasePrice,
-                    acquisitionDate = options.acquisitionDate?.takeIf { it.isNotBlank() },
                     customAttributes = "{}",
-                    currentValue = options.currentValue,
-                    acquiredFrom = options.acquiredFrom?.takeIf { it.isNotBlank() },
                     locationQuantities =
                         if (!options.locationId.isNullOrBlank()) {
                             listOf(
@@ -76,6 +92,10 @@ class BulkInventoryOperationsUseCase(
                         } else {
                             emptyList()
                         },
+                    acquisitionDate = acqDate,
+                    acquisitionDateNum = parseDateToNum(acqDate),
+                    acquiredFrom = acqFrom,
+                    financialDetails = financialDetails,
                 )
             }
         inventoryRepository.insertInventoryItems(inventoryItems)
@@ -103,8 +123,6 @@ class BulkInventoryOperationsUseCase(
                     referenceItemId = refItem.id,
                     conditionId = null,
                     status = InventoryStatus.WANTED,
-                    purchasePrice = null,
-                    acquisitionDate = null,
                     customAttributes = "{}",
                     locationQuantities = emptyList(),
                 )

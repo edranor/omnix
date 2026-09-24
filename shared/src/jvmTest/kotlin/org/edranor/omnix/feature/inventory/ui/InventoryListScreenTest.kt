@@ -4,6 +4,8 @@ package org.edranor.omnix.feature.inventory.ui
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -30,6 +32,7 @@ import org.edranor.omnix.feature.catalog.domain.CategoryId
 import org.edranor.omnix.feature.catalog.domain.CoreSchemaManager
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.inventory.data.InventoryRepository
+import org.edranor.omnix.feature.inventory.domain.FinancialDetails
 import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.inventory.presentation.InventoryAllocationViewModel
@@ -188,9 +191,9 @@ class InventoryListScreenTest {
                     referenceItemId = "ref_101",
                     conditionId = null,
                     status = InventoryStatus.OWNED,
-                    purchasePrice = 12500.0,
-                    acquisitionDate = "2026-01-01",
                     customAttributes = "{}",
+                    acquisitionDate = "2026-01-01",
+                    financialDetails = FinancialDetails(purchasePrice = 12500.0),
                 )
             inventoryRepository.insertInventoryItem(invItem)
             listViewModel.processIntent(InventoryListViewModel.Intent.Refresh)
@@ -265,9 +268,8 @@ class InventoryListScreenTest {
                     referenceItemId = "ref_wanted_item",
                     conditionId = null,
                     status = InventoryStatus.WANTED,
-                    purchasePrice = 500.0,
-                    acquisitionDate = null,
                     customAttributes = "{}",
+                    financialDetails = FinancialDetails(purchasePrice = 500.0),
                 )
             inventoryRepository.insertInventoryItem(invItem)
             listViewModel.processIntent(InventoryListViewModel.Intent.Refresh)
@@ -350,8 +352,6 @@ class InventoryListScreenTest {
                     referenceItemId = "ref_coin_1",
                     conditionId = null,
                     status = InventoryStatus.OWNED,
-                    purchasePrice = null,
-                    acquisitionDate = null,
                     customAttributes = "{}",
                 )
             inventoryRepository.insertInventoryItem(invItem)
@@ -401,8 +401,6 @@ class InventoryListScreenTest {
                     referenceItemId = "ref_bulk_menu_1",
                     conditionId = null,
                     status = InventoryStatus.OWNED,
-                    purchasePrice = null,
-                    acquisitionDate = null,
                     customAttributes = "{}",
                 )
             inventoryRepository.insertInventoryItem(invItem)
@@ -426,10 +424,10 @@ class InventoryListScreenTest {
             moreButtons[moreButtons.fetchSemanticsNodes().size - 1].performClick()
             composeTestRule.waitForIdle()
 
-            // Verify export and bulk options are displayed
-            composeTestRule.onNodeWithText("Export to CSV").assertIsDisplayed()
-            composeTestRule.onNodeWithText("Export to HTML").assertIsDisplayed()
-            composeTestRule.onNodeWithText("Export to Markdown").assertIsDisplayed()
+            // Verify redundant export options are removed and bulk options are displayed
+            composeTestRule.onNodeWithText("Export to CSV").assertDoesNotExist()
+            composeTestRule.onNodeWithText("Export to HTML").assertDoesNotExist()
+            composeTestRule.onNodeWithText("Export to Markdown").assertDoesNotExist()
             composeTestRule.onNodeWithText("Bulk Change Status...").assertIsDisplayed()
             composeTestRule.onNodeWithText("Bulk Transfer Location...").assertIsDisplayed()
             composeTestRule.onNodeWithText("Bulk Add to Page Set...").assertIsDisplayed()
@@ -461,8 +459,6 @@ class InventoryListScreenTest {
                     referenceItemId = "ref_del_label_1",
                     conditionId = null,
                     status = InventoryStatus.OWNED,
-                    purchasePrice = null,
-                    acquisitionDate = null,
                     customAttributes = "{}",
                 )
             inventoryRepository.insertInventoryItem(invItem)
@@ -514,8 +510,6 @@ class InventoryListScreenTest {
                     referenceItemId = "ref_del_label_wanted",
                     conditionId = null,
                     status = InventoryStatus.WANTED,
-                    purchasePrice = null,
-                    acquisitionDate = null,
                     customAttributes = "{}",
                 )
             inventoryRepository.insertInventoryItem(invItem)
@@ -566,8 +560,6 @@ class InventoryListScreenTest {
                     referenceItemId = "ref_del_label_sold",
                     conditionId = null,
                     status = InventoryStatus.SOLD,
-                    purchasePrice = null,
-                    acquisitionDate = null,
                     customAttributes = "{}",
                 )
             inventoryRepository.insertInventoryItem(invItem)
@@ -591,5 +583,147 @@ class InventoryListScreenTest {
 
             // Verify "Remove from Inventory" is displayed for SOLD item
             composeTestRule.onNodeWithText("Remove from Inventory").assertIsDisplayed()
+        }
+
+    @Test
+    fun testInventoryListScreen_initialSearchAndCategoryApplied() =
+        runTest {
+            categoriesRepository.addCategory("Initial Cat", "[]", null)
+            advanceUntilIdle()
+            val cat = categoriesRepository.getAllCategories().first().first()
+
+            composeTestRule.setContent {
+                MaterialTheme {
+                    InventoryListScreen(
+                        onOpenDrawer = {},
+                        onViewItem = {},
+                        initialSearchQuery = "test-query-search",
+                        initialCategoryId = cat.id,
+                        viewModel = listViewModel,
+                        layoutViewModel = layoutViewModel,
+                    )
+                }
+            }
+            composeTestRule.waitForIdle()
+
+            assertEquals("test-query-search", listViewModel.state.value.searchQuery)
+            assertEquals(cat.id, listViewModel.state.value.activeCategoryId)
+            composeTestRule.onNodeWithContentDescription("Close search bar").assertDoesNotExist()
+
+            // Toggle search bar open via top app bar icon
+            composeTestRule.onNodeWithContentDescription("Toggle Search Bar").performClick()
+            composeTestRule.waitForIdle()
+
+            // Verify search bar has Clear search (filter off icon) and Close search bar (X icon)
+            composeTestRule.onNodeWithContentDescription("Clear search").assertIsDisplayed()
+            composeTestRule.onNodeWithContentDescription("Close search bar").assertIsDisplayed()
+
+            // Clicking Close search bar closes the search bar
+            composeTestRule.onNodeWithContentDescription("Close search bar").performClick()
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithContentDescription("Close search bar").assertDoesNotExist()
+        }
+
+    @Test
+    fun testInventoryListScreen_onBackNull_displaysMenuIcon() =
+        runTest {
+            var drawerOpened = false
+            composeTestRule.setContent {
+                MaterialTheme {
+                    InventoryListScreen(
+                        onOpenDrawer = { drawerOpened = true },
+                        onViewItem = {},
+                        onBack = null,
+                        viewModel = listViewModel,
+                        layoutViewModel = layoutViewModel,
+                    )
+                }
+            }
+            composeTestRule.waitForIdle()
+
+            composeTestRule.onNodeWithContentDescription("Menu").assertIsDisplayed().performClick()
+            composeTestRule.waitForIdle()
+
+            assertTrue(drawerOpened)
+        }
+
+    @Test
+    fun testInventoryListScreen_onBackProvided_displaysBackIcon() =
+        runTest {
+            var backClicked = false
+            composeTestRule.setContent {
+                MaterialTheme {
+                    InventoryListScreen(
+                        onOpenDrawer = {},
+                        onViewItem = {},
+                        onBack = { backClicked = true },
+                        viewModel = listViewModel,
+                        layoutViewModel = layoutViewModel,
+                    )
+                }
+            }
+            composeTestRule.waitForIdle()
+
+            composeTestRule.onNodeWithContentDescription("Back").assertIsDisplayed().performClick()
+            composeTestRule.waitForIdle()
+
+            assertTrue(backClicked)
+        }
+
+    @Test
+    fun testInventoryListScreen_typingInSearchBarKeepsFocus() =
+        runTest {
+            categoriesRepository.addCategory(code = "stamps", name = "Stamps", schemaDefinition = "[]", defaultCatalogId = null)
+            advanceUntilIdle()
+            val cat = categoriesRepository.getAllCategories().first().first()
+            listViewModel.processIntent(InventoryListViewModel.Intent.SetActiveCategory(cat.id))
+            layoutViewModel.setActiveCategory(cat.id)
+
+            // Add 1 item
+            val refItem =
+                ReferenceItemModel(
+                    id = "ref1",
+                    title = "Penny Black",
+                    categoryId = CategoryId(cat.id),
+                    catalogCode = "SG1",
+                    details = emptyMap(),
+                )
+            referenceItemsRepository.insertReferenceItem(refItem)
+            val invItem = InventoryItemModel("inv1", "ref1", null, InventoryStatus.OWNED, "{}")
+            inventoryRepository.insertInventoryItem(invItem)
+            listViewModel.processIntent(InventoryListViewModel.Intent.Refresh)
+            advanceUntilIdle()
+
+            composeTestRule.setContent {
+                MaterialTheme {
+                    InventoryListScreen(
+                        onOpenDrawer = {},
+                        onViewItem = {},
+                        viewModel = listViewModel,
+                        layoutViewModel = layoutViewModel,
+                    )
+                }
+            }
+            composeTestRule.waitForIdle()
+
+            // Open search bar
+            composeTestRule.onNodeWithContentDescription("Toggle Search Bar").performClick()
+            composeTestRule.waitForIdle()
+
+            // Switch to raw text mode
+            composeTestRule.onNodeWithContentDescription("Toggle Search Mode").performClick()
+            composeTestRule.waitForIdle()
+
+            // Find search text field
+            val textField = composeTestRule.onNode(hasSetTextAction())
+            textField.performClick()
+            textField.assertIsFocused()
+            textField.performTextInput("P")
+            composeTestRule.waitForIdle()
+            // Check focus after first keystroke
+            composeTestRule.onNode(hasSetTextAction()).assertIsFocused()
+            composeTestRule.onNode(hasSetTextAction()).performTextInput("e")
+            composeTestRule.waitForIdle()
+            composeTestRule.onNode(hasSetTextAction()).assertIsFocused()
         }
 }

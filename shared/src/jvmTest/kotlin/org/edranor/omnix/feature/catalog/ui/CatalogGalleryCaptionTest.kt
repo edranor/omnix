@@ -12,6 +12,7 @@
 package org.edranor.omnix.feature.catalog.ui
 
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.inventory.domain.FinancialDetails
 import org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel
 import org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel
 import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
@@ -339,8 +340,14 @@ class CatalogGalleryCaptionTest {
     fun testUnrealizedGainLossResolution() {
         val itemWithGains =
             inventoryItem.copy(
-                realizedGainLoss = 25.5,
-                unrealizedGainLoss = 50.0,
+                financialDetails =
+                    inventoryItem.financialDetails?.copy(
+                        realizedGainLoss = 25.5,
+                        unrealizedGainLoss = 50.0,
+                    ) ?: FinancialDetails(
+                        realizedGainLoss = 25.5,
+                        unrealizedGainLoss = 50.0,
+                    ),
             )
         val row = InventoryItemDetailsModel(itemWithGains, referenceItem)
 

@@ -9,17 +9,23 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.generateUuidString
+import org.edranor.omnix.feature.catalog.domain.parseDateToNum
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
+import org.edranor.omnix.feature.inventory.domain.CertificationDetails
+import org.edranor.omnix.feature.inventory.domain.FinancialDetails
 import org.edranor.omnix.feature.inventory.domain.InventoryFieldDefinition
 import org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel
 import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.inventory.domain.LocationModel
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
+import org.edranor.omnix.feature.referencedata.domain.CertificationServiceModel
 import org.edranor.omnix.feature.referencedata.domain.ConditionModel
 import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.CertificationServicesRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepository
 
 /**
  * UI state for allocating or editing an inventory item.
@@ -33,6 +39,9 @@ import org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepos
  * @property errorMessage Error message if an operation failed, or null.
  * @property saveCompleted Whether saving has completed successfully.
  * @property catalogItem Reference item in the catalog.
+ * @property currencies Available currency codes for financial tracking.
+ * @property baseCurrency Active portfolio base currency code.
+ * @property certificationServices Available certification and grading services.
  */
 data class InventoryAllocationViewState(
     val inventorySchema: List<InventoryFieldDefinition> = emptyList(),
@@ -44,6 +53,9 @@ data class InventoryAllocationViewState(
     val errorMessage: String? = null,
     val saveCompleted: Boolean = false,
     val catalogItem: org.edranor.omnix.feature.catalog.domain.ReferenceItemModel? = null,
+    val currencies: List<String> = listOf("USD", "EUR", "GBP", "CAD", "AUD", "JPY", "CHF"),
+    val baseCurrency: String = "USD",
+    val certificationServices: List<CertificationServiceModel> = emptyList(),
 )
 
 /**
@@ -61,8 +73,8 @@ sealed interface InventoryAllocationIntent {
         val referenceItemId: String,
         val status: InventoryStatus,
         val conditionId: Long?,
-        val purchasePrice: Double?,
-        val acquisitionDate: String?,
+        val purchasePrice: Double? = null,
+        val acquisitionDate: String? = null,
         val customAttributesMap: Map<String, String>,
         val locationQuantities: List<InventoryItemLocationQuantityModel>,
         val currentValue: Double? = null,
@@ -70,6 +82,17 @@ sealed interface InventoryAllocationIntent {
         val soldPrice: Double? = null,
         val soldDate: String? = null,
         val dispositionNotes: String? = null,
+        val currency: String = "USD",
+        val costAdditional: Double? = 0.0,
+        val originalPurchasePrice: Double? = null,
+        val originalCurrency: String? = null,
+        val soldTo: String? = null,
+        val certService: String? = null,
+        val certNumber: String? = null,
+        val certGrade: String? = null,
+        val certUrl: String? = null,
+        val financialDetails: FinancialDetails? = null,
+        val certification: CertificationDetails? = null,
     ) : InventoryAllocationIntent
 
     /** Updates an existing inventory item. */
@@ -78,8 +101,8 @@ sealed interface InventoryAllocationIntent {
         val referenceItemId: String?,
         val status: InventoryStatus,
         val conditionId: Long?,
-        val purchasePrice: Double?,
-        val acquisitionDate: String?,
+        val purchasePrice: Double? = null,
+        val acquisitionDate: String? = null,
         val customAttributesMap: Map<String, String>,
         val locationQuantities: List<InventoryItemLocationQuantityModel>,
         val currentValue: Double? = null,
@@ -87,6 +110,17 @@ sealed interface InventoryAllocationIntent {
         val soldPrice: Double? = null,
         val soldDate: String? = null,
         val dispositionNotes: String? = null,
+        val currency: String = "USD",
+        val costAdditional: Double? = 0.0,
+        val originalPurchasePrice: Double? = null,
+        val originalCurrency: String? = null,
+        val soldTo: String? = null,
+        val certService: String? = null,
+        val certNumber: String? = null,
+        val certGrade: String? = null,
+        val certUrl: String? = null,
+        val financialDetails: FinancialDetails? = null,
+        val certification: CertificationDetails? = null,
     ) : InventoryAllocationIntent
 
     /** Adds an image to the item being edited. */
@@ -129,6 +163,20 @@ sealed interface InventoryAllocationAction {
     /** Updates the available locations in state. */
     data class LocationsLoaded(val locations: List<LocationModel>) : InventoryAllocationAction
 
+    /** Updates the available currencies in state. */
+    data class CurrenciesLoaded(
+        val currencies: List<String>,
+        val baseCurrency: String? = null,
+    ) : InventoryAllocationAction
+
+    /** Updates the active portfolio base currency in state. */
+    data class BaseCurrencyLoaded(val baseCurrency: String) : InventoryAllocationAction
+
+    /** Updates the available certification services in state. */
+    data class CertificationServicesLoaded(
+        val services: List<CertificationServiceModel>,
+    ) : InventoryAllocationAction
+
     /** Sets or clears validation error message in state. */
     data class SetErrorMessage(val error: String?) : InventoryAllocationAction
 
@@ -147,6 +195,8 @@ sealed interface InventoryAllocationAction {
  * @param referenceItemsRepository Repository for catalog reference items.
  * @param categoriesRepository Repository for category definitions and schema configurations.
  * @param imageRepository Optional repository for querying image blobs.
+ * @param currenciesRepository Optional repository for querying currency rates.
+ * @param certificationServicesRepository Optional repository for querying certification services.
  */
 class InventoryAllocationViewModel(
     private val inventoryRepository: InventoryRepository,
@@ -154,6 +204,8 @@ class InventoryAllocationViewModel(
     private val referenceItemsRepository: ReferenceItemsRepository,
     private val categoriesRepository: CategoriesRepository,
     imageRepository: ImageRepository? = null,
+    private val currenciesRepository: CurrenciesRepository? = null,
+    private val certificationServicesRepository: CertificationServicesRepository? = null,
 ) : ViewModel() {
     private val imageRepository: ImageRepository? = imageRepository
 
@@ -167,6 +219,7 @@ class InventoryAllocationViewModel(
     val state: StateFlow<InventoryAllocationViewState> = _state.asStateFlow()
 
     private var locationsJob: kotlinx.coroutines.Job? = null
+    private var certificationServicesJob: kotlinx.coroutines.Job? = null
     private var imagesJob: kotlinx.coroutines.Job? = null
 
     private fun loadLocationsForCategory(categoryId: String?) {
@@ -185,13 +238,40 @@ class InventoryAllocationViewModel(
             }
     }
 
+    private fun loadCertificationServicesForCategory(categoryId: String?) {
+        certificationServicesJob?.cancel()
+        certificationServicesJob =
+            viewModelScope.launch {
+                val repo = certificationServicesRepository ?: return@launch
+                repo.getCertificationServicesForCategory(categoryId).collect { list ->
+                    _state.update { reduce(it, InventoryAllocationAction.CertificationServicesLoaded(list)) }
+                }
+            }
+    }
+
     init {
         viewModelScope.launch {
             conditionsRepository.getAllConditions(-1, 0).collect { conditions ->
                 _state.update { reduce(it, InventoryAllocationAction.ConditionsLoaded(conditions)) }
             }
         }
+        viewModelScope.launch {
+            inventoryRepository.getAllCurrencies().collect { currList ->
+                if (currList.isNotEmpty()) {
+                    val base = currList.first()
+                    _state.update { reduce(it, InventoryAllocationAction.CurrenciesLoaded(currList, base)) }
+                }
+            }
+        }
+        viewModelScope.launch {
+            inventoryRepository.getBaseCurrency().collect { baseCurr ->
+                if (!baseCurr.isNullOrBlank()) {
+                    _state.update { reduce(it, InventoryAllocationAction.BaseCurrencyLoaded(baseCurr)) }
+                }
+            }
+        }
         loadLocationsForCategory(null)
+        loadCertificationServicesForCategory(null)
     }
 
     /**
@@ -223,55 +303,32 @@ class InventoryAllocationViewModel(
             is InventoryAllocationIntent.AllocateItem ->
                 viewModelScope.launch {
                     try {
-                        allocateItem(
-                            intent.referenceItemId,
-                            intent.status,
-                            intent.conditionId,
-                            intent.purchasePrice,
-                            intent.acquisitionDate,
-                            intent.customAttributesMap,
-                            intent.locationQuantities,
-                            intent.currentValue,
-                            intent.acquiredFrom,
-                            intent.soldPrice,
-                            intent.soldDate,
-                            intent.dispositionNotes,
-                        )
+                        allocateItem(intent)
                         _state.update {
                             reduce(
                                 reduce(it, InventoryAllocationAction.SetErrorMessage(null)),
                                 InventoryAllocationAction.SaveCompleted,
                             )
                         }
-                    } catch (e: IllegalArgumentException) {
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
                         _state.update { reduce(it, InventoryAllocationAction.SetErrorMessage(e.message)) }
                     }
                 }
             is InventoryAllocationIntent.UpdateItem ->
                 viewModelScope.launch {
                     try {
-                        updateItem(
-                            intent.inventoryItemId,
-                            intent.referenceItemId,
-                            intent.status,
-                            intent.conditionId,
-                            intent.purchasePrice,
-                            intent.acquisitionDate,
-                            intent.customAttributesMap,
-                            intent.locationQuantities,
-                            intent.currentValue,
-                            intent.acquiredFrom,
-                            intent.soldPrice,
-                            intent.soldDate,
-                            intent.dispositionNotes,
-                        )
+                        updateItem(intent)
                         _state.update {
                             reduce(
                                 reduce(it, InventoryAllocationAction.SetErrorMessage(null)),
                                 InventoryAllocationAction.SaveCompleted,
                             )
                         }
-                    } catch (e: IllegalArgumentException) {
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
                         _state.update { reduce(it, InventoryAllocationAction.SetErrorMessage(e.message)) }
                     }
                 }
@@ -288,6 +345,21 @@ class InventoryAllocationViewModel(
             is InventoryAllocationAction.ItemImagesLoaded -> state.copy(itemImages = action.images)
             is InventoryAllocationAction.ConditionsLoaded -> state.copy(conditions = action.conditions)
             is InventoryAllocationAction.LocationsLoaded -> state.copy(locations = action.locations)
+            is InventoryAllocationAction.CurrenciesLoaded -> {
+                val resolvedBase =
+                    action.baseCurrency
+                        ?: if (state.baseCurrency == "USD" && action.currencies.isNotEmpty()) {
+                            action.currencies.first()
+                        } else {
+                            state.baseCurrency
+                        }
+                state.copy(
+                    currencies = action.currencies,
+                    baseCurrency = resolvedBase,
+                )
+            }
+            is InventoryAllocationAction.BaseCurrencyLoaded -> state.copy(baseCurrency = action.baseCurrency)
+            is InventoryAllocationAction.CertificationServicesLoaded -> state.copy(certificationServices = action.services)
             is InventoryAllocationAction.SetErrorMessage -> state.copy(errorMessage = action.error)
             is InventoryAllocationAction.SaveCompleted -> state.copy(saveCompleted = true)
             is InventoryAllocationAction.ResetSaveState -> state.copy(saveCompleted = false, errorMessage = null)
@@ -301,6 +373,7 @@ class InventoryAllocationViewModel(
             val catId = item?.categoryId
             _state.update { it.copy(categoryId = catId?.value, catalogItem = item) }
             loadLocationsForCategory(catId?.value)
+            loadCertificationServicesForCategory(catId?.value)
             if (catId != null) {
                 val category = categoriesRepository.getCategoryById(catId.value)
                 val schemaStr = category?.inventorySchemaDefinition ?: "[]"
@@ -339,62 +412,146 @@ class InventoryAllocationViewModel(
         }
     }
 
-    private suspend fun allocateItem(
-        referenceItemId: String,
-        status: InventoryStatus,
-        conditionId: Long?,
-        purchasePrice: Double?,
-        acquisitionDate: String?,
-        customAttributesMap: Map<String, String>,
-        locationQuantities: List<InventoryItemLocationQuantityModel>,
-        currentValue: Double? = null,
-        acquiredFrom: String? = null,
-        soldPrice: Double? = null,
-        soldDate: String? = null,
-        dispositionNotes: String? = null,
-    ) {
-        require(
-            status == InventoryStatus.WANTED ||
-                status == InventoryStatus.SOLD ||
-                status == InventoryStatus.TRADED ||
-                locationQuantities.any { it.locationId.isNotBlank() && it.quantity > 0 },
-        ) {
-            "Location is required when allocating inventory item"
-        }
-        val customAttributesJson = serializeAttributes(customAttributesMap)
+    private suspend fun allocateItem(intent: InventoryAllocationIntent.AllocateItem) {
+        validateInventoryInputs(
+            status = intent.status,
+            locationQuantities = intent.locationQuantities,
+            purchasePrice = intent.purchasePrice,
+            costAdditional = intent.costAdditional,
+            originalPurchasePrice = intent.originalPurchasePrice,
+            currentValue = intent.currentValue,
+            soldPrice = intent.soldPrice,
+            certService = intent.certService,
+            certNumber = intent.certNumber,
+            certGrade = intent.certGrade,
+            certUrl = intent.certUrl,
+            hasExplicitCertification = intent.certification != null,
+        )
+        val customAttributesJson = serializeAttributes(intent.customAttributesMap)
+        val financialDetails =
+            resolveFinancialDetails(
+                explicitFinancialDetails = intent.financialDetails,
+                currency = intent.currency,
+                purchasePrice = intent.purchasePrice,
+                costAdditional = intent.costAdditional,
+                originalPurchasePrice = intent.originalPurchasePrice,
+                originalCurrency = intent.originalCurrency,
+                currentValue = intent.currentValue,
+                soldPrice = intent.soldPrice,
+            )
+        val certification =
+            resolveCertificationDetails(
+                explicitCertification = intent.certification,
+                certService = intent.certService,
+                certNumber = intent.certNumber,
+                certGrade = intent.certGrade,
+                certUrl = intent.certUrl,
+            )
+        val newItemId = "inv_" + generateUuidString()
         val newItem =
             InventoryItemModel(
-                id = "inv_" + generateUuidString(),
-                referenceItemId = referenceItemId,
-                conditionId = conditionId,
-                status = status,
-                purchasePrice = purchasePrice,
-                acquisitionDate = acquisitionDate,
+                id = newItemId,
+                referenceItemId = intent.referenceItemId,
+                conditionId = intent.conditionId,
+                status = intent.status,
                 customAttributes = customAttributesJson,
-                locationQuantities = locationQuantities,
-                currentValue = currentValue,
-                acquiredFrom = acquiredFrom,
-                soldPrice = soldPrice,
-                soldDate = soldDate,
-                dispositionNotes = dispositionNotes,
+                locationQuantities = intent.locationQuantities,
+                financialDetails = financialDetails,
+                certification = certification,
+                acquisitionDate = intent.acquisitionDate,
+                acquisitionDateNum = parseDateToNum(intent.acquisitionDate),
+                acquiredFrom = intent.acquiredFrom,
+                soldDate = intent.soldDate,
+                soldDateNum = parseDateToNum(intent.soldDate),
+                soldTo = intent.soldTo,
+                dispositionNotes = intent.dispositionNotes,
             )
         inventoryRepository.insertInventoryItem(newItem)
+
+        val stagedImages = _state.value.itemImages
+        stagedImages.forEach { staged ->
+            if (staged.imageData != null) {
+                inventoryRepository.insertInventoryItemImage(
+                    inventoryItemId = newItemId,
+                    imageData = staged.imageData,
+                    originalFilename = staged.originalFilename,
+                    caption = staged.caption,
+                    isPrimary = staged.isPrimary == 1L,
+                )
+            }
+        }
     }
 
-    private suspend fun updateItem(
-        inventoryItemId: String,
-        referenceItemId: String?,
+    private suspend fun updateItem(intent: InventoryAllocationIntent.UpdateItem) {
+        validateInventoryInputs(
+            status = intent.status,
+            locationQuantities = intent.locationQuantities,
+            purchasePrice = intent.purchasePrice,
+            costAdditional = intent.costAdditional,
+            originalPurchasePrice = intent.originalPurchasePrice,
+            currentValue = intent.currentValue,
+            soldPrice = intent.soldPrice,
+            certService = intent.certService,
+            certNumber = intent.certNumber,
+            certGrade = intent.certGrade,
+            certUrl = intent.certUrl,
+            hasExplicitCertification = intent.certification != null,
+        )
+        val customAttributesJson = serializeAttributes(intent.customAttributesMap)
+        val financialDetails =
+            resolveFinancialDetails(
+                explicitFinancialDetails = intent.financialDetails,
+                currency = intent.currency,
+                purchasePrice = intent.purchasePrice,
+                costAdditional = intent.costAdditional,
+                originalPurchasePrice = intent.originalPurchasePrice,
+                originalCurrency = intent.originalCurrency,
+                currentValue = intent.currentValue,
+                soldPrice = intent.soldPrice,
+            )
+        val certification =
+            resolveCertificationDetails(
+                explicitCertification = intent.certification,
+                certService = intent.certService,
+                certNumber = intent.certNumber,
+                certGrade = intent.certGrade,
+                certUrl = intent.certUrl,
+            )
+        val updatedItem =
+            InventoryItemModel(
+                id = intent.inventoryItemId,
+                referenceItemId = intent.referenceItemId,
+                conditionId = intent.conditionId,
+                status = intent.status,
+                customAttributes = customAttributesJson,
+                locationQuantities = intent.locationQuantities,
+                financialDetails = financialDetails,
+                certification = certification,
+                acquisitionDate = intent.acquisitionDate,
+                acquisitionDateNum = parseDateToNum(intent.acquisitionDate),
+                acquiredFrom = intent.acquiredFrom,
+                soldDate = intent.soldDate,
+                soldDateNum = parseDateToNum(intent.soldDate),
+                soldTo = intent.soldTo,
+                dispositionNotes = intent.dispositionNotes,
+            )
+        inventoryRepository.updateInventoryItem(updatedItem)
+    }
+
+    @Suppress("LongParameterList")
+    private fun validateInventoryInputs(
         status: InventoryStatus,
-        conditionId: Long?,
-        purchasePrice: Double?,
-        acquisitionDate: String?,
-        customAttributesMap: Map<String, String>,
         locationQuantities: List<InventoryItemLocationQuantityModel>,
-        currentValue: Double? = null,
-        acquiredFrom: String? = null,
-        soldPrice: Double? = null,
-        soldDate: String? = null,
-        dispositionNotes: String? = null,
+        purchasePrice: Double?,
+        costAdditional: Double?,
+        originalPurchasePrice: Double?,
+        currentValue: Double?,
+        soldPrice: Double?,
+        certService: String?,
+        certNumber: String?,
+        certGrade: String?,
+        certUrl: String?,
+        hasExplicitCertification: Boolean,
     ) {
         require(
             status == InventoryStatus.WANTED ||
@@ -404,24 +561,77 @@ class InventoryAllocationViewModel(
         ) {
             "Location is required when allocating inventory item"
         }
-        val customAttributesJson = serializeAttributes(customAttributesMap)
-        val updatedItem =
-            InventoryItemModel(
-                id = inventoryItemId,
-                referenceItemId = referenceItemId,
-                conditionId = conditionId,
-                status = status,
-                purchasePrice = purchasePrice,
-                acquisitionDate = acquisitionDate,
-                customAttributes = customAttributesJson,
-                locationQuantities = locationQuantities,
-                currentValue = currentValue,
-                acquiredFrom = acquiredFrom,
-                soldPrice = soldPrice,
-                soldDate = soldDate,
-                dispositionNotes = dispositionNotes,
+        require(purchasePrice == null || purchasePrice >= 0.0) { "Purchase price cannot be negative" }
+        require(costAdditional == null || costAdditional >= 0.0) { "Additional costs cannot be negative" }
+        require(originalPurchasePrice == null || originalPurchasePrice >= 0.0) { "Original purchase price cannot be negative" }
+        require(currentValue == null || currentValue >= 0.0) { "Current value cannot be negative" }
+        require(soldPrice == null || soldPrice >= 0.0) { "Sold price cannot be negative" }
+
+        val hasAnyCert = listOf(certService, certNumber, certGrade, certUrl).any { !it.isNullOrBlank() }
+        if (!hasExplicitCertification && hasAnyCert) {
+            require(!certService.isNullOrBlank() && !certNumber.isNullOrBlank()) {
+                "Certification requires both a grading service and certification number"
+            }
+        }
+    }
+
+    @Suppress("LongParameterList")
+    private fun resolveFinancialDetails(
+        explicitFinancialDetails: FinancialDetails?,
+        currency: String,
+        purchasePrice: Double?,
+        costAdditional: Double?,
+        originalPurchasePrice: Double?,
+        originalCurrency: String?,
+        currentValue: Double?,
+        soldPrice: Double?,
+    ): FinancialDetails? {
+        if (explicitFinancialDetails != null) return explicitFinancialDetails
+        val hasFinancials =
+            listOf(
+                purchasePrice,
+                currentValue,
+                soldPrice,
+                originalPurchasePrice,
+                originalCurrency,
+            ).any { it != null } || currency != "USD" || (costAdditional != null && costAdditional > 0.0)
+
+        if (!hasFinancials) return null
+
+        val purchaseVal = purchasePrice
+        val additionalVal = costAdditional ?: 0.0
+        val totalCost = (purchaseVal ?: 0.0) + additionalVal
+
+        return FinancialDetails(
+            currency = currency,
+            purchasePrice = purchasePrice,
+            originalPurchasePrice = originalPurchasePrice,
+            originalCurrency = originalCurrency,
+            costAdditional = costAdditional ?: 0.0,
+            currentValue = currentValue,
+            soldPrice = soldPrice,
+            realizedGainLoss = soldPrice?.let { it - totalCost },
+            unrealizedGainLoss = currentValue?.let { it - totalCost },
+        )
+    }
+
+    private fun resolveCertificationDetails(
+        explicitCertification: CertificationDetails?,
+        certService: String?,
+        certNumber: String?,
+        certGrade: String?,
+        certUrl: String?,
+    ): CertificationDetails? {
+        if (explicitCertification != null) return explicitCertification
+        if (!certService.isNullOrBlank() && !certNumber.isNullOrBlank()) {
+            return CertificationDetails(
+                service = certService.trim(),
+                certNumber = certNumber.trim(),
+                grade = certGrade?.trim()?.takeIf { it.isNotBlank() },
+                url = certUrl?.trim()?.takeIf { it.isNotBlank() },
             )
-        inventoryRepository.updateInventoryItem(updatedItem)
+        }
+        return null
     }
 
     private fun serializeAttributes(map: Map<String, String>): String {
@@ -459,7 +669,24 @@ class InventoryAllocationViewModel(
         imageData: ByteArray,
         caption: String?,
     ) {
-        val item = _state.value.editingItem ?: return
+        val item = _state.value.editingItem
+        if (item == null) {
+            val stagedId = "staged_" + generateUuidString()
+            val isFirst = _state.value.itemImages.isEmpty()
+            val newImage =
+                org.edranor.omnix.feature.inventory.domain.InventoryItemImageModel(
+                    id = stagedId,
+                    inventoryItemId = "",
+                    originalFilename = null,
+                    imageData = imageData,
+                    isPrimary = if (isFirst) 1L else 0L,
+                    sortOrder = _state.value.itemImages.size.toLong(),
+                    createdAt = null,
+                    caption = caption,
+                )
+            _state.update { it.copy(itemImages = it.itemImages + newImage) }
+            return
+        }
         viewModelScope.launch {
             try {
                 inventoryRepository.insertInventoryItemImage(
@@ -477,6 +704,18 @@ class InventoryAllocationViewModel(
         imageId: String,
         caption: String?,
     ) {
+        val item = _state.value.editingItem
+        if (item == null) {
+            _state.update { current ->
+                current.copy(
+                    itemImages =
+                        current.itemImages.map {
+                            if (it.id == imageId) it.copy(caption = caption) else it
+                        },
+                )
+            }
+            return
+        }
         viewModelScope.launch {
             try {
                 inventoryRepository.updateInventoryItemImageCaption(imageId, caption)
@@ -487,6 +726,22 @@ class InventoryAllocationViewModel(
     }
 
     private fun deleteImage(imageId: String) {
+        val item = _state.value.editingItem
+        if (item == null) {
+            _state.update { current ->
+                val remaining = current.itemImages.filterNot { it.id == imageId }
+                val updated =
+                    if (remaining.isNotEmpty() && remaining.none { it.isPrimary == 1L }) {
+                        remaining.mapIndexed { index, img ->
+                            if (index == 0) img.copy(isPrimary = 1L) else img
+                        }
+                    } else {
+                        remaining
+                    }
+                current.copy(itemImages = updated)
+            }
+            return
+        }
         viewModelScope.launch {
             try {
                 inventoryRepository.deleteInventoryItemImage(imageId)
@@ -497,7 +752,18 @@ class InventoryAllocationViewModel(
     }
 
     private fun setPrimaryImage(imageId: String) {
-        val item = _state.value.editingItem ?: return
+        val item = _state.value.editingItem
+        if (item == null) {
+            _state.update { current ->
+                current.copy(
+                    itemImages =
+                        current.itemImages.map {
+                            it.copy(isPrimary = if (it.id == imageId) 1L else 0L)
+                        },
+                )
+            }
+            return
+        }
         viewModelScope.launch {
             try {
                 inventoryRepository.setInventoryItemImagePrimary(item.id, imageId)
@@ -508,7 +774,18 @@ class InventoryAllocationViewModel(
     }
 
     private fun reorderImages(imageIds: List<String>) {
-        val item = _state.value.editingItem ?: return
+        val item = _state.value.editingItem
+        if (item == null) {
+            _state.update { current ->
+                val imageMap = current.itemImages.associateBy { it.id }
+                val ordered =
+                    imageIds.mapNotNull { imageMap[it] }.mapIndexed { index, img ->
+                        img.copy(sortOrder = index.toLong())
+                    }
+                current.copy(itemImages = ordered)
+            }
+            return
+        }
         viewModelScope.launch {
             try {
                 inventoryRepository.reorderInventoryItemImages(item.id, imageIds)

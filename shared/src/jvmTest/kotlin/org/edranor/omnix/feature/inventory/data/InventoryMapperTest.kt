@@ -45,6 +45,15 @@ class InventoryMapperTest {
                 disposition_notes = null,
                 realized_gain_loss = null,
                 unrealized_gain_loss = 45.0,
+                currency = "EUR",
+                cost_additional = 5.0,
+                original_purchase_price = 40.0,
+                original_currency = "USD",
+                sold_to = null,
+                cert_service = "PSA",
+                cert_number = "12345",
+                cert_grade = "10",
+                cert_url = "https://psa.com/cert/12345",
             )
 
         val model = entity.toDomainModel()
@@ -67,6 +76,14 @@ class InventoryMapperTest {
         assertNull(model.dispositionNotes)
         assertNull(model.realizedGainLoss)
         assertEquals(45.0, model.unrealizedGainLoss)
+        assertEquals("EUR", model.currency)
+        assertEquals(5.0, model.costAdditional)
+        assertEquals(40.0, model.originalPurchasePrice)
+        assertEquals("USD", model.originalCurrency)
+        assertEquals("PSA", model.certService)
+        assertEquals("12345", model.certNumber)
+        assertEquals("10", model.certGrade)
+        assertEquals("https://psa.com/cert/12345", model.certUrl)
     }
 
     @Test
@@ -91,6 +108,15 @@ class InventoryMapperTest {
                 disposition_notes = null,
                 realized_gain_loss = null,
                 unrealized_gain_loss = null,
+                currency = null,
+                cost_additional = null,
+                original_purchase_price = null,
+                original_currency = null,
+                sold_to = null,
+                cert_service = null,
+                cert_number = null,
+                cert_grade = null,
+                cert_url = null,
             )
 
         val model = entity.toDomainModel()
@@ -101,5 +127,170 @@ class InventoryMapperTest {
         assertNull(model.primaryImageHash)
         assertEquals(0L, model.imageCount)
         assertNull(model.customAttributes)
+        assertNull(model.certification)
+        assertNull(model.financialDetails)
+    }
+
+    @Test
+    fun testGetInventorySummaryForReferenceItem_toDomainModel_preservesFinancialsWhenOnlyCurrencyPresent() {
+        val entity =
+            GetInventorySummaryForReferenceItem(
+                id = "inv-103",
+                condition_code = null,
+                condition_name = null,
+                status = "OWNED",
+                purchase_price = null,
+                acquisition_date = null,
+                location_name = null,
+                quantity = 1L,
+                primary_image_hash = null,
+                image_count = 0L,
+                custom_attributes = null,
+                current_value = null,
+                acquired_from = null,
+                sold_price = null,
+                sold_date = null,
+                disposition_notes = null,
+                realized_gain_loss = null,
+                unrealized_gain_loss = null,
+                currency = "GBP",
+                cost_additional = null,
+                original_purchase_price = null,
+                original_currency = null,
+                sold_to = null,
+                cert_service = null,
+                cert_number = null,
+                cert_grade = null,
+                cert_url = null,
+            )
+
+        val model = entity.toDomainModel()
+        kotlin.test.assertNotNull(model.financialDetails)
+        assertEquals("GBP", model.financialDetails.currency)
+    }
+
+    @Test
+    fun testInventoryItemView_toDomainModel_preservesFinancialsWhenOnlyCostAdditionalPresent() {
+        val view =
+            org.edranor.omnix.database.Inventory_item_view(
+                id = "inv-view-1",
+                reference_item_id = "ref-1",
+                condition_id = null,
+                status = "OWNED",
+                custom_attributes = null,
+                created_at = null,
+                currency = null,
+                purchase_price = null,
+                original_purchase_price = null,
+                original_currency = null,
+                cost_additional = 15.0,
+                current_value = null,
+                sold_price = null,
+                acquisition_date = null,
+                acquisition_date_num = null,
+                sold_date = null,
+                sold_date_num = null,
+                acquired_from = null,
+                sold_to = null,
+                disposition_notes = null,
+                cert_service = null,
+                cert_number = null,
+                cert_grade = null,
+                cert_url = null,
+                realized_gain_loss = null,
+                unrealized_gain_loss = null,
+                condition_code = null,
+                condition_grade = null,
+                condition_description = null,
+                title = null,
+                category_id = null,
+                country_name = null,
+                issue_year = null,
+                primary_image_path = null,
+                inventory_image_path = null,
+                all_inventory_images_string = "",
+                catalog_code = null,
+                face_value = null,
+                face_value_num = null,
+                issue_date = null,
+                issue_date_num = null,
+                details = null,
+                quantity = 1.0,
+                location = "",
+                locations_string = "",
+            )
+
+        val model = view.toDomainModel()
+        kotlin.test.assertNotNull(model.financialDetails)
+        assertEquals(15.0, model.financialDetails.costAdditional)
+    }
+
+    @Test
+    fun testGetInventorySummaryForReferenceItem_lifecycleFieldsPopulatedWithoutFinancialDetails() {
+        val entity =
+            GetInventorySummaryForReferenceItem(
+                id = "inv-lifecycle-only",
+                condition_code = "VF",
+                condition_name = "Very Fine",
+                status = "OWNED",
+                purchase_price = null,
+                acquisition_date = "2024-05-01",
+                location_name = "Box A",
+                quantity = 1L,
+                primary_image_hash = null,
+                image_count = 0L,
+                custom_attributes = null,
+                current_value = null,
+                acquired_from = "Gift from Uncle",
+                sold_price = null,
+                sold_date = null,
+                disposition_notes = null,
+                realized_gain_loss = null,
+                unrealized_gain_loss = null,
+                currency = null,
+                cost_additional = null,
+                original_purchase_price = null,
+                original_currency = null,
+                sold_to = null,
+                cert_service = null,
+                cert_number = null,
+                cert_grade = null,
+                cert_url = null,
+            )
+
+        val model = entity.toDomainModel()
+        assertEquals("2024-05-01", model.acquisitionDate)
+        assertEquals("Gift from Uncle", model.acquiredFrom)
+        assertNull(model.financialDetails)
+    }
+
+    @Test
+    fun testInventoryItem_toDomainModel_mapsLifecycleFieldsDirectly() {
+        val item =
+            org.edranor.omnix.database.Inventory_item(
+                id = "inv-direct-lifecycle",
+                reference_item_id = "ref-1",
+                condition_id = null,
+                status = "SOLD",
+                custom_attributes = "{}",
+                created_at = "2024-01-01",
+                acquisition_date = "2024-01-10",
+                acquisition_date_num = 20240110L,
+                acquired_from = "Estate Sale",
+                sold_date = "2024-06-20",
+                sold_date_num = 20240620L,
+                sold_to = "Bob",
+                disposition_notes = "Cash transaction",
+            )
+
+        val model = item.toDomainModel()
+        assertEquals("2024-01-10", model.acquisitionDate)
+        assertEquals(20240110L, model.acquisitionDateNum)
+        assertEquals("Estate Sale", model.acquiredFrom)
+        assertEquals("2024-06-20", model.soldDate)
+        assertEquals(20240620L, model.soldDateNum)
+        assertEquals("Bob", model.soldTo)
+        assertEquals("Cash transaction", model.dispositionNotes)
+        assertNull(model.financialDetails)
     }
 }

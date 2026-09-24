@@ -191,4 +191,37 @@ class QueryParserTest {
         assertEquals("NOT IN", right.operator)
         assertEquals(listOf("uuid1"), right.value)
     }
+
+    @Test
+    fun testParseGlobOperator() {
+        val parser = QueryParser("catalog.code GLOB \"GB*[0-9]\"")
+        val ast = parser.parse()
+        assertNotNull(ast)
+        assertIs<QueryExpr.Condition>(ast)
+        assertEquals("catalog.code", ast.field)
+        assertEquals("GLOB", ast.operator)
+        assertEquals("GB*[0-9]", ast.value)
+    }
+
+    @Test
+    fun testParseNotGlobOperator() {
+        val parser = QueryParser("catalog.code NOT GLOB \"*[0-9]\"")
+        val ast = parser.parse()
+        assertNotNull(ast)
+        assertIs<QueryExpr.Condition>(ast)
+        assertEquals("catalog.code", ast.field)
+        assertEquals("NOT GLOB", ast.operator)
+        assertEquals("*[0-9]", ast.value)
+    }
+
+    @Test
+    fun testParseNotLikeOperator() {
+        val parser = QueryParser("title NOT LIKE \"%King%\"")
+        val ast = parser.parse()
+        assertNotNull(ast)
+        assertIs<QueryExpr.Condition>(ast)
+        assertEquals("title", ast.field)
+        assertEquals("NOT LIKE", ast.operator)
+        assertEquals("%King%", ast.value)
+    }
 }

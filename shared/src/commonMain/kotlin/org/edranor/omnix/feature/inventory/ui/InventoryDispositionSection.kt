@@ -50,6 +50,9 @@ import kotlin.math.roundToInt
  * @param onSoldDateChange Callback invoked when sold date text changes.
  * @param dispositionNotesStr Buyer or disposition notes text string.
  * @param onDispositionNotesChange Callback invoked when disposition notes text changes.
+ * @param costAdditionalStr Additional acquisition costs used in calculating net gain/loss.
+ * @param soldToStr Buyer or counterparty identifier.
+ * @param onSoldToChange Callback invoked when sold to text changes.
  */
 @Composable
 fun InventoryDispositionSection(
@@ -61,6 +64,9 @@ fun InventoryDispositionSection(
     onSoldDateChange: (String) -> Unit,
     dispositionNotesStr: String,
     onDispositionNotesChange: (String) -> Unit,
+    costAdditionalStr: String = "",
+    soldToStr: String = "",
+    onSoldToChange: (String) -> Unit = {},
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -73,22 +79,41 @@ fun InventoryDispositionSection(
             fontWeight = FontWeight.Bold,
         )
 
-        OutlinedTextField(
-            value = soldPriceStr,
-            onValueChange = onSoldPriceChange,
-            label = {
-                Text(
-                    if (selectedStatus == InventoryStatus.TRADED) "Trade Credit / Realized Value" else "Sold Price",
-                )
-            },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        Row(
             modifier = Modifier.fillMaxWidth(),
-        )
+            horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+        ) {
+            OutlinedTextField(
+                value = soldPriceStr,
+                onValueChange = onSoldPriceChange,
+                label = {
+                    Text(
+                        if (selectedStatus == InventoryStatus.TRADED) "Trade Credit / Realized Value" else "Sold Price",
+                    )
+                },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.weight(1f),
+            )
+
+            OutlinedTextField(
+                value = soldDateStr,
+                onValueChange = onSoldDateChange,
+                label = {
+                    Text(
+                        if (selectedStatus == InventoryStatus.TRADED) "Trade Date (YYYY-MM-DD)" else "Sold Date (YYYY-MM-DD)",
+                    )
+                },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+        }
 
         val purchaseVal = purchasePriceStr.toDoubleOrNull()
+        val costAddVal = costAdditionalStr.toDoubleOrNull() ?: 0.0
         val soldVal = soldPriceStr.toDoubleOrNull()
-        if (purchaseVal != null && soldVal != null) {
-            val realized = soldVal - purchaseVal
+        if (soldVal != null && (purchaseVal != null || costAddVal > 0.0)) {
+            val totalCost = (purchaseVal ?: 0.0) + costAddVal
+            val realized = soldVal - totalCost
             val isGain = realized >= 0
             Surface(
                 color = if (isGain) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
@@ -115,26 +140,33 @@ fun InventoryDispositionSection(
             }
         }
 
-        OutlinedTextField(
-            value = soldDateStr,
-            onValueChange = onSoldDateChange,
-            label = {
-                Text(
-                    if (selectedStatus == InventoryStatus.TRADED) "Trade Date (YYYY-MM-DD)" else "Sold Date (YYYY-MM-DD)",
-                )
-            },
+        Row(
             modifier = Modifier.fillMaxWidth(),
-        )
+            horizontalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
+        ) {
+            OutlinedTextField(
+                value = soldToStr,
+                onValueChange = onSoldToChange,
+                label = {
+                    Text(
+                        if (selectedStatus == InventoryStatus.TRADED) "Trade Details / Counterparty" else "Sold To (Buyer)",
+                    )
+                },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
 
-        OutlinedTextField(
-            value = dispositionNotesStr,
-            onValueChange = onDispositionNotesChange,
-            label = {
-                Text(
-                    if (selectedStatus == InventoryStatus.TRADED) "Trade Details / Counterparty" else "Buyer / Disposition Notes",
-                )
-            },
-            modifier = Modifier.fillMaxWidth(),
-        )
+            OutlinedTextField(
+                value = dispositionNotesStr,
+                onValueChange = onDispositionNotesChange,
+                label = {
+                    Text(
+                        if (selectedStatus == InventoryStatus.TRADED) "Trade Notes" else "Buyer / Disposition Notes",
+                    )
+                },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }

@@ -84,6 +84,8 @@ class ReferenceDataMapperTest {
                 total_inventory_items = 5L,
                 owned_count = 3L,
                 wanted_count = 2L,
+                total_purchase_cost = 150.0,
+                total_current_value = 200.0,
             )
         val model = summaryView.toDomainModel(gradingDefaultsManager)
         assertEquals("cat_1", model.id)
@@ -92,6 +94,8 @@ class ReferenceDataMapperTest {
         assertEquals(5L, model.totalInventoryItems)
         assertEquals(3L, model.ownedCount)
         assertEquals(2L, model.wantedCount)
+        assertEquals(150.0, model.totalPurchaseCost)
+        assertEquals(200.0, model.totalCurrentValue)
     }
 
     @Test
@@ -137,10 +141,14 @@ class ReferenceDataMapperTest {
                 total_inventory_items = 20L,
                 owned_count = 15L,
                 wanted_count = 5L,
+                total_purchase_cost = 350.0,
+                total_current_value = 400.0,
             )
         val summaryModel = summary.toDomainModel()
         assertEquals(100L, summaryModel.totalReferenceItems)
         assertEquals(20L, summaryModel.totalInventoryItems)
+        assertEquals(350.0, summaryModel.totalPurchaseCost)
+        assertEquals(400.0, summaryModel.totalCurrentValue)
     }
 
     @Test

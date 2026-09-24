@@ -66,20 +66,42 @@ class NavigationStack(
      * Pops the current destination from the back-stack.
      *
      * If more than one destination is on the stack, the top destination is removed
-     * and navigation transitions to the previous destination. If only one destination
+     * and navigation transitions to the previous destination. If returning from an
+     * [AppDestination.Inventory] destination to an [AppDestination.ItemDetails], the
+     * revealed destination is updated to activate the inventory tab. If a matching [fallback]
+     * destination is provided (e.g. an [AppDestination.ItemDetails] with updated tab state),
+     * the revealed destination is updated with that state. If only one destination
      * remains and a [fallback] is provided (and different from current), the stack is
      * replaced with the fallback destination.
      *
-     * @param fallback Optional destination to navigate to if the stack cannot be popped further.
+     * @param fallback Optional destination to navigate to if the stack cannot be popped further,
+     * or to update the revealed destination state if returning to a matching destination.
      * @return `true` if navigation occurred, `false` otherwise.
      */
     fun popBack(fallback: AppDestination? = null): Boolean {
         if (_stack.size > 1) {
-            _stack.removeAt(_stack.lastIndex)
+            val popped = _stack.removeAt(_stack.lastIndex)
+            val current = _stack.lastOrNull()
+            if (popped is AppDestination.Inventory && current is AppDestination.ItemDetails) {
+                val updatedFallback = (fallback as? AppDestination.ItemDetails)?.takeIf { it.itemId == current.itemId }
+                _stack[_stack.lastIndex] = (updatedFallback ?: current).copy(initialTab = ItemDetailsTab.Inventory)
+            } else if (
+                fallback is AppDestination.ItemDetails &&
+                current is AppDestination.ItemDetails &&
+                current.itemId == fallback.itemId
+            ) {
+                _stack[_stack.lastIndex] = fallback
+            }
             return true
         } else if (fallback != null && currentDestination != fallback) {
+            val destination =
+                if (currentDestination is AppDestination.Inventory && fallback is AppDestination.ItemDetails) {
+                    fallback.copy(initialTab = ItemDetailsTab.Inventory)
+                } else {
+                    fallback
+                }
             _stack.clear()
-            _stack.add(fallback)
+            _stack.add(destination)
             return true
         }
         return false

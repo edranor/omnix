@@ -127,4 +127,44 @@ class SearchBuilderHelperTest {
         assertEquals("=", conditions[0].operator)
         assertEquals("", conditions[0].value)
     }
+
+    @Test
+    fun testParseGlobAndNotGlobQuery() {
+        val query = "catalog.code GLOB \"GB*[0-9]\" AND catalog.code NOT GLOB \"*[a-z]\""
+        val conditions = SearchBuilderHelper.parseQueryToConditions(query, fieldGroups)
+
+        assertEquals(2, conditions.size)
+        assertEquals("Item", conditions[0].entity)
+        assertEquals("Catalog Code", conditions[0].attribute)
+        assertEquals("GLOB", conditions[0].operator)
+        assertEquals("GB*[0-9]", conditions[0].value)
+        assertEquals("AND", conditions[0].logicalOp)
+
+        assertEquals("Item", conditions[1].entity)
+        assertEquals("Catalog Code", conditions[1].attribute)
+        assertEquals("NOT GLOB", conditions[1].operator)
+        assertEquals("*[a-z]", conditions[1].value)
+    }
+
+    @Test
+    fun testBuildQueryStringWithGlobAndNotGlob() {
+        val conditions =
+            listOf(
+                SearchCondition(
+                    entity = "Item",
+                    attribute = "Catalog Code",
+                    operator = "GLOB",
+                    value = "GB*[0-9]",
+                    logicalOp = "AND",
+                ),
+                SearchCondition(
+                    entity = "Item",
+                    attribute = "Catalog Code",
+                    operator = "NOT GLOB",
+                    value = "*[a-z]",
+                ),
+            )
+        val query = SearchBuilderHelper.buildQueryString(conditions, fieldGroups)
+        assertEquals("catalog.code GLOB \"GB*[0-9]\" AND catalog.code NOT GLOB \"*[a-z]\"", query)
+    }
 }

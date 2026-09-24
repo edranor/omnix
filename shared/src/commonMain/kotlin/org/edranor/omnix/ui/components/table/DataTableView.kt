@@ -96,6 +96,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> DataTableView(
         ) -> Unit
     )? = null,
     modifier: Modifier = Modifier,
+    autoFocus: Boolean = true,
 ) {
     val titleColumns = visibleColumns.take(tableTitleFieldCount)
     val bodyColumns = visibleColumns.filter { it !in titleColumns || tableRepeatedTitleColumnIds.contains(it.id) }
@@ -236,7 +237,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> DataTableView(
                             .weight(1f)
                             .fillMaxWidth()
                             .padding(top = Dimens.paddingSmall)
-                            .pageUpDownScroll(listState),
+                            .pageUpDownScroll(listState, autoFocus = autoFocus),
                 ) {
                     groupedItems.forEachIndexed { groupIndex, (titleText, groupItems) ->
                         if (titleText != null) {

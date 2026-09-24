@@ -48,6 +48,7 @@ fun main() {
     val referenceItemsRepo = koinApp.koin.get<org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository>()
     val dataSourcesRepo = koinApp.koin.get<org.edranor.omnix.feature.referencedata.data.DataSourcesRepository>()
     val inventoryRepo = koinApp.koin.get<org.edranor.omnix.feature.inventory.data.InventoryRepository>()
+    val currenciesRepo = koinApp.koin.get<org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepository>()
 
     val jsonImporter =
         org.edranor.omnix.importer.OmnixJsonImporter(
@@ -57,6 +58,7 @@ fun main() {
             referenceItemsRepository = referenceItemsRepo,
             dataSourcesRepository = dataSourcesRepo,
             inventoryRepository = inventoryRepo,
+            currenciesRepository = currenciesRepo,
         )
     val importer = org.edranor.omnix.importer.ColnectQuickJsImporter(jsonImporter)
 

@@ -329,8 +329,9 @@ fun <T : TableRowData> chunkItemsByShape(
  * @param onExecuteTool Callback invoked to execute a custom tool on an item.
  * @param gridState State object to control or observe the grid scroll position when continuous grid is active.
  * @param listState State object to control or observe the list scroll position when shape-based row breaking is active.
+ * @param autoFocus Whether to automatically request keyboard focus on initial composition.
  */
-@Suppress("UndocumentedPublicFunction")
+@Suppress("UndocumentedPublicFunction", "OutdatedDocumentation")
 @Composable
 fun <T : TableRowData> CatalogGalleryView(
     items: List<T>,
@@ -358,6 +359,7 @@ fun <T : TableRowData> CatalogGalleryView(
     )? = null,
     gridState: LazyGridState = rememberLazyGridState(),
     listState: LazyListState = rememberLazyListState(),
+    autoFocus: Boolean = true,
 ) {
     LaunchedEffect(gridState, items.size, breakRowOnShapeChange) {
         if (!breakRowOnShapeChange) {
@@ -392,7 +394,7 @@ fun <T : TableRowData> CatalogGalleryView(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .pageUpDownScroll(gridState),
+                    .pageUpDownScroll(gridState, autoFocus = autoFocus),
             contentPadding = PaddingValues(horizontal = columnSpacing.dp, vertical = rowSpacing.dp),
             horizontalArrangement = Arrangement.spacedBy(columnSpacing.dp),
             verticalArrangement = Arrangement.spacedBy(rowSpacing.dp),
@@ -485,7 +487,7 @@ fun <T : TableRowData> CatalogGalleryView(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .pageUpDownScroll(listState),
+                        .pageUpDownScroll(listState, autoFocus = autoFocus),
                 contentPadding = PaddingValues(horizontal = columnSpacing.dp, vertical = rowSpacing.dp),
                 verticalArrangement = Arrangement.spacedBy(rowSpacing.dp),
             ) {

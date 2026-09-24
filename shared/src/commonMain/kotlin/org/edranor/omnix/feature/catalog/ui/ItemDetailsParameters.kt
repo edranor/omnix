@@ -27,9 +27,24 @@ import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 import org.edranor.omnix.ui.components.table.DetailLayoutSettings
 import org.edranor.omnix.ui.components.table.LayoutNode
 import org.edranor.omnix.ui.components.table.LayoutState
+import org.edranor.omnix.ui.navigation.ItemDetailsTab
 
 /**
  * Context containing navigation, category, search, and dataset parameters.
+ *
+ * @property itemId Unique identifier of the item being viewed.
+ * @property startInEditMode Whether to immediately open the item in edit mode.
+ * @property onBack Callback invoked when navigating back.
+ * @property searchQuery Active search query string in catalog or inventory.
+ * @property sortQuery Active sort specification string.
+ * @property activeCategoryId Identifier of the currently active category filter, if any.
+ * @property activeDatabaseName Name of the active database.
+ * @property categories List of available categories.
+ * @property savedDatasets List of user's saved datasets.
+ * @property totalCount Number of items matching current search and filter.
+ * @property databaseTotalItems Total count of items in the current database.
+ * @property onViewInInventory Callback to navigate to inventory view for an inventory item.
+ * @property initialTab The initially active tab on the item details screen.
  */
 data class ItemDetailsNavigationContext(
     val itemId: String,
@@ -43,6 +58,8 @@ data class ItemDetailsNavigationContext(
     val savedDatasets: List<SavedDatasetModel> = emptyList(),
     val totalCount: Long = 0L,
     val databaseTotalItems: Long = 0L,
+    val onViewInInventory: ((inventoryItemId: String, categoryId: String?, searchQuery: String?) -> Unit)? = null,
+    val initialTab: ItemDetailsTab = ItemDetailsTab.Details,
 )
 
 /**
