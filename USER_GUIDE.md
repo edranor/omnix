@@ -681,7 +681,7 @@ PAGE_TEXT_CENTRE ({{ element.font_family }} {{ element.font_size }} "{{ element.
 Omnix features an extensible, Pebble-based reporting and static website creator engine. Accessible directly from the main navigation drawer under **Page Sets & Reports → Reports**, this system empowers collectors to generate formatted valuation documents, physical audit checklists, want lists, gain/loss accounting reports, spreadsheet exports, and even publish full static web showcases or Astro/Hugo static site generator bundles.
 
 ### Built-In System Templates
-Omnix comes pre-seeded with six production-ready templates stored in SQLite (`report_definition` and `report_definition_view`):
+Omnix comes pre-seeded with eight production-ready templates stored in SQLite (`report_definition` and `report_definition_view`):
 
 1. **Portfolio Valuation & Insurance Schedule (HTML)**:
    - A professional tabular valuation report grouping items by category and country.
@@ -706,6 +706,10 @@ Omnix comes pre-seeded with six production-ready templates stored in SQLite (`re
 7. **Astro / Hugo SSG Directory Bundle (Directory Bundle)**:
    - Generates a full multi-page static site generator directory structure under `Documents/Omnix/Data/Generated/<slug>_bundle/`.
    - Writes individual Markdown files for each item with YAML frontmatter (`layout: collectible`), bundled images under `images/`, and a machine-readable `site.json` manifest.
+8. **Interactive Digital Exhibit (HTML)**:
+   - Transforms any curated digital **Page Set** from the Album Studio into a standalone, responsive web exhibit.
+   - Preserves curated page order, sections, headers, and descriptive text while flowing catalog items into fluid CSS grids that look stunning on desktops, tablets, and mobile devices.
+   - Includes an integrated click-to-zoom image lightbox modal for high-resolution specimen viewing.
 
 ### Single-File vs. Directory-Bundle SSG Modes
 Omnix differentiates between two report execution modes via `execution_mode`:

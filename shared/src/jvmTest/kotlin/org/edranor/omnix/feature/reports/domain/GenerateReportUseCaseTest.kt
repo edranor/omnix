@@ -69,6 +69,8 @@ class GenerateReportUseCaseTest {
         externalToolsLauncher = ExternalToolsLauncher()
         templateEngine = PebbleTemplateEngine()
 
+        val pageSetRepository = org.edranor.omnix.feature.reports.data.PageSetRepository(database)
+
         useCase =
             GenerateReportUseCase(
                 inventoryRepository = inventoryRepository,
@@ -76,6 +78,7 @@ class GenerateReportUseCaseTest {
                 savedDatasetsRepository = null,
                 currenciesRepository = currenciesRepository,
                 imageRepository = imageRepository,
+                pageSetRepository = pageSetRepository,
                 templateEngine = templateEngine,
                 externalToolsLauncher = externalToolsLauncher,
                 dispatcher = dispatcher,
@@ -454,6 +457,78 @@ class GenerateReportUseCaseTest {
             // RFC 4180 double-escaped quotes: ""Special"" and ""123""
             assertTrue(rendered.contains("\"King's \"\"Special\"\" Edition\""))
             assertTrue(rendered.contains("\"SG \"\"123\"\"\""))
+
+            execResult.generatedFilePath?.let { File(it).delete() }
+        }
+
+    @Test
+    fun testPageSetInteractiveDigitalExhibitGeneration() =
+        runTest {
+            // Setup page set data
+            val pageSetRepo = org.edranor.omnix.feature.reports.data.PageSetRepository(database)
+            val pageSetId = "ps_1"
+            pageSetRepo.insertPageSet(
+                org.edranor.omnix.feature.reports.domain.PageSetModel(
+                    id = pageSetId,
+                    name = "My Test Digital Exhibit",
+                ),
+            )
+
+            val pageId = "pg_1"
+            pageSetRepo.insertPage(
+                org.edranor.omnix.feature.reports.domain.PageModel(
+                    id = pageId,
+                    pageSetId = pageSetId,
+                    sequence = 1,
+                    name = "Page 1",
+                ),
+            )
+
+            // Add text element
+            pageSetRepo.insertElement(
+                org.edranor.omnix.feature.reports.domain.PageElementModel(
+                    id = "elem_txt",
+                    pageId = pageId,
+                    sequence = 1,
+                    elementType = org.edranor.omnix.feature.reports.domain.PageElementType.TEXT,
+                    textContent = "Welcome to my exhibit",
+                ),
+            )
+
+            // Add item element
+            seedSampleInventoryItem(
+                invId = "inv_exhibit",
+                refId = "ref_exhibit",
+                title = "Exhibit Stamp",
+            )
+            pageSetRepo.insertElement(
+                org.edranor.omnix.feature.reports.domain.PageElementModel(
+                    id = "elem_item",
+                    pageId = pageId,
+                    sequence = 2,
+                    elementType = org.edranor.omnix.feature.reports.domain.PageElementType.ITEM,
+                    referenceItemId = "ref_exhibit",
+                    referenceTitle = "Exhibit Stamp",
+                    referenceCountryName = "Great Britain",
+                    referenceYear = 1840,
+                ),
+            )
+
+            val result =
+                useCase(
+                    report = BuiltInReports.INTERACTIVE_DIGITAL_EXHIBIT_HTML,
+                    targetPageSetId = pageSetId,
+                )
+            assertTrue(result.isSuccess)
+
+            val execResult = result.getOrThrow()
+            assertEquals(ReportOutputFormat.HTML, execResult.outputFormat)
+
+            val content = execResult.renderedContent
+            assertTrue(content.contains("My Test Digital Exhibit"))
+            assertTrue(content.contains("Welcome to my exhibit"))
+            assertTrue(content.contains("Exhibit Stamp"))
+            assertTrue(content.contains("Great Britain"))
 
             execResult.generatedFilePath?.let { File(it).delete() }
         }

@@ -57,6 +57,8 @@ import org.edranor.omnix.feature.reports.domain.ReportType
  * @property editingReport Report model currently open in the template editor dialog.
  * @property isCreatingReport True if currently creating a brand new report.
  * @property errorMessage Error message string if an operation failed.
+ * @property showSelectPageSetDialogForReport The report definition to execute after selecting a page set.
+ * @property pageSets List of available page sets.
  */
 data class ReportsViewState(
     val allReports: List<ReportDefinitionModel> = emptyList(),
@@ -72,6 +74,8 @@ data class ReportsViewState(
     val editingReport: ReportDefinitionModel? = null,
     val isCreatingReport: Boolean = false,
     val errorMessage: String? = null,
+    val showSelectPageSetDialogForReport: ReportDefinitionModel? = null,
+    val pageSets: List<org.edranor.omnix.feature.reports.domain.PageSetModel> = emptyList(),
 )
 
 /**
@@ -83,6 +87,7 @@ class ReportsViewModel(
     private val categoriesRepository: CategoriesRepository,
     private val externalToolsLauncher: ExternalToolsLauncher = ExternalToolsLauncher(),
     private val savedDatasetsRepository: SavedDatasetsRepository? = null,
+    private val pageSetRepository: org.edranor.omnix.feature.reports.domain.repository.PageSetRepository? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ReportsViewState())
     val state: StateFlow<ReportsViewState> = _state.asStateFlow()
@@ -129,6 +134,12 @@ class ReportsViewModel(
                 _state.update { it.copy(savedDatasets = models) }
             }
             ?.launchIn(viewModelScope)
+
+        pageSetRepository?.getAllPageSetsFlow()
+            ?.onEach { pageSets ->
+                _state.update { it.copy(pageSets = pageSets) }
+            }
+            ?.launchIn(viewModelScope)
     }
 
     /** Sets or clears the category filter. */
@@ -157,9 +168,36 @@ class ReportsViewModel(
 
     /** Runs the specified report definition. */
     fun runReport(report: ReportDefinitionModel) {
+        if (report.reportType == ReportType.PAGE_SET) {
+            _state.update { it.copy(showSelectPageSetDialogForReport = report) }
+            return
+        }
+
+        executeReport(report, null)
+    }
+
+    /** Closes the Select Page Set dialog. */
+    fun dismissSelectPageSetDialog() {
+        _state.update { it.copy(showSelectPageSetDialogForReport = null) }
+    }
+
+    /** Executes a page set report. */
+    fun executePageSetReport(
+        report: ReportDefinitionModel,
+        pageSetId: String,
+    ) {
+        _state.update { it.copy(showSelectPageSetDialogForReport = null) }
+        executeReport(report, pageSetId)
+    }
+
+    private fun executeReport(
+        report: ReportDefinitionModel,
+        targetPageSetId: String?,
+    ) {
         viewModelScope.launch {
             _state.update { it.copy(isRunningReport = true, runningReportName = report.name, errorMessage = null) }
-            val result = generateReportUseCase(report = report, categoryId = _state.value.selectedCategoryId)
+            val result =
+                generateReportUseCase(report = report, categoryId = _state.value.selectedCategoryId, targetPageSetId = targetPageSetId)
             result.fold(
                 onSuccess = { execResult ->
                     _state.update {

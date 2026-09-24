@@ -750,6 +750,75 @@ object BuiltInReports {
         )
 
     /**
+     * Interactive digital exhibit compiled from a PageSet.
+     */
+    val INTERACTIVE_DIGITAL_EXHIBIT_HTML =
+        ReportDefinitionModel(
+            id = "sys_rep_digital_exhibit",
+            name = "Interactive Digital Exhibit",
+            description = "Compiles an AlbumEasy PageSet into a responsive, interactive digital exhibit website.",
+            reportType = ReportType.PAGE_SET,
+            executionMode = ReportExecutionMode.SINGLE_FILE,
+            outputFormat = ReportOutputFormat.HTML,
+            isSystem = true,
+            sortOrder = 8L,
+            templateContent =
+                """
+                <!DOCTYPE html>
+                <html lang="en">
+                <head>
+                    <meta charset="UTF-8">
+                    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                    <title>{{ page_set.name }}</title>
+                    <style>
+                        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f6f8fa; color: #1f2328; padding: 24px; line-height: 1.5; }
+                        .container { max-width: 1200px; margin: 0 auto; }
+                        .page { background: white; border: 1px solid #d0d7de; border-radius: 8px; margin-bottom: 32px; padding: 32px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+                        .page-title { font-size: 1.8rem; font-weight: bold; margin-bottom: 24px; text-align: center; border-bottom: 2px solid #eaecef; padding-bottom: 12px; }
+                        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 24px; }
+                        .text-block { font-size: 1.1rem; margin-bottom: 16px; color: #444; }
+                        .item-card { border: 1px solid #eaecef; border-radius: 6px; padding: 16px; text-align: center; background: #fafbfc; transition: transform 0.2s; }
+                        .item-card:hover { transform: translateY(-4px); box-shadow: 0 8px 24px rgba(0,0,0,0.1); }
+                        .item-image { max-width: 100%; max-height: 200px; object-fit: contain; margin-bottom: 12px; border-radius: 4px; }
+                        .item-title { font-weight: 600; font-size: 1rem; margin-bottom: 4px; }
+                        .item-meta { font-size: 0.85rem; color: #656d76; }
+                    </style>
+                </head>
+                <body>
+                    <div class="container">
+                        <h1 style="text-align:center; margin-bottom: 40px; font-size: 2.5rem;">{{ page_set.name }}</h1>
+                        {% for page in pages %}
+                        <div class="page">
+                            {% if page.title %}
+                            <h2 class="page-title">{{ page.title }}</h2>
+                            {% endif %}
+                            
+                            <div class="grid">
+                            {% for element in page.elements %}
+                                {% if element.type == 'TEXT' or element.type == 'PARAGRAPH' %}
+                                <div class="text-block" style="grid-column: 1 / -1;">
+                                    {{ element.text }}
+                                </div>
+                                {% elseif element.type == 'ITEM' and element.item != null %}
+                                <div class="item-card">
+                                    {% if element.item.imagePath %}
+                                    <img src="{{ element.item.imagePath }}" class="item-image" alt="{{ element.item.title }}">
+                                    {% endif %}
+                                    <div class="item-title">{{ element.item.title }}</div>
+                                    <div class="item-meta">{{ element.item.countryName }} ({{ element.item.issueYear }})</div>
+                                </div>
+                                {% endif %}
+                            {% endfor %}
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </body>
+                </html>
+                """.trimIndent(),
+        )
+
+    /**
      * List of all system report definitions to seed into new or upgraded databases.
      */
     val ALL_SYSTEM_REPORTS =
@@ -761,5 +830,6 @@ object BuiltInReports {
             WANTLIST_HTML,
             FINANCIAL_PERFORMANCE_HTML,
             FULL_INVENTORY_CSV,
+            INTERACTIVE_DIGITAL_EXHIBIT_HTML,
         )
 }

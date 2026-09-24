@@ -52,6 +52,7 @@ class GenerateReportUseCase(
     private val savedDatasetsRepository: SavedDatasetsRepository? = null,
     private val currenciesRepository: CurrenciesRepository? = null,
     private val imageRepository: ImageRepository? = null,
+    private val pageSetRepository: org.edranor.omnix.feature.reports.domain.repository.PageSetRepository? = null,
     private val templateEngine: TemplateEngine,
     private val externalToolsLauncher: ExternalToolsLauncher = ExternalToolsLauncher(),
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
@@ -61,12 +62,14 @@ class GenerateReportUseCase(
      *
      * @param report The report definition to run.
      * @param categoryId Optional category ID filter.
+     * @param targetPageSetId Optional target Page Set ID for PAGE_SET reports.
      * @param customParameters Optional parameter overrides.
      * @return [Result] containing [ReportExecutionResult] on success.
      */
     suspend operator fun invoke(
         report: ReportDefinitionModel,
         categoryId: String? = null,
+        targetPageSetId: String? = null,
         customParameters: Map<String, Any?> = emptyMap(),
     ): Result<ReportExecutionResult> =
         withContext(dispatcher) {
@@ -121,6 +124,11 @@ class GenerateReportUseCase(
                         "symbol" to currencySymbol,
                     )
 
+                val extraContext = mutableMapOf<String, Any?>()
+                if (report.reportType == ReportType.PAGE_SET) {
+                    extraContext.putAll(buildPageSetContext(targetPageSetId))
+                }
+
                 when (report.executionMode) {
                     ReportExecutionMode.SINGLE_FILE ->
                         renderSingleFileReport(
@@ -130,6 +138,7 @@ class GenerateReportUseCase(
                             effectiveParams = effectiveParams,
                             reportContext = reportContext,
                             currencyContext = currencyContext,
+                            extraContext = extraContext,
                             timestampStr = timestampStr,
                             humanTimestamp = humanTimestamp,
                         )
@@ -236,20 +245,22 @@ class GenerateReportUseCase(
         effectiveParams: Map<String, Any?>,
         reportContext: Map<String, Any?>,
         currencyContext: Map<String, Any?>,
+        extraContext: Map<String, Any?>,
         timestampStr: String,
         humanTimestamp: String,
     ): ReportExecutionResult {
         val reportsDir = externalToolsLauncher.getGeneratedReportsDir()
         val safeName = report.name.lowercase().replace(Regex("[^a-z0-9_]"), "_").trim('_').ifBlank { "report" }
 
-        val fullContext =
-            mapOf(
+        val fullContext: MutableMap<String, Any?> =
+            mutableMapOf(
                 "report" to reportContext,
                 "currency" to currencyContext,
                 "summary" to summary,
                 "items" to items,
                 "parameters" to effectiveParams,
             )
+        fullContext.putAll(extraContext)
 
         val rendered = templateEngine.render(report.templateContent, fullContext)
         if (rendered.startsWith("Error rendering template:")) {
@@ -451,6 +462,51 @@ class GenerateReportUseCase(
                     ?: defaultRedact
             ),
         ) + customParameters
+    }
+
+    private suspend fun buildPageSetContext(targetPageSetId: String?): Map<String, Any?> {
+        if (targetPageSetId == null) error("PAGE_SET report requires targetPageSetId")
+        val pageSetRepo = pageSetRepository ?: error("PageSetRepository not provided")
+        val pageSet = pageSetRepo.getPageSetById(targetPageSetId) ?: error("PageSet not found")
+        val rawPages = pageSetRepo.getPagesForPageSet(targetPageSetId)
+        val reportsDir = externalToolsLauncher.getGeneratedReportsDir()
+
+        val pagesWithElements =
+            rawPages.map { page ->
+                val elements = pageSetRepo.getElementsForPage(page.id)
+                val resolvedElements =
+                    PageImageResolver.resolveImageElements(
+                        elements = elements,
+                        targetDir = reportsDir,
+                        imageRepository = imageRepository,
+                        externalToolsLauncher = externalToolsLauncher,
+                    )
+                mapOf(
+                    "id" to page.id,
+                    "title" to page.name,
+                    "elements" to
+                        resolvedElements.map { elem ->
+                            mapOf(
+                                "id" to elem.id,
+                                "type" to elem.elementType.name,
+                                "text" to elem.textContent,
+                                "item" to
+                                    if (elem.elementType == PageElementType.ITEM) {
+                                        mapOf(
+                                            "title" to (elem.referenceTitle ?: ""),
+                                            "countryName" to (elem.referenceCountryName ?: ""),
+                                            "issueYear" to (elem.referenceYear?.toString() ?: ""),
+                                            "catalogCode" to "",
+                                            "imagePath" to elem.imagePath,
+                                        )
+                                    } else {
+                                        null
+                                    },
+                            )
+                        },
+                )
+            }
+        return mapOf("page_set" to mapOf("id" to pageSet.id, "name" to pageSet.name), "pages" to pagesWithElements)
     }
 
     private suspend fun resolveQueryAndSort(report: ReportDefinitionModel): Pair<String, String?> {

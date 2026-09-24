@@ -29,6 +29,7 @@ enum class ReportType(val displayName: String) {
     CATALOG("Catalog & Web Showcase"),
     WANTLIST("Want List"),
     PRICE_TREND("Price Trends"),
+    PAGE_SET("Digital Exhibit"),
     CUSTOM("Custom"),
 }
 

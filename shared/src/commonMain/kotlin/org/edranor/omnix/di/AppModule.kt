@@ -254,6 +254,7 @@ val appModule =
                 savedDatasetsRepository = getOrNull(),
                 currenciesRepository = getOrNull(),
                 imageRepository = getOrNull(),
+                pageSetRepository = getOrNull(),
                 templateEngine = get(),
                 externalToolsLauncher = get(),
             )
@@ -265,6 +266,7 @@ val appModule =
                 categoriesRepository = get(),
                 externalToolsLauncher = get(),
                 savedDatasetsRepository = getOrNull(),
+                pageSetRepository = getOrNull(),
             )
         }
     }

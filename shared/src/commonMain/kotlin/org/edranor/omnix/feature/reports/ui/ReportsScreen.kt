@@ -288,6 +288,40 @@ fun ReportsScreen(
         )
     }
 
+    // Select Page Set Dialog for PAGE_SET reports
+    state.showSelectPageSetDialogForReport?.let { report ->
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissSelectPageSetDialog() },
+            title = { Text("Select Digital Exhibit") },
+            text = {
+                if (state.pageSets.isEmpty()) {
+                    Text("No page sets available. Please create one in the Album Studio first.")
+                } else {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(state.pageSets) { pageSet ->
+                            Card(
+                                onClick = { viewModel.executePageSetReport(report, pageSet.id) },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    text = pageSet.name,
+                                    modifier = Modifier.padding(16.dp),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { viewModel.dismissSelectPageSetDialog() }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+
     // Delete Confirmation Dialog
     reportToDelete?.let { report ->
         AlertDialog(
