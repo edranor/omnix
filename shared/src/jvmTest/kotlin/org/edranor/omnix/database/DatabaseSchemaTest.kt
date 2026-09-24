@@ -297,6 +297,26 @@ class DatabaseSchemaTest {
         assertTrue(digitalExhibitReport != null, "Interactive Digital Exhibit report should exist")
         assertEquals("PAGE_SET", digitalExhibitReport.report_type)
 
+        val certifiedRegistry = reports.find { it.id == "sys_rep_certified_registry" }
+        assertTrue(certifiedRegistry != null, "Certified registry report should exist")
+        assertEquals("VALUATION", certifiedRegistry.report_type)
+
+        val duplicatesTraders = reports.find { it.id == "sys_rep_duplicates_traders" }
+        assertTrue(duplicatesTraders != null, "Duplicates & traders report should exist")
+        assertEquals("INVENTORY", duplicatesTraders.report_type)
+
+        val collectionDashboard = reports.find { it.id == "sys_rep_collection_dashboard" }
+        assertTrue(collectionDashboard != null, "Collection dashboard report should exist")
+        assertEquals("VALUATION", collectionDashboard.report_type)
+
+        val locationIndexSheet = reports.find { it.id == "sys_rep_location_index_sheet" }
+        assertTrue(locationIndexSheet != null, "Location index sheet report should exist")
+        assertEquals("INVENTORY", locationIndexSheet.report_type)
+
+        val completionChecklist = reports.find { it.id == "sys_rep_completion_checklist" }
+        assertTrue(completionChecklist != null, "Completion checklist report should exist")
+        assertEquals("CATALOG", completionChecklist.report_type)
+
         // 3. Verify currency_rate and report_definition_view exist and work
         val currencies = database.collectiblesQueries.getAllCurrencyRates().executeAsList()
         assertEquals(0, currencies.size)

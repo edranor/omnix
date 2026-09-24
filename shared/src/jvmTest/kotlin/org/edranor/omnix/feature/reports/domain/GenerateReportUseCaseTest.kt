@@ -108,6 +108,9 @@ class GenerateReportUseCaseTest {
         purchasePrice: Double? = 250.0,
         currentValue: Double? = 450.0,
         locationName: String? = "Safe Deposit Box Alpha",
+        quantity: Int = 1,
+        certification: org.edranor.omnix.feature.inventory.domain.CertificationDetails? = null,
+        acquiredFrom: String? = null,
     ) {
         database.collectiblesQueries.insertReferenceItem(
             id = refId,
@@ -155,9 +158,11 @@ class GenerateReportUseCaseTest {
                         InventoryItemLocationQuantityModel(
                             locationId = locId,
                             locationName = locationName,
-                            quantity = 1,
+                            quantity = quantity,
                         ),
                     ),
+                acquiredFrom = acquiredFrom,
+                certification = certification,
                 financialDetails =
                     FinancialDetails(
                         purchasePrice = purchasePrice,
@@ -529,6 +534,267 @@ class GenerateReportUseCaseTest {
             assertTrue(content.contains("Welcome to my exhibit"))
             assertTrue(content.contains("Exhibit Stamp"))
             assertTrue(content.contains("Great Britain"))
+
+            execResult.generatedFilePath?.let { File(it).delete() }
+        }
+
+    private fun seedSampleReferenceItem(
+        refId: String,
+        title: String,
+        catalogCode: String,
+        year: Long = 1840L,
+    ) {
+        database.collectiblesQueries.insertReferenceItem(
+            id = refId,
+            data_source_id = "src_colnect",
+            data_source_item_id = "src_$refId",
+            category_id = "cat_stamps",
+            country_id = "cnt_uk",
+            title = title,
+            issue_year = year,
+            issue_date = "$year-05-06",
+            issue_date_num = year * 10000 + 506,
+            face_value = "1d",
+            face_value_num = 1.0,
+            denomination_id = null,
+            details = "{\"Watermark\": \"Small Crown\"}",
+        )
+        database.collectiblesQueries.insertPublisherCode(refId, "pub_sg", catalogCode)
+    }
+
+    @Test
+    fun testCertifiedRegistryReportGeneration() =
+        runTest {
+            seedSampleInventoryItem(
+                invId = "inv_cert_1",
+                refId = "ref_cert_1",
+                title = "1840 Penny Black Superb",
+                catalogCode = "SG 1a",
+                purchasePrice = 500.0,
+                currentValue = 1200.0,
+                certification =
+                    org.edranor.omnix.feature.inventory.domain.CertificationDetails(
+                        service = "PCGS",
+                        certNumber = "12345678",
+                        grade = "Superb 95",
+                        url = "https://www.pcgs.com/cert/12345678",
+                    ),
+                acquiredFrom = "Spink & Son Auction",
+            )
+            seedSampleInventoryItem(
+                invId = "inv_uncert_2",
+                refId = "ref_uncert_2",
+                title = "Common Twopenny Blue",
+                catalogCode = "SG 5",
+                purchasePrice = 50.0,
+                currentValue = 75.0,
+            )
+
+            val result = useCase(BuiltInReports.CERTIFIED_REGISTRY_HTML)
+            assertTrue(result.isSuccess)
+
+            val execResult = result.getOrThrow()
+            assertEquals(ReportOutputFormat.HTML, execResult.outputFormat)
+            val content = execResult.renderedContent
+
+            assertTrue(content.contains("Graded & Certified Census Schedule"))
+            assertTrue(content.contains("PCGS"))
+            assertTrue(content.contains("12345678"))
+            assertTrue(content.contains("Superb 95"))
+            assertTrue(content.contains("1840 Penny Black Superb"))
+            assertTrue(content.contains("Spink & Son Auction"))
+            // Certified valuation must reflect ONLY the certified item ($1200.0), not uncertified items ($1275.0)
+            assertTrue(content.contains("1200.0"))
+            assertTrue(!content.contains("1275.0"))
+            // Online verification link must be rendered
+            assertTrue(content.contains("https://www.pcgs.com/cert/12345678"))
+            execResult.generatedFilePath?.let { File(it).delete() }
+
+            // Verify with redact_cert_numbers = true: certified item should remain in schedule with cert redacted
+            val redactedResult =
+                useCase(
+                    report = BuiltInReports.CERTIFIED_REGISTRY_HTML,
+                    customParameters = mapOf("redact_cert_numbers" to true),
+                )
+            assertTrue(redactedResult.isSuccess)
+            val redactedContent = redactedResult.getOrThrow().renderedContent
+            assertTrue(redactedContent.contains("1840 Penny Black Superb"))
+            assertTrue(redactedContent.contains("[REDACTED]"))
+            redactedResult.getOrThrow().generatedFilePath?.let { File(it).delete() }
+        }
+
+    @Test
+    fun testDuplicatesTradersReportGeneration() =
+        runTest {
+            seedSampleInventoryItem(
+                invId = "inv_dup_1",
+                refId = "ref_dup_1",
+                title = "Mauritius Duplicate Post Paid",
+                catalogCode = "SG 4",
+                quantity = 3,
+                currentValue = 180.0,
+                locationName = "Trade Binder Alpha",
+            )
+            seedSampleInventoryItem(
+                invId = "inv_traded_2",
+                refId = "ref_traded_2",
+                title = "Traded Victoria Shilling",
+                catalogCode = "SG 50",
+                status = InventoryStatus.TRADED,
+                currentValue = 60.0,
+                locationName = "Disposal Box",
+            )
+            seedSampleInventoryItem(
+                invId = "inv_single_3",
+                refId = "ref_single_3",
+                title = "Unique Masterpiece Not For Trade",
+                catalogCode = "SG 100",
+                quantity = 1,
+                status = InventoryStatus.OWNED,
+                currentValue = 999.0,
+                locationName = "Private Vault",
+            )
+
+            val result = useCase(BuiltInReports.DUPLICATES_TRADERS_HTML)
+            assertTrue(result.isSuccess)
+
+            val execResult = result.getOrThrow()
+            val content = execResult.renderedContent
+
+            assertTrue(content.contains("Duplicates, Traders & Disposal Sheet"))
+            assertTrue(content.contains("Trade Binder Alpha"))
+            assertTrue(content.contains("Mauritius Duplicate Post Paid"))
+            assertTrue(content.contains("3"))
+            assertTrue(content.contains("Traded Victoria Shilling"))
+            assertTrue(content.contains("Disposal Box"))
+            // Trade/sale value must reflect ONLY duplicates (180.0 + 60.0 = 240.0), NOT all items (1239.0)
+            assertTrue(content.contains("240.0"))
+            assertTrue(!content.contains("1239.0"))
+            assertTrue(!content.contains("Unique Masterpiece Not For Trade"))
+
+            execResult.generatedFilePath?.let { File(it).delete() }
+        }
+
+    @Test
+    fun testExecutiveCollectionDashboardReportGeneration() =
+        runTest {
+            seedSampleInventoryItem(
+                invId = "inv_dash_1",
+                refId = "ref_dash_1",
+                title = "Inverted Swan 4d",
+                catalogCode = "SG 1",
+                purchasePrice = 1000.0,
+                currentValue = 3500.0,
+            )
+            seedSampleInventoryItem(
+                invId = "inv_dash_2",
+                refId = "ref_dash_2",
+                title = "Penny Red Plate 77",
+                catalogCode = "SG 43",
+                purchasePrice = 2000.0,
+                currentValue = 8500.0,
+            )
+
+            val result = useCase(BuiltInReports.COLLECTION_DASHBOARD_HTML)
+            assertTrue(result.isSuccess)
+
+            val execResult = result.getOrThrow()
+            val content = execResult.renderedContent
+
+            assertTrue(content.contains("Executive Collection KPI Dashboard"))
+            assertTrue(content.contains("Crown Jewels: Top 10 Most Valuable Items"))
+            assertTrue(content.contains("Penny Red Plate 77"))
+            assertTrue(content.contains("Inverted Swan 4d"))
+            assertTrue(content.contains("Country Distribution"))
+            assertTrue(content.contains("Condition Grade Distribution"))
+            assertTrue(content.contains("Portfolio Valuation"))
+            assertTrue(content.contains("Total Cost Basis"))
+
+            execResult.generatedFilePath?.let { File(it).delete() }
+        }
+
+    @Test
+    fun testLocationIndexSheetReportGeneration() =
+        runTest {
+            seedSampleInventoryItem(
+                invId = "inv_loc_1",
+                refId = "ref_loc_1",
+                title = "Penny Black",
+                catalogCode = "SG 1",
+                year = 1840L,
+                locationName = "Lighthouse Red Binder 1",
+            )
+            seedSampleInventoryItem(
+                invId = "inv_loc_2",
+                refId = "ref_loc_2",
+                title = "Two Pence Blue",
+                catalogCode = "SG 5",
+                year = 1840L,
+                locationName = "Vault Safe Box",
+            )
+
+            val result = useCase(BuiltInReports.LOCATION_INDEX_SHEET_HTML)
+            assertTrue(result.isSuccess)
+
+            val execResult = result.getOrThrow()
+            val content = execResult.renderedContent
+
+            assertTrue(content.contains("Album & Stockbook Index Sheet"))
+            assertTrue(content.contains("Lighthouse Red Binder 1"))
+            assertTrue(content.contains("Vault Safe Box"))
+            assertTrue(content.contains("SG 1"))
+            assertTrue(content.contains("SG 5"))
+            assertTrue(content.contains("Penny Black"))
+            assertTrue(content.contains("Two Pence Blue"))
+
+            execResult.generatedFilePath?.let { File(it).delete() }
+        }
+
+    @Test
+    fun testCatalogCompletionChecklistReportGeneration() =
+        runTest {
+            seedSampleInventoryItem(
+                invId = "inv_chk_1",
+                refId = "ref_chk_1",
+                title = "Penny Black Owned",
+                catalogCode = "SG 1",
+                status = InventoryStatus.OWNED,
+            )
+            seedSampleInventoryItem(
+                invId = "inv_chk_2",
+                refId = "ref_chk_2",
+                title = "Two Pence Blue Wanted",
+                catalogCode = "SG 5",
+                status = InventoryStatus.WANTED,
+            )
+            // Seed a reference item that the user does not own or want (a catalog gap!)
+            seedSampleReferenceItem(
+                refId = "ref_chk_3",
+                title = "Penny Red Plate 77 Missing",
+                catalogCode = "SG 43",
+                year = 1841L,
+            )
+
+            val result = useCase(BuiltInReports.COMPLETION_CHECKLIST_HTML)
+            assertTrue(result.isSuccess)
+
+            val execResult = result.getOrThrow()
+            val content = execResult.renderedContent
+
+            assertTrue(content.contains("Catalog Completion & Gap Checklist"))
+            assertTrue(content.contains("Collection Completion"))
+            assertTrue(content.contains("Penny Black Owned"))
+            assertTrue(content.contains("Two Pence Blue Wanted"))
+            assertTrue(content.contains("Penny Red Plate 77 Missing"))
+            assertTrue(content.contains("badge-owned"))
+            assertTrue(content.contains("badge-wanted"))
+            assertTrue(content.contains("badge-missing"))
+            // 1 owned out of 3 references = 33.3% completion
+            assertTrue(content.contains("33.3% Complete"))
+            assertTrue(content.contains("Owned: <strong>1</strong>"))
+            assertTrue(content.contains("Wanted: <strong>1</strong>"))
+            assertTrue(content.contains("Missing: <strong>1</strong>"))
+            assertTrue(content.contains("Total References: <strong>3</strong>"))
 
             execResult.generatedFilePath?.let { File(it).delete() }
         }

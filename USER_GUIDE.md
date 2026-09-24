@@ -681,7 +681,7 @@ PAGE_TEXT_CENTRE ({{ element.font_family }} {{ element.font_size }} "{{ element.
 Omnix features an extensible, Pebble-based reporting and static website creator engine. Accessible directly from the main navigation drawer under **Page Sets & Reports → Reports**, this system empowers collectors to generate formatted valuation documents, physical audit checklists, want lists, gain/loss accounting reports, spreadsheet exports, and even publish full static web showcases or Astro/Hugo static site generator bundles.
 
 ### Built-In System Templates
-Omnix comes pre-seeded with eight production-ready templates stored in SQLite (`report_definition` and `report_definition_view`):
+Omnix comes pre-seeded with thirteen production-ready templates stored in SQLite (`report_definition` and `report_definition_view`):
 
 1. **Portfolio Valuation & Insurance Schedule (HTML)**:
    - A professional tabular valuation report grouping items by category and country.
@@ -710,6 +710,21 @@ Omnix comes pre-seeded with eight production-ready templates stored in SQLite (`
    - Transforms any curated digital **Page Set** from the Album Studio into a standalone, responsive web exhibit.
    - Preserves curated page order, sections, headers, and descriptive text while flowing catalog items into fluid CSS grids that look stunning on desktops, tablets, and mobile devices.
    - Includes an integrated click-to-zoom image lightbox modal for high-resolution specimen viewing.
+9. **Graded & Certified Census Schedule (HTML)**:
+   - Specialized census registry dedicated to third-party encapsulated and graded collectibles (PCGS, NGC, PSE, PMG, CAC, ANACS).
+   - Displays official certification agency badges, certificate verification numbers, certified grades, replacement valuations, cost basis, provenance history, and specimen thumbnail photos.
+10. **Duplicates, Traders & Disposal Sheet (HTML)**:
+   - Surplus and trade inventory sheet prepared for stamp club meetings, bourses, coin shows, and swap meets.
+   - Filters surplus copies (`quantity > 1`) and items flagged for disposal (`TRADED`, `FOR_SALE`), listing physical trade box locations, available quantities, condition grades, asking prices, and trade check-off boxes.
+11. **Executive Collection KPI Dashboard (HTML)**:
+   - Single-page executive collection intelligence overview for annual portfolio reviews, estate planning, and insurance brokers.
+   - Displays top-line KPI summary cards (Total Items, Specimens, Portfolio Valuation, Cost Basis, Net Equity, ROI %), Crown Jewels Top 10 Most Valuable Items leaderboard, Country distribution breakdown with percentage share bars, and Condition grade distribution.
+12. **Album & Stockbook Index Sheet (HTML)**:
+   - Compact physical binder insert sheet formatted specifically for standard A4 and Letter binder transparent front sleeves.
+   - Groups items strictly by physical storage location hierarchy, listing index numbers, catalog reference codes, issue years, face values, and condition grades in a high-density, print-optimized table.
+13. **Catalog Completion & Gap Checklist (HTML)**:
+   - Chronological reference checklist showing owned vs missing catalog items to track set and country completion.
+   - Features an overall collection completion percentage progress bar, item status badges (`✓ OWNED` with best condition, `★ WANTED`, `○ MISSING`), face values, and target notes.
 
 ### Single-File vs. Directory-Bundle SSG Modes
 Omnix differentiates between two report execution modes via `execution_mode`:

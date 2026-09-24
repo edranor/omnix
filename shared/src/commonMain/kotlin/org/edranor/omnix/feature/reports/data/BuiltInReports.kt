@@ -25,6 +25,7 @@ import org.edranor.omnix.feature.reports.domain.ReportType
 /**
  * Pre-seeded built-in system reports and static web publishing templates.
  */
+@Suppress("LargeClass")
 object BuiltInReports {
     /**
      * Self-contained instant single-file web showcase with embedded styling, client-side search, and lightbox.
@@ -819,6 +820,1105 @@ object BuiltInReports {
         )
 
     /**
+     * Graded and certified specimen census schedule printable HTML report.
+     */
+    val CERTIFIED_REGISTRY_HTML =
+        ReportDefinitionModel(
+            id = "sys_rep_certified_registry",
+            name = "Graded & Certified Census Schedule",
+            description = "Specialized census and appraisal registry of third-party graded collectibles (PCGS, NGC, PSE, etc.) with certification numbers, grades, valuations, and provenance.",
+            reportType = ReportType.VALUATION,
+            executionMode = ReportExecutionMode.SINGLE_FILE,
+            outputFormat = ReportOutputFormat.HTML,
+            isSystem = true,
+            sortOrder = 9L,
+            templateContent =
+                """
+                <!DOCTYPE html>
+                <html lang="en">
+                <head>
+                    <meta charset="UTF-8">
+                    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                    <title>Graded & Certified Census Schedule</title>
+                    <style>
+                        :root {
+                            --bg-color: #0d1117;
+                            --surface-color: #161b22;
+                            --surface-hover: #21262d;
+                            --border-color: #30363d;
+                            --text-primary: #f0f6fc;
+                            --text-secondary: #8b949e;
+                            --accent-color: #58a6ff;
+                            --gold-color: #d29922;
+                            --green-color: #3fb950;
+                            --card-radius: 8px;
+                        }
+                        @media (prefers-color-scheme: light) {
+                            :root {
+                                --bg-color: #f6f8fa;
+                                --surface-color: #ffffff;
+                                --surface-hover: #f3f4f6;
+                                --border-color: #d0d7de;
+                                --text-primary: #1f2328;
+                                --text-secondary: #656d76;
+                                --accent-color: #0969da;
+                                --gold-color: #9a6700;
+                                --green-color: #1a7f37;
+                            }
+                        }
+                        * { box-sizing: border-box; margin: 0; padding: 0; }
+                        body {
+                            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+                            background-color: var(--bg-color);
+                            color: var(--text-primary);
+                            padding: 32px;
+                            line-height: 1.5;
+                        }
+                        .container { max-width: 1200px; margin: 0 auto; }
+                        header { margin-bottom: 24px; border-bottom: 1px solid var(--border-color); padding-bottom: 16px; }
+                        h1 { font-size: 24px; font-weight: 700; margin-bottom: 6px; }
+                        .meta { color: var(--text-secondary); font-size: 13px; }
+                        .kpi-row { display: flex; gap: 16px; margin: 20px 0 24px; flex-wrap: wrap; }
+                        .kpi-box {
+                            flex: 1;
+                            min-width: 180px;
+                            padding: 14px 18px;
+                            background-color: var(--surface-color);
+                            border: 1px solid var(--border-color);
+                            border-radius: var(--card-radius);
+                        }
+                        .kpi-val { font-size: 22px; font-weight: 700; color: var(--text-primary); }
+                        .kpi-lbl { font-size: 12px; color: var(--text-secondary); text-transform: uppercase; margin-top: 4px; }
+                        table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 12px; }
+                        th {
+                            text-align: left;
+                            padding: 10px 12px;
+                            background-color: var(--surface-color);
+                            border-bottom: 2px solid var(--border-color);
+                            color: var(--text-secondary);
+                            font-weight: 600;
+                        }
+                        td { padding: 10px 12px; border-bottom: 1px solid var(--border-color); vertical-align: middle; }
+                        .num { text-align: right; }
+                        .agency-badge {
+                            display: inline-block;
+                            font-weight: 700;
+                            font-size: 11px;
+                            padding: 3px 8px;
+                            border-radius: 4px;
+                            background: #1f6feb26;
+                            color: var(--accent-color);
+                            border: 1px solid var(--border-color);
+                            text-transform: uppercase;
+                            letter-spacing: 0.5px;
+                        }
+                        .grade-badge {
+                            display: inline-block;
+                            font-weight: 700;
+                            font-size: 12px;
+                            padding: 2px 8px;
+                            border-radius: 4px;
+                            background: #d2992226;
+                            color: var(--gold-color);
+                        }
+                        .cert-num { font-family: monospace; font-size: 12px; color: var(--text-primary); }
+                        .thumb-cell { width: 50px; text-align: center; }
+                        .thumb-img { width: 44px; height: 44px; object-fit: contain; border-radius: 4px; border: 1px solid var(--border-color); }
+                        .empty-box {
+                            text-align: center;
+                            padding: 48px 24px;
+                            background: var(--surface-color);
+                            border: 1px dashed var(--border-color);
+                            border-radius: var(--card-radius);
+                            color: var(--text-secondary);
+                            margin-top: 24px;
+                        }
+                        @media print {
+                            body { background: #fff !important; color: #000 !important; padding: 1.5cm; }
+                            .kpi-box { border: 1px solid #ccc; background: none; }
+                            th { background: #eee !important; color: #000 !important; }
+                            td { border-bottom: 1px solid #ddd !important; }
+                        }
+                    </style>
+                </head>
+                <body>
+                    <div class="container">
+                        <header>
+                            <h1>Graded & Certified Census Schedule</h1>
+                            <div class="meta">Generated: {{ report.generatedAt }} | Base Currency: {{ currency.code }}</div>
+                        </header>
+
+                        <div class="kpi-row">
+                            <div class="kpi-box">
+                                <div class="kpi-val">{{ summary.certifiedCount }}</div>
+                                <div class="kpi-lbl">Certified Specimens</div>
+                            </div>
+                            {% if not parameters.redact_financials %}
+                            <div class="kpi-box">
+                                <div class="kpi-val">{{ currency.symbol }}{{ summary.totalCertifiedValuation }}</div>
+                                <div class="kpi-lbl">Total Certified Valuation</div>
+                            </div>
+                            <div class="kpi-box">
+                                <div class="kpi-val">{{ currency.symbol }}{{ summary.totalCertifiedCost }}</div>
+                                <div class="kpi-lbl">Total Cost Basis</div>
+                            </div>
+                            {% endif %}
+                            <div class="kpi-box">
+                                <div class="kpi-val">{{ summary.totalItems }}</div>
+                                <div class="kpi-lbl">Total Collection Size</div>
+                            </div>
+                        </div>
+
+                        {% set cert_list = summary.certifiedItems %}
+                        {% if cert_list is not empty %}
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th class="thumb-cell"></th>
+                                    <th>Agency</th>
+                                    <th>Cert #</th>
+                                    <th>Grade</th>
+                                    <th>Catalog Code</th>
+                                    <th>Description</th>
+                                    <th>Country / Year</th>
+                                    {% if not parameters.redact_financials %}
+                                    <th class="num">Cost</th>
+                                    <th class="num">Valuation</th>
+                                    {% endif %}
+                                    <th>Provenance</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in cert_list %}
+                                <tr>
+                                    <td class="thumb-cell">
+                                        {% if item.imagePath is not empty %}
+                                        <img src="{{ item.imagePath }}" class="thumb-img" alt="{{ item.title }}">
+                                        {% else %}
+                                        <div style="font-size:10px; color:var(--text-secondary);">N/A</div>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <span class="agency-badge">{{ item.certService is not empty ? item.certService : 'CERTIFIED' }}</span>
+                                    </td>
+                                    <td>
+                                        {% if item.certUrl is not empty and item.certNumber is not empty %}
+                                        <a href="{{ item.certUrl }}" target="_blank" style="color:var(--accent-color); text-decoration:underline;" class="cert-num">{{ item.certNumber }}</a>
+                                        {% elseif item.certNumber is not empty %}
+                                        <span class="cert-num">{{ item.certNumber }}</span>
+                                        {% else %}
+                                        <span class="cert-num">{% if parameters.redact_cert_numbers %}[REDACTED]{% else %}-{% endif %}</span>
+                                        {% endif %}
+                                    </td>
+                                    <td><span class="grade-badge">{{ item.certGrade is not empty ? item.certGrade : (item.conditionName is not empty ? item.conditionName : '-') }}</span></td>
+                                    <td><strong>{{ item.catalogCode }}</strong></td>
+                                    <td>{{ item.title }}</td>
+                                    <td>{{ item.countryName }}{% if item.issueYear %} ({{ item.issueYear }}){% endif %}</td>
+                                    {% if not parameters.redact_financials %}
+                                    <td class="num">{{ item.purchasePrice is not null ? (currency.symbol ~ item.purchasePrice) : '-' }}</td>
+                                    <td class="num"><strong>{{ item.currentValue is not null ? (currency.symbol ~ item.currentValue) : '-' }}</strong></td>
+                                    {% endif %}
+                                    <td>{{ item.acquiredFrom is not empty ? item.acquiredFrom : '-' }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                        {% else %}
+                        <div class="empty-box">
+                            <h3>No Certified Items Recorded</h3>
+                            <p>None of the items in this scope have certification details. Enter a certificate number or grading service (e.g. PCGS, NGC, PSE) on your inventory items to display them in this schedule.</p>
+                        </div>
+                        {% endif %}
+                    </div>
+                </body>
+                </html>
+                """.trimIndent(),
+        )
+
+    /**
+     * Duplicates, traders, and disposal inventory HTML report.
+     */
+    val DUPLICATES_TRADERS_HTML =
+        ReportDefinitionModel(
+            id = "sys_rep_duplicates_traders",
+            name = "Duplicates, Traders & Disposal Sheet",
+            description = "Surplus, duplicate, and trade inventory sheet with quantities, condition grades, physical locations, and market asking prices for bourses and swaps.",
+            reportType = ReportType.INVENTORY,
+            executionMode = ReportExecutionMode.SINGLE_FILE,
+            outputFormat = ReportOutputFormat.HTML,
+            isSystem = true,
+            sortOrder = 10L,
+            templateContent =
+                """
+                <!DOCTYPE html>
+                <html lang="en">
+                <head>
+                    <meta charset="UTF-8">
+                    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                    <title>Duplicates, Traders & Disposal Sheet</title>
+                    <style>
+                        :root {
+                            --bg-color: #0d1117;
+                            --surface-color: #161b22;
+                            --border-color: #30363d;
+                            --text-primary: #f0f6fc;
+                            --text-secondary: #8b949e;
+                            --accent-color: #58a6ff;
+                            --trade-color: #bc8cff;
+                            --sale-color: #3fb950;
+                            --card-radius: 8px;
+                        }
+                        @media (prefers-color-scheme: light) {
+                            :root {
+                                --bg-color: #f6f8fa;
+                                --surface-color: #ffffff;
+                                --border-color: #d0d7de;
+                                --text-primary: #1f2328;
+                                --text-secondary: #656d76;
+                                --accent-color: #0969da;
+                                --trade-color: #8250df;
+                                --sale-color: #1a7f37;
+                            }
+                        }
+                        * { box-sizing: border-box; margin: 0; padding: 0; }
+                        body {
+                            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+                            background-color: var(--bg-color);
+                            color: var(--text-primary);
+                            padding: 32px;
+                            line-height: 1.5;
+                        }
+                        .container { max-width: 1200px; margin: 0 auto; }
+                        header { margin-bottom: 24px; border-bottom: 1px solid var(--border-color); padding-bottom: 16px; }
+                        h1 { font-size: 24px; font-weight: 700; margin-bottom: 6px; }
+                        .meta { color: var(--text-secondary); font-size: 13px; }
+                        .kpi-row { display: flex; gap: 16px; margin: 20px 0 24px; flex-wrap: wrap; }
+                        .kpi-box {
+                            flex: 1;
+                            min-width: 180px;
+                            padding: 14px 18px;
+                            background-color: var(--surface-color);
+                            border: 1px solid var(--border-color);
+                            border-radius: var(--card-radius);
+                        }
+                        .kpi-val { font-size: 22px; font-weight: 700; color: var(--text-primary); }
+                        .kpi-lbl { font-size: 12px; color: var(--text-secondary); text-transform: uppercase; margin-top: 4px; }
+                        table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 12px; }
+                        th {
+                            text-align: left;
+                            padding: 10px 12px;
+                            background-color: var(--surface-color);
+                            border-bottom: 2px solid var(--border-color);
+                            color: var(--text-secondary);
+                            font-weight: 600;
+                        }
+                        td { padding: 9px 12px; border-bottom: 1px solid var(--border-color); vertical-align: middle; }
+                        .num { text-align: right; }
+                        .chk { width: 36px; text-align: center; }
+                        .status-badge {
+                            display: inline-block;
+                            font-weight: 600;
+                            font-size: 11px;
+                            padding: 2px 7px;
+                            border-radius: 4px;
+                            text-transform: uppercase;
+                        }
+                        .status-trade { background: #bc8cff26; color: var(--trade-color); }
+                        .status-sale { background: #3fb95026; color: var(--sale-color); }
+                        .status-dup { background: #1f6feb26; color: var(--accent-color); }
+                        .location-tag { color: var(--accent-color); font-weight: 500; }
+                        .empty-box {
+                            text-align: center;
+                            padding: 48px 24px;
+                            background: var(--surface-color);
+                            border: 1px dashed var(--border-color);
+                            border-radius: var(--card-radius);
+                            color: var(--text-secondary);
+                            margin-top: 24px;
+                        }
+                        @media print {
+                            body { background: #fff !important; color: #000 !important; padding: 1.5cm; }
+                            .kpi-box { border: 1px solid #ccc; background: none; }
+                            th { background: #eee !important; color: #000 !important; }
+                            td { border-bottom: 1px solid #ddd !important; }
+                        }
+                    </style>
+                </head>
+                <body>
+                    <div class="container">
+                        <header>
+                            <h1>Duplicates, Traders & Disposal Sheet</h1>
+                            <div class="meta">Generated: {{ report.generatedAt }} | Base Currency: {{ currency.code }}</div>
+                        </header>
+
+                        <div class="kpi-row">
+                            <div class="kpi-box">
+                                <div class="kpi-val">{{ summary.duplicateCount }}</div>
+                                <div class="kpi-lbl">Surplus References</div>
+                            </div>
+                            <div class="kpi-box">
+                                <div class="kpi-val">{{ summary.totalDuplicateQuantity }}</div>
+                                <div class="kpi-lbl">Total Copies Available</div>
+                            </div>
+                            {% if not parameters.redact_financials %}
+                            <div class="kpi-box">
+                                <div class="kpi-val">{{ currency.symbol }}{{ summary.totalDuplicateValuation }}</div>
+                                <div class="kpi-lbl">Estimated Trade / Sale Value</div>
+                            </div>
+                            {% endif %}
+                            <div class="kpi-box">
+                                <div class="kpi-val">{{ summary.totalItems }}</div>
+                                <div class="kpi-lbl">Total Records Filtered</div>
+                            </div>
+                        </div>
+
+                        {% set dup_list = summary.duplicateItems %}
+                        {% if dup_list is not empty %}
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th class="chk">[ &check; ]</th>
+                                    <th>Storage Location</th>
+                                    <th>Catalog Code</th>
+                                    <th>Item Title</th>
+                                    <th>Country / Year</th>
+                                    <th>Condition</th>
+                                    <th class="num">Available Qty</th>
+                                    <th>Status</th>
+                                    {% if not parameters.redact_financials %}
+                                    <th class="num">Asking / Market Price</th>
+                                    {% endif %}
+                                    <th>Deal Notes</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in dup_list %}
+                                <tr>
+                                    <td class="chk">[&nbsp;&nbsp;&nbsp;]</td>
+                                    <td class="location-tag">{% if not parameters.redact_locations and item.locationName is not empty %}{{ item.locationName }}{% else %}Unassigned / Box{% endif %}</td>
+                                    <td><strong>{{ item.catalogCode }}</strong></td>
+                                    <td>{{ item.title }}</td>
+                                    <td>{{ item.countryName }}{% if item.issueYear %} ({{ item.issueYear }}){% endif %}</td>
+                                    <td>{{ item.conditionName }}{% if item.conditionCode %} ({{ item.conditionCode }}){% endif %}</td>
+                                    <td class="num"><strong>{{ item.quantity }}</strong></td>
+                                    <td>
+                                        {% if item.status == 'FOR_SALE' %}
+                                        <span class="status-badge status-sale">For Sale</span>
+                                        {% elseif item.status == 'TRADED' %}
+                                        <span class="status-badge status-trade">Traded</span>
+                                        {% else %}
+                                        <span class="status-badge status-dup">Surplus ({{ item.quantity }}x)</span>
+                                        {% endif %}
+                                    </td>
+                                    {% if not parameters.redact_financials %}
+                                    <td class="num">{{ item.currentValue is not null ? (currency.symbol ~ item.currentValue) : (item.purchasePrice is not null ? (currency.symbol ~ item.purchasePrice) : '-') }}</td>
+                                    {% endif %}
+                                    <td style="color:var(--text-secondary); font-size:12px;"></td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                        {% else %}
+                        <div class="empty-box">
+                            <h3>No Duplicates or Trade Items Found</h3>
+                            <p>No items in the current selection have a quantity greater than 1 or a status of TRADED or FOR_SALE.</p>
+                        </div>
+                        {% endif %}
+                    </div>
+                </body>
+                </html>
+                """.trimIndent(),
+        )
+
+    /**
+     * Executive collection KPI dashboard responsive HTML report.
+     */
+    val COLLECTION_DASHBOARD_HTML =
+        ReportDefinitionModel(
+            id = "sys_rep_collection_dashboard",
+            name = "Executive Collection KPI Dashboard",
+            description = "High-level executive overview with top-line KPI cards, crown jewel top-10 leaderboard, country breakdown, and condition grade distribution.",
+            reportType = ReportType.VALUATION,
+            executionMode = ReportExecutionMode.SINGLE_FILE,
+            outputFormat = ReportOutputFormat.HTML,
+            isSystem = true,
+            isFavorite = true,
+            sortOrder = 11L,
+            templateContent =
+                """
+                <!DOCTYPE html>
+                <html lang="en">
+                <head>
+                    <meta charset="UTF-8">
+                    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                    <title>Executive Collection KPI Dashboard</title>
+                    <style>
+                        :root {
+                            --bg-color: #0d1117;
+                            --surface-color: #161b22;
+                            --surface-hover: #21262d;
+                            --border-color: #30363d;
+                            --text-primary: #f0f6fc;
+                            --text-secondary: #8b949e;
+                            --accent-color: #58a6ff;
+                            --green-color: #3fb950;
+                            --red-color: #f85149;
+                            --gold-color: #d29922;
+                            --card-radius: 10px;
+                        }
+                        @media (prefers-color-scheme: light) {
+                            :root {
+                                --bg-color: #f6f8fa;
+                                --surface-color: #ffffff;
+                                --surface-hover: #f3f4f6;
+                                --border-color: #d0d7de;
+                                --text-primary: #1f2328;
+                                --text-secondary: #656d76;
+                                --accent-color: #0969da;
+                                --green-color: #1a7f37;
+                                --red-color: #cf222e;
+                                --gold-color: #9a6700;
+                            }
+                        }
+                        * { box-sizing: border-box; margin: 0; padding: 0; }
+                        body {
+                            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+                            background-color: var(--bg-color);
+                            color: var(--text-primary);
+                            padding: 32px;
+                            line-height: 1.5;
+                        }
+                        .container { max-width: 1280px; margin: 0 auto; }
+                        header {
+                            margin-bottom: 24px;
+                            border-bottom: 1px solid var(--border-color);
+                            padding-bottom: 20px;
+                            display: flex;
+                            justify-content: space-between;
+                            align-items: flex-end;
+                            flex-wrap: wrap;
+                            gap: 12px;
+                        }
+                        h1 { font-size: 26px; font-weight: 700; }
+                        .meta { color: var(--text-secondary); font-size: 13px; }
+                        .kpi-grid {
+                            display: grid;
+                            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+                            gap: 16px;
+                            margin-bottom: 32px;
+                        }
+                        .kpi-card {
+                            background-color: var(--surface-color);
+                            border: 1px solid var(--border-color);
+                            border-radius: var(--card-radius);
+                            padding: 16px 20px;
+                        }
+                        .kpi-val { font-size: 24px; font-weight: 700; color: var(--text-primary); }
+                        .kpi-lbl { font-size: 11px; color: var(--text-secondary); text-transform: uppercase; margin-top: 4px; font-weight: 600; }
+                        .positive { color: var(--green-color) !important; }
+                        .negative { color: var(--red-color) !important; }
+                        .dashboard-grid {
+                            display: grid;
+                            grid-template-columns: 3fr 2fr;
+                            gap: 24px;
+                            margin-bottom: 32px;
+                        }
+                        @media (max-width: 900px) {
+                            .dashboard-grid { grid-template-columns: 1fr; }
+                        }
+                        .section-card {
+                            background-color: var(--surface-color);
+                            border: 1px solid var(--border-color);
+                            border-radius: var(--card-radius);
+                            padding: 20px;
+                        }
+                        .section-title {
+                            font-size: 16px;
+                            font-weight: 700;
+                            margin-bottom: 16px;
+                            display: flex;
+                            align-items: center;
+                            justify-content: space-between;
+                        }
+                        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+                        th {
+                            text-align: left;
+                            padding: 8px 10px;
+                            border-bottom: 2px solid var(--border-color);
+                            color: var(--text-secondary);
+                            font-size: 12px;
+                        }
+                        td { padding: 9px 10px; border-bottom: 1px solid var(--border-color); }
+                        .num { text-align: right; }
+                        .rank-badge {
+                            display: inline-block;
+                            width: 22px;
+                            height: 22px;
+                            line-height: 22px;
+                            text-align: center;
+                            border-radius: 50%;
+                            background: var(--surface-hover);
+                            font-size: 11px;
+                            font-weight: 700;
+                            color: var(--accent-color);
+                        }
+                        .bar-container { display: flex; align-items: center; gap: 8px; }
+                        .bar-bg { flex: 1; height: 8px; background: var(--surface-hover); border-radius: 4px; overflow: hidden; }
+                        .bar-fill { height: 100%; background: var(--accent-color); border-radius: 4px; }
+                        @media print {
+                            body { background: #fff !important; color: #000 !important; padding: 1cm; }
+                            .kpi-card, .section-card { border: 1px solid #ddd; background: none; }
+                            th { background: #f5f5f5 !important; color: #000 !important; }
+                            .dashboard-grid { display: block; }
+                            .section-card { margin-bottom: 20px; page-break-inside: avoid; }
+                        }
+                    </style>
+                </head>
+                <body>
+                    <div class="container">
+                        <header>
+                            <div>
+                                <h1>Executive Collection KPI Dashboard</h1>
+                                <div class="meta">Generated: {{ report.generatedAt }} | Base Currency: {{ currency.code }}</div>
+                            </div>
+                            <div class="meta">Omnix Collection Intelligence</div>
+                        </header>
+
+                        <div class="kpi-grid">
+                            <div class="kpi-card">
+                                <div class="kpi-val">{{ summary.totalItems }}</div>
+                                <div class="kpi-lbl">Total Catalog Items</div>
+                            </div>
+                            <div class="kpi-card">
+                                <div class="kpi-val">{{ summary.totalQuantity }}</div>
+                                <div class="kpi-lbl">Physical Specimens</div>
+                            </div>
+                            {% if not parameters.redact_financials %}
+                            <div class="kpi-card">
+                                <div class="kpi-val">{{ currency.symbol }}{{ summary.totalCurrentValue }}</div>
+                                <div class="kpi-lbl">Portfolio Valuation</div>
+                            </div>
+                            <div class="kpi-card">
+                                <div class="kpi-val">{{ currency.symbol }}{{ summary.totalPurchaseCost }}</div>
+                                <div class="kpi-lbl">Total Cost Basis</div>
+                            </div>
+                            <div class="kpi-card">
+                                <div class="kpi-val {% if summary.totalUnrealizedGain < 0 %}negative{% else %}positive{% endif %}">
+                                    {{ currency.symbol }}{{ summary.totalUnrealizedGain }}
+                                </div>
+                                <div class="kpi-lbl">Net Equity / Gain</div>
+                            </div>
+                            <div class="kpi-card">
+                                <div class="kpi-val {% if summary.netReturnPercentage < 0 %}negative{% else %}positive{% endif %}">
+                                    {{ summary.netReturnPercentage }}%
+                                </div>
+                                <div class="kpi-lbl">Net Return (ROI)</div>
+                            </div>
+                            {% endif %}
+                        </div>
+
+                        <div class="dashboard-grid">
+                            <!-- Top 10 Most Valuable Items Leaderboard -->
+                            <div class="section-card">
+                                <div class="section-title">
+                                    <span>👑 Crown Jewels: Top 10 Most Valuable Items</span>
+                                    <span style="font-size:12px; color:var(--text-secondary); font-weight:normal;">Ranked by market valuation</span>
+                                </div>
+                                {% set top_items = summary.topValuableItems %}
+                                {% if top_items is not empty %}
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th style="width:32px;">#</th>
+                                            <th style="width:38px;"></th>
+                                            <th>Item Title</th>
+                                            <th>Catalog Code</th>
+                                            <th>Country</th>
+                                            <th>Condition</th>
+                                            {% if not parameters.redact_financials %}
+                                            <th class="num">Valuation</th>
+                                            {% endif %}
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for item in top_items %}
+                                        <tr>
+                                            <td><span class="rank-badge">{{ loop.index + 1 }}</span></td>
+                                            <td style="width:38px; text-align:center;">
+                                                {% if item.imagePath is not empty %}
+                                                <img src="{{ item.imagePath }}" style="width:30px; height:30px; object-fit:contain; border-radius:3px; border:1px solid var(--border-color);" alt="{{ item.title }}">
+                                                {% endif %}
+                                            </td>
+                                            <td><strong>{{ item.title }}</strong></td>
+                                            <td>{{ item.catalogCode }}</td>
+                                            <td>{{ item.countryName }}{% if item.issueYear %} ({{ item.issueYear }}){% endif %}</td>
+                                            <td>{{ item.conditionName }}</td>
+                                            {% if not parameters.redact_financials %}
+                                            <td class="num"><strong>{{ currency.symbol }}{{ item.currentValue }}</strong></td>
+                                            {% endif %}
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                                {% else %}
+                                <div style="color:var(--text-secondary); font-size:13px; padding:20px; text-align:center;">No item valuation data recorded.</div>
+                                {% endif %}
+                            </div>
+
+                            <!-- Country & Geographic Distribution -->
+                            <div class="section-card">
+                                <div class="section-title">
+                                    <span>🌍 Country Distribution</span>
+                                    <span style="font-size:12px; color:var(--text-secondary); font-weight:normal;">Specimen count & share</span>
+                                </div>
+                                {% set countries = summary.countryBreakdown %}
+                                {% if countries is not empty %}
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Country</th>
+                                            <th class="num">Count</th>
+                                            <th style="width:100px;">Share</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for c in countries %}
+                                        <tr>
+                                            <td><strong>{{ c.country }}</strong></td>
+                                            <td class="num">{{ c.count }}</td>
+                                            <td>
+                                                <div class="bar-container">
+                                                    <div class="bar-bg"><div class="bar-fill" style="width: {{ c.percentage }}%;"></div></div>
+                                                    <span style="font-size:11px; width:34px; text-align:right;">{{ c.percentage }}%</span>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                                {% else %}
+                                <div style="color:var(--text-secondary); font-size:13px; padding:20px; text-align:center;">No country data available.</div>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <div class="dashboard-grid">
+                            <!-- Condition Distribution -->
+                            <div class="section-card">
+                                <div class="section-title">
+                                    <span>⭐ Condition Grade Distribution</span>
+                                    <span style="font-size:12px; color:var(--text-secondary); font-weight:normal;">Quality breakdown</span>
+                                </div>
+                                {% set conditions = summary.conditionBreakdown %}
+                                {% if conditions is not empty %}
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Condition</th>
+                                            <th class="num">Items</th>
+                                            <th style="width:120px;">Percentage</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for cond in conditions %}
+                                        <tr>
+                                            <td><strong>{{ cond.condition }}</strong></td>
+                                            <td class="num">{{ cond.count }}</td>
+                                            <td>
+                                                <div class="bar-container">
+                                                    <div class="bar-bg"><div class="bar-fill" style="width: {{ cond.percentage }}%; background: var(--green-color);"></div></div>
+                                                    <span style="font-size:11px; width:34px; text-align:right;">{{ cond.percentage }}%</span>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                                {% else %}
+                                <div style="color:var(--text-secondary); font-size:13px; padding:20px; text-align:center;">No condition data recorded.</div>
+                                {% endif %}
+                            </div>
+
+                            <!-- Collection Status Summary -->
+                            <div class="section-card">
+                                <div class="section-title">
+                                    <span>📊 Collection Status Overview</span>
+                                    <span style="font-size:12px; color:var(--text-secondary); font-weight:normal;">Inventory breakdown</span>
+                                </div>
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Status</th>
+                                            <th class="num">Count</th>
+                                            <th class="num">Status Note</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td><strong>Owned & In Collection</strong></td>
+                                            <td class="num"><strong>{{ summary.ownedCount }}</strong></td>
+                                            <td class="num" style="color:var(--green-color);">Physical Specimen</td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Wanted / Wishlist Targets</strong></td>
+                                            <td class="num"><strong>{{ summary.wantedCount }}</strong></td>
+                                            <td class="num" style="color:var(--accent-color);">Target Acquisition</td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Sold / Disposed</strong></td>
+                                            <td class="num"><strong>{{ summary.soldCount }}</strong></td>
+                                            <td class="num" style="color:var(--text-secondary);">Realized Outflow</td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Certified / Graded</strong></td>
+                                            <td class="num"><strong>{{ summary.certifiedCount }}</strong></td>
+                                            <td class="num" style="color:var(--gold-color);">3rd Party Encapsulated</td>
+                                        </tr>
+                                        <tr>
+                                            <td><strong>Duplicate / Surplus Copies</strong></td>
+                                            <td class="num"><strong>{{ summary.duplicateCount }}</strong></td>
+                                            <td class="num" style="color:var(--accent-color);">Available for Trade</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </body>
+                </html>
+                """.trimIndent(),
+        )
+
+    /**
+     * Album and stockbook index sheet printable HTML report.
+     */
+    val LOCATION_INDEX_SHEET_HTML =
+        ReportDefinitionModel(
+            id = "sys_rep_location_index_sheet",
+            name = "Album & Stockbook Index Sheet",
+            description = "Compact physical binder insert sheet grouped by storage location hierarchy with catalog codes, years, face values, and condition grades.",
+            reportType = ReportType.INVENTORY,
+            executionMode = ReportExecutionMode.SINGLE_FILE,
+            outputFormat = ReportOutputFormat.HTML,
+            isSystem = true,
+            sortOrder = 12L,
+            templateContent =
+                """
+                <!DOCTYPE html>
+                <html lang="en">
+                <head>
+                    <meta charset="UTF-8">
+                    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                    <title>Album & Stockbook Index Sheet</title>
+                    <style>
+                        body {
+                            font-family: 'Helvetica Neue', Arial, sans-serif;
+                            margin: 30px;
+                            font-size: 12px;
+                            color: #1f2328;
+                            background: #ffffff;
+                            line-height: 1.4;
+                        }
+                        .container { max-width: 1100px; margin: 0 auto; }
+                        header {
+                            border-bottom: 2px solid #24292f;
+                            padding-bottom: 12px;
+                            margin-bottom: 20px;
+                            display: flex;
+                            justify-content: space-between;
+                            align-items: flex-end;
+                        }
+                        h1 { font-size: 22px; font-weight: 700; color: #24292f; margin-bottom: 4px; }
+                        .meta { font-size: 11px; color: #57606a; }
+                        .location-section {
+                            margin-bottom: 28px;
+                            page-break-inside: avoid;
+                            break-inside: avoid;
+                        }
+                        .location-header {
+                            background-color: #f6f8fa;
+                            border: 1px solid #d0d7de;
+                            border-left: 4px solid #0969da;
+                            padding: 8px 14px;
+                            font-size: 14px;
+                            font-weight: 700;
+                            color: #24292f;
+                            margin-bottom: 8px;
+                            display: flex;
+                            justify-content: space-between;
+                            align-items: center;
+                        }
+                        .count-pill {
+                            font-size: 11px;
+                            font-weight: 600;
+                            background: #eaeef2;
+                            color: #57606a;
+                            padding: 2px 8px;
+                            border-radius: 12px;
+                        }
+                        table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 10px; }
+                        th {
+                            text-align: left;
+                            padding: 6px 8px;
+                            background-color: #f6f8fa;
+                            border-bottom: 1px solid #d0d7de;
+                            color: #57606a;
+                            font-weight: 600;
+                            font-size: 11px;
+                            text-transform: uppercase;
+                        }
+                        td { padding: 5px 8px; border-bottom: 1px solid #eaeef2; vertical-align: middle; }
+                        tr:nth-child(even) td { background-color: #fafbfc; }
+                        .code-col { font-weight: 700; width: 110px; color: #0969da; }
+                        .year-col { width: 55px; }
+                        .val-col { width: 80px; }
+                        .cond-col { width: 120px; }
+                        .qty-col { width: 45px; text-align: right; }
+                        .idx-col { width: 35px; color: #8c959f; font-size: 11px; }
+                        @media print {
+                            body { margin: 1cm; font-size: 10.5px; }
+                            .location-section { page-break-inside: avoid; break-inside: avoid; }
+                            .location-header { background-color: #f0f0f0 !important; }
+                            tr:nth-child(even) td { background-color: #f9f9f9 !important; }
+                        }
+                    </style>
+                </head>
+                <body>
+                    <div class="container">
+                        <header>
+                            <div>
+                                <h1>Album & Stockbook Index Sheet</h1>
+                                <div class="meta">Inventory Index | Generated: {{ report.generatedAt }}</div>
+                            </div>
+                            <div class="meta" style="text-align:right;">
+                                <strong>{{ summary.totalItems }} Total Items</strong> • <strong>{{ summary.totalQuantity }} Specimens</strong>
+                            </div>
+                        </header>
+
+                        {% set loc_groups = summary.locationGroups %}
+                        {% for group in loc_groups %}
+                        <div class="location-section">
+                            <div class="location-header">
+                                <span>📁 {{ group.locationName }}</span>
+                                <span class="count-pill">{{ group.count }} item{% if group.count != 1 %}s{% endif %}</span>
+                            </div>
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th class="idx-col">#</th>
+                                        <th class="code-col">Catalog Code</th>
+                                        <th class="year-col">Year</th>
+                                        <th class="val-col">Face Value</th>
+                                        <th>Title / Description</th>
+                                        <th>Country</th>
+                                        <th class="cond-col">Condition</th>
+                                        <th class="qty-col">Qty</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for item in group.items %}
+                                    <tr>
+                                        <td class="idx-col">{{ loop.index + 1 }}</td>
+                                        <td class="code-col">{{ item.catalogCode }}</td>
+                                        <td class="year-col">{{ item.issueYear }}</td>
+                                        <td class="val-col">{{ item.faceValue }}</td>
+                                        <td>{{ item.title }}</td>
+                                        <td>{{ item.countryName }}</td>
+                                        <td class="cond-col">{{ item.conditionName }}{% if item.conditionCode %} ({{ item.conditionCode }}){% endif %}</td>
+                                        <td class="qty-col">{{ item.quantity }}</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </body>
+                </html>
+                """.trimIndent(),
+        )
+
+    /**
+     * Catalog completion and gap checklist printable HTML report.
+     */
+    val COMPLETION_CHECKLIST_HTML =
+        ReportDefinitionModel(
+            id = "sys_rep_completion_checklist",
+            name = "Catalog Completion & Gap Checklist",
+            description = "Chronological completion checklist showing owned vs missing catalog gaps with status badges and completion progress bar.",
+            reportType = ReportType.CATALOG,
+            executionMode = ReportExecutionMode.SINGLE_FILE,
+            outputFormat = ReportOutputFormat.HTML,
+            isSystem = true,
+            sortOrder = 13L,
+            templateContent =
+                """
+                <!DOCTYPE html>
+                <html lang="en">
+                <head>
+                    <meta charset="UTF-8">
+                    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                    <title>Catalog Completion & Gap Checklist</title>
+                    <style>
+                        :root {
+                            --bg-color: #0d1117;
+                            --surface-color: #161b22;
+                            --surface-hover: #21262d;
+                            --border-color: #30363d;
+                            --text-primary: #f0f6fc;
+                            --text-secondary: #8b949e;
+                            --accent-color: #58a6ff;
+                            --green-color: #3fb950;
+                            --wanted-color: #d29922;
+                            --missing-color: #8b949e;
+                            --card-radius: 8px;
+                        }
+                        @media (prefers-color-scheme: light) {
+                            :root {
+                                --bg-color: #f6f8fa;
+                                --surface-color: #ffffff;
+                                --surface-hover: #f3f4f6;
+                                --border-color: #d0d7de;
+                                --text-primary: #1f2328;
+                                --text-secondary: #656d76;
+                                --accent-color: #0969da;
+                                --green-color: #1a7f37;
+                                --wanted-color: #9a6700;
+                                --missing-color: #656d76;
+                            }
+                        }
+                        * { box-sizing: border-box; margin: 0; padding: 0; }
+                        body {
+                            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+                            background-color: var(--bg-color);
+                            color: var(--text-primary);
+                            padding: 32px;
+                            line-height: 1.5;
+                        }
+                        .container { max-width: 1200px; margin: 0 auto; }
+                        header { margin-bottom: 24px; border-bottom: 1px solid var(--border-color); padding-bottom: 18px; }
+                        h1 { font-size: 24px; font-weight: 700; margin-bottom: 6px; }
+                        .meta { color: var(--text-secondary); font-size: 13px; }
+                        .progress-box {
+                            background-color: var(--surface-color);
+                            border: 1px solid var(--border-color);
+                            border-radius: var(--card-radius);
+                            padding: 20px;
+                            margin-bottom: 28px;
+                        }
+                        .progress-header {
+                            display: flex;
+                            justify-content: space-between;
+                            align-items: center;
+                            margin-bottom: 12px;
+                        }
+                        .progress-title { font-size: 16px; font-weight: 700; }
+                        .progress-stat { font-size: 18px; font-weight: 700; color: var(--green-color); }
+                        .bar-bg { width: 100%; height: 12px; background: var(--surface-hover); border-radius: 6px; overflow: hidden; }
+                        .bar-fill { height: 100%; background: var(--green-color); border-radius: 6px; transition: width 0.3s; }
+                        .progress-pills { display: flex; gap: 16px; margin-top: 14px; flex-wrap: wrap; }
+                        .pill { font-size: 12px; color: var(--text-secondary); }
+                        .pill strong { color: var(--text-primary); }
+                        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+                        th {
+                            text-align: left;
+                            padding: 10px 12px;
+                            background-color: var(--surface-color);
+                            border-bottom: 2px solid var(--border-color);
+                            color: var(--text-secondary);
+                            font-weight: 600;
+                        }
+                        td { padding: 9px 12px; border-bottom: 1px solid var(--border-color); vertical-align: middle; }
+                        .badge {
+                            display: inline-block;
+                            font-size: 11px;
+                            font-weight: 700;
+                            padding: 3px 8px;
+                            border-radius: 4px;
+                            text-transform: uppercase;
+                            letter-spacing: 0.5px;
+                        }
+                        .badge-owned { background: #3fb95026; color: var(--green-color); }
+                        .badge-wanted { background: #d2992226; color: var(--wanted-color); }
+                        .badge-missing { background: #8b949e26; color: var(--missing-color); border: 1px dashed var(--border-color); }
+                        @media print {
+                            body { background: #fff !important; color: #000 !important; padding: 1.5cm; }
+                            .progress-box { border: 1px solid #ccc; background: none; }
+                            th { background: #eee !important; color: #000 !important; }
+                            td { border-bottom: 1px solid #ddd !important; }
+                        }
+                    </style>
+                </head>
+                <body>
+                    <div class="container">
+                        <header>
+                            <h1>Catalog Completion & Gap Checklist</h1>
+                            <div class="meta">Generated: {{ report.generatedAt }} | Scope: {{ report.name }}</div>
+                        </header>
+
+                        <div class="progress-box">
+                            <div class="progress-header">
+                                <span class="progress-title">Collection Completion</span>
+                                <span class="progress-stat">{{ summary.completionPercentage }}% Complete</span>
+                            </div>
+                            <div class="bar-bg">
+                                <div class="bar-fill" style="width: {{ summary.completionPercentage }}%;"></div>
+                            </div>
+                            <div class="progress-pills">
+                                <span class="pill">Owned: <strong>{{ summary.ownedCount }}</strong></span>
+                                <span class="pill">Wanted: <strong>{{ summary.wantedCount }}</strong></span>
+                                <span class="pill">Missing: <strong>{{ summary.missingCount }}</strong></span>
+                                <span class="pill">Total References: <strong>{{ summary.totalItems }}</strong></span>
+                            </div>
+                        </div>
+
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th style="width:120px;">Catalog Code</th>
+                                    <th style="width:60px;">Year</th>
+                                    <th style="width:90px;">Face Value</th>
+                                    <th>Title / Description</th>
+                                    <th>Country</th>
+                                    <th style="width:140px;">Status</th>
+                                    <th>Owned Condition</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for item in items %}
+                                <tr>
+                                    <td><strong>{{ item.catalogCode }}</strong></td>
+                                    <td>{{ item.issueYear }}</td>
+                                    <td>{{ item.faceValue }}</td>
+                                    <td>{{ item.title }}</td>
+                                    <td>{{ item.countryName }}</td>
+                                    <td>
+                                        {% if item.status == 'OWNED' %}
+                                        <span class="badge badge-owned">&check; Owned</span>
+                                        {% elseif item.status == 'WANTED' %}
+                                        <span class="badge badge-wanted">&starf; Wanted</span>
+                                        {% else %}
+                                        <span class="badge badge-missing">&#9675; Missing</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if item.status == 'OWNED' %}
+                                        {{ item.conditionName }}{% if item.conditionCode %} ({{ item.conditionCode }}){% endif %}
+                                        {% else %}
+                                        <span style="color:var(--text-secondary);">-</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </body>
+                </html>
+                """.trimIndent(),
+        )
+
+    /**
      * List of all system report definitions to seed into new or upgraded databases.
      */
     val ALL_SYSTEM_REPORTS =
@@ -831,5 +1931,10 @@ object BuiltInReports {
             FINANCIAL_PERFORMANCE_HTML,
             FULL_INVENTORY_CSV,
             INTERACTIVE_DIGITAL_EXHIBIT_HTML,
+            CERTIFIED_REGISTRY_HTML,
+            DUPLICATES_TRADERS_HTML,
+            COLLECTION_DASHBOARD_HTML,
+            LOCATION_INDEX_SHEET_HTML,
+            COMPLETION_CHECKLIST_HTML,
         )
 }

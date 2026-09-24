@@ -45,7 +45,7 @@ private val parametersJson = Json { ignoreUnknownKeys = true }
  * Supports both [ReportExecutionMode.SINGLE_FILE] (HTML, CSV, Markdown, Text) and
  * [ReportExecutionMode.DIRECTORY_BUNDLE] (Astro/Hugo static website generation).
  */
-@Suppress("LongParameterList")
+@Suppress("LongParameterList", "LargeClass")
 class GenerateReportUseCase(
     private val inventoryRepository: InventoryRepository,
     private val referenceItemsRepository: ReferenceItemsRepository,
@@ -171,6 +171,19 @@ class GenerateReportUseCase(
         redactCertNumbers: Boolean,
         redactPrivateNotes: Boolean,
     ): List<MutableMap<String, Any?>> {
+        if (report.id == "sys_rep_completion_checklist") {
+            return fetchChecklistItems(
+                report = report,
+                effectiveCategory = effectiveCategory,
+                query = query,
+                sortQuery = sortQuery,
+                redactFinancials = redactFinancials,
+                redactLocations = redactLocations,
+                redactCertNumbers = redactCertNumbers,
+                redactPrivateNotes = redactPrivateNotes,
+            )
+        }
+
         val rawInventoryItems =
             inventoryRepository.searchInventoryItemsPaged(
                 query = query,
@@ -205,6 +218,108 @@ class GenerateReportUseCase(
         return refItems.map { ref -> mapReferenceItemToContext(ref, report.categoryName) }
     }
 
+    private suspend fun fetchChecklistItems(
+        report: ReportDefinitionModel,
+        effectiveCategory: String?,
+        query: String,
+        sortQuery: String?,
+        redactFinancials: Boolean,
+        redactLocations: Boolean,
+        redactCertNumbers: Boolean,
+        redactPrivateNotes: Boolean,
+    ): List<MutableMap<String, Any?>> {
+        val refItems =
+            referenceItemsRepository.searchReferenceItemsPaged(
+                query = query,
+                limit = 100000L,
+                offset = 0L,
+                categoryId = effectiveCategory,
+                sortQuery = sortQuery,
+            ).firstOrNull() ?: emptyList()
+
+        val rawInventoryItems =
+            inventoryRepository.searchInventoryItemsPaged(
+                query = query,
+                limit = 100000L,
+                offset = 0L,
+                categoryId = effectiveCategory,
+                sortQuery = null,
+            )
+
+        if (refItems.isEmpty()) {
+            return rawInventoryItems.map { details ->
+                mapInventoryItemToContext(
+                    details = details,
+                    defaultCategoryName = report.categoryName,
+                    redactFinancials = redactFinancials,
+                    redactLocations = redactLocations,
+                    redactCertNumbers = redactCertNumbers,
+                    redactPrivateNotes = redactPrivateNotes,
+                )
+            }
+        }
+
+        val invByRef =
+            rawInventoryItems.filter { !it.inventoryItem.referenceItemId.isNullOrBlank() }
+                .groupBy { it.inventoryItem.referenceItemId!! }
+
+        val result = mutableListOf<MutableMap<String, Any?>>()
+        val coveredInvIds = mutableSetOf<String>()
+
+        for (ref in refItems) {
+            val matchingInvs = invByRef[ref.id] ?: emptyList()
+            if (matchingInvs.isEmpty()) {
+                val refCtx = mapReferenceItemToContext(ref, report.categoryName)
+                refCtx["status"] = "MISSING"
+                result.add(refCtx)
+            } else {
+                val owned =
+                    matchingInvs.firstOrNull {
+                        it.inventoryItem.status == org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED ||
+                            it.inventoryItem.status == org.edranor.omnix.feature.inventory.domain.InventoryStatus.TRADED ||
+                            it.inventoryItem.status == org.edranor.omnix.feature.inventory.domain.InventoryStatus.IN_TRANSIT
+                    }
+                val bestInv =
+                    owned ?: matchingInvs.firstOrNull {
+                        it.inventoryItem.status == org.edranor.omnix.feature.inventory.domain.InventoryStatus.WANTED
+                    } ?: matchingInvs.first()
+
+                coveredInvIds.add(bestInv.inventoryItem.id)
+                val itemCtx =
+                    mapInventoryItemToContext(
+                        details = bestInv,
+                        defaultCategoryName = report.categoryName,
+                        redactFinancials = redactFinancials,
+                        redactLocations = redactLocations,
+                        redactCertNumbers = redactCertNumbers,
+                        redactPrivateNotes = redactPrivateNotes,
+                    )
+                if (owned != null) {
+                    itemCtx["status"] = "OWNED"
+                }
+                result.add(itemCtx)
+            }
+        }
+
+        for (inv in rawInventoryItems) {
+            val refId = inv.inventoryItem.referenceItemId
+            if (inv.inventoryItem.id !in coveredInvIds && (refId.isNullOrBlank() || refId !in invByRef)) {
+                result.add(
+                    mapInventoryItemToContext(
+                        details = inv,
+                        defaultCategoryName = report.categoryName,
+                        redactFinancials = redactFinancials,
+                        redactLocations = redactLocations,
+                        redactCertNumbers = redactCertNumbers,
+                        redactPrivateNotes = redactPrivateNotes,
+                    ),
+                )
+            }
+        }
+
+        return result
+    }
+
     private fun mapReferenceItemToContext(
         ref: org.edranor.omnix.feature.catalog.domain.ReferenceItemModel,
         defaultCategoryName: String?,
@@ -217,6 +332,7 @@ class GenerateReportUseCase(
             "categoryName" to (ref.categoryName ?: defaultCategoryName ?: ""),
             "countryName" to (ref.countryName ?: ""),
             "issueYear" to (ref.issueYear?.toString() ?: ""),
+            "faceValue" to (ref.faceValue ?: ""),
             "status" to "CATALOG",
             "conditionCode" to "",
             "conditionName" to "",
@@ -230,9 +346,11 @@ class GenerateReportUseCase(
             "realizedGainLoss" to null,
             "acquisitionDate" to null,
             "acquiredFrom" to null,
-            "certService" to null,
+            "isCertified" to false,
+            "certService" to "",
             "certNumber" to null,
-            "certGrade" to null,
+            "certGrade" to "",
+            "certUrl" to null,
             "imageHash" to ref.primaryImage,
             "imagePath" to "",
             "details" to ref.details,
@@ -259,6 +377,12 @@ class GenerateReportUseCase(
                 "summary" to summary,
                 "items" to items,
                 "parameters" to effectiveParams,
+                "topValuableItems" to (summary["topValuableItems"] ?: emptyList<Map<String, Any?>>()),
+                "countryBreakdown" to (summary["countryBreakdown"] ?: emptyList<Map<String, Any?>>()),
+                "conditionBreakdown" to (summary["conditionBreakdown"] ?: emptyList<Map<String, Any?>>()),
+                "certifiedItems" to (summary["certifiedItems"] ?: emptyList<Map<String, Any?>>()),
+                "duplicateItems" to (summary["duplicateItems"] ?: emptyList<Map<String, Any?>>()),
+                "locationGroups" to (summary["locationGroups"] ?: emptyList<Map<String, Any?>>()),
             )
         fullContext.putAll(extraContext)
 
@@ -523,7 +647,9 @@ class GenerateReportUseCase(
         val defaultSort =
             when (report.id) {
                 "sys_rep_location_audit" -> "location ASC, catalog_code ASC"
+                "sys_rep_location_index_sheet" -> "location ASC, catalog_code ASC"
                 "sys_rep_wantlist" -> "country ASC, catalog_code ASC"
+                "sys_rep_completion_checklist" -> "country ASC, issue_year ASC, catalog_code ASC"
                 else -> null
             }
         val defaultQuery =
@@ -556,6 +682,7 @@ class GenerateReportUseCase(
                 "categoryName" to (ref?.categoryName ?: defaultCategoryName ?: ""),
                 "countryName" to (ref?.countryName ?: ""),
                 "issueYear" to (ref?.issueYear?.toString() ?: ""),
+                "faceValue" to (ref?.faceValue ?: ""),
                 "status" to inv.status.name,
                 "conditionCode" to (details.conditionCode ?: inv.conditionCode ?: ""),
                 "conditionName" to (details.conditionName ?: inv.conditionName ?: ""),
@@ -602,13 +729,17 @@ class GenerateReportUseCase(
     private fun extractCertificationDetails(
         inv: org.edranor.omnix.feature.inventory.domain.InventoryItemModel,
         redactCertNumbers: Boolean,
-    ): Map<String, String?> {
+    ): Map<String, Any?> {
         val cert = inv.certification
+        val isCertified = cert != null && (!cert.service.isNullOrBlank() || !cert.certNumber.isNullOrBlank() || !cert.grade.isNullOrBlank())
         val certNum = if (redactCertNumbers) null else cert?.certNumber
+        val certUrl = if (redactCertNumbers) null else cert?.url
         return mapOf(
+            "isCertified" to isCertified,
             "certService" to (cert?.service ?: ""),
             "certNumber" to certNum,
             "certGrade" to (cert?.grade ?: ""),
+            "certUrl" to certUrl,
         )
     }
 
@@ -638,6 +769,45 @@ class GenerateReportUseCase(
         val ownedCount = items.count { it["status"] == "OWNED" }
         val wantedCount = items.count { it["status"] == "WANTED" }
         val soldCount = items.count { it["status"] == "SOLD" }
+        val missingCount = items.count { it["status"] == "MISSING" }
+
+        val netReturnPercentage =
+            if (!redactFinancials && totalPurchaseCost > 0.0) {
+                kotlin.math.round(((totalCurrentValue - totalPurchaseCost) / totalPurchaseCost) * 1000.0) / 10.0
+            } else {
+                0.0
+            }
+
+        val uniqueReferencesCount =
+            items.mapNotNull { it["referenceId"] as? String }
+                .filter { it.isNotBlank() }
+                .distinct()
+                .size
+                .let { if (it > 0) it else totalItems }
+
+        val certifiedItems =
+            items.filter { item ->
+                (item["isCertified"] as? Boolean) == true ||
+                    !(item["certNumber"] as? String)?.trim().isNullOrEmpty() ||
+                    !(item["certService"] as? String)?.trim().isNullOrEmpty()
+            }
+
+        val duplicateItems =
+            items.filter { item ->
+                val qty = (item["quantity"] as? Number)?.toInt() ?: 1
+                val status = item["status"] as? String
+                qty > 1 || status == "TRADED" || status == "FOR_SALE"
+            }
+
+        val (totalCertifiedValuation, totalCertifiedCost) = computeCertifiedTotals(certifiedItems, redactFinancials)
+        val totalDuplicateValuation = computeDuplicateValuation(duplicateItems, redactFinancials)
+
+        val completionPercentage =
+            if (totalItems > 0) {
+                kotlin.math.round((ownedCount.toDouble() / totalItems) * 1000.0) / 10.0
+            } else {
+                0.0
+            }
 
         return mapOf(
             "totalItems" to totalItems,
@@ -650,6 +820,118 @@ class GenerateReportUseCase(
             "ownedCount" to ownedCount,
             "wantedCount" to wantedCount,
             "soldCount" to soldCount,
+            "missingCount" to missingCount,
+            "netReturnPercentage" to netReturnPercentage,
+            "uniqueReferencesCount" to uniqueReferencesCount,
+            "topValuableItems" to computeTopValuableItems(items, redactFinancials),
+            "countryBreakdown" to computeCountryBreakdown(items, totalItems, redactFinancials),
+            "conditionBreakdown" to computeConditionBreakdown(items, totalItems),
+            "certifiedItems" to certifiedItems,
+            "certifiedCount" to certifiedItems.size,
+            "totalCertifiedValuation" to totalCertifiedValuation,
+            "totalCertifiedCost" to totalCertifiedCost,
+            "duplicateItems" to duplicateItems,
+            "duplicateCount" to duplicateItems.size,
+            "totalDuplicateQuantity" to duplicateItems.sumOf { (it["quantity"] as? Number)?.toInt() ?: 1 },
+            "totalDuplicateValuation" to totalDuplicateValuation,
+            "locationGroups" to computeLocationGroups(items),
+            "completionPercentage" to completionPercentage,
         )
     }
+
+    private fun computeCertifiedTotals(
+        items: List<Map<String, Any?>>,
+        redactFinancials: Boolean,
+    ): Pair<Double, Double> {
+        if (redactFinancials) return Pair(0.0, 0.0)
+        val valSum =
+            kotlin.math.round(
+                items.sumOf { (it["currentValue"] as? Number)?.toDouble() ?: 0.0 } * 100.0,
+            ) / 100.0
+        val costSum =
+            kotlin.math.round(
+                items.sumOf { (it["purchasePrice"] as? Number)?.toDouble() ?: 0.0 } * 100.0,
+            ) / 100.0
+        return Pair(valSum, costSum)
+    }
+
+    private fun computeDuplicateValuation(
+        items: List<Map<String, Any?>>,
+        redactFinancials: Boolean,
+    ): Double {
+        if (redactFinancials) return 0.0
+        return kotlin.math.round(
+            items.sumOf {
+                (it["currentValue"] as? Number)?.toDouble() ?: ((it["purchasePrice"] as? Number)?.toDouble() ?: 0.0)
+            } * 100.0,
+        ) / 100.0
+    }
+
+    private fun computeTopValuableItems(
+        items: List<Map<String, Any?>>,
+        redactFinancials: Boolean,
+    ): List<Map<String, Any?>> {
+        if (redactFinancials) return emptyList()
+        return items.filter { (it["currentValue"] as? Number)?.toDouble() != null }
+            .sortedByDescending { (it["currentValue"] as? Number)?.toDouble() ?: 0.0 }
+            .take(10)
+    }
+
+    private fun computeCountryBreakdown(
+        items: List<Map<String, Any?>>,
+        totalItems: Int,
+        redactFinancials: Boolean,
+    ): List<Map<String, Any?>> =
+        items.groupBy { (it["countryName"] as? String)?.ifBlank { "Unknown" } ?: "Unknown" }
+            .map { (country, itemList) ->
+                val count = itemList.size
+                val valSum =
+                    if (redactFinancials) {
+                        0.0
+                    } else {
+                        kotlin.math.round(
+                            itemList.sumOf {
+                                (it["currentValue"] as? Number)?.toDouble() ?: 0.0
+                            } * 100.0,
+                        ) / 100.0
+                    }
+                val percentage = if (totalItems > 0) kotlin.math.round((count.toDouble() / totalItems) * 1000.0) / 10.0 else 0.0
+                mapOf(
+                    "country" to country,
+                    "count" to count,
+                    "totalValue" to valSum,
+                    "percentage" to percentage,
+                )
+            }
+            .sortedByDescending { (it["count"] as? Int) ?: 0 }
+
+    private fun computeConditionBreakdown(
+        items: List<Map<String, Any?>>,
+        totalItems: Int,
+    ): List<Map<String, Any?>> =
+        items.groupBy {
+            (it["conditionName"] as? String)?.ifBlank { null }
+                ?: (it["conditionCode"] as? String)?.ifBlank { null }
+                ?: "Unspecified"
+        }
+            .map { (condition, itemList) ->
+                val count = itemList.size
+                val percentage = if (totalItems > 0) kotlin.math.round((count.toDouble() / totalItems) * 1000.0) / 10.0 else 0.0
+                mapOf(
+                    "condition" to condition,
+                    "count" to count,
+                    "percentage" to percentage,
+                )
+            }
+            .sortedByDescending { (it["count"] as? Int) ?: 0 }
+
+    private fun computeLocationGroups(items: List<Map<String, Any?>>): List<Map<String, Any?>> =
+        items.groupBy { (it["locationName"] as? String)?.ifBlank { "Unassigned Location" } ?: "Unassigned Location" }
+            .map { (locName, locItems) ->
+                mapOf(
+                    "locationName" to locName,
+                    "items" to locItems,
+                    "count" to locItems.size,
+                )
+            }
 }
