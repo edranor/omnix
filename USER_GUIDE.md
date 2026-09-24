@@ -37,14 +37,20 @@ This manual will guide you through the core features of the application.
    - [Catalog Item Picker & Advanced Search](#catalog-item-picker--advanced-search)
    - [Example Template](#example-template)
    - [Managing Templates](#managing-templates)
-7. [Inventory Allocation, Lifecycle & Physical Locations](#7-inventory-allocation-lifecycle--physical-locations)
+7. [Templated Reporting System & Static Website Creator](#7-templated-reporting-system--static-website-creator)
+   - [Built-In System Templates](#built-in-system-templates)
+   - [Single-File vs. Directory-Bundle SSG Modes](#single-file-vs-directory-bundle-ssg-modes)
+   - [Privacy Filtering & Public Sanitization](#privacy-filtering--public-sanitization)
+   - [Running, Previewing & Customizing Reports](#running-previewing--customizing-reports)
+8. [Inventory Allocation, Lifecycle & Physical Locations](#8-inventory-allocation-lifecycle--physical-locations)
+   - [Tabbed Allocation Dialog (Details, Financials, Certification, Photos)](#allocating--managing-inventory-items-inventoryallocationdialog)
    - [Inventory Bulk Operations & Schema Customization](#inventory-bulk-operations--schema-customization)
-8. [Settings & External Tools](#8-settings--external-tools)
+9. [Settings & External Tools](#9-settings--external-tools)
    - [General, Locations, and AlbumEasy Settings](#general-locations-and-albumeasy-settings)
    - [External Tools & Custom Plugins](#external-tools--custom-plugins)
    - [Custom Importer Scripts Manager](#custom-importer-scripts-manager)
-9. [Appendix: Database Design Architecture](#9-appendix-database-design-architecture)
-10. [Appendix: Formula Engine](#10-appendix-formula-engine)
+10. [Appendix: Database Design Architecture](#10-appendix-database-design-architecture)
+11. [Appendix: Formula Engine](#11-appendix-formula-engine)
 
 ---
 
@@ -75,6 +81,7 @@ Omnix organizes its features into a clean, collapsible side navigation drawer ac
 | **Page Sets & Reports** | ▾ *Collapsible* | |
 | ↳ *Page Sets* | Page Sets Screen | Create and curate digital album pages and compile printable PDFs via AlbumEasy. |
 | ↳ *Page Templates* | Templates Screen | Manage Jinja/Pebble page layout templates for custom album styling. |
+| ↳ *Reports* | Reports Screen | Run valuation, audit, want list, and gain/loss reports, or generate standalone web showcases and SSG directory bundles. |
 | **Database** | ▾ *Collapsible* | |
 | ↳ *Import Data...* | File Picker / Import Dialog | Non-destructive import of Omnix JSON, CSV, or QuickJS-parsed data. |
 | ↳ *Bulk Import Images...* | Bulk Image Picker | Multi-threaded bulk matcher and importer for local image folders. |
@@ -129,7 +136,9 @@ To maintain a clean and standardized catalog, Omnix uses **Reference Data**. Ref
 
 - **Categories**: Define what types of items you are collecting (e.g., Stamps, Coins). Categories are incredibly powerful because they support custom **UI Schemas** and **Validation Schemas**. This allows you to define custom dynamic fields specifically for that category. You can also assign a **Global Default Catalog** (e.g., Michel, Scott) for the category. You can also **Import** and **Export** your schemas as JSON files to easily share or back up your configurations.
 - **Countries**: Define the countries or territories of origin for your items. Countries can also store their own default catalog overrides.
-- **Denominations**: Define currencies and values (e.g., Cents, Francs, Pence).
+- **Denominations**: Define historical face values and currency units (e.g., Cents, Francs, Pence) linked to countries.
+- **Currencies & Exchange Rates**: Track modern and historical transaction currencies (`currency_rate` table) with base currency flags, symbols (e.g. `USD ($)`, `GBP (£)`, `EUR (€)`, `CAD ($)`, `AUD ($)`, `CHF`), and exchange conversion rates used across multi-currency acquisition tracking.
+- **Certification Services**: Standardize authentication and third-party grading authorities across US and UK/European markets (e.g., RPSL - Royal Philatelic Society London, BPA - British Philatelic Association, PCGS, NGC, SGC, CGC, PMG, ANACS).
 - **Conditions & Grading**: Standardize overall item conditions (e.g., Mint Never Hinged, Used, Fine). For specific categories like Stamps and Coins, Omnix also supports **Advanced Grading Schemas** (e.g., specific dropdowns for Gum, Centering, or Strike) which are automatically seeded as factory defaults and dynamically appear when allocating inventory. *(Note: To clarify, the 'factory' default settings only come into effect when a category is created, either manually or via import. Once a category exists, the defaults are only used for a reset.)*
 - **Data Sources**: Record where you acquired the data or items.
 - **Catalogs/Publishers**: Keep track of official reference catalogs (e.g., Michel, Yvert et Tellier).
@@ -663,10 +672,64 @@ PAGE_TEXT_CENTRE ({{ element.font_family }} {{ element.font_size }} "{{ element.
 1. **Templates Directory**: Configure where your `.jinja` templates are stored under **Settings > Location Settings > Templates Directory**.
 2. **Text Editor**: Omnix will launch your preferred text editor (configured in **Settings > External Tools**) when you click on a template to edit it.
 
+---
+
+## 7. Templated Reporting System & Static Website Creator
+
+Omnix features an extensible, Pebble-based reporting and static website creator engine. Accessible directly from the main navigation drawer under **Page Sets & Reports → Reports**, this system empowers collectors to generate formatted valuation documents, physical audit checklists, want lists, gain/loss accounting reports, spreadsheet exports, and even publish full static web showcases or Astro/Hugo static site generator bundles.
+
+### Built-In System Templates
+Omnix comes pre-seeded with six production-ready templates stored in SQLite (`report_definition` and `report_definition_view`):
+
+1. **Portfolio Valuation & Insurance Schedule (HTML)**:
+   - A professional tabular valuation report grouping items by category and country.
+   - Calculates aggregate purchase costs, current replacement valuations, and unrealized equity.
+   - Ready to print or export to PDF directly from any modern web browser.
+2. **Location & Inventory Audit Checklist (HTML)**:
+   - Formatted specifically for physical collection audits.
+   - Includes interactive checkboxes, physical storage locations (e.g., binders, trays, vaults), quantities, condition grades, and blank space for manual notes.
+3. **Want List / Acquisition Targets (HTML)**:
+   - Filtered specifically for items with status `WANTED`.
+   - Displays target items, catalog references, condition requirements, and maximum target acquisition budgets.
+4. **Financial Performance & Gain/Loss Summary (HTML)**:
+   - Accounting schedule for sold or traded items.
+   - Summarizes total capital invested, total realized gross proceeds, and total net profit/loss with percentage return calculations.
+5. **Complete Inventory Spreadsheet (CSV)**:
+   - Strict RFC 4180-compliant CSV export.
+   - Automatically escapes double quotes (`replace({'"': '""'})`) across text fields, providing clean, spreadsheet-ready exports for Excel, Google Sheets, or LibreOffice Calc.
+6. **Self-Contained Web Showcase (HTML)**:
+   - A modern, responsive CSS grid gallery with light/dark theme adaptation.
+   - Features real-time client-side JavaScript search and filter pills.
+   - Includes an interactive lightbox modal reading item metadata from `data-*` attributes (supporting item titles with special characters or apostrophes like *King's Head*).
+7. **Astro / Hugo SSG Directory Bundle (Directory Bundle)**:
+   - Generates a full multi-page static site generator directory structure under `Documents/Omnix/Data/Generated/<slug>_bundle/`.
+   - Writes individual Markdown files for each item with YAML frontmatter (`layout: collectible`), bundled images under `images/`, and a machine-readable `site.json` manifest.
+
+### Single-File vs. Directory-Bundle SSG Modes
+Omnix differentiates between two report execution modes via `execution_mode`:
+- **`SINGLE_FILE`**: Renders all matched items into a single document file (HTML, CSV, Markdown, or JSON) saved directly to `Documents/Omnix/Data/Generated/`.
+- **`DIRECTORY_BUNDLE`**: Generates a dedicated project folder containing individual item markdown pages, copies high-resolution image binaries from the SQLite image blob store, and generates a structured site manifest for direct deployment to GitHub Pages, Cloudflare Pages, or Netlify.
+
+### Privacy Filtering & Public Sanitization
+When publishing a collection online, privacy is paramount. Omnix's reporting engine incorporates automated **privacy sanitization** for public web showcases:
+- **Redacted Fields**: Automatically removes storage location paths, purchase prices, acquisition dates, seller identities (`acquired_from`), serial numbers, and insurance replacement amounts.
+- **Preserved Public Metadata**: Only exports public catalog references, titles, descriptions, conditions, issue dates, and specimen photos.
+
+### Running, Previewing & Customizing Reports
+From the **Reports Screen**, you can:
+- **Filter by Category & Search**: Quickly find templates by title or category.
+- **Run Report**: Generates the report and opens the **Report Viewer Dialog**.
+- **Viewer Actions**:
+  - **In-App Preview**: View HTML markup or text output directly within Omnix.
+  - **Open in Browser**: Launches your default system browser to view and print HTML reports.
+  - **Open Folder**: Opens your system file manager to inspect generated directory bundles.
+  - **Save As**: Export the report file or bundle to any folder on your device.
+  - **Copy to Clipboard**: Copies the generated content to your clipboard.
+- **Duplicate & Edit**: Clone any built-in system template to customize its Pebble markup, query filters, or output format using the built-in **Report Editor Dialog**.
 
 ---
 
-## 7. Inventory Allocation, Lifecycle & Physical Locations
+## 8. Inventory Allocation, Lifecycle & Physical Locations
 
 Omnix provides a comprehensive system for managing your physical collection, tracking condition grades, recording financial metrics, managing storage locations, and curating photos of your actual specimens. Omnix completely decouples physical inventory storage from digital album layout templates (**Page Sets**).
 
@@ -685,9 +748,11 @@ Omnix provides a comprehensive system for managing your physical collection, tra
 
 When you add a physical item to your collection (via **"Add to Collection"**, **"Add to Wishlist"**, or by editing an existing copy in the **Inventory** tab or **Inventory screen**), Omnix presents the **Inventory Allocation Dialog**.
 
-The dialog provides two primary views:
-1. **Details**: Configure lifecycle status, grading, physical storage, acquisition provenance, and complete financial metrics.
-2. **Item Photos**: When editing an existing allocated copy (or after saving an initial allocation), a dedicated **Item Photos** tab appears to manage high-resolution photos of your specific physical specimen with live side-by-side comparison against the catalog reference standard.
+To provide a structured and consistent experience across editing workflows, the dialog maintains a stable dialog size organized into four tabs:
+1. **Details**: Configure core lifecycle status, condition grading, category-specific dynamic custom attributes, storage location, and copy quantity.
+2. **Financials**: Comprehensive multi-currency acquisition accounting, valuation equity, and disposition tracking.
+3. **Certification**: Third-party authentication, certification serial numbers, numeric/text grades, and online verification links.
+4. **Item Photos**: Manage high-resolution photos of your physical specimen with live side-by-side comparison against the official catalog reference image.
 
 [![Inventory Allocation Dialog](screenshots/inventory_allocation_dialog.png)](screenshots/inventory_allocation_dialog.png)
 *Figure: Inventory Allocation Dialog ("Add to Collection") for configuring lifecycle status, condition grading, physical location, and acquisition financials.*
@@ -705,26 +770,35 @@ Omnix supports five distinct lifecycle statuses for physical specimens:
 - **Wishlist Entries (`Wanted`)**: Location is not required, as you do not yet physically possess the item.
 - **Disposed Copies (`Sold`, `Traded`)**: Physical storage location is **optional**. Once an item is sold or traded, its physical slot may be vacated while historical financial records are preserved.
 
-#### Financial Tracking & Unrealized Equity
-For all active collection items, Omnix tracks both cost basis and current market valuation:
-- **Purchase Price**: Record what you paid for the copy (or "Max Price" for wishlist targets).
+#### Financial Tracking & Unrealized Equity (`Financials` Tab)
+For all active collection items, Omnix tracks comprehensive cost basis and market valuation metrics:
+- **Currency**: Select transaction currency from your registered `currency_rate` list (e.g., USD, GBP, EUR).
+- **Purchase Price**: Record the base acquisition price (or "Max Price" for wishlist targets).
+- **Additional Costs**: Track shipping, auction buyer's premium fees, customs import duties, certification fees, or restoration costs.
+- **Total Cost Readout**: Displays the combined total cost basis:
+  $$\text{Total Cost} = \text{Purchase Price} + \text{Additional Costs}$$
+- **Original Purchase Price & Original Currency**: For items acquired abroad or in historical currencies, record the original face amount and source currency before conversion.
 - **Current Value**: Record the estimated current market replacement value or catalog valuation (`current_value`).
 - **Unrealized Gain / Loss**: Omnix automatically calculates and displays the unrealized equity:
-  $$\text{Unrealized Gain / Loss} = \text{Current Value} - \text{Purchase Price}$$
+  $$\text{Unrealized Gain / Loss} = \text{Current Value} - \text{Total Cost}$$
   The dialog renders a real-time summary badge with clear positive (`+` green) or negative (`-` red) indicators.
+- **Acquisition Source & Date**: Record vendor/dealer (`acquired_from`) and transaction date (`acquisition_date`).
 
-#### Acquisition Source / Vendor (`acquired_from`)
-Record exactly where the copy came from via the **Acquired From (Vendor / Source)** field:
-- Record vendors, auction houses (e.g., Cherrystone, Heritage, Siegel), local stamp/coin dealers, fairs, or private collectors.
-- Helps track provenance, verify receipts, and analyze dealer pricing trends over time.
+#### Third-Party Grading & Authentication (`Certification` Tab)
+For slabbed, graded, or authenticated specimens, the dedicated **Certification** tab records:
+- **Certification Service**: Select from standardized grading authorities (e.g., RPSL, BPA, PCGS, NGC, SGC, CGC, PMG, ANACS).
+- **Certification Number**: The unique serial / certificate number issued by the grading authority.
+- **Grade**: The certified grade designation (e.g., `MS 65`, `VF 80`, `Cert #12345 Genuine`).
+- **Verification URL**: Direct web link to the certification lookup page for one-click online verification.
 
 #### Realized Disposition Tracking (`Sold` and `Traded`)
-When an item is sold or exchanged, switching its status to **`Sold`** or **`Traded`** dynamically reveals dedicated disposition tracking fields:
+When an item is sold or exchanged, switching its status to **`Sold`** or **`Traded`** dynamically reveals dedicated disposition tracking fields in the **Financials** tab:
 - **Sold Price / Trade Credit**: Enter the realized sale price (`sold_price`) or trade credit / realized value.
 - **Sold Date / Trade Date**: Record the date of transaction (`sold_date`) in standard `YYYY-MM-DD` format.
-- **Buyer / Disposition Notes**: Record buyer details, auction lot numbers, transaction IDs, or exchange counterparty notes (`disposition_notes`).
+- **Sold To**: Counterparty buyer or exchange partner name.
+- **Disposition Notes**: Record buyer details, auction lot numbers, transaction IDs, or exchange counterparty notes (`disposition_notes`).
 - **Realized Gain / Loss**: Omnix immediately calculates the realized profit or loss on the transaction:
-  $$\text{Realized Gain / Loss} = \text{Sold Price} - \text{Purchase Price}$$
+  $$\text{Realized Gain / Loss} = \text{Sold Price} - \text{Total Cost}$$
   This is highlighted with a prominent container badge in the dialog, on the copy card in the Item Details Inventory tab, and across inventory views.
 
 #### Dedicated Specimen Photos & Comparison View (`Item Photos` Tab)
@@ -755,7 +829,7 @@ To place catalog reference items onto digital pages for printing:
 
 ---
 
-## 8. Settings & External Tools
+## 9. Settings & External Tools
 
 The **Settings** screen (accessible via the navigation drawer or top menu) lets you configure application-wide preferences across five dedicated tabs:
 
@@ -823,7 +897,7 @@ The **Importers** tab allows you to configure custom JavaScript importer scripts
 
 ---
 
-## 9. Appendix: Database Design Architecture
+## 10. Appendix: Database Design Architecture
 
 This document outlines the architectural decisions and design patterns used in the Omnix database (`Collectibles.sq`), which is powered by SQLDelight in a Kotlin Multiplatform environment.
 
@@ -861,16 +935,18 @@ Even though the references are loose, they are heavily indexed (e.g., `idx_refer
 
 ### 3. Schema Layering Strategy & Dual-Layer Image Architecture
 
-The database is logically divided into five distinct layers to enforce separation of concerns:
+The database is logically divided into distinct layers to enforce separation of concerns:
 
 1. **Catalog Layer:** The abstract definitions and master reference catalog (`reference_item`, `country`, `category_schema`, `publisher`, `reference_item_publisher_code`).
    - Official reference imagery is stored in `reference_item_image` (`id`, `reference_item_id`, `image_hash`, `original_filename`, `caption`, `is_primary`, `is_alt_image`, `sort_order`, `created_at`).
 2. **Inventory Layer:** The user's actual physical holdings (`inventory_item`, `inventory_item_location_quantity`, `location`, `condition_grade`).
-   - Physical copy items (`inventory_item`) store lifecycle and financial data: `purchase_price`, `acquisition_date`, `current_value`, `acquired_from`, `sold_price`, `sold_date`, `disposition_notes`, and dynamic `custom_attributes`.
+   - Physical copy items (`inventory_item`) store lifecycle, condition, and financial data: `purchase_price`, `acquisition_date`, `current_value`, `acquired_from`, `sold_price`, `sold_date`, `disposition_notes`, and dynamic `custom_attributes`.
    - Dedicated physical copy imagery is stored in `inventory_item_image` (`id`, `inventory_item_id`, `image_hash`, `original_filename`, `caption`, `is_primary`, `sort_order`, `created_at`).
 3. **Shared Deduplicated Image Store:** Both catalog reference photos and inventory copy photos link their `image_hash` to a single SHA-256 deduplicated blob table `images` (`hash`, `image_data`, `created_at`). If an inventory photo matches an existing catalog or duplicate image binary, the binary payload is stored only once.
 4. **Presentation Layer:** The Page Set Engine (`page_set`, `printable_page`, `page_element`), completely decoupled from physical inventory.
-5. **Settings Layer (Hybrid Architecture):** Data-driven configurations (transformation rules, UI blueprints) live in `system_settings`, while device-specific preferences live in OS-native storage.
+5. **Reporting & SSG Publishing Layer:** The Templated Reporting Engine (`report_definition` and `report_definition_view`). Stores report definitions, SQL criteria, output format (`HTML`, `CSV`, `MARKDOWN`, `JSON`), and execution mode (`SINGLE_FILE`, `DIRECTORY_BUNDLE`).
+6. **Market Valuation & Currencies Layer:** `currency_rate` (currency codes, names, symbols, base flags, and exchange rates) and `item_price_history` (historical pricing trends and valuations over time).
+7. **Settings Layer (Hybrid Architecture):** Data-driven configurations (transformation rules, UI blueprints) live in `system_settings`, while device-specific preferences live in OS-native storage.
 
 ### 4. High-Performance SQL Views
 
@@ -886,6 +962,7 @@ To eliminate redundant SQL joins and simplify query execution across screens, th
   - Aggregated `quantity`, primary `location`, and a formatted `locations_string` (`location_id::location_name::quantity` delimited by `|||`).
 - **`category_summary_view`**: Summarizes total reference items, inventory items, owned counts, and wanted counts grouped per category.
 - **`printable_page_element_view`**: Denormalizes digital page elements with catalog reference item details for visual preview and AlbumEasy PDF generation.
+- **`report_definition_view`**: Joins report definitions with category schemas to resolve human-readable category names, system template flags, and execution modes (`SINGLE_FILE`, `DIRECTORY_BUNDLE`).
 - **`country_summary_view`**: Computes item counts and owned/wanted inventory statistics grouped per country.
 - **`publisher_summary_view`**: Computes item counts and owned/wanted inventory statistics grouped per catalog publisher.
 - **`location_view`**: Recursively resolves parent-child relationships into a full human-readable hierarchy path (`full_path`).
@@ -895,14 +972,14 @@ To eliminate redundant SQL joins and simplify query execution across screens, th
 
 To ensure seamless upgrades across app versions without corrupting pre-existing databases, Omnix utilizes a self-healing runtime migration strategy in `DatabaseMigrationManager`:
 - **Dynamic Table Verification**: Queries SQLite `PRAGMA table_info()` at runtime. If columns such as `current_value`, `acquired_from`, `sold_price`, `sold_date`, or `disposition_notes` are missing from `inventory_item`, or if `caption` is missing from `reference_item_image` or `inventory_item_image`, they are safely added via `ALTER TABLE ... ADD COLUMN`.
-- **Automatic View Re-creation**: Because SQLite views are not version-tracked by standard table migrations, `DatabaseMigrationManager` inspects `inventory_item_view`'s column metadata on boot. If any computed columns (such as `current_value` or `realized_gain_loss`) are missing, the view is automatically dropped and cleanly rebuilt using the latest canonical definition.
+- **Automatic View Re-creation**: Because SQLite views are not version-tracked by standard table migrations, `DatabaseMigrationManager` inspects view column metadata on boot. If any computed columns are missing, views are automatically dropped and cleanly rebuilt using the latest canonical definitions.
 
 ### Summary
 The Omnix database deliberately trades some traditional strict relational normalization (like absolute referential integrity and strict column definitions) for the flexibility required to build an offline-capable, incrementally synced app dealing with highly heterogeneous data types. (Note: While item data uses flexible JSON, the category schemas themselves are strictly enforced to prevent runaway data pollution.)
 
 ---
 
-## 10. Appendix: Formula Engine
+## 11. Appendix: Formula Engine
 
 The Formula Engine allows you to create dynamically calculated fields across your catalog by using interpolation expressions like `${Field Name}`. The engine automatically maps your readable input variables directly into the internal SQL database model properties.
 

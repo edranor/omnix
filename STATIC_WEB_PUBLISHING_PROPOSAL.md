@@ -1,5 +1,9 @@
 # Omnix Static Website Publishing Proposal
 
+> [!NOTE]
+> **Implementation Status: Shipped / Complete**
+> This proposal has been fully implemented and integrated as part of the **Templated Reporting System & Static Website Creator** (`feature/reports`), powered by `report_definition` (`execution_mode = DIRECTORY_BUNDLE`), `GenerateReportUseCase`, and pre-seeded via `BuiltInReports.ASTRO_HUGO_SSG_BUNDLE_MARKDOWN`.
+
 ## Executive Summary
 This document proposes the architecture and implementation strategy for the **Omnix Static Website Publishing** feature. The primary goal is to empower collectors to effortlessly generate, publish, and host a modern, fast, and searchable static web showcase of their collection, trade lists, and wanted items—without monthly hosting fees, proprietary cloud lock-in, or exposure of private financial or location data.
 

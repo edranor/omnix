@@ -53,7 +53,7 @@ Dependencies always point *inward*. The UI knows about the Presentation layer, t
 
 ### Repository Interface Abstraction
 
-All 11 repositories across the codebase expose pure Kotlin interfaces residing in their respective `domain.repository` packages:
+All 13 repositories across the codebase expose pure Kotlin interfaces residing in their respective `domain.repository` packages:
 1. `org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository`
 2. `org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository`
 3. `org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository`
@@ -61,10 +61,12 @@ All 11 repositories across the codebase expose pure Kotlin interfaces residing i
 5. `org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository`
 6. `org.edranor.omnix.feature.referencedata.domain.repository.DataSourcesRepository`
 7. `org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepository`
-8. `org.edranor.omnix.feature.reports.domain.repository.PageSetRepository`
-9. `org.edranor.omnix.domain.repository.SettingsRepository`
-10. `org.edranor.omnix.domain.repository.DatabaseSettingsRepository`
-11. `org.edranor.omnix.importer.CustomScriptRepository`
+8. `org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepository`
+9. `org.edranor.omnix.feature.reports.domain.repository.PageSetRepository`
+10. `org.edranor.omnix.feature.reports.data.ReportsRepository`
+11. `org.edranor.omnix.domain.repository.SettingsRepository`
+12. `org.edranor.omnix.domain.repository.DatabaseSettingsRepository`
+13. `org.edranor.omnix.importer.CustomScriptRepository`
 
 Concrete implementations live in `data` packages and are bound to their respective interfaces in Koin (`repositoryModule`).
 
@@ -74,6 +76,7 @@ To prevent ViewModels from becoming monolithic "God ViewModels", complex busines
 - **`ItemDetailsNavigationUseCase`**: Computes next/previous item navigation boundaries, item indices, and transitions across active datasets.
 - **`LoadItemVariantsUseCase`**: Orchestrates variant lookups (major, minor, overprints) and manages variant group caching.
 - **`CategorySchemaUseCases`**: Encapsulates schema validation, field discovery, dynamic derived field evaluation, and schema definition persistence.
+- **`GenerateReportUseCase`**: Orchestrates Pebble report rendering, SQL data aggregation, privacy sanitization, single-file exports, and static site generator directory bundle generation.
 - **`GeneratePagePdfUseCase`**: Manages the AlbumEasy PDF compilation pipeline, temporary script generation, and process execution.
 - **`PageElementOperationsUseCase`**: Handles printable page set element sequencing and slot positioning.
 - **`ExecuteToolUseCase` & `UpdateItemDetailsUseCase`**: Handles external tool execution and safe item detail mutations via `ToolUpdateHelper`.
@@ -133,9 +136,11 @@ The local database (`Collectibles.sq`) is the beating heart of Omnix. It uses a 
 The database is strictly divided into logical domains:
 
 * **Catalog (Reference Data):** `reference_item`, `category_schema`, `country`, `publisher`, `reference_item_publisher_code`. This is the global encyclopedia of items. Official catalog reference imagery is stored in `reference_item_image` (with `image_hash`, `caption`, `is_primary`, `is_alt_image`, `sort_order`).
-* **Inventory (User Data):** `inventory_item`, `inventory_item_location_quantity`, `location`, `condition_grade`. This tracks what the user physically owns, condition grades, acquisition vendor (`acquired_from`), valuation metrics (`purchase_price`, `current_value`), and disposition records (`sold_price`, `sold_date`, `disposition_notes`). Dedicated physical specimen photos are stored in `inventory_item_image` (with `image_hash`, `caption`, `is_primary`, `sort_order`).
+* **Inventory (User Data):** `inventory_item`, `inventory_item_location_quantity`, `location`, `condition_grade`. This tracks what the user physically owns, condition grades, acquisition vendor (`acquired_from`), valuation metrics (`purchase_price`, `current_value`), multi-currency basis, third-party certification, and disposition records (`sold_price`, `sold_date`, `disposition_notes`). Dedicated physical specimen photos are stored in `inventory_item_image` (with `image_hash`, `caption`, `is_primary`, `sort_order`).
 * **Shared Media Storage:** The `images` table (`hash TEXT PRIMARY KEY`, `image_data BLOB`, `created_at`) provides SHA-256 content-addressable binary storage shared by both `reference_item_image` and `inventory_item_image`, preventing duplicate binary image bloat across catalog and inventory entries.
 * **Presentation:** `page_set`, `printable_page`, `page_element`. The visual layout templates used for PDF generation.
+* **Reporting & SSG Publishing:** `report_definition` (`id`, `title`, `description`, `category_id`, `template_content`, `query_criteria`, `output_format`, `execution_mode`, `is_system`, `created_at`, `updated_at`). Stores reporting definitions and SSG export templates.
+* **Market Valuation & Currencies:** `currency_rate` (currency codes, names, symbols, base currency flags, exchange rates) and `item_price_history` (historical pricing milestones, market trend tracking).
 
 ### Handling Dynamic Attributes
 
@@ -170,10 +175,11 @@ To avoid expensive repeated joins, complex Kotlin-side projections, and N+1 quer
    - Aggregated `quantity` (sum across locations), `location` (first location name alphabetically), and a formatted `locations_string` (`location_id::location_name::quantity` joined by `|||`) via correlated subqueries over `inventory_item_location_view`.
 4. **`category_summary_view`**: Pre-aggregates total reference items, inventory items, owned counts (`status = 'OWNED'`), and wanted counts (`status = 'WANTED'`) grouped by category schema. Powers the high-performance reference data dashboard.
 5. **`printable_page_element_view`**: Denormalizes page set elements by joining `page_element` with `reference_item_view`, simplifying the Page Editor UI and AlbumEasy PDF generation.
-6. **`country_summary_view`**: Computes total reference items, inventory counts, owned items, and wanted items grouped per country.
-7. **`publisher_summary_view`**: Computes item counts and owned/wanted inventory statistics grouped per catalog publisher.
-8. **`location_view`**: Performs hierarchical self-joins on `location` to resolve parent/grandparent relationships and generate a human-readable `full_path` string (e.g., `"Main Cabinet > Binder 1 > Page 3"`).
-9. **`saved_dataset_view`**: Joins `saved_dataset` with `category_schema` to resolve human-readable category names and codes alongside dataset queries.
+6. **`report_definition_view`**: Joins `report_definition` with `category_schema` to project report definitions with human-readable category names and system template badges.
+7. **`country_summary_view`**: Computes total reference items, inventory counts, owned items, and wanted items grouped per country.
+8. **`publisher_summary_view`**: Computes item counts and owned/wanted inventory statistics grouped per catalog publisher.
+9. **`location_view`**: Performs hierarchical self-joins on `location` to resolve parent/grandparent relationships and generate a human-readable `full_path` string (e.g., `"Main Cabinet > Binder 1 > Page 3"`).
+10. **`saved_dataset_view`**: Joins `saved_dataset` with `category_schema` to resolve human-readable category names and codes alongside dataset queries.
 
 ### Self-Healing View & Schema Migrations (`DatabaseMigrationManager`)
 
@@ -561,3 +567,50 @@ The catalog card view (`ReferenceItemCard`) provides rich, responsive layout con
 - **Colon Alignment**: Card field labels are automatically normalized (trailing colons stripped and uniformly appended) and right-aligned (`TextAlign.End`) within a fixed-width label column. This produces a clean, perfectly straight vertical colon line across all card fields regardless of label text length.
 - **Configurable Label Column Width**: Users can configure the width of the label column (`labelWidth` / `labelColumnWidth`, defaulting to 80dp). This allows expanding the label area for verbose schema attributes or shrinking it for compact, high-density browsing.
 - **Body Column Spacing & Title Sizing**: Configurable body column spacing (`columnSpacing`), image spacing (`imageSpacing`), max height constraints, and title field counts allow tailoring cards to portrait stamps, square coins, or wide banknotes.
+
+---
+
+## 13. Templated Reporting Engine & Static Website Creator (`feature/reports`)
+
+Omnix features a unified, template-driven reporting and publishing architecture located under `shared/src/commonMain/kotlin/org/edranor/omnix/feature/reports/`. This system decouples presentation formatting from underlying data structures, allowing both document generation (PDF/HTML/CSV) and full static website publishing via the same pipeline.
+
+### Domain Models (`ReportModels.kt`)
+- **`ReportDefinitionModel`**: Represents templates stored in SQLite (`report_definition` and `report_definition_view`):
+  - `id`: Unique identifier (UUID or deterministic system IDs like `sys_valuation_insurance`).
+  - `title`, `description`, `categoryId`: Metadata and category filtering scope.
+  - `templateContent`: Pebble template string.
+  - `queryCriteria`: Optional SQL filter criteria (e.g. `status = 'WANTED'`).
+  - `outputFormat`: `ReportOutputFormat.HTML`, `ReportOutputFormat.CSV`, `ReportOutputFormat.MARKDOWN`, `ReportOutputFormat.JSON`.
+  - `executionMode`: `ReportExecutionMode.SINGLE_FILE` vs `ReportExecutionMode.DIRECTORY_BUNDLE`.
+  - `isSystem`: Boolean flag protecting built-in factory templates from accidental deletion.
+- **`ReportExecutionResult`**: Encapsulates output path, execution mode, item count, execution duration in milliseconds, and preview content.
+
+### Pre-Seeded Built-In Templates (`BuiltInReports.kt`)
+Omnix automatically seeds six production-ready templates on first launch or database recreation:
+1. `VALUATION_INSURANCE_HTML`: Comprehensive valuation schedule with category summaries and replacement cost totals.
+2. `AUDIT_CHECKLIST_HTML`: Print-ready physical inventory audit sheet with checkboxes and storage location bins.
+3. `WANT_LIST_HTML`: Acquisition target sheet filtering items where `status = 'WANTED'`.
+4. `FINANCIAL_PERFORMANCE_HTML`: Capital gains and disposition accounting schedule with percentage return metrics.
+5. `SPREADSHEET_CSV`: Strict RFC 4180 CSV export with double-quote escaping (`replace({'"': '""'})`).
+6. `WEB_SHOWCASE_HTML`: Self-contained, responsive dark/light grid showcase with client-side search and an interactive lightbox reading `data-*` attributes (safeguarding titles containing apostrophes or quotes).
+7. `ASTRO_HUGO_SSG_BUNDLE_MARKDOWN`: Astro/Hugo static site generator directory bundle producing per-item Markdown files with YAML frontmatter (`layout: collectible`), bundled image binaries, and `site.json`.
+
+### Domain Use Case (`GenerateReportUseCase.kt`)
+The generation pipeline coordinates data aggregation, query filtering, privacy sanitization, and file generation:
+1. **Query Filtering & Resolution**: Evaluates `queryCriteria` against the active dataset or category using `QueryColumnRegistry` (mapping `inventory_status`, `location`, `status`, etc.).
+2. **Privacy Filtering & Sanitization**: When generating public web showcases, the use case automatically redacts sensitive collector metadata:
+   - Private storage locations are cleared.
+   - Acquisition costs (`purchase_price`, `cost_additional`, `total_cost`) are omitted.
+   - Acquisition sources (`acquired_from`), seller notes, and serial numbers are stripped.
+3. **Execution Modes**:
+   - **`SINGLE_FILE`**: Evaluates the Pebble template against aggregated context (`items`, `summary`, `timestamp`, `categoryName`) and writes the rendered string directly to `Documents/Omnix/Data/Generated/<slug>.<ext>`.
+   - **`DIRECTORY_BUNDLE`**: Creates a dedicated subfolder (`<slug>_bundle/`), writes individual Markdown documents with YAML frontmatter for each item, exports and copies high-resolution specimen images into `images/`, and writes an aggregated `site.json` manifest.
+4. **Pebble Evaluation & Error Handling**: Robustly catches syntax and evaluation exceptions, returning clean `Result.failure(e)` instances to prevent application crashes.
+
+### Presentation & UI Layer
+- **`ReportsRepository` & `ReportsRepositoryImpl`**: Exposes reactive flows from SQLDelight queries, manages seeding of built-in templates, and handles custom template CRUD.
+- **`ReportsViewModel`**: Manages template filtering by category, search queries, report execution, preview states, and dialog visibility.
+- **`ReportsScreen.kt`**: Material 3 dashboard showing report cards with Run, Preview, Duplicate, and Delete actions.
+- **`ReportViewerDialog.kt`**: In-app preview modal supporting *Open in Browser*, *Open Folder*, *Save As*, and *Copy to Clipboard*.
+- **`ReportEditorDialog.kt`**: Pebble template editor supporting real-time syntax editing and live test previews.
+

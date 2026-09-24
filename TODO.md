@@ -4,10 +4,11 @@
 
 - [ ] **Investigate Visual Image Search**: Use OpenCV (JavaCV) feature matching (ORB/SIFT) to allow users to search the database using a phone photo of an item. Pre-calculate and store image feature descriptors in the SQLite database during import for fast matching.
 - [ ] **Mobile Sync Engine**: Evaluate lightweight peer-to-peer / local network sync between desktop workspace databases and mobile clients (see `MOBILE_SYNC_PROPOSAL.md`).
-- [ ] **Static Website Publishing**: Static Markdown / Astro collection exporter for public web showcase (see `STATIC_WEB_PUBLISHING_PROPOSAL.md`).
 
 ## Completed Milestones
 
+- [x] **Templated Reporting System & Static Website Creator**: Unified SQLite report definition schema (`report_definition_view`) and Pebble-based generation engine supporting single-file outputs (HTML, CSV, Markdown, JSON) and multi-file directory bundles (Astro/Hugo static site generator bundles with high-resolution image assets and `site.json` manifest). Pre-seeded with 6 built-in templates (Insurance Valuation, Location Audit Checklist, Want List, Financial Performance Gain/Loss, CSV Spreadsheet, and Self-Contained Web Showcase with lightbox). Features automated privacy filtering for public web publishing.
+- [x] **Static Website Publishing**: Static Markdown / Astro collection exporter for public web showcase realized as a first-class batch execution mode of the Templated Reporting System (see `STATIC_WEB_PUBLISHING_PROPOSAL.md`).
 - [x] **Collector Inventory Lifecycle & Financials**: Added `current_value`, `acquired_from`, `sold_price`, `sold_date`, `disposition_notes`, unrealized gain/loss, and realized gain/loss calculations.
 - [x] **Unified Dual-Layer Image Architecture**: Unified gallery viewing with filter chips (`All`, `Catalog Reference`, `Owned Copies`), provenance badges, captions, lightbox inspection, and specimen-to-standard comparison.
 - [x] **Embedded QuickJS Importer Engine**: Integrated QuickJS runtime for custom user JavaScript parsing scripts and built-in Colnect CSV preprocessing.
