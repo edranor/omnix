@@ -101,6 +101,18 @@ or run directly from the project source tree using:
 - Desktop tests: `./gradlew :shared:jvmTest`
 - iOS tests: `./gradlew :shared:iosSimulatorArm64Test`
 
+## Acknowledgments & Credits
+
+Omnix would not be possible without the foundational work of the open-source community and several key projects:
+
+- **Kotlin & Compose Multiplatform** by JetBrains
+- **SQLDelight** by Cash App
+- **Koin** by Insert-Koin
+- **QuickJS Engine** by Fabrice Bellard (powering the Colnect importer)
+- **Pebble Templates** by Mitchell Bösecke (powering the Reporting and Static Site Generator)
+- **AlbumEasy** by Colin Bogle (powering the PDF Page compiler)
+- **Colnect** for providing the massive, community-driven collectibles database that users can import.
+
 ## License
 
 This project is dual-licensed:

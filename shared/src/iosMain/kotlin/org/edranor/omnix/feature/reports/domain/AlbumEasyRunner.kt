@@ -22,4 +22,12 @@ actual class AlbumEasyRunner {
         executablePath: String,
         sourceFilePath: String,
     ): AlbumEasyResult = AlbumEasyResult(false, "Not supported on iOS")
+
+    /**
+     * Not supported on iOS.
+     */
+    actual fun openInGui(
+        executablePath: String,
+        sourceFilePath: String,
+    ): AlbumEasyResult = AlbumEasyResult(false, "Not supported on iOS")
 }

@@ -66,6 +66,25 @@ fun AboutDialog(onDismiss: () -> Unit) {
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Text(
+                    text = "\nDeveloped by Robert Scott",
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text =
+                        "\nOpen Source & Third-Party Software:\n" +
+                            "• Kotlin & Compose Multiplatform (JetBrains)\n" +
+                            "• SQLDelight (Cash App)\n" +
+                            "• Koin (Insert-Koin)\n" +
+                            "• QuickJS Engine (Fabrice Bellard)\n" +
+                            "• Pebble Templates (Mitchell Bösecke)\n" +
+                            "• AlbumEasy (Colin Bogle)\n" +
+                            "• Colnect (Data & Catalogs)",
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
                     text = "\nFor more information, please see the README.md and USER_GUIDE.md files.",
                     style = MaterialTheme.typography.bodySmall,
                     textAlign = TextAlign.Center,

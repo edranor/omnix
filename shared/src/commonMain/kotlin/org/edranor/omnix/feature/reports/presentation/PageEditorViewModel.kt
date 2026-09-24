@@ -176,6 +176,9 @@ class PageEditorViewModel(
         /** Triggers rendering of the active page to PDF. */
         object GeneratePagePdf : Action
 
+        /** Opens the active page text file in AlbumEasy GUI. */
+        object OpenInAlbumEasy : Action
+
         /** Loads elements for the specified page and page set. */
         data class LoadPageElements(val pageId: String, val pageSetId: String) : Action
 
@@ -317,7 +320,8 @@ class PageEditorViewModel(
             is Action.SortPickerItems -> handleSortPickerItems(action.query)
             is Action.AddItems -> handleAddItems(action)
             is Action.ClearMessage -> handleClearMessage()
-            is Action.GeneratePagePdf -> handleGeneratePagePdf()
+            is Action.GeneratePagePdf -> handleGeneratePagePdf(openInGui = false)
+            is Action.OpenInAlbumEasy -> handleGeneratePagePdf(openInGui = true)
             is Action.LoadPageElements -> handleLoadPageElements(action)
             is Action.AddElement -> handleAddElement(action)
             is Action.DeleteElement -> handleDeleteElement(action)
@@ -483,11 +487,11 @@ class PageEditorViewModel(
         _state.update { reduce(it, Action.SetMessage(null)) }
     }
 
-    private fun handleGeneratePagePdf() {
+    private fun handleGeneratePagePdf(openInGui: Boolean = false) {
         val pageSetData = _state.value.pageSet ?: return
         val pageId = currentPageId ?: return
         viewModelScope.launch {
-            val result = pagePdfGenerationUseCase.generatePagePdf(pageSetData, pageId)
+            val result = pagePdfGenerationUseCase.generatePagePdf(pageSetData, pageId, openInGui)
             _state.update { reduce(it, Action.SetMessage(result.message)) }
         }
     }

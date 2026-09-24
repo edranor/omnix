@@ -153,7 +153,7 @@ class PageSetEditorViewModel(
             is Intent.AddPage -> addPage(intent.pageSetId)
             is Intent.UpdatePage -> updatePage(intent.page)
             is Intent.DeletePage -> deletePage(intent.pageId)
-            is Intent.GeneratePdf -> generatePdf()
+            is Intent.GeneratePdf -> generatePdf(openInGui = false)
             is Intent.ClearMessage -> clearMessage()
         }
     }
@@ -276,7 +276,7 @@ class PageSetEditorViewModel(
         reduce(Action.SetMessage(null))
     }
 
-    private fun generatePdf() {
+    private fun generatePdf(openInGui: Boolean = false) {
         viewModelScope.launch {
             val currentPageSet = _pageSet.value ?: return@launch
             val currentPages = _pages.value
@@ -367,11 +367,18 @@ class PageSetEditorViewModel(
                     "$tempDir/$tempFile"
                 }
 
-            val result = albumEasyRunner.generatePdf(albumPath, fullFilePath)
+            val result =
+                if (openInGui) {
+                    albumEasyRunner.openInGui(albumPath, fullFilePath)
+                } else {
+                    albumEasyRunner.generatePdf(albumPath, fullFilePath)
+                }
             if (result.success) {
-                reduce(Action.SetMessage("Page Set successfully generated at: $tempDir"))
-                val pdfPath = fullFilePath.replace(".txt", ".pdf")
-                externalToolsLauncher.launchTextEditor("", pdfPath)
+                if (!openInGui) {
+                    reduce(Action.SetMessage("Page Set successfully generated at: $tempDir"))
+                    val pdfPath = fullFilePath.replace(".txt", ".pdf")
+                    externalToolsLauncher.launchTextEditor("", pdfPath)
+                }
             } else {
                 reduce(Action.SetMessage("Error: ${result.message}"))
             }

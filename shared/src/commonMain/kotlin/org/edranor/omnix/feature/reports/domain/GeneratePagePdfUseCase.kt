@@ -57,11 +57,13 @@ class GeneratePagePdfUseCase(
      *
      * @param pageSetData Parent page set metadata.
      * @param pageId The page ID to compile.
+     * @param openInGui If true, opens the generated text file in the AlbumEasy GUI instead of compiling to PDF.
      * @return [GeneratePdfResult] indicating outcome.
      */
     suspend fun generatePagePdf(
         pageSetData: PageSetModel,
         pageId: String,
+        openInGui: Boolean = false,
     ): GeneratePdfResult {
         val albumPath = settingsRepository.albumEasyPath.first()
         var templatesLoc = settingsRepository.templatesLocation.first()
@@ -120,11 +122,21 @@ class GeneratePagePdfUseCase(
                 "$tempDir/$tempFile"
             }
 
-        val result = albumEasyRunner.generatePdf(albumPath, fullFilePath)
+        val result =
+            if (openInGui) {
+                albumEasyRunner.openInGui(albumPath, fullFilePath)
+            } else {
+                albumEasyRunner.generatePdf(albumPath, fullFilePath)
+            }
+
         return if (result.success) {
-            val pdfPath = fullFilePath.replace(".txt", ".pdf")
-            externalToolsLauncher.launchTextEditor("", pdfPath)
-            GeneratePdfResult(true, "Page PDF generated successfully.")
+            if (!openInGui) {
+                val pdfPath = fullFilePath.replace(".txt", ".pdf")
+                externalToolsLauncher.launchTextEditor("", pdfPath)
+                GeneratePdfResult(true, "Page PDF generated successfully.")
+            } else {
+                GeneratePdfResult(true, "AlbumEasy GUI launched successfully.")
+            }
         } else {
             GeneratePdfResult(false, "Error generating PDF: ${result.message}")
         }

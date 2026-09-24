@@ -21,6 +21,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Description
@@ -70,6 +71,7 @@ fun PageEditorTopAppBar(
     onReloadTemplate: () -> Unit,
     onOpenPageSetSettings: () -> Unit,
     onOpenPageAttributes: () -> Unit,
+    onOpenInAlbumEasy: () -> Unit,
     onGeneratePdf: () -> Unit,
     onApplyAutoLayout: () -> Unit,
     onAddCatalogItem: () -> Unit,
@@ -132,6 +134,11 @@ fun PageEditorTopAppBar(
                 text = "Page Attributes",
                 onClick = onOpenPageAttributes,
                 icon = Icons.Outlined.Description,
+            )
+            EditorTooltipIconButton(
+                text = "Open in AlbumEasy",
+                onClick = onOpenInAlbumEasy,
+                icon = Icons.Outlined.AutoStories,
             )
             EditorTooltipIconButton(
                 text = "Generate PDF",

@@ -42,4 +42,15 @@ expect class AlbumEasyRunner() {
         executablePath: String,
         sourceFilePath: String,
     ): AlbumEasyResult
+
+    /**
+     * Executes AlbumEasy GUI with the given source `.txt` file loaded.
+     * @param executablePath The path to the AlbumEasy executable.
+     * @param sourceFilePath The path to the generated `.txt` file to open.
+     * @return result indicating success or error message.
+     */
+    fun openInGui(
+        executablePath: String,
+        sourceFilePath: String,
+    ): AlbumEasyResult
 }

@@ -256,6 +256,7 @@ fun PageEditorScreen(
                 onReloadTemplate = { viewModel.processIntent(PageEditorViewModel.Action.ReloadTemplate) },
                 onOpenPageSetSettings = { showEditPageSetDialog = true },
                 onOpenPageAttributes = { showEditPageAttributesDialog = true },
+                onOpenInAlbumEasy = { viewModel.processIntent(PageEditorViewModel.Action.OpenInAlbumEasy) },
                 onGeneratePdf = { viewModel.processIntent(PageEditorViewModel.Action.GeneratePagePdf) },
                 onApplyAutoLayout = { viewModel.processIntent(PageEditorViewModel.Action.ApplyAutoLayout(pageSetId)) },
                 onAddCatalogItem = { showAddItemDialog = true },

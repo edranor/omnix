@@ -557,6 +557,8 @@ The Page Editor Top App Bar provides immediate control over template markup and 
 - **Reload Template (Refresh icon):** Instantly reloads the active template from disk and recomputes the rendered layout, immediately updating the visual preview with changes made in external text editors.
 - **Page Attributes (Description icon):** Configure page-level attributes including page name, item typography (font family and font size), and collapsible **Advanced Overrides** (row and column spacing in mm, custom sheet dimensions, and page template override).
 - **Edit Template (External & Internal):** Open the active template in your configured external text editor or edit it directly within Omnix.
+- **Open in AlbumEasy (AutoStories/Book icon):** Instantly generate the `.txt` source for the active page, copy the file path to your clipboard, and launch the AlbumEasy GUI. You can then quickly hit `File -> Open` and paste the path to visually tweak your page within AlbumEasy.
+- **Generate PDF (PictureAsPdf icon):** Compile the current page to a PDF using the AlbumEasy headless compiler and launch it in your default PDF viewer.
 
 [![Album Page Editor](screenshots/album_page_editor.png)](screenshots/album_page_editor.png)
 *Figure: Visual Page Editor with reorderable elements on the left and live WYSIWYG page preview on the right.*
@@ -1067,6 +1069,20 @@ When building gallery captions, card templates, or viewing physical inventory da
 When a schema defines a derived field, the formula is evaluated and the resulting string is materialized inside the `details` JSON payload on the item itself.
 
 If the formula requests a field that does not map to a core property (for example, `${Color}`), the engine will look directly inside the item's `details` JSON payload to resolve the value natively.
+
+---
+
+## Appendix C: Acknowledgments & Credits
+
+Omnix relies on the incredible work of the open-source community and third-party software developers. We proudly acknowledge the following projects:
+
+- **Kotlin & Compose Multiplatform** (JetBrains)
+- **SQLDelight** (Cash App)
+- **Koin Dependency Injection** (Insert-Koin)
+- **QuickJS Engine** (Fabrice Bellard) — Powering the Colnect importer
+- **Pebble Templates** (Mitchell Bösecke) — Powering the Reporting and Static Site Generator
+- **AlbumEasy** (Colin Bogle) — Powering the PDF Page compiler
+- **Colnect** — Providing the massive, community-driven collectibles database that users can import.
 
 ---
 
