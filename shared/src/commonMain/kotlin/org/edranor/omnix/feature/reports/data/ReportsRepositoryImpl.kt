@@ -1,0 +1,186 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.reports.data
+
+import app.cash.sqldelight.coroutines.asFlow
+import app.cash.sqldelight.coroutines.mapToList
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.database.Report_definition_view
+import org.edranor.omnix.feature.reports.domain.ReportDefinitionModel
+import org.edranor.omnix.feature.reports.domain.ReportExecutionMode
+import org.edranor.omnix.feature.reports.domain.ReportOutputFormat
+import org.edranor.omnix.feature.reports.domain.ReportType
+
+/**
+ * Implementation of [ReportsRepository] using SQLDelight and SQLite.
+ */
+class ReportsRepositoryImpl(
+    private val database: OmnixDatabase,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+) : ReportsRepository {
+    private val queries = database.collectiblesQueries
+
+    override fun getAllReportDefinitions(): Flow<List<ReportDefinitionModel>> {
+        return queries.getAllReportDefinitions()
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list -> list.map { it.toDomainModel() } }
+    }
+
+    override fun getReportDefinitionsByCategory(categoryId: String?): Flow<List<ReportDefinitionModel>> {
+        return if (categoryId == null) {
+            getAllReportDefinitions()
+        } else {
+            queries.getReportDefinitionsByCategory(categoryId)
+                .asFlow()
+                .mapToList(dispatcher)
+                .map { list -> list.map { it.toDomainModel() } }
+        }
+    }
+
+    override suspend fun getReportDefinitionById(id: String): ReportDefinitionModel? =
+        withContext(dispatcher) {
+            queries.getReportDefinitionById(id).executeAsOneOrNull()?.toDomainModel()
+        }
+
+    override suspend fun saveReportDefinition(report: ReportDefinitionModel) {
+        withContext(dispatcher) {
+            queries.insertReportDefinition(
+                id = report.id,
+                category_id = report.categoryId,
+                name = report.name,
+                description = report.description,
+                report_type = report.reportType.name,
+                execution_mode = report.executionMode.name,
+                dataset_id = report.datasetId,
+                query_override = report.queryOverride,
+                output_format = report.outputFormat.name,
+                template_content = report.templateContent,
+                parameters_schema = report.parametersSchema.ifBlank { "{}" },
+                is_system = if (report.isSystem) 1L else 0L,
+                is_favorite = if (report.isFavorite) 1L else 0L,
+                sort_order = report.sortOrder,
+            )
+        }
+    }
+
+    override suspend fun deleteReportDefinition(id: String) {
+        withContext(dispatcher) {
+            queries.deleteReportDefinition(id)
+        }
+    }
+
+    override suspend fun toggleFavorite(id: String) {
+        withContext(dispatcher) {
+            val existing = queries.getReportDefinitionById(id).executeAsOneOrNull() ?: return@withContext
+            queries.insertReportDefinition(
+                id = existing.id,
+                category_id = existing.category_id,
+                name = existing.name,
+                description = existing.description,
+                report_type = existing.report_type,
+                execution_mode = existing.execution_mode,
+                dataset_id = existing.dataset_id,
+                query_override = existing.query_override,
+                output_format = existing.output_format,
+                template_content = existing.template_content,
+                parameters_schema = existing.parameters_schema ?: "{}",
+                is_system = existing.is_system,
+                is_favorite = if (existing.is_favorite == 1L) 0L else 1L,
+                sort_order = existing.sort_order,
+            )
+        }
+    }
+
+    override suspend fun ensureSystemReportsSeeded() {
+        withContext(dispatcher) {
+            for (report in BuiltInReports.ALL_SYSTEM_REPORTS) {
+                val existing = queries.getReportDefinitionById(report.id).executeAsOneOrNull()
+                if (existing == null) {
+                    queries.insertReportDefinition(
+                        id = report.id,
+                        category_id = report.categoryId,
+                        name = report.name,
+                        description = report.description,
+                        report_type = report.reportType.name,
+                        execution_mode = report.executionMode.name,
+                        dataset_id = report.datasetId,
+                        query_override = report.queryOverride,
+                        output_format = report.outputFormat.name,
+                        template_content = report.templateContent,
+                        parameters_schema = report.parametersSchema.ifBlank { "{}" },
+                        is_system = 1L,
+                        is_favorite = if (report.isFavorite) 1L else 0L,
+                        sort_order = report.sortOrder,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Maps a SQLDelight [Report_definition_view] database record to a [ReportDefinitionModel].
+ */
+fun Report_definition_view.toDomainModel(): ReportDefinitionModel {
+    val type =
+        try {
+            ReportType.valueOf(report_type)
+        } catch (_: Exception) {
+            ReportType.CUSTOM
+        }
+    val mode =
+        try {
+            ReportExecutionMode.valueOf(execution_mode)
+        } catch (_: Exception) {
+            ReportExecutionMode.SINGLE_FILE
+        }
+    val format =
+        try {
+            ReportOutputFormat.valueOf(output_format)
+        } catch (_: Exception) {
+            ReportOutputFormat.HTML
+        }
+
+    return ReportDefinitionModel(
+        id = id,
+        categoryId = category_id,
+        categoryName = category_name,
+        categoryCode = category_code,
+        name = name,
+        description = description,
+        reportType = type,
+        executionMode = mode,
+        datasetId = dataset_id,
+        datasetName = dataset_name,
+        queryOverride = query_override,
+        outputFormat = format,
+        templateContent = template_content,
+        parametersSchema = parameters_schema ?: "{}",
+        isSystem = is_system == 1L,
+        isFavorite = is_favorite == 1L,
+        sortOrder = sort_order,
+        createdAt = created_at,
+        updatedAt = updated_at,
+    )
+}

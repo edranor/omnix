@@ -104,6 +104,13 @@ sealed class AppDestination {
      */
     data class Templates(val returnDestination: AppDestination? = null) : AppDestination()
 
+    /**
+     * Destination for templated reports and static website creator.
+     *
+     * @property initialCategoryId Optional initial category ID to filter by.
+     */
+    data class Reports(val initialCategoryId: String? = null) : AppDestination()
+
     /** Destination for the page sets list screen. */
     data object PageSets : AppDestination()
 

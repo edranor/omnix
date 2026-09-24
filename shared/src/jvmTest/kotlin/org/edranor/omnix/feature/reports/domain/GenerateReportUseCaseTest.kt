@@ -1,0 +1,460 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.reports.domain
+
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.edranor.omnix.core.utils.ExternalToolsLauncher
+import org.edranor.omnix.core.utils.PebbleTemplateEngine
+import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.feature.catalog.data.ImageRepository
+import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.omnix.feature.inventory.data.InventoryRepositoryImpl
+import org.edranor.omnix.feature.inventory.domain.FinancialDetails
+import org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel
+import org.edranor.omnix.feature.inventory.domain.InventoryItemModel
+import org.edranor.omnix.feature.inventory.domain.InventoryStatus
+import org.edranor.omnix.feature.referencedata.data.CurrenciesRepository
+import org.edranor.omnix.feature.reports.data.BuiltInReports
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import java.io.File
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+class GenerateReportUseCaseTest {
+    private lateinit var driver: JdbcSqliteDriver
+    private lateinit var database: OmnixDatabase
+    private lateinit var inventoryRepository: InventoryRepositoryImpl
+    private lateinit var referenceItemsRepository: ReferenceItemsRepository
+    private lateinit var currenciesRepository: CurrenciesRepository
+    private lateinit var imageRepository: ImageRepository
+    private lateinit var externalToolsLauncher: ExternalToolsLauncher
+    private lateinit var templateEngine: PebbleTemplateEngine
+    private lateinit var useCase: GenerateReportUseCase
+
+    @Before
+    fun setup() {
+        driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        OmnixDatabase.Schema.create(driver)
+        driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+        database = OmnixDatabase(driver)
+
+        val dispatcher = UnconfinedTestDispatcher()
+        inventoryRepository = InventoryRepositoryImpl(database, dispatcher, driver)
+        referenceItemsRepository = ReferenceItemsRepository(database, driver, dispatcher)
+        currenciesRepository = CurrenciesRepository(database, dispatcher)
+        imageRepository = ImageRepository(database, dispatcher)
+        externalToolsLauncher = ExternalToolsLauncher()
+        templateEngine = PebbleTemplateEngine()
+
+        useCase =
+            GenerateReportUseCase(
+                inventoryRepository = inventoryRepository,
+                referenceItemsRepository = referenceItemsRepository,
+                savedDatasetsRepository = null,
+                currenciesRepository = currenciesRepository,
+                imageRepository = imageRepository,
+                templateEngine = templateEngine,
+                externalToolsLauncher = externalToolsLauncher,
+                dispatcher = dispatcher,
+            )
+
+        // Seed reference base data
+        database.collectiblesQueries.insertCurrencyRate("USD", "US Dollar", "$", 1.0, 1L)
+        database.collectiblesQueries.insertCategory("cat_stamps", "stamps", "Stamps", "[]", "[]", null)
+        database.collectiblesQueries.insertCountry("cnt_uk", "Great Britain", "GB", "UK")
+        database.collectiblesQueries.insertDataSource("src_colnect", "Colnect", "COL")
+        database.collectiblesQueries.insertPublisher("pub_sg", "Stanley Gibbons", "SG")
+        database.collectiblesQueries.insertLocation("loc_default", "cat_stamps", null, "Box", "Safe Deposit Box Alpha")
+    }
+
+    @After
+    fun tearDown() {
+        driver.close()
+    }
+
+    private suspend fun seedSampleInventoryItem(
+        invId: String = "inv_1",
+        refId: String = "ref_1",
+        title: String = "Penny Black 1d",
+        catalogCode: String = "SG 1",
+        year: Long = 1840L,
+        status: InventoryStatus = InventoryStatus.OWNED,
+        purchasePrice: Double? = 250.0,
+        currentValue: Double? = 450.0,
+        locationName: String? = "Safe Deposit Box Alpha",
+    ) {
+        database.collectiblesQueries.insertReferenceItem(
+            id = refId,
+            data_source_id = "src_colnect",
+            data_source_item_id = "src_$refId",
+            category_id = "cat_stamps",
+            country_id = "cnt_uk",
+            title = title,
+            issue_year = year,
+            issue_date = "$year-05-06",
+            issue_date_num = year * 10000 + 506,
+            face_value = "1d",
+            face_value_num = 1.0,
+            denomination_id = null,
+            details = "{\"Watermark\": \"Small Crown\"}",
+        )
+        database.collectiblesQueries.insertPublisherCode(refId, "pub_sg", catalogCode)
+
+        val locId =
+            if (locationName == null || locationName == "Safe Deposit Box Alpha") {
+                "loc_default"
+            } else {
+                val customLocId = "loc_$invId"
+                database.collectiblesQueries.insertLocation(
+                    customLocId,
+                    "cat_stamps",
+                    null,
+                    "Box",
+                    locationName,
+                )
+                customLocId
+            }
+
+        val item =
+            InventoryItemModel(
+                id = invId,
+                referenceItemId = refId,
+                conditionId = null,
+                status = status,
+                customAttributes = "{\"notes\": \"Exceptional margins\"}",
+                conditionName = "Very Fine",
+                conditionCode = "VF",
+                locationQuantities =
+                    listOf(
+                        InventoryItemLocationQuantityModel(
+                            locationId = locId,
+                            locationName = locationName,
+                            quantity = 1,
+                        ),
+                    ),
+                financialDetails =
+                    FinancialDetails(
+                        purchasePrice = purchasePrice,
+                        currentValue = currentValue,
+                        costAdditional = 15.0,
+                        unrealizedGainLoss = if (currentValue != null && purchasePrice != null) currentValue - purchasePrice else null,
+                    ),
+            )
+        inventoryRepository.insertInventoryItem(item)
+    }
+
+    @Test
+    fun testSingleFileHtmlWebShowcaseGeneration() =
+        runTest {
+            seedSampleInventoryItem()
+
+            val result = useCase(BuiltInReports.WEB_SHOWCASE_HTML)
+            assertTrue(result.isSuccess)
+
+            val execResult = result.getOrThrow()
+            assertEquals(1, execResult.itemCount)
+            assertEquals(ReportOutputFormat.HTML, execResult.outputFormat)
+            assertEquals(ReportExecutionMode.SINGLE_FILE, execResult.executionMode)
+            val filePath = assertNotNull(execResult.generatedFilePath)
+            assertNull(execResult.generatedDirectoryPath)
+
+            val file = File(filePath)
+            assertTrue(file.exists())
+            val content = file.readText()
+
+            // Verify embedded HTML, CSS, search script, and item data
+            assertTrue(content.contains("Self-Contained Web Showcase"))
+            assertTrue(content.contains("Penny Black 1d"))
+            assertTrue(content.contains("SG 1"))
+            assertTrue(content.contains("filterItems()"))
+            assertTrue(content.contains("itemModal"))
+
+            file.delete()
+        }
+
+    @Test
+    fun testDirectoryBundleStaticSiteGenerator() =
+        runTest {
+            seedSampleInventoryItem()
+
+            val result = useCase(BuiltInReports.ASTRO_WEB_BUNDLE_MD)
+            assertTrue(result.isSuccess)
+
+            val execResult = result.getOrThrow()
+            assertEquals(1, execResult.itemCount)
+            assertEquals(ReportExecutionMode.DIRECTORY_BUNDLE, execResult.executionMode)
+            assertEquals(ReportOutputFormat.MARKDOWN, execResult.outputFormat)
+            val bundleDirPath = assertNotNull(execResult.generatedDirectoryPath)
+            assertNull(execResult.generatedFilePath)
+
+            val bundleDir = File(bundleDirPath)
+            assertTrue(bundleDir.exists())
+            assertTrue(bundleDir.isDirectory)
+
+            // Check markdown file
+            val mdFile = File(bundleDir, "content/items/inv_1.md")
+            assertTrue(mdFile.exists())
+            val mdContent = mdFile.readText()
+            assertTrue(mdContent.contains("---"))
+            assertTrue(mdContent.contains("title: \"Penny Black 1d\""))
+            assertTrue(mdContent.contains("catalog_code: \"SG 1\""))
+            assertTrue(mdContent.contains("# Penny Black 1d"))
+
+            // Check manifest and readme
+            val manifestFile = File(bundleDir, "content/site_manifest.json")
+            val manifestText = manifestFile.readText()
+            assertTrue(manifestText.contains("\"totalItems\":1") || manifestText.contains("\"totalItems\": 1"))
+
+            val readmeFile = File(bundleDir, "README.md")
+            assertTrue(readmeFile.exists())
+
+            bundleDir.deleteRecursively()
+        }
+
+    @Test
+    fun testPrivacySanitizationFiltersOutFinancialsAndLocations() =
+        runTest {
+            seedSampleInventoryItem(
+                purchasePrice = 750.0,
+                currentValue = 1200.0,
+                locationName = "Top Secret Safe 42",
+            )
+
+            // Run with privacy parameters set to redact
+            val result =
+                useCase(
+                    report = BuiltInReports.WEB_SHOWCASE_HTML,
+                    customParameters =
+                        mapOf(
+                            "redact_financials" to true,
+                            "redact_locations" to true,
+                        ),
+                )
+            assertTrue(result.isSuccess)
+
+            val execResult = result.getOrThrow()
+            val rendered = execResult.renderedContent
+
+            // Sensitive locations and financial costs must be redacted
+            assertFalse(rendered.contains("Top Secret Safe 42"))
+            assertFalse(rendered.contains("750.0"))
+            assertFalse(rendered.contains("1200.0"))
+
+            execResult.generatedFilePath?.let { File(it).delete() }
+        }
+
+    @Test
+    fun testFullInventoryCsvGeneration() =
+        runTest {
+            seedSampleInventoryItem()
+
+            val result = useCase(BuiltInReports.FULL_INVENTORY_CSV)
+            assertTrue(result.isSuccess)
+
+            val execResult = result.getOrThrow()
+            assertEquals(ReportOutputFormat.CSV, execResult.outputFormat)
+
+            val lines = execResult.renderedContent.trim().lines().filter { it.isNotBlank() }
+            assertTrue(lines.size >= 2)
+            assertTrue(lines[0].contains("ID"))
+            assertTrue(lines[0].contains("Title"))
+            assertTrue(lines[0].contains("CatalogCode"))
+
+            assertTrue(lines[1].contains("inv_1"))
+            assertTrue(lines[1].contains("Penny Black 1d"))
+            assertTrue(lines[1].contains("SG 1"))
+
+            execResult.generatedFilePath?.let { File(it).delete() }
+        }
+
+    @Test
+    fun testSummaryValuationCalculations() =
+        runTest {
+            seedSampleInventoryItem(
+                invId = "inv_val_1",
+                refId = "ref_val_1",
+                title = "Penny Black",
+                purchasePrice = 100.0,
+                currentValue = 150.0,
+            )
+            seedSampleInventoryItem(
+                invId = "inv_val_2",
+                refId = "ref_val_2",
+                title = "Two Pence Blue",
+                purchasePrice = 200.0,
+                currentValue = 350.0,
+            )
+
+            val result = useCase(BuiltInReports.VALUATION_INSURANCE_HTML)
+            assertTrue(result.isSuccess)
+
+            val execResult = result.getOrThrow()
+            val content = execResult.renderedContent
+
+            // Total Cost = 300.0, Total Value = 500.0
+            assertTrue(content.contains("300.0"))
+            assertTrue(content.contains("500.0"))
+            assertTrue(content.contains("2 items") || content.contains("<div class=\"kpi-val\">2</div>"))
+
+            execResult.generatedFilePath?.let { File(it).delete() }
+        }
+
+    @Test
+    fun testCatalogFallbackWhenNoInventoryItems() =
+        runTest {
+            // Seed reference item only (no physical inventory item)
+            database.collectiblesQueries.insertReferenceItem(
+                id = "ref_catalog_only",
+                data_source_id = "src_colnect",
+                data_source_item_id = "src_cat_1",
+                category_id = "cat_stamps",
+                country_id = "cnt_uk",
+                title = "Mauritius Two Pence",
+                issue_year = 1847L,
+                issue_date = "1847-09-21",
+                issue_date_num = 18470921L,
+                face_value = "2d",
+                face_value_num = 2.0,
+                denomination_id = null,
+                details = "{}",
+            )
+
+            val result = useCase(BuiltInReports.WEB_SHOWCASE_HTML)
+            assertTrue(result.isSuccess)
+
+            val execResult = result.getOrThrow()
+            assertEquals(1, execResult.itemCount)
+            assertTrue(execResult.renderedContent.contains("Mauritius Two Pence"))
+
+            execResult.generatedFilePath?.let { File(it).delete() }
+        }
+
+    @Test
+    fun testTemplateSyntaxErrorFailsUseCase() =
+        runTest {
+            seedSampleInventoryItem()
+
+            val brokenReport =
+                ReportDefinitionModel(
+                    id = "rep_broken",
+                    name = "Broken Report",
+                    description = "Invalid syntax",
+                    reportType = ReportType.CUSTOM,
+                    executionMode = ReportExecutionMode.SINGLE_FILE,
+                    outputFormat = ReportOutputFormat.HTML,
+                    templateContent = "<div>{% if item.somethingUnclosed }</div>",
+                )
+
+            val result = useCase(brokenReport)
+            assertTrue(result.isFailure)
+            val exception = result.exceptionOrNull()
+            assertNotNull(exception)
+            assertTrue(exception.message?.contains("Error rendering template") == true)
+        }
+
+    @Test
+    fun testWantListReportFiltersOnlyWantedItems() =
+        runTest {
+            // Seed 1 OWNED item, 1 WANTED item, 1 SOLD item
+            seedSampleInventoryItem(
+                invId = "inv_owned",
+                refId = "ref_owned",
+                title = "Penny Black Owned",
+                status = InventoryStatus.OWNED,
+            )
+            seedSampleInventoryItem(
+                invId = "inv_wanted",
+                refId = "ref_wanted",
+                title = "Inverted Jenny Wanted",
+                status = InventoryStatus.WANTED,
+            )
+            seedSampleInventoryItem(
+                invId = "inv_sold",
+                refId = "ref_sold",
+                title = "Hawaiian Missionaries Sold",
+                status = InventoryStatus.SOLD,
+            )
+
+            val result = useCase(BuiltInReports.WANTLIST_HTML)
+            assertTrue(result.isSuccess)
+
+            val execResult = result.getOrThrow()
+            val rendered = execResult.renderedContent
+
+            assertTrue(rendered.contains("Inverted Jenny Wanted"))
+            assertFalse(rendered.contains("Penny Black Owned"))
+            assertFalse(rendered.contains("Hawaiian Missionaries Sold"))
+
+            execResult.generatedFilePath?.let { File(it).delete() }
+        }
+
+    @Test
+    fun testFinancialPerformanceWithNegativeRoi() =
+        runTest {
+            seedSampleInventoryItem(
+                invId = "inv_loss",
+                refId = "ref_loss",
+                title = "Depreciated Coin",
+                purchasePrice = 1000.0,
+                currentValue = 400.0,
+            )
+
+            val result = useCase(BuiltInReports.FINANCIAL_PERFORMANCE_HTML)
+            assertTrue(result.isSuccess)
+
+            val execResult = result.getOrThrow()
+            val rendered = execResult.renderedContent
+
+            assertTrue(rendered.contains("Depreciated Coin"))
+            assertTrue(rendered.contains("-600.0"))
+            assertTrue(rendered.contains("negative"))
+
+            execResult.generatedFilePath?.let { File(it).delete() }
+        }
+
+    @Test
+    fun testFullInventoryCsvEscapesQuotesCorrectly() =
+        runTest {
+            seedSampleInventoryItem(
+                invId = "inv_quotes",
+                refId = "ref_quotes",
+                title = "King's \"Special\" Edition",
+                catalogCode = "SG \"123\"",
+            )
+
+            val result = useCase(BuiltInReports.FULL_INVENTORY_CSV)
+            assertTrue(result.isSuccess)
+
+            val execResult = result.getOrThrow()
+            val rendered = execResult.renderedContent
+
+            // RFC 4180 double-escaped quotes: ""Special"" and ""123""
+            assertTrue(rendered.contains("\"King's \"\"Special\"\" Edition\""))
+            assertTrue(rendered.contains("\"SG \"\"123\"\"\""))
+
+            execResult.generatedFilePath?.let { File(it).delete() }
+        }
+}

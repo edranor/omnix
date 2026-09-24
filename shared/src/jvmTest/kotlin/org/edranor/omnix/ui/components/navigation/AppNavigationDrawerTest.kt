@@ -146,6 +146,33 @@ class AppNavigationDrawerTest {
     }
 
     @Test
+    fun testAppNavigationDrawer_reportsNavigation() {
+        var navigatedDestination: AppDestination? = null
+        val drawerState = DrawerState(initialValue = DrawerValue.Open)
+
+        composeTestRule.setContent {
+            AppNavigationDrawer(
+                drawerState = drawerState,
+                currentDestination = AppDestination.Catalog,
+                onNavigate = { navigatedDestination = it },
+                databaseActions = DrawerDatabaseActions(onImportRequested = { true }),
+                configurationActions = DrawerConfigurationActions(),
+                onShowAboutDialog = {},
+            ) {
+                Text("Main Content")
+            }
+        }
+
+        composeTestRule.onNodeWithText("Page Sets & Reports").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Reports").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(AppDestination.Reports(), navigatedDestination)
+        assertTrue(drawerState.isClosed)
+    }
+
+    @Test
     fun testAppNavigationDrawer_databaseActionsTriggerCallbacksAndCloseDrawer() {
         var importInvoked = false
         val drawerState = DrawerState(initialValue = DrawerValue.Open)

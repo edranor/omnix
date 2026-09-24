@@ -125,7 +125,7 @@ object QueryColumnRegistry {
             QueryColumnMapping("json_extract(details, '$.Perforation')", listOf("perforation")),
             QueryColumnMapping("json_extract(details, '$.Currency')", listOf("currency")),
             QueryColumnMapping("json_extract(details, '$.Size')", listOf("size")),
-            QueryColumnMapping("i.status", listOf("status")),
+            QueryColumnMapping("i.status", listOf("status", "inventory_status", "inventory status")),
             QueryColumnMapping("i.purchase_price", listOf("purchase_price", "purchase price", "purchaseprice")),
             QueryColumnMapping("i.acquisition_date", listOf("acquisition_date", "acquisition date", "acquisitiondate")),
             QueryColumnMapping("i.quantity", listOf("quantity")),

@@ -169,6 +169,7 @@ fun AppNavigationDrawer(
                     selected =
                         currentDestination == AppDestination.PageSets ||
                             currentDestination is AppDestination.Templates ||
+                            currentDestination is AppDestination.Reports ||
                             currentDestination is AppDestination.PageSetEditor ||
                             currentDestination is AppDestination.PageEditor,
                     onClick = { pageSetsMenuExpanded = !pageSetsMenuExpanded },
@@ -181,6 +182,15 @@ fun AppNavigationDrawer(
                     },
                 )
                 if (pageSetsMenuExpanded) {
+                    NavigationDrawerItem(
+                        label = { Text("Reports") },
+                        selected = currentDestination is AppDestination.Reports,
+                        onClick = {
+                            scope.launch { drawerState.close() }
+                            onNavigate(AppDestination.Reports())
+                        },
+                        modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
+                    )
                     NavigationDrawerItem(
                         label = { Text("Page Sets") },
                         selected =

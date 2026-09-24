@@ -59,6 +59,7 @@ class AppModuleTest {
                 single<SqlDriver> { driver }
                 single { database }
                 single<Settings> { settings }
+                single<org.edranor.omnix.core.utils.TemplateEngine> { org.edranor.omnix.core.utils.PebbleTemplateEngine() }
             }
 
         startKoin {
@@ -114,10 +115,20 @@ class AppModuleTest {
         val inventoryLayoutVm = koin.get<InventoryLayoutViewModel>()
         assertNotNull(inventoryLayoutVm)
 
+        val reportsVm = koin.get<org.edranor.omnix.feature.reports.presentation.ReportsViewModel>()
+        assertNotNull(reportsVm)
+
+        val reportsRepo = koin.get<org.edranor.omnix.feature.reports.data.ReportsRepository>()
+        assertNotNull(reportsRepo)
+
+        val generateReportUseCase = koin.get<org.edranor.omnix.feature.reports.domain.GenerateReportUseCase>()
+        assertNotNull(generateReportUseCase)
+
         catalogVm.viewModelScope.cancel()
         itemDetailsVm.viewModelScope.cancel()
         inventoryListVm.viewModelScope.cancel()
         catalogLayoutVm.viewModelScope.cancel()
         inventoryLayoutVm.viewModelScope.cancel()
+        reportsVm.viewModelScope.cancel()
     }
 }

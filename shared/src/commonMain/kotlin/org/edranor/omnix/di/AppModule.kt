@@ -247,6 +247,26 @@ val appModule =
                 certificationServicesRepository = getOrNull(),
             )
         }
+        factory {
+            org.edranor.omnix.feature.reports.domain.GenerateReportUseCase(
+                inventoryRepository = get(),
+                referenceItemsRepository = get(),
+                savedDatasetsRepository = getOrNull(),
+                currenciesRepository = getOrNull(),
+                imageRepository = getOrNull(),
+                templateEngine = get(),
+                externalToolsLauncher = get(),
+            )
+        }
+        factory {
+            org.edranor.omnix.feature.reports.presentation.ReportsViewModel(
+                reportsRepository = get(),
+                generateReportUseCase = get(),
+                categoriesRepository = get(),
+                externalToolsLauncher = get(),
+                savedDatasetsRepository = getOrNull(),
+            )
+        }
     }
 
 /**
@@ -256,6 +276,9 @@ val appModule =
  */
 val repositoryModule =
     module {
+        factory<org.edranor.omnix.feature.reports.data.ReportsRepository> {
+            org.edranor.omnix.feature.reports.data.ReportsRepositoryImpl(get())
+        }
         factory<org.edranor.omnix.feature.reports.domain.repository.PageSetRepository> {
             org.edranor.omnix.feature.reports.data.PageSetRepository(get())
         }

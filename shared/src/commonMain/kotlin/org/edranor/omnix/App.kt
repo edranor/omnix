@@ -253,6 +253,12 @@ fun App(
                                     navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
                                 },
                             )
+                        is AppDestination.Reports ->
+                            org.edranor.omnix.feature.reports.ui.ReportsScreen(
+                                onBack = { navigationStack.popBack(fallback = AppDestination.Catalog) },
+                                initialCategoryId = dest.initialCategoryId,
+                                onExportRequested = onExportRequested,
+                            )
                         is AppDestination.TransformationRules ->
                             org.edranor.omnix.feature.catalog.ui.TransformationRulesScreen(onBack = {
                                 navigationStack.popBack(fallback = AppDestination.Settings)
