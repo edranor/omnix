@@ -189,33 +189,4 @@ class BulkImportFileFilterTest {
         val files = BulkImportFileFilter.resolveAvailableDatabaseFiles(folder)
         assertEquals(listOf("Alpha.db", "beta.db", "zebra.db"), files)
     }
-
-    @Test
-    fun testMigrateLegacyDataFiles() {
-        val legacyDir1 = tempFolder.newFolder("legacy_transfers")
-        val legacyDir2 = tempFolder.newFolder("legacy_root_transfers")
-        val targetDir = tempFolder.newFolder("new_imports")
-
-        File(legacyDir1, "stamps.csv").writeText("csv1")
-        File(legacyDir1, "notes.json").writeText("json1")
-        File(legacyDir1, "ignored.txt").writeText("txt")
-
-        File(legacyDir2, "coins.csv").writeText("csv2")
-        // File that already exists in legacyDir1 shouldn't overwrite or duplicate
-        File(legacyDir2, "stamps.csv").writeText("csv1_conflict")
-
-        // Pre-create existing file in targetDir to ensure it's not overwritten
-        File(targetDir, "existing.csv").writeText("existing")
-
-        val migratedCount =
-            BulkImportFileFilter.migrateLegacyDataFiles(
-                legacyDirs = listOf(legacyDir1, legacyDir2),
-                targetDir = targetDir,
-            )
-
-        assertEquals(3, migratedCount) // stamps.csv, notes.json, coins.csv
-        val targetFiles = BulkImportFileFilter.resolveAvailableDataFiles(targetDir)
-        assertEquals(listOf("coins.csv", "existing.csv", "notes.json", "stamps.csv"), targetFiles)
-        assertEquals("csv1", File(targetDir, "stamps.csv").readText())
-    }
 }

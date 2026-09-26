@@ -273,25 +273,13 @@ class DatabaseSchemaTest {
     }
 
     @Test
-    fun testSelfHealingMigrationCreatesMissingReportingTablesAndSeedsSystemReports() {
+    fun testSchemaInitializationSeedsSystemReports() {
         val manager = DatabaseMigrationManager()
-        // Initialize base schema first
         manager.migrateIfNeeded(driver)
 
-        // Drop report_definition and currency_rate to simulate an older database
-        driver.execute(null, "PRAGMA foreign_keys = OFF;", 0)
-        driver.execute(null, "DROP VIEW IF EXISTS report_definition_view;", 0)
-        driver.execute(null, "DROP TABLE IF EXISTS report_definition;", 0)
-        driver.execute(null, "DROP TABLE IF EXISTS currency_rate;", 0)
-        driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
-
-        // Run migrateIfNeeded on this pre-existing database
-        manager.migrateIfNeeded(driver)
-
-        // 2. Verify all newly required tables and views were created
         val database = OmnixDatabase(driver)
         val reports = database.collectiblesQueries.getAllReportDefinitions().executeAsList()
-        assertTrue(reports.isNotEmpty(), "System reports should be seeded in migrated database")
+        assertTrue(reports.isNotEmpty(), "System reports should be seeded in newly created database")
 
         val digitalExhibitReport = reports.find { it.id == "sys_rep_digital_exhibit" }
         assertTrue(digitalExhibitReport != null, "Interactive Digital Exhibit report should exist")
@@ -327,53 +315,7 @@ class DatabaseSchemaTest {
         assertEquals("FINANCIAL", taxDisposition.report_type)
         assertEquals("HTML", taxDisposition.output_format)
 
-        // 3. Verify currency_rate and report_definition_view exist and work
         val currencies = database.collectiblesQueries.getAllCurrencyRates().executeAsList()
         assertEquals(0, currencies.size)
-    }
-
-    @Test
-    fun testSelfHealingMigrationUpgradesLegacyReportDefinitionCheckConstraint() {
-        val manager = DatabaseMigrationManager()
-        manager.migrateIfNeeded(driver)
-
-        // Recreate report_definition with legacy CHECK constraint (omitting PAGE_SET)
-        driver.execute(null, "PRAGMA foreign_keys = OFF;", 0)
-        driver.execute(null, "DROP VIEW IF EXISTS report_definition_view;", 0)
-        driver.execute(null, "DROP TABLE IF EXISTS report_definition;", 0)
-        driver.execute(
-            null,
-            """
-            CREATE TABLE report_definition (
-                id TEXT PRIMARY KEY,
-                category_id TEXT,
-                name TEXT NOT NULL,
-                description TEXT,
-                report_type TEXT NOT NULL DEFAULT 'INVENTORY' CHECK (report_type IN ('INVENTORY', 'VALUATION', 'FINANCIAL', 'CATALOG', 'WANTLIST', 'PRICE_TREND', 'CUSTOM')),
-                execution_mode TEXT NOT NULL DEFAULT 'SINGLE_FILE',
-                dataset_id TEXT,
-                query_override TEXT,
-                output_format TEXT NOT NULL DEFAULT 'HTML',
-                template_content TEXT NOT NULL,
-                parameters_schema TEXT DEFAULT '{}',
-                is_system INTEGER NOT NULL DEFAULT 0,
-                is_favorite INTEGER NOT NULL DEFAULT 0,
-                sort_order INTEGER NOT NULL DEFAULT 0,
-                created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                updated_at TEXT DEFAULT CURRENT_TIMESTAMP
-            );
-            """.trimIndent(),
-            0,
-        )
-        driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
-
-        // Run migrateIfNeeded again to test self-healing upgrade
-        manager.migrateIfNeeded(driver)
-
-        val database = OmnixDatabase(driver)
-        val reports = database.collectiblesQueries.getAllReportDefinitions().executeAsList()
-        val digitalExhibit = reports.find { it.id == "sys_rep_digital_exhibit" }
-        assertTrue(digitalExhibit != null, "Report definition should have been upgraded with PAGE_SET")
-        assertEquals("PAGE_SET", digitalExhibit.report_type)
     }
 }

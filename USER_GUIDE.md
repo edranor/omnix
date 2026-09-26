@@ -999,11 +999,11 @@ To eliminate redundant SQL joins and simplify query execution across screens, th
 - **`location_view`**: Recursively resolves parent-child relationships into a full human-readable hierarchy path (`full_path`).
 - **`saved_dataset_view`**: Pairs saved search queries with category names and codes.
 
-### 5. Self-Healing Schema & View Migrations
-
-To ensure seamless upgrades across app versions without corrupting pre-existing databases, Omnix utilizes a self-healing runtime migration strategy in `DatabaseMigrationManager`:
-- **Dynamic Table Verification**: Queries SQLite `PRAGMA table_info()` at runtime. If columns such as `current_value`, `acquired_from`, `sold_price`, `sold_date`, or `disposition_notes` are missing from `inventory_item`, or if `caption` is missing from `reference_item_image` or `inventory_item_image`, they are safely added via `ALTER TABLE ... ADD COLUMN`.
-- **Automatic View Re-creation**: Because SQLite views are not version-tracked by standard table migrations, `DatabaseMigrationManager` inspects view column metadata on boot. If any computed columns are missing, views are automatically dropped and cleanly rebuilt using the latest canonical definitions.
+### 5. Schema Initialization & System Reports Seeding
+ 
+Omnix manages SQLite initialization via `DatabaseMigrationManager`:
+- **Clean Initialization**: On first run, SQLDelight executes the complete schema and view setup in one operation, writing the current schema version into `PRAGMA user_version`.
+- **System Reports Seeding**: Built-in system reports (such as Web Showcase, Interactive Digital Exhibit, Tax Disposition, and Inventory Manifest) are seeded automatically into `report_definition` on database initialization.
 
 ### Summary
 The Omnix database deliberately trades some traditional strict relational normalization (like absolute referential integrity and strict column definitions) for the flexibility required to build an offline-capable, incrementally synced app dealing with highly heterogeneous data types. (Note: While item data uses flexible JSON, the category schemas themselves are strictly enforced to prevent runaway data pollution.)

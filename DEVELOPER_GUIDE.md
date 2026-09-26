@@ -181,12 +181,12 @@ To avoid expensive repeated joins, complex Kotlin-side projections, and N+1 quer
 9. **`location_view`**: Performs hierarchical self-joins on `location` to resolve parent/grandparent relationships and generate a human-readable `full_path` string (e.g., `"Main Cabinet > Binder 1 > Page 3"`).
 10. **`saved_dataset_view`**: Joins `saved_dataset` with `category_schema` to resolve human-readable category names and codes alongside dataset queries.
 
-### Self-Healing View & Schema Migrations (`DatabaseMigrationManager`)
+### Schema Initialization & System Reports Seeding (`DatabaseMigrationManager`)
 
-Because SQLite views are not automatically recreated by SQLDelight's version-based migrations, and dynamic schema evolution occurs between releases, `DatabaseMigrationManager.migrateIfNeeded(driver)` performs robust runtime self-healing:
-1. **Inventory Table Columns (`ensureInventoryItemColumnsUpToDate`)**: Inspects `PRAGMA table_info(inventory_item)`. If missing, it adds `current_value`, `acquired_from`, `sold_price`, `sold_date`, and `disposition_notes` via `ALTER TABLE inventory_item ADD COLUMN ...`.
-2. **Image Caption Columns (`ensureImageColumnsUpToDate`)**: Inspects `PRAGMA table_info(reference_item_image)` and `PRAGMA table_info(inventory_item_image)` to verify the presence of `caption TEXT`, adding it dynamically if missing.
-3. **View Recreation (`ensureInventoryItemViewUpToDate`)**: Inspects `PRAGMA table_info(inventory_item_view)`. If expected computed columns (`current_value`, `realized_gain_loss`, etc.) are missing, drops and recreates `inventory_item_view` from the canonical SQL definition independently of `PRAGMA user_version`. When adding computed columns to a view, always extend this check so pre-existing databases heal themselves automatically.
+`DatabaseMigrationManager.migrateIfNeeded(driver)` handles database startup:
+1. **Foreign Keys**: Enforces `PRAGMA foreign_keys = ON;`.
+2. **Clean Initialization**: If `PRAGMA user_version` is 0, executes `OmnixDatabase.Schema.create(driver)` to establish the canonical schema and views, recording the version in `user_version`.
+3. **Built-in System Reports Seeding**: Inspects `report_definition` and ensures built-in system reports from `BuiltInReports.ALL_SYSTEM_REPORTS` are populated idempotently without overwriting user customizations.
 
 ---
 

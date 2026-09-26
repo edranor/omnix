@@ -77,24 +77,8 @@ class AppOrchestrator(
         val targetDir = File(dbDir)
         targetDir.mkdirs()
 
-        // Migrate any existing databases from legacy ~/Documents/Omnix/Databases/
-        val legacyDir = File(userHomeDir + File.separator + "Documents" + File.separator + "Omnix" + File.separator + "Databases")
-        if (legacyDir.exists() && legacyDir.isDirectory) {
-            legacyDir.listFiles { _, name -> name.endsWith(".db") }?.forEach { legacyDbFile ->
-                val migratedFile = File(targetDir, legacyDbFile.name)
-                if (!migratedFile.exists()) {
-                    legacyDbFile.copyTo(migratedFile)
-                }
-            }
-        }
-
         val dbName = prefs.get("active_database_name", defaultDatabaseName)
         val dbFile = File(dbDir, dbName)
-
-        val legacyFile = File(defaultDatabaseName)
-        if (dbName == defaultDatabaseName && !dbFile.exists() && legacyFile.exists()) {
-            legacyFile.copyTo(dbFile)
-        }
 
         currentDriver?.close()
         val driver = app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver("jdbc:sqlite:${dbFile.absolutePath}")
@@ -159,12 +143,9 @@ class AppOrchestrator(
      */
     fun getImportLocation(): String {
         val configured = prefs.get("default_import_location", "")
-        val legacy = prefs.get("default_transfer_location", "")
         val location =
             if (configured.isNotEmpty()) {
                 configured
-            } else if (legacy.isNotEmpty()) {
-                legacy
             } else {
                 userHomeDir + File.separator + "Documents" +
                     File.separator + "Omnix" + File.separator + "Data" + File.separator + "Imports"
@@ -173,12 +154,6 @@ class AppOrchestrator(
         if (!file.exists()) {
             file.mkdirs()
         }
-        val legacyDirs =
-            listOf(
-                File(userHomeDir, "Documents/Omnix/Data/Transfers"),
-                File(userHomeDir, "Documents/Omnix/Transfers"),
-            )
-        org.edranor.omnix.feature.catalog.domain.BulkImportFileFilter.migrateLegacyDataFiles(legacyDirs, file)
         return location
     }
 
@@ -189,12 +164,9 @@ class AppOrchestrator(
      */
     fun getExportLocation(): String {
         val configured = prefs.get("default_export_location", "")
-        val legacy = prefs.get("default_transfer_location", "")
         val location =
             if (configured.isNotEmpty()) {
                 configured
-            } else if (legacy.isNotEmpty()) {
-                legacy
             } else {
                 userHomeDir + File.separator + "Documents" +
                     File.separator + "Omnix" + File.separator + "Data" + File.separator + "Exports"

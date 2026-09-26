@@ -292,24 +292,13 @@ object EditLayoutAdapter {
                 try {
                     json.decodeFromString<List<LayoutNode>>(layoutElementsJson)
                 } catch (e: Exception) {
-                    try {
-                        val stringList = json.decodeFromString<List<String>>(layoutElementsJson)
-                        stringList.map { str ->
-                            when {
-                                str.startsWith("sec_") -> SectionNode(id = str, name = str.removePrefix("sec_"))
-                                str.startsWith("sp_") -> SpacerNode(id = str)
-                                else -> FieldNode(id = str)
-                            }
-                        }
-                    } catch (e2: Exception) {
-                        emptyList()
-                    }
+                    emptyList()
                 }
             } else {
                 emptyList()
             }
 
-        val migratedLayoutElements =
+        val normalizedLayoutElements =
             layoutElements.map { node ->
                 if (node is FieldNode) {
                     val newBaseName = LayoutColumnResolver.normalizeColumnName(node.id)
@@ -323,8 +312,8 @@ object EditLayoutAdapter {
                 }
             }
 
-        if (migratedLayoutElements.isNotEmpty()) {
-            return EditLayoutSettings(migratedLayoutElements)
+        if (normalizedLayoutElements.isNotEmpty()) {
+            return EditLayoutSettings(normalizedLayoutElements)
         }
 
         val mergedFields = LayoutColumnResolver.mergeWithAllColumns(layout.template, allColumns, scope)
