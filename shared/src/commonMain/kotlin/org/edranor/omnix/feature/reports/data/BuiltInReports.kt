@@ -17,6 +17,8 @@
 
 package org.edranor.omnix.feature.reports.data
 
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import omnix.shared.generated.resources.Res
 import org.edranor.omnix.feature.reports.domain.ReportDefinitionModel
 import org.edranor.omnix.feature.reports.domain.ReportExecutionMode
@@ -30,15 +32,23 @@ import org.edranor.omnix.feature.reports.domain.ReportType
  */
 object BuiltInReports {
     const val PLACEHOLDER_TEMPLATE = "<!-- system-template -->"
-    private val templateCache = mutableMapOf<String, String>()
+
+    @kotlin.concurrent.Volatile
+    private var templateCache: Map<String, String> = emptyMap()
+    private val cacheMutex = Mutex()
 
     /**
      * Loads a report template asynchronously from Compose resources or returns cached template.
      */
-    suspend fun loadReportTemplate(filename: String): String =
-        templateCache[filename] ?: Res.readBytes("files/reports/$filename").decodeToString().also {
-            templateCache[filename] = it
+    suspend fun loadReportTemplate(filename: String): String {
+        templateCache[filename]?.let { return it }
+        val content = Res.readBytes("files/reports/$filename").decodeToString()
+        cacheMutex.withLock {
+            templateCache[filename]?.let { return it }
+            templateCache = templateCache + (filename to content)
         }
+        return content
+    }
 
     /**
      * Maps a system report definition ID to its backing template asset filename.

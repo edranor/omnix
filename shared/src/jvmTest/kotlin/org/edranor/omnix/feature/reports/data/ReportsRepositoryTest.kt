@@ -18,6 +18,8 @@
 package org.edranor.omnix.feature.reports.data
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -246,5 +248,43 @@ class ReportsRepositoryTest {
 
             repository.deleteReportDefinition("rep_to_delete")
             assertNull(repository.getReportDefinitionById("rep_to_delete"))
+        }
+
+    @Test
+    fun testBuiltInReportsGetAllSystemReportsAndConcurrency() =
+        runTest {
+            val systemReports = BuiltInReports.getAllSystemReports()
+            assertEquals(15, systemReports.size)
+            for (report in systemReports) {
+                assertTrue(report.templateContent.isNotBlank(), "Report ${report.id} should have non-blank template")
+                assertTrue(
+                    report.templateContent != BuiltInReports.PLACEHOLDER_TEMPLATE,
+                    "Report ${report.id} should not be placeholder",
+                )
+            }
+
+            // Concurrent reads of templates to verify thread safety
+            val filenames =
+                listOf(
+                    "web_showcase.html",
+                    "astro_web_bundle.md",
+                    "valuation_insurance.html",
+                    "full_inventory.csv",
+                    "full_inventory.json",
+                )
+            val loadedTemplates =
+                kotlinx.coroutines.coroutineScope {
+                    filenames.map { filename ->
+                        async {
+                            BuiltInReports.loadReportTemplate(filename)
+                        }
+                    }.map { it.await() }
+                }
+            for (content in loadedTemplates) {
+                assertTrue(content.isNotBlank())
+            }
+
+            // Web showcase property now returns cached content
+            assertTrue(BuiltInReports.WEB_SHOWCASE_HTML.templateContent != BuiltInReports.PLACEHOLDER_TEMPLATE)
         }
 }
