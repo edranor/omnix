@@ -681,7 +681,7 @@ PAGE_TEXT_CENTRE ({{ element.font_family }} {{ element.font_size }} "{{ element.
 Omnix features an extensible, Pebble-based reporting and static website creator engine. Accessible directly from the main navigation drawer under **Page Sets & Reports → Reports**, this system empowers collectors to generate formatted valuation documents, physical audit checklists, want lists, gain/loss accounting reports, spreadsheet exports, and even publish full static web showcases or Astro/Hugo static site generator bundles.
 
 ### Built-In System Templates
-Omnix comes pre-seeded with thirteen production-ready templates stored in SQLite (`report_definition` and `report_definition_view`):
+Omnix comes pre-seeded with fifteen production-ready templates dynamically loaded from app resources and stored in SQLite (`report_definition` and `report_definition_view`):
 
 1. **Portfolio Valuation & Insurance Schedule (HTML)**:
    - A professional tabular valuation report grouping items by category and country.
@@ -725,28 +725,38 @@ Omnix comes pre-seeded with thirteen production-ready templates stored in SQLite
 13. **Catalog Completion & Gap Checklist (HTML)**:
    - Chronological reference checklist showing owned vs missing catalog items to track set and country completion.
    - Features an overall collection completion percentage progress bar, item status badges (`✓ OWNED` with best condition, `★ WANTED`, `○ MISSING`), face values, and target notes.
+14. **Tax & Capital Gains Disposal Schedule (HTML)**:
+   - Comprehensive tax compliance and capital gains audit schedule for realized dispositions.
+   - Computes acquisition cost basis, gross proceeds, deductible expenses, net realized gains/losses, holding periods, and long-term vs. short-term capital gain classifications.
+15. **Machine-Readable Inventory Data Interchange (JSON)**:
+   - Comprehensive structured JSON export for inventory integration, automated valuation APIs, and custom analytics scripts.
+   - Groups items with item counts, valuation totals, acquisition financials, certification attributes, and physical storage location paths.
 
-### Single-File vs. Directory-Bundle SSG Modes
-Omnix differentiates between two report execution modes via `execution_mode`:
-- **`SINGLE_FILE`**: Renders all matched items into a single document file (HTML, CSV, Markdown, or JSON) saved directly to `Documents/Omnix/Data/Generated/`.
-- **`DIRECTORY_BUNDLE`**: Generates a dedicated project folder containing individual item markdown pages, copies high-resolution image binaries from the SQLite image blob store, and generates a structured site manifest for direct deployment to GitHub Pages, Cloudflare Pages, or Netlify.
+### Categorized & Alphabetical Group Navigation
+Reports on the **Reports & Web Publishing** dashboard are automatically organized into visual category sections:
+- **Valuation & Insurance**: Asset appraisal, certified specimen census, and KPI dashboards.
+- **Physical Inventory**: Location audit checklists, album index inserts, duplicate sheets, and spreadsheet/JSON exports.
+- **Want Lists**: Wishlists and acquisition targets.
+- **Financial & Accounting**: ROI summaries and capital gains tax schedules.
+- **Catalog Publishing & Web Showcases**: Self-contained web showcases, SSG directory bundles, and catalog completion gap checklists.
+- **Digital Exhibits**: Interactive web exhibits compiled directly from AlbumEasy digital Page Sets.
 
-### Privacy Filtering & Public Sanitization
-When publishing a collection online, privacy is paramount. Omnix's reporting engine incorporates automated **privacy sanitization** for public web showcases:
-- **Redacted Fields**: Automatically removes storage location paths, purchase prices, acquisition dates, seller identities (`acquired_from`), serial numbers, and insurance replacement amounts.
-- **Preserved Public Metadata**: Only exports public catalog references, titles, descriptions, conditions, issue dates, and specimen photos.
+Within each group, reports are neatly listed alphabetically by title, accompanied by group item counts and visual dividers.
 
 ### Running, Previewing & Customizing Reports
 From the **Reports Screen**, you can:
 - **Filter by Category & Search**: Quickly find templates by title or category.
-- **Run Report**: Generates the report and opens the **Report Viewer Dialog**.
-- **Viewer Actions**:
-  - **In-App Preview**: View HTML markup or text output directly within Omnix.
+- **Run Report**: Click the direct **Run Report** button on any card to immediately generate the report, or click **Configure & Run** to select a dataset override or target PageSet before running.
+- **Execution Actions (`RunReportDialog`)**:
   - **Open in Browser**: Launches your default system browser to view and print HTML reports.
-  - **Open Folder**: Opens your system file manager to inspect generated directory bundles.
-  - **Save As**: Export the report file or bundle to any folder on your device.
-  - **Copy to Clipboard**: Copies the generated content to your clipboard.
-- **Duplicate & Edit**: Clone any built-in system template to customize its Pebble markup, query filters, or output format using the built-in **Report Editor Dialog**.
+  - **Open Containing Folder**: Opens your system file manager to inspect generated files or directory bundles.
+  - **Save As**: Export the generated report file or bundle directly to any location on your device.
+  - **Edit Generated File**: Open the rendered report in the built-in internal editor or launch your configured external text editor.
+- **Custom Template Authoring & Editing (`ReportTemplateEditorDialog`)**:
+  - **Format-Tailored Boilerplates**: When creating a custom report, the editor offers format-aware starting code tailored to HTML, CSV, JSON, Markdown, or Plain Text via the **"Insert Boilerplate"** button.
+  - **Template Variables Helper**: Click **"Template Variables"** to open an interactive cheat sheet listing all available dataset properties (`dataset.items`, `site`, `filters`, `now`), with one-click insertion into the editor.
+  - **Export & Import Templates**: Easily share or backup custom Pebble templates using native file pickers via **"Export Template"** and **"Import Template"** (`.j2` / `.pebble`).
+  - **Multiplatform Editor**: Full vertical scrolling support with smooth keyboard and mouse navigation across desktop and touch screens.
 
 ---
 

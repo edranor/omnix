@@ -586,14 +586,32 @@ Omnix features a unified, template-driven reporting and publishing architecture 
 - **`ReportExecutionResult`**: Encapsulates output path, execution mode, item count, execution duration in milliseconds, and preview content.
 
 ### Pre-Seeded Built-In Templates (`BuiltInReports.kt`)
-Omnix automatically seeds six production-ready templates on first launch or database recreation:
+Omnix comes pre-seeded with fifteen production-ready templates. Template files are stored as compile-time assets in `shared/src/commonMain/composeResources/files/reports/` and loaded dynamically at runtime via `Res.readBytes(...)`:
 1. `VALUATION_INSURANCE_HTML`: Comprehensive valuation schedule with category summaries and replacement cost totals.
-2. `AUDIT_CHECKLIST_HTML`: Print-ready physical inventory audit sheet with checkboxes and storage location bins.
-3. `WANT_LIST_HTML`: Acquisition target sheet filtering items where `status = 'WANTED'`.
+2. `LOCATION_AUDIT_HTML`: Print-ready physical inventory audit sheet with checkboxes and storage location bins.
+3. `WANTLIST_HTML`: Acquisition target sheet filtering items where `status = 'WANTED'`.
 4. `FINANCIAL_PERFORMANCE_HTML`: Capital gains and disposition accounting schedule with percentage return metrics.
-5. `SPREADSHEET_CSV`: Strict RFC 4180 CSV export with double-quote escaping (`replace({'"': '""'})`).
+5. `FULL_INVENTORY_CSV`: Strict RFC 4180 CSV export with double-quote escaping (`replace({'"': '""'})`).
 6. `WEB_SHOWCASE_HTML`: Self-contained, responsive dark/light grid showcase with client-side search and an interactive lightbox reading `data-*` attributes (safeguarding titles containing apostrophes or quotes).
-7. `ASTRO_HUGO_SSG_BUNDLE_MARKDOWN`: Astro/Hugo static site generator directory bundle producing per-item Markdown files with YAML frontmatter (`layout: collectible`), bundled image binaries, and `site.json`.
+7. `ASTRO_WEB_BUNDLE_MD`: Astro/Hugo static site generator directory bundle producing per-item Markdown files with YAML frontmatter (`layout: collectible`), bundled image binaries, and `site.json`.
+8. `INTERACTIVE_DIGITAL_EXHIBIT_HTML`: Compiles AlbumEasy digital Page Sets into responsive web exhibits with high-resolution image viewing.
+9. `CERTIFIED_REGISTRY_HTML`: Specialized census registry for third-party graded specimens (PCGS, NGC, PSE, PMG).
+10. `DUPLICATES_TRADERS_HTML`: Surplus copy inventory sheet with condition grades, asking prices, and bourse trade checkboxes.
+11. `COLLECTION_DASHBOARD_HTML`: Executive collection KPI dashboard with portfolio metrics, Top 10 Crown Jewels, and country/grade share charts.
+12. `LOCATION_INDEX_SHEET_HTML`: Compact physical binder insert sheet formatted for standard A4/Letter front sleeve inserts.
+13. `COMPLETION_CHECKLIST_HTML`: Chronological catalog checklist tracking set completion percentage and missing items.
+14. `TAX_DISPOSITION_HTML`: Capital gains compliance and disposition schedule calculating cost basis and net profits.
+15. `INVENTORY_JSON`: Machine-readable structured JSON export of inventory items, financials, and location hierarchies.
+
+### Starter Boilerplates (`StarterReportTemplates.kt`)
+To assist collectors authoring new reports, Omnix provides format-tailored starter templates stored in `composeResources/files/reports/`:
+- `boilerplate.html`: Minimal semantic HTML table skeleton iterating over `dataset.items`.
+- `boilerplate.csv`: Strict CSV header and quoted loop rows.
+- `boilerplate.json`: Clean structured JSON payload looping through item properties.
+- `boilerplate.md`: Markdown document and table structure.
+- `boilerplate.txt`: Fixed-width plain text summary.
+
+`StarterReportTemplates.loadStarterTemplate(format)` dynamically reads the corresponding file at runtime, giving users an immediate, syntax-correct baseline when clicking **"Insert Boilerplate"**.
 
 ### Domain Use Case (`GenerateReportUseCase.kt`)
 The generation pipeline coordinates data aggregation, query filtering, privacy sanitization, and file generation:
@@ -609,9 +627,11 @@ The generation pipeline coordinates data aggregation, query filtering, privacy s
 
 ### Presentation & UI Layer
 - **`ReportsRepository` & `ReportsRepositoryImpl`**: Exposes reactive flows from SQLDelight queries, manages seeding of built-in templates, and handles custom template CRUD.
-- **`ReportsViewModel`**: Manages template filtering by category, search queries, report execution, preview states, and dialog visibility.
-- **`ReportsScreen.kt`**: Material 3 dashboard showing report cards with Run, Edit Template, Duplicate, and Delete actions.
-- **`RunReportDialog.kt`**: Execution modal with dataset override selector, generated file details, edit action (launches configured text editor), Open in Browser, Open Folder, and Save As.
-- **`ReportTemplateEditorDialog.kt`**: Pebble / Jinja template editor supporting syntax editing, variable cheat sheets, and template cloning.
+- **`ReportsViewModel`**: Manages template filtering by category, search queries, report execution, preview states, and dialog visibility. Automatically sorts reports by category group (`ReportType.ordinal`) and alphabetically by name (`compareBy({ it.reportType.ordinal }, { it.name.lowercase() })`).
+- **`ReportsScreen.kt`**: Material 3 dashboard rendering grouped report sections (`ReportGroupHeader`) with item counts and divider lines, accompanied by Run, Configure & Run, Edit Template, Duplicate, and Delete actions.
+- **`RunReportDialog.kt`**: Execution modal with dataset override selector, generated file details, edit action (launches configured internal or external text editor), Open in Browser, Open Containing Folder, and Save As. Eliminates eager execution on dialog open.
+- **`ReportTemplateEditorDialog.kt`**: Dedicated Pebble / Jinja template editor supporting syntax editing, format-tailored boilerplate insertion, interactive template variable cheat sheet popup, and native file import/export.
 - **`ReportEditorDialog.kt`**: Dialog for configuring report metadata, format, execution mode, and category association.
+- **`ReportTemplateFilePicker.kt`**: Multiplatform `expect`/`actual` helper providing native `FileDialog` on Desktop JVM and stubbed launchers for mobile.
+- **`ReportEditorScrollbar.kt`**: Multiplatform `expect`/`actual` helper providing desktop vertical scrollbars while seamlessly supporting mobile touch scrolling.
 
