@@ -266,7 +266,7 @@ class OmnixCsvImporter(
                 val itemModel =
                     ReferenceItemModel(
                         id = existingId ?: Uuid.random().toString(),
-                        categoryId = categoryIdToUse?.let { org.edranor.omnix.feature.catalog.domain.CategoryId(it) },
+                        categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId(categoryIdToUse),
                         categoryCode = null,
                         categoryName = null,
                         countryId = countryId?.let { org.edranor.omnix.feature.catalog.domain.CountryId(it) },

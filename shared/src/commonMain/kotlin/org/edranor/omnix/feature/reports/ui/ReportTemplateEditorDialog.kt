@@ -24,6 +24,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -42,6 +43,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Code
@@ -49,7 +51,6 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DataObject
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.PostAdd
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Save
@@ -79,6 +80,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -301,272 +303,224 @@ fun ReportTemplateEditorDialog(
                     ) {
                         if (!isSystem) {
                             // 1. Item Variables Dropdown
-                            Box {
-                                OutlinedButton(
-                                    onClick = { itemVarsExpanded = true },
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                ) {
-                                    Icon(Icons.Outlined.DataObject, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Item Variables")
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Icon(Icons.Outlined.ArrowDropDown, contentDescription = null, modifier = Modifier.size(16.dp))
+                            TemplateVariableDropdown(
+                                title = "Item Variables",
+                                icon = Icons.Outlined.DataObject,
+                                expanded = itemVarsExpanded,
+                                onExpandedChange = { itemVarsExpanded = it },
+                            ) {
+                                Text(
+                                    text = "Core Collectible Attributes",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                )
+                                val coreVars =
+                                    listOf(
+                                        "{{ item.acquiredFrom }}" to "Acquired From",
+                                        "{{ item.acquisitionDate }}" to "Acquisition Date",
+                                        "{{ item.catalogCode }}" to "Catalog Code",
+                                        "{{ item.categoryName }}" to "Category Name",
+                                        "{{ item.conditionCode }}" to "Condition Code",
+                                        "{{ item.conditionName }}" to "Condition Name",
+                                        "{{ item.countryName }}" to "Country",
+                                        "{{ item.display_face_value }}" to "Display Face Value",
+                                        "{{ item.faceValue }}" to "Face Value",
+                                        "{{ item.id }}" to "Inventory Item ID",
+                                        "{{ item.issueYear }}" to "Issue Year",
+                                        "{{ item.quantity }}" to "Quantity",
+                                        "{{ item.referenceId }}" to "Reference Item ID",
+                                        "{{ item.status }}" to "Status (OWNED/WANTED/etc)",
+                                        "{{ item.locationName }}" to "Storage Location",
+                                        "{{ item.title }}" to "Title",
+                                    )
+                                coreVars.forEach { (snippet, label) ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(label, style = MaterialTheme.typography.bodyMedium)
+                                        },
+                                        onClick = {
+                                            insertAtCursor(snippet)
+                                            itemVarsExpanded = false
+                                        },
+                                        modifier = Modifier.height(32.dp),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                    )
                                 }
-                                DropdownMenu(
-                                    expanded = itemVarsExpanded,
-                                    onDismissRequest = { itemVarsExpanded = false },
-                                    modifier = Modifier.widthIn(min = 260.dp, max = 340.dp).heightIn(max = 480.dp),
-                                    shape = RoundedCornerShape(8.dp),
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                    tonalElevation = 1.dp,
-                                    shadowElevation = 3.dp,
-                                    border = BorderStroke(Dp.Hairline, Color(0xFFbbbbbb)),
-                                ) {
-                                    Text(
-                                        text = "Core Collectible Attributes",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                    )
-                                    val coreVars =
-                                        listOf(
-                                            "{{ item.acquiredFrom }}" to "Acquired From",
-                                            "{{ item.acquisitionDate }}" to "Acquisition Date",
-                                            "{{ item.catalogCode }}" to "Catalog Code",
-                                            "{{ item.categoryName }}" to "Category Name",
-                                            "{{ item.conditionCode }}" to "Condition Code",
-                                            "{{ item.conditionName }}" to "Condition Name",
-                                            "{{ item.countryName }}" to "Country",
-                                            "{{ item.display_face_value }}" to "Display Face Value",
-                                            "{{ item.faceValue }}" to "Face Value",
-                                            "{{ item.id }}" to "Inventory Item ID",
-                                            "{{ item.issueYear }}" to "Issue Year",
-                                            "{{ item.quantity }}" to "Quantity",
-                                            "{{ item.referenceId }}" to "Reference Item ID",
-                                            "{{ item.status }}" to "Status (OWNED/WANTED/etc)",
-                                            "{{ item.locationName }}" to "Storage Location",
-                                            "{{ item.title }}" to "Title",
-                                        )
-                                    coreVars.forEach { (snippet, label) ->
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(label, style = MaterialTheme.typography.bodyMedium)
-                                            },
-                                            onClick = {
-                                                insertAtCursor(snippet)
-                                                itemVarsExpanded = false
-                                            },
-                                            modifier = Modifier.height(32.dp),
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                                        )
-                                    }
 
-                                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                                    Text(
-                                        text = "Financial & Valuation",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                                Text(
+                                    text = "Financial & Valuation",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                )
+                                val finVars =
+                                    listOf(
+                                        "{{ item.costAdditional }}" to "Additional Costs",
+                                        "{{ item.currentValue }}" to "Current Value",
+                                        "{{ item.purchasePrice }}" to "Purchase Price",
+                                        "{{ item.realizedGainLoss }}" to "Realized Gain / Loss",
+                                        "{{ item.soldPrice }}" to "Sold Price",
+                                        "{{ item.unrealizedGainLoss }}" to "Unrealized Gain / Loss",
                                     )
-                                    val finVars =
-                                        listOf(
-                                            "{{ item.costAdditional }}" to "Additional Costs",
-                                            "{{ item.currentValue }}" to "Current Value",
-                                            "{{ item.purchasePrice }}" to "Purchase Price",
-                                            "{{ item.realizedGainLoss }}" to "Realized Gain / Loss",
-                                            "{{ item.soldPrice }}" to "Sold Price",
-                                            "{{ item.unrealizedGainLoss }}" to "Unrealized Gain / Loss",
-                                        )
-                                    finVars.forEach { (snippet, label) ->
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(label, style = MaterialTheme.typography.bodyMedium)
-                                            },
-                                            onClick = {
-                                                insertAtCursor(snippet)
-                                                itemVarsExpanded = false
-                                            },
-                                            modifier = Modifier.height(32.dp),
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                                        )
-                                    }
+                                finVars.forEach { (snippet, label) ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(label, style = MaterialTheme.typography.bodyMedium)
+                                        },
+                                        onClick = {
+                                            insertAtCursor(snippet)
+                                            itemVarsExpanded = false
+                                        },
+                                        modifier = Modifier.height(32.dp),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                    )
+                                }
 
-                                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                                    Text(
-                                        text = "Grading, Certifications & Media",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                                Text(
+                                    text = "Grading, Certifications & Media",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                )
+                                val certVars =
+                                    listOf(
+                                        "{{ item.certNumber }}" to "Cert Number",
+                                        "{{ item.certService }}" to "Certification Service",
+                                        "{{ item.isCertified }}" to "Certified (isCertified)",
+                                        "{{ item.certGrade }}" to "Certified Grade",
+                                        "{{ item.imagePath }}" to "Exported Image Path",
+                                        "{{ item.imageHash }}" to "Primary Image Hash",
+                                        "{{ item.certUrl }}" to "Verification URL",
                                     )
-                                    val certVars =
-                                        listOf(
-                                            "{{ item.certNumber }}" to "Cert Number",
-                                            "{{ item.certService }}" to "Certification Service",
-                                            "{{ item.isCertified }}" to "Certified (isCertified)",
-                                            "{{ item.certGrade }}" to "Certified Grade",
-                                            "{{ item.imagePath }}" to "Exported Image Path",
-                                            "{{ item.imageHash }}" to "Primary Image Hash",
-                                            "{{ item.certUrl }}" to "Verification URL",
-                                        )
-                                    certVars.forEach { (snippet, label) ->
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(label, style = MaterialTheme.typography.bodyMedium)
-                                            },
-                                            onClick = {
-                                                insertAtCursor(snippet)
-                                                itemVarsExpanded = false
-                                            },
-                                            modifier = Modifier.height(32.dp),
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                                        )
-                                    }
+                                certVars.forEach { (snippet, label) ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(label, style = MaterialTheme.typography.bodyMedium)
+                                        },
+                                        onClick = {
+                                            insertAtCursor(snippet)
+                                            itemVarsExpanded = false
+                                        },
+                                        modifier = Modifier.height(32.dp),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                    )
                                 }
                             }
 
                             // 2. Report & Summary Dropdown
-                            Box {
-                                OutlinedButton(
-                                    onClick = { summaryVarsExpanded = true },
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                ) {
-                                    Icon(Icons.Outlined.Code, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Report & Summary")
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Icon(Icons.Outlined.ArrowDropDown, contentDescription = null, modifier = Modifier.size(16.dp))
+                            TemplateVariableDropdown(
+                                title = "Report & Summary",
+                                icon = Icons.Outlined.Code,
+                                expanded = summaryVarsExpanded,
+                                onExpandedChange = { summaryVarsExpanded = it },
+                            ) {
+                                Text(
+                                    text = "Report Metadata & Currency",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                )
+                                val reportVars =
+                                    listOf(
+                                        "{{ currency.code }}" to "Currency Code (e.g. USD)",
+                                        "{{ currency.symbol }}" to "Currency Symbol (e.g. $)",
+                                        "{{ report.description }}" to "Description",
+                                        "{{ report.generatedAt }}" to "Generation Timestamp",
+                                        "{{ report.name }}" to "Report Name",
+                                    )
+                                reportVars.forEach { (snippet, label) ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(label, style = MaterialTheme.typography.bodyMedium)
+                                        },
+                                        onClick = {
+                                            insertAtCursor(snippet)
+                                            summaryVarsExpanded = false
+                                        },
+                                        modifier = Modifier.height(32.dp),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                    )
                                 }
-                                DropdownMenu(
-                                    expanded = summaryVarsExpanded,
-                                    onDismissRequest = { summaryVarsExpanded = false },
-                                    modifier = Modifier.widthIn(min = 260.dp, max = 340.dp).heightIn(max = 480.dp),
-                                    shape = RoundedCornerShape(8.dp),
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                    tonalElevation = 1.dp,
-                                    shadowElevation = 3.dp,
-                                    border = BorderStroke(Dp.Hairline, Color(0xFFbbbbbb)),
-                                ) {
-                                    Text(
-                                        text = "Report Metadata & Currency",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                    )
-                                    val reportVars =
-                                        listOf(
-                                            "{{ currency.code }}" to "Currency Code (e.g. USD)",
-                                            "{{ currency.symbol }}" to "Currency Symbol (e.g. $)",
-                                            "{{ report.description }}" to "Description",
-                                            "{{ report.generatedAt }}" to "Generation Timestamp",
-                                            "{{ report.name }}" to "Report Name",
-                                        )
-                                    reportVars.forEach { (snippet, label) ->
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(label, style = MaterialTheme.typography.bodyMedium)
-                                            },
-                                            onClick = {
-                                                insertAtCursor(snippet)
-                                                summaryVarsExpanded = false
-                                            },
-                                            modifier = Modifier.height(32.dp),
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                                        )
-                                    }
 
-                                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                                    Text(
-                                        text = "Aggregated Summary Totals",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                                Text(
+                                    text = "Aggregated Summary Totals",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                )
+                                val sumVars =
+                                    listOf(
+                                        "{{ summary.ownedCount }}" to "Count of Owned Items",
+                                        "{{ summary.soldCount }}" to "Count of Sold Items",
+                                        "{{ summary.wantedCount }}" to "Count of Wanted Items",
+                                        "{{ summary.totalQuantity }}" to "Total Collectibles Quantity",
+                                        "{{ summary.totalItems }}" to "Total Items Count",
+                                        "{{ summary.totalCurrentValue }}" to "Total Portfolio Valuation",
+                                        "{{ summary.totalPurchaseCost }}" to "Total Purchase Cost",
+                                        "{{ summary.totalRealizedGain }}" to "Total Realized Gain",
+                                        "{{ summary.totalSoldPrice }}" to "Total Realized Revenue",
+                                        "{{ summary.totalUnrealizedGain }}" to "Total Unrealized Gain",
                                     )
-                                    val sumVars =
-                                        listOf(
-                                            "{{ summary.ownedCount }}" to "Count of Owned Items",
-                                            "{{ summary.soldCount }}" to "Count of Sold Items",
-                                            "{{ summary.wantedCount }}" to "Count of Wanted Items",
-                                            "{{ summary.totalQuantity }}" to "Total Collectibles Quantity",
-                                            "{{ summary.totalItems }}" to "Total Items Count",
-                                            "{{ summary.totalCurrentValue }}" to "Total Portfolio Valuation",
-                                            "{{ summary.totalPurchaseCost }}" to "Total Purchase Cost",
-                                            "{{ summary.totalRealizedGain }}" to "Total Realized Gain",
-                                            "{{ summary.totalSoldPrice }}" to "Total Realized Revenue",
-                                            "{{ summary.totalUnrealizedGain }}" to "Total Unrealized Gain",
-                                        )
-                                    sumVars.forEach { (snippet, label) ->
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(label, style = MaterialTheme.typography.bodyMedium)
-                                            },
-                                            onClick = {
-                                                insertAtCursor(snippet)
-                                                summaryVarsExpanded = false
-                                            },
-                                            modifier = Modifier.height(32.dp),
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                                        )
-                                    }
+                                sumVars.forEach { (snippet, label) ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(label, style = MaterialTheme.typography.bodyMedium)
+                                        },
+                                        onClick = {
+                                            insertAtCursor(snippet)
+                                            summaryVarsExpanded = false
+                                        },
+                                        modifier = Modifier.height(32.dp),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                    )
                                 }
                             }
 
                             // 3. Template Logic Dropdown
-                            Box {
-                                OutlinedButton(
-                                    onClick = { logicVarsExpanded = true },
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                                ) {
-                                    Icon(Icons.Outlined.Code, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Template Logic")
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Icon(Icons.Outlined.ArrowDropDown, contentDescription = null, modifier = Modifier.size(16.dp))
-                                }
-                                DropdownMenu(
-                                    expanded = logicVarsExpanded,
-                                    onDismissRequest = { logicVarsExpanded = false },
-                                    modifier = Modifier.widthIn(min = 260.dp, max = 340.dp).heightIn(max = 480.dp),
-                                    shape = RoundedCornerShape(8.dp),
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                    tonalElevation = 1.dp,
-                                    shadowElevation = 3.dp,
-                                    border = BorderStroke(Dp.Hairline, Color(0xFFbbbbbb)),
-                                ) {
-                                    Text(
-                                        text = "Pebble / Jinja Control Flow",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            TemplateVariableDropdown(
+                                title = "Template Logic",
+                                icon = Icons.Outlined.Code,
+                                expanded = logicVarsExpanded,
+                                onExpandedChange = { logicVarsExpanded = it },
+                            ) {
+                                Text(
+                                    text = "Pebble / Jinja Control Flow",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                )
+                                val logicSnippets =
+                                    listOf(
+                                        "{% for item in items %}\n\n{% endfor %}" to "Loop Items (for item in items)",
+                                        "{% if item.status == 'OWNED' %}\n\n{% endif %}" to "Condition (status == 'OWNED')",
+                                        "{% if item.isCertified %}\n\n{% endif %}" to "Condition (isCertified)",
+                                        "{% if item.currentValue %}\n\n{% endif %}" to "Condition (has currentValue)",
+                                        "{% else %}" to "Else block",
+                                        "{% endif %}" to "End If tag",
+                                        "{% endfor %}" to "End For tag",
                                     )
-                                    val logicSnippets =
-                                        listOf(
-                                            "{% for item in items %}\n\n{% endfor %}" to "Loop Items (for item in items)",
-                                            "{% if item.status == 'OWNED' %}\n\n{% endif %}" to "Condition (status == 'OWNED')",
-                                            "{% if item.isCertified %}\n\n{% endif %}" to "Condition (isCertified)",
-                                            "{% if item.currentValue %}\n\n{% endif %}" to "Condition (has currentValue)",
-                                            "{% else %}" to "Else block",
-                                            "{% endif %}" to "End If tag",
-                                            "{% endfor %}" to "End For tag",
-                                        )
-                                    logicSnippets.forEach { (snippet, label) ->
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(label, style = MaterialTheme.typography.bodyMedium)
-                                            },
-                                            onClick = {
-                                                insertAtCursor(snippet)
-                                                logicVarsExpanded = false
-                                            },
-                                            modifier = Modifier.height(32.dp),
-                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                                        )
-                                    }
+                                logicSnippets.forEach { (snippet, label) ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(label, style = MaterialTheme.typography.bodyMedium)
+                                        },
+                                        onClick = {
+                                            insertAtCursor(snippet)
+                                            logicVarsExpanded = false
+                                        },
+                                        modifier = Modifier.height(32.dp),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                    )
                                 }
                             }
 
@@ -602,7 +556,7 @@ fun ReportTemplateEditorDialog(
                                 },
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                             ) {
-                                Icon(Icons.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text("Edit in External Editor")
                             }
@@ -783,6 +737,39 @@ fun ReportTemplateEditorDialog(
                     Text("Keep Current")
                 }
             },
+        )
+    }
+}
+
+@Composable
+private fun TemplateVariableDropdown(
+    title: String,
+    icon: ImageVector,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Box {
+        OutlinedButton(
+            onClick = { onExpandedChange(true) },
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+        ) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(title)
+            Spacer(modifier = Modifier.width(4.dp))
+            Icon(Icons.Outlined.ArrowDropDown, contentDescription = null, modifier = Modifier.size(16.dp))
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { onExpandedChange(false) },
+            modifier = Modifier.widthIn(min = 260.dp, max = 340.dp).heightIn(max = 480.dp),
+            shape = RoundedCornerShape(8.dp),
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            tonalElevation = 1.dp,
+            shadowElevation = 3.dp,
+            border = BorderStroke(Dp.Hairline, Color(0xFFbbbbbb)),
+            content = content,
         )
     }
 }

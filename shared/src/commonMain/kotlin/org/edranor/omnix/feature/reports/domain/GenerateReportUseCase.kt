@@ -36,6 +36,7 @@ import org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsReposito
 import org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepository
+import org.edranor.omnix.feature.reports.data.BuiltInReports
 
 private val parametersJson = Json { ignoreUnknownKeys = true }
 
@@ -76,18 +77,30 @@ class GenerateReportUseCase(
     ): Result<ReportExecutionResult> =
         withContext(dispatcher) {
             runCatching {
-                val effectiveParams = resolveEffectiveParameters(report, customParameters)
+                val effectiveReport =
+                    if ((report.templateContent.isBlank() || report.templateContent == BuiltInReports.PLACEHOLDER_TEMPLATE) && report.isSystem) {
+                        val filename = BuiltInReports.getTemplateFilename(report.id)
+                        if (filename != null) {
+                            report.copy(templateContent = BuiltInReports.loadReportTemplate(filename))
+                        } else {
+                            report
+                        }
+                    } else {
+                        report
+                    }
+
+                val effectiveParams = resolveEffectiveParameters(effectiveReport, customParameters)
                 val redactFinancials = effectiveParams["redact_financials"] as? Boolean ?: false
                 val redactLocations = effectiveParams["redact_locations"] as? Boolean ?: false
                 val redactCertNumbers = effectiveParams["redact_cert_numbers"] as? Boolean ?: false
                 val redactPrivateNotes = effectiveParams["redact_private_notes"] as? Boolean ?: false
 
-                val effectiveCategory = categoryId ?: report.categoryId
-                val (query, sortQuery) = resolveQueryAndSort(report, datasetIdOverride)
+                val effectiveCategory = categoryId ?: effectiveReport.categoryId
+                val (query, sortQuery) = resolveQueryAndSort(effectiveReport, datasetIdOverride)
 
                 val items =
                     fetchReportItems(
-                        report = report,
+                        report = effectiveReport,
                         effectiveCategory = effectiveCategory,
                         query = query,
                         sortQuery = sortQuery,
@@ -111,12 +124,12 @@ class GenerateReportUseCase(
 
                 val reportContext =
                     mapOf(
-                        "id" to report.id,
-                        "name" to report.name,
-                        "description" to (report.description ?: ""),
-                        "type" to report.reportType.name,
-                        "format" to report.outputFormat.name,
-                        "executionMode" to report.executionMode.name,
+                        "id" to effectiveReport.id,
+                        "name" to effectiveReport.name,
+                        "description" to (effectiveReport.description ?: ""),
+                        "type" to effectiveReport.reportType.name,
+                        "format" to effectiveReport.outputFormat.name,
+                        "executionMode" to effectiveReport.executionMode.name,
                         "generatedAt" to humanTimestamp,
                     )
 
@@ -127,14 +140,14 @@ class GenerateReportUseCase(
                     )
 
                 val extraContext = mutableMapOf<String, Any?>()
-                if (report.reportType == ReportType.PAGE_SET) {
+                if (effectiveReport.reportType == ReportType.PAGE_SET) {
                     extraContext.putAll(buildPageSetContext(targetPageSetId))
                 }
 
-                when (report.executionMode) {
+                when (effectiveReport.executionMode) {
                     ReportExecutionMode.SINGLE_FILE ->
                         renderSingleFileReport(
-                            report = report,
+                            report = effectiveReport,
                             items = items,
                             summary = summary,
                             effectiveParams = effectiveParams,
@@ -147,7 +160,7 @@ class GenerateReportUseCase(
 
                     ReportExecutionMode.DIRECTORY_BUNDLE ->
                         renderDirectoryBundleReport(
-                            report = report,
+                            report = effectiveReport,
                             items = items,
                             summary = summary,
                             effectiveParams = effectiveParams,

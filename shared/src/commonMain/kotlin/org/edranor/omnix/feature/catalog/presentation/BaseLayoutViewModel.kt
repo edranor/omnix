@@ -83,7 +83,7 @@ abstract class BaseLayoutViewModel(
                 emptyList()
             } else {
                 coreSchemaManager?.parseSchema(schemaStr)
-                    ?: kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString(
+                    ?: json.decodeFromString(
                         kotlinx.serialization.builtins.ListSerializer(FieldDefinition.serializer()),
                         schemaStr,
                     )
@@ -366,5 +366,9 @@ abstract class BaseLayoutViewModel(
                 onSuccess()
             }
         }
+    }
+
+    companion object {
+        private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
     }
 }

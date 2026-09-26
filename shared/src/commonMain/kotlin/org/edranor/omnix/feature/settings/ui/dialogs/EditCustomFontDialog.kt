@@ -73,7 +73,7 @@ fun EditCustomFontDialog(
     val isDuplicateAlias =
         remember(cleanAlias, font) {
             existingFonts.any {
-                it.alias.equals(cleanAlias, ignoreCase = true) && (!isEditing || it.alias != font?.alias)
+                it.alias.equals(cleanAlias, ignoreCase = true) && (font == null || it.alias != font.alias)
             }
         }
 

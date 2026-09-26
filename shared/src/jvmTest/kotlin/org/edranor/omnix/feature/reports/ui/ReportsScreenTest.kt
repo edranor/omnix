@@ -551,7 +551,7 @@ class ReportsScreenTest {
         assertNotNull(importCallback)
 
         // Simulate importing new content from a file
-        importCallback?.invoke("<div>Imported Shared Design</div>")
+        importCallback("<div>Imported Shared Design</div>")
 
         // Save Template button should now be enabled
         composeTestRule.onNodeWithText("Save Template").assertIsEnabled().performClick()

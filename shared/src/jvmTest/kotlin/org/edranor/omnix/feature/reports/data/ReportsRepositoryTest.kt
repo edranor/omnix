@@ -88,6 +88,42 @@ class ReportsRepositoryTest {
         }
 
     @Test
+    fun testEnsureSystemReportsSeededSyncsOutdatedSystemReports() =
+        runTest {
+            // Seed initial system reports
+            repository.ensureSystemReportsSeeded()
+
+            val original = repository.getReportDefinitionById("sys_rep_web_showcase")
+            assertNotNull(original)
+
+            // Favorited by user, but with an old description and outdated template content in DB
+            repository.saveReportDefinition(
+                original.copy(
+                    isFavorite = true,
+                    description = "Old Outdated Description",
+                    templateContent = "<html>old</html>",
+                ),
+            )
+
+            val modified = repository.getReportDefinitionById("sys_rep_web_showcase")
+            assertNotNull(modified)
+            assertEquals("Old Outdated Description", modified.description)
+            assertEquals("<html>old</html>", modified.templateContent)
+            assertTrue(modified.isFavorite)
+
+            // Re-run ensureSystemReportsSeeded to simulate app upgrade/sync
+            repository.ensureSystemReportsSeeded()
+
+            val synced = repository.getReportDefinitionById("sys_rep_web_showcase")
+            assertNotNull(synced)
+            assertEquals(BuiltInReports.WEB_SHOWCASE_HTML.description, synced.description)
+            assertTrue(synced.templateContent.isNotEmpty())
+            assertTrue(synced.templateContent != "<html>old</html>")
+            // User favorite status must be preserved!
+            assertTrue(synced.isFavorite)
+        }
+
+    @Test
     fun testSaveAndGetReportDefinitionById() =
         runTest {
             val report =

@@ -101,7 +101,7 @@ object DerivedFieldsHelper {
                     fieldValue = fallbackValue
                 }
 
-                result = result.replace(match.value, fieldValue ?: "")
+                result = result.replace(match.value, fieldValue)
             }
 
             mutableDetails[derivedField.name] = JsonPrimitive(result)

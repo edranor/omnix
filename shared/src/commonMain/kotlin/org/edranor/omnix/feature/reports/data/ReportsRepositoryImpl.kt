@@ -114,7 +114,8 @@ class ReportsRepositoryImpl(
 
     override suspend fun ensureSystemReportsSeeded() {
         withContext(dispatcher) {
-            for (report in BuiltInReports.ALL_SYSTEM_REPORTS) {
+            val systemReports = BuiltInReports.getAllSystemReports()
+            for (report in systemReports) {
                 val existing = queries.getReportDefinitionById(report.id).executeAsOneOrNull()
                 if (existing == null) {
                     queries.insertReportDefinition(
@@ -133,6 +134,37 @@ class ReportsRepositoryImpl(
                         is_favorite = if (report.isFavorite) 1L else 0L,
                         sort_order = report.sortOrder,
                     )
+                } else if (existing.is_system == 1L) {
+                    val changed =
+                        existing.name != report.name ||
+                            existing.description != report.description ||
+                            existing.report_type != report.reportType.name ||
+                            existing.execution_mode != report.executionMode.name ||
+                            existing.dataset_id != report.datasetId ||
+                            existing.query_override != report.queryOverride ||
+                            existing.output_format != report.outputFormat.name ||
+                            existing.template_content != report.templateContent ||
+                            existing.parameters_schema != report.parametersSchema.ifBlank { "{}" } ||
+                            existing.sort_order != report.sortOrder
+
+                    if (changed) {
+                        queries.insertReportDefinition(
+                            id = report.id,
+                            category_id = existing.category_id,
+                            name = report.name,
+                            description = report.description,
+                            report_type = report.reportType.name,
+                            execution_mode = report.executionMode.name,
+                            dataset_id = report.datasetId,
+                            query_override = report.queryOverride,
+                            output_format = report.outputFormat.name,
+                            template_content = report.templateContent,
+                            parameters_schema = report.parametersSchema.ifBlank { "{}" },
+                            is_system = 1L,
+                            is_favorite = existing.is_favorite,
+                            sort_order = report.sortOrder,
+                        )
+                    }
                 }
             }
         }

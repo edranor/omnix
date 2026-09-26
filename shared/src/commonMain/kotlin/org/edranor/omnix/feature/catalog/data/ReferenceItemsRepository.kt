@@ -515,9 +515,9 @@ class ReferenceItemsRepositoryImpl(
                             val detailsObj = Json.parseToJsonElement(item.details ?: "{}").jsonObject
                             val nativeFields =
                                 mapOf(
-                                    "title" to (item.title ?: ""),
+                                    "title" to item.title,
                                     "issued" to (item.issue_date ?: ""),
-                                    "face_value" to (item.face_value?.toString() ?: ""),
+                                    "face_value" to (item.face_value ?: ""),
                                     "denomination" to (item.denomination_name ?: item.denomination_symbol ?: ""),
                                     "catalog_code" to (item.catalog_code ?: item.source_code ?: item.data_source_item_id ?: ""),
                                     "data_source_item_id" to (item.data_source_item_id ?: ""),

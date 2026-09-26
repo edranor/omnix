@@ -80,11 +80,12 @@ class OmnixJsonImporter(
         var fallbackCategoryId: String? = null
 
         fun getFallbackCategoryId(): String {
-            if (fallbackCategoryId == null) {
-                val categoryId = exportData.categoryName.lowercase().replace(" ", "_")
-                fallbackCategoryId = categoriesRepository.ensureCategoryExists(categoryId, exportData.categoryName)
-            }
-            return fallbackCategoryId!!
+            val existing = fallbackCategoryId
+            if (existing != null) return existing
+            val categoryId = exportData.categoryName.lowercase().replace(" ", "_")
+            val id = categoriesRepository.ensureCategoryExists(categoryId, exportData.categoryName)
+            fallbackCategoryId = id
+            return id
         }
 
         if (exportData.items.isEmpty()) {
@@ -161,18 +162,19 @@ class OmnixJsonImporter(
 
                     exportItem.denomination?.let { denominationModel ->
                         val isColnect = exportItem.item.sourceId?.value == "src_colnect" || exportItem.source?.id == "src_colnect"
-                        if (isColnect && countryIdToUse != null && categoryIdToUse != null) {
+                        val countryId = countryIdToUse
+                        if (isColnect && countryId != null) {
                             val rule =
                                 countriesRepository.getDenominationImportRule(
-                                    categoryIdToUse!!,
-                                    countryIdToUse!!,
+                                    categoryIdToUse,
+                                    countryId,
                                     denominationModel.name,
                                 )
                             if (rule != null) {
                                 finalDenominationId = rule.targetDenominationId
 
                                 if (finalFaceValue != null) {
-                                    val parsedValue = org.edranor.omnix.domain.utils.FractionalMath.parseToDouble(finalFaceValue!!)
+                                    val parsedValue = org.edranor.omnix.domain.utils.FractionalMath.parseToDouble(finalFaceValue)
                                     if (parsedValue != null) {
                                         val newVal = parsedValue * rule.valueMultiplier
                                         finalFaceValue =
@@ -186,14 +188,14 @@ class OmnixJsonImporter(
                             } else {
                                 finalDenominationId =
                                     countriesRepository.getOrCreateDenomination(
-                                        countryIdToUse!!,
+                                        countryId,
                                         denominationModel.name,
                                         // Pass name as symbol to match legacy Colnect import behavior
                                         denominationModel.name,
                                     )
                             }
 
-                            val baseMultiplier = finalDenominationId?.let { countriesRepository.getDenominationById(it)?.baseMultiplier } ?: 1.0
+                            val baseMultiplier = countriesRepository.getDenominationById(finalDenominationId)?.baseMultiplier ?: 1.0
                             finalFaceValueNum =
                                 finalFaceValue?.let {
                                     org.edranor.omnix.domain.utils.FractionalMath.parseToDouble(it)
@@ -263,9 +265,9 @@ class OmnixJsonImporter(
                     val itemToInsert =
                         exportItem.item.copy(
                             id = existingId ?: exportItem.item.id,
-                            categoryId = categoryIdToUse?.let { org.edranor.omnix.feature.catalog.domain.CategoryId(it) },
+                            categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId(categoryIdToUse),
                             countryId = countryIdToUse?.let { org.edranor.omnix.feature.catalog.domain.CountryId(it) },
-                            dataSourceId = sourceIdToUse?.let { org.edranor.omnix.feature.catalog.domain.DataSourceId(it) },
+                            dataSourceId = org.edranor.omnix.feature.catalog.domain.DataSourceId(sourceIdToUse),
                             denominationId = finalDenominationId?.let { org.edranor.omnix.feature.catalog.domain.DenominationId(it) },
                             faceValue = finalFaceValue,
                             faceValueNum = finalFaceValueNum,
