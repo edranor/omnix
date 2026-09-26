@@ -21,6 +21,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -55,6 +57,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -84,6 +87,7 @@ import org.edranor.omnix.feature.reports.domain.ReportDefinitionModel
 import org.edranor.omnix.feature.reports.domain.ReportExecutionMode
 import org.edranor.omnix.feature.reports.domain.ReportType
 import org.edranor.omnix.feature.reports.presentation.ReportsViewModel
+import org.edranor.omnix.feature.reports.ui.dialogs.TemplateEditorDialog
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -244,35 +248,98 @@ fun ReportsScreen(
                     )
                 }
             } else {
+                val groupedReports =
+                    remember(state.filteredReports) {
+                        val handledTypes = ReportType.entries.toSet()
+                        val knownGroups =
+                            ReportType.entries.mapNotNull { type ->
+                                val inGroup = state.filteredReports.filter { it.reportType == type }
+                                if (inGroup.isNotEmpty()) type.displayName to inGroup else null
+                            }
+                        val otherReports = state.filteredReports.filter { it.reportType !in handledTypes }
+                        if (otherReports.isNotEmpty()) {
+                            knownGroups + ("Other" to otherReports)
+                        } else {
+                            knownGroups
+                        }
+                    }
+
                 LazyColumn(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    items(state.filteredReports, key = { it.id }) { report ->
-                        ReportCard(
-                            report = report,
-                            isRunning = state.isRunningReport && state.runningReportName == report.name,
-                            onRun = { viewModel.runReport(report) },
-                            onEdit = { viewModel.startEditReport(report) },
-                            onClone = { viewModel.cloneReport(report) },
-                            onToggleFavorite = { viewModel.toggleFavorite(report.id) },
-                            onDelete = { reportToDelete = report },
-                        )
+                    groupedReports.forEach { (groupName, reportsInGroup) ->
+                        item(key = "header_$groupName") {
+                            ReportGroupHeader(
+                                title = groupName,
+                                count = reportsInGroup.size,
+                            )
+                        }
+                        items(reportsInGroup, key = { it.id }) { report ->
+                            ReportCard(
+                                report = report,
+                                isRunning = state.isRunningReport && state.runningReportName == report.name,
+                                onRun = { viewModel.openRunReport(report) },
+                                onEdit = { viewModel.startEditReport(report) },
+                                onClone = { viewModel.cloneReport(report) },
+                                onToggleFavorite = { viewModel.toggleFavorite(report.id) },
+                                onDelete = { reportToDelete = report },
+                            )
+                        }
                     }
                 }
             }
         }
     }
 
-    // Report Viewer Dialog
-    state.executionResult?.let { result ->
-        ReportViewerDialog(
-            result = result,
-            onDismiss = { viewModel.dismissExecutionResult() },
-            onOpenInBrowser = { viewModel.openInBrowser(result) },
-            onOpenFolder = { viewModel.openFolder(result) },
-            onSaveAs = { viewModel.saveAs(result, onExportRequested) },
+    // Run Report Dialog
+    state.runReportDialog?.let { activeReport ->
+        RunReportDialog(
+            report = activeReport,
+            isRunning = state.isRunningReport,
+            executionResult = state.executionResult,
+            savedDatasets = state.savedDatasets,
+            selectedDatasetOverrideId = state.selectedDatasetOverrideId,
+            executedDatasetOverrideId = state.executedDatasetOverrideId,
+            executedPageSetId = state.executedPageSetId,
+            pageSets = state.pageSets,
+            onSelectDatasetOverride = { viewModel.selectDatasetOverride(it) },
+            onRun = { overrideId, pageSetId ->
+                if (activeReport.reportType == ReportType.PAGE_SET && pageSetId != null) {
+                    viewModel.executePageSetReport(activeReport, pageSetId)
+                } else {
+                    viewModel.runReport(activeReport, overrideId)
+                }
+            },
+            onEditFile = { result -> viewModel.openFileInEditor(result) },
+            onOpenInBrowser = { result -> viewModel.openInBrowser(result) },
+            onOpenFolder = { result -> viewModel.openFolder(result) },
+            onDismiss = { viewModel.dismissRunReportDialog() },
+        )
+    }
+
+    // Built-in File Editor Dialog (fallback)
+    state.editingFileResult?.let { result ->
+        var currentEditingContent by remember(result) {
+            mutableStateOf(state.editingFileContent ?: result.renderedContent)
+        }
+        val targetPath =
+            result.generatedFilePath
+                ?: result.generatedDirectoryPath?.let { dir ->
+                    val separator = if (dir.endsWith("/") || dir.endsWith("\\")) "" else "/"
+                    "$dir${separator}index.html"
+                }
+                ?: result.report.name
+        val fileName = targetPath.substringAfterLast('/').substringAfterLast('\\')
+
+        TemplateEditorDialog(
+            templateFilename = fileName,
+            title = "Edit File: $fileName",
+            content = currentEditingContent,
+            onContentChange = { currentEditingContent = it },
+            onSave = { viewModel.saveEditedFile(result, currentEditingContent) },
+            onDismiss = { viewModel.dismissInternalFileEditor() },
         )
     }
 
@@ -285,40 +352,27 @@ fun ReportsScreen(
             savedDatasets = state.savedDatasets,
             onSave = { updated -> viewModel.saveReport(updated) },
             onDismiss = { viewModel.dismissEdit() },
+            externalEditorPath = state.externalEditorPath,
+            onOpenExternalEditor = { content -> viewModel.openTemplateInExternalEditor(editing, content) },
+            onReloadExternalEditor = { path -> viewModel.reloadTemplateFromFile(path) },
         )
     }
 
-    // Select Page Set Dialog for PAGE_SET reports
-    state.showSelectPageSetDialogForReport?.let { report ->
-        AlertDialog(
-            onDismissRequest = { viewModel.dismissSelectPageSetDialog() },
-            title = { Text("Select Digital Exhibit") },
-            text = {
-                if (state.pageSets.isEmpty()) {
-                    Text("No page sets available. Please create one in the Album Studio first.")
+    // Dedicated Report Template Editor Dialog
+    state.editingTemplateReport?.let { activeReport ->
+        ReportTemplateEditorDialog(
+            report = activeReport,
+            onSave = { updatedContent -> viewModel.saveTemplateContent(activeReport, updatedContent) },
+            onCloneAndEdit =
+                if (activeReport.isSystem) {
+                    { viewModel.cloneAndEditTemplate(activeReport) }
                 } else {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(state.pageSets) { pageSet ->
-                            Card(
-                                onClick = { viewModel.executePageSetReport(report, pageSet.id) },
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(
-                                    text = pageSet.name,
-                                    modifier = Modifier.padding(16.dp),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { viewModel.dismissSelectPageSetDialog() }) {
-                    Text("Cancel")
-                }
-            },
+                    null
+                },
+            onDismiss = { viewModel.dismissTemplateEditor() },
+            externalEditorPath = state.externalEditorPath,
+            onOpenExternalEditor = { content -> viewModel.openTemplateInExternalEditor(activeReport, content) },
+            onReloadExternalEditor = { path -> viewModel.reloadTemplateFromFile(path) },
         )
     }
 
@@ -350,6 +404,7 @@ fun ReportsScreen(
 /**
  * Visual card displaying a report's title, badges, description, and action controls.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ReportCard(
     report: ReportDefinitionModel,
@@ -459,7 +514,11 @@ fun ReportCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f, fill = false),
+                ) {
                     Button(
                         onClick = onRun,
                         enabled = !isRunning,
@@ -471,14 +530,16 @@ fun ReportCard(
                         } else {
                             Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Run Report")
+                            Text("Run Report...")
                         }
                     }
 
-                    OutlinedButton(onClick = onEdit) {
-                        Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(if (report.isSystem) "View Template" else "Edit")
+                    if (!report.isSystem) {
+                        OutlinedButton(onClick = onEdit) {
+                            Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Edit Report")
+                        }
                     }
                 }
 
@@ -502,7 +563,7 @@ fun ReportCard(
 }
 
 @Composable
-private fun BadgeChip(
+internal fun BadgeChip(
     text: String,
     containerColor: androidx.compose.ui.graphics.Color,
     textColor: androidx.compose.ui.graphics.Color,
@@ -516,6 +577,37 @@ private fun BadgeChip(
             style = MaterialTheme.typography.labelSmall,
             color = textColor,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+        )
+    }
+}
+
+@Composable
+internal fun ReportGroupHeader(
+    title: String,
+    count: Int,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp, bottom = 4.dp),
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Text(
+            text = "($count)",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        HorizontalDivider(
+            modifier = Modifier.weight(1f).padding(start = 8.dp),
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
         )
     }
 }

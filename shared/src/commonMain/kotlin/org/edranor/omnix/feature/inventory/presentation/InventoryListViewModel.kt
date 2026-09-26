@@ -290,6 +290,7 @@ class InventoryListViewModel(
                     } catch (e: kotlinx.coroutines.CancellationException) {
                         throw e
                     } catch (e: Exception) {
+                        _uiEvents.emit("Error loading inventory: ${e.message}")
                         emptyList<InventoryItemDetailsModel>()
                     }
                 Pair(page, newItems)
@@ -302,14 +303,12 @@ class InventoryListViewModel(
         query: String,
         categoryId: String?,
     ): Long {
-        if (query.isBlank()) {
-            return repository.searchInventoryItemsCount(query, categoryId)
-        }
         return try {
             repository.searchInventoryItemsCount(query, categoryId)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
+            _uiEvents.emit("Error counting inventory: ${e.message}")
             0L
         }
     }
@@ -553,16 +552,13 @@ class InventoryListViewModel(
         val sort = _state.value.sortQuery
         val limit = Long.MAX_VALUE
 
-        return if (query.isBlank()) {
+        return try {
             repository.searchInventoryItemsPaged(query, limit, 0, catId, sort)
-        } else {
-            try {
-                repository.searchInventoryItemsPaged(query, limit, 0, catId, sort)
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                emptyList()
-            }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            _uiEvents.emit("Error exporting inventory: ${e.message}")
+            emptyList()
         }
     }
 

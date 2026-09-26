@@ -762,7 +762,7 @@ fun PageVisualPreview(
                                         val fv =
                                             item?.displayFaceValue?.takeIf {
                                                 it.isNotBlank() && it != "Unknown"
-                                            } ?: item?.faceValue
+                                            } ?: item?.faceValue ?: element.referenceFaceValue
                                         val wrappedColors =
                                             if (!colors.isNullOrBlank()) {
                                                 wrapBoxText(

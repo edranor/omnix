@@ -317,6 +317,16 @@ class DatabaseSchemaTest {
         assertTrue(completionChecklist != null, "Completion checklist report should exist")
         assertEquals("CATALOG", completionChecklist.report_type)
 
+        val inventoryJson = reports.find { it.id == "sys_rep_inventory_json" }
+        assertTrue(inventoryJson != null, "Inventory manifest JSON report should exist")
+        assertEquals("INVENTORY", inventoryJson.report_type)
+        assertEquals("JSON", inventoryJson.output_format)
+
+        val taxDisposition = reports.find { it.id == "sys_rep_tax_disposition" }
+        assertTrue(taxDisposition != null, "Sales & Tax Disposition report should exist")
+        assertEquals("FINANCIAL", taxDisposition.report_type)
+        assertEquals("HTML", taxDisposition.output_format)
+
         // 3. Verify currency_rate and report_definition_view exist and work
         val currencies = database.collectiblesQueries.getAllCurrencyRates().executeAsList()
         assertEquals(0, currencies.size)

@@ -18,11 +18,13 @@
  */
 
 package org.edranor.omnix.feature.inventory.presentation
+
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -518,5 +520,99 @@ class InventoryListViewModelTest {
             val items = inventoryRepository.getAllInventoryItems().first()
             assertEquals(1, items[0].locationQuantities.size)
             assertEquals("loc_bulk_vm", items[0].locationQuantities[0].locationId)
+        }
+
+    @Test
+    fun testRepositoryErrorEmitsUiEvent() =
+        runTest {
+            val failingRepo =
+                object : InventoryRepository by inventoryRepository {
+                    override suspend fun searchInventoryItemsPaged(
+                        query: String,
+                        limit: Long,
+                        offset: Long,
+                        categoryId: String?,
+                        sortQuery: String?,
+                    ): List<org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel> {
+                        error("Database query failed")
+                    }
+                }
+
+            val viewModel = createViewModel(repository = failingRepo)
+            val events = mutableListOf<String>()
+            val job =
+                launch {
+                    viewModel.uiEvents.collect { events.add(it) }
+                }
+
+            val itemsJob =
+                launch {
+                    viewModel.items.collect {}
+                }
+
+            advanceUntilIdle()
+
+            assertTrue(events.any { it.contains("Database query failed") || it.contains("Error loading inventory") })
+
+            job.cancel()
+            itemsJob.cancel()
+        }
+
+    @Test
+    fun testGetMatchCountErrorEmitsUiEvent() =
+        runTest {
+            val failingRepo =
+                object : InventoryRepository by inventoryRepository {
+                    override suspend fun searchInventoryItemsCount(
+                        query: String,
+                        categoryId: String?,
+                    ): Long {
+                        error("Database count failed")
+                    }
+                }
+
+            val viewModel = createViewModel(repository = failingRepo)
+            val events = mutableListOf<String>()
+            val job = launch { viewModel.uiEvents.collect { events.add(it) } }
+            val countJob = launch { viewModel.totalItems.collect {} }
+            runCurrent()
+
+            viewModel.processIntent(InventoryListViewModel.Intent.SetSearchQuery("test"))
+            advanceUntilIdle()
+            assertTrue(events.any { it.contains("Error counting inventory: Database count failed") })
+
+            job.cancel()
+            countJob.cancel()
+        }
+
+    @Test
+    fun testExportErrorEmitsUiEvent() =
+        runTest {
+            val failingRepo =
+                object : InventoryRepository by inventoryRepository {
+                    override suspend fun searchInventoryItemsPaged(
+                        query: String,
+                        limit: Long,
+                        offset: Long,
+                        categoryId: String?,
+                        sortQuery: String?,
+                    ): List<org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel> {
+                        error("Database export failed")
+                    }
+                }
+
+            val viewModel = createViewModel(repository = failingRepo)
+            viewModel.processIntent(InventoryListViewModel.Intent.SetActiveCategory("cat1"))
+            val events = mutableListOf<String>()
+            val job = launch { viewModel.uiEvents.collect { events.add(it) } }
+            runCurrent()
+
+            val items = viewModel.getAllMatchingItems()
+            advanceUntilIdle()
+
+            assertTrue(items.isEmpty())
+            assertTrue(events.any { it.contains("Error exporting inventory: Database export failed") })
+
+            job.cancel()
         }
 }

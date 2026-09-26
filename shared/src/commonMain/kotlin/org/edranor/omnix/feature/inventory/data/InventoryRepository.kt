@@ -22,6 +22,7 @@ import app.cash.sqldelight.coroutines.mapToList
 import app.cash.sqldelight.coroutines.mapToOneOrNull
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -41,7 +42,7 @@ typealias InventoryRepository = org.edranor.omnix.feature.inventory.domain.repos
 
 class InventoryRepositoryImpl(
     private val database: OmnixDatabase,
-    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val driver: app.cash.sqldelight.db.SqlDriver? = null,
 ) : InventoryRepository {
     private val queries = database.collectiblesQueries
@@ -360,39 +361,40 @@ class InventoryRepositoryImpl(
         }
     }
 
-    private fun executeIdQuery(
+    private suspend fun executeIdQuery(
         driver: app.cash.sqldelight.db.SqlDriver,
         sql: String,
         binds: List<Any>,
-    ): List<String>? {
-        val ids = mutableListOf<String>()
-        return try {
-            driver.executeQuery(
-                identifier = null,
-                sql = sql,
-                mapper = { cursor ->
-                    while (cursor.next().value) {
-                        ids.add(cursor.getString(0)!!)
-                    }
-                    app.cash.sqldelight.db.QueryResult.Value(Unit)
-                },
-                parameters = binds.size,
-                binders = {
-                    binds.forEachIndexed { i, bind ->
-                        when (bind) {
-                            is String -> bindString(i, bind)
-                            is Long -> bindLong(i, bind)
-                            is Int -> bindLong(i, bind.toLong())
-                            is Double -> bindDouble(i, bind)
+    ): List<String>? =
+        withContext(dispatcher) {
+            val ids = mutableListOf<String>()
+            try {
+                driver.executeQuery(
+                    identifier = null,
+                    sql = sql,
+                    mapper = { cursor ->
+                        while (cursor.next().value) {
+                            ids.add(cursor.getString(0)!!)
                         }
-                    }
-                },
-            ).value
-            ids
-        } catch (e: Exception) {
-            null
+                        app.cash.sqldelight.db.QueryResult.Value(Unit)
+                    },
+                    parameters = binds.size,
+                    binders = {
+                        binds.forEachIndexed { i, bind ->
+                            when (bind) {
+                                is String -> bindString(i, bind)
+                                is Long -> bindLong(i, bind)
+                                is Int -> bindLong(i, bind.toLong())
+                                is Double -> bindDouble(i, bind)
+                            }
+                        }
+                    },
+                ).value
+                ids
+            } catch (e: Exception) {
+                null
+            }
         }
-    }
 
     private fun attachReferenceItems(
         pagedItems: List<InventoryItemModel>,
@@ -442,7 +444,7 @@ class InventoryRepositoryImpl(
                     } else {
                         null
                     }
-                val builder = DynamicQueryBuilder()
+                val builder = DynamicQueryBuilder(isInventoryQuery = true)
                 val whereClause = builder.buildWhereClause(ast, categoryId)
                 val orderByClause = builder.buildOrderByClause(sortQuery)
                 val fromClause = "FROM inventory_item_view i"
@@ -490,7 +492,7 @@ class InventoryRepositoryImpl(
                     } else {
                         null
                     }
-                val builder = DynamicQueryBuilder()
+                val builder = DynamicQueryBuilder(isInventoryQuery = true)
                 val whereClause = builder.buildWhereClause(ast, categoryId)
                 val fromClause = "FROM inventory_item_view i"
                 val sql = "SELECT COUNT(*) $fromClause $whereClause"
@@ -703,6 +705,6 @@ class InventoryRepositoryImpl(
  */
 fun InventoryRepository(
     database: OmnixDatabase,
-    dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    dispatcher: CoroutineDispatcher = Dispatchers.IO,
     driver: app.cash.sqldelight.db.SqlDriver? = null,
 ): InventoryRepository = InventoryRepositoryImpl(database, dispatcher, driver)

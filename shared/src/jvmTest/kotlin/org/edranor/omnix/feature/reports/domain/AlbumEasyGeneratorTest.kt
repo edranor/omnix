@@ -541,6 +541,7 @@ class AlbumEasyGeneratorTest {
                 {% for page in pages %}
                 {% for element in page.elements %}
                 STAMP_ADD ({{ element.width }} {{ element.height }} "" "" "{{ element.face_value }}" "raw:{{ element.raw_face_value }}")
+                STAMP_ALIAS ({{ element.faceValue }} | {{ element.displayFaceValue }} | {{ element.display_face_value }})
                 {% endfor %}
                 {% endfor %}
                 """.trimIndent()
@@ -549,6 +550,9 @@ class AlbumEasyGeneratorTest {
             assertTrue(output.contains("""STAMP_ADD (25.0 30.0 "" "" "2/6d" "raw:2/6")"""))
             assertTrue(output.contains("""STAMP_ADD (25.0 30.0 "" "" "10s" "raw:10")"""))
             assertTrue(output.contains("""STAMP_ADD (25.0 30.0 "" "" "$1" "raw:1")"""))
+            assertTrue(output.contains("""STAMP_ALIAS (2/6d | 2/6d | 2/6d)"""))
+            assertTrue(output.contains("""STAMP_ALIAS (10s | 10s | 10s)"""))
+            assertTrue(output.contains("""STAMP_ALIAS ($1 | $1 | $1)"""))
         }
 
     @Test
@@ -1799,5 +1803,61 @@ class AlbumEasyGeneratorTest {
                 output.contains("""STAMP_ADD (21.0 24.0 "1/2d\n\nDark yellow\ngreen""""),
                 "Expected output to contain wrapped 'Dark yellow\\ngreen', but was:\n$output",
             )
+        }
+
+    @Test
+    fun testAlbumEasyGeneratorBatchPrefetchOver500Items() =
+        runTest {
+            setupData()
+            val totalItems = 550
+            val ids = (1..totalItems).map { "bulk_ref_$it" }
+
+            database.collectiblesQueries.transaction {
+                ids.forEach { id ->
+                    database.collectiblesQueries.insertReferenceItem(
+                        id = id,
+                        category_id = "cat1",
+                        country_id = "co1",
+                        title = "Bulk Item $id",
+                        issue_year = 2024L,
+                        issue_date = null,
+                        issue_date_num = null,
+                        face_value = "10p",
+                        face_value_num = 10.0,
+                        denomination_id = null,
+                        data_source_id = null,
+                        data_source_item_id = null,
+                        details = """{"Size": "25 x 30"}""",
+                    )
+                }
+            }
+
+            val pageSet = PageSetModel(id = "ps_bulk", name = "Bulk Album", pageWidth = 210.0, pageHeight = 297.0)
+            val elements: List<PageElementModel> =
+                ids.mapIndexed { idx, id ->
+                    PageElementModel(
+                        id = "el_$idx",
+                        pageId = "p_bulk",
+                        sequence = idx.toLong(),
+                        elementType = PageElementType.ITEM,
+                        referenceItemId = id,
+                    )
+                }
+            val page = PageModel(id = "p_bulk", pageSetId = "ps_bulk", sequence = 1L, name = "Page 1")
+
+            val template =
+                """
+                {% for page in pages %}
+                {% for element in page.elements %}
+                STAMP_ADD ({{ element.width }} {{ element.height }} "{{ element.title }}")
+                {% endfor %}
+                {% endfor %}
+                """.trimIndent()
+
+            val pagesList: List<Pair<PageModel, List<PageElementModel>>> = listOf(Pair(page, elements))
+            val output = generator.generateContent(pageSet, pagesList, template)
+
+            assertTrue(output.contains("""STAMP_ADD (25.0 30.0 "Bulk Item bulk_ref_1")"""))
+            assertTrue(output.contains("""STAMP_ADD (25.0 30.0 "Bulk Item bulk_ref_550")"""))
         }
 }

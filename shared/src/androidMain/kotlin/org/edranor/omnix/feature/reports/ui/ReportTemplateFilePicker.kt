@@ -15,14 +15,23 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package org.edranor.omnix.feature.catalog.domain
+package org.edranor.omnix.feature.reports.ui
+
+import androidx.compose.runtime.Composable
 
 /**
- * Entry point for manually testing date string parsing routines.
+ * Android launcher for exporting report templates (stubbed for non-desktop).
+ *
+ * @param onExportComplete Callback invoked with export result.
  */
-fun main() {
-    println(parseDateToNum("1990-12-05"))
-    println(parseDateToNum("1990-12"))
-    println(parseDateToNum("1990"))
-    println(parseDateToNum("1990.05.02"))
-}
+@Composable
+actual fun rememberReportTemplateExportLauncher(onExportComplete: (Boolean, String?) -> Unit): (String, String) -> Unit =
+    { _, _ -> onExportComplete(false, null) }
+
+/**
+ * Android launcher for importing report templates (stubbed for non-desktop).
+ *
+ * @param onTemplateLoaded Callback invoked with imported template content.
+ */
+@Composable
+actual fun rememberReportTemplateImportLauncher(onTemplateLoaded: (String?) -> Unit): () -> Unit = {}

@@ -64,6 +64,7 @@ class GenerateReportUseCase(
      * @param categoryId Optional category ID filter.
      * @param targetPageSetId Optional target Page Set ID for PAGE_SET reports.
      * @param customParameters Optional parameter overrides.
+     * @param datasetIdOverride Optional dataset ID override to use instead of template dataset.
      * @return [Result] containing [ReportExecutionResult] on success.
      */
     suspend operator fun invoke(
@@ -71,6 +72,7 @@ class GenerateReportUseCase(
         categoryId: String? = null,
         targetPageSetId: String? = null,
         customParameters: Map<String, Any?> = emptyMap(),
+        datasetIdOverride: String? = null,
     ): Result<ReportExecutionResult> =
         withContext(dispatcher) {
             runCatching {
@@ -81,7 +83,7 @@ class GenerateReportUseCase(
                 val redactPrivateNotes = effectiveParams["redact_private_notes"] as? Boolean ?: false
 
                 val effectiveCategory = categoryId ?: report.categoryId
-                val (query, sortQuery) = resolveQueryAndSort(report)
+                val (query, sortQuery) = resolveQueryAndSort(report, datasetIdOverride)
 
                 val items =
                     fetchReportItems(
@@ -206,6 +208,10 @@ class GenerateReportUseCase(
             }
         }
 
+        if (report.reportType != ReportType.CATALOG) {
+            return emptyList()
+        }
+
         val refItems =
             referenceItemsRepository.searchReferenceItemsPaged(
                 query = query,
@@ -323,8 +329,13 @@ class GenerateReportUseCase(
     private fun mapReferenceItemToContext(
         ref: org.edranor.omnix.feature.catalog.domain.ReferenceItemModel,
         defaultCategoryName: String?,
-    ): MutableMap<String, Any?> =
-        mutableMapOf(
+    ): MutableMap<String, Any?> {
+        val formattedFaceValue =
+            ref.displayFaceValue.takeIf { it.isNotBlank() && it != "Unknown" }
+                ?: ref.faceValue
+                ?: ""
+
+        return mutableMapOf(
             "id" to ref.id,
             "referenceId" to ref.id,
             "catalogCode" to (ref.catalogCode ?: ref.allCatalogs.firstOrNull()?.value ?: ""),
@@ -332,7 +343,12 @@ class GenerateReportUseCase(
             "categoryName" to (ref.categoryName ?: defaultCategoryName ?: ""),
             "countryName" to (ref.countryName ?: ""),
             "issueYear" to (ref.issueYear?.toString() ?: ""),
-            "faceValue" to (ref.faceValue ?: ""),
+            "faceValue" to formattedFaceValue,
+            "face_value" to formattedFaceValue,
+            "displayFaceValue" to formattedFaceValue,
+            "display_face_value" to formattedFaceValue,
+            "rawFaceValue" to (ref.faceValue ?: ""),
+            "raw_face_value" to (ref.faceValue ?: ""),
             "status" to "CATALOG",
             "conditionCode" to "",
             "conditionName" to "",
@@ -355,6 +371,7 @@ class GenerateReportUseCase(
             "imagePath" to "",
             "details" to ref.details,
         )
+    }
 
     private fun renderSingleFileReport(
         report: ReportDefinitionModel,
@@ -616,10 +633,17 @@ class GenerateReportUseCase(
                                 "text" to elem.textContent,
                                 "item" to
                                     if (elem.elementType == PageElementType.ITEM) {
+                                        val fv = elem.referenceFaceValue ?: ""
                                         mapOf(
                                             "title" to (elem.referenceTitle ?: ""),
                                             "countryName" to (elem.referenceCountryName ?: ""),
                                             "issueYear" to (elem.referenceYear?.toString() ?: ""),
+                                            "faceValue" to fv,
+                                            "face_value" to fv,
+                                            "displayFaceValue" to fv,
+                                            "display_face_value" to fv,
+                                            "rawFaceValue" to fv,
+                                            "raw_face_value" to fv,
                                             "catalogCode" to "",
                                             "imagePath" to elem.imagePath,
                                         )
@@ -633,32 +657,62 @@ class GenerateReportUseCase(
         return mapOf("page_set" to mapOf("id" to pageSet.id, "name" to pageSet.name), "pages" to pagesWithElements)
     }
 
-    private suspend fun resolveQueryAndSort(report: ReportDefinitionModel): Pair<String, String?> {
+    private suspend fun resolveQueryAndSort(
+        report: ReportDefinitionModel,
+        datasetIdOverride: String? = null,
+    ): Pair<String, String?> {
+        val targetDatasetId =
+            if (datasetIdOverride != null) {
+                datasetIdOverride.ifBlank { null }
+            } else {
+                report.datasetId
+            }
+
+        if (datasetIdOverride != null) {
+            if (datasetIdOverride.isNotBlank() && savedDatasetsRepository != null) {
+                val datasets = savedDatasetsRepository.getAllSavedDatasetViews().firstOrNull()
+                val match = datasets?.find { it.id == datasetIdOverride }
+                if (match != null) {
+                    return Pair(match.queryString, match.sortQuery)
+                }
+            } else if (datasetIdOverride.isBlank()) {
+                val defaultSort = getDefaultSort(report)
+                val defaultQuery = getDefaultQuery(report)
+                return Pair(defaultQuery, defaultSort)
+            }
+        }
+
         if (!report.queryOverride.isNullOrBlank()) {
             return Pair(report.queryOverride, null)
         }
-        if (!report.datasetId.isNullOrBlank() && savedDatasetsRepository != null) {
+        if (!targetDatasetId.isNullOrBlank() && savedDatasetsRepository != null) {
             val datasets = savedDatasetsRepository.getAllSavedDatasetViews().firstOrNull()
-            val match = datasets?.find { it.id == report.datasetId }
+            val match = datasets?.find { it.id == targetDatasetId }
             if (match != null) {
                 return Pair(match.queryString, match.sortQuery)
             }
         }
-        val defaultSort =
-            when (report.id) {
-                "sys_rep_location_audit" -> "location ASC, catalog_code ASC"
-                "sys_rep_location_index_sheet" -> "location ASC, catalog_code ASC"
-                "sys_rep_wantlist" -> "country ASC, catalog_code ASC"
-                "sys_rep_completion_checklist" -> "country ASC, issue_year ASC, catalog_code ASC"
-                else -> null
-            }
-        val defaultQuery =
-            when {
-                report.id == "sys_rep_wantlist" || report.reportType == ReportType.WANTLIST -> "status = WANTED"
-                else -> ""
-            }
+        val defaultSort = getDefaultSort(report)
+        val defaultQuery = getDefaultQuery(report)
         return Pair(defaultQuery, defaultSort)
     }
+
+    private fun getDefaultSort(report: ReportDefinitionModel): String? =
+        when (report.id) {
+            "sys_rep_location_audit" -> "location ASC, catalog_code ASC"
+            "sys_rep_location_index_sheet" -> "location ASC, catalog_code ASC"
+            "sys_rep_wantlist" -> "country ASC, catalog_code ASC"
+            "sys_rep_completion_checklist" -> "country ASC, issue_year ASC, catalog_code ASC"
+            "sys_rep_tax_disposition" -> "i.sold_date DESC, catalog_code ASC"
+            else -> null
+        }
+
+    private fun getDefaultQuery(report: ReportDefinitionModel): String =
+        when {
+            report.id == "sys_rep_wantlist" || report.reportType == ReportType.WANTLIST -> "status = WANTED"
+            report.id == "sys_rep_tax_disposition" -> "status = SOLD"
+            else -> ""
+        }
 
     private fun mapInventoryItemToContext(
         details: InventoryItemDetailsModel,
@@ -672,6 +726,10 @@ class GenerateReportUseCase(
         val ref = details.referenceItem
         val baseDetails = ref?.details ?: emptyMap()
         val combinedDetails = if (redactPrivateNotes) baseDetails else baseDetails + details.inventoryCustomAttributes
+        val formattedFaceValue =
+            ref?.displayFaceValue?.takeIf { it.isNotBlank() && it != "Unknown" }
+                ?: ref?.faceValue
+                ?: ""
 
         val result =
             mutableMapOf<String, Any?>(
@@ -682,13 +740,21 @@ class GenerateReportUseCase(
                 "categoryName" to (ref?.categoryName ?: defaultCategoryName ?: ""),
                 "countryName" to (ref?.countryName ?: ""),
                 "issueYear" to (ref?.issueYear?.toString() ?: ""),
-                "faceValue" to (ref?.faceValue ?: ""),
+                "faceValue" to formattedFaceValue,
+                "face_value" to formattedFaceValue,
+                "displayFaceValue" to formattedFaceValue,
+                "display_face_value" to formattedFaceValue,
+                "rawFaceValue" to (ref?.faceValue ?: ""),
+                "raw_face_value" to (ref?.faceValue ?: ""),
                 "status" to inv.status.name,
                 "conditionCode" to (details.conditionCode ?: inv.conditionCode ?: ""),
                 "conditionName" to (details.conditionName ?: inv.conditionName ?: ""),
                 "locationName" to if (redactLocations) "" else (details.locationSummaries ?: ""),
                 "quantity" to (details.inventoryQuantity ?: 1),
                 "acquisitionDate" to (inv.acquisitionDate ?: ""),
+                "soldDate" to (inv.soldDate ?: ""),
+                "soldTo" to (inv.soldTo ?: ""),
+                "dispositionNotes" to if (redactPrivateNotes) "" else (inv.dispositionNotes ?: ""),
                 "imageHash" to (inv.inventoryImage ?: ref?.primaryImage),
                 "imagePath" to "",
                 "details" to combinedDetails,
@@ -766,6 +832,16 @@ class GenerateReportUseCase(
         val totalUnrealizedGain = if (redactFinancials) 0.0 else (totalCurrentValue - totalPurchaseCost)
         val totalSoldPrice = if (redactFinancials) 0.0 else items.sumOf { (it["soldPrice"] as? Number)?.toDouble() ?: 0.0 }
         val totalRealizedGain = if (redactFinancials) 0.0 else items.sumOf { (it["realizedGainLoss"] as? Number)?.toDouble() ?: 0.0 }
+        val totalSoldCostBasis =
+            if (redactFinancials) {
+                0.0
+            } else {
+                items.filter { it["status"] == "SOLD" }.sumOf {
+                    val purchase = (it["purchasePrice"] as? Number)?.toDouble() ?: 0.0
+                    val additional = (it["costAdditional"] as? Number)?.toDouble() ?: 0.0
+                    purchase + additional
+                }
+            }
         val ownedCount = items.count { it["status"] == "OWNED" }
         val wantedCount = items.count { it["status"] == "WANTED" }
         val soldCount = items.count { it["status"] == "SOLD" }
@@ -817,6 +893,7 @@ class GenerateReportUseCase(
             "totalUnrealizedGain" to totalUnrealizedGain,
             "totalSoldPrice" to totalSoldPrice,
             "totalRealizedGain" to totalRealizedGain,
+            "totalSoldCostBasis" to totalSoldCostBasis,
             "ownedCount" to ownedCount,
             "wantedCount" to wantedCount,
             "soldCount" to soldCount,

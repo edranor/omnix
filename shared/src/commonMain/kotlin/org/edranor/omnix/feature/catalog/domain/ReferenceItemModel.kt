@@ -188,18 +188,21 @@ data class ReferenceItemModel(
 
             // If explicit overrides are present, we strictly format as prefix + fv + suffix
             if (hasExplicitPrefix || hasExplicitSuffix) {
-                return "$prefix$fv$suffix"
+                val formattedPrefix = if (prefix.isNotBlank() && fv.startsWith(prefix)) "" else prefix
+                val formattedSuffix = if (suffix.isNotBlank() && fv.endsWith(suffix)) "" else suffix
+                return "$formattedPrefix$fv$formattedSuffix"
             }
 
             // Otherwise fallback to legacy logic
             return if (fv.isNotBlank() && !denominationSymbol.isNullOrBlank()) {
+                val s = denominationSymbol!!
                 if (denominationIsSymbolPrefix) {
-                    "$sym$fv"
+                    if (fv.startsWith(s)) fv else "$s$fv"
                 } else {
-                    "$fv$sym"
+                    if (fv.endsWith(s)) fv else "$fv$s"
                 }
             } else if (fv.isNotBlank() && sym.isNotBlank()) {
-                "$fv $sym".trim()
+                if (fv.startsWith(sym) || fv.endsWith(sym)) fv else "$fv $sym".trim()
             } else if (fv.isNotBlank()) {
                 fv
             } else if (sym.isNotBlank()) {
@@ -228,6 +231,9 @@ data class ReferenceItemModel(
     val issue_year: Long? get() = issueYear
     val issue_date: String? get() = issueDate
     val face_value: String get() = displayFaceValue
+    val display_face_value: String get() = displayFaceValue
+    val raw_face_value: String? get() = faceValue
+    val rawFaceValue: String? get() = faceValue
     val country_name: String? get() = countryName
     val country_display_name: String? get() = countryShortName
     val countryDisplayName: String? get() = countryShortName

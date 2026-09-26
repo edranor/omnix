@@ -25,7 +25,9 @@ import org.edranor.omnix.domain.query.QueryExpr
  * This uses parameterized queries `?` with a mutable [binds] list to ensure the query is
  * safe against SQL injection, even when handling complex nested logical conditions and text search.
  */
-class DynamicQueryBuilder {
+class DynamicQueryBuilder(
+    private val isInventoryQuery: Boolean = false,
+) {
     /** The raw SQL string builder containing the `WHERE` clause and placeholders. */
     val sql = StringBuilder()
 
@@ -180,6 +182,9 @@ class DynamicQueryBuilder {
         val normalizedField = (coreMapping ?: cleanField).lowercase()
         val registeredColumn = QueryColumnRegistry.resolveColumn(normalizedField)
         if (registeredColumn != null) {
+            if (!isInventoryQuery && registeredColumn.startsWith("i.")) {
+                return null
+            }
             return registeredColumn
         }
         val sanitized = cleanField.replace("'", "")

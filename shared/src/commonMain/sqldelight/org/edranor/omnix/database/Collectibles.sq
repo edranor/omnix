@@ -471,7 +471,16 @@ SELECT
     ri.title AS reference_title,
     ri.issue_year AS reference_year,
     ri.issue_date AS reference_date,
-    ri.face_value AS reference_face_value,
+    CASE
+        WHEN ri.face_value IS NOT NULL AND ri.denomination_symbol IS NOT NULL AND ri.denomination_symbol != '' THEN
+            CASE
+                WHEN ri.face_value LIKE ('%' || ri.denomination_symbol) OR ri.face_value LIKE (ri.denomination_symbol || '%') THEN ri.face_value
+                WHEN ri.denomination_is_symbol_prefix = 1 THEN ri.denomination_symbol || ri.face_value
+                ELSE ri.face_value || ri.denomination_symbol
+            END
+        WHEN ri.face_value IS NOT NULL THEN ri.face_value
+        ELSE NULL
+    END AS reference_face_value,
     ri.country_name AS reference_country_name,
     ri.primary_image_path AS reference_image_path
 FROM page_element pe

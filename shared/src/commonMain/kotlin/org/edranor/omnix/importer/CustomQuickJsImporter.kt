@@ -3,8 +3,13 @@ package org.edranor.omnix.importer
 import com.dokar.quickjs.QuickJs
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 
 /**
@@ -64,8 +69,28 @@ class CustomQuickJsImporter(
             js?.close()
         }
 
-        if (jsonContent.isNotBlank() && !jsonContent.contains("\"error\":")) {
-            return jsonImporter.importJson(jsonContent)
+        if (jsonContent.isNotBlank()) {
+            return try {
+                val element = Json.parseToJsonElement(jsonContent)
+                val errorElement = if (element is JsonObject) element["error"] else null
+                val hasError =
+                    when {
+                        errorElement == null || errorElement is JsonNull -> false
+                        errorElement is JsonPrimitive && errorElement.booleanOrNull == false -> false
+                        else -> true
+                    }
+                if (hasError) {
+                    val errorMsg =
+                        (errorElement as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+                            ?: errorElement?.toString()
+                            ?: "JS processing failed"
+                    ImportResult(0, listOf(errorMsg))
+                } else {
+                    jsonImporter.importJson(jsonContent)
+                }
+            } catch (e: Exception) {
+                ImportResult(0, listOf("JS processing failed: ${e.message}"))
+            }
         }
         return ImportResult(0, listOf("JS processing failed"))
     }

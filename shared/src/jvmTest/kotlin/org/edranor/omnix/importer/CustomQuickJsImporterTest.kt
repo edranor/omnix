@@ -113,4 +113,134 @@ class CustomQuickJsImporterTest {
             assertEquals(1, result.importedCount)
             assertTrue(result.errors.isEmpty())
         }
+
+    @Test
+    fun testCustomImporterAllowsItemWithErrorInDescription() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            val database = OmnixDatabase(driver)
+            val jsonImporter = createJsonImporter(database, driver)
+
+            val customJs =
+                """
+                function processCsvContents(inputStr) {
+                    return JSON.stringify({
+                        source: "Omnix",
+                        version: "1.0",
+                        dbSchemaVersion: 2,
+                        categoryName: "Stamps",
+                        items: [{
+                            item: {
+                                id: "error_stamp_1",
+                                title: "Inverted Jenny with Printing Error",
+                                description: "Famous color error: blue vignette printed upside down",
+                                categoryName: "Stamps",
+                                details: {
+                                    "error_type": "inverted center",
+                                    "notes": "error: inverted"
+                                }
+                            }
+                        }]
+                    });
+                }
+                """.trimIndent()
+
+            val customImporter = CustomQuickJsImporter(jsonImporter, customJs)
+            val result = customImporter.importCsv("sample,csv", "stamps.csv")
+
+            assertEquals(1, result.importedCount)
+            assertTrue(result.errors.isEmpty())
+
+            val itemsRepo = ReferenceItemsRepository(database, driver)
+            val items = itemsRepo.getAllReferenceItems().first()
+            assertEquals(1, items.size)
+            assertEquals("Inverted Jenny with Printing Error", items[0].title)
+        }
+
+    @Test
+    fun testCustomImporterPropagatesJsErrorMessage() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            val database = OmnixDatabase(driver)
+            val jsonImporter = createJsonImporter(database, driver)
+
+            val customJs =
+                """
+                function processCsvContents(inputStr) {
+                    return JSON.stringify({
+                        error: "Invalid CSV header: missing 'Name' column"
+                    });
+                }
+                """.trimIndent()
+
+            val customImporter = CustomQuickJsImporter(jsonImporter, customJs)
+            val result = customImporter.importCsv("bad,header", "test.csv")
+
+            assertEquals(0, result.importedCount)
+            assertEquals(1, result.errors.size)
+            assertEquals("Invalid CSV header: missing 'Name' column", result.errors[0])
+        }
+
+    @Test
+    fun testCustomImporterAllowsNullOrFalseErrorField() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            val database = OmnixDatabase(driver)
+            val jsonImporter = createJsonImporter(database, driver)
+
+            val customJs =
+                """
+                function processCsvContents(inputStr) {
+                    return JSON.stringify({
+                        source: "Omnix",
+                        version: "1.0",
+                        dbSchemaVersion: 2,
+                        categoryName: "Stamps",
+                        error: null,
+                        items: [{
+                            item: {
+                                id: "null_error_stamp",
+                                title: "Regular Stamp",
+                                description: "Sample",
+                                categoryName: "Stamps"
+                            }
+                        }]
+                    });
+                }
+                """.trimIndent()
+
+            val customImporter = CustomQuickJsImporter(jsonImporter, customJs)
+            val result = customImporter.importCsv("sample,csv", "stamps.csv")
+
+            assertEquals(1, result.importedCount)
+            assertTrue(result.errors.isEmpty())
+        }
+
+    @Test
+    fun testCustomImporterHandlesObjectError() =
+        runTest {
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            val database = OmnixDatabase(driver)
+            val jsonImporter = createJsonImporter(database, driver)
+
+            val customJs =
+                """
+                function processCsvContents(inputStr) {
+                    return JSON.stringify({
+                        error: { code: 500, message: "Parsing failed internally" }
+                    });
+                }
+                """.trimIndent()
+
+            val customImporter = CustomQuickJsImporter(jsonImporter, customJs)
+            val result = customImporter.importCsv("bad,csv", "test.csv")
+
+            assertEquals(0, result.importedCount)
+            assertEquals(1, result.errors.size)
+            assertTrue(result.errors[0].contains("Parsing failed internally"))
+        }
 }

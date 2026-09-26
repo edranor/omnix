@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.core.utils.generateUuidString
+import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
@@ -59,6 +60,14 @@ import org.edranor.omnix.feature.reports.domain.ReportType
  * @property errorMessage Error message string if an operation failed.
  * @property showSelectPageSetDialogForReport The report definition to execute after selecting a page set.
  * @property pageSets List of available page sets.
+ * @property runReportDialog Currently active report definition in the Run Report dialog.
+ * @property selectedDatasetOverrideId Dataset ID override for running the active report.
+ * @property executedDatasetOverrideId Dataset ID used during the most recent report execution.
+ * @property executedPageSetId PageSet ID used during the most recent report execution.
+ * @property editingFileResult The report execution result currently open in the internal file editor.
+ * @property editingFileContent The text content currently being edited in the internal file editor.
+ * @property editingTemplateReport The report definition currently open in the dedicated template editor dialog.
+ * @property externalEditorPath The configured external text editor executable path.
  */
 data class ReportsViewState(
     val allReports: List<ReportDefinitionModel> = emptyList(),
@@ -76,6 +85,14 @@ data class ReportsViewState(
     val errorMessage: String? = null,
     val showSelectPageSetDialogForReport: ReportDefinitionModel? = null,
     val pageSets: List<org.edranor.omnix.feature.reports.domain.PageSetModel> = emptyList(),
+    val runReportDialog: ReportDefinitionModel? = null,
+    val selectedDatasetOverrideId: String? = null,
+    val executedDatasetOverrideId: String? = null,
+    val executedPageSetId: String? = null,
+    val editingFileResult: ReportExecutionResult? = null,
+    val editingFileContent: String? = null,
+    val editingTemplateReport: ReportDefinitionModel? = null,
+    val externalEditorPath: String? = null,
 )
 
 /**
@@ -88,6 +105,7 @@ class ReportsViewModel(
     private val externalToolsLauncher: ExternalToolsLauncher = ExternalToolsLauncher(),
     private val savedDatasetsRepository: SavedDatasetsRepository? = null,
     private val pageSetRepository: org.edranor.omnix.feature.reports.domain.repository.PageSetRepository? = null,
+    private val settingsRepository: SettingsRepository? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ReportsViewState())
     val state: StateFlow<ReportsViewState> = _state.asStateFlow()
@@ -106,10 +124,14 @@ class ReportsViewModel(
                 Pair(reports, categories)
             }
             .onEach { (reports, categories) ->
+                val sortedReports =
+                    reports.sortedWith(
+                        compareBy({ it.reportType.ordinal }, { it.name.lowercase() }),
+                    )
                 _state.update { current ->
                     val filtered = applyFilters(reports, current.selectedCategoryId, current.selectedReportType, current.searchQuery)
                     current.copy(
-                        allReports = reports,
+                        allReports = sortedReports,
                         filteredReports = filtered,
                         categories = categories,
                     )
@@ -140,6 +162,12 @@ class ReportsViewModel(
                 _state.update { it.copy(pageSets = pageSets) }
             }
             ?.launchIn(viewModelScope)
+
+        settingsRepository?.textEditorPath
+            ?.onEach { path ->
+                _state.update { it.copy(externalEditorPath = path.trim().ifBlank { null }) }
+            }
+            ?.launchIn(viewModelScope)
     }
 
     /** Sets or clears the category filter. */
@@ -166,14 +194,50 @@ class ReportsViewModel(
         }
     }
 
-    /** Runs the specified report definition. */
-    fun runReport(report: ReportDefinitionModel) {
-        if (report.reportType == ReportType.PAGE_SET) {
-            _state.update { it.copy(showSelectPageSetDialogForReport = report) }
-            return
+    /** Opens the Run Report dialog in configuration mode without executing immediately. */
+    fun openRunReport(report: ReportDefinitionModel) {
+        _state.update {
+            it.copy(
+                runReportDialog = report,
+                selectedDatasetOverrideId = null,
+                executionResult = null,
+                executedDatasetOverrideId = null,
+                executedPageSetId = null,
+            )
         }
+    }
 
-        executeReport(report, null)
+    /** Selects or clears a dataset override for report execution. */
+    fun selectDatasetOverride(datasetId: String?) {
+        _state.update { it.copy(selectedDatasetOverrideId = datasetId) }
+    }
+
+    /** Runs the specified report definition with optional dataset override and page set ID. */
+    fun runReport(
+        report: ReportDefinitionModel,
+        datasetIdOverride: String? = _state.value.selectedDatasetOverrideId,
+        targetPageSetId: String? = null,
+    ) {
+        _state.update {
+            it.copy(
+                runReportDialog = report,
+                selectedDatasetOverrideId = datasetIdOverride,
+            )
+        }
+        executeReport(report, targetPageSetId, datasetIdOverride)
+    }
+
+    /** Closes the Run Report dialog and clears the active execution result. */
+    fun dismissRunReportDialog() {
+        _state.update {
+            it.copy(
+                runReportDialog = null,
+                selectedDatasetOverrideId = null,
+                executionResult = null,
+                executedDatasetOverrideId = null,
+                executedPageSetId = null,
+            )
+        }
     }
 
     /** Closes the Select Page Set dialog. */
@@ -187,17 +251,23 @@ class ReportsViewModel(
         pageSetId: String,
     ) {
         _state.update { it.copy(showSelectPageSetDialogForReport = null) }
-        executeReport(report, pageSetId)
+        executeReport(report, pageSetId, _state.value.selectedDatasetOverrideId)
     }
 
     private fun executeReport(
         report: ReportDefinitionModel,
         targetPageSetId: String?,
+        datasetIdOverride: String? = null,
     ) {
         viewModelScope.launch {
             _state.update { it.copy(isRunningReport = true, runningReportName = report.name, errorMessage = null) }
             val result =
-                generateReportUseCase(report = report, categoryId = _state.value.selectedCategoryId, targetPageSetId = targetPageSetId)
+                generateReportUseCase(
+                    report = report,
+                    categoryId = _state.value.selectedCategoryId,
+                    targetPageSetId = targetPageSetId,
+                    datasetIdOverride = datasetIdOverride,
+                )
             result.fold(
                 onSuccess = { execResult ->
                     _state.update {
@@ -205,6 +275,8 @@ class ReportsViewModel(
                             isRunningReport = false,
                             runningReportName = null,
                             executionResult = execResult,
+                            executedDatasetOverrideId = datasetIdOverride,
+                            executedPageSetId = targetPageSetId,
                         )
                     }
                 },
@@ -261,7 +333,7 @@ class ReportsViewModel(
                 reportType = ReportType.CUSTOM,
                 executionMode = ReportExecutionMode.SINGLE_FILE,
                 outputFormat = ReportOutputFormat.HTML,
-                templateContent = "<html>\n<body>\n  <h1>{{ report.name }}</h1>\n</body>\n</html>",
+                templateContent = "",
                 isSystem = false,
             )
         _state.update { it.copy(isCreatingReport = true, editingReport = newReport) }
@@ -280,12 +352,58 @@ class ReportsViewModel(
         }
     }
 
-    /** Closes the template editor dialog without saving. */
+    /** Opens the dedicated template editor for a report. */
+    fun startEditTemplate(report: ReportDefinitionModel) {
+        _state.update { it.copy(editingTemplateReport = report) }
+    }
+
+    /** Saves updated template markup in the dedicated template editor. */
+    fun saveTemplateContent(
+        report: ReportDefinitionModel,
+        updatedTemplate: String,
+    ) {
+        viewModelScope.launch {
+            try {
+                val updated = report.copy(templateContent = updatedTemplate)
+                reportsRepository.saveReportDefinition(updated)
+                _state.update { it.copy(editingTemplateReport = null) }
+            } catch (e: Exception) {
+                _state.update { it.copy(errorMessage = "Failed to save template: ${e.message}") }
+            }
+        }
+    }
+
+    /** Clones a system report and immediately opens it in the dedicated template editor. */
+    fun cloneAndEditTemplate(report: ReportDefinitionModel) {
+        viewModelScope.launch {
+            try {
+                val cloned =
+                    report.copy(
+                        id = generateUuidString(),
+                        name = "${report.name} (Custom)",
+                        isSystem = false,
+                        isFavorite = false,
+                        sortOrder = report.sortOrder + 10,
+                    )
+                reportsRepository.saveReportDefinition(cloned)
+                _state.update { it.copy(editingTemplateReport = cloned) }
+            } catch (e: Exception) {
+                _state.update { it.copy(errorMessage = "Failed to clone report: ${e.message}") }
+            }
+        }
+    }
+
+    /** Closes the dedicated template editor dialog. */
+    fun dismissTemplateEditor() {
+        _state.update { it.copy(editingTemplateReport = null) }
+    }
+
+    /** Closes the report details editor dialog without saving. */
     fun dismissEdit() {
         _state.update { it.copy(editingReport = null, isCreatingReport = false) }
     }
 
-    /** Closes the report viewer dialog. */
+    /** Closes the report execution result. */
     fun dismissExecutionResult() {
         _state.update { it.copy(executionResult = null) }
     }
@@ -293,6 +411,101 @@ class ReportsViewModel(
     /** Clears the current error message. */
     fun clearError() {
         _state.update { it.copy(errorMessage = null) }
+    }
+
+    /** Opens the generated report file in the configured external text editor, falling back to the internal editor if not configured or failed. */
+    fun openFileInEditor(result: ReportExecutionResult) {
+        val filePath = resolveGeneratedTargetFilePath(result) ?: return
+        val editorPath = settingsRepository?.textEditorPath?.value.orEmpty().trim()
+        val launchedExternal =
+            if (editorPath.isNotEmpty()) {
+                externalToolsLauncher.launchTextEditor(editorPath, filePath)
+            } else {
+                false
+            }
+        if (!launchedExternal) {
+            val content = readFileContent(filePath) ?: result.renderedContent
+            _state.update {
+                it.copy(
+                    editingFileResult = result,
+                    editingFileContent = content,
+                )
+            }
+        }
+    }
+
+    /** Saves changes made to the generated file in the internal file editor. */
+    fun saveEditedFile(
+        result: ReportExecutionResult,
+        newContent: String,
+    ) {
+        val filePath = resolveGeneratedTargetFilePath(result) ?: return
+        val lastSlash = filePath.lastIndexOfAny(charArrayOf('/', '\\'))
+        val dir = if (lastSlash >= 0) filePath.substring(0, lastSlash) else ""
+        val name = if (lastSlash >= 0) filePath.substring(lastSlash + 1) else filePath
+        val saved = externalToolsLauncher.writeTextFile(dir, name, newContent)
+        if (saved) {
+            _state.update {
+                it.copy(
+                    editingFileResult = null,
+                    editingFileContent = null,
+                    executionResult = result.copy(renderedContent = newContent),
+                )
+            }
+        } else {
+            _state.update { it.copy(errorMessage = "Failed to save file changes.") }
+        }
+    }
+
+    /** Closes the internal file editor dialog without saving. */
+    fun dismissInternalFileEditor() {
+        _state.update { it.copy(editingFileResult = null, editingFileContent = null) }
+    }
+
+    /** Opens a template in the configured external text editor, saving current content to a temporary template file first. */
+    fun openTemplateInExternalEditor(
+        report: ReportDefinitionModel,
+        currentContent: String,
+    ): String? {
+        val editorPath = settingsRepository?.textEditorPath?.value.orEmpty().trim()
+        if (editorPath.isBlank()) {
+            _state.update { it.copy(errorMessage = "No external text editor configured in Settings.") }
+            return null
+        }
+        val tempDir = externalToolsLauncher.getTempDir()
+        val safeName = report.name.lowercase().replace(Regex("[^a-z0-9_]"), "_").trim('_').ifBlank { "report_template" }
+        val filename = "${safeName}_template${report.outputFormat.extension}"
+        val written = externalToolsLauncher.writeTextFile(tempDir, filename, currentContent)
+        if (!written) {
+            _state.update { it.copy(errorMessage = "Failed to export template to temporary file.") }
+            return null
+        }
+        val filePath = if (tempDir.endsWith("/") || tempDir.endsWith("\\")) "$tempDir$filename" else "$tempDir/$filename"
+        val launched = externalToolsLauncher.launchTextEditor(editorPath, filePath)
+        if (!launched) {
+            _state.update { it.copy(errorMessage = "Failed to launch external text editor: $editorPath") }
+            return null
+        }
+        return filePath
+    }
+
+    /** Reloads template content from the temporary file edited in the external editor. */
+    fun reloadTemplateFromFile(filePath: String): String? {
+        return readFileContent(filePath)
+    }
+
+    private fun resolveGeneratedTargetFilePath(result: ReportExecutionResult): String? {
+        return result.generatedFilePath ?: result.generatedDirectoryPath?.let { dir ->
+            val separator = if (dir.endsWith("/") || dir.endsWith("\\")) "" else "/"
+            "$dir${separator}index.html"
+        }
+    }
+
+    private fun readFileContent(filePath: String): String? {
+        val lastSlash = filePath.lastIndexOfAny(charArrayOf('/', '\\'))
+        val dir = if (lastSlash >= 0) filePath.substring(0, lastSlash) else ""
+        val name = if (lastSlash >= 0) filePath.substring(lastSlash + 1) else filePath
+        return externalToolsLauncher.readTextFile(dir, name)
     }
 
     /** Opens an executed report file in the system default browser. */
@@ -315,33 +528,6 @@ class ReportsViewModel(
         externalToolsLauncher.launchTextEditor("", folderPath)
     }
 
-    /** Saves or exports the report content using the host export callback or export directory. */
-    fun saveAs(
-        result: ReportExecutionResult,
-        onExportRequested: ((content: String, defaultFileName: String) -> Unit)? = null,
-    ) {
-        val defaultFileName =
-            result.generatedFilePath?.let {
-                val lastSlash = it.lastIndexOfAny(charArrayOf('/', '\\'))
-                if (lastSlash >= 0) it.substring(lastSlash + 1) else it
-            } ?: run {
-                val safeName = result.report.name.lowercase().replace("[^a-z0-9_-]".toRegex(), "_")
-                "$safeName${result.outputFormat.extension}"
-            }
-
-        if (onExportRequested != null) {
-            onExportRequested(result.renderedContent, defaultFileName)
-        } else {
-            val exportDir = externalToolsLauncher.getExportDir()
-            val src = result.generatedFilePath
-            if (src != null) {
-                externalToolsLauncher.copyFile(src, exportDir, defaultFileName)
-            } else {
-                externalToolsLauncher.writeTextFile(exportDir, defaultFileName, result.renderedContent)
-            }
-        }
-    }
-
     private fun applyFilters(
         reports: List<ReportDefinitionModel>,
         categoryId: String?,
@@ -359,6 +545,11 @@ class ReportsViewModel(
                     report.reportType.displayName.lowercase().contains(query) ||
                     report.outputFormat.name.lowercase().contains(query)
             matchCategory && matchType && matchQuery
-        }
+        }.sortedWith(
+            compareBy(
+                { it.reportType.ordinal },
+                { it.name.lowercase() },
+            ),
+        )
     }
 }

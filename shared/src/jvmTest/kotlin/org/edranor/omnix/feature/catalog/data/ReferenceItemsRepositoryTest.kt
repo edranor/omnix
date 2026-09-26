@@ -820,4 +820,98 @@ class ReferenceItemsRepositoryTest {
             assertEquals("Penny", fetchedPenny.display_name)
             assertEquals("d", fetchedPenny.symbol)
         }
+
+    @Test
+    fun testGetReferenceItemsByIds_emptyAndExisting() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_test", "code", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co_test", "United Kingdom", "GB", "UK")
+
+            val emptyResult = repository.getReferenceItemsByIds(emptyList()).first()
+            assertTrue(emptyResult.isEmpty())
+
+            repository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = "batch_item_1",
+                    categoryId = CategoryId("cat_test"),
+                    categoryCode = null, categoryName = null, countryId = CountryId("co_test"),
+                    countryName = "United Kingdom", countryShortName = "UK",
+                    title = "Batch 1", issueYear = 2020, issueDate = null, issueDateNum = null,
+                    faceValue = null, faceValueNum = null, denominationId = null,
+                    denominationName = null, denominationSymbol = null, denominationDisplayName = null,
+                    denominationIsSymbolPrefix = false, dataSourceId = null, dataSourceItemId = null,
+                    catalogCode = null, defaultCatalogName = null, details = emptyMap(),
+                ),
+            )
+            repository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = "batch_item_2",
+                    categoryId = CategoryId("cat_test"),
+                    categoryCode = null, categoryName = null, countryId = CountryId("co_test"),
+                    countryName = "United Kingdom", countryShortName = "UK",
+                    title = "Batch 2", issueYear = 2021, issueDate = null, issueDateNum = null,
+                    faceValue = null, faceValueNum = null, denominationId = null,
+                    denominationName = null, denominationSymbol = null, denominationDisplayName = null,
+                    denominationIsSymbolPrefix = false, dataSourceId = null, dataSourceItemId = null,
+                    catalogCode = null, defaultCatalogName = null, details = emptyMap(),
+                ),
+            )
+
+            val result = repository.getReferenceItemsByIds(listOf("batch_item_1", "batch_item_2", "non_existent")).first()
+            assertEquals(2, result.size)
+            assertTrue(result.any { it.id == "batch_item_1" })
+            assertTrue(result.any { it.id == "batch_item_2" })
+        }
+
+    @Test
+    fun testGetReferenceItemsByIds_chunkingOver500() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_chunk", "code", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co_chunk", "United Kingdom", "GB", "UK")
+
+            // Insert 550 items across chunk boundary
+            val ids = (1..550).map { "chunk_item_$it" }
+            database.collectiblesQueries.transaction {
+                ids.forEach { id ->
+                    database.collectiblesQueries.insertReferenceItem(
+                        id = id,
+                        category_id = "cat_chunk",
+                        country_id = "co_chunk",
+                        title = "Chunk Item $id",
+                        issue_year = 2024L,
+                        issue_date = null,
+                        issue_date_num = null,
+                        face_value = null,
+                        face_value_num = null,
+                        denomination_id = null,
+                        data_source_id = null,
+                        data_source_item_id = null,
+                        details = "{}",
+                    )
+                }
+            }
+
+            val fetched = repository.getReferenceItemsByIds(ids).first()
+            assertEquals(550, fetched.size)
+        }
+
+    @Test
+    fun testSearchReferenceItemsWithInventoryFieldDoesNotCrash() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_inv_fld", "code", "Stamps", "[]", "[]", null)
+            repository.insertReferenceItem(createDummyItem("ref_safe_1", "Safe Stamp", "cat_inv_fld"))
+
+            // Querying reference items with an inventory-only field (like status) must return empty list
+            // without crashing with SQLite error "no such column: i.status".
+            val results =
+                repository.searchReferenceItemsPaged(
+                    query = "status = WANTED",
+                    limit = 10,
+                    offset = 0,
+                    categoryId = "cat_inv_fld",
+                    sortQuery = null,
+                ).first()
+
+            assertEquals(0, results.size)
+        }
 }

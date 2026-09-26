@@ -24,7 +24,12 @@ import app.cash.sqldelight.coroutines.mapToList
 import app.cash.sqldelight.coroutines.mapToOne
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
@@ -61,7 +66,7 @@ typealias ReferenceItemsRepository = org.edranor.omnix.feature.catalog.domain.re
 class ReferenceItemsRepositoryImpl(
     private val database: OmnixDatabase,
     private val driver: app.cash.sqldelight.db.SqlDriver,
-    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val variantsRepository: VariantsRepository = VariantsRepository(database, dispatcher),
     private val publishersRepository: PublishersRepository = PublishersRepository(database, dispatcher),
     private val transformationRulesRepository: TransformationRulesRepository =
@@ -101,46 +106,55 @@ class ReferenceItemsRepositoryImpl(
         offset: Long,
         categoryId: String?,
         sortQuery: String?,
-    ): Flow<List<ReferenceItemModel>> {
-        val ast = QueryParser(query).parse() ?: QueryExpr.TextSearch(query)
-        val builder = DynamicQueryBuilder()
-        val whereClause = builder.buildWhereClause(ast, categoryId)
-        val orderByClause = builder.buildOrderByClause(sortQuery)
-        val fromClause = "FROM reference_item_view"
+    ): Flow<List<ReferenceItemModel>> =
+        flow {
+            val ast = QueryParser(query).parse() ?: QueryExpr.TextSearch(query)
+            val builder = DynamicQueryBuilder()
+            val whereClause = builder.buildWhereClause(ast, categoryId)
+            val orderByClause = builder.buildOrderByClause(sortQuery)
+            val fromClause = "FROM reference_item_view"
 
-        val sql = "SELECT DISTINCT id $fromClause $whereClause $orderByClause LIMIT ? OFFSET ?"
-        val binds = builder.binds + listOf(limit, offset)
+            val sql = "SELECT DISTINCT id $fromClause $whereClause $orderByClause LIMIT ? OFFSET ?"
+            val binds = builder.binds + listOf(limit, offset)
 
-        val ids = mutableListOf<String>()
-        driver.executeQuery(
-            identifier = null,
-            sql = sql,
-            mapper = { cursor ->
-                while (cursor.next().value) {
-                    ids.add(cursor.getString(0)!!)
+            val ids =
+                withContext(dispatcher) {
+                    val resultIds = mutableListOf<String>()
+                    driver.executeQuery(
+                        identifier = null,
+                        sql = sql,
+                        mapper = { cursor ->
+                            while (cursor.next().value) {
+                                resultIds.add(cursor.getString(0)!!)
+                            }
+                            app.cash.sqldelight.db.QueryResult.Value(Unit)
+                        },
+                        parameters = binds.size,
+                        binders = {
+                            binds.forEachIndexed { i, bind ->
+                                when (bind) {
+                                    is String -> bindString(i, bind)
+                                    is Long -> bindLong(i, bind)
+                                    is Int -> bindLong(i, bind.toLong())
+                                    is Double -> bindDouble(i, bind)
+                                }
+                            }
+                        },
+                    ).value
+                    resultIds
                 }
-                app.cash.sqldelight.db.QueryResult.Value(Unit)
-            },
-            parameters = binds.size,
-            binders = {
-                binds.forEachIndexed { i, bind ->
-                    when (bind) {
-                        is String -> bindString(i, bind)
-                        is Long -> bindLong(i, bind)
-                        is Int -> bindLong(i, bind.toLong())
-                        is Double -> bindDouble(i, bind)
-                    }
-                }
-            },
-        ).value
 
-        if (ids.isEmpty()) return kotlinx.coroutines.flow.flowOf(emptyList())
-
-        return queries.getReferenceItemsByIds(ids).asFlow().mapToList(dispatcher).map { list ->
-            val modelsById = list.associateBy { it.id }
-            ids.mapNotNull { modelsById[it]?.toDomainModel() }
+            if (ids.isEmpty()) {
+                emit(emptyList())
+            } else {
+                emitAll(
+                    queries.getReferenceItemsByIds(ids).asFlow().mapToList(dispatcher).map { list ->
+                        val modelsById = list.associateBy { it.id }
+                        ids.mapNotNull { modelsById[it]?.toDomainModel() }
+                    },
+                )
+            }
         }
-    }
 
     override fun getReferenceItemsCount(categoryId: String?): Flow<Long> {
         return queries.getReferenceItemsCount(categoryId)
@@ -151,45 +165,71 @@ class ReferenceItemsRepositoryImpl(
     override fun searchReferenceItemsCount(
         query: String,
         categoryId: String?,
-    ): Flow<Long> {
-        val ast = QueryParser(query).parse() ?: QueryExpr.TextSearch(query)
-        val builder = DynamicQueryBuilder()
-        val whereClause = builder.buildWhereClause(ast, categoryId)
-        val fromClause = "FROM reference_item_view"
-        val sql = "SELECT COUNT(*) $fromClause $whereClause"
-        val binds = builder.binds
+    ): Flow<Long> =
+        flow {
+            val ast = QueryParser(query).parse() ?: QueryExpr.TextSearch(query)
+            val builder = DynamicQueryBuilder()
+            val whereClause = builder.buildWhereClause(ast, categoryId)
+            val fromClause = "FROM reference_item_view"
+            val sql = "SELECT COUNT(*) $fromClause $whereClause"
+            val binds = builder.binds
 
-        var count = 0L
-        driver.executeQuery(
-            identifier = null,
-            sql = sql,
-            mapper = { cursor ->
-                if (cursor.next().value) {
-                    count = cursor.getLong(0) ?: 0L
+            val count =
+                withContext(dispatcher) {
+                    var resultCount = 0L
+                    driver.executeQuery(
+                        identifier = null,
+                        sql = sql,
+                        mapper = { cursor ->
+                            if (cursor.next().value) {
+                                resultCount = cursor.getLong(0) ?: 0L
+                            }
+                            app.cash.sqldelight.db.QueryResult.Value(Unit)
+                        },
+                        parameters = binds.size,
+                        binders = {
+                            binds.forEachIndexed { i, bind ->
+                                when (bind) {
+                                    is String -> bindString(i, bind)
+                                    is Long -> bindLong(i, bind)
+                                    is Int -> bindLong(i, bind.toLong())
+                                    is Double -> bindDouble(i, bind)
+                                }
+                            }
+                        },
+                    ).value
+                    resultCount
                 }
-                app.cash.sqldelight.db.QueryResult.Value(Unit)
-            },
-            parameters = binds.size,
-            binders = {
-                binds.forEachIndexed { i, bind ->
-                    when (bind) {
-                        is String -> bindString(i, bind)
-                        is Long -> bindLong(i, bind)
-                        is Int -> bindLong(i, bind.toLong())
-                        is Double -> bindDouble(i, bind)
-                    }
-                }
-            },
-        ).value
 
-        return kotlinx.coroutines.flow.flowOf(count)
-    }
+            emit(count)
+        }
 
     override fun getReferenceItemById(id: String): Flow<ReferenceItemModel?> {
         return queries.getReferenceItemById(id)
             .asFlow()
             .mapToList(dispatcher)
             .map { list -> list.firstOrNull()?.toDomainModel() }
+    }
+
+    override fun getReferenceItemsByIds(ids: List<String>): Flow<List<ReferenceItemModel>> {
+        if (ids.isEmpty()) return flowOf(emptyList())
+        val chunks = ids.chunked(500)
+        if (chunks.size == 1) {
+            return queries.getReferenceItemsByIds(chunks[0])
+                .asFlow()
+                .mapToList(dispatcher)
+                .map { list -> list.map { it.toDomainModel() } }
+        }
+        val flows =
+            chunks.map { chunk ->
+                queries.getReferenceItemsByIds(chunk)
+                    .asFlow()
+                    .mapToList(dispatcher)
+                    .map { list -> list.map { it.toDomainModel() } }
+            }
+        return combine(flows) { chunkLists ->
+            chunkLists.flatMap { it }
+        }
     }
 
     override fun getReferenceItemIdBySource(
@@ -701,7 +741,7 @@ class ReferenceItemsRepositoryImpl(
 fun ReferenceItemsRepository(
     database: OmnixDatabase,
     driver: app.cash.sqldelight.db.SqlDriver,
-    dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    dispatcher: CoroutineDispatcher = Dispatchers.IO,
     variantsRepository: VariantsRepository = VariantsRepository(database, dispatcher),
     publishersRepository: PublishersRepository = PublishersRepository(database, dispatcher),
     transformationRulesRepository: TransformationRulesRepository =

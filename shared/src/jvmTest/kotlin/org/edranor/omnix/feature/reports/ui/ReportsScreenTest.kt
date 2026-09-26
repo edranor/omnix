@@ -19,6 +19,8 @@ package org.edranor.omnix.feature.reports.ui
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -29,6 +31,7 @@ import org.edranor.omnix.feature.reports.data.BuiltInReports
 import org.edranor.omnix.feature.reports.domain.ReportExecutionMode
 import org.edranor.omnix.feature.reports.domain.ReportExecutionResult
 import org.edranor.omnix.feature.reports.domain.ReportOutputFormat
+import org.edranor.omnix.feature.reports.ui.dialogs.TemplateEditorDialog
 import org.junit.Rule
 import org.junit.Test
 import kotlin.test.assertEquals
@@ -43,7 +46,7 @@ class ReportsScreenTest {
     @Test
     fun testReportCardDisplaysDetailsAndActions() {
         var runClicked = false
-        var editClicked = false
+        var editTemplateClicked = false
         var cloneClicked = false
         var favoriteClicked = false
 
@@ -52,7 +55,7 @@ class ReportsScreenTest {
                 report = BuiltInReports.WEB_SHOWCASE_HTML,
                 isRunning = false,
                 onRun = { runClicked = true },
-                onEdit = { editClicked = true },
+                onEdit = {},
                 onClone = { cloneClicked = true },
                 onToggleFavorite = { favoriteClicked = true },
                 onDelete = {},
@@ -66,13 +69,15 @@ class ReportsScreenTest {
         composeTestRule.onNodeWithText("Single File").assertIsDisplayed()
         composeTestRule.onNodeWithText("HTML").assertIsDisplayed()
 
-        // Click Run Report
-        composeTestRule.onNodeWithText("Run Report").assertIsDisplayed().performClick()
+        // Click Run Report...
+        composeTestRule.onNodeWithText("Run Report...").assertIsDisplayed().performClick()
         assertTrue(runClicked)
 
-        // Click View Template
-        composeTestRule.onNodeWithText("View Template").assertIsDisplayed().performClick()
-        assertTrue(editClicked)
+        // View Template and Edit buttons should NOT exist for system report
+        composeTestRule.onNodeWithText("View Template").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Edit Template").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Edit Details").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Edit Report").assertDoesNotExist()
 
         // Click Clone
         composeTestRule.onNodeWithContentDescription("Clone as Custom Report").assertIsDisplayed().performClick()
@@ -84,74 +89,39 @@ class ReportsScreenTest {
     }
 
     @Test
-    fun testReportViewerDialogDisplaysContentAndBrowserAction() {
-        var openBrowserClicked = false
-        var dismissClicked = false
+    fun testCustomReportCardDisplaysEditReport() {
+        var editClicked = false
 
-        val sampleResult =
-            ReportExecutionResult(
-                report = BuiltInReports.WEB_SHOWCASE_HTML,
-                renderedContent = "<html><body><h1>Sample Collection</h1></body></html>",
-                outputFormat = ReportOutputFormat.HTML,
-                executionMode = ReportExecutionMode.SINGLE_FILE,
-                generatedFilePath = "/tmp/sample_showcase.html",
-                generatedDirectoryPath = null,
-                itemCount = 42,
-                generatedAt = "2026-09-24 17:30",
+        val customReport =
+            BuiltInReports.WEB_SHOWCASE_HTML.copy(
+                id = "custom_report_1",
+                name = "My Custom HTML Report",
+                isSystem = false,
             )
 
         composeTestRule.setContent {
-            ReportViewerDialog(
-                result = sampleResult,
-                onDismiss = { dismissClicked = true },
-                onOpenInBrowser = { openBrowserClicked = true },
-                onOpenFolder = {},
+            ReportCard(
+                report = customReport,
+                isRunning = false,
+                onRun = {},
+                onEdit = { editClicked = true },
+                onClone = {},
+                onToggleFavorite = {},
+                onDelete = {},
             )
         }
 
-        // Verify title, item count, and output path
-        composeTestRule.onNodeWithText("Self-Contained Web Showcase").assertIsDisplayed()
-        composeTestRule.onNodeWithText("42 items").assertIsDisplayed()
-        composeTestRule.onNodeWithText("/tmp/sample_showcase.html").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Open in Browser").assertIsDisplayed().performClick()
-        assertTrue(openBrowserClicked)
+        // Verify Edit Report button is present and clickable
+        composeTestRule.onNodeWithText("Edit Report").assertIsDisplayed().performClick()
+        assertTrue(editClicked)
 
-        composeTestRule.onNodeWithText("Close").assertIsDisplayed().performClick()
-        assertTrue(dismissClicked)
+        // Card should not have separate Edit Template or Edit Details buttons
+        composeTestRule.onNodeWithText("Edit Template").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Edit Details").assertDoesNotExist()
     }
 
     @Test
-    fun testReportViewerDialogSaveAsAction() {
-        var saveAsClicked = false
-
-        val sampleResult =
-            ReportExecutionResult(
-                report = BuiltInReports.WEB_SHOWCASE_HTML,
-                renderedContent = "<html><body><h1>Sample Collection</h1></body></html>",
-                outputFormat = ReportOutputFormat.HTML,
-                executionMode = ReportExecutionMode.SINGLE_FILE,
-                generatedFilePath = "/tmp/sample_showcase.html",
-                generatedDirectoryPath = null,
-                itemCount = 10,
-                generatedAt = "2026-09-24 17:30",
-            )
-
-        composeTestRule.setContent {
-            ReportViewerDialog(
-                result = sampleResult,
-                onDismiss = {},
-                onOpenInBrowser = {},
-                onOpenFolder = {},
-                onSaveAs = { saveAsClicked = true },
-            )
-        }
-
-        composeTestRule.onNodeWithText("Save As...").assertIsDisplayed().performClick()
-        assertTrue(saveAsClicked)
-    }
-
-    @Test
-    fun testReportEditorDialogSavesUpdatedReport() {
+    fun testReportEditorDialogSavesUpdatedReportAndOpensTemplateEditor() {
         var savedReport: org.edranor.omnix.feature.reports.domain.ReportDefinitionModel? = null
 
         composeTestRule.setContent {
@@ -165,16 +135,579 @@ class ReportsScreenTest {
             )
         }
 
-        composeTestRule.onNodeWithText("Edit Template: Self-Contained Web Showcase").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Edit Report: Self-Contained Web Showcase").assertIsDisplayed()
 
-        // Modify report name
+        // Initially no changes made -> Save Changes must be disabled
+        composeTestRule.onNodeWithText("Save Changes").performScrollTo().assertIsNotEnabled()
+
+        // Modify report name -> Save Changes becomes enabled
         composeTestRule.onNodeWithText("Self-Contained Web Showcase")
             .performTextReplacement("My Modified Web Showcase")
+        composeTestRule.onNodeWithText("Save Changes").performScrollTo().assertIsEnabled()
 
-        // Save
+        // Verify Edit Template... button exists and opens the dedicated template editor
+        composeTestRule.onNodeWithText("Edit Template...").performScrollTo().assertIsDisplayed().performClick()
+
+        // Dedicated editor is displayed with Save Template initially disabled (no changes made yet)
+        composeTestRule.onNodeWithText("Edit Template: My Modified Web Showcase").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Save Template").assertIsDisplayed().assertIsNotEnabled()
+
+        // Click Item Variables dropdown button and pick Acquired From to make changes
+        composeTestRule.onNodeWithText("Item Variables").assertIsDisplayed().performClick()
+        composeTestRule.onNodeWithText("Acquired From").assertIsDisplayed().performClick()
+        composeTestRule.onNodeWithText("Save Template").assertIsEnabled().performClick()
+
+        // Save report
         composeTestRule.onNodeWithText("Save Changes").performScrollTo().assertIsDisplayed().performClick()
 
         val resultReport = assertNotNull(savedReport)
         assertEquals("My Modified Web Showcase", resultReport.name)
+        assertTrue(resultReport.templateContent.contains("{{ item.acquiredFrom }}"))
+    }
+
+    @Test
+    fun testReportTemplateEditorDialogViewSystemReport() {
+        var cloneClicked = false
+        var dismissClicked = false
+
+        composeTestRule.setContent {
+            ReportTemplateEditorDialog(
+                report = BuiltInReports.WEB_SHOWCASE_HTML,
+                onSave = {},
+                onCloneAndEdit = { cloneClicked = true },
+                onDismiss = { dismissClicked = true },
+            )
+        }
+
+        // Verify title indicates View Template and System badge is shown
+        composeTestRule.onNodeWithText("View Template: Self-Contained Web Showcase").assertIsDisplayed()
+        composeTestRule.onNodeWithText("System (Built-in)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("HTML").assertIsDisplayed()
+
+        // System reports are read-only: toolbar dropdowns should NOT exist
+        composeTestRule.onNodeWithText("Item Variables").assertDoesNotExist()
+
+        // Verify Clone & Edit button is available and works
+        composeTestRule.onNodeWithText("Clone & Edit").assertIsDisplayed().performClick()
+        assertTrue(cloneClicked)
+
+        // Close dialog directly visible
+        composeTestRule.onNodeWithText("Close").assertIsDisplayed().performClick()
+        assertTrue(dismissClicked)
+    }
+
+    @Test
+    fun testReportTemplateEditorDialogEditCustomReport() {
+        var savedContent: String? = null
+        var dismissClicked = false
+
+        val customReport =
+            BuiltInReports.WEB_SHOWCASE_HTML.copy(
+                id = "custom_report_xyz",
+                name = "My Custom Web Showcase",
+                templateContent = "<h1>Initial Template</h1>",
+                isSystem = false,
+            )
+
+        composeTestRule.setContent {
+            ReportTemplateEditorDialog(
+                report = customReport,
+                onSave = { savedContent = it },
+                onCloneAndEdit = null,
+                onDismiss = { dismissClicked = true },
+            )
+        }
+
+        // Verify title indicates Edit Template
+        composeTestRule.onNodeWithText("Edit Template: My Custom Web Showcase").assertIsDisplayed()
+
+        // Save Template button is initially disabled because no changes were made
+        composeTestRule.onNodeWithText("Save Template").assertIsDisplayed().assertIsNotEnabled()
+
+        // Click Item Variables dropdown button and select Acquired From
+        composeTestRule.onNodeWithText("Item Variables").assertIsDisplayed().performClick()
+        composeTestRule.onNodeWithText("Acquired From").assertIsDisplayed().performClick()
+
+        // Now Save Template is enabled and works
+        composeTestRule.onNodeWithText("Save Template").assertIsEnabled().performClick()
+        assertEquals("<h1>Initial Template</h1>{{ item.acquiredFrom }}", savedContent)
+
+        // Verify Cancel button is directly visible
+        composeTestRule.onNodeWithText("Cancel").assertIsDisplayed().performClick()
+        assertTrue(dismissClicked)
+    }
+
+    @Test
+    fun testRunReportDialogDisplaysDetailsAndActions() {
+        var editFileClicked = false
+        var dismissClicked = false
+
+        val sampleResult =
+            ReportExecutionResult(
+                report = BuiltInReports.WEB_SHOWCASE_HTML,
+                renderedContent = "<html><body><h1>Line 1</h1>\n<h2>Line 2</h2></body></html>",
+                outputFormat = ReportOutputFormat.HTML,
+                executionMode = ReportExecutionMode.SINGLE_FILE,
+                generatedFilePath = "/tmp/sample_showcase.html",
+                generatedDirectoryPath = null,
+                itemCount = 15,
+                generatedAt = "2026-09-25 09:00",
+            )
+
+        composeTestRule.setContent {
+            RunReportDialog(
+                report = BuiltInReports.WEB_SHOWCASE_HTML,
+                isRunning = false,
+                executionResult = sampleResult,
+                savedDatasets = emptyList(),
+                selectedDatasetOverrideId = null,
+                executedDatasetOverrideId = null,
+                onSelectDatasetOverride = {},
+                onRun = { _, _ -> },
+                onEditFile = { editFileClicked = true },
+                onOpenInBrowser = {},
+                onOpenFolder = {},
+                onDismiss = { dismissClicked = true },
+            )
+        }
+
+        // Verify title, summary info, and file path
+        composeTestRule.onNodeWithText("Run Report: Self-Contained Web Showcase").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Dataset Override").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Generated 15 items").assertIsDisplayed()
+        composeTestRule.onNodeWithText("/tmp/sample_showcase.html").assertIsDisplayed()
+
+        // Preview snippet, window buttons, and Save As button should no longer exist
+        composeTestRule.onNodeWithText("Output Preview (Snippet)").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Open Preview Window").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Preview Window").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Save As...").assertDoesNotExist()
+
+        // Click Edit icon next to file details
+        composeTestRule.onNodeWithContentDescription("Edit Generated File").assertIsDisplayed().assertIsEnabled().performClick()
+        assertTrue(editFileClicked)
+
+        // When dataset override hasn't changed, Re-run Report button is disabled, but Open in Browser is enabled
+        composeTestRule.onNodeWithText("Re-run Report").assertIsDisplayed().assertIsNotEnabled()
+        composeTestRule.onNodeWithText("Open in Browser").assertIsDisplayed().assertIsEnabled()
+        composeTestRule.onNodeWithText("Out of date").assertDoesNotExist()
+
+        // Click Close
+        composeTestRule.onNodeWithText("Close").assertIsDisplayed().performClick()
+        assertTrue(dismissClicked)
+    }
+
+    @Test
+    fun testRunReportDialogRerunEnabledWhenDatasetChanged() {
+        var runClicked = false
+
+        val sampleResult =
+            ReportExecutionResult(
+                report = BuiltInReports.WEB_SHOWCASE_HTML,
+                renderedContent = "<html></html>",
+                outputFormat = ReportOutputFormat.HTML,
+                executionMode = ReportExecutionMode.SINGLE_FILE,
+                generatedFilePath = "/tmp/sample_showcase.html",
+                generatedDirectoryPath = null,
+                itemCount = 10,
+                generatedAt = "2026-09-25 09:00",
+            )
+
+        composeTestRule.setContent {
+            RunReportDialog(
+                report = BuiltInReports.WEB_SHOWCASE_HTML,
+                isRunning = false,
+                executionResult = sampleResult,
+                savedDatasets = emptyList(),
+                selectedDatasetOverrideId = "override_dataset_1",
+                executedDatasetOverrideId = null,
+                onSelectDatasetOverride = {},
+                onRun = { _, _ -> runClicked = true },
+                onEditFile = {},
+                onOpenInBrowser = {},
+                onOpenFolder = {},
+                onDismiss = {},
+            )
+        }
+
+        // When dataset override changed from executed dataset override:
+        // - Re-run Report button is enabled
+        // - Open in Browser and Edit Generated File buttons are disabled
+        // - "Out of date" badge is displayed
+        composeTestRule.onNodeWithText("Re-run Report").assertIsDisplayed().assertIsEnabled().performClick()
+        assertTrue(runClicked)
+
+        composeTestRule.onNodeWithText("Open in Browser").assertIsDisplayed().assertIsNotEnabled()
+        composeTestRule.onNodeWithContentDescription("Edit Generated File").assertIsDisplayed().assertIsNotEnabled()
+        composeTestRule.onNodeWithText("Out of date").assertIsDisplayed()
+    }
+
+    @Test
+    fun testRunReportDialogPreRunMode() {
+        var runClicked = false
+        var dismissClicked = false
+
+        composeTestRule.setContent {
+            RunReportDialog(
+                report = BuiltInReports.WEB_SHOWCASE_HTML,
+                isRunning = false,
+                executionResult = null,
+                savedDatasets = emptyList(),
+                selectedDatasetOverrideId = null,
+                executedDatasetOverrideId = null,
+                onSelectDatasetOverride = {},
+                onRun = { _, _ -> runClicked = true },
+                onEditFile = {},
+                onOpenInBrowser = {},
+                onOpenFolder = {},
+                onDismiss = { dismissClicked = true },
+            )
+        }
+
+        // Verify title and dataset override picker are displayed
+        composeTestRule.onNodeWithText("Run Report: Self-Contained Web Showcase").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Dataset Override").assertIsDisplayed()
+
+        // Summary details, browser, and folder buttons should NOT exist before running
+        composeTestRule.onNodeWithText("Open in Browser").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Open Folder").assertDoesNotExist()
+        composeTestRule.onNodeWithContentDescription("Edit Generated File").assertDoesNotExist()
+
+        // Primary action button should say "Run Report" (not "Re-run Report") and be enabled
+        composeTestRule.onNodeWithText("Run Report").assertIsDisplayed().assertIsEnabled().performClick()
+        assertTrue(runClicked)
+
+        // Close button works
+        composeTestRule.onNodeWithText("Close").assertIsDisplayed().performClick()
+        assertTrue(dismissClicked)
+    }
+
+    @Test
+    fun testTemplateEditorDialogWideModeAndActions() {
+        var saveClicked = false
+        var dismissClicked = false
+        var updatedContent = ""
+
+        composeTestRule.setContent {
+            TemplateEditorDialog(
+                templateFilename = "test_template.jinja",
+                content = "<h1>Original Wide Content</h1>",
+                onContentChange = { updatedContent = it },
+                onSave = { saveClicked = true },
+                onDismiss = { dismissClicked = true },
+                title = "Edit File: test_report.html",
+            )
+        }
+
+        // Verify title, content, close button, cancel, and save buttons
+        composeTestRule.onNodeWithText("Edit File: test_report.html").assertIsDisplayed()
+        composeTestRule.onNodeWithText("<h1>Original Wide Content</h1>").assertIsDisplayed()
+
+        // Verify Save button
+        composeTestRule.onNodeWithText("Save").assertIsDisplayed().performClick()
+        assertTrue(saveClicked)
+
+        // Verify Cancel button
+        composeTestRule.onNodeWithText("Cancel").assertIsDisplayed().performClick()
+        assertTrue(dismissClicked)
+    }
+
+    @Test
+    fun testReportTemplateEditorDialogToolbarDropdownsAndExternalEditor() {
+        var savedContent = ""
+        var dismissClicked = false
+        var externalEditorOpenedWithContent = ""
+        var reloadedCounter = 0
+
+        val customReport =
+            BuiltInReports.WEB_SHOWCASE_HTML.copy(
+                id = "custom_report_test",
+                name = "Custom Showcase",
+                isSystem = false,
+                templateContent = "Header | Footer",
+            )
+
+        composeTestRule.setContent {
+            ReportTemplateEditorDialog(
+                report = customReport,
+                onSave = { savedContent = it },
+                onDismiss = { dismissClicked = true },
+                externalEditorPath = "/usr/bin/code",
+                onOpenExternalEditor = { content ->
+                    externalEditorOpenedWithContent = content
+                    "/tmp/sample_template.html"
+                },
+                onReloadExternalEditor = { _ ->
+                    reloadedCounter++
+                    "Reloaded External Content $reloadedCounter"
+                },
+            )
+        }
+
+        // Verify title and toolbar buttons
+        composeTestRule.onNodeWithText("Edit Template: Custom Showcase").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Item Variables").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Report & Summary").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Template Logic").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Edit in External Editor").assertIsDisplayed()
+
+        // Verify Save Template is initially disabled (no changes made yet)
+        composeTestRule.onNodeWithText("Save Template").assertIsDisplayed().assertIsNotEnabled()
+
+        // Open Template Logic dropdown and pick {% for item in items %}
+        composeTestRule.onNodeWithText("Template Logic").performClick()
+        composeTestRule.onNodeWithText("Loop Items (for item in items)").assertIsDisplayed().performClick()
+
+        // Verify Save Template is now enabled and clicked
+        composeTestRule.onNodeWithText("Save Template").assertIsEnabled().performClick()
+        assertTrue(savedContent.contains("{% for item in items %}"))
+
+        // Test External Editor Launch
+        composeTestRule.onNodeWithText("Edit in External Editor").performClick()
+        assertEquals(savedContent, externalEditorOpenedWithContent)
+
+        // Reload from file button is now displayed and functional
+        composeTestRule.onNodeWithText("Reload from File").assertIsDisplayed().performClick()
+        assertEquals(1, reloadedCounter)
+
+        // Save Template after reload
+        composeTestRule.onNodeWithText("Save Template").assertIsEnabled().performClick()
+        assertEquals("Reloaded External Content 1", savedContent)
+
+        // Cancel button works
+        composeTestRule.onNodeWithText("Cancel").assertIsDisplayed().performClick()
+        assertTrue(dismissClicked)
+    }
+
+    @Test
+    fun testReportTemplateEditorDialogCursorInsertion() {
+        var savedContent = ""
+
+        val customReport =
+            BuiltInReports.WEB_SHOWCASE_HTML.copy(
+                id = "custom_report_cursor",
+                name = "Custom Showcase",
+                isSystem = false,
+                templateContent = "AAA BBB",
+            )
+
+        composeTestRule.setContent {
+            ReportTemplateEditorDialog(
+                report = customReport,
+                onSave = { savedContent = it },
+                onDismiss = {},
+            )
+        }
+
+        // Insert item.acquiredFrom
+        composeTestRule.onNodeWithText("Item Variables").performClick()
+        composeTestRule.onNodeWithText("Acquired From").performClick()
+
+        composeTestRule.onNodeWithText("Save Template").performClick()
+        assertEquals("AAA BBB{{ item.acquiredFrom }}", savedContent)
+    }
+
+    @Test
+    fun testReportTemplateEditorDialogExportAndImportCustomReport() {
+        var savedContent = ""
+        var exportedContent: String? = null
+        var exportedFileName: String? = null
+        var importCallback: ((String?) -> Unit)? = null
+
+        val customReport =
+            BuiltInReports.WEB_SHOWCASE_HTML.copy(
+                id = "custom_report_export_import",
+                name = "Catalog Completion & Gap Checklist (Copy)",
+                isSystem = false,
+                templateContent = "<div>Original Custom Content</div>",
+            )
+
+        composeTestRule.setContent {
+            ReportTemplateEditorDialog(
+                report = customReport,
+                onSave = { savedContent = it },
+                onDismiss = {},
+                onExportTemplate = { content, defaultName ->
+                    exportedContent = content
+                    exportedFileName = defaultName
+                },
+                onImportTemplate = { callback ->
+                    importCallback = callback
+                },
+            )
+        }
+
+        // Verify both Export and Import buttons are displayed
+        composeTestRule.onNodeWithText("Export Template...").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Import Template...").assertIsDisplayed()
+
+        // 1. Test Export Template
+        composeTestRule.onNodeWithText("Export Template...").performClick()
+        assertEquals("<div>Original Custom Content</div>", exportedContent)
+        assertEquals("catalog_completion_gap_checklist_copy_template.html", exportedFileName)
+
+        // 2. Test Import Template
+        composeTestRule.onNodeWithText("Import Template...").performClick()
+        assertNotNull(importCallback)
+
+        // Simulate importing new content from a file
+        importCallback?.invoke("<div>Imported Shared Design</div>")
+
+        // Save Template button should now be enabled
+        composeTestRule.onNodeWithText("Save Template").assertIsEnabled().performClick()
+        assertEquals("<div>Imported Shared Design</div>", savedContent)
+    }
+
+    @Test
+    fun testReportTemplateEditorDialogSystemReportExportOnly() {
+        var exportedContent: String? = null
+        var exportedFileName: String? = null
+
+        val systemReport = BuiltInReports.WEB_SHOWCASE_HTML
+
+        composeTestRule.setContent {
+            ReportTemplateEditorDialog(
+                report = systemReport,
+                onSave = {},
+                onDismiss = {},
+                onExportTemplate = { content, defaultName ->
+                    exportedContent = content
+                    exportedFileName = defaultName
+                },
+                onImportTemplate = { _ -> },
+            )
+        }
+
+        // Export Template should be available on built-in / system reports
+        composeTestRule.onNodeWithText("Export Template...").assertIsDisplayed().performClick()
+        assertEquals(systemReport.templateContent, exportedContent)
+        assertTrue(exportedFileName?.contains("template.html") == true)
+
+        // Import Template must NOT be available on read-only system reports
+        composeTestRule.onNodeWithText("Import Template...").assertDoesNotExist()
+    }
+
+    @Test
+    fun testReportTemplateEditorDialogInsertBoilerplateDirectlyWhenEmpty() {
+        var savedContent = ""
+
+        val customReport =
+            BuiltInReports.WEB_SHOWCASE_HTML.copy(
+                id = "custom_report_empty",
+                name = "Empty Template Report",
+                isSystem = false,
+                outputFormat = ReportOutputFormat.CSV,
+                templateContent = "",
+            )
+
+        composeTestRule.setContent {
+            ReportTemplateEditorDialog(
+                report = customReport,
+                onSave = { savedContent = it },
+                onDismiss = {},
+            )
+        }
+
+        // Save Template button should initially be disabled because content is unchanged
+        composeTestRule.onNodeWithText("Save Template").assertIsNotEnabled()
+
+        // Click Insert Boilerplate - should directly insert CSV starter template without confirmation prompt
+        composeTestRule.onNodeWithText("Insert Boilerplate").assertIsDisplayed().performClick()
+
+        // Confirmation prompt should NOT exist
+        composeTestRule.onNodeWithText("Insert Boilerplate Template?").assertDoesNotExist()
+
+        // Save Template button should now be enabled
+        composeTestRule.onNodeWithText("Save Template").assertIsEnabled().performClick()
+
+        // Verify CSV boilerplate was saved
+        val expected = org.edranor.omnix.feature.reports.domain.StarterReportTemplates.getStarterTemplate(ReportOutputFormat.CSV)
+        assertEquals(expected, savedContent)
+        assertTrue(savedContent.contains("for item in items"))
+        assertTrue(savedContent.contains("item.catalogCode"))
+    }
+
+    @Test
+    fun testReportTemplateEditorDialogInsertBoilerplateWithConfirmationWhenNotEmpty() {
+        var savedContent = ""
+
+        val customReport =
+            BuiltInReports.WEB_SHOWCASE_HTML.copy(
+                id = "custom_report_nonempty",
+                name = "Non-empty Template Report",
+                isSystem = false,
+                outputFormat = ReportOutputFormat.HTML,
+                templateContent = "<div>Existing Work in Progress</div>",
+            )
+
+        composeTestRule.setContent {
+            ReportTemplateEditorDialog(
+                report = customReport,
+                onSave = { savedContent = it },
+                onDismiss = {},
+            )
+        }
+
+        // Save Template button is initially disabled
+        composeTestRule.onNodeWithText("Save Template").assertIsNotEnabled()
+
+        // Click Insert Boilerplate -> confirmation dialog should appear
+        composeTestRule.onNodeWithText("Insert Boilerplate").assertIsDisplayed().performClick()
+        composeTestRule.onNodeWithText("Insert Boilerplate Template?").assertIsDisplayed()
+
+        // Click Keep Current on confirmation dialog -> content should remain untouched, dialog dismissed
+        composeTestRule.onNodeWithText("Keep Current").performClick()
+        composeTestRule.onNodeWithText("Insert Boilerplate Template?").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Save Template").assertIsNotEnabled()
+
+        // Click Insert Boilerplate again and confirm Replace
+        composeTestRule.onNodeWithText("Insert Boilerplate").performClick()
+        composeTestRule.onNodeWithText("Insert Boilerplate Template?").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Replace").performClick()
+
+        // Dialog dismissed, Save Template is now enabled
+        composeTestRule.onNodeWithText("Insert Boilerplate Template?").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Save Template").assertIsEnabled().performClick()
+
+        val expected = org.edranor.omnix.feature.reports.domain.StarterReportTemplates.getStarterTemplate(ReportOutputFormat.HTML)
+        assertEquals(expected, savedContent)
+        assertTrue(savedContent.contains("<!DOCTYPE html>"))
+        assertTrue(savedContent.contains("for item in items"))
+    }
+
+    @Test
+    fun testReportEditorDialogAutoPopulatesBoilerplateOnSaveWhenBlank() {
+        var savedReport: org.edranor.omnix.feature.reports.domain.ReportDefinitionModel? = null
+
+        val customReport =
+            BuiltInReports.WEB_SHOWCASE_HTML.copy(
+                id = "custom_report_new",
+                name = "New Markdown Report",
+                isSystem = false,
+                outputFormat = ReportOutputFormat.MARKDOWN,
+                templateContent = "",
+            )
+
+        composeTestRule.setContent {
+            ReportEditorDialog(
+                report = customReport,
+                isNew = true,
+                categories = emptyList(),
+                savedDatasets = emptyList(),
+                onSave = { savedReport = it },
+                onDismiss = {},
+            )
+        }
+
+        // Verify "Insert Boilerplate" is not in this dialog (it belongs in the dedicated template editor)
+        composeTestRule.onNodeWithText("Insert Boilerplate").assertDoesNotExist()
+
+        // Save new report via "Create Report" with blank template
+        composeTestRule.onNodeWithText("Create Report").performScrollTo().assertIsEnabled().performClick()
+
+        // Verify the saved report auto-populated the Markdown starter boilerplate
+        val result = assertNotNull(savedReport)
+        assertTrue(result.templateContent.contains("# {{ report.name }}"))
+        assertTrue(result.templateContent.contains("for item in items"))
     }
 }

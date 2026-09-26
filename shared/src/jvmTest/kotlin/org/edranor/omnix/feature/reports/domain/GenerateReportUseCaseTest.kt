@@ -18,8 +18,17 @@
 package org.edranor.omnix.feature.reports.domain
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.core.utils.PebbleTemplateEngine
 import org.edranor.omnix.database.OmnixDatabase
@@ -52,6 +61,7 @@ class GenerateReportUseCaseTest {
     private lateinit var imageRepository: ImageRepository
     private lateinit var externalToolsLauncher: ExternalToolsLauncher
     private lateinit var templateEngine: PebbleTemplateEngine
+    private lateinit var savedDatasetsRepository: org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository
     private lateinit var useCase: GenerateReportUseCase
 
     @Before
@@ -64,6 +74,7 @@ class GenerateReportUseCaseTest {
         val dispatcher = UnconfinedTestDispatcher()
         inventoryRepository = InventoryRepositoryImpl(database, dispatcher, driver)
         referenceItemsRepository = ReferenceItemsRepository(database, driver, dispatcher)
+        savedDatasetsRepository = org.edranor.omnix.feature.catalog.data.SavedDatasetsRepository(database, dispatcher)
         currenciesRepository = CurrenciesRepository(database, dispatcher)
         imageRepository = ImageRepository(database, dispatcher)
         externalToolsLauncher = ExternalToolsLauncher()
@@ -75,7 +86,7 @@ class GenerateReportUseCaseTest {
             GenerateReportUseCase(
                 inventoryRepository = inventoryRepository,
                 referenceItemsRepository = referenceItemsRepository,
-                savedDatasetsRepository = null,
+                savedDatasetsRepository = savedDatasetsRepository,
                 currenciesRepository = currenciesRepository,
                 imageRepository = imageRepository,
                 pageSetRepository = pageSetRepository,
@@ -111,6 +122,13 @@ class GenerateReportUseCaseTest {
         quantity: Int = 1,
         certification: org.edranor.omnix.feature.inventory.domain.CertificationDetails? = null,
         acquiredFrom: String? = null,
+        faceValue: String = "1d",
+        denominationId: String? = null,
+        soldPrice: Double? = null,
+        soldDate: String? = null,
+        soldTo: String? = null,
+        dispositionNotes: String? = null,
+        realizedGainLoss: Double? = null,
     ) {
         database.collectiblesQueries.insertReferenceItem(
             id = refId,
@@ -122,9 +140,9 @@ class GenerateReportUseCaseTest {
             issue_year = year,
             issue_date = "$year-05-06",
             issue_date_num = year * 10000 + 506,
-            face_value = "1d",
-            face_value_num = 1.0,
-            denomination_id = null,
+            face_value = faceValue,
+            face_value_num = faceValue.filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: 1.0,
+            denomination_id = denominationId,
             details = "{\"Watermark\": \"Small Crown\"}",
         )
         database.collectiblesQueries.insertPublisherCode(refId, "pub_sg", catalogCode)
@@ -162,12 +180,17 @@ class GenerateReportUseCaseTest {
                         ),
                     ),
                 acquiredFrom = acquiredFrom,
+                soldDate = soldDate,
+                soldTo = soldTo,
+                dispositionNotes = dispositionNotes,
                 certification = certification,
                 financialDetails =
                     FinancialDetails(
                         purchasePrice = purchasePrice,
                         currentValue = currentValue,
                         costAdditional = 15.0,
+                        soldPrice = soldPrice,
+                        realizedGainLoss = realizedGainLoss,
                         unrealizedGainLoss = if (currentValue != null && purchasePrice != null) currentValue - purchasePrice else null,
                     ),
             )
@@ -543,6 +566,8 @@ class GenerateReportUseCaseTest {
         title: String,
         catalogCode: String,
         year: Long = 1840L,
+        faceValue: String = "1d",
+        denominationId: String? = null,
     ) {
         database.collectiblesQueries.insertReferenceItem(
             id = refId,
@@ -554,9 +579,9 @@ class GenerateReportUseCaseTest {
             issue_year = year,
             issue_date = "$year-05-06",
             issue_date_num = year * 10000 + 506,
-            face_value = "1d",
-            face_value_num = 1.0,
-            denomination_id = null,
+            face_value = faceValue,
+            face_value_num = faceValue.filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: 1.0,
+            denomination_id = denominationId,
             details = "{\"Watermark\": \"Small Crown\"}",
         )
         database.collectiblesQueries.insertPublisherCode(refId, "pub_sg", catalogCode)
@@ -796,6 +821,422 @@ class GenerateReportUseCaseTest {
             assertTrue(content.contains("Missing: <strong>1</strong>"))
             assertTrue(content.contains("Total References: <strong>3</strong>"))
 
+            execResult.generatedFilePath?.let { File(it).delete() }
+        }
+
+    @Test
+    fun testReportGenerationWithDatasetOverrideFiltersItems() =
+        runTest {
+            seedSampleInventoryItem(
+                invId = "inv_ds_1",
+                refId = "ref_ds_1",
+                title = "1840 Penny Black",
+                catalogCode = "SG 1",
+                year = 1840L,
+            )
+            seedSampleInventoryItem(
+                invId = "inv_ds_2",
+                refId = "ref_ds_2",
+                title = "1910 King George V",
+                catalogCode = "SG 300",
+                year = 1910L,
+            )
+
+            // Save dataset filtering specifically for 1840
+            savedDatasetsRepository.saveDataset(
+                categoryId = "cat_stamps",
+                name = "1840 Victorian Stamps",
+                queryString = "issue_year = 1840",
+                sortQuery = "issue_year ASC",
+            )
+            val dataset = savedDatasetsRepository.getAllSavedDatasetViews().first().first { it.name == "1840 Victorian Stamps" }
+
+            // Execute with dataset override
+            val result =
+                useCase(
+                    report = BuiltInReports.FULL_INVENTORY_CSV,
+                    datasetIdOverride = dataset.id,
+                )
+            assertTrue(result.isSuccess)
+            val execResult = result.getOrThrow()
+            val content = execResult.renderedContent
+
+            // Should contain 1840 item but NOT 1910 item
+            assertTrue(content.contains("1840 Penny Black"))
+            assertFalse(content.contains("1910 King George V"))
+            assertEquals(1, execResult.itemCount)
+
+            execResult.generatedFilePath?.let { File(it).delete() }
+        }
+
+    @Test
+    fun testReportGenerationWithDatasetOverrideClearingTemplate() =
+        runTest {
+            seedSampleInventoryItem(
+                invId = "inv_clr_1",
+                refId = "ref_clr_1",
+                title = "1840 Penny Black",
+                catalogCode = "SG 1",
+                year = 1840L,
+            )
+            seedSampleInventoryItem(
+                invId = "inv_clr_2",
+                refId = "ref_clr_2",
+                title = "1910 King George V",
+                catalogCode = "SG 300",
+                year = 1910L,
+            )
+
+            // Save dataset filtering specifically for 1840
+            savedDatasetsRepository.saveDataset(
+                categoryId = "cat_stamps",
+                name = "1840 Only",
+                queryString = "issue_year = 1840",
+                sortQuery = "issue_year ASC",
+            )
+            val dataset = savedDatasetsRepository.getAllSavedDatasetViews().first().first { it.name == "1840 Only" }
+
+            // Create a report configured with that dataset
+            val restrictedReport =
+                BuiltInReports.FULL_INVENTORY_CSV.copy(
+                    id = "rep_restricted",
+                    datasetId = dataset.id,
+                )
+
+            // Run with datasetIdOverride = "" (clearing dataset override to None / all items)
+            val result =
+                useCase(
+                    report = restrictedReport,
+                    datasetIdOverride = "",
+                )
+            assertTrue(result.isSuccess)
+            val execResult = result.getOrThrow()
+            val content = execResult.renderedContent
+
+            // Both items should be included because override cleared the template dataset filter
+            assertTrue(content.contains("1840 Penny Black"))
+            assertTrue(content.contains("1910 King George V"))
+            assertEquals(2, execResult.itemCount)
+
+            execResult.generatedFilePath?.let { File(it).delete() }
+        }
+
+    @Test
+    fun testReportGenerationFormatsFaceValueWithDenominationSymbols() =
+        runTest {
+            database.collectiblesQueries.insertCountryDenomination(
+                id = "den_pence",
+                country_id = "cnt_uk",
+                name = "Pence",
+                symbol = "d",
+                display_name = "Pence (d)",
+                is_symbol_prefix = 0L,
+                base_multiplier = 1.0,
+            )
+            database.collectiblesQueries.insertCountryDenomination(
+                id = "den_pound",
+                country_id = "cnt_uk",
+                name = "Pound",
+                symbol = "£",
+                display_name = "Pound (£)",
+                is_symbol_prefix = 1L,
+                base_multiplier = 240.0,
+            )
+
+            // Suffix symbol: face_value "5" + symbol "d" (suffix) -> "5d"
+            seedSampleInventoryItem(
+                invId = "inv_fv_1",
+                refId = "ref_fv_1",
+                title = "Five Pence Stamp",
+                catalogCode = "SG 50",
+                year = 1880L,
+                faceValue = "5",
+                denominationId = "den_pence",
+            )
+            // Prefix symbol: face_value "10" + symbol "£" (prefix) -> "£10"
+            seedSampleInventoryItem(
+                invId = "inv_fv_2",
+                refId = "ref_fv_2",
+                title = "Ten Pound Stamp",
+                catalogCode = "SG 100",
+                year = 1890L,
+                faceValue = "10",
+                denominationId = "den_pound",
+            )
+            // Already contains symbol: face_value "2d" + symbol "d" -> "2d" (no duplicate suffix)
+            seedSampleInventoryItem(
+                invId = "inv_fv_3",
+                refId = "ref_fv_3",
+                title = "Two Pence Stamp",
+                catalogCode = "SG 20",
+                year = 1870L,
+                faceValue = "2d",
+                denominationId = "den_pence",
+            )
+
+            // 1. Verify in Location Index Sheet HTML (which renders {{ item.faceValue }})
+            val locationResult = useCase(BuiltInReports.LOCATION_INDEX_SHEET_HTML)
+            assertTrue(locationResult.isSuccess)
+            val locExec = locationResult.getOrThrow()
+            val locContent = locExec.renderedContent
+            assertTrue(locContent.contains("<td class=\"val-col\">5d</td>"))
+            assertTrue(locContent.contains("<td class=\"val-col\">£10</td>"))
+            assertTrue(locContent.contains("<td class=\"val-col\">2d</td>"))
+            locExec.generatedFilePath?.let { File(it).delete() }
+
+            // 2. Verify in Catalog Completion Checklist HTML (which renders {{ item.faceValue }})
+            val completionResult = useCase(BuiltInReports.COMPLETION_CHECKLIST_HTML)
+            assertTrue(completionResult.isSuccess)
+            val compExec = completionResult.getOrThrow()
+            val compContent = compExec.renderedContent
+            assertTrue(compContent.contains("<td>5d</td>"))
+            assertTrue(compContent.contains("<td>£10</td>"))
+            assertTrue(compContent.contains("<td>2d</td>"))
+            compExec.generatedFilePath?.let { File(it).delete() }
+
+            // 3. Verify in Astro Web Bundle Markdown (which renders face_value in frontmatter and body)
+            val astroResult = useCase(BuiltInReports.ASTRO_WEB_BUNDLE_MD)
+            assertTrue(astroResult.isSuccess)
+            val astroExec = astroResult.getOrThrow()
+            val bundleDirPath = assertNotNull(astroExec.generatedDirectoryPath)
+            val bundleDir = File(bundleDirPath)
+
+            val md1 = File(bundleDir, "content/items/inv_fv_1.md").readText()
+            assertTrue(md1.contains("face_value: \"5d\""))
+            assertTrue(md1.contains("- **Face Value**: 5d"))
+
+            val md2 = File(bundleDir, "content/items/inv_fv_2.md").readText()
+            assertTrue(md2.contains("face_value: \"£10\""))
+            assertTrue(md2.contains("- **Face Value**: £10"))
+
+            val md3 = File(bundleDir, "content/items/inv_fv_3.md").readText()
+            assertTrue(md3.contains("face_value: \"2d\""))
+            assertTrue(md3.contains("- **Face Value**: 2d"))
+
+            bundleDir.deleteRecursively()
+
+            // 4. Verify in Web Showcase HTML
+            val showcaseResult = useCase(BuiltInReports.WEB_SHOWCASE_HTML)
+            assertTrue(showcaseResult.isSuccess)
+            val showcaseExec = showcaseResult.getOrThrow()
+            val showcaseFile = File(assertNotNull(showcaseExec.generatedFilePath))
+            val showcaseContent = showcaseFile.readText()
+            assertTrue(showcaseContent.contains("data-face-value=\"5d\""))
+            assertTrue(showcaseContent.contains("data-face-value=\"£10\""))
+            assertTrue(showcaseContent.contains("data-face-value=\"2d\""))
+            showcaseFile.delete()
+        }
+
+    @Test
+    fun testWantlistReportWhenNoWantedItemsExistReturnsEmptyReportWithoutError() =
+        runTest {
+            // When there are no wanted items in inventory, running Want List report should succeed with 0 items
+            // and NOT crash with sqldelight error (no such column: i.status).
+            val result = useCase(BuiltInReports.WANTLIST_HTML)
+            assertTrue(result.isSuccess)
+            val execResult = result.getOrThrow()
+            assertEquals(0, execResult.itemCount)
+            assertTrue(execResult.renderedContent.contains("Target Items: 0"))
+            execResult.generatedFilePath?.let { File(it).delete() }
+        }
+
+    @Test
+    fun testWantlistReportWithWantedItems() =
+        runTest {
+            seedSampleInventoryItem(
+                invId = "inv_wanted_1",
+                refId = "ref_wanted_1",
+                title = "Wanted Rare Stamp",
+                status = InventoryStatus.WANTED,
+            )
+            seedSampleInventoryItem(
+                invId = "inv_owned_1",
+                refId = "ref_owned_1",
+                title = "Owned Normal Stamp",
+                status = InventoryStatus.OWNED,
+            )
+
+            val result = useCase(BuiltInReports.WANTLIST_HTML)
+            assertTrue(result.isSuccess)
+            val execResult = result.getOrThrow()
+            assertEquals(1, execResult.itemCount)
+            assertTrue(execResult.renderedContent.contains("Wanted Rare Stamp"))
+            assertFalse(execResult.renderedContent.contains("Owned Normal Stamp"))
+            execResult.generatedFilePath?.let { File(it).delete() }
+        }
+
+    @Test
+    fun testGenerateReport_inventoryJsonOutputsValidJsonWithFinancialsAndLocations() =
+        runTest {
+            seedSampleInventoryItem(
+                invId = "inv_json_1",
+                refId = "ref_json_1",
+                title = "Penny Black 1d",
+                catalogCode = "SG 1",
+                year = 1840L,
+                status = InventoryStatus.OWNED,
+                purchasePrice = 250.0,
+                currentValue = 450.0,
+                locationName = "Safe Deposit Box Alpha",
+                quantity = 1,
+                certification =
+                    org.edranor.omnix.feature.inventory.domain.CertificationDetails(
+                        service = "PSE",
+                        certNumber = "123456",
+                        grade = "VF 80",
+                        url = "https://example.com/cert/123456",
+                    ),
+            )
+
+            val result = useCase(BuiltInReports.FULL_INVENTORY_JSON)
+            assertTrue(result.isSuccess, "Full Inventory JSON report generation should succeed")
+            val execResult = result.getOrThrow()
+            assertEquals(1, execResult.itemCount)
+
+            // Verify parseable RFC 8259 JSON
+            val root = Json.parseToJsonElement(execResult.renderedContent).jsonObject
+            val metadata = root["metadata"]!!.jsonObject
+            assertEquals("Complete Inventory Manifest (JSON)", metadata["reportName"]!!.jsonPrimitive.content)
+            assertEquals("USD", metadata["currency"]!!.jsonObject["code"]!!.jsonPrimitive.content)
+            assertEquals(1, metadata["itemCount"]!!.jsonPrimitive.int)
+
+            val summary = root["summary"]!!.jsonObject
+            assertEquals(1, summary["totalItems"]!!.jsonPrimitive.int)
+            assertEquals(1, summary["totalQuantity"]!!.jsonPrimitive.int)
+            assertEquals(450.0, summary["totalCurrentValue"]!!.jsonPrimitive.double)
+            assertEquals(250.0, summary["totalPurchaseCost"]!!.jsonPrimitive.double)
+            assertEquals(200.0, summary["totalUnrealizedGain"]!!.jsonPrimitive.double)
+
+            val items = root["items"]!!.jsonArray
+            assertEquals(1, items.size)
+            val item0 = items[0].jsonObject
+            assertEquals("inv_json_1", item0["id"]!!.jsonPrimitive.content)
+            assertEquals("Penny Black 1d", item0["title"]!!.jsonPrimitive.content)
+            assertEquals("SG 1", item0["catalogCode"]!!.jsonPrimitive.content)
+            assertEquals("OWNED", item0["status"]!!.jsonPrimitive.content)
+            assertEquals("Safe Deposit Box Alpha", item0["location"]!!.jsonPrimitive.content)
+
+            val financials = item0["financials"]!!.jsonObject
+            assertEquals(250.0, financials["purchasePrice"]!!.jsonPrimitive.double)
+            assertEquals(450.0, financials["currentValue"]!!.jsonPrimitive.double)
+
+            val cert = item0["certification"]!!.jsonObject
+            assertEquals(true, cert["isCertified"]!!.jsonPrimitive.boolean)
+            assertEquals("PSE", cert["service"]!!.jsonPrimitive.content)
+            assertEquals("123456", cert["certNumber"]!!.jsonPrimitive.content)
+            assertEquals("VF 80", cert["grade"]!!.jsonPrimitive.content)
+
+            val attributes = item0["attributes"]!!.jsonObject
+            assertEquals("Small Crown", attributes["Watermark"]!!.jsonPrimitive.content)
+
+            execResult.generatedFilePath?.let { File(it).delete() }
+        }
+
+    @Test
+    fun testGenerateReport_inventoryJsonRespectsPrivacyRedaction() =
+        runTest {
+            seedSampleInventoryItem(
+                invId = "inv_json_2",
+                refId = "ref_json_2",
+                title = "Penny Black 1d Redacted",
+                catalogCode = "SG 1",
+                year = 1840L,
+                status = InventoryStatus.OWNED,
+                purchasePrice = 250.0,
+                currentValue = 450.0,
+                locationName = "Safe Deposit Box Alpha",
+                quantity = 1,
+                certification =
+                    org.edranor.omnix.feature.inventory.domain.CertificationDetails(
+                        service = "PSE",
+                        certNumber = "123456",
+                        grade = "VF 80",
+                    ),
+            )
+
+            val result =
+                useCase(
+                    report = BuiltInReports.FULL_INVENTORY_JSON,
+                    customParameters =
+                        mapOf(
+                            "redact_financials" to true,
+                            "redact_locations" to true,
+                            "redact_cert_numbers" to true,
+                            "redact_private_notes" to true,
+                        ),
+                )
+            assertTrue(result.isSuccess)
+            val execResult = result.getOrThrow()
+
+            val root = Json.parseToJsonElement(execResult.renderedContent).jsonObject
+            val metadata = root["metadata"]!!.jsonObject
+            val redacted = metadata["redacted"]!!.jsonObject
+            assertEquals(true, redacted["financials"]!!.jsonPrimitive.boolean)
+            assertEquals(true, redacted["locations"]!!.jsonPrimitive.boolean)
+            assertEquals(true, redacted["certNumbers"]!!.jsonPrimitive.boolean)
+
+            val summary = root["summary"]!!.jsonObject
+            assertEquals(0.0, summary["totalPurchaseCost"]!!.jsonPrimitive.double)
+            assertEquals(0.0, summary["totalCurrentValue"]!!.jsonPrimitive.double)
+
+            val item0 = root["items"]!!.jsonArray[0].jsonObject
+            assertEquals("", item0["location"]!!.jsonPrimitive.content)
+
+            val financials = item0["financials"]!!.jsonObject
+            assertEquals(JsonNull, financials["purchasePrice"])
+
+            val cert = item0["certification"]!!.jsonObject
+            assertEquals(JsonNull, cert["certNumber"])
+
+            execResult.generatedFilePath?.let { File(it).delete() }
+        }
+
+    @Test
+    fun testTaxDispositionReportWhenNoSoldItemsExistReturnsEmptyScheduleWithoutError() =
+        runTest {
+            val result = useCase(BuiltInReports.TAX_DISPOSITION_HTML)
+            assertTrue(result.isSuccess)
+            val execResult = result.getOrThrow()
+            assertEquals(0, execResult.itemCount)
+            assertTrue(execResult.renderedContent.contains("No sold items recorded in inventory"))
+            execResult.generatedFilePath?.let { File(it).delete() }
+        }
+
+    @Test
+    fun testTaxDispositionReportWithSoldItems() =
+        runTest {
+            seedSampleInventoryItem(
+                invId = "inv_sold_1",
+                refId = "ref_sold_1",
+                title = "Penny Black Sold",
+                catalogCode = "SG 1 Sold",
+                status = InventoryStatus.SOLD,
+                purchasePrice = 300.0,
+                soldPrice = 550.0,
+                soldDate = "2024-03-15",
+                soldTo = "John Doe",
+                dispositionNotes = "Private collector sale",
+                // 550 - (300 + 15 additional)
+                realizedGainLoss = 235.0,
+            )
+            seedSampleInventoryItem(
+                invId = "inv_active_1",
+                refId = "ref_active_1",
+                title = "Active Penny Black",
+                catalogCode = "SG 1 Active",
+                status = InventoryStatus.OWNED,
+            )
+
+            val result = useCase(BuiltInReports.TAX_DISPOSITION_HTML)
+            assertTrue(result.isSuccess)
+            val execResult = result.getOrThrow()
+            assertEquals(1, execResult.itemCount)
+            assertTrue(execResult.renderedContent.contains("Penny Black Sold"))
+            assertFalse(execResult.renderedContent.contains("Active Penny Black"))
+            assertTrue(execResult.renderedContent.contains("John Doe"))
+            assertTrue(execResult.renderedContent.contains("Private collector sale"))
+            assertTrue(execResult.renderedContent.contains("$550.0"))
+            assertTrue(execResult.renderedContent.contains("$235.0"))
             execResult.generatedFilePath?.let { File(it).delete() }
         }
 }

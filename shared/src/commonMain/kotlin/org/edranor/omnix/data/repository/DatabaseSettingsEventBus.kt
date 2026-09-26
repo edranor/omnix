@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.SharedFlow
  * A simple event bus to notify ViewModels when global system settings have been bulk-imported,
  * so they can refresh their in-memory state without restarting the application.
  */
+@Deprecated("Prefer injecting repository reactive flows or an injected event bus.")
 object DatabaseSettingsEventBus {
     private val _importEvents =
         MutableSharedFlow<Unit>(

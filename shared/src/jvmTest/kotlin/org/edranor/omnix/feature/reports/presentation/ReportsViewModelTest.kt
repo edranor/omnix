@@ -35,7 +35,9 @@ import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.edranor.omnix.feature.reports.data.BuiltInReports
 import org.edranor.omnix.feature.reports.data.ReportsRepositoryImpl
 import org.edranor.omnix.feature.reports.domain.GenerateReportUseCase
+import org.edranor.omnix.feature.reports.domain.ReportDefinitionModel
 import org.edranor.omnix.feature.reports.domain.ReportExecutionMode
+import org.edranor.omnix.feature.reports.domain.ReportExecutionResult
 import org.edranor.omnix.feature.reports.domain.ReportOutputFormat
 import org.edranor.omnix.feature.reports.domain.ReportType
 import org.junit.After
@@ -56,6 +58,7 @@ class ReportsViewModelTest {
     private lateinit var reportsRepository: ReportsRepositoryImpl
     private lateinit var categoriesRepository: CategoriesRepository
     private lateinit var generateReportUseCase: GenerateReportUseCase
+    private lateinit var savedDatasetsRepository: org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository
     private lateinit var viewModel: ReportsViewModel
 
     @Before
@@ -82,12 +85,13 @@ class ReportsViewModelTest {
 
         val inventoryRepo = InventoryRepositoryImpl(database, testDispatcher, driver)
         val refItemsRepo = ReferenceItemsRepository(database, driver, testDispatcher)
+        savedDatasetsRepository = org.edranor.omnix.feature.catalog.data.SavedDatasetsRepository(database, testDispatcher)
 
         generateReportUseCase =
             GenerateReportUseCase(
                 inventoryRepository = inventoryRepo,
                 referenceItemsRepository = refItemsRepo,
-                savedDatasetsRepository = null,
+                savedDatasetsRepository = savedDatasetsRepository,
                 currenciesRepository = null,
                 imageRepository = null,
                 templateEngine = PebbleTemplateEngine(),
@@ -101,7 +105,7 @@ class ReportsViewModelTest {
                 generateReportUseCase = generateReportUseCase,
                 categoriesRepository = categoriesRepository,
                 externalToolsLauncher = ExternalToolsLauncher(),
-                savedDatasetsRepository = null,
+                savedDatasetsRepository = savedDatasetsRepository,
             )
     }
 
@@ -206,6 +210,7 @@ class ReportsViewModelTest {
             viewModel.startCreateReport()
             assertTrue(viewModel.state.value.isCreatingReport)
             assertNotNull(viewModel.state.value.editingReport)
+            assertEquals("", viewModel.state.value.editingReport!!.templateContent)
 
             val custom =
                 viewModel.state.value.editingReport!!.copy(
@@ -262,32 +267,194 @@ class ReportsViewModelTest {
         }
 
     @Test
-    fun testSaveAsDelegatesToExportCallback() =
+    fun testOpenRunReportAndDismissRunReportDialog() =
+        runTest(testDispatcher) {
+            advanceUntilIdle()
+
+            val report = viewModel.state.value.allReports.first { it.id == "sys_rep_web_showcase" }
+            // Opening the dialog enters configure mode: executionResult is null (no eager run)
+            viewModel.openRunReport(report)
+            advanceUntilIdle()
+
+            val state = viewModel.state.value
+            assertEquals(report.id, state.runReportDialog?.id)
+            assertNull(state.executionResult)
+
+            // Running the report populates executionResult
+            viewModel.runReport(report)
+            advanceUntilIdle()
+            assertNotNull(viewModel.state.value.executionResult)
+
+            viewModel.dismissRunReportDialog()
+            assertNull(viewModel.state.value.runReportDialog)
+            assertNull(viewModel.state.value.executionResult)
+            assertNull(viewModel.state.value.selectedDatasetOverrideId)
+        }
+
+    @Test
+    fun testSelectDatasetOverride() =
+        runTest(testDispatcher) {
+            advanceUntilIdle()
+
+            viewModel.selectDatasetOverride("ds_custom_1")
+            assertEquals("ds_custom_1", viewModel.state.value.selectedDatasetOverrideId)
+
+            viewModel.selectDatasetOverride(null)
+            assertNull(viewModel.state.value.selectedDatasetOverrideId)
+        }
+
+    @Test
+    fun testRunReportWithDatasetOverride() =
+        runTest(testDispatcher) {
+            advanceUntilIdle()
+
+            val report = viewModel.state.value.allReports.first { it.id == "sys_rep_web_showcase" }
+            viewModel.runReport(report, datasetIdOverride = "ds_override_xyz")
+            advanceUntilIdle()
+
+            val state = viewModel.state.value
+            assertEquals("ds_override_xyz", state.selectedDatasetOverrideId)
+            assertEquals(report.id, state.runReportDialog?.id)
+            assertNotNull(state.executionResult)
+        }
+
+    @Test
+    fun testDismissInternalFileEditor() =
+        runTest(testDispatcher) {
+            advanceUntilIdle()
+
+            viewModel.dismissInternalFileEditor()
+            assertNull(viewModel.state.value.editingFileResult)
+            assertNull(viewModel.state.value.editingFileContent)
+        }
+
+    @Test
+    fun testStartEditTemplateAndDismiss() =
         runTest(testDispatcher) {
             advanceUntilIdle()
 
             val report = viewModel.state.value.allReports.first()
-            val fakeResult =
-                org.edranor.omnix.feature.reports.domain.ReportExecutionResult(
-                    report = report,
-                    renderedContent = "<html>Report Content</html>",
-                    generatedFilePath = "/fake/path/report.html",
-                    generatedDirectoryPath = null,
+            assertNull(viewModel.state.value.editingTemplateReport)
+
+            viewModel.startEditTemplate(report)
+            assertEquals(report.id, viewModel.state.value.editingTemplateReport?.id)
+
+            viewModel.dismissTemplateEditor()
+            assertNull(viewModel.state.value.editingTemplateReport)
+        }
+
+    @Test
+    fun testSaveTemplateContentUpdatesReport() =
+        runTest(testDispatcher) {
+            advanceUntilIdle()
+
+            val customReport =
+                ReportDefinitionModel(
+                    id = "custom_test_report_id",
+                    categoryId = null,
+                    name = "Custom Template Test",
+                    description = "Description",
+                    reportType = ReportType.CUSTOM,
+                    executionMode = ReportExecutionMode.SINGLE_FILE,
+                    outputFormat = ReportOutputFormat.HTML,
+                    templateContent = "<h1>Old Template</h1>",
+                    isSystem = false,
+                )
+            reportsRepository.saveReportDefinition(customReport)
+            advanceUntilIdle()
+
+            viewModel.startEditTemplate(customReport)
+            viewModel.saveTemplateContent(customReport, "<h1>Updated Template Content</h1>")
+            advanceUntilIdle()
+
+            assertNull(viewModel.state.value.editingTemplateReport)
+            val updated = reportsRepository.getReportDefinitionById("custom_test_report_id")
+            assertNotNull(updated)
+            assertEquals("<h1>Updated Template Content</h1>", updated.templateContent)
+        }
+
+    @Test
+    fun testCloneAndEditTemplate() =
+        runTest(testDispatcher) {
+            advanceUntilIdle()
+
+            val systemReport = viewModel.state.value.allReports.first { it.isSystem }
+            viewModel.cloneAndEditTemplate(systemReport)
+            advanceUntilIdle()
+
+            val editing = viewModel.state.value.editingTemplateReport
+            assertNotNull(editing)
+            assertFalse(editing.isSystem)
+            assertTrue(editing.name.contains("(Custom)"))
+            assertEquals(systemReport.templateContent, editing.templateContent)
+        }
+
+    @Test
+    fun testOpenFileInEditorAndSaveEditedFile() =
+        runTest(testDispatcher) {
+            advanceUntilIdle()
+
+            val tempFile = File.createTempFile("test_report_file", ".html")
+            tempFile.deleteOnExit()
+            tempFile.writeText("<h1>Original Content</h1>")
+
+            val sampleResult =
+                ReportExecutionResult(
+                    report = viewModel.state.value.allReports.first(),
+                    renderedContent = "<h1>Original Content</h1>",
                     outputFormat = ReportOutputFormat.HTML,
                     executionMode = ReportExecutionMode.SINGLE_FILE,
+                    generatedFilePath = tempFile.absolutePath,
+                    generatedDirectoryPath = null,
                     itemCount = 5,
-                    generatedAt = "2026-09-24 17:30",
+                    generatedAt = "2026-09-26 12:00",
                 )
 
-            var exportedContent: String? = null
-            var exportedFilename: String? = null
+            // When no external editor is configured, openFileInEditor falls back to internal editor
+            viewModel.openFileInEditor(sampleResult)
+            advanceUntilIdle()
 
-            viewModel.saveAs(fakeResult) { content, fileName ->
-                exportedContent = content
-                exportedFilename = fileName
+            assertNotNull(viewModel.state.value.editingFileResult)
+            assertEquals("<h1>Original Content</h1>", viewModel.state.value.editingFileContent)
+
+            // Test saving edited file content
+            viewModel.saveEditedFile(sampleResult, "<h1>Updated Content</h1>")
+            advanceUntilIdle()
+
+            assertNull(viewModel.state.value.editingFileResult)
+            assertNull(viewModel.state.value.editingFileContent)
+            assertEquals("<h1>Updated Content</h1>", viewModel.state.value.executionResult?.renderedContent)
+
+            // Test dismiss internal file editor
+            viewModel.dismissInternalFileEditor()
+            assertNull(viewModel.state.value.editingFileResult)
+        }
+
+    @Test
+    fun testReportsAreGroupedAndSortedAlphabeticallyWithinGroups() =
+        runTest(testDispatcher) {
+            advanceUntilIdle()
+
+            val filtered = viewModel.state.value.filteredReports
+
+            // Verify that for each group (reportType), reports are sorted alphabetically by name
+            val grouped = filtered.groupBy { it.reportType }
+            for ((type, reportsInGroup) in grouped) {
+                val names = reportsInGroup.map { it.name.lowercase() }
+                assertEquals(
+                    names.sorted(),
+                    names,
+                    "Reports within group '$type' must be sorted alphabetically by name",
+                )
             }
 
-            assertEquals("<html>Report Content</html>", exportedContent)
-            assertEquals("report.html", exportedFilename)
+            // Verify specific groups have correct alphabetical ordering
+            val inventoryNames = filtered.filter { it.reportType == ReportType.INVENTORY }.map { it.name }
+            assertEquals("Album & Stockbook Index Sheet", inventoryNames.first())
+            assertEquals("Location & Inventory Audit Checklist", inventoryNames.last())
+
+            val valuationNames = filtered.filter { it.reportType == ReportType.VALUATION }.map { it.name }
+            assertEquals("Executive Collection KPI Dashboard", valuationNames.first())
+            assertEquals("Portfolio Valuation & Insurance Schedule", valuationNames.last())
         }
 }

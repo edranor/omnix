@@ -267,6 +267,7 @@ val appModule =
                 externalToolsLauncher = get(),
                 savedDatasetsRepository = getOrNull(),
                 pageSetRepository = getOrNull(),
+                settingsRepository = getOrNull(),
             )
         }
     }

@@ -19,20 +19,20 @@ package org.edranor.omnix.feature.reports.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -44,7 +44,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,20 +53,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 import org.edranor.omnix.feature.reports.domain.ReportDefinitionModel
 import org.edranor.omnix.feature.reports.domain.ReportExecutionMode
 import org.edranor.omnix.feature.reports.domain.ReportOutputFormat
 import org.edranor.omnix.feature.reports.domain.ReportType
+import org.edranor.omnix.feature.reports.domain.StarterReportTemplates
 
 /**
  * Dialog for creating or modifying a custom report or static website template.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReportEditorDialog(
     report: ReportDefinitionModel,
@@ -76,6 +76,9 @@ fun ReportEditorDialog(
     savedDatasets: List<SavedDatasetModel>,
     onSave: (ReportDefinitionModel) -> Unit,
     onDismiss: () -> Unit,
+    externalEditorPath: String? = null,
+    onOpenExternalEditor: ((String) -> String?)? = null,
+    onReloadExternalEditor: ((String) -> String?)? = null,
     modifier: Modifier = Modifier,
 ) {
     var name by remember { mutableStateOf(report.name) }
@@ -86,6 +89,7 @@ fun ReportEditorDialog(
     var selectedCategoryId by remember { mutableStateOf(report.categoryId) }
     var selectedDatasetId by remember { mutableStateOf(report.datasetId) }
     var templateContent by remember { mutableStateOf(report.templateContent) }
+    var showTemplateEditor by remember { mutableStateOf(false) }
 
     var typeMenuExpanded by remember { mutableStateOf(false) }
     var modeMenuExpanded by remember { mutableStateOf(false) }
@@ -93,12 +97,15 @@ fun ReportEditorDialog(
     var categoryMenuExpanded by remember { mutableStateOf(false) }
     var datasetMenuExpanded by remember { mutableStateOf(false) }
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
         Surface(
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp,
-            modifier = modifier.widthIn(min = 450.dp, max = 920.dp).padding(16.dp),
+            modifier = modifier.widthIn(min = 580.dp, max = 780.dp).fillMaxWidth(0.70f).padding(16.dp),
         ) {
             Column(
                 modifier = Modifier.padding(24.dp).verticalScroll(rememberScrollState()),
@@ -110,7 +117,7 @@ fun ReportEditorDialog(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = if (isNew) "Create Custom Report" else "Edit Template: ${report.name}",
+                        text = if (isNew) "Create Custom Report" else "Edit Report: ${report.name}",
                         style = MaterialTheme.typography.titleLarge,
                     )
                     IconButton(onClick = onDismiss) {
@@ -118,7 +125,7 @@ fun ReportEditorDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(18.dp))
 
                 // Name & Description
                 OutlinedTextField(
@@ -141,41 +148,43 @@ fun ReportEditorDialog(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Dropdown Row 1: Report Type & Execution Mode & Format
+                // Report Type (own row)
+                ExposedDropdownMenuBox(
+                    expanded = typeMenuExpanded,
+                    onExpandedChange = { typeMenuExpanded = it },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    OutlinedTextField(
+                        value = reportType.displayName,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Report Type") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = typeMenuExpanded) },
+                        modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                    )
+                    ExposedDropdownMenu(
+                        expanded = typeMenuExpanded,
+                        onDismissRequest = { typeMenuExpanded = false },
+                    ) {
+                        ReportType.entries.forEach { type ->
+                            DropdownMenuItem(
+                                text = { Text(type.displayName, softWrap = false) },
+                                onClick = {
+                                    reportType = type
+                                    typeMenuExpanded = false
+                                },
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Execution Mode & Output Format (shared row)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    // Report Type
-                    ExposedDropdownMenuBox(
-                        expanded = typeMenuExpanded,
-                        onExpandedChange = { typeMenuExpanded = it },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        OutlinedTextField(
-                            value = reportType.displayName,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Report Type") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = typeMenuExpanded) },
-                            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable),
-                        )
-                        ExposedDropdownMenu(
-                            expanded = typeMenuExpanded,
-                            onDismissRequest = { typeMenuExpanded = false },
-                        ) {
-                            ReportType.entries.forEach { type ->
-                                DropdownMenuItem(
-                                    text = { Text(type.displayName) },
-                                    onClick = {
-                                        reportType = type
-                                        typeMenuExpanded = false
-                                    },
-                                )
-                            }
-                        }
-                    }
-
                     // Execution Mode
                     ExposedDropdownMenuBox(
                         expanded = modeMenuExpanded,
@@ -188,15 +197,16 @@ fun ReportEditorDialog(
                             readOnly = true,
                             label = { Text("Mode") },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = modeMenuExpanded) },
-                            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
                         )
                         ExposedDropdownMenu(
                             expanded = modeMenuExpanded,
                             onDismissRequest = { modeMenuExpanded = false },
+                            modifier = Modifier.widthIn(min = 260.dp),
                         ) {
                             ReportExecutionMode.entries.forEach { mode ->
                                 DropdownMenuItem(
-                                    text = { Text(mode.displayName) },
+                                    text = { Text(mode.displayName, softWrap = false) },
                                     onClick = {
                                         executionMode = mode
                                         modeMenuExpanded = false
@@ -218,15 +228,16 @@ fun ReportEditorDialog(
                             readOnly = true,
                             label = { Text("Format") },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = formatMenuExpanded) },
-                            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
                         )
                         ExposedDropdownMenu(
                             expanded = formatMenuExpanded,
                             onDismissRequest = { formatMenuExpanded = false },
+                            modifier = Modifier.widthIn(min = 260.dp),
                         ) {
                             ReportOutputFormat.entries.forEach { format ->
                                 DropdownMenuItem(
-                                    text = { Text("${format.name} (${format.extension})") },
+                                    text = { Text("${format.name} (${format.extension})", softWrap = false) },
                                     onClick = {
                                         outputFormat = format
                                         formatMenuExpanded = false
@@ -239,168 +250,162 @@ fun ReportEditorDialog(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Dropdown Row 2: Category & Dataset Filter
-                Row(
+                // Category Scope (own row)
+                val currentCatName = categories.find { it.id == selectedCategoryId }?.name ?: "All Categories (Global)"
+                ExposedDropdownMenuBox(
+                    expanded = categoryMenuExpanded,
+                    onExpandedChange = { categoryMenuExpanded = it },
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    // Category
-                    val currentCatName = categories.find { it.id == selectedCategoryId }?.name ?: "All Categories (Global)"
-                    ExposedDropdownMenuBox(
+                    OutlinedTextField(
+                        value = currentCatName,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Category Scope") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryMenuExpanded) },
+                        modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                    )
+                    ExposedDropdownMenu(
                         expanded = categoryMenuExpanded,
-                        onExpandedChange = { categoryMenuExpanded = it },
-                        modifier = Modifier.weight(1f),
+                        onDismissRequest = { categoryMenuExpanded = false },
                     ) {
-                        OutlinedTextField(
-                            value = currentCatName,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Category Scope") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryMenuExpanded) },
-                            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                        DropdownMenuItem(
+                            text = { Text("All Categories (Global)") },
+                            onClick = {
+                                selectedCategoryId = null
+                                categoryMenuExpanded = false
+                            },
                         )
-                        ExposedDropdownMenu(
-                            expanded = categoryMenuExpanded,
-                            onDismissRequest = { categoryMenuExpanded = false },
-                        ) {
+                        categories.forEach { cat ->
                             DropdownMenuItem(
-                                text = { Text("All Categories (Global)") },
+                                text = { Text(cat.name) },
                                 onClick = {
-                                    selectedCategoryId = null
+                                    selectedCategoryId = cat.id
                                     categoryMenuExpanded = false
                                 },
                             )
-                            categories.forEach { cat ->
-                                DropdownMenuItem(
-                                    text = { Text(cat.name) },
-                                    onClick = {
-                                        selectedCategoryId = cat.id
-                                        categoryMenuExpanded = false
-                                    },
-                                )
-                            }
                         }
-                    }
-
-                    // Saved Dataset
-                    val currentDatasetName = savedDatasets.find { it.id == selectedDatasetId }?.name ?: "None (All Items)"
-                    ExposedDropdownMenuBox(
-                        expanded = datasetMenuExpanded,
-                        onExpandedChange = { datasetMenuExpanded = it },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        OutlinedTextField(
-                            value = currentDatasetName,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Saved Dataset Query") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = datasetMenuExpanded) },
-                            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable),
-                        )
-                        ExposedDropdownMenu(
-                            expanded = datasetMenuExpanded,
-                            onDismissRequest = { datasetMenuExpanded = false },
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("None (All Items)") },
-                                onClick = {
-                                    selectedDatasetId = null
-                                    datasetMenuExpanded = false
-                                },
-                            )
-                            savedDatasets.forEach { ds ->
-                                DropdownMenuItem(
-                                    text = { Text(ds.name) },
-                                    onClick = {
-                                        selectedDatasetId = ds.id
-                                        datasetMenuExpanded = false
-                                    },
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // Variable Cheat Sheet Section
-                Text(
-                    text = "Quick Insert Variables",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    val quickVars =
-                        listOf(
-                            "{{ report.name }}",
-                            "{{ report.generatedAt }}",
-                            "{{ currency.symbol }}",
-                            "{{ summary.totalItems }}",
-                            "{{ summary.totalCurrentValue }}",
-                            "{{ item.title }}",
-                            "{{ item.catalogCode }}",
-                            "{{ item.conditionName }}",
-                            "{{ item.purchasePrice }}",
-                            "{{ item.currentValue }}",
-                            "{{ item.locationName }}",
-                        )
-                    quickVars.forEach { v ->
-                        SuggestionChip(
-                            onClick = { templateContent += v },
-                            label = { Text(v, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.labelSmall) },
-                        )
                     }
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Template Source Editor
-                OutlinedTextField(
-                    value = templateContent,
-                    onValueChange = { templateContent = it },
-                    label = { Text("Template Content (Jinja / Pebble)") },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 360.dp),
-                    textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                )
+                // Saved Dataset (own row)
+                val currentDatasetName = savedDatasets.find { it.id == selectedDatasetId }?.name ?: "None (All Items)"
+                ExposedDropdownMenuBox(
+                    expanded = datasetMenuExpanded,
+                    onExpandedChange = { datasetMenuExpanded = it },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    OutlinedTextField(
+                        value = currentDatasetName,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Saved Dataset Query") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = datasetMenuExpanded) },
+                        modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                    )
+                    ExposedDropdownMenu(
+                        expanded = datasetMenuExpanded,
+                        onDismissRequest = { datasetMenuExpanded = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("None (All Items)") },
+                            onClick = {
+                                selectedDatasetId = null
+                                datasetMenuExpanded = false
+                            },
+                        )
+                        savedDatasets.forEach { ds ->
+                            DropdownMenuItem(
+                                text = { Text(ds.name) },
+                                onClick = {
+                                    selectedDatasetId = ds.id
+                                    datasetMenuExpanded = false
+                                },
+                            )
+                        }
+                    }
+                }
 
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(24.dp))
 
-                // Buttons
+                // Bottom Action Buttons: Edit Template on left, Cancel and Save on right
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    OutlinedButton(onClick = onDismiss) {
-                        Text("Cancel")
+                    OutlinedButton(onClick = { showTemplateEditor = true }) {
+                        Icon(Icons.Outlined.Code, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Edit Template...")
                     }
-                    Button(
-                        onClick = {
-                            if (name.isNotBlank()) {
-                                onSave(
-                                    report.copy(
-                                        name = name.trim(),
-                                        description = description.trim().ifBlank { null },
-                                        reportType = reportType,
-                                        executionMode = executionMode,
-                                        outputFormat = outputFormat,
-                                        categoryId = selectedCategoryId,
-                                        datasetId = selectedDatasetId,
-                                        templateContent = templateContent.ifBlank { "<h1>${name.trim()}</h1>" },
-                                    ),
-                                )
-                            }
-                        },
-                        enabled = name.isNotBlank() && templateContent.isNotBlank(),
-                    ) {
-                        Text(if (isNew) "Create Report" else "Save Changes")
+
+                    val hasChanges =
+                        isNew ||
+                            name.trim() != report.name ||
+                            (description.trim().ifBlank { null }) != report.description ||
+                            reportType != report.reportType ||
+                            executionMode != report.executionMode ||
+                            outputFormat != report.outputFormat ||
+                            selectedCategoryId != report.categoryId ||
+                            selectedDatasetId != report.datasetId ||
+                            templateContent != report.templateContent
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = onDismiss) {
+                            Text("Cancel")
+                        }
+                        Button(
+                            onClick = {
+                                if (name.isNotBlank()) {
+                                    val finalContent =
+                                        templateContent.ifBlank {
+                                            StarterReportTemplates.getStarterTemplate(outputFormat)
+                                        }
+                                    onSave(
+                                        report.copy(
+                                            name = name.trim(),
+                                            description = description.trim().ifBlank { null },
+                                            reportType = reportType,
+                                            executionMode = executionMode,
+                                            outputFormat = outputFormat,
+                                            categoryId = selectedCategoryId,
+                                            datasetId = selectedDatasetId,
+                                            templateContent = finalContent,
+                                        ),
+                                    )
+                                }
+                            },
+                            enabled = name.isNotBlank() && hasChanges,
+                        ) {
+                            Text(if (isNew) "Create Report" else "Save Changes")
+                        }
                     }
                 }
             }
         }
+    }
+
+    if (showTemplateEditor) {
+        ReportTemplateEditorDialog(
+            report =
+                report.copy(
+                    name = name.trim().ifBlank { report.name },
+                    templateContent = templateContent,
+                    outputFormat = outputFormat,
+                    executionMode = executionMode,
+                    isSystem = false,
+                ),
+            onSave = { updated ->
+                templateContent = updated
+                showTemplateEditor = false
+            },
+            onDismiss = { showTemplateEditor = false },
+            externalEditorPath = externalEditorPath,
+            onOpenExternalEditor = onOpenExternalEditor,
+            onReloadExternalEditor = onReloadExternalEditor,
+        )
     }
 }

@@ -102,6 +102,14 @@ interface ReferenceItemsRepository {
     fun getReferenceItemById(id: String): Flow<ReferenceItemModel?>
 
     /**
+     * Observes a list of reference items by their unique IDs.
+     *
+     * @param ids The list of reference item IDs.
+     * @return Flow emitting list of [ReferenceItemModel].
+     */
+    fun getReferenceItemsByIds(ids: List<String>): Flow<List<ReferenceItemModel>>
+
+    /**
      * Looks up a reference item ID by external data source ID and external reference.
      *
      * @param sourceId The data source identifier.

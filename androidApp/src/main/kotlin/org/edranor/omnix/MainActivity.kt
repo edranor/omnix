@@ -23,9 +23,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
-import app.cash.sqldelight.driver.android.AndroidSqliteDriver
-import org.edranor.omnix.database.OmnixDatabase
-import org.koin.dsl.module
 
 /**
  * Main activity for the Omnix Android application.
@@ -34,23 +31,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        
-        val driver = AndroidSqliteDriver(OmnixDatabase.Schema, applicationContext, "omnix.db")
-        val database = OmnixDatabase(driver)
-        
-        val platformModule = module {
-            single<app.cash.sqldelight.db.SqlDriver> { driver }
-            single { database }
-            single<com.russhwolf.settings.Settings> { 
-                com.russhwolf.settings.SharedPreferencesSettings(
-                    applicationContext.getSharedPreferences("omnix_settings", android.content.Context.MODE_PRIVATE)
-                ) 
-            }
-            single<org.edranor.omnix.core.utils.TemplateEngine> { 
-                org.edranor.omnix.core.utils.FallbackTemplateEngine() 
-            }
-        }
 
+        val platformModule = (application as? OmnixApplication)?.platformModule ?: org.koin.dsl.module { }
         setContent {
             App(platformModule = platformModule)
         }

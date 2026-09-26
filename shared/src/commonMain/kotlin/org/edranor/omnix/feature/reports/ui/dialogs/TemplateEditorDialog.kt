@@ -17,21 +17,40 @@
 
 package org.edranor.omnix.feature.reports.ui.dialogs
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Save
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 
 /**
- * Dialog for editing Jinja template markup directly within the page editor.
+ * Wide editor dialog for viewing and modifying template markup or generated report output directly within the application.
  */
 @Composable
 fun TemplateEditorDialog(
@@ -40,30 +59,73 @@ fun TemplateEditorDialog(
     onContentChange: (String) -> Unit,
     onSave: () -> Unit,
     onDismiss: () -> Unit,
+    title: String? = null,
+    modifier: Modifier = Modifier,
 ) {
     val displayName = templateFilename?.ifBlank { "default.jinja" } ?: "default.jinja"
-    AlertDialog(
+    val dialogTitle = title ?: "Edit Template: $displayName"
+
+    Dialog(
         onDismissRequest = onDismiss,
-        title = { Text("Edit Template: $displayName") },
-        text = {
-            Column(modifier = Modifier.fillMaxWidth()) {
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 6.dp,
+            modifier =
+                modifier
+                    .widthIn(min = 700.dp, max = 1200.dp)
+                    .fillMaxWidth(0.92f)
+                    .padding(16.dp),
+        ) {
+            Column(
+                modifier = Modifier.padding(24.dp).fillMaxWidth(),
+            ) {
+                // Header Row
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = dialogTitle,
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Outlined.Close, contentDescription = "Close")
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
                 OutlinedTextField(
                     value = content,
                     onValueChange = onContentChange,
-                    modifier = Modifier.fillMaxWidth().height(550.dp),
+                    modifier = Modifier.fillMaxWidth().height(580.dp),
                     textStyle = TextStyle(fontFamily = FontFamily.Monospace),
                 )
+
+                Spacer(modifier = Modifier.height(20.dp))
+
+                // Footer Action Buttons
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedButton(onClick = onDismiss) {
+                        Text("Cancel")
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(onClick = onSave) {
+                        Icon(Icons.Outlined.Save, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Save")
+                    }
+                }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onSave) {
-                Text("Save")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        },
-    )
+        }
+    }
 }

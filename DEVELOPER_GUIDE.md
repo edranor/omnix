@@ -610,7 +610,8 @@ The generation pipeline coordinates data aggregation, query filtering, privacy s
 ### Presentation & UI Layer
 - **`ReportsRepository` & `ReportsRepositoryImpl`**: Exposes reactive flows from SQLDelight queries, manages seeding of built-in templates, and handles custom template CRUD.
 - **`ReportsViewModel`**: Manages template filtering by category, search queries, report execution, preview states, and dialog visibility.
-- **`ReportsScreen.kt`**: Material 3 dashboard showing report cards with Run, Preview, Duplicate, and Delete actions.
-- **`ReportViewerDialog.kt`**: In-app preview modal supporting *Open in Browser*, *Open Folder*, *Save As*, and *Copy to Clipboard*.
-- **`ReportEditorDialog.kt`**: Pebble template editor supporting real-time syntax editing and live test previews.
+- **`ReportsScreen.kt`**: Material 3 dashboard showing report cards with Run, Edit Template, Duplicate, and Delete actions.
+- **`RunReportDialog.kt`**: Execution modal with dataset override selector, generated file details, edit action (launches configured text editor), Open in Browser, Open Folder, and Save As.
+- **`ReportTemplateEditorDialog.kt`**: Pebble / Jinja template editor supporting syntax editing, variable cheat sheets, and template cloning.
+- **`ReportEditorDialog.kt`**: Dialog for configuring report metadata, format, execution mode, and category association.
 

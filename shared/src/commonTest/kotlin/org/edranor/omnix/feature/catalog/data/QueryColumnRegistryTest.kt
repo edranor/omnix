@@ -156,9 +156,12 @@ class QueryColumnRegistryTest {
         assertEquals("i.condition_description", QueryColumnRegistry.resolveColumn("condition_grade.name"))
         assertEquals("i.id", QueryColumnRegistry.resolveColumn("inventory_id"))
 
-        val builder = DynamicQueryBuilder()
+        val builder = DynamicQueryBuilder(isInventoryQuery = true)
         assertEquals("i.condition_code", builder.mapFieldToColumn("Condition Code"))
         assertEquals("i.condition_description", builder.mapFieldToColumn("Condition Name"))
+
+        val catalogOnlyBuilder = DynamicQueryBuilder(isInventoryQuery = false)
+        assertNull(catalogOnlyBuilder.mapFieldToColumn("Condition Code"))
     }
 
     @Test

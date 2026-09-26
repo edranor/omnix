@@ -1,0 +1,6 @@
+{{ report.name }}
+Total items: {{ summary.totalItems }}
+========================================
+{% for item in items %}
+- [{{ item.categoryName }}] ({{ item.catalogCode }}) {{ item.title }}
+{% endfor %}

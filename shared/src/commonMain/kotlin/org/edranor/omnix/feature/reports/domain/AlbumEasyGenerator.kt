@@ -49,6 +49,14 @@ class AlbumEasyGenerator(
         templateContent: String,
         customFonts: List<AlbumEasyCustomFont>? = null,
     ): String {
+        val allIds = pages.flatMap { it.second }.mapNotNull { it.referenceItemId }.distinct()
+        val refItemsById =
+            if (allIds.isNotEmpty()) {
+                referenceItemsRepository.getReferenceItemsByIds(allIds).first().associateBy { it.id }
+            } else {
+                emptyMap()
+            }
+
         val pageModels =
             pages.map { (page, elements) ->
                 val elementModels =
@@ -61,20 +69,17 @@ class AlbumEasyGenerator(
                         var refItem: ReferenceItemModel? = null
 
                         if (refId != null) {
-                            refItem = referenceItemsRepository.getReferenceItemById(refId).first()
+                            refItem = refItemsById[refId]
                             if (refItem != null) {
                                 title = refItem.title.replace("\"", "\\\"")
-                                try {
-                                    val details = refItem.details
-                                    val sizeStr = details["Size"] ?: details["Format"]
-                                    if (sizeStr != null) {
-                                        val parsed = parseDimensions(sizeStr)
-                                        if (parsed != null) {
-                                            if (element.width == null) w = parsed.first
-                                            if (element.height == null) h = parsed.second
-                                        }
+                                val details = refItem.details
+                                val sizeStr = details["Size"] ?: details["Format"]
+                                if (sizeStr != null) {
+                                    val parsed = parseDimensions(sizeStr)
+                                    if (parsed != null) {
+                                        if (element.width == null) w = parsed.first
+                                        if (element.height == null) h = parsed.second
                                     }
-                                } catch (e: Exception) {
                                 }
                             }
                         } else if (element.elementType == PageElementType.VSPACER) {
@@ -86,11 +91,11 @@ class AlbumEasyGenerator(
                         val rawText = element.textContent ?: ""
                         val escapedText = rawText.replace("\"", "\\\"").replace("\r\n", "\\n").replace("\n", "\\n")
                         val formattedFaceValue =
-                            if (refItem == null || refItem.faceValue.isNullOrBlank()) {
+                            if (refItem == null) {
                                 element.referenceFaceValue ?: ""
                             } else {
-                                refItem.displayFaceValue.takeIf { it != "Unknown" }
-                                    ?: (element.referenceFaceValue ?: refItem.faceValue)
+                                refItem.displayFaceValue.takeIf { it.isNotBlank() && it != "Unknown" }
+                                    ?: (element.referenceFaceValue ?: refItem.faceValue ?: "")
                             }
 
                         val isParagraph = element.elementType == PageElementType.PARAGRAPH
@@ -174,8 +179,11 @@ class AlbumEasyGenerator(
                             "issue_year" to (refItem?.issueYear ?: ""),
                             "issue_date" to (refItem?.issueDate ?: ""),
                             "face_value" to formattedFaceValue,
+                            "faceValue" to formattedFaceValue,
                             "raw_face_value" to (refItem?.faceValue ?: ""),
+                            "rawFaceValue" to (refItem?.faceValue ?: ""),
                             "display_face_value" to formattedFaceValue,
+                            "displayFaceValue" to formattedFaceValue,
                             "colors" to wrappedColors,
                             "wrapped_colors" to wrappedColors,
                             "country" to (refItem?.countryName ?: ""),

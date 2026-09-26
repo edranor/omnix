@@ -1,0 +1,4 @@
+"ID","Title","CatalogCode","Category","Country","Year","Status","Condition","Quantity","PurchasePrice","CurrentValue","Location","AcquisitionDate"
+{% for item in items %}
+"{{ item.id }}","{{ item.title | replace({'"': '""'}) }}","{{ item.catalogCode | replace({'"': '""'}) }}","{{ item.categoryName | replace({'"': '""'}) }}","{{ item.countryName | replace({'"': '""'}) }}","{{ item.issueYear }}","{{ item.status }}","{{ item.conditionName | replace({'"': '""'}) }}","{{ item.quantity }}","{{ item.purchasePrice }}","{{ item.currentValue }}","{{ item.locationName | replace({'"': '""'}) }}","{{ item.acquisitionDate }}"
+{% endfor %}
