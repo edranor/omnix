@@ -22,6 +22,7 @@ Omnix stands out by offering a powerful, unified experience tailored to the need
 - **Catalog Management & Bulk Operations**: View your collection with an advanced Sort Builder, declarative `DynamicQueryBuilder` (powered by `QueryColumnRegistry`, supporting Unix shell `GLOB` wildcards, used by both catalog and inventory search), continuous scrolling, intelligent autocompletion (`AutocompleteSource`), and hierarchical Variant tracking (`VariantType`). Perform bulk additions to inventory or wishlists, bulk custom tool runs, and one-tap mounting to printable page sets.
 - **Editing Items**: Comprehensive edit screens with automatic schema validation, image reordering, and tag management.
 - **Dual-Layer Image Management**: Differentiates between official catalog reference photos (`reference_item_image`) and physical copy inventory photos (`inventory_item_image`). Features image captions on both layers with smart fallback caption synthesis from original filenames, centered caption styling, single-image filesystem export from gallery cards and full-screen lightbox, unified gallery viewing with segmented filter chips (`All`, `Catalog`, `Inventory`), provenance badges (`Cat.` vs `Inv: [Condition] • [Location]`), full-screen lightbox inspection, inventory copy thumbnail previews, and in-dialog catalog reference preview for specimen-to-standard comparison.
+- **Set & Collection Valuation**: Group items into definitive series, commemorative issues, or custom thematic sets. Track completeness percentages, automatically discover sets based on Series attributes or same-day commemorative emissions with a candidate review queue, record set-level valuations, and compute pro-rata allocated values across member items with exact-cent remainder reconciliation.
 - **Financial & Disposition Tracking**: Full collector-centric lifecycle management with acquisition source/dealer tracking (`acquired_from`), market valuation (`current_value`), multi-currency cost basis, certification tracking, automated unrealized gain/loss calculation, and realized disposition tracking (`sold_price`, `sold_date`, `disposition_notes`, realized gain/loss) for `SOLD` and `TRADED` items with relaxed location requirements for disposed copies. Includes bulk status and location transfer tools.
 - **Templated Reporting & Static Website Creator**: Pebble-driven reporting and publishing engine supporting single-file exports (HTML, CSV, Markdown, JSON) and multi-file directory bundles (Astro/Hugo static site generator bundles with image assets and manifest metadata). Pre-seeded with 13 built-in templates (Insurance Valuation, Location Audit Checklist, Want List, Financial Performance Gain/Loss, CSV Spreadsheet, Self-Contained Web Showcase with lightbox, Astro/Hugo SSG Bundle, Interactive Digital Exhibit, Graded & Certified Census Schedule, Duplicates & Traders Sheet, Executive Collection KPI Dashboard, Album & Stockbook Index Sheet, and Catalog Completion Gap Checklist). Features automated privacy filtering for public web publishing.
 - **Data Transfer & QuickJS Importers**: Import and export native JSON snapshots with embedded images, or CSV files for spreadsheet curation. Run user-defined JavaScript parsing scripts directly inside the app with the embedded QuickJS engine to import data from any source.
@@ -73,6 +74,12 @@ Omnix stands out by offering a powerful, unified experience tailored to the need
 | :---: | :---: |
 | [![Compiled Album Page PDF](screenshots/album_page_pdf_preview.png)](screenshots/album_page_pdf_preview.png) | |
 
+## Documentation
+
+- [**User Guide**](docs/USER_GUIDE.md): Complete guide to cataloging, custom layouts, image workflows, digital album generation, and collection management.
+- [**Developer & Architecture Guide**](docs/DEVELOPER_GUIDE.md): In-depth guide to Clean Architecture, KMP structure, SQLDelight database views, and coding conventions.
+- [**Pre-Release System Test Checklist**](docs/SYSTEM_TEST_CHECKLIST.md): Standardized 10-step smoke test and comprehensive pre-release verification audit.
+
 ## Project Structure
 
 * [/iosApp](./iosApp/iosApp) contains the iOS application entry point.
@@ -100,6 +107,9 @@ or run directly from the project source tree using:
 - Android tests: `./gradlew :androidApp:test`
 - Desktop tests: `./gradlew :shared:jvmTest`
 - iOS tests: `./gradlew :shared:iosSimulatorArm64Test`
+- Full test suite & static analysis: `./gradlew check`
+
+For manual end-to-end verification and release sign-offs, follow the [Pre-Release System Test Checklist](docs/SYSTEM_TEST_CHECKLIST.md).
 
 ## Acknowledgments & Credits
 

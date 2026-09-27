@@ -38,6 +38,8 @@ data class NavigationState(
  * @property countries List of countries for geographic attribution.
  * @property navigationState State controlling Previous / Next item navigation.
  * @property runningToolName Name of the tool currently executing, or null if no tool is running.
+ * @property parentSets Collectible sets that include this reference item as a member.
+ * @property parentSetAllocatedValues Map of set ID to allocated pro-rata value for this reference item.
  */
 data class ItemDetailsViewState(
     val customTools: List<CustomTool> = emptyList(),
@@ -58,6 +60,8 @@ data class ItemDetailsViewState(
     val countries: List<org.edranor.omnix.feature.referencedata.domain.CountryModel> = emptyList(),
     val navigationState: NavigationState = NavigationState(),
     val runningToolName: String? = null,
+    val parentSets: List<org.edranor.omnix.feature.catalog.domain.CollectibleSetModel> = emptyList(),
+    val parentSetAllocatedValues: Map<String, Double> = emptyMap(),
 ) {
     val tagsFieldName: String
         get() {

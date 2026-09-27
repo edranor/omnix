@@ -152,6 +152,7 @@ class CategoriesRepositoryImpl(
     override fun upsertCategory(category: org.edranor.omnix.feature.referencedata.domain.CategoryModel) {
         val existing = category.code?.let { getCategoryByCodeOrName(it) } ?: getCategoryByCodeOrName(category.name)
 
+        val finalId = existing?.id ?: category.id
         val finalCode = category.code ?: existing?.code ?: category.name.lowercase().replace(Regex("[^a-z0-9]"), "_")
         val overrideCatalog = getOverrides().categories.find { cat -> cat.code == finalCode }?.defaultCatalog
         val catalogToUse = overrideCatalog ?: category.defaultCatalogId ?: existing?.defaultCatalogId
@@ -159,7 +160,7 @@ class CategoriesRepositoryImpl(
 
         val finalDisplayName = category.displayName ?: existing?.displayName
         queries.upsertCategoryWithDisplayName(
-            category.id,
+            finalId,
             finalCode,
             category.name,
             category.schemaDefinition,
@@ -168,7 +169,7 @@ class CategoriesRepositoryImpl(
             finalDisplayName,
         )
         if (existing == null) {
-            insertDefaultConditions(category.id, finalCode)
+            insertDefaultConditions(finalId, finalCode)
         }
     }
 

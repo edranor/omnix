@@ -35,7 +35,7 @@ data class CategoryModel(
     val displayName: String? = null,
     val schemaDefinition: String = "[]",
     val inventorySchemaDefinition: String = "[]",
-    val defaultCatalogId: String?,
+    val defaultCatalogId: String? = null,
 )
 
 /**

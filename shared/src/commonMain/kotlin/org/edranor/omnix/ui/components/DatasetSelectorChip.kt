@@ -182,61 +182,29 @@ fun DatasetSelectorChip(
             expanded = showMenu,
             onDismissRequest = { showMenu = false },
         ) {
-            if (isFilterActive && currentDataset == null) {
-                // Ad-hoc filter active
-                DropdownMenuItem(
-                    text = { Text("Save as Dataset...") },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Outlined.BookmarkAdd,
-                            contentDescription = null,
-                        )
-                    },
-                    onClick = {
-                        showMenu = false
-                        onShowSaveDataset()
-                    },
-                )
-                DropdownMenuItem(
-                    text = { Text("Clear Filter") },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Outlined.FilterAltOff,
-                            contentDescription = null,
-                        )
-                    },
-                    onClick = {
-                        showMenu = false
-                        onSetSearchQuery("")
-                    },
-                )
-                if (savedDatasets.isNotEmpty()) {
-                    HorizontalDivider()
-                }
-            } else {
-                // Saved dataset active or All Items
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = "All items",
-                            fontWeight = if (!isFilterActive) FontWeight.Bold else FontWeight.Normal,
-                        )
-                    },
-                    leadingIcon = {
-                        if (!isFilterActive) {
-                            Icon(imageVector = Icons.Outlined.Check, contentDescription = null)
-                        } else {
-                            Icon(imageVector = Icons.Outlined.CollectionsBookmark, contentDescription = null)
-                        }
-                    },
-                    onClick = {
-                        showMenu = false
-                        onSetSearchQuery("")
-                    },
-                )
-                if (savedDatasets.isNotEmpty()) {
-                    HorizontalDivider()
-                }
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        text = "All items",
+                        fontWeight = if (!isFilterActive) FontWeight.Bold else FontWeight.Normal,
+                    )
+                },
+                leadingIcon = {
+                    if (!isFilterActive) {
+                        Icon(imageVector = Icons.Outlined.Check, contentDescription = null)
+                    } else {
+                        Icon(imageVector = Icons.Outlined.CollectionsBookmark, contentDescription = null)
+                    }
+                },
+                onClick = {
+                    showMenu = false
+                    onSetSearchQuery("")
+                    onSetSortQuery?.invoke("")
+                },
+            )
+
+            if (savedDatasets.isNotEmpty()) {
+                HorizontalDivider()
             }
 
             savedDatasets.forEach { dataset ->
@@ -269,7 +237,34 @@ fun DatasetSelectorChip(
 
             HorizontalDivider()
 
-            if (isFilterActive && currentDataset != null) {
+            if (isFilterActive && currentDataset == null) {
+                DropdownMenuItem(
+                    text = { Text("Save as Dataset...") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.BookmarkAdd,
+                            contentDescription = null,
+                        )
+                    },
+                    onClick = {
+                        showMenu = false
+                        onShowSaveDataset()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text("Clear Filter") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.FilterAltOff,
+                            contentDescription = null,
+                        )
+                    },
+                    onClick = {
+                        showMenu = false
+                        onSetSearchQuery("")
+                    },
+                )
+            } else if (isFilterActive && currentDataset != null) {
                 DropdownMenuItem(
                     text = { Text("Save Current Filter as Dataset...") },
                     leadingIcon = {

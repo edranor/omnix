@@ -48,47 +48,11 @@ class ImportOrchestrator(
                 val content = file.readText()
                 val script = selectedCustomScriptId?.let { customScriptRepo.getScriptById(it) }
                 if (script != null) {
-                    val invRepo = org.edranor.omnix.feature.inventory.data.InventoryRepository(database, driver = driver)
-                    val jsonImporter =
-                        OmnixJsonImporter(
-                            org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
-                                database,
-                                org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
-                                settingsRepository = settingsRepository,
-                            ),
-                            org.edranor.omnix.feature.referencedata.data.CountriesRepository(
-                                database,
-                                settingsRepository = settingsRepository,
-                            ),
-                            org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
-                            org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver),
-                            org.edranor.omnix.feature.referencedata.data.DataSourcesRepository(database),
-                            invRepo,
-                            settingsRepository = settingsRepository,
-                            currenciesRepository = org.edranor.omnix.feature.referencedata.data.CurrenciesRepository(database),
-                        )
+                    val jsonImporter = createJsonImporter()
                     val jsImporter = org.edranor.omnix.importer.CustomQuickJsImporter(jsonImporter, script.scriptContent)
                     result = jsImporter.importCsv(content, file.name)
                 } else if (file.extension == "json") {
-                    val invRepo = org.edranor.omnix.feature.inventory.data.InventoryRepository(database, driver = driver)
-                    val importer =
-                        OmnixJsonImporter(
-                            org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
-                                database,
-                                org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
-                                settingsRepository = settingsRepository,
-                            ),
-                            org.edranor.omnix.feature.referencedata.data.CountriesRepository(
-                                database,
-                                settingsRepository = settingsRepository,
-                            ),
-                            org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
-                            org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver),
-                            org.edranor.omnix.feature.referencedata.data.DataSourcesRepository(database),
-                            invRepo,
-                            settingsRepository = settingsRepository,
-                            currenciesRepository = org.edranor.omnix.feature.referencedata.data.CurrenciesRepository(database),
-                        )
+                    val importer = createJsonImporter()
                     result = importer.importJson(content)
                 } else if (file.extension == "csv" && OmnixCsvImporter.isOmnixFormat(content)) {
                     val importer =
@@ -108,25 +72,7 @@ class ImportOrchestrator(
                         )
                     result = importer.importCsv(content)
                 } else {
-                    val invRepo = org.edranor.omnix.feature.inventory.data.InventoryRepository(database, driver = driver)
-                    val jsonImporter =
-                        OmnixJsonImporter(
-                            org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
-                                database,
-                                org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
-                                settingsRepository = settingsRepository,
-                            ),
-                            org.edranor.omnix.feature.referencedata.data.CountriesRepository(
-                                database,
-                                settingsRepository = settingsRepository,
-                            ),
-                            org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
-                            org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver),
-                            org.edranor.omnix.feature.referencedata.data.DataSourcesRepository(database),
-                            invRepo,
-                            settingsRepository = settingsRepository,
-                            currenciesRepository = org.edranor.omnix.feature.referencedata.data.CurrenciesRepository(database),
-                        )
+                    val jsonImporter = createJsonImporter()
                     val jsImporter = org.edranor.omnix.importer.ColnectQuickJsImporter(jsonImporter)
                     result = jsImporter.importCsv(content, file.name)
                 }
@@ -139,5 +85,34 @@ class ImportOrchestrator(
         val variantsRepo = org.edranor.omnix.feature.catalog.data.VariantsRepository(database)
         variantsRepo.normalizeMinorVariantRoots()
         onComplete(totalImported, combinedSettings)
+    }
+
+    private fun createJsonImporter(): OmnixJsonImporter {
+        val invRepo = org.edranor.omnix.feature.inventory.data.InventoryRepository(database, driver = driver)
+        val variantsRepo = org.edranor.omnix.feature.catalog.data.VariantsRepository(database)
+        val imageRepo = org.edranor.omnix.feature.catalog.data.ImageRepository(database)
+        val savedDatasetsRepo = org.edranor.omnix.feature.catalog.data.SavedDatasetsRepository(database)
+        return OmnixJsonImporter(
+            categoriesRepository =
+                org.edranor.omnix.feature.referencedata.data.CategoriesRepository(
+                    database,
+                    org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                    settingsRepository = settingsRepository,
+                ),
+            countriesRepository =
+                org.edranor.omnix.feature.referencedata.data.CountriesRepository(
+                    database,
+                    settingsRepository = settingsRepository,
+                ),
+            publishersRepository = org.edranor.omnix.feature.catalog.data.PublishersRepository(database),
+            referenceItemsRepository = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver),
+            dataSourcesRepository = org.edranor.omnix.feature.referencedata.data.DataSourcesRepository(database),
+            inventoryRepository = invRepo,
+            variantsRepository = variantsRepo,
+            imageRepository = imageRepo,
+            settingsRepository = settingsRepository,
+            currenciesRepository = org.edranor.omnix.feature.referencedata.data.CurrenciesRepository(database),
+            savedDatasetsRepository = savedDatasetsRepo,
+        )
     }
 }

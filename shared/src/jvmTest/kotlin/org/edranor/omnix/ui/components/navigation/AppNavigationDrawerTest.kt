@@ -91,6 +91,34 @@ class AppNavigationDrawerTest {
     }
 
     @Test
+    fun testAppNavigationDrawer_setsNavigation() {
+        var navigatedDestination: AppDestination? = null
+        val drawerState = DrawerState(initialValue = DrawerValue.Open)
+
+        composeTestRule.setContent {
+            AppNavigationDrawer(
+                drawerState = drawerState,
+                currentDestination = AppDestination.Catalog,
+                onNavigate = { navigatedDestination = it },
+                databaseActions = DrawerDatabaseActions(onImportRequested = { true }),
+                configurationActions = DrawerConfigurationActions(),
+                onShowAboutDialog = {},
+            ) {
+                Text("Main Content")
+            }
+        }
+
+        // Expand Collections submenu
+        composeTestRule.onNodeWithText("Collections").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Sets & Series").performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(AppDestination.Sets(), navigatedDestination)
+        assertTrue(drawerState.isClosed)
+    }
+
+    @Test
     fun testAppNavigationDrawer_pageSetsSubmenuNavigation() {
         var navigatedDestination: AppDestination? = null
         val drawerState = DrawerState(initialValue = DrawerValue.Open)
@@ -108,8 +136,8 @@ class AppNavigationDrawerTest {
             }
         }
 
-        // Expand Page Sets submenu
-        composeTestRule.onNodeWithText("Page Sets & Reports").performClick()
+        // Expand Collections submenu
+        composeTestRule.onNodeWithText("Collections").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Page Sets").performClick()
@@ -136,7 +164,8 @@ class AppNavigationDrawerTest {
             }
         }
 
-        composeTestRule.onNodeWithText("Page Sets & Reports").performClick()
+        // Expand Collections submenu
+        composeTestRule.onNodeWithText("Collections").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Page Templates").performClick()
@@ -163,9 +192,7 @@ class AppNavigationDrawerTest {
             }
         }
 
-        composeTestRule.onNodeWithText("Page Sets & Reports").performClick()
-        composeTestRule.waitForIdle()
-
+        // Reports is now a direct item
         composeTestRule.onNodeWithText("Reports").performClick()
         composeTestRule.waitForIdle()
         assertEquals(AppDestination.Reports(), navigatedDestination)

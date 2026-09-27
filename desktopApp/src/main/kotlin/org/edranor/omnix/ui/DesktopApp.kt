@@ -33,17 +33,22 @@ fun FrameWindowScope.DesktopApp(
     appSettingsPrefs: Preferences,
     onExitRequested: () -> Unit,
 ) {
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        // Workaround for Compose Desktop Linux clipping bug on initial launch
+    var databaseRestartTrigger by remember { mutableStateOf(0) }
+
+    androidx.compose.runtime.LaunchedEffect(databaseRestartTrigger) {
+        // Workaround for Compose Desktop Linux clipping bug on initial launch and post-import reloads
         val currentWidth = window.width
         val currentHeight = window.height
-        window.setSize(currentWidth, currentHeight + 1)
-        @Suppress("MagicNumber")
-        kotlinx.coroutines.delay(50)
-        window.setSize(currentWidth, currentHeight)
+        val isMaximized = (window.extendedState and java.awt.Frame.MAXIMIZED_BOTH) == java.awt.Frame.MAXIMIZED_BOTH
+        if (!isMaximized) {
+            window.setSize(currentWidth, currentHeight + 1)
+            @Suppress("MagicNumber")
+            kotlinx.coroutines.delay(50)
+            window.setSize(currentWidth, currentHeight)
+        }
+        window.revalidate()
+        window.repaint()
     }
-
-    var databaseRestartTrigger by remember { mutableStateOf(0) }
     var restoreComplete by remember { mutableStateOf(false) }
     var databaseSwitched by remember { mutableStateOf<String?>(null) }
     var bulkImportFiles by remember { mutableStateOf<List<File>?>(null) }

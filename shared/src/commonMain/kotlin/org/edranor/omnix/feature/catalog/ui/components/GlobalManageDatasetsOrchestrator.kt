@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -20,6 +21,18 @@ fun GlobalManageDatasetsOrchestrator(
 
     var datasetToRename by remember { mutableStateOf<org.edranor.omnix.feature.catalog.domain.SavedDatasetModel?>(null) }
     var datasetToDelete by remember { mutableStateOf<org.edranor.omnix.feature.catalog.domain.SavedDatasetModel?>(null) }
+    val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
+
+    val datasetExportLauncher =
+        org.edranor.omnix.feature.catalog.ui.rememberDatasetExportLauncher()
+    val datasetImportLauncher =
+        org.edranor.omnix.feature.catalog.ui.rememberDatasetImportLauncher { content ->
+            if (content != null) {
+                coroutineScope.launch {
+                    datasetsViewModel.importDatasetsJson(content)
+                }
+            }
+        }
 
     org.edranor.omnix.feature.catalog.ui.dialogs.ManageDatasetsDialog(
         showDialog = true,
@@ -27,6 +40,24 @@ fun GlobalManageDatasetsOrchestrator(
         onDismissRequest = onDismissRequest,
         onRenameClick = { datasetToRename = it },
         onDeleteClick = { datasetToDelete = it },
+        onExportClick = { selectedIds ->
+            coroutineScope.launch {
+                val json = datasetsViewModel.exportDatasetsJson(selectedIds)
+                val timestamp = org.edranor.omnix.core.utils.getFormattedTimestamp()
+                val fileName =
+                    if (selectedIds != null && selectedIds.size == 1) {
+                        val singleDs = savedDatasets.find { it.id in selectedIds }
+                        val sanitized = singleDs?.name?.replace(" ", "_")?.replace(Regex("[^a-zA-Z0-9_-]"), "") ?: "single"
+                        "omnix_dataset_${sanitized}_$timestamp.json"
+                    } else {
+                        "omnix_datasets_$timestamp.json"
+                    }
+                datasetExportLauncher(json, fileName)
+            }
+        },
+        onImportClick = {
+            datasetImportLauncher()
+        },
     )
 
     datasetToDelete?.let { dataset ->

@@ -15,6 +15,7 @@ This manual will guide you through the core features of the application.
 ## Table of Contents
 1. [Databases (Workspaces) & Application Navigation](#1-databases-workspaces--application-navigation)
    - [Application Navigation & Drawer Hierarchy](#application-navigation--drawer-hierarchy)
+   - [Organizing Your Collections: Databases vs. Categories](#organizing-your-collections-databases-vs-categories)
    - [Best Practices for Setting Up a New Database](#best-practices-for-setting-up-a-new-database)
    - [Import Overrides Editor](#import-overrides-editor)
 2. [Reference Data](#2-reference-data)
@@ -25,11 +26,16 @@ This manual will guide you through the core features of the application.
    - [View-Specific Layout Editors (Catalog vs Inventory)](#view-specific-layout-editors-catalog-vs-inventory)
    - [Layout Blueprints (Sharing & Syncing Layouts)](#layout-blueprints-sharing--syncing-layouts)
    - [Viewing and Editing Items](#view-editing-items)
-4. [Data Transfer & Security (Import/Export vs Backup/Restore)](#4-data-transfer--security-importexport-vs-backuprestore)
+4. [Sets & Series (Valuation & Completeness)](#4-sets--series-valuation--completeness)
+   - [Set Types & Completeness Tracking](#set-types--completeness-tracking)
+   - [Heuristic Auto-Discovery & The Review Queue](#heuristic-auto-discovery--the-review-queue)
+   - [Completeness-Driven Set Valuations](#completeness-driven-set-valuations)
+   - [Pro-Rata Allocation Hierarchy & Remainder Cent Reconciliation](#pro-rata-allocation-hierarchy--remainder-cent-reconciliation)
+5. [Data Transfer & Security (Import/Export vs Backup/Restore)](#5-data-transfer--security-importexport-vs-backuprestore)
    - [Embedded QuickJS & Custom Importer Plugins](#embedded-quickjs--custom-importer-plugins)
    - [Bulk Image Import](#bulk-image-import)
-5. [Dynamic Data Mapping: Category Schema vs. Transformation Rules](#5-dynamic-data-mapping-category-schema-vs-transformation-rules)
-6. [Page Sets & Printing](#6-page-sets--printing)
+6. [Dynamic Data Mapping: Category Schema vs. Transformation Rules](#6-dynamic-data-mapping-category-schema-vs-transformation-rules)
+7. [Page Sets & Printing](#7-page-sets--printing)
    - [Templating Engine (Jinja/Pebble)](#templating-engine-jinjapebble)
    - [The Data Model](#the-data-model)
    - [Page Dimensions, Presets & Resolution Precedence](#page-dimensions-presets--resolution-precedence)
@@ -37,20 +43,20 @@ This manual will guide you through the core features of the application.
    - [Catalog Item Picker & Advanced Search](#catalog-item-picker--advanced-search)
    - [Example Template](#example-template)
    - [Managing Templates](#managing-templates)
-7. [Templated Reporting System & Static Website Creator](#7-templated-reporting-system--static-website-creator)
+8. [Templated Reporting System & Static Website Creator](#8-templated-reporting-system--static-website-creator)
    - [Built-In System Templates](#built-in-system-templates)
    - [Single-File vs. Directory-Bundle SSG Modes](#single-file-vs-directory-bundle-ssg-modes)
    - [Privacy Filtering & Public Sanitization](#privacy-filtering--public-sanitization)
    - [Running, Previewing & Customizing Reports](#running-previewing--customizing-reports)
-8. [Inventory Allocation, Lifecycle & Physical Locations](#8-inventory-allocation-lifecycle--physical-locations)
+9. [Inventory Allocation, Lifecycle & Physical Locations](#9-inventory-allocation-lifecycle--physical-locations)
    - [Tabbed Allocation Dialog (Details, Financials, Certification, Photos)](#allocating--managing-inventory-items-inventoryallocationdialog)
    - [Inventory Bulk Operations & Schema Customization](#inventory-bulk-operations--schema-customization)
-9. [Settings & External Tools](#9-settings--external-tools)
-   - [General, Locations, and AlbumEasy Settings](#general-locations-and-albumeasy-settings)
-   - [External Tools & Custom Plugins](#external-tools--custom-plugins)
-   - [Custom Importer Scripts Manager](#custom-importer-scripts-manager)
-10. [Appendix: Database Design Architecture](#10-appendix-database-design-architecture)
-11. [Appendix: Formula Engine](#11-appendix-formula-engine)
+10. [Settings & External Tools](#10-settings--external-tools)
+    - [General, Locations, and AlbumEasy Settings](#general-locations-and-albumeasy-settings)
+    - [External Tools & Custom Plugins](#external-tools--custom-plugins)
+    - [Custom Importer Scripts Manager](#custom-importer-scripts-manager)
+11. [Appendix: Database Design Architecture](#11-appendix-database-design-architecture)
+12. [Appendix: Formula Engine](#12-appendix-formula-engine)
 
 ---
 
@@ -78,10 +84,11 @@ Omnix organizes its features into a clean, collapsible side navigation drawer ac
 | :--- | :--- | :--- |
 | **Catalog** | Main Catalog Screen | Master encyclopedia and reference browsing (table, card, and gallery views). |
 | **Inventory** | Inventory Screen | Master physical specimen registry, financial valuation, and stock allocations. |
-| **Page Sets & Reports** | ▾ *Collapsible* | |
+| **Collections** | ▾ *Collapsible* | |
+| ↳ *Sets & Series* | Sets & Series Screen | Curate definitive series, commemorative issues, auto-discovery review queue, completeness-driven valuations, and pro-rata distributions. |
 | ↳ *Page Sets* | Page Sets Screen | Create and curate digital album pages and compile printable PDFs via AlbumEasy. |
 | ↳ *Page Templates* | Templates Screen | Manage Jinja/Pebble page layout templates for custom album styling. |
-| ↳ *Reports* | Reports Screen | Run valuation, audit, want list, and gain/loss reports, or generate standalone web showcases and SSG directory bundles. |
+| **Reports** | Reports Screen | Run valuation, audit, want list, and gain/loss reports, or generate standalone web showcases and SSG directory bundles. |
 | **Database** | ▾ *Collapsible* | |
 | ↳ *Import Data...* | File Picker / Import Dialog | Non-destructive import of Omnix JSON, CSV, or QuickJS-parsed data. |
 | ↳ *Bulk Import Images...* | Bulk Image Picker | Multi-threaded bulk matcher and importer for local image folders. |
@@ -99,6 +106,27 @@ Omnix organizes its features into a clean, collapsible side navigation drawer ac
 | **Settings** | Application Settings | Configure General, Locations, AlbumEasy, Tools, and Importers. |
 | **About** | About Dialog | App version info, license agreements, and system diagnostics. |
 | **Exit Omnix** | Exit Action | Safely flush database buffers and exit the application. |
+
+### Organizing Your Collections: Databases vs. Categories
+
+A foundational architectural design choice in Omnix is the distinct division of responsibilities between **Databases (Workspaces)** and **Categories**:
+
+- **Databases for Macro Hobby Boundaries (Hobby Isolation):**
+  In practice, collectors should create separate databases for distinct collectible hobbies (e.g. `Stamps.db`, `Coins.db`, `Banknotes.db`). Different collecting disciplines operate on completely different ontologies:
+  - Catalog reference publishers differ entirely (e.g., Stanley Gibbons/Scott vs. Krause/RIC).
+  - Condition grading systems are specialized (e.g., *Mint Never Hinged / Lightly Hinged* vs. *F/VF/XF/AU/MS strike luster*).
+  - Physical albums, binder pages, and AlbumEasy layout configurations are independent.
+  Keeping distinct hobbies in dedicated SQLite database files ensures workspaces remain lightweight, search queries execute instantaneously, and backups or exports remain clean and isolated. Seamless switching between databases is readily available from the side navigation drawer.
+
+- **Categories for Sub-Genre Schema Specialization:**
+  Within a single hobby database (such as `Stamps.db`), **Categories** allow collectors to handle the diverse sub-genres and formats that exist within that hobby. Rather than forcing all items into a generic, rigid catalog schema:
+  - **Postage Stamps**: Track standard philatelic attributes like *Perforation*, *Watermark*, *Paper*, and *Gum Type*.
+  - **First Day Covers (FDCs)**: Define custom dynamic fields for *Cachet Maker*, *Cancel Town/City*, *Postmark Date*, and *Addressed vs. Unaddressed*.
+  - **Booklets & Panes**: Define specialized fields for *Cover Variety*, *Pane Configuration*, *Binding/Stitching*, and *Edition*.
+  - **Postal Stationery & Aerogrammes**: Track envelope knife formats, stamped impressions, and postal paper dimensions.
+  - **Presentation Packs**: Track pack serial numbers, outer packaging condition, and technical insert summaries.
+
+  Because Omnix supports dynamic schemas and category-specific UI column blueprints, switching categories immediately adapts table columns, card layouts, and entry dialogs to display the relevant fields without cluttering standard stamp records.
 
 ### Best Practices for Setting Up a New Database
 When you create a brand new database, it acts as a completely blank slate. While you can manually create Reference Data, the recommended approach is to let the system dynamically construct it during data import:
@@ -134,7 +162,7 @@ To maintain a clean and standardized catalog, Omnix uses **Reference Data**. Ref
 [![Reference Data Editor](screenshots/reference_data_editor.png)](screenshots/reference_data_editor.png)
 *Figure: Reference Data Editor for curating categories, conditions, countries, denominations, locations, and publisher catalogs.*
 
-- **Categories**: Define what types of items you are collecting (e.g., Stamps, Coins). Categories are incredibly powerful because they support custom **UI Schemas** and **Validation Schemas**. This allows you to define custom dynamic fields specifically for that category. You can also assign a **Global Default Catalog** (e.g., Michel, Scott) for the category. You can also **Import** and **Export** your schemas as JSON files to easily share or back up your configurations.
+- **Categories**: Define the specialized item types you are collecting within your database (e.g., *Postage Stamps*, *First Day Covers*, *Booklets*, *Postal Stationery*). Rather than mixing unrelated hobbies in a single database, categories allow you to tailor the data schema for different formats within a hobby. Categories are incredibly powerful because they support custom **UI Schemas** and **Validation Schemas**. This allows you to define custom dynamic fields specifically for that category (e.g. *Perforation* and *Watermark* for Stamps; *Cachet Maker* and *Cancel Town* for First Day Covers). You can also assign a **Global Default Catalog** (e.g., Michel, Scott, Stanley Gibbons) for each category, and **Import** or **Export** your schemas as JSON files to easily share or back up your configurations.
 - **Countries**: Define the countries or territories of origin for your items. Countries can also store their own default catalog overrides.
 - **Denominations**: Define historical face values and currency units (e.g., Cents, Francs, Pence) linked to countries.
 - **Currencies & Exchange Rates**: Track modern and historical transaction currencies (`currency_rate` table) with base currency flags, symbols (e.g. `USD ($)`, `GBP (£)`, `EUR (€)`, `CAD ($)`, `AUD ($)`, `CHF`), and exchange conversion rates used across multi-currency acquisition tracking.
@@ -278,7 +306,7 @@ You can view an item's details by clicking on it in the catalog, or by opening i
 [![Item Details Screen](screenshots/item_details_view.png)](screenshots/item_details_view.png)
 *Figure: Item Details Screen displaying reference catalog properties, primary image with image counter, and reference metadata.*
 
-- **Details**: Displays reference catalog properties formatted sequentially based on your custom Detail Layout (complete with Sections and Spacers).
+- **Details**: Displays reference catalog properties formatted sequentially based on your custom Detail Layout (complete with Sections and Spacers). If the item belongs to one or more Sets & Series, a dedicated **Sets & Series Membership** card displays the parent set names, completeness percentages, and the item's pro-rata allocated value calculated from the latest set valuation.
 - **Images (Unified Dual-Layer Gallery)**: Omnix features a unified image viewing experience that combines official catalog reference photos and high-resolution photos of your actual physical copies in one place:
   - **Segmented Filter Chips**: Quickly filter the gallery with chips for **All** (total count), **Catalog**, and **Inventory**.
   - **Provenance Badges**: Every photo card clearly indicates its origin using compact provenance badges: `Cat.` for official reference images, or `Inv: [Condition] • [Location]` (e.g., `Inv: VF • Safe Box 1`, or `Inv.` when no details are specified) for physical copy photos.
@@ -322,7 +350,66 @@ To maintain a clean and focused interface, editing is accessed exclusively from 
 
 ---
 
-## 4. Data Transfer & Security (Import/Export vs Backup/Restore)
+## 4. Sets & Series (Valuation & Completeness)
+
+Collecting often revolves around completing cohesive groupings—such as definitive series, annual commemorative issues, or thematic sets. Omnix provides a first-class **Sets & Series** subsystem that tracks set completeness, discovers candidate groupings automatically, records holistic set market valuations, and calculates pro-rata allocated values down to individual catalog items.
+
+### Set Types & Completeness Tracking
+Sets are categorized into five distinct domain types:
+- **Series (`SERIES`)**: Long-running definitive or thematic stamp or coin series spanning multiple denominations or years (e.g., *Great Britain Wilding Definitives 1952–1954*).
+- **Commemorative Issue (`COMMEMORATIVE_ISSUE`)**: Groups of stamps or coins issued on the same day or commemorating an event (e.g., *1953 Coronation Issue*).
+- **Thematic Set (`THEMATIC_SET`)**: Topic-oriented sets spanning disparate countries or dates (e.g., *Space Exploration 1969*).
+- **Year Set (`YEAR_SET`)**: Complete annual emissions for a given country and category.
+- **Custom / Other (`CUSTOM`)**: User-defined collectible groupings.
+
+Each set maintains:
+- Name, code, and optional description.
+- Associated Category and Country.
+- Start and end release years.
+- Expected items count (`expected_items_count`) vs. confirmed member items count (`member_items_count`).
+- Auto-discovery provenance flag (`is_auto_discovered`).
+
+**Completeness Badges**:
+Completeness is calculated as the ratio of owned items (items with at least one `OWNED` physical inventory copy) to the total expected or confirmed items:
+- **Full (100%)**: Highlighted in green with a `Complete (100%)` badge.
+- **Partial (> 0% and < 100%)**: Highlighted in amber showing exact item counts and percentage (e.g., `4 / 6 items (66.7%)`).
+- **Unstarted (0%)**: Highlighted in gray with `0 / N items (0%)`.
+
+### Heuristic Auto-Discovery & The Review Queue
+Omnix features a non-intrusive heuristic discovery engine that inspects your reference catalog to detect sets:
+1. **Series-Based Discovery**: Groups reference items where `details.Series` matches, requiring at least 2 items.
+2. **Commemorative Same-Day Discovery**: Groups reference items sharing the same `issue_date` where `details.Emission == "Commemorative"`, requiring at least 2 items.
+
+**The Candidate Review Queue**:
+- Auto-discovered candidates are never forcibly merged into your catalog without confirmation.
+- Clicking **"Auto-Discover"** in the Sets screen toolbar scans the selected category and presents candidate sets in an interactive **Candidate Review Queue** dialog.
+- For each candidate, you can review its suggested name, detected date range, and member items.
+- You can **Confirm** a candidate to promote it to a verified set, or **Dismiss** it to remove it from the review queue.
+- Items already part of confirmed sets are automatically excluded to prevent duplicate prompts.
+
+### Completeness-Driven Set Valuations
+A set can have multiple historical valuations recorded (e.g., from catalog publisher listings, auction records, or dealer price lists). Omnix evaluates the net collection value for the set based on its current completeness:
+- **At 100% Completeness**: The set is awarded its full aggregate set valuation (capturing the collector premium of possessing a complete intact set).
+- **Under 100% Completeness**: If missing member items have catalog prices, the valuation is computed as `set_valuation - sum(missing_items_catalog_prices)`. If catalog prices are unavailable or the resulting value is negative, the engine cleanly falls back to the sum of known catalog prices of owned items.
+
+### Pro-Rata Allocation Hierarchy & Remainder Cent Reconciliation
+When a holistic valuation is recorded on a set (e.g., £90.00 for a definitive series), Omnix can distribute that lump-sum value across member items using an intelligent allocation hierarchy:
+1. **Catalog Ratio (`CATALOG_RATIO`)**: Allocates value proportionally based on individual catalog reference prices (`catalog_price / total_catalog_price * set_price`).
+2. **Face Value Ratio (`FACE_VALUE_RATIO`)**: If catalog prices are unavailable, allocates proportionally based on numeric face value (`face_value_num / total_face_value * set_price`).
+3. **Equal Split (`EQUAL_SPLIT`)**: Divides the total value equally across all member items.
+4. **Lump Sum Only (`LUMP_SUM_ONLY`)**: Keeps the valuation strictly at the set level without individual item distribution.
+5. **Auto (`AUTO`)**: Automatically applies the first viable strategy (Catalog Ratio &rarr; Face Value Ratio &rarr; Equal Split).
+
+**Exact-Cent Remainder Reconciliation**:
+To prevent fractional cent drift, the valuation engine rounds each item's share down to the nearest integer cent (`floor(cents)`), sums the distributed cents, and attributes the remaining difference cent-by-cent to the highest-weight items in sequence order. The sum of allocated values always mathematically equals the total set valuation.
+
+### Adding Items from Datasets & Publishing Valuations
+- **Add Items from Saved Datasets**: Inside the **Set Details Dialog**, click the **Add from Dataset** button in the Member Reference Items section header to populate a set in bulk from any saved query/filter dataset. Omnix queries the saved filter criteria and adds all matching catalog reference items that aren't already members of the set.
+- **Publish Allocated Values to Item Price History**: When a set has recorded valuations and member items, clicking **Publish Allocated Values to Item Price History** writes each member's pro-rata allocated valuation directly into the reference item's price history table (`ESTIMATE` price type, noting the set name and valuation date in `source_notes`). This seamlessly links set-level market valuations to individual item price tracking, reports, and portfolio valuation charts.
+
+---
+
+## 5. Data Transfer & Security (Import/Export vs Backup/Restore)
 
 Omnix handles your data through two distinct paradigms: **Backup/Restore** and **Data Import/Export**. Understanding the difference is key to keeping your data safe and shareable.
 
@@ -378,7 +465,7 @@ Omnix features a powerful, multi-threaded Bulk Image Importer to help you quickl
 
 ---
 
-## 5. Dynamic Data Mapping: Category Schema vs. Transformation Rules
+## 6. Dynamic Data Mapping: Category Schema vs. Transformation Rules
 
 Omnix is built to be extremely flexible. Because collectibles range wildly in their properties (a Stamp has a Watermark, a Coin has a Weight, a Banknote has a Signature), Omnix does not hardcode these properties into the database. 
 
@@ -452,7 +539,7 @@ While they serve different purposes, both systems ultimately ensure data is avai
 | **Category Schema** | During Import & Dynamically on UI load | Yes (Baked state for fast searching) | Formatting display fields, grouping UI components, instant visual retroactive changes. |
 | **Transformation Rules** | During Import & Retroactively via Settings | Yes (Permanent record) | Data mapping, source-specific fallbacks, cleaning up messy external properties. |
 
-## 6. Page Sets & Printing
+## 7. Page Sets & Printing
 
 Omnix integrates directly with AlbumEasy to generate professional, printable PDF albums of your collections. 
 Because AlbumEasy uses simple text files to generate its layouts, Omnix acts as a dynamic templating engine that automatically injects your collection data into those files.
@@ -680,7 +767,7 @@ PAGE_TEXT_CENTRE ({{ element.font_family }} {{ element.font_size }} "{{ element.
 
 ---
 
-## 7. Templated Reporting System & Static Website Creator
+## 8. Templated Reporting System & Static Website Creator
 
 Omnix features an extensible, Pebble-based reporting and static website creator engine. Accessible directly from the main navigation drawer under **Page Sets & Reports → Reports**, this system empowers collectors to generate formatted valuation documents, physical audit checklists, want lists, gain/loss accounting reports, spreadsheet exports, and even publish full static web showcases or Astro/Hugo static site generator bundles.
 
@@ -764,7 +851,7 @@ From the **Reports Screen**, you can:
 
 ---
 
-## 8. Inventory Allocation, Lifecycle & Physical Locations
+## 9. Inventory Allocation, Lifecycle & Physical Locations
 
 Omnix provides a comprehensive system for managing your physical collection, tracking condition grades, recording financial metrics, managing storage locations, and curating photos of your actual specimens. Omnix completely decouples physical inventory storage from digital album layout templates (**Page Sets**).
 
@@ -864,7 +951,7 @@ To place catalog reference items onto digital pages for printing:
 
 ---
 
-## 9. Settings & External Tools
+## 10. Settings & External Tools
 
 The **Settings** screen (accessible via the navigation drawer or top menu) lets you configure application-wide preferences across five dedicated tabs:
 
@@ -932,7 +1019,7 @@ The **Importers** tab allows you to configure custom JavaScript importer scripts
 
 ---
 
-## 10. Appendix: Database Design Architecture
+## 11. Appendix: Database Design Architecture
 
 This document outlines the architectural decisions and design patterns used in the Omnix database (`Collectibles.sq`), which is powered by SQLDelight in a Kotlin Multiplatform environment.
 
@@ -981,12 +1068,14 @@ The database is logically divided into distinct layers to enforce separation of 
 4. **Presentation Layer:** The Page Set Engine (`page_set`, `printable_page`, `page_element`), completely decoupled from physical inventory.
 5. **Reporting & SSG Publishing Layer:** The Templated Reporting Engine (`report_definition` and `report_definition_view`). Stores report definitions, SQL criteria, output format (`HTML`, `CSV`, `MARKDOWN`, `JSON`), and execution mode (`SINGLE_FILE`, `DIRECTORY_BUNDLE`).
 6. **Market Valuation & Currencies Layer:** `currency_rate` (currency codes, names, symbols, base flags, and exchange rates) and `item_price_history` (historical pricing trends and valuations over time).
-7. **Settings Layer (Hybrid Architecture):** Data-driven configurations (transformation rules, UI blueprints) live in `system_settings`, while device-specific preferences live in OS-native storage.
+7. **Sets & Series Valuation Layer:** `collectible_set`, `collectible_set_item`, and `collectible_set_valuation`. Tracks definitive series, commemorative issues, and custom sets with historical set valuations and pro-rata distribution modes.
+8. **Settings Layer (Hybrid Architecture):** Data-driven configurations (transformation rules, UI blueprints) live in `system_settings`, while device-specific preferences live in OS-native storage.
 
 ### 4. High-Performance SQL Views
 
 To eliminate redundant SQL joins and simplify query execution across screens, the database schema provides specialized, pre-compiled SQL views:
 - **`reference_item_view`**: Joins reference items with category schemas, countries, publisher codes, catalog names, variant links, and derives `primary_image_path`.
+- **`collectible_set_view`**: Denormalizes collectible sets with category and country metadata, calculates total member item count, and joins latest set market valuation details (`latest_valuation_price`, `currency`, `valuation_date`, and `distribution_mode`).
 - **`inventory_item_location_view`**: Connects physical items and quantities directly with their physical storage locations.
 - **`inventory_item_view`**: The master inventory browsing projection. Joins `inventory_item` with `condition_grade` and `reference_item_view`. Exposes financial metrics (`current_value`, `acquired_from`, `sold_price`, `sold_date`, `disposition_notes`) and calculates:
   - **`realized_gain_loss`**: Evaluated as `CASE WHEN sold_price IS NOT NULL AND purchase_price IS NOT NULL THEN sold_price - purchase_price ELSE NULL END`.
@@ -1014,7 +1103,7 @@ The Omnix database deliberately trades some traditional strict relational normal
 
 ---
 
-## 11. Appendix: Formula Engine
+## 12. Appendix: Formula Engine
 
 The Formula Engine allows you to create dynamically calculated fields across your catalog by using interpolation expressions like `${Field Name}`. The engine automatically maps your readable input variables directly into the internal SQL database model properties.
 

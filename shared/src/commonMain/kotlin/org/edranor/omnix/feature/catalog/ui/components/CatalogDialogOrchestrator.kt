@@ -132,12 +132,47 @@ fun CatalogDialogOrchestrator(
         },
     )
 
+    val datasetExportLauncher =
+        org.edranor.omnix.feature.catalog.ui.rememberDatasetExportLauncher { success, path ->
+            if (success && path != null) {
+                val fileName = path.substringAfterLast('/').substringAfterLast('\\')
+                coroutineScope.launch { snackbarHostState.showSnackbar("Datasets exported to $fileName") }
+            }
+        }
+    val datasetImportLauncher =
+        org.edranor.omnix.feature.catalog.ui.rememberDatasetImportLauncher { content ->
+            if (content != null) {
+                coroutineScope.launch {
+                    val count = datasetsViewModel.importDatasetsJson(content)
+                    snackbarHostState.showSnackbar("Imported $count datasets")
+                }
+            }
+        }
+
     ManageDatasetsDialog(
         showDialog = showManageDatasetsDialog,
         savedDatasets = savedDatasets,
         onDismissRequest = { onShowManageDatasetsDialogChange(false) },
         onRenameClick = { dataset -> datasetToRename = dataset },
         onDeleteClick = { dataset -> datasetToDelete = dataset },
+        onExportClick = { selectedIds ->
+            coroutineScope.launch {
+                val json = datasetsViewModel.exportDatasetsJson(selectedIds)
+                val timestamp = org.edranor.omnix.core.utils.getFormattedTimestamp()
+                val fileName =
+                    if (selectedIds != null && selectedIds.size == 1) {
+                        val singleDs = savedDatasets.find { it.id in selectedIds }
+                        val sanitized = singleDs?.name?.replace(" ", "_")?.replace(Regex("[^a-zA-Z0-9_-]"), "") ?: "single"
+                        "omnix_dataset_${sanitized}_$timestamp.json"
+                    } else {
+                        "omnix_datasets_$timestamp.json"
+                    }
+                datasetExportLauncher(json, fileName)
+            }
+        },
+        onImportClick = {
+            datasetImportLauncher()
+        },
     )
 
     BulkDeleteDialog(

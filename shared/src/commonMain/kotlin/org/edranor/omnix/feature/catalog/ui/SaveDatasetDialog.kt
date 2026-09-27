@@ -17,50 +17,91 @@
 
 package org.edranor.omnix.feature.catalog.ui
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import omnix.shared.generated.resources.*
+import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 
+/**
+ * Dialog allowing the user to save the current search and filter criteria as a named dataset.
+ */
 @Composable
 fun SaveDatasetDialog(
-    existingDatasets: List<org.edranor.omnix.feature.catalog.domain.SavedDatasetModel>,
+    existingDatasets: List<SavedDatasetModel>,
     hasActiveSort: Boolean,
     onDismiss: () -> Unit,
     onSaveNew: (String, Boolean) -> Unit,
     onUpdateExisting: (String, Boolean) -> Unit,
 ) {
-    var isNew by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
-    var newName by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
-    var selectedDatasetId by androidx.compose.runtime.remember {
-        androidx.compose.runtime.mutableStateOf(existingDatasets.firstOrNull()?.id)
+    var isNew by remember { mutableStateOf(true) }
+    var newName by remember { mutableStateOf("") }
+    var selectedDatasetId by remember {
+        mutableStateOf(existingDatasets.firstOrNull()?.id)
     }
-    var includeSort by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(hasActiveSort) }
+    var includeSort by remember { mutableStateOf(hasActiveSort) }
 
-    androidx.compose.material3.AlertDialog(
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(isNew) {
+        if (isNew) {
+            focusRequester.requestFocus()
+        }
+    }
+
+    val canSave = (isNew && newName.isNotBlank()) || (!isNew && selectedDatasetId != null)
+
+    val handleSave = {
+        if (isNew && newName.isNotBlank()) {
+            onSaveNew(newName.trim(), includeSort)
+        } else if (!isNew) {
+            selectedDatasetId?.let { onUpdateExisting(it, includeSort) }
+        }
+    }
+
+    AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (isNew) "Save Dataset" else "Update Dataset") },
         text = {
             Column {
                 if (existingDatasets.isNotEmpty()) {
-                    androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.material3.RadioButton(selected = isNew, onClick = { isNew = true })
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = isNew, onClick = { isNew = true })
                         Text("Save as New")
                     }
-                    androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.material3.RadioButton(selected = !isNew, onClick = { isNew = false })
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = !isNew, onClick = { isNew = false })
                         Text("Overwrite Existing")
                     }
                 }
@@ -71,11 +112,34 @@ fun SaveDatasetDialog(
                         onValueChange = { newName = it },
                         label = { Text("Dataset Name") },
                         singleLine = true,
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .focusRequester(focusRequester)
+                                .onKeyEvent {
+                                    if (it.key == Key.Enter && it.type == KeyEventType.KeyUp) {
+                                        if (canSave) {
+                                            handleSave()
+                                        }
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions =
+                            KeyboardActions(
+                                onDone = {
+                                    if (canSave) {
+                                        handleSave()
+                                    }
+                                },
+                            ),
                     )
                 } else if (existingDatasets.isNotEmpty()) {
-                    var expanded by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                    var expanded by remember { mutableStateOf(false) }
                     Box {
-                        androidx.compose.material3.OutlinedButton(onClick = { expanded = true }) {
+                        OutlinedButton(onClick = { expanded = true }) {
                             Text(existingDatasets.find { it.id == selectedDatasetId }?.name ?: "Select Dataset")
                         }
                         DropdownMenu(
@@ -98,7 +162,7 @@ fun SaveDatasetDialog(
                 if (hasActiveSort) {
                     Spacer(modifier = Modifier.height(16.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.material3.Checkbox(
+                        Checkbox(
                             checked = includeSort,
                             onCheckedChange = { includeSort = it },
                         )
@@ -109,15 +173,12 @@ fun SaveDatasetDialog(
             }
         },
         confirmButton = {
-            TextButton(
-                onClick = {
-                    if (isNew && newName.isNotBlank()) {
-                        onSaveNew(newName, includeSort)
-                    } else if (!isNew) {
-                        selectedDatasetId?.let { onUpdateExisting(it, includeSort) }
-                    }
-                },
-            ) { Text(if (isNew) "Save" else "Update") }
+            Button(
+                onClick = handleSave,
+                enabled = canSave,
+            ) {
+                Text(if (isNew) "Save" else "Update")
+            }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancel") }

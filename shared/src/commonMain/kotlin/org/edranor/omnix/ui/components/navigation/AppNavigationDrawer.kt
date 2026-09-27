@@ -163,31 +163,31 @@ fun AppNavigationDrawer(
 
                 HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
 
-                var pageSetsMenuExpanded by remember { mutableStateOf(false) }
+                var collectionsMenuExpanded by remember { mutableStateOf(false) }
                 NavigationDrawerItem(
-                    label = { Text("Page Sets & Reports") },
+                    label = { Text("Collections") },
                     selected =
-                        currentDestination == AppDestination.PageSets ||
+                        currentDestination is AppDestination.Sets ||
+                            currentDestination == AppDestination.PageSets ||
                             currentDestination is AppDestination.Templates ||
-                            currentDestination is AppDestination.Reports ||
                             currentDestination is AppDestination.PageSetEditor ||
                             currentDestination is AppDestination.PageEditor,
-                    onClick = { pageSetsMenuExpanded = !pageSetsMenuExpanded },
+                    onClick = { collectionsMenuExpanded = !collectionsMenuExpanded },
                     modifier = Modifier.padding(Dimens.paddingSmall),
                     badge = {
                         Icon(
-                            imageVector = if (pageSetsMenuExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                            imageVector = if (collectionsMenuExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
                             contentDescription = null,
                         )
                     },
                 )
-                if (pageSetsMenuExpanded) {
+                if (collectionsMenuExpanded) {
                     NavigationDrawerItem(
-                        label = { Text("Reports") },
-                        selected = currentDestination is AppDestination.Reports,
+                        label = { Text("Sets & Series") },
+                        selected = currentDestination is AppDestination.Sets,
                         onClick = {
                             scope.launch { drawerState.close() }
-                            onNavigate(AppDestination.Reports())
+                            onNavigate(AppDestination.Sets())
                         },
                         modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                     )
@@ -213,6 +213,18 @@ fun AppNavigationDrawer(
                         modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                     )
                 }
+
+                HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
+
+                NavigationDrawerItem(
+                    label = { Text("Reports") },
+                    selected = currentDestination is AppDestination.Reports,
+                    onClick = {
+                        scope.launch { drawerState.close() }
+                        onNavigate(AppDestination.Reports())
+                    },
+                    modifier = Modifier.padding(Dimens.paddingSmall),
+                )
 
                 HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
 

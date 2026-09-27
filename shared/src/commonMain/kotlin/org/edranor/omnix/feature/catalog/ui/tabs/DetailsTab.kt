@@ -46,6 +46,8 @@ fun DetailsTab(
     aliases: List<String> = emptyList(),
     imageBackground: String = "white",
     columnAlignments: Map<String, ColumnAlignment> = emptyMap(),
+    parentSets: List<org.edranor.omnix.feature.catalog.domain.CollectibleSetModel> = emptyList(),
+    parentSetAllocatedValues: Map<String, Double> = emptyMap(),
 ) {
     Column(
         modifier =
@@ -55,6 +57,56 @@ fun DetailsTab(
                 .padding(horizontal = Dimens.paddingLarge, vertical = Dimens.paddingLarge),
         verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
     ) {
+        if (parentSets.isNotEmpty()) {
+            androidx.compose.material3.Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors =
+                    androidx.compose.material3.CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    ),
+            ) {
+                Column(modifier = Modifier.padding(Dimens.paddingMedium)) {
+                    Text(
+                        "Parent Collectible Sets",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    parentSets.forEach { set ->
+                        val allocated = parentSetAllocatedValues[set.id]
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column {
+                                Text(set.name, style = MaterialTheme.typography.bodyMedium)
+                                val sub =
+                                    buildList {
+                                        add(set.setType)
+                                        set.latestValuationPrice?.let {
+                                            add("Set Valuation: ${set.latestValuationCurrency ?: "USD"} $it")
+                                        }
+                                    }.joinToString(" • ")
+                                Text(
+                                    sub,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            if (allocated != null) {
+                                Text(
+                                    "Allocated: ${set.latestValuationCurrency ?: "USD"} $allocated",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         val sectionsToRender =
             remember(schema, detailSettings, item) {
                 computeDetailLayoutSections(schema, detailSettings, item)

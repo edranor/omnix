@@ -336,6 +336,8 @@ fun ReferenceItemDetailsScreen(
                                             tagsFieldName = tagsFieldName,
                                             aliases = aliases,
                                             imageBackground = layoutState.detailSettings.imageBackground ?: layoutState.defaultImageBackground,
+                                            parentSets = state.parentSets,
+                                            parentSetAllocatedValues = state.parentSetAllocatedValues,
                                         )
                                     }
                                     "Images" ->

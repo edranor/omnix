@@ -1,0 +1,233 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.catalog.presentation
+
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.feature.catalog.data.CollectibleSetRepositoryImpl
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class AddToSetViewModelTest {
+    private val testDispatcher = UnconfinedTestDispatcher()
+    private lateinit var database: OmnixDatabase
+    private lateinit var setRepository: CollectibleSetRepositoryImpl
+    private lateinit var viewModel: AddToSetViewModel
+
+    @Before
+    fun setup() {
+        Dispatchers.setMain(testDispatcher)
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        OmnixDatabase.Schema.create(driver)
+        database = OmnixDatabase(driver)
+        database.collectiblesQueries.insertCategory("cat-stamps", "stamps", "Stamps", "[]", "[]", null)
+        database.collectiblesQueries.insertCategory("cat-coins", "coins", "Coins", "[]", "[]", null)
+        setRepository = CollectibleSetRepositoryImpl(database, testDispatcher)
+        viewModel = AddToSetViewModel(setRepository)
+    }
+
+    private fun insertTestItem(
+        id: String,
+        categoryId: String = "cat-stamps",
+    ) {
+        database.collectiblesQueries.insertReferenceItem(
+            id = id,
+            category_id = categoryId,
+            country_id = null,
+            title = "Test Item $id",
+            issue_year = 1952,
+            issue_date = null,
+            issue_date_num = null,
+            face_value = null,
+            face_value_num = null,
+            denomination_id = null,
+            data_source_id = null,
+            data_source_item_id = null,
+            details = "{}",
+        )
+    }
+
+    @After
+    fun teardown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun testLoadSetsForCategory() =
+        runTest {
+            val set1 =
+                CollectibleSetModel(
+                    id = "set-cat-1",
+                    categoryId = "cat-stamps",
+                    name = "King George VI Definitives",
+                    description = "Definitives",
+                )
+            val set2 =
+                CollectibleSetModel(
+                    id = "set-cat-2",
+                    categoryId = "cat-coins",
+                    name = "Silver Sovereigns",
+                )
+            setRepository.saveSet(set1)
+            setRepository.saveSet(set2)
+
+            viewModel.loadSets("cat-stamps")
+
+            val state = viewModel.state.value
+            assertEquals(1, state.availableSets.size)
+            assertEquals("set-cat-1", state.availableSets.first().id)
+            assertEquals("set-cat-1", state.selectedSetId)
+            assertFalse(state.isCreatingNewSet)
+        }
+
+    @Test
+    fun testAddSingleItemToExistingSet() =
+        runTest {
+            insertTestItem("item-101")
+            val set =
+                CollectibleSetModel(
+                    id = "set-1",
+                    categoryId = "cat-stamps",
+                    name = "1943 Definitives",
+                )
+            setRepository.saveSet(set)
+            viewModel.loadSets("cat-stamps")
+
+            var successSetName: String? = null
+            viewModel.addItemsToSet(
+                itemIds = listOf("item-101"),
+                categoryId = "cat-stamps",
+                onSuccess = { successSetName = it },
+                onError = {},
+            )
+
+            assertEquals("1943 Definitives", successSetName)
+            val memberItems = setRepository.getSetItems("set-1").first()
+            assertEquals(1, memberItems.size)
+            assertEquals("item-101", memberItems.first().referenceItemId)
+        }
+
+    @Test
+    fun testAddMultipleItemsToExistingSet() =
+        runTest {
+            insertTestItem("item-1")
+            insertTestItem("item-2")
+            insertTestItem("item-3")
+            val set =
+                CollectibleSetModel(
+                    id = "set-bulk",
+                    categoryId = "cat-stamps",
+                    name = "Bulk Target Set",
+                )
+            setRepository.saveSet(set)
+            viewModel.loadSets("cat-stamps")
+
+            var successSetName: String? = null
+            viewModel.addItemsToSet(
+                itemIds = listOf("item-1", "item-2", "item-3"),
+                categoryId = "cat-stamps",
+                onSuccess = { successSetName = it },
+                onError = {},
+            )
+
+            assertEquals("Bulk Target Set", successSetName)
+            val memberItems = setRepository.getSetItems("set-bulk").first()
+            assertEquals(3, memberItems.size)
+            val ids = memberItems.map { it.referenceItemId }
+            assertTrue(ids.containsAll(listOf("item-1", "item-2", "item-3")))
+        }
+
+    @Test
+    fun testCreateNewSetAndAddItems() =
+        runTest {
+            insertTestItem("item-alpha")
+            insertTestItem("item-beta")
+            viewModel.loadSets("cat-stamps")
+            viewModel.setCreatingNewSet(true)
+            viewModel.setNewSetName("New Created Set")
+            viewModel.setNewSetSeries("Definitives")
+            viewModel.setNewSetExpectedCount("12")
+
+            var successSetName: String? = null
+            viewModel.addItemsToSet(
+                itemIds = listOf("item-alpha", "item-beta"),
+                categoryId = "cat-stamps",
+                onSuccess = { successSetName = it },
+                onError = {},
+            )
+
+            assertEquals("New Created Set", successSetName)
+
+            val sets = setRepository.getSetsByCategory("cat-stamps").first()
+            val created = sets.find { it.name == "New Created Set" }
+            assertNotNull(created)
+            assertEquals("Definitives", created.description)
+            assertEquals(12L, created.expectedItemsCount)
+
+            val memberItems = setRepository.getSetItems(created.id).first()
+            assertEquals(2, memberItems.size)
+            val ids = memberItems.map { it.referenceItemId }
+            assertTrue(ids.containsAll(listOf("item-alpha", "item-beta")))
+        }
+
+    @Test
+    fun testEmptySetNameValidation() =
+        runTest {
+            viewModel.setCreatingNewSet(true)
+            viewModel.setNewSetName("   ")
+
+            var errorMessage: String? = null
+            viewModel.addItemsToSet(
+                itemIds = listOf("item-1"),
+                categoryId = "cat-stamps",
+                onSuccess = {},
+                onError = { errorMessage = it },
+            )
+
+            assertEquals("Set name cannot be empty", errorMessage)
+            assertEquals("Set name cannot be empty", viewModel.state.value.errorMessage)
+        }
+
+    @Test
+    fun testEmptyItemsValidation() =
+        runTest {
+            var errorMessage: String? = null
+            viewModel.addItemsToSet(
+                itemIds = emptyList(),
+                categoryId = "cat-stamps",
+                onSuccess = {},
+                onError = { errorMessage = it },
+            )
+
+            assertEquals("No items selected to add to set", errorMessage)
+        }
+}

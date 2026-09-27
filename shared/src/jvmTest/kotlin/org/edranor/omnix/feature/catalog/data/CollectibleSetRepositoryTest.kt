@@ -1,0 +1,452 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.catalog.data
+
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetValuationModel
+import org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
+import org.junit.Before
+import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+class CollectibleSetRepositoryTest {
+    private lateinit var database: OmnixDatabase
+    private lateinit var repository: CollectibleSetRepository
+
+    @Before
+    fun setup() {
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        OmnixDatabase.Schema.create(driver)
+        driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+        database = OmnixDatabase(driver)
+        repository = CollectibleSetRepository(database, UnconfinedTestDispatcher())
+
+        database.collectiblesQueries.insertCategory("cat1", "stamps", "Stamps", "[]", "[]", null)
+        database.collectiblesQueries.insertCategory("cat2", "coins", "Coins", "[]", "[]", null)
+
+        database.collectiblesQueries.insertCountry("co_gb", "Great Britain", "GB", "United Kingdom")
+
+        database.collectiblesQueries.insertCurrencyRate("USD", "US Dollar", "$", 1.0, 1L)
+        database.collectiblesQueries.insertCurrencyRate("GBP", "British Pound", "£", 0.79, 0L)
+
+        // Seed some reference items
+        database.collectiblesQueries.insertReferenceItem(
+            id = "item_1",
+            category_id = "cat1",
+            country_id = "co_gb",
+            title = "1/2d Wilding",
+            issue_year = 1952,
+            issue_date = "1952-12-05",
+            issue_date_num = 19521205,
+            face_value = "1/2d",
+            face_value_num = 0.5,
+            denomination_id = null,
+            data_source_id = null,
+            data_source_item_id = null,
+            details = """{"Series": "Wilding Definitives", "Emission": "Definitive"}""",
+        )
+        database.collectiblesQueries.insertReferenceItem(
+            id = "item_2",
+            category_id = "cat1",
+            country_id = "co_gb",
+            title = "1d Wilding",
+            issue_year = 1952,
+            issue_date = "1952-12-05",
+            issue_date_num = 19521205,
+            face_value = "1d",
+            face_value_num = 1.0,
+            denomination_id = null,
+            data_source_id = null,
+            data_source_item_id = null,
+            details = """{"Series": "Wilding Definitives", "Emission": "Definitive"}""",
+        )
+    }
+
+    @Test
+    fun testSaveAndGetCollectibleSets() =
+        runTest {
+            val setModel =
+                CollectibleSetModel(
+                    id = "set_wilding",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    name = "Wilding Definitives",
+                    setType = "SERIES",
+                    expectedItemsCount = 18,
+                )
+
+            val id = repository.saveSet(setModel)
+            assertEquals("set_wilding", id)
+
+            val allSets = repository.getAllSets().first()
+            assertEquals(1, allSets.size)
+            assertEquals("Wilding Definitives", allSets[0].name)
+            assertEquals("Stamps", allSets[0].categoryName)
+            assertEquals("Great Britain", allSets[0].countryName)
+
+            val setById = repository.getSetById("set_wilding").first()
+            assertNotNull(setById)
+            assertEquals("Wilding Definitives", setById.name)
+
+            val cat2Sets = repository.getSetsByCategory("cat2").first()
+            assertTrue(cat2Sets.isEmpty())
+        }
+
+    @Test
+    fun testSetMemberItemsManagement() =
+        runTest {
+            val setModel = CollectibleSetModel(id = "set_1", categoryId = "cat1", name = "Test Set")
+            repository.saveSet(setModel)
+
+            // Add members
+            repository.setItems("set_1", listOf("item_1", "item_2"))
+            var items = repository.getSetItems("set_1").first()
+            assertEquals(2, items.size)
+            assertEquals("item_1", items[0].referenceItemId)
+            assertEquals("1/2d Wilding", items[0].title)
+
+            // Verify reverse query: get sets for reference item
+            val setsForItem = repository.getSetsForReferenceItem("item_1").first()
+            assertEquals(1, setsForItem.size)
+            assertEquals("set_1", setsForItem[0].id)
+
+            // Remove one item
+            repository.removeItemFromSet("set_1", "item_1")
+            items = repository.getSetItems("set_1").first()
+            assertEquals(1, items.size)
+            assertEquals("item_2", items[0].referenceItemId)
+
+            // Add back with addItemToSet
+            repository.addItemToSet("set_1", "item_1", 2)
+            items = repository.getSetItems("set_1").first()
+            assertEquals(2, items.size)
+        }
+
+    @Test
+    fun testValuationCrud() =
+        runTest {
+            val setModel = CollectibleSetModel(id = "set_1", categoryId = "cat1", name = "Test Set")
+            repository.saveSet(setModel)
+
+            val valuation =
+                CollectibleSetValuationModel(
+                    id = "val_1",
+                    setId = "set_1",
+                    price = 75.0,
+                    currency = "GBP",
+                    valuationDate = "2026-09-01",
+                    valuationDateNum = 20260901,
+                    valuationType = "CATALOG",
+                    distributionMode = "CATALOG_RATIO",
+                )
+
+            val valId = repository.saveValuation(valuation)
+            assertEquals("val_1", valId)
+
+            var valuations = repository.getValuationsForSet("set_1").first()
+            assertEquals(1, valuations.size)
+            assertEquals(75.0, valuations[0].price)
+            assertEquals("GBP", valuations[0].currency)
+
+            // Verify view rolled up latest valuation
+            val setWithVal = repository.getSetById("set_1").first()
+            assertNotNull(setWithVal)
+            assertEquals(75.0, setWithVal.latestValuationPrice)
+            assertEquals("GBP", setWithVal.latestValuationCurrency)
+
+            // Delete valuation
+            repository.deleteValuation("val_1")
+            valuations = repository.getValuationsForSet("set_1").first()
+            assertTrue(valuations.isEmpty())
+        }
+
+    @Test
+    fun testUpdatingExistingSetPreservesItemsAndValuations() =
+        runTest {
+            val setModel = CollectibleSetModel(id = "set_update_test", categoryId = "cat1", name = "Initial Name")
+            repository.saveSet(setModel)
+            repository.addItemToSet("set_update_test", "item_1")
+            repository.saveValuation(
+                CollectibleSetValuationModel(
+                    id = "val_update_test",
+                    setId = "set_update_test",
+                    price = 100.0,
+                    valuationDate = "2026-09-01",
+                ),
+            )
+
+            assertEquals(1, repository.getSetItems("set_update_test").first().size)
+            assertEquals(1, repository.getValuationsForSet("set_update_test").first().size)
+
+            // Update set name
+            repository.saveSet(setModel.copy(name = "Updated Name"))
+
+            val items = repository.getSetItems("set_update_test").first()
+            val vals = repository.getValuationsForSet("set_update_test").first()
+            assertEquals(1, items.size, "Items should NOT be deleted when updating a set!")
+            assertEquals(1, vals.size, "Valuations should NOT be deleted when updating a set!")
+        }
+
+    @Test
+    fun testDeleteSetCascadesItemsAndValuations() =
+        runTest {
+            val setModel = CollectibleSetModel(id = "set_del", categoryId = "cat1", name = "To Delete")
+            repository.saveSet(setModel)
+            repository.addItemToSet("set_del", "item_1")
+            repository.saveValuation(
+                CollectibleSetValuationModel(
+                    id = "v_del",
+                    setId = "set_del",
+                    price = 50.0,
+                    valuationDate = "2026-01-01",
+                ),
+            )
+
+            assertEquals(1, repository.getSetItems("set_del").first().size)
+            assertEquals(1, repository.getValuationsForSet("set_del").first().size)
+
+            repository.deleteSet("set_del")
+
+            assertNull(repository.getSetById("set_del").first())
+            assertTrue(repository.getSetItems("set_del").first().isEmpty())
+            assertTrue(repository.getValuationsForSet("set_del").first().isEmpty())
+        }
+
+    @Test
+    fun testAutoDiscoveryFlowAndConfirmation() =
+        runTest {
+            // item_1 and item_2 have {"Series": "Wilding Definitives"} in details
+            val candidates = repository.discoverCandidates("cat1")
+            assertEquals(1, candidates.size)
+            val candidate = candidates[0]
+            assertEquals("Wilding Definitives", candidate.name)
+            assertEquals(2, candidate.items.size)
+
+            // Confirm set
+            val created = repository.confirmDiscoveredSet(candidate, listOf("item_1", "item_2"))
+            assertNotNull(created.id)
+            assertTrue(created.isAutoDiscovered)
+
+            val itemsInDb = repository.getSetItems(created.id).first()
+            assertEquals(2, itemsInDb.size)
+
+            // Running discovery again should filter out this already confirmed set
+            val candidatesAfter = repository.discoverCandidates("cat1")
+            assertTrue(candidatesAfter.isEmpty())
+        }
+
+    @Test
+    fun testApplyAllocatedValuationsToPriceHistory() =
+        runTest {
+            val valuation =
+                CollectibleSetValuationModel(
+                    id = "val_alloc_1",
+                    setId = "set_alloc",
+                    price = 75.0,
+                    currency = "USD",
+                    valuationDate = "2026-05-10",
+                    valuationDateNum = 20260510L,
+                )
+            val allocated =
+                mapOf(
+                    "item_1" to 25.0,
+                    "item_2" to 50.0,
+                )
+
+            val count =
+                repository.applyAllocatedValuationsToPriceHistory(
+                    setId = "set_alloc",
+                    allocatedValues = allocated,
+                    valuation = valuation,
+                    setName = "Wilding Definitives",
+                )
+            assertEquals(2, count)
+
+            val pricesItem1 = database.collectiblesQueries.getPriceHistoryForReferenceItem("item_1").executeAsList()
+            assertEquals(1, pricesItem1.size)
+            assertEquals(25.0, pricesItem1[0].price)
+            assertEquals("USD", pricesItem1[0].currency)
+            assertEquals("ESTIMATE", pricesItem1[0].price_type)
+            assertEquals("Allocated from set: Wilding Definitives", pricesItem1[0].source_notes)
+
+            val pricesItem2 = database.collectiblesQueries.getPriceHistoryForReferenceItem("item_2").executeAsList()
+            assertEquals(1, pricesItem2.size)
+            assertEquals(50.0, pricesItem2[0].price)
+            assertEquals("USD", pricesItem2[0].currency)
+            assertEquals("ESTIMATE", pricesItem2[0].price_type)
+            assertEquals("Allocated from set: Wilding Definitives", pricesItem2[0].source_notes)
+
+            // Re-apply (e.g. user clicks "Publish Allocated Values" multiple times or with updated valuation)
+            val updatedValuation = valuation.copy(price = 90.0)
+            val updatedAllocated = mapOf("item_1" to 30.0, "item_2" to 60.0)
+            repository.applyAllocatedValuationsToPriceHistory(
+                setId = "set_alloc",
+                allocatedValues = updatedAllocated,
+                valuation = updatedValuation,
+                setName = "Wilding Definitives",
+            )
+
+            val pricesItem1After = database.collectiblesQueries.getPriceHistoryForReferenceItem("item_1").executeAsList()
+            assertEquals(1, pricesItem1After.size, "Should not duplicate price history on multiple publish clicks")
+            assertEquals(30.0, pricesItem1After[0].price)
+
+            val pricesItem2After = database.collectiblesQueries.getPriceHistoryForReferenceItem("item_2").executeAsList()
+            assertEquals(1, pricesItem2After.size, "Should not duplicate price history on multiple publish clicks")
+            assertEquals(60.0, pricesItem2After[0].price)
+        }
+
+    @Test
+    fun testSetMemberItemsSortedByCatRef() =
+        runTest {
+            database.collectiblesQueries.insertPublisher("pub_sg", "SG", "Stanley Gibbons")
+            database.collectiblesQueries.insertCountryDefaultPublisher("co_gb", "cat1", "pub_sg")
+
+            database.collectiblesQueries.insertReferenceItem(
+                id = "item_10",
+                category_id = "cat1",
+                country_id = "co_gb",
+                title = "10d Wilding",
+                issue_year = 1952,
+                issue_date = "1952-12-05",
+                issue_date_num = 19521205,
+                face_value = "10d",
+                face_value_num = 10.0,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = """{"Series": "Wilding Definitives"}""",
+            )
+
+            // Assign catalog codes: item_1 -> SG 515, item_2 -> SG 516, item_10 -> SG 520
+            database.collectiblesQueries.insertPublisherCode("item_1", "pub_sg", "SG 515")
+            database.collectiblesQueries.insertPublisherCode("item_2", "pub_sg", "SG 516")
+            database.collectiblesQueries.insertPublisherCode("item_10", "pub_sg", "SG 520")
+
+            val setModel = CollectibleSetModel(id = "set_sort_test", categoryId = "cat1", name = "Sort Test Set")
+            repository.saveSet(setModel)
+
+            // Add in reverse order: item_10, item_2, item_1
+            repository.setItems("set_sort_test", listOf("item_10", "item_2", "item_1"))
+
+            val items = repository.getSetItems("set_sort_test").first()
+            assertEquals(3, items.size)
+            // Should be sorted naturally by Cat Ref: SG 515, SG 516, SG 520
+            assertEquals("item_1", items[0].referenceItemId)
+            assertEquals("SG 515", items[0].catalogCode)
+
+            assertEquals("item_2", items[1].referenceItemId)
+            assertEquals("SG 516", items[1].catalogCode)
+
+            assertEquals("item_10", items[2].referenceItemId)
+            assertEquals("SG 520", items[2].catalogCode)
+        }
+
+    @Test
+    fun testOwnedItemsCountReflectsInventory() =
+        runTest {
+            val setModel =
+                CollectibleSetModel(
+                    id = "set_owned_test",
+                    categoryId = "cat1",
+                    name = "Owned Count Test",
+                    expectedItemsCount = 2,
+                )
+            repository.saveSet(setModel)
+            repository.setItems("set_owned_test", listOf("item_1", "item_2"))
+
+            // Initially, 0 items are owned in inventory
+            val initialSet = repository.getSetById("set_owned_test").first()
+            assertNotNull(initialSet)
+            assertEquals(0L, initialSet.ownedItemsCount)
+
+            // Add item_1 to inventory with status OWNED
+            database.collectiblesQueries.insertInventoryItem(
+                id = "inv_1",
+                reference_item_id = "item_1",
+                condition_id = null,
+                status = "OWNED",
+                custom_attributes = "{}",
+                acquisition_date = "2024-01-01",
+                acquisition_date_num = 20240101,
+                acquired_from = null,
+                sold_date = null,
+                sold_date_num = null,
+                sold_to = null,
+                disposition_notes = null,
+            )
+
+            val setAfterOne = repository.getSetById("set_owned_test").first()
+            assertNotNull(setAfterOne)
+            assertEquals(1L, setAfterOne.ownedItemsCount)
+
+            // Add non-owned inventory item for item_2 (status WANTED) -> should not increment owned count
+            database.collectiblesQueries.insertInventoryItem(
+                id = "inv_2_wanted",
+                reference_item_id = "item_2",
+                condition_id = null,
+                status = "WANTED",
+                custom_attributes = "{}",
+                acquisition_date = null,
+                acquisition_date_num = null,
+                acquired_from = null,
+                sold_date = null,
+                sold_date_num = null,
+                sold_to = null,
+                disposition_notes = null,
+            )
+
+            val setAfterWanted = repository.getSetById("set_owned_test").first()
+            assertNotNull(setAfterWanted)
+            assertEquals(1L, setAfterWanted.ownedItemsCount)
+
+            // Add item_2 with status OWNED -> should now be 2
+            database.collectiblesQueries.insertInventoryItem(
+                id = "inv_2_owned",
+                reference_item_id = "item_2",
+                condition_id = null,
+                status = "OWNED",
+                custom_attributes = "{}",
+                acquisition_date = "2024-02-01",
+                acquisition_date_num = 20240201,
+                acquired_from = null,
+                sold_date = null,
+                sold_date_num = null,
+                sold_to = null,
+                disposition_notes = null,
+            )
+
+            val setAfterBoth = repository.getSetById("set_owned_test").first()
+            assertNotNull(setAfterBoth)
+            assertEquals(2L, setAfterBoth.ownedItemsCount)
+
+            // Verify getAllSets also returns the updated owned count
+            val allSets = repository.getAllSets().first()
+            val retrieved = allSets.firstOrNull { it.id == "set_owned_test" }
+            assertNotNull(retrieved)
+            assertEquals(2L, retrieved.ownedItemsCount)
+        }
+}

@@ -40,6 +40,8 @@ class OmnixJsonImporterTest {
     private lateinit var importer: OmnixJsonImporter
     private lateinit var referenceItemsRepository: ReferenceItemsRepositoryImpl
     private lateinit var variantsRepository: org.edranor.omnix.feature.catalog.data.VariantsRepository
+    private lateinit var imageRepository: org.edranor.omnix.feature.catalog.data.ImageRepository
+    private lateinit var savedDatasetsRepository: org.edranor.omnix.feature.catalog.data.SavedDatasetsRepository
 
     @BeforeTest
     fun setup() {
@@ -48,6 +50,8 @@ class OmnixJsonImporterTest {
         database = OmnixDatabase(driver)
         referenceItemsRepository = ReferenceItemsRepository(database, driver)
         variantsRepository = org.edranor.omnix.feature.catalog.data.VariantsRepository(database, normalizer = org.edranor.omnix.importer.ColnectVariantNormalizer())
+        imageRepository = org.edranor.omnix.feature.catalog.data.ImageRepository(database)
+        savedDatasetsRepository = org.edranor.omnix.feature.catalog.data.SavedDatasetsRepository(database)
 
         importer =
             OmnixJsonImporter(
@@ -57,6 +61,8 @@ class OmnixJsonImporterTest {
                 referenceItemsRepository,
                 DataSourcesRepository(database),
                 variantsRepository = variantsRepository,
+                imageRepository = imageRepository,
+                savedDatasetsRepository = savedDatasetsRepository,
             )
     }
 
@@ -372,5 +378,181 @@ class OmnixJsonImporterTest {
             assertEquals(1, categories.size)
             assertEquals("Comics", categories[0].name)
             assertEquals("comics", categories[0].code)
+        }
+
+    @Test
+    fun testImportJsonWithImages() =
+        runTest {
+            val json =
+                """
+                {
+                  "source": "Omnix",
+                  "version": "1.0",
+                  "dbSchemaVersion": 1,
+                  "categoryName": "Stamps",
+                  "items": [
+                    {
+                      "item": {
+                        "id": "item_with_img",
+                        "title": "Stamp with Image",
+                        "dataSourceId": "src_omnix",
+                        "dataSourceItemId": "item_with_img"
+                      },
+                      "images": [
+                        {
+                          "id": "img_123",
+                          "isPrimary": true,
+                          "createdAt": "2026-01-01T00:00:00Z",
+                          "base64Data": "AQIDBA=="
+                        }
+                      ]
+                    }
+                  ]
+                }
+                """.trimIndent()
+
+            val result = importer.importJson(json)
+            assertEquals(1, result.importedCount)
+            assertTrue(result.errors.isEmpty())
+
+            val images = imageRepository.getAllReferenceItemImages()
+            assertEquals(1, images.size)
+            assertEquals("img_123", images[0].id)
+            assertEquals("item_with_img", images[0].referenceItemId)
+            val blob = imageRepository.getImageBlob("img_123")
+            assertTrue(blob != null && blob.contentEquals(byteArrayOf(1, 2, 3, 4)))
+        }
+
+    @Test
+    fun testImportJsonWithDatasets() =
+        runTest {
+            val json =
+                """
+                {
+                  "source": "Omnix",
+                  "version": "1.0",
+                  "dbSchemaVersion": 1,
+                  "categoryName": "Stamps",
+                  "items": [],
+                  "datasets": [
+                    {
+                      "id": "ds_1",
+                      "categoryId": "stamps",
+                      "name": "Queen Victoria",
+                      "queryString": "title LIKE '%Victoria%'",
+                      "sortQuery": "issueYear ASC",
+                      "target": "CATALOG"
+                    }
+                  ]
+                }
+                """.trimIndent()
+
+            val result = importer.importJson(json)
+            assertEquals(1, result.importedCount)
+            assertTrue(result.errors.isEmpty())
+
+            val datasets = savedDatasetsRepository.getAllDatasets()
+            assertEquals(1, datasets.size)
+            assertEquals("Queen Victoria", datasets[0].name)
+            assertEquals("title LIKE '%Victoria%'", datasets[0].queryString)
+        }
+
+    @Test
+    fun testImportDatasetsBundle() =
+        runTest {
+            val json =
+                """
+                {
+                  "source": "OmnixDatasets",
+                  "version": "1.0",
+                  "datasets": [
+                    {
+                      "id": "ds_bundle_1",
+                      "categoryId": "stamps",
+                      "name": "Definitives",
+                      "queryString": "format = 'Stamp'",
+                      "sortQuery": null,
+                      "target": "CATALOG"
+                    }
+                  ]
+                }
+                """.trimIndent()
+
+            val result = importer.importJson(json)
+            assertEquals(1, result.importedCount)
+            assertTrue(result.errors.isEmpty())
+
+            val datasets = savedDatasetsRepository.getAllDatasets()
+            assertEquals(1, datasets.size)
+            assertEquals("Definitives", datasets[0].name)
+        }
+
+    @Test
+    fun testImportJsonWithDifferentCategoryId() =
+        runTest {
+            val catRepo =
+                CategoriesRepository(
+                    database,
+                    org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                )
+            val initialCatId = catRepo.ensureCategoryExists("stamps", "Stamps")
+
+            val json =
+                """
+                {
+                  "source": "Omnix",
+                  "version": "1.0",
+                  "dbSchemaVersion": 1,
+                  "categoryName": "Stamps",
+                  "items": [
+                    {
+                      "item": {
+                        "id": "item_foreign_1",
+                        "categoryId": "foreign_cat_uuid",
+                        "title": "Penny Black",
+                        "issueYear": 1840
+                      },
+                      "exportCategory": {
+                        "category": {
+                          "id": "foreign_cat_uuid",
+                          "code": "stamps",
+                          "name": "Stamps"
+                        }
+                      }
+                    }
+                  ],
+                  "datasets": [
+                    {
+                      "id": "ds_foreign_1",
+                      "categoryId": "foreign_cat_uuid",
+                      "name": "Victorian Era",
+                      "queryString": "issueYear <= 1901",
+                      "sortQuery": "issueYear ASC",
+                      "target": "CATALOG"
+                    }
+                  ]
+                }
+                """.trimIndent()
+
+            val result = importer.importJson(json)
+            assertEquals(1, result.importedCount)
+            assertTrue(result.errors.isEmpty())
+
+            val allCats = catRepo.getAllCategories().first()
+            assertEquals(1, allCats.size)
+            assertEquals(initialCatId, allCats[0].id)
+
+            val datasets = savedDatasetsRepository.getAllDatasets()
+            assertEquals(1, datasets.size)
+            assertEquals("Victorian Era", datasets[0].name)
+            assertEquals(initialCatId, datasets[0].categoryId)
+
+            val datasetsByInitial = savedDatasetsRepository.getDatasetsByCategory(initialCatId)
+            assertEquals(1, datasetsByInitial.size)
+            assertEquals("Victorian Era", datasetsByInitial[0].name)
+
+            val item = referenceItemsRepository.getReferenceItemById("item_foreign_1").first()
+            org.junit.Assert.assertNotNull(item)
+            assertEquals(initialCatId, item?.categoryId?.value)
         }
 }

@@ -1,0 +1,436 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.catalog.presentation
+
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.feature.catalog.data.CollectibleSetRepository
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetValuationModel
+import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
+import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
+import org.edranor.omnix.feature.referencedata.data.CountriesRepository
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SetsViewModelTest {
+    private lateinit var driver: JdbcSqliteDriver
+    private lateinit var database: OmnixDatabase
+    private lateinit var setRepository: org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
+    private lateinit var categoriesRepository: org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
+    private lateinit var countriesRepository: org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository
+    private lateinit var savedDatasetsRepository: org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository
+    private lateinit var referenceItemsRepository: org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
+    private lateinit var currenciesRepository: org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepository
+    private lateinit var viewModel: SetsViewModel
+
+    private val testDispatcher = UnconfinedTestDispatcher()
+
+    @Before
+    fun setup() {
+        Dispatchers.setMain(testDispatcher)
+        driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        OmnixDatabase.Schema.create(driver)
+        database = OmnixDatabase(driver)
+
+        setRepository = CollectibleSetRepository(database, testDispatcher)
+        categoriesRepository = CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null), null, testDispatcher)
+        countriesRepository = CountriesRepository(database, testDispatcher)
+        savedDatasetsRepository = org.edranor.omnix.feature.catalog.data.SavedDatasetsRepository(database, testDispatcher)
+        referenceItemsRepository = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver, testDispatcher)
+        currenciesRepository = org.edranor.omnix.feature.referencedata.data.CurrenciesRepository(database, testDispatcher)
+
+        database.collectiblesQueries.insertCategory("cat1", "stamps", "Stamps", "[]", "[]", null)
+        database.collectiblesQueries.insertCountry("co_gb", "Great Britain", "GB", "United Kingdom")
+        database.collectiblesQueries.insertCurrencyRate("GBP", "British Pound", "£", 1.0, 1L)
+        database.collectiblesQueries.insertCurrencyRate("USD", "US Dollar", "$", 1.25, 0L)
+
+        // Seed reference items with a common Series
+        database.collectiblesQueries.insertReferenceItem(
+            id = "item_1",
+            category_id = "cat1",
+            country_id = "co_gb",
+            title = "1/2d Wilding",
+            issue_year = 1952,
+            issue_date = "1952-12-05",
+            issue_date_num = 19521205,
+            face_value = "1/2d",
+            face_value_num = 0.5,
+            denomination_id = null,
+            data_source_id = null,
+            data_source_item_id = null,
+            details = """{"Series": "Wilding Definitives"}""",
+        )
+        database.collectiblesQueries.insertReferenceItem(
+            id = "item_2",
+            category_id = "cat1",
+            country_id = "co_gb",
+            title = "1d Wilding",
+            issue_year = 1952,
+            issue_date = "1952-12-05",
+            issue_date_num = 19521205,
+            face_value = "1d",
+            face_value_num = 1.0,
+            denomination_id = null,
+            data_source_id = null,
+            data_source_item_id = null,
+            details = """{"Series": "Wilding Definitives"}""",
+        )
+
+        viewModel =
+            SetsViewModel(
+                setRepository = setRepository,
+                categoriesRepository = categoriesRepository,
+                countriesRepository = countriesRepository,
+                savedDatasetsRepository = savedDatasetsRepository,
+                referenceItemsRepository = referenceItemsRepository,
+                currenciesRepository = currenciesRepository,
+                defaultDispatcher = testDispatcher,
+            )
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun testInitialStateLoadsCategoriesAndCountries() =
+        runTest {
+            val state = viewModel.state.value
+            assertEquals(1, state.categories.size)
+            assertEquals("Stamps", state.categories[0].name)
+            assertEquals(1, state.countries.size)
+            assertEquals("Great Britain", state.countries[0].name)
+            assertTrue(state.sets.isEmpty())
+        }
+
+    @Test
+    fun testCreateAndSelectSetWithValuationAndProRataAllocation() =
+        runTest {
+            val newSet =
+                CollectibleSetModel(
+                    id = "set_1",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    name = "Wilding Definitives",
+                )
+
+            viewModel.onIntent(SetsViewModel.Intent.SaveSet(newSet, listOf("item_1", "item_2")))
+
+            val state = viewModel.state.value
+            assertEquals(1, state.sets.size)
+            assertEquals("Wilding Definitives", state.sets[0].set.name)
+
+            // Select set
+            viewModel.onIntent(SetsViewModel.Intent.SelectSet("set_1"))
+            val selectedState = viewModel.state.value
+            assertNotNull(selectedState.selectedSet)
+            assertEquals(2, selectedState.selectedSetItems.size)
+
+            // Add valuation of 90.0 with FACE_VALUE_RATIO mode
+            // face values: 0.5 and 1.0 -> 1/3 and 2/3 -> 30.0 and 60.0
+            val valModel =
+                CollectibleSetValuationModel(
+                    id = "v1",
+                    setId = "set_1",
+                    price = 90.0,
+                    currency = "GBP",
+                    valuationDate = "2026-09-27",
+                    distributionMode = "FACE_VALUE_RATIO",
+                )
+            viewModel.onIntent(SetsViewModel.Intent.SaveValuation(valModel))
+
+            // Refresh selection
+            viewModel.onIntent(SetsViewModel.Intent.SelectSet("set_1"))
+            val valState = viewModel.state.value
+            assertEquals(1, valState.selectedSetValuations.size)
+            assertEquals(30.0, valState.allocatedValues["item_1"])
+            assertEquals(60.0, valState.allocatedValues["item_2"])
+        }
+
+    @Test
+    fun testRunDiscoveryAndConfirmCandidate() =
+        runTest {
+            viewModel.onIntent(SetsViewModel.Intent.RunDiscovery)
+
+            var state = viewModel.state.value
+            assertTrue(state.isDiscoveryQueueOpen)
+            assertEquals(1, state.discoveryQueue.size)
+            val candidate = state.discoveryQueue[0]
+            assertEquals("Wilding Definitives", candidate.name)
+
+            // Confirm candidate
+            viewModel.onIntent(SetsViewModel.Intent.ConfirmCandidate(candidate, listOf("item_1", "item_2")))
+
+            state = viewModel.state.value
+            assertTrue(state.discoveryQueue.isEmpty())
+            assertFalse(state.isDiscoveryQueueOpen)
+            assertEquals(1, state.sets.size)
+            assertEquals("Wilding Definitives", state.sets[0].set.name)
+        }
+
+    @Test
+    fun testDismissCandidate() =
+        runTest {
+            viewModel.onIntent(SetsViewModel.Intent.RunDiscovery)
+            var state = viewModel.state.value
+            assertEquals(1, state.discoveryQueue.size)
+
+            viewModel.onIntent(SetsViewModel.Intent.DismissCandidate(state.discoveryQueue[0]))
+            state = viewModel.state.value
+            assertTrue(state.discoveryQueue.isEmpty())
+            assertFalse(state.isDiscoveryQueueOpen)
+        }
+
+    @Test
+    fun testDeleteSet() =
+        runTest {
+            val newSet = CollectibleSetModel(id = "s_del", categoryId = "cat1", name = "Delete Me")
+            viewModel.onIntent(SetsViewModel.Intent.SaveSet(newSet))
+            assertEquals(1, viewModel.state.value.sets.size)
+
+            viewModel.onIntent(SetsViewModel.Intent.DeleteSet("s_del"))
+            assertEquals(0, viewModel.state.value.sets.size)
+            assertNull(viewModel.state.value.selectedSet)
+        }
+
+    @Test
+    fun testApplyAllocatedValuationsToPriceHistory() =
+        runTest {
+            val newSet =
+                CollectibleSetModel(
+                    id = "set_val_test",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    name = "Wilding Definitives",
+                )
+            viewModel.onIntent(SetsViewModel.Intent.SaveSet(newSet, listOf("item_1", "item_2")))
+            viewModel.onIntent(SetsViewModel.Intent.SelectSet("set_val_test"))
+
+            val valModel =
+                CollectibleSetValuationModel(
+                    id = "v_test",
+                    setId = "set_val_test",
+                    price = 60.0,
+                    currency = "USD",
+                    valuationDate = "2026-06-01",
+                    distributionMode = "FACE_VALUE_RATIO",
+                )
+            viewModel.onIntent(SetsViewModel.Intent.SaveValuation(valModel))
+
+            viewModel.onIntent(SetsViewModel.Intent.ApplyAllocatedValuationsToPriceHistory("set_val_test"))
+
+            val state = viewModel.state.value
+            val message = state.statusMessage
+            assertNotNull(message)
+            assertTrue(message.contains("Published 2 allocated valuation(s)"))
+
+            val pricesItem1 = database.collectiblesQueries.getPriceHistoryForReferenceItem("item_1").executeAsList()
+            assertEquals(1, pricesItem1.size)
+            assertEquals("ESTIMATE", pricesItem1[0].price_type)
+            assertEquals("USD", pricesItem1[0].currency)
+        }
+
+    @Test
+    fun testAddItemsFromDataset() =
+        runTest {
+            database.collectiblesQueries.insertReferenceItem(
+                id = "item_3",
+                category_id = "cat1",
+                country_id = "co_gb",
+                title = "Coronation 2 1/2d",
+                issue_year = 1953,
+                issue_date = "1953-06-02",
+                issue_date_num = 19530602,
+                face_value = "2 1/2d",
+                face_value_num = 2.5,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = """{"Series": "Coronation"}""",
+            )
+
+            val newSet =
+                CollectibleSetModel(
+                    id = "set_ds_test",
+                    categoryId = "cat1",
+                    name = "Test Dataset Set",
+                )
+            viewModel.onIntent(SetsViewModel.Intent.SaveSet(newSet))
+            viewModel.onIntent(SetsViewModel.Intent.SelectSet("set_ds_test"))
+
+            val dataset =
+                SavedDatasetModel(
+                    id = "ds_coronation",
+                    categoryId = "cat1",
+                    name = "Coronation Dataset",
+                    queryString = "Coronation",
+                    sortQuery = null,
+                    createdAt = null,
+                )
+
+            viewModel.onIntent(SetsViewModel.Intent.AddItemsFromDataset("set_ds_test", dataset))
+
+            val state = viewModel.state.value
+            val message = state.statusMessage
+            assertNotNull(message)
+            assertTrue(message.contains("Added 1 item(s)"))
+            assertEquals(1, state.selectedSetItems.size)
+            assertEquals("item_3", state.selectedSetItems[0].referenceItemId)
+        }
+
+    @Test
+    fun testSetCompletenessUpdatesWhenItemsOwned() =
+        runTest {
+            val set =
+                CollectibleSetModel(
+                    id = "set_complete_test",
+                    categoryId = "cat1",
+                    name = "Completeness Test Set",
+                    expectedItemsCount = 2,
+                )
+            viewModel.onIntent(SetsViewModel.Intent.SaveSet(set, listOf("item_1", "item_2")))
+
+            // Check initial state: 0 owned
+            viewModel.onIntent(SetsViewModel.Intent.Refresh)
+            val initialResult = viewModel.state.value.sets.find { it.set.id == "set_complete_test" }
+            assertNotNull(initialResult)
+            assertEquals(0, initialResult.ownedItemsCount)
+            assertEquals(0, initialResult.completenessPercentage)
+            assertFalse(initialResult.isComplete)
+
+            // Add item_1 to inventory
+            database.collectiblesQueries.insertInventoryItem(
+                id = "inv_item_1",
+                reference_item_id = "item_1",
+                condition_id = null,
+                status = "OWNED",
+                custom_attributes = "{}",
+                acquisition_date = "2024-01-01",
+                acquisition_date_num = 20240101,
+                acquired_from = null,
+                sold_date = null,
+                sold_date_num = null,
+                sold_to = null,
+                disposition_notes = null,
+            )
+
+            // Select the set - selectSet should update state.sets with evaluated completeness
+            viewModel.onIntent(SetsViewModel.Intent.SelectSet("set_complete_test"))
+            val selectedState = viewModel.state.value
+            assertEquals(2, selectedState.selectedSetItems.size)
+            val selectedItem1 = selectedState.selectedSetItems.find { it.referenceItemId == "item_1" }
+            assertNotNull(selectedItem1)
+            assertTrue(selectedItem1.ownedQuantity > 0)
+
+            val updatedResult = selectedState.sets.find { it.set.id == "set_complete_test" }
+            assertNotNull(updatedResult)
+            assertEquals(1, updatedResult.ownedItemsCount)
+            assertEquals(50, updatedResult.completenessPercentage)
+            assertFalse(updatedResult.isComplete)
+
+            // Add item_2 to inventory as OWNED
+            database.collectiblesQueries.insertInventoryItem(
+                id = "inv_item_2",
+                reference_item_id = "item_2",
+                condition_id = null,
+                status = "OWNED",
+                custom_attributes = "{}",
+                acquisition_date = "2024-01-02",
+                acquisition_date_num = 20240102,
+                acquired_from = null,
+                sold_date = null,
+                sold_date_num = null,
+                sold_to = null,
+                disposition_notes = null,
+            )
+
+            // Refresh should reflect 100% complete
+            viewModel.onIntent(SetsViewModel.Intent.Refresh)
+            val fullResult = viewModel.state.value.sets.find { it.set.id == "set_complete_test" }
+            assertNotNull(fullResult)
+            assertEquals(2, fullResult.ownedItemsCount)
+            assertEquals(100, fullResult.completenessPercentage)
+            assertTrue(fullResult.isComplete)
+        }
+
+    @Test
+    fun testBaseCurrencyDefaultsToCurrenciesBaseRate() =
+        runTest {
+            val state = viewModel.state.value
+            // GBP was inserted with is_base = 1
+            assertEquals("GBP", state.baseCurrency)
+            assertEquals(2, state.currencies.size)
+        }
+
+    @Test
+    fun testSaveValuationWithPublishCheckbox() =
+        runTest {
+            val set =
+                CollectibleSetModel(
+                    id = "set_val_pub_test",
+                    categoryId = "cat1",
+                    name = "Valuation Publish Test Set",
+                )
+            viewModel.onIntent(SetsViewModel.Intent.SaveSet(set, listOf("item_1", "item_2")))
+            viewModel.onIntent(SetsViewModel.Intent.SelectSet("set_val_pub_test"))
+
+            val valuation =
+                CollectibleSetValuationModel(
+                    id = "val_pub_1",
+                    setId = "set_val_pub_test",
+                    valuationDate = "2026-09-27",
+                    price = 100.0,
+                    currency = "GBP",
+                    distributionMode = "EQUAL_SPLIT",
+                )
+
+            // Save with publishToPriceHistory = true (as from the dialog checkbox)
+            viewModel.onIntent(SetsViewModel.Intent.SaveValuation(valuation, publishToPriceHistory = true))
+
+            val pricesItem1 = database.collectiblesQueries.getPriceHistoryForReferenceItem("item_1").executeAsList()
+            assertEquals(1, pricesItem1.size)
+            assertEquals(50.0, pricesItem1[0].price)
+            assertEquals("ESTIMATE", pricesItem1[0].price_type)
+            assertEquals("GBP", pricesItem1[0].currency)
+
+            val pricesItem2 = database.collectiblesQueries.getPriceHistoryForReferenceItem("item_2").executeAsList()
+            assertEquals(1, pricesItem2.size)
+            assertEquals(50.0, pricesItem2[0].price)
+            assertEquals("ESTIMATE", pricesItem2[0].price_type)
+            assertEquals("GBP", pricesItem2[0].currency)
+
+            val statusMsg = viewModel.state.value.statusMessage
+            assertNotNull(statusMsg)
+            assertTrue(statusMsg.contains("Saved valuation and published 2 allocated valuation(s)"))
+        }
+}

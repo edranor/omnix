@@ -171,6 +171,7 @@ class DatasetSelectorChipTest {
 
         composeTestRule.onNodeWithText("Save as Dataset...").assertIsDisplayed()
         composeTestRule.onNodeWithText("Clear Filter").assertIsDisplayed()
+        composeTestRule.onNodeWithText("All items").assertIsDisplayed()
 
         // Click Save as Dataset...
         composeTestRule.onNodeWithText("Save as Dataset...").performClick()
@@ -180,6 +181,33 @@ class DatasetSelectorChipTest {
         // Clear filter via clear button
         composeTestRule.onNodeWithContentDescription("Clear filter").performClick()
         composeTestRule.waitForIdle()
+        assertEquals("", querySet)
+    }
+
+    @Test
+    fun testDatasetSelectorChip_adHocFilterActive_selectsAllItemsClearsFilter() {
+        var querySet = "active"
+
+        composeTestRule.setContent {
+            DatasetSelectorChip(
+                savedDatasets = listOf(sampleDataset1),
+                searchQuery = "year:1840",
+                totalCount = 15L,
+                onSetSearchQuery = { querySet = it },
+                onShowSaveDataset = {},
+                onShowManageDatasets = {},
+            )
+        }
+
+        // Open menu
+        composeTestRule.onNodeWithText("Filtered (15)").performClick()
+        composeTestRule.waitForIdle()
+
+        // "All items" should be listed in the dropdown
+        composeTestRule.onNodeWithText("All items").assertIsDisplayed()
+        composeTestRule.onNodeWithText("All items").performClick()
+        composeTestRule.waitForIdle()
+
         assertEquals("", querySet)
     }
 

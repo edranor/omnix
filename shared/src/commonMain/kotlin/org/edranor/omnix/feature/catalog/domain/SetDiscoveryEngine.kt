@@ -1,0 +1,197 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.catalog.domain
+
+import org.edranor.omnix.database.OmnixDatabase
+
+/**
+ * Engine for discovering candidate collectible sets using deterministic heuristics:
+ * 1. Series heuristic: groups items sharing `details.Series` with count >= 2.
+ * 2. Commemorative release heuristic: groups items with `Emission == 'Commemorative'` released on the same date with count >= 2.
+ */
+class SetDiscoveryEngine(
+    private val database: OmnixDatabase,
+) {
+    private val queries = database.collectiblesQueries
+
+    /**
+     * Executes auto-discovery heuristics across the catalog.
+     *
+     * @param categoryId Optional category ID to restrict discovery to.
+     * @return List of discovered [SuggestedSetCandidate] objects ready for user review.
+     */
+    fun discoverCandidates(categoryId: String? = null): List<SuggestedSetCandidate> {
+        val existingSets =
+            if (categoryId != null) {
+                queries.getCollectibleSetsByCategory(categoryId).executeAsList()
+            } else {
+                queries.getAllCollectibleSets().executeAsList()
+            }
+
+        val existingSetNames = existingSets.map { it.name.trim().lowercase() }.toSet()
+        val existingSetItemIds = mutableMapOf<String, Set<String>>()
+        for (set in existingSets) {
+            val items = queries.getCollectibleSetItems(set.id).executeAsList()
+            existingSetItemIds[set.id] = items.map { it.reference_item_id }.toSet()
+        }
+
+        val candidates = mutableListOf<SuggestedSetCandidate>()
+
+        // 1. Series heuristic
+        val seriesRows = queries.getCandidatesBySeries(categoryId).executeAsList()
+        for (row in seriesRows) {
+            val seriesName = row.series_name ?: continue
+            val trimmedName = seriesName.trim()
+            if (trimmedName.isEmpty()) continue
+
+            val items =
+                queries.getItemsForSeriesCandidate(
+                    categoryId = row.category_id,
+                    countryId = row.country_id,
+                    seriesName = seriesName,
+                ).executeAsList()
+
+            if (items.size < 2) continue
+
+            val candidate =
+                SuggestedSetCandidate(
+                    name = trimmedName,
+                    categoryId = row.category_id ?: "",
+                    countryId = row.country_id,
+                    setType = "SERIES",
+                    description = "Discovered from catalog series '$trimmedName' (${items.size} items)",
+                    startYear = row.min_year,
+                    endYear = row.max_year,
+                    items =
+                        items.map {
+                            ReferenceItemCandidate(
+                                id = it.id,
+                                title = it.title,
+                                issueYear = it.issue_year,
+                                issueDate = it.issue_date,
+                                faceValue = it.face_value,
+                                faceValueNum = it.face_value_num,
+                                catalogCode = it.catalog_code,
+                                denominationSymbol = it.denomination_symbol,
+                                denominationIsSymbolPrefix = it.denomination_is_symbol_prefix,
+                            )
+                        }.sortedWith(ReferenceItemCandidateComparator),
+                )
+            candidates.add(candidate)
+        }
+
+        // 2. Commemorative same-day release heuristic
+        val commemRows = queries.getCandidatesByCommemorativeDate(categoryId).executeAsList()
+        for (row in commemRows) {
+            val dateStr = row.issue_date ?: continue
+            val trimmedDate = dateStr.trim()
+            if (trimmedDate.isEmpty()) continue
+
+            val items =
+                queries.getItemsForCommemorativeCandidate(
+                    categoryId = row.category_id,
+                    countryId = row.country_id,
+                    issueDate = dateStr,
+                ).executeAsList()
+
+            if (items.size < 2) continue
+
+            val candidateName = "Commemorative Issue - $trimmedDate"
+            val candidate =
+                SuggestedSetCandidate(
+                    name = candidateName,
+                    categoryId = row.category_id ?: "",
+                    countryId = row.country_id,
+                    setType = "COMMEMORATIVE",
+                    description = "Discovered commemorative release on $trimmedDate (${items.size} items)",
+                    startYear = row.min_year,
+                    endYear = row.max_year,
+                    items =
+                        items.map {
+                            ReferenceItemCandidate(
+                                id = it.id,
+                                title = it.title,
+                                issueYear = it.issue_year,
+                                issueDate = it.issue_date,
+                                faceValue = it.face_value,
+                                faceValueNum = it.face_value_num,
+                                catalogCode = it.catalog_code,
+                                denominationSymbol = it.denomination_symbol,
+                                denominationIsSymbolPrefix = it.denomination_is_symbol_prefix,
+                            )
+                        }.sortedWith(ReferenceItemCandidateComparator),
+                )
+            candidates.add(candidate)
+        }
+
+        return filterDuplicates(candidates, existingSetNames, existingSetItemIds.values.toList())
+    }
+
+    companion object {
+        /**
+         * Pure function filtering duplicate candidates against existing confirmed sets.
+         *
+         * @param candidates Proposed candidate sets.
+         * @param existingSetNames Lowercase names of existing confirmed sets.
+         * @param existingSetItemSets Sets of reference item IDs belonging to existing sets.
+         * @return Deduplicated list of candidates.
+         */
+        fun filterDuplicates(
+            candidates: List<SuggestedSetCandidate>,
+            existingSetNames: Set<String>,
+            existingSetItemSets: List<Set<String>>,
+        ): List<SuggestedSetCandidate> {
+            val result = mutableListOf<SuggestedSetCandidate>()
+            val seenSignatures = mutableSetOf<String>()
+            val seenBatchItemSets = mutableListOf<Set<String>>()
+
+            for (candidate in candidates) {
+                val candidateItemIds = candidate.items.map { it.id }.toSet()
+                if (candidateItemIds.size < 2) continue
+
+                // Check if an existing set already has this exact name
+                if (existingSetNames.contains(candidate.name.trim().lowercase())) {
+                    continue
+                }
+
+                // Check if all items in candidate already belong to an existing set
+                val alreadyCovered =
+                    existingSetItemSets.any { existingItems ->
+                        existingItems.containsAll(candidateItemIds)
+                    }
+                if (alreadyCovered) continue
+
+                // Deduplicate within the candidate batch: avoid suggesting the same items from multiple heuristics
+                val alreadyInBatch =
+                    seenBatchItemSets.any { batchItems ->
+                        batchItems.containsAll(candidateItemIds) || candidateItemIds.containsAll(batchItems)
+                    }
+                if (alreadyInBatch) continue
+
+                // Deduplicate within the candidate batch itself
+                val signature = "${candidate.categoryId}::${candidate.countryId}::${candidate.name.trim().lowercase()}"
+                if (!seenSignatures.add(signature)) continue
+
+                seenBatchItemSets.add(candidateItemIds)
+                result.add(candidate)
+            }
+
+            return result
+        }
+    }
+}

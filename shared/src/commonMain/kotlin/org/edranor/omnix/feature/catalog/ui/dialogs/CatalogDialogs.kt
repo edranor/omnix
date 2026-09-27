@@ -2,15 +2,26 @@ package org.edranor.omnix.feature.catalog.ui.dialogs
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.core.utils.getCurrentIsoDate
@@ -50,6 +61,19 @@ fun RenameDatasetDialog(
     onRenameConfirm: (SavedDatasetModel, String) -> Unit,
 ) {
     var renameText by remember(datasetToRename) { mutableStateOf(datasetToRename?.name ?: "") }
+    val focusRequester = remember { FocusRequester() }
+
+    LaunchedEffect(datasetToRename) {
+        if (datasetToRename != null) {
+            focusRequester.requestFocus()
+        }
+    }
+
+    val handleSave = {
+        if (renameText.isNotBlank()) {
+            onRenameConfirm(datasetToRename!!, renameText.trim())
+        }
+    }
 
     if (datasetToRename != null) {
         AlertDialog(
@@ -61,15 +85,29 @@ fun RenameDatasetDialog(
                     onValueChange = { renameText = it },
                     label = { Text("Dataset Name") },
                     singleLine = true,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequester)
+                            .onKeyEvent {
+                                if (it.key == Key.Enter && it.type == KeyEventType.KeyUp) {
+                                    handleSave()
+                                    true
+                                } else {
+                                    false
+                                }
+                            },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions =
+                        KeyboardActions(
+                            onDone = { handleSave() },
+                        ),
                 )
             },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        if (renameText.isNotBlank()) {
-                            onRenameConfirm(datasetToRename, renameText.trim())
-                        }
-                    },
+                Button(
+                    onClick = handleSave,
+                    enabled = renameText.isNotBlank(),
                 ) { Text("Save") }
             },
             dismissButton = {
@@ -79,6 +117,9 @@ fun RenameDatasetDialog(
     }
 }
 
+/**
+ * Dialog displaying saved dataset filters with rename, delete, export, and import actions.
+ */
 @Composable
 fun ManageDatasetsDialog(
     showDialog: Boolean,
@@ -86,11 +127,46 @@ fun ManageDatasetsDialog(
     onDismissRequest: () -> Unit,
     onRenameClick: (SavedDatasetModel) -> Unit,
     onDeleteClick: (SavedDatasetModel) -> Unit,
+    onExportClick: ((Set<String>?) -> Unit)? = null,
+    onImportClick: (() -> Unit)? = null,
 ) {
     if (showDialog) {
+        var selectedIds by remember(savedDatasets) { mutableStateOf(setOf<String>()) }
         AlertDialog(
             onDismissRequest = onDismissRequest,
-            title = { Text("Manage Datasets") },
+            title = {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Manage Datasets")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (onExportClick != null && savedDatasets.isNotEmpty()) {
+                            val allSelected = selectedIds.size == savedDatasets.size
+                            TextButton(onClick = {
+                                selectedIds = if (allSelected) emptySet() else savedDatasets.map { it.id }.toSet()
+                            }) {
+                                Text(if (allSelected) "Deselect All" else "Select All")
+                            }
+                            TextButton(onClick = {
+                                onExportClick(if (selectedIds.isEmpty()) null else selectedIds)
+                            }) {
+                                val label =
+                                    if (selectedIds.isEmpty() || selectedIds.size == savedDatasets.size) {
+                                        "Export All"
+                                    } else {
+                                        "Export (${selectedIds.size})"
+                                    }
+                                Text(label)
+                            }
+                        }
+                        if (onImportClick != null) {
+                            TextButton(onClick = onImportClick) { Text("Import") }
+                        }
+                    }
+                }
+            },
             text = {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -104,8 +180,35 @@ fun ManageDatasetsDialog(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(dataset.name, modifier = Modifier.weight(1f))
+                                Checkbox(
+                                    checked = dataset.id in selectedIds,
+                                    onCheckedChange = { checked ->
+                                        selectedIds =
+                                            if (checked) selectedIds + dataset.id else selectedIds - dataset.id
+                                    },
+                                )
+                                Column(
+                                    modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+                                ) {
+                                    Text(dataset.name, fontWeight = FontWeight.Medium)
+                                    val typeText = if (dataset.target == "INVENTORY") "Inventory target" else "Catalog target"
+                                    Text(
+                                        typeText,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                                 Row {
+                                    if (onExportClick != null) {
+                                        IconButton(
+                                            onClick = { onExportClick(setOf(dataset.id)) },
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Download,
+                                                contentDescription = "Export Dataset",
+                                            )
+                                        }
+                                    }
                                     IconButton(
                                         onClick = { onRenameClick(dataset) },
                                     ) {

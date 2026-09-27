@@ -80,6 +80,7 @@ fun CatalogTopAppBar(
     onShowBulkDeleteDialog: () -> Unit,
     onShowBulkAddToInventoryDialog: () -> Unit = {},
     onShowBulkAddToWishlistDialog: () -> Unit = {},
+    onShowBulkAddToSetDialog: () -> Unit = {},
     onSetShowSettingsPanel: (Boolean) -> Unit,
     onSetShowSearchBar: (Boolean) -> Unit,
     onSetShowSortBar: (Boolean) -> Unit,
@@ -363,6 +364,19 @@ fun CatalogTopAppBar(
                             },
                             onClick = {
                                 onShowBulkAddToWishlistDialog()
+                                showMoreActionsMenu = false
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Add Selected to Set...") },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Outlined.BookmarkAdd,
+                                    contentDescription = "Add Selected to Set",
+                                )
+                            },
+                            onClick = {
+                                onShowBulkAddToSetDialog()
                                 showMoreActionsMenu = false
                             },
                         )

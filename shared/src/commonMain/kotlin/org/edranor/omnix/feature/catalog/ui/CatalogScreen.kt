@@ -102,6 +102,7 @@ fun CatalogScreen(
     var allocationItemId by remember { mutableStateOf<String?>(null) }
     var initialAllocationStatus by remember { mutableStateOf<org.edranor.omnix.feature.inventory.domain.InventoryStatus?>(null) }
     var addToAlbumItemId by remember { mutableStateOf<String?>(null) }
+    var addToSetItemIds by remember { mutableStateOf<List<String>?>(null) }
 
     val layoutState by layoutViewModel.state.collectAsState()
     LaunchedEffect(Unit) {
@@ -248,6 +249,7 @@ fun CatalogScreen(
                 onShowBulkDeleteDialog = { showBulkDeleteDialog = true },
                 onShowBulkAddToInventoryDialog = { showBulkAddToInventoryDialog = true },
                 onShowBulkAddToWishlistDialog = { showBulkAddToWishlistDialog = true },
+                onShowBulkAddToSetDialog = { addToSetItemIds = (items ?: emptyList()).map { it.id } },
                 onSetShowSettingsPanel = {
                     showSettingsPanel = it
                     if (it) {
@@ -518,6 +520,9 @@ fun CatalogScreen(
                             onSetAddToAlbumItemId = { id ->
                                 addToAlbumItemId = id
                             },
+                            onSetAddToSetItemId = { id ->
+                                if (id != null) addToSetItemIds = listOf(id)
+                            },
                             tools = tools,
                             onExecuteTool = {
                                     tool,
@@ -583,6 +588,28 @@ fun CatalogScreen(
                         addToAlbumItemId = null
                         coroutineScope.launch {
                             snackbarHostState.showSnackbar("Item added to page set")
+                        }
+                    },
+                )
+            }
+
+            val currentAddToSetItemIds = addToSetItemIds
+            if (!currentAddToSetItemIds.isNullOrEmpty()) {
+                AddToSetDialog(
+                    referenceItemIds = currentAddToSetItemIds,
+                    categoryId = activeCategoryId,
+                    onDismiss = { addToSetItemIds = null },
+                    onSuccess = { setName ->
+                        val count = currentAddToSetItemIds.size
+                        addToSetItemIds = null
+                        coroutineScope.launch {
+                            val msg =
+                                if (count > 1) {
+                                    "Added $count items to set '$setName'"
+                                } else {
+                                    "Added item to set '$setName'"
+                                }
+                            snackbarHostState.showSnackbar(msg)
                         }
                     },
                 )

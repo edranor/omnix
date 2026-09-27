@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.domain.tools.CustomTool
@@ -81,6 +82,7 @@ import org.edranor.omnix.feature.referencedata.domain.repository.DataSourcesRepo
  * @param imageRepository Segregated repository for image operations.
  * @param tagRepository Segregated repository for tag operations.
  * @param variantsRepository Segregated repository for variant operations.
+ * @param setRepository Segregated repository for collectible set operations.
  */
 @Suppress("TooManyFunctions")
 class ItemDetailsViewModel(
@@ -102,11 +104,14 @@ class ItemDetailsViewModel(
     variantsUseCase: LoadItemVariantsUseCase? = null,
     private val updateItemDetailsUseCase: UpdateItemDetailsUseCase =
         UpdateItemDetailsUseCase(referenceItemsRepository),
-    private val inventoryRepository: org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository? = null,
+    inventoryRepository: org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository? = null,
     imageRepository: ImageRepository? = null,
     tagRepository: TagRepository? = null,
     variantsRepository: VariantsRepository? = null,
+    setRepository: org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository? = null,
 ) : ViewModel() {
+    private val inventoryRepository = inventoryRepository
+    private val setRepository = setRepository
     private val imageRepository: ImageRepository? = imageRepository
     private val tagRepository: TagRepository? = tagRepository
     private val variantsUseCase: LoadItemVariantsUseCase? =
@@ -438,6 +443,29 @@ class ItemDetailsViewModel(
                     referenceItemsRepository.getInventorySummaryForReferenceItem(id).collect { summary ->
                         if (activeItemId == id) {
                             dispatch(Action.InventorySummaryLoaded(summary))
+                        }
+                    }
+                }
+                if (setRepository != null) {
+                    launch {
+                        setRepository.getSetsForReferenceItem(id).collect { sets ->
+                            if (activeItemId == id) {
+                                val allocated = mutableMapOf<String, Double>()
+                                for (s in sets) {
+                                    val price = s.latestValuationPrice ?: 0.0
+                                    if (price > 0.0) {
+                                        val items = setRepository.getSetItems(s.id).firstOrNull() ?: emptyList()
+                                        val dist =
+                                            org.edranor.omnix.feature.catalog.domain.SetValuationEngine.distributeValuation(
+                                                price,
+                                                items,
+                                                s.latestDistributionMode ?: "AUTO",
+                                            )
+                                        dist[id]?.let { allocated[s.id] = it }
+                                    }
+                                }
+                                _state.update { it.copy(parentSets = sets, parentSetAllocatedValues = allocated) }
+                            }
                         }
                     }
                 }

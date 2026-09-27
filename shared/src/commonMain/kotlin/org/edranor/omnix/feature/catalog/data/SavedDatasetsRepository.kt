@@ -121,6 +121,38 @@ class SavedDatasetsRepositoryImpl(
     ) = withContext(dispatcher) {
         queries.renameSavedDataset(name = newName, id = id)
     }
+
+    override suspend fun upsertDataset(
+        id: String,
+        categoryId: String,
+        name: String,
+        queryString: String,
+        sortQuery: String?,
+        target: String,
+        createdAt: String?,
+    ) = withContext(dispatcher) {
+        val existing = queries.getSavedDatasetByNameCategoryAndTarget(categoryId, target, name).executeAsOneOrNull()
+        val targetId = existing?.id ?: id
+        queries.upsertSavedDataset(
+            id = targetId,
+            category_id = categoryId,
+            name = name,
+            query_string = queryString,
+            sort_query = sortQuery,
+            target = target,
+            created_at = createdAt,
+        )
+    }
+
+    override suspend fun getAllDatasets(): List<SavedDatasetModel> =
+        withContext(dispatcher) {
+            queries.getAllSavedDatasets().executeAsList().map { it.toDomainModel() }
+        }
+
+    override suspend fun getDatasetsByCategory(categoryId: String): List<SavedDatasetModel> =
+        withContext(dispatcher) {
+            queries.getSavedDatasetsByCategory(categoryId).executeAsList().map { it.toDomainModel() }
+        }
 }
 
 /**

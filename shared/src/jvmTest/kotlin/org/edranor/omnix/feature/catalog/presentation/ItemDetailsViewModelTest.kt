@@ -907,4 +907,93 @@ class ItemDetailsViewModelTest {
             assertEquals("Fixed Coin", customVm.state.value.item?.title)
             customVm.viewModelScope.cancel()
         }
+
+    @Test
+    fun testLoadItem_populatesParentSetsAndAllocatedValues() =
+        runTest {
+            val settings = com.russhwolf.settings.MapSettings()
+            val settingsRepository = org.edranor.omnix.data.repository.SettingsRepository(settings)
+            val setRepo = org.edranor.omnix.feature.catalog.data.CollectibleSetRepository(database, testDispatcher)
+
+            val vmWithSets =
+                ItemDetailsViewModel(
+                    referenceItemsRepository = referenceItemsRepository,
+                    categoriesRepository = categoriesRepository,
+                    dataSourcesRepository = dataSourcesRepository,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            org.edranor.omnix.data.repository.DatabaseSettingsRepository(database, testDispatcher),
+                            settingsRepository,
+                        ),
+                    imageRepository = imageRepository,
+                    tagRepository = tagRepository,
+                    setRepository = setRepo,
+                )
+
+            // Seed category and item
+            database.collectiblesQueries.insertCategory("cat_set", "stamps", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertReferenceItem(
+                id = "ref_set_1",
+                category_id = "cat_set",
+                country_id = null,
+                title = "Definitive Stamp 1",
+                issue_year = 1940,
+                issue_date = "1940-05-06",
+                issue_date_num = 19400506,
+                face_value = "1d",
+                face_value_num = 1.0,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = "{}",
+            )
+            database.collectiblesQueries.insertReferenceItem(
+                id = "ref_set_2",
+                category_id = "cat_set",
+                country_id = null,
+                title = "Definitive Stamp 2",
+                issue_year = 1940,
+                issue_date = "1940-05-06",
+                issue_date_num = 19400506,
+                face_value = "2d",
+                face_value_num = 2.0,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = "{}",
+            )
+
+            // Create set and assign members
+            val setModel =
+                org.edranor.omnix.feature.catalog.domain.CollectibleSetModel(
+                    id = "set_stamp_1940",
+                    categoryId = "cat_set",
+                    name = "1940 Centenary Issue",
+                )
+            setRepo.saveSet(setModel)
+            setRepo.setItems("set_stamp_1940", listOf("ref_set_1", "ref_set_2"))
+
+            // Add valuation: 60.0 GBP with FACE_VALUE_RATIO (1:2 ratio -> 20.0 and 40.0)
+            setRepo.saveValuation(
+                org.edranor.omnix.feature.catalog.domain.CollectibleSetValuationModel(
+                    id = "val_1940",
+                    setId = "set_stamp_1940",
+                    price = 60.0,
+                    currency = "GBP",
+                    valuationDate = "2026-09-27",
+                    distributionMode = "FACE_VALUE_RATIO",
+                ),
+            )
+
+            // Load item 1
+            vmWithSets.processIntent(ItemDetailsViewModel.Intent.LoadItem("ref_set_1"))
+            advanceUntilIdle()
+
+            val state = vmWithSets.state.value
+            assertEquals(1, state.parentSets.size)
+            assertEquals("1940 Centenary Issue", state.parentSets[0].name)
+            assertEquals(20.0, state.parentSetAllocatedValues["set_stamp_1940"])
+
+            vmWithSets.viewModelScope.cancel()
+        }
 }

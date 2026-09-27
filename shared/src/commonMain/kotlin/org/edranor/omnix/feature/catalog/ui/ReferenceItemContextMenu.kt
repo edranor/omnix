@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.Delete
@@ -61,6 +62,7 @@ import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
  * @param onAddToInventory Callback invoked when the user selects the "Add to Inventory" action.
  * @param onAddToWishlist Callback invoked when the user selects the "Add to Wishlist" action.
  * @param onAddToAlbum Callback invoked when the user selects the "Add to Album" action.
+ * @param onAddToSet Callback invoked when the user selects the "Add to Set" action.
  * @param onExcludeFromView Callback invoked when the user selects the "Exclude from View" action.
  * @param tools List of custom tools available for the item.
  * @param onExecuteTool Callback invoked when a custom tool is executed.
@@ -80,6 +82,7 @@ fun ReferenceItemContextMenu(
     onAddToInventory: (() -> Unit)? = null,
     onAddToWishlist: (() -> Unit)? = null,
     onAddToAlbum: (() -> Unit)? = null,
+    onAddToSet: (() -> Unit)? = null,
     onExcludeFromView: (() -> Unit)? = null,
     tools: List<org.edranor.omnix.core.domain.tools.CustomTool> = emptyList(),
     onExecuteTool: ((org.edranor.omnix.core.domain.tools.CustomTool) -> Unit)? = null,
@@ -225,6 +228,22 @@ fun ReferenceItemContextMenu(
                     onClick = {
                         expanded = false
                         onAddToAlbum()
+                    },
+                )
+            }
+
+            if (onAddToSet != null) {
+                DropdownMenuItem(
+                    text = { Text("Add to Set...") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.BookmarkAdd,
+                            contentDescription = null,
+                        )
+                    },
+                    onClick = {
+                        expanded = false
+                        onAddToSet()
                     },
                 )
             }

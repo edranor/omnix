@@ -1,0 +1,225 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.catalog.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import org.edranor.omnix.feature.catalog.presentation.AddToSetViewModel
+import org.koin.compose.viewmodel.koinViewModel
+
+/**
+ * Dialog allowing users to add one or multiple catalog reference items to an existing
+ * or newly created collectible set.
+ *
+ * @param referenceItemIds The identifiers of the reference items to add.
+ * @param categoryId Identifier of the active category scope.
+ * @param onDismiss Callback invoked when the user cancels or dismisses the dialog.
+ * @param onSuccess Callback invoked when items are successfully added, passing the set name.
+ * @param viewModel Injected [AddToSetViewModel].
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AddToSetDialog(
+    referenceItemIds: List<String>,
+    categoryId: String?,
+    onDismiss: () -> Unit,
+    onSuccess: (setName: String) -> Unit,
+    viewModel: AddToSetViewModel = koinViewModel(),
+) {
+    val state by viewModel.state.collectAsState()
+    val availableSets = state.availableSets
+    val selectedSetId = state.selectedSetId
+    val isCreatingNewSet = state.isCreatingNewSet
+
+    var setDropdownExpanded by remember { mutableStateOf(false) }
+
+    LaunchedEffect(categoryId) {
+        viewModel.loadSets(categoryId)
+    }
+
+    val itemCount = referenceItemIds.size
+    val titleText = if (itemCount > 1) "Add $itemCount Items to Set" else "Add Item to Set"
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(titleText) },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (availableSets.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FilterChip(
+                            selected = !isCreatingNewSet,
+                            onClick = { viewModel.setCreatingNewSet(false) },
+                            label = { Text("Existing Set") },
+                        )
+                        FilterChip(
+                            selected = isCreatingNewSet,
+                            onClick = { viewModel.setCreatingNewSet(true) },
+                            label = { Text("+ New Set") },
+                        )
+                    }
+                }
+
+                if (!isCreatingNewSet && availableSets.isNotEmpty()) {
+                    val currentSelectedSet = availableSets.find { it.id == selectedSetId } ?: availableSets.firstOrNull()
+                    ExposedDropdownMenuBox(
+                        expanded = setDropdownExpanded,
+                        onExpandedChange = { setDropdownExpanded = it },
+                    ) {
+                        OutlinedTextField(
+                            value = currentSelectedSet?.name ?: "Select Set",
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Target Set") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = setDropdownExpanded) },
+                            modifier =
+                                Modifier
+                                    .menuAnchor(
+                                        type = androidx.compose.material3.MenuAnchorType.PrimaryNotEditable,
+                                    )
+                                    .fillMaxWidth(),
+                        )
+                        ExposedDropdownMenu(
+                            expanded = setDropdownExpanded,
+                            onDismissRequest = { setDropdownExpanded = false },
+                        ) {
+                            availableSets.forEach { setItem ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Column {
+                                            Text(setItem.name, style = MaterialTheme.typography.bodyMedium)
+                                            setItem.description?.let {
+                                                Text(
+                                                    it,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                        }
+                                    },
+                                    onClick = {
+                                        viewModel.selectSet(setItem.id)
+                                        setDropdownExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    if (availableSets.isEmpty() && !isCreatingNewSet) {
+                        Text(
+                            "No sets exist for this category yet. Create a new set below:",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    OutlinedTextField(
+                        value = state.newSetName,
+                        onValueChange = { viewModel.setNewSetName(it) },
+                        label = { Text("Set Name *") },
+                        placeholder = { Text("e.g. 1943 Definitives") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        isError = state.errorMessage != null && state.newSetName.isBlank(),
+                    )
+
+                    OutlinedTextField(
+                        value = state.newSetSeries,
+                        onValueChange = { viewModel.setNewSetSeries(it) },
+                        label = { Text("Series / Theme (Optional)") },
+                        placeholder = { Text("e.g. King George VI") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    OutlinedTextField(
+                        value = state.newSetExpectedCount,
+                        onValueChange = { viewModel.setNewSetExpectedCount(it) },
+                        label = { Text("Expected Total Items (Optional)") },
+                        placeholder = { Text("e.g. 15") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                if (!state.errorMessage.isNullOrBlank()) {
+                    Text(
+                        text = state.errorMessage ?: "",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    viewModel.addItemsToSet(
+                        itemIds = referenceItemIds,
+                        categoryId = categoryId,
+                        onSuccess = { setName ->
+                            onSuccess(setName)
+                            onDismiss()
+                        },
+                        onError = {},
+                    )
+                },
+                enabled = !state.isLoading && (isCreatingNewSet || selectedSetId != null || availableSets.isNotEmpty()),
+            ) {
+                Text("Add to Set")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        },
+    )
+}

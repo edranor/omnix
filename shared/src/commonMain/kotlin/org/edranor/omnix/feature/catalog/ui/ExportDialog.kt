@@ -59,7 +59,8 @@ fun ExportDialog(
     var selectedCategoryId by remember(activeCategoryId) { mutableStateOf(activeCategoryId) }
     var selectedDatasetId by remember { mutableStateOf<String?>(null) } // null means "All"
     var selectedFormat by remember { mutableStateOf(ExportFormat.CSV) }
-    var includeImages by remember { mutableStateOf(false) }
+    var includeImages by remember { mutableStateOf(true) }
+    var includeSavedDatasets by remember { mutableStateOf(true) }
 
     val category = categories.find { it.id == activeCategoryId }
     val catName = category?.name ?: "export"
@@ -164,32 +165,49 @@ fun ExportDialog(
                             modifier = Modifier.padding(start = 8.dp),
                         )
                     }
-
-                    if (selectedFormat == ExportFormat.JSON) {
-                        Row(
-                            Modifier.padding(horizontal = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Checkbox(
-                                checked = includeImages,
-                                onCheckedChange = { includeImages = it },
-                            )
-                            Text(
-                                text = "Include Images",
-                                style = MaterialTheme.typography.bodyLarge,
-                                modifier = Modifier.padding(start = 8.dp),
-                            )
-                        }
-                    }
                 }
 
                 if (selectedFormat == ExportFormat.JSON) {
-                    Text(
-                        text = "Note: Ensure you have the right to distribute any copyrighted images included in this export.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Text("JSON Options:", style = MaterialTheme.typography.titleSmall)
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(
+                            checked = includeImages,
+                            onCheckedChange = { includeImages = it },
+                        )
+                        Text(
+                            text = "Include Images",
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(
+                            checked = includeSavedDatasets,
+                            onCheckedChange = { includeSavedDatasets = it },
+                        )
+                        Text(
+                            text = "Include Saved Datasets",
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
+
+                    if (includeImages) {
+                        Text(
+                            text = "Note: Ensure you have the right to distribute any copyrighted images included in this export.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
                 }
             }
         },
@@ -208,7 +226,13 @@ fun ExportDialog(
 
                         val content =
                             if (selectedFormat == ExportFormat.JSON) {
-                                viewModel.exportJson(includeImages)
+                                val targetDatasetIds =
+                                    if (includeSavedDatasets) {
+                                        selectedDatasetId?.let { setOf(it) }
+                                    } else {
+                                        emptySet()
+                                    }
+                                viewModel.exportJson(includeImages, targetDatasetIds)
                             } else {
                                 viewModel.exportCsv()
                             }

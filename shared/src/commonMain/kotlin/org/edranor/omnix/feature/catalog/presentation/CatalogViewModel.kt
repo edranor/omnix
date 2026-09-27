@@ -184,7 +184,16 @@ class CatalogViewModel(
                 reduce(CatalogAction.CategoriesUpdated(cats))
                 val currentCat = _state.value.activeCategoryId
                 if (currentCat != null && cats.isNotEmpty() && cats.none { it.id == currentCat }) {
-                    handleSetActiveCategory(null)
+                    handleSetActiveCategory(cats.firstOrNull()?.id)
+                } else if (currentCat == null && cats.isNotEmpty()) {
+                    val restoredCat = queryFilterCoordinator.restoreFilters().activeCategoryId
+                    val targetCat =
+                        if (restoredCat != null && cats.any { it.id == restoredCat }) {
+                            restoredCat
+                        } else {
+                            cats.first().id
+                        }
+                    handleSetActiveCategory(targetCat)
                 }
             }
         }
@@ -664,9 +673,12 @@ class CatalogViewModel(
     }
 
     /** Exports current catalog search results to JSON format. */
-    suspend fun exportJson(includeImages: Boolean = true): String? {
+    suspend fun exportJson(
+        includeImages: Boolean = true,
+        datasetIds: Set<String>? = null,
+    ): String? {
         val catId = _state.value.activeCategoryId ?: return null
-        return exportUseCases?.exportJson(catId, _state.value.searchQuery, _state.value.sortQuery, includeImages)
+        return exportUseCases?.exportJson(catId, _state.value.searchQuery, _state.value.sortQuery, includeImages, datasetIds)
     }
 
     private fun handleSaveImage(

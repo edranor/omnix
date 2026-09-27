@@ -1,0 +1,1198 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+@file:Suppress("FunctionName", "ktlint:standard:function-naming")
+
+package org.edranor.omnix.feature.catalog.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.CollectionsBookmark
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.SuggestionChipDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetValuationModel
+import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
+import org.edranor.omnix.feature.catalog.domain.SetCompletenessEvaluator
+import org.edranor.omnix.feature.catalog.domain.SetCompletenessResult
+import org.edranor.omnix.feature.catalog.domain.SuggestedSetCandidate
+import org.edranor.omnix.feature.catalog.presentation.SetsViewModel
+import org.edranor.omnix.feature.referencedata.domain.CategoryModel
+import org.koin.compose.viewmodel.koinViewModel
+
+/**
+ * Screen displaying collectible sets, series, completeness indicators,
+ * valuations, and auto-discovery review queue.
+ *
+ * @param onBack Callback invoked to navigate back to the previous screen.
+ * @param initialCategoryId Optional initial category ID to filter sets by.
+ * @param viewModel Injected [SetsViewModel].
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SetsScreen(
+    onBack: () -> Unit,
+    initialCategoryId: String? = null,
+    viewModel: SetsViewModel = koinViewModel(),
+) {
+    val state by viewModel.state.collectAsState()
+
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        viewModel.onIntent(SetsViewModel.Intent.Refresh)
+    }
+
+    androidx.compose.runtime.LaunchedEffect(initialCategoryId) {
+        if (initialCategoryId != null) {
+            viewModel.onIntent(SetsViewModel.Intent.SelectCategory(initialCategoryId))
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text("Sets & Series")
+                        CategoryFilterSelector(
+                            categories = state.categories,
+                            selectedCategoryId = state.selectedCategoryId,
+                            onCategorySelected = { viewModel.onIntent(SetsViewModel.Intent.SelectCategory(it)) },
+                        )
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                        )
+                    }
+                },
+                actions = {
+                    Button(
+                        onClick = { viewModel.onIntent(SetsViewModel.Intent.RunDiscovery) },
+                        enabled = !state.isRunningDiscovery,
+                    ) {
+                        if (state.isRunningDiscovery) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                            )
+                            Spacer(Modifier.width(6.dp))
+                        } else {
+                            Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                        }
+                        Text("Discover Sets")
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    OutlinedButton(
+                        onClick = {
+                            viewModel.onIntent(
+                                SetsViewModel.Intent.SetEditingSet(
+                                    CollectibleSetModel(
+                                        id = "",
+                                        categoryId = state.selectedCategoryId ?: state.categories.firstOrNull()?.id ?: "",
+                                        name = "",
+                                    ),
+                                ),
+                            )
+                        },
+                    ) {
+                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("New Set")
+                    }
+                    Spacer(Modifier.width(8.dp))
+                },
+            )
+        },
+    ) { paddingValues ->
+        Box(
+            modifier = Modifier.fillMaxSize().padding(paddingValues),
+        ) {
+            if (state.isLoading) {
+                CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+            } else if (state.sets.isEmpty()) {
+                EmptySetsPlaceholder(
+                    onDiscover = { viewModel.onIntent(SetsViewModel.Intent.RunDiscovery) },
+                    modifier = Modifier.align(Alignment.Center),
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    items(state.sets, key = { it.set.id }) { completenessResult ->
+                        SetCard(
+                            result = completenessResult,
+                            onClick = { viewModel.onIntent(SetsViewModel.Intent.SelectSet(completenessResult.set.id)) },
+                        )
+                    }
+                }
+            }
+
+            // Error snackbar / alert
+            state.appError?.let { err ->
+                AlertDialog(
+                    onDismissRequest = { viewModel.onIntent(SetsViewModel.Intent.ClearError) },
+                    title = { Text("Error") },
+                    text = { Text(err) },
+                    confirmButton = {
+                        TextButton(onClick = { viewModel.onIntent(SetsViewModel.Intent.ClearError) }) {
+                            Text("OK")
+                        }
+                    },
+                )
+            }
+
+            // Discovered Sets Review Sheet
+            if (state.isDiscoveryQueueOpen) {
+                DiscoveryQueueDialog(
+                    queue = state.discoveryQueue,
+                    onConfirm = { candidate, items ->
+                        viewModel.onIntent(SetsViewModel.Intent.ConfirmCandidate(candidate, items))
+                    },
+                    onDismissCandidate = { candidate ->
+                        viewModel.onIntent(SetsViewModel.Intent.DismissCandidate(candidate))
+                    },
+                    onClose = { viewModel.onIntent(SetsViewModel.Intent.CloseDiscoveryQueue) },
+                )
+            }
+
+            // Selected Set Details Sheet
+            state.selectedSet?.let { selSet ->
+                SetDetailsDialog(
+                    set = selSet,
+                    items = state.selectedSetItems,
+                    valuations = state.selectedSetValuations,
+                    allocatedValues = state.allocatedValues,
+                    onClose = { viewModel.onIntent(SetsViewModel.Intent.SelectSet(null)) },
+                    onEdit = { viewModel.onIntent(SetsViewModel.Intent.SetEditingSet(selSet)) },
+                    onDelete = { viewModel.onIntent(SetsViewModel.Intent.DeleteSet(selSet.id)) },
+                    onAddValuation = { viewModel.onIntent(SetsViewModel.Intent.SetAddingValuation(true)) },
+                    onDeleteValuation = { viewModel.onIntent(SetsViewModel.Intent.DeleteValuation(it)) },
+                    onRemoveItem = { viewModel.onIntent(SetsViewModel.Intent.RemoveItemFromSet(selSet.id, it)) },
+                    onOpenAddFromDataset = {
+                        viewModel.onIntent(SetsViewModel.Intent.SetAddingFromDataset(true))
+                    },
+                )
+            }
+
+            // Create / Edit Set Dialog
+            if (state.isEditingSet && state.editingSet != null) {
+                EditSetDialog(
+                    set = state.editingSet!!,
+                    categories = state.categories,
+                    countries = state.countries,
+                    onSave = { updatedSet ->
+                        viewModel.onIntent(SetsViewModel.Intent.SaveSet(updatedSet))
+                    },
+                    onDismiss = { viewModel.onIntent(SetsViewModel.Intent.SetEditingSet(null)) },
+                )
+            }
+
+            // Add Valuation Dialog
+            if (state.isAddingValuation && state.selectedSet != null) {
+                AddValuationDialog(
+                    setId = state.selectedSet!!.id,
+                    defaultCurrency = state.baseCurrency,
+                    onSave = { valModel, publish ->
+                        viewModel.onIntent(SetsViewModel.Intent.SaveValuation(valModel, publish))
+                    },
+                    onDismiss = { viewModel.onIntent(SetsViewModel.Intent.SetAddingValuation(false)) },
+                )
+            }
+
+            // Add Items from Dataset Dialog
+            if (state.isAddFromDatasetDialogOpen && state.selectedSet != null) {
+                val targetCategory = state.selectedSet!!.categoryId
+                val filteredDatasets =
+                    state.savedDatasets.filter { it.categoryId.isBlank() || it.categoryId == targetCategory }
+                        .ifEmpty { state.savedDatasets }
+                AddFromDatasetDialog(
+                    datasets = filteredDatasets,
+                    onSelectDataset = { ds ->
+                        viewModel.onIntent(SetsViewModel.Intent.AddItemsFromDataset(state.selectedSet!!.id, ds))
+                    },
+                    onDismiss = { viewModel.onIntent(SetsViewModel.Intent.SetAddingFromDataset(false)) },
+                )
+            }
+
+            // Status message dialog
+            state.statusMessage?.let { msg ->
+                AlertDialog(
+                    onDismissRequest = { viewModel.onIntent(SetsViewModel.Intent.ClearStatusMessage) },
+                    title = { Text("Update Successful") },
+                    text = { Text(msg) },
+                    confirmButton = {
+                        TextButton(onClick = { viewModel.onIntent(SetsViewModel.Intent.ClearStatusMessage) }) {
+                            Text("OK")
+                        }
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SetCard(
+    result: SetCompletenessResult,
+    onClick: () -> Unit,
+) {
+    val set = result.set
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(set.name, style = MaterialTheme.typography.titleMedium)
+                    val subtitle =
+                        buildList {
+                            set.categoryName?.let { add(it) }
+                            set.countryName?.let { add(it) }
+                            if (set.startYear != null && set.endYear != null) {
+                                add("${set.startYear}–${set.endYear}")
+                            } else if (set.startYear != null) {
+                                add("${set.startYear}")
+                            }
+                        }.joinToString(" • ")
+                    if (subtitle.isNotEmpty()) {
+                        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+
+                CompletenessBadge(result)
+            }
+
+            Spacer(Modifier.height(8.dp))
+            HorizontalDivider()
+            Spacer(Modifier.height(8.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "${result.ownedItemsCount} of ${result.totalItemsCount} items owned",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+
+                result.effectiveValuation?.let { effectiveVal ->
+                    val isFull = result.isComplete && result.setValuation != null
+                    val valLabel =
+                        if (isFull) {
+                            "Set Value: ${formatPrice(effectiveVal, result.currency)}"
+                        } else {
+                            "Effective: ${formatPrice(effectiveVal, result.currency)}"
+                        }
+                    Text(
+                        text = valLabel,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                } ?: run {
+                    Text(
+                        text = "Unvalued",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompletenessBadge(result: SetCompletenessResult) {
+    if (result.isComplete) {
+        SuggestionChip(
+            onClick = {},
+            label = { Text("100% Complete") },
+            icon = { Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp)) },
+            colors =
+                SuggestionChipDefaults.suggestionChipColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    labelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
+        )
+    } else {
+        val pct = result.completenessPercentage
+        SuggestionChip(
+            onClick = {},
+            label = { Text("$pct% Complete (${result.ownedItemsCount}/${result.totalItemsCount})") },
+            colors =
+                SuggestionChipDefaults.suggestionChipColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                ),
+        )
+    }
+}
+
+@Composable
+private fun EmptySetsPlaceholder(
+    onDiscover: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(
+            imageVector = Icons.Default.AutoAwesome,
+            contentDescription = null,
+            modifier = Modifier.size(48.dp),
+            tint = MaterialTheme.colorScheme.primary,
+        )
+        Spacer(Modifier.height(16.dp))
+        Text("No Collectible Sets Defined", style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Omnix can automatically discover series and commemorative issues from your imported catalog.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(16.dp))
+        Button(onClick = onDiscover) {
+            Text("Discover Sets Now")
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CategoryFilterSelector(
+    categories: List<CategoryModel>,
+    selectedCategoryId: String?,
+    onCategorySelected: (String?) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val selectedName = categories.firstOrNull { it.id == selectedCategoryId }?.name ?: "All Categories"
+
+    ExposedDropdownMenuBox(
+        expanded = expanded,
+        onExpandedChange = { expanded = it },
+    ) {
+        OutlinedTextField(
+            value = selectedName,
+            onValueChange = {},
+            readOnly = true,
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            modifier = Modifier.width(180.dp).menuAnchor(MenuAnchorType.PrimaryNotEditable),
+            textStyle = MaterialTheme.typography.bodyMedium,
+        )
+        ExposedDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+        ) {
+            DropdownMenuItem(
+                text = { Text("All Categories") },
+                onClick = {
+                    onCategorySelected(null)
+                    expanded = false
+                },
+            )
+            categories.forEach { cat ->
+                DropdownMenuItem(
+                    text = { Text(cat.name) },
+                    onClick = {
+                        onCategorySelected(cat.id)
+                        expanded = false
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiscoveryQueueDialog(
+    queue: List<SuggestedSetCandidate>,
+    onConfirm: (SuggestedSetCandidate, List<String>) -> Unit,
+    onDismissCandidate: (SuggestedSetCandidate) -> Unit,
+    onClose: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Discovered Candidate Sets (${queue.size})")
+                IconButton(onClick = onClose) {
+                    Icon(Icons.Default.Close, contentDescription = "Close")
+                }
+            }
+        },
+        text = {
+            if (queue.isEmpty()) {
+                Text("No candidate sets found. Your catalog sets are up-to-date!")
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 450.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    items(queue) { candidate ->
+                        CandidateReviewCard(
+                            candidate = candidate,
+                            onConfirm = { items -> onConfirm(candidate, items) },
+                            onDismiss = { onDismissCandidate(candidate) },
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onClose) {
+                Text("Done")
+            }
+        },
+    )
+}
+
+@Composable
+private fun CandidateReviewCard(
+    candidate: SuggestedSetCandidate,
+    onConfirm: (List<String>) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val selectedItemIds =
+        remember(candidate) {
+            mutableStateMapOf<String, Boolean>().apply {
+                candidate.items.forEach { put(it.id, true) }
+            }
+        }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Text(candidate.name, style = MaterialTheme.typography.titleMedium)
+            candidate.description?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.height(8.dp))
+
+            Text("Members (${candidate.items.size} items):", style = MaterialTheme.typography.labelMedium)
+            candidate.items.forEach { item ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    androidx.compose.material3.Checkbox(
+                        checked = selectedItemIds[item.id] == true,
+                        onCheckedChange = { isChecked ->
+                            selectedItemIds[item.id] = isChecked
+                        },
+                    )
+                    if (!item.catalogCode.isNullOrBlank()) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = RoundedCornerShape(4.dp),
+                        ) {
+                            Text(
+                                text = item.catalogCode,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                            )
+                        }
+                        Spacer(Modifier.width(6.dp))
+                    }
+                    Text(
+                        text = "${item.title} ${item.displayFaceValue?.let { "($it)" } ?: ""}".trim(),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = onDismiss) {
+                    Text("Dismiss")
+                }
+                Spacer(Modifier.width(8.dp))
+                Button(
+                    onClick = {
+                        val chosen = candidate.items.filter { selectedItemIds[it.id] == true }.map { it.id }
+                        onConfirm(chosen)
+                    },
+                    enabled = selectedItemIds.values.any { it },
+                ) {
+                    Text("Confirm Set")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SetDetailsDialog(
+    set: CollectibleSetModel,
+    items: List<org.edranor.omnix.feature.catalog.domain.CollectibleSetItemModel>,
+    valuations: List<CollectibleSetValuationModel>,
+    allocatedValues: Map<String, Double>,
+    onClose: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onAddValuation: () -> Unit,
+    onDeleteValuation: (String) -> Unit,
+    onRemoveItem: (String) -> Unit,
+    onOpenAddFromDataset: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        modifier = Modifier.width(720.dp),
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column {
+                    Text(set.name, style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        "${set.categoryName ?: "Catalog"} • ${items.size} items",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Row {
+                    IconButton(onClick = onEdit) {
+                        Icon(Icons.Default.Edit, contentDescription = "Edit Set")
+                    }
+                    IconButton(onClick = onDelete) {
+                        Icon(Icons.Default.Delete, contentDescription = "Delete Set")
+                    }
+                    IconButton(onClick = onClose) {
+                        Icon(Icons.Default.Close, contentDescription = "Close")
+                    }
+                }
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth().height(480.dp),
+            ) {
+                set.description?.let { desc ->
+                    Text(desc, style = MaterialTheme.typography.bodyMedium)
+                    Spacer(Modifier.height(8.dp))
+                }
+
+                val completeness =
+                    remember(set, items) {
+                        SetCompletenessEvaluator.evaluate(set, items)
+                    }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = "${completeness.ownedItemsCount} of ${completeness.totalItemsCount} items owned",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        CompletenessBadge(completeness)
+                    }
+
+                    completeness.effectiveValuation?.let { effectiveVal ->
+                        val isFull = completeness.isComplete && completeness.setValuation != null
+                        val valLabel =
+                            if (isFull) {
+                                "Set Value: ${formatPrice(effectiveVal, completeness.currency)}"
+                            } else {
+                                "Effective: ${formatPrice(effectiveVal, completeness.currency)}"
+                            }
+                        Text(
+                            text = valLabel,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+
+                var selectedTabIndex by remember { mutableStateOf(0) }
+
+                PrimaryTabRow(
+                    selectedTabIndex = selectedTabIndex,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                ) {
+                    Tab(
+                        selected = selectedTabIndex == 0,
+                        onClick = { selectedTabIndex = 0 },
+                        text = { Text("Member Items (${items.size})") },
+                    )
+                    Tab(
+                        selected = selectedTabIndex == 1,
+                        onClick = { selectedTabIndex = 1 },
+                        text = { Text("Valuation Snapshots (${valuations.size})") },
+                    )
+                }
+
+                Box(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                ) {
+                    if (selectedTabIndex == 0) {
+                        // Member Items Tab
+                        Column(
+                            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("Member Reference Items", style = MaterialTheme.typography.titleMedium)
+                                TextButton(onClick = onOpenAddFromDataset) {
+                                    Icon(Icons.Outlined.CollectionsBookmark, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Add from Dataset")
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+
+                            if (items.isEmpty()) {
+                                Text(
+                                    "No member items in this set yet. Use 'Add from Dataset' to populate members.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(vertical = 8.dp),
+                                )
+                            } else {
+                                items.forEach { item ->
+                                    val isOwned = item.ownedQuantity > 0
+                                    val allocated = allocatedValues[item.referenceItemId]
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                if (isOwned) {
+                                                    Icon(
+                                                        Icons.Default.CheckCircle,
+                                                        contentDescription = "Owned",
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(16.dp),
+                                                    )
+                                                    Spacer(Modifier.width(4.dp))
+                                                    Text(
+                                                        text = "Owned",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.primary,
+                                                    )
+                                                } else {
+                                                    Text(
+                                                        text = "Missing",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.error,
+                                                    )
+                                                }
+                                                Spacer(Modifier.width(8.dp))
+                                                if (!item.catalogCode.isNullOrBlank()) {
+                                                    Surface(
+                                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                                        shape = RoundedCornerShape(4.dp),
+                                                    ) {
+                                                        Text(
+                                                            text = item.catalogCode,
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                                                        )
+                                                    }
+                                                    Spacer(Modifier.width(6.dp))
+                                                }
+                                                Text(item.title, style = MaterialTheme.typography.bodyMedium)
+                                            }
+                                            val subInfo =
+                                                buildList {
+                                                    item.displayFaceValue?.let { add("Face: $it") }
+                                                    item.catalogPrice?.let { add("Cat: ${formatPrice(it, item.catalogCurrency ?: "USD")}") }
+                                                    allocated?.let {
+                                                        add("Pro-rata Share: ${formatPrice(it, set.latestValuationCurrency ?: "USD")}")
+                                                    }
+                                                }.joinToString(" • ")
+                                            if (subInfo.isNotEmpty()) {
+                                                Text(
+                                                    subInfo,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                        }
+
+                                        IconButton(onClick = { onRemoveItem(item.referenceItemId) }) {
+                                            Icon(
+                                                Icons.Default.Delete,
+                                                contentDescription = "Remove item from set",
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        // Valuations Tab
+                        Column(
+                            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("Valuation Snapshots", style = MaterialTheme.typography.titleMedium)
+                                TextButton(onClick = onAddValuation) {
+                                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Add Valuation")
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+
+                            if (valuations.isEmpty()) {
+                                Text(
+                                    "No set valuations recorded. Click 'Add Valuation' to record a snapshot.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(vertical = 8.dp),
+                                )
+                            } else {
+                                valuations.forEach { valModel ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Column {
+                                            Text(
+                                                "${formatPrice(valModel.price, valModel.currency)} (${valModel.valuationType})",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                            )
+                                            Text(
+                                                "${valModel.valuationDate} • Mode: ${valModel.distributionMode}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                        IconButton(onClick = { onDeleteValuation(valModel.id) }) {
+                                            Icon(
+                                                Icons.Default.Delete,
+                                                contentDescription = "Delete Valuation",
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onClose) {
+                Text("Close")
+            }
+        },
+    )
+}
+
+@Composable
+private fun AddFromDatasetDialog(
+    datasets: List<SavedDatasetModel>,
+    onSelectDataset: (SavedDatasetModel) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add Items from Dataset") },
+        text = {
+            if (datasets.isEmpty()) {
+                Text(
+                    "No saved datasets found. Save a search filter in Catalog to add items from it.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        "Select a saved dataset to add its catalog items to this set:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    datasets.forEach { ds ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth().clickable { onSelectDataset(ds) },
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(ds.name, style = MaterialTheme.typography.titleSmall)
+                                }
+                                Icon(
+                                    Icons.Outlined.Add,
+                                    contentDescription = "Add",
+                                    modifier = Modifier.size(20.dp),
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Close")
+            }
+        },
+    )
+}
+
+@Composable
+private fun EditSetDialog(
+    set: CollectibleSetModel,
+    categories: List<CategoryModel>,
+    countries: List<org.edranor.omnix.feature.referencedata.domain.CountryModel>,
+    onSave: (CollectibleSetModel) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var name by remember { mutableStateOf(set.name) }
+    var code by remember { mutableStateOf(set.code ?: "") }
+    var selectedCategoryId by remember { mutableStateOf(set.categoryId.ifBlank { categories.firstOrNull()?.id ?: "" }) }
+    var selectedCountryId by remember { mutableStateOf(set.countryId ?: "") }
+    var setType by remember { mutableStateOf(set.setType) }
+    var description by remember { mutableStateOf(set.description ?: "") }
+    var startYearText by remember { mutableStateOf(set.startYear?.toString() ?: "") }
+    var endYearText by remember { mutableStateOf(set.endYear?.toString() ?: "") }
+    var expectedCountText by remember { mutableStateOf(set.expectedItemsCount?.toString() ?: "") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (set.id.isBlank()) "Create Set" else "Edit Set") },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Set Name") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = code,
+                    onValueChange = { code = it },
+                    label = { Text("Code / Catalog Ref") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = setType,
+                    onValueChange = { setType = it },
+                    label = { Text("Set Type (SERIES, COMMEMORATIVE, etc.)") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = expectedCountText,
+                    onValueChange = { expectedCountText = it },
+                    label = { Text("Expected Items Count") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = startYearText,
+                        onValueChange = { startYearText = it },
+                        label = { Text("Start Year") },
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = endYearText,
+                        onValueChange = { endYearText = it },
+                        label = { Text("End Year") },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = { description = it },
+                    label = { Text("Description") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    onSave(
+                        set.copy(
+                            name = name,
+                            code = code.takeIf { it.isNotBlank() },
+                            categoryId = selectedCategoryId,
+                            countryId = selectedCountryId.takeIf { it.isNotBlank() },
+                            setType = setType,
+                            description = description.takeIf { it.isNotBlank() },
+                            startYear = startYearText.toLongOrNull(),
+                            endYear = endYearText.toLongOrNull(),
+                            expectedItemsCount = expectedCountText.toLongOrNull(),
+                        ),
+                    )
+                },
+                enabled = name.isNotBlank(),
+            ) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        },
+    )
+}
+
+@Composable
+private fun AddValuationDialog(
+    setId: String,
+    defaultCurrency: String = "USD",
+    onSave: (CollectibleSetValuationModel, Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var priceText by remember { mutableStateOf("") }
+    var currency by remember { mutableStateOf(defaultCurrency) }
+    var valuationType by remember { mutableStateOf("CATALOG") }
+    var distributionMode by remember { mutableStateOf("AUTO") }
+    var dateText by remember { mutableStateOf("2026-09-27") }
+    var notes by remember { mutableStateOf("") }
+    var publishToPriceHistory by remember { mutableStateOf(true) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add Set Valuation") },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                OutlinedTextField(
+                    value = priceText,
+                    onValueChange = { priceText = it },
+                    label = { Text("Price / Valuation Amount") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = currency,
+                    onValueChange = { currency = it },
+                    label = { Text("Currency (e.g. USD, GBP, EUR)") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = dateText,
+                    onValueChange = { dateText = it },
+                    label = { Text("Valuation Date (YYYY-MM-DD)") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = distributionMode,
+                    onValueChange = { distributionMode = it },
+                    label = { Text("Distribution Mode (AUTO, CATALOG_RATIO, FACE_VALUE_RATIO, EQUAL_SPLIT)") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = notes,
+                    onValueChange = { notes = it },
+                    label = { Text("Notes") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable { publishToPriceHistory = !publishToPriceHistory },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    androidx.compose.material3.Checkbox(
+                        checked = publishToPriceHistory,
+                        onCheckedChange = { publishToPriceHistory = it },
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Column {
+                        Text("Publish to item price history", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            "Allocates pro-rata estimate prices to member items in price history",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val p = priceText.toDoubleOrNull() ?: 0.0
+                    onSave(
+                        CollectibleSetValuationModel(
+                            id = "",
+                            setId = setId,
+                            price = p,
+                            currency = currency.trim().uppercase(),
+                            valuationDate = dateText,
+                            valuationType = valuationType,
+                            distributionMode = distributionMode,
+                            notes = notes.takeIf { it.isNotBlank() },
+                        ),
+                        publishToPriceHistory,
+                    )
+                },
+                enabled = priceText.toDoubleOrNull() != null && priceText.toDouble() >= 0.0,
+            ) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        },
+    )
+}
+
+private fun formatPrice(
+    price: Double,
+    currency: String,
+): String {
+    val totalCents = kotlin.math.round(price * 100.0).toLong()
+    val isNeg = totalCents < 0
+    val absTotalCents = kotlin.math.abs(totalCents)
+    val whole = absTotalCents / 100
+    val cents = absTotalCents % 100
+    val centsStr = if (cents < 10) "0$cents" else "$cents"
+    val sign = if (isNeg) "-" else ""
+    val sym =
+        when (currency.trim().uppercase()) {
+            "GBP" -> "£"
+            "USD" -> "$"
+            "EUR" -> "€"
+            "CAD" -> "$"
+            "AUD" -> "$"
+            "JPY" -> "¥"
+            "CHF" -> "Fr"
+            "NZD" -> "$"
+            "ZAR" -> "R"
+            else -> ""
+        }
+    return "$currency $sym$sign$whole.$centsStr"
+}

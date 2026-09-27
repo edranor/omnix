@@ -253,6 +253,80 @@ class InventoryListViewModel(
     }
 
     /**
+     * Serializes saved datasets (optionally filtered by [datasetIds]) into a JSON bundle string.
+     */
+    suspend fun exportDatasetsJson(datasetIds: Set<String>? = null): String {
+        val categoryId = _state.value.activeCategoryId
+        val allDatasets =
+            if (categoryId != null) {
+                savedDatasetsRepository?.getDatasetsByCategory(categoryId) ?: emptyList()
+            } else {
+                savedDatasetsRepository?.getAllDatasets() ?: emptyList()
+            }
+        val datasets =
+            if (datasetIds != null) {
+                allDatasets.filter { it.id in datasetIds }
+            } else {
+                allDatasets
+            }
+        val exportModels =
+            datasets.map { ds ->
+                org.edranor.omnix.exporter.SavedDatasetExportModel(
+                    id = ds.id,
+                    categoryId = ds.categoryId,
+                    name = ds.name,
+                    queryString = ds.queryString,
+                    sortQuery = ds.sortQuery,
+                    target = ds.target,
+                    createdAt = ds.createdAt,
+                )
+            }
+        val bundle = org.edranor.omnix.exporter.SavedDatasetsExportBundle(datasets = exportModels)
+        return kotlinx.serialization.json.Json {
+            prettyPrint = true
+            ignoreUnknownKeys = true
+            encodeDefaults = true
+        }.encodeToString(org.edranor.omnix.exporter.SavedDatasetsExportBundle.serializer(), bundle)
+    }
+
+    /**
+     * Deserializes a JSON string containing either [SavedDatasetsExportBundle] or [OmnixExportData],
+     * and persists the datasets into SQLite.
+     */
+    suspend fun importDatasetsJson(jsonContent: String): Int {
+        val clean = jsonContent.replace("\uFEFF", "")
+        val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+        val datasetsToImport =
+            try {
+                val bundle = json.decodeFromString<org.edranor.omnix.exporter.SavedDatasetsExportBundle>(clean)
+                bundle.datasets
+            } catch (_: Exception) {
+                try {
+                    val exportData = json.decodeFromString<org.edranor.omnix.exporter.OmnixExportData>(clean)
+                    exportData.datasets ?: emptyList()
+                } catch (_: Exception) {
+                    emptyList()
+                }
+            }
+        val activeCat = _state.value.activeCategoryId
+        var count = 0
+        for (ds in datasetsToImport) {
+            val targetCat = activeCat ?: ds.categoryId
+            savedDatasetsRepository?.upsertDataset(
+                id = ds.id,
+                categoryId = targetCat,
+                name = ds.name,
+                queryString = ds.queryString,
+                sortQuery = ds.sortQuery,
+                target = ds.target,
+                createdAt = ds.createdAt,
+            )
+            count++
+        }
+        return count
+    }
+
+    /**
      * Observable state flow representing the total number of inventory items matching current filters.
      */
     val totalItems: StateFlow<Long> =

@@ -57,6 +57,23 @@ sealed class AppDestination {
     /** Destination for the collectible items catalog screen. */
     data object Catalog : AppDestination()
 
+    /**
+     * Destination for collectible sets, series, completeness tracking, and set valuation.
+     *
+     * @property initialCategoryId Optional initial category ID to filter sets by.
+     * @property returnDestination Optional destination to navigate back to when closing this view.
+     */
+    data class Sets(
+        val initialCategoryId: String? = null,
+        val returnDestination: AppDestination? = null,
+    ) : AppDestination() {
+        /**
+         * Whether navigating back from this sets view should be enabled.
+         */
+        val hasReturnPath: Boolean
+            get() = returnDestination != null
+    }
+
     /** Destination for the global reference data management screen. */
     data object ReferenceData : AppDestination()
 

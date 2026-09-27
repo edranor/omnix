@@ -574,6 +574,10 @@ CREATE TABLE reference_item_price_history (
 
 CREATE INDEX idx_ref_price_hist_item_date ON reference_item_price_history(reference_item_id, price_date_num DESC);
 CREATE INDEX idx_ref_price_hist_pub ON reference_item_price_history(publisher_id);
+CREATE UNIQUE INDEX idx_ref_price_hist_allocated_set ON reference_item_price_history(
+    reference_item_id,
+    source_notes
+) WHERE price_type = 'ESTIMATE' AND source_notes IS NOT NULL;
 
 CREATE TABLE inventory_item_valuation_history (
     id TEXT PRIMARY KEY,
@@ -1192,6 +1196,12 @@ INSERT OR REPLACE INTO reference_item_price_history (
     id, reference_item_id, publisher_id, condition_id, price_date, price_date_num, price, currency, price_type, source_notes
 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
+deleteAllocatedSetPrices:
+DELETE FROM reference_item_price_history
+WHERE reference_item_id = :referenceItemId
+  AND price_type = 'ESTIMATE'
+  AND source_notes = :sourceNotes;
+
 getPriceHistoryForReferenceItem:
 SELECT * FROM reference_item_price_history
 WHERE reference_item_id = ?
@@ -1613,6 +1623,21 @@ insertSavedDataset:
 INSERT INTO saved_dataset (id, category_id, name, query_string, sort_query, target)
 VALUES (?, ?, ?, ?, ?, ?);
 
+upsertSavedDataset:
+INSERT INTO saved_dataset (id, category_id, name, query_string, sort_query, target, created_at)
+VALUES (:id, :category_id, :name, :query_string, :sort_query, :target, COALESCE(:created_at, datetime('now')))
+ON CONFLICT(id) DO UPDATE SET
+    category_id = excluded.category_id,
+    name = excluded.name,
+    query_string = excluded.query_string,
+    sort_query = excluded.sort_query,
+    target = excluded.target;
+
+getSavedDatasetByNameCategoryAndTarget:
+SELECT *
+FROM saved_dataset
+WHERE category_id = ? AND target = ? AND name = ?;
+
 deleteSavedDataset:
 DELETE FROM saved_dataset
 WHERE id = ?;
@@ -1722,4 +1747,277 @@ INSERT OR REPLACE INTO report_definition (
 
 deleteReportDefinition:
 DELETE FROM report_definition WHERE id = ?;
+
+-- ==============================================================================
+-- 8. SETS & GROUP VALUATION LAYER
+-- ==============================================================================
+
+CREATE TABLE collectible_set (
+    id TEXT PRIMARY KEY,
+    category_id TEXT NOT NULL REFERENCES category_schema(id) ON DELETE CASCADE,
+    country_id TEXT REFERENCES country(id) ON DELETE SET NULL,
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+    code TEXT,
+    set_type TEXT NOT NULL DEFAULT 'SERIES' CHECK (set_type IN ('SERIES', 'COMMEMORATIVE', 'DEFINITIVE', 'LOT', 'CUSTOM')),
+    description TEXT,
+    start_year INTEGER,
+    end_year INTEGER,
+    expected_items_count INTEGER,
+    is_auto_discovered INTEGER NOT NULL DEFAULT 0 CHECK (is_auto_discovered IN (0, 1)),
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_collectible_set_cat ON collectible_set(category_id);
+CREATE INDEX idx_collectible_set_country ON collectible_set(country_id);
+
+CREATE TABLE collectible_set_item (
+    set_id TEXT NOT NULL REFERENCES collectible_set(id) ON DELETE CASCADE,
+    reference_item_id TEXT NOT NULL REFERENCES reference_item(id) ON DELETE CASCADE,
+    sequence_order INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (set_id, reference_item_id)
+);
+
+CREATE INDEX idx_collectible_set_item_ref ON collectible_set_item(reference_item_id);
+
+CREATE TABLE collectible_set_valuation (
+    id TEXT PRIMARY KEY,
+    set_id TEXT NOT NULL REFERENCES collectible_set(id) ON DELETE CASCADE,
+    condition_id INTEGER REFERENCES condition_grade(id) ON DELETE SET NULL,
+    publisher_id TEXT REFERENCES publisher(id) ON DELETE SET NULL,
+    valuation_date TEXT NOT NULL CHECK (length(trim(valuation_date)) > 0),
+    valuation_date_num INTEGER CHECK (valuation_date_num IS NULL OR (valuation_date_num >= 10000101 AND valuation_date_num <= 99991231)),
+    price REAL NOT NULL CHECK (price >= 0),
+    currency TEXT NOT NULL DEFAULT 'USD' REFERENCES currency_rate(code) ON DELETE RESTRICT,
+    valuation_type TEXT NOT NULL DEFAULT 'CATALOG' CHECK (valuation_type IN ('CATALOG', 'MARKET', 'ESTIMATE', 'PURCHASE')),
+    distribution_mode TEXT NOT NULL DEFAULT 'AUTO' CHECK (distribution_mode IN ('AUTO', 'CATALOG_RATIO', 'FACE_VALUE_RATIO', 'EQUAL_SPLIT', 'LUMP_SUM_ONLY')),
+    notes TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_set_val_date ON collectible_set_valuation(set_id, valuation_date_num DESC);
+
+CREATE VIEW collectible_set_view AS
+SELECT
+    cs.id,
+    cs.category_id,
+    cs.country_id,
+    cs.name,
+    cs.code,
+    cs.set_type,
+    cs.description,
+    cs.start_year,
+    cs.end_year,
+    cs.expected_items_count,
+    cs.is_auto_discovered,
+    cs.created_at,
+    cat.name AS category_name,
+    cat.code AS category_code,
+    co.name AS country_name,
+    co.code AS country_code,
+    (SELECT COUNT(*) FROM collectible_set_item WHERE set_id = cs.id) AS member_items_count,
+    (
+        SELECT COUNT(DISTINCT csi.reference_item_id)
+        FROM collectible_set_item csi
+        JOIN inventory_item ii ON csi.reference_item_id = ii.reference_item_id AND ii.status = 'OWNED'
+        WHERE csi.set_id = cs.id
+    ) AS owned_items_count,
+    latest_val.price AS latest_valuation_price,
+    latest_val.currency AS latest_valuation_currency,
+    latest_val.valuation_date AS latest_valuation_date,
+    latest_val.distribution_mode AS latest_distribution_mode
+FROM collectible_set cs
+LEFT JOIN category_schema cat ON cs.category_id = cat.id
+LEFT JOIN country co ON cs.country_id = co.id
+LEFT JOIN (
+    SELECT set_id, price, currency, valuation_date, distribution_mode, MAX(valuation_date_num) AS max_date
+    FROM collectible_set_valuation
+    GROUP BY set_id
+) latest_val ON cs.id = latest_val.set_id;
+
+getAllCollectibleSets:
+SELECT * FROM collectible_set_view
+ORDER BY name ASC;
+
+getCollectibleSetsByCategory:
+SELECT * FROM collectible_set_view
+WHERE category_id = :categoryId
+ORDER BY name ASC;
+
+getCollectibleSetById:
+SELECT * FROM collectible_set_view
+WHERE id = ?;
+
+insertCollectibleSet:
+INSERT INTO collectible_set (
+    id, category_id, country_id, name, code, set_type, description,
+    start_year, end_year, expected_items_count, is_auto_discovered
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+updateCollectibleSet:
+UPDATE collectible_set
+SET category_id = ?, country_id = ?, name = ?, code = ?, set_type = ?,
+    description = ?, start_year = ?, end_year = ?, expected_items_count = ?, is_auto_discovered = ?
+WHERE id = ?;
+
+deleteCollectibleSet:
+DELETE FROM collectible_set WHERE id = ?;
+
+getCollectibleSetItems:
+SELECT
+    csi.set_id,
+    csi.reference_item_id,
+    csi.sequence_order,
+    ri.title,
+    ri.issue_year,
+    ri.issue_date,
+    ri.issue_date_num,
+    ri.face_value,
+    ri.face_value_num,
+    ri.details,
+    ri.catalog_code,
+    ri.denomination_symbol,
+    ri.denomination_is_symbol_prefix,
+    latest_price.price AS catalog_price,
+    latest_price.currency AS catalog_currency,
+    (SELECT COUNT(*) FROM inventory_item WHERE reference_item_id = ri.id AND status = 'OWNED') AS owned_quantity
+FROM collectible_set_item csi
+JOIN reference_item_view ri ON csi.reference_item_id = ri.id
+LEFT JOIN (
+    SELECT reference_item_id, price, currency, MAX(price_date_num) AS max_date
+    FROM reference_item_price_history
+    GROUP BY reference_item_id
+) latest_price ON ri.id = latest_price.reference_item_id
+WHERE csi.set_id = ?
+ORDER BY
+    CASE WHEN ri.catalog_code IS NULL OR trim(ri.catalog_code) = '' THEN 1 ELSE 0 END,
+    ri.catalog_code ASC,
+    csi.sequence_order ASC,
+    ri.issue_date_num ASC,
+    ri.title ASC;
+
+insertCollectibleSetItem:
+INSERT OR REPLACE INTO collectible_set_item (set_id, reference_item_id, sequence_order)
+VALUES (?, ?, ?);
+
+removeCollectibleSetItem:
+DELETE FROM collectible_set_item WHERE set_id = ? AND reference_item_id = ?;
+
+clearCollectibleSetItems:
+DELETE FROM collectible_set_item WHERE set_id = ?;
+
+getSetsForReferenceItem:
+SELECT cs.*
+FROM collectible_set_view cs
+JOIN collectible_set_item csi ON cs.id = csi.set_id
+WHERE csi.reference_item_id = ?
+ORDER BY cs.name ASC;
+
+getValuationsForSet:
+SELECT
+    csv.*,
+    cg.code AS condition_code,
+    cg.description AS condition_name,
+    pub.name AS publisher_name
+FROM collectible_set_valuation csv
+LEFT JOIN condition_grade cg ON csv.condition_id = cg.id
+LEFT JOIN publisher pub ON csv.publisher_id = pub.id
+WHERE csv.set_id = ?
+ORDER BY csv.valuation_date_num DESC, csv.created_at DESC;
+
+insertCollectibleSetValuation:
+INSERT OR REPLACE INTO collectible_set_valuation (
+    id, set_id, condition_id, publisher_id, valuation_date, valuation_date_num,
+    price, currency, valuation_type, distribution_mode, notes
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+deleteCollectibleSetValuation:
+DELETE FROM collectible_set_valuation WHERE id = ?;
+
+deleteValuationsForSet:
+DELETE FROM collectible_set_valuation WHERE set_id = ?;
+
+getCandidatesBySeries:
+SELECT
+    category_id,
+    country_id,
+    CAST(json_extract(details, '$.Series') AS TEXT) AS series_name,
+    COUNT(*) AS item_count,
+    MIN(issue_year) AS min_year,
+    MAX(issue_year) AS max_year
+FROM reference_item
+WHERE details IS NOT NULL
+  AND json_extract(details, '$.Series') IS NOT NULL
+  AND trim(CAST(json_extract(details, '$.Series') AS TEXT)) != ''
+  AND (:categoryId IS NULL OR category_id = :categoryId)
+GROUP BY category_id, country_id, series_name
+HAVING COUNT(*) >= 2;
+
+getItemsForSeriesCandidate:
+SELECT
+    id,
+    category_id,
+    country_id,
+    title,
+    issue_year,
+    issue_date,
+    face_value,
+    face_value_num,
+    details,
+    catalog_code,
+    denomination_symbol,
+    denomination_is_symbol_prefix
+FROM reference_item_view
+WHERE details IS NOT NULL
+  AND (:categoryId IS NULL OR category_id = :categoryId)
+  AND (country_id = :countryId OR (country_id IS NULL AND :countryId IS NULL))
+  AND CAST(json_extract(details, '$.Series') AS TEXT) = :seriesName
+ORDER BY
+    CASE WHEN catalog_code IS NULL OR trim(catalog_code) = '' THEN 1 ELSE 0 END,
+    catalog_code ASC,
+    issue_date_num ASC,
+    title ASC;
+
+getCandidatesByCommemorativeDate:
+SELECT
+    category_id,
+    country_id,
+    issue_date,
+    COUNT(*) AS item_count,
+    MIN(issue_year) AS min_year,
+    MAX(issue_year) AS max_year
+FROM reference_item
+WHERE issue_date IS NOT NULL
+  AND trim(issue_date) != ''
+  AND details IS NOT NULL
+  AND CAST(json_extract(details, '$.Emission') AS TEXT) = 'Commemorative'
+  AND (:categoryId IS NULL OR category_id = :categoryId)
+GROUP BY category_id, country_id, issue_date
+HAVING COUNT(*) >= 2;
+
+getItemsForCommemorativeCandidate:
+SELECT
+    id,
+    category_id,
+    country_id,
+    title,
+    issue_year,
+    issue_date,
+    face_value,
+    face_value_num,
+    details,
+    catalog_code,
+    denomination_symbol,
+    denomination_is_symbol_prefix
+FROM reference_item_view
+WHERE issue_date = :issueDate
+  AND details IS NOT NULL
+  AND CAST(json_extract(details, '$.Emission') AS TEXT) = 'Commemorative'
+  AND (:categoryId IS NULL OR category_id = :categoryId)
+  AND (country_id = :countryId OR (country_id IS NULL AND :countryId IS NULL))
+ORDER BY
+    CASE WHEN catalog_code IS NULL OR trim(catalog_code) = '' THEN 1 ELSE 0 END,
+    catalog_code ASC,
+    issue_date_num ASC,
+    title ASC;
+
 

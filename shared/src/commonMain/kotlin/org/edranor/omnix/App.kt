@@ -220,6 +220,13 @@ fun App(
                                 onExportRequested = onExportRequested,
                                 onQuickSwitch = { navigationStack.replaceCurrent(AppDestination.Catalog) },
                             )
+                        is AppDestination.Sets ->
+                            org.edranor.omnix.feature.catalog.ui.SetsScreen(
+                                onBack = {
+                                    navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
+                                },
+                                initialCategoryId = dest.initialCategoryId,
+                            )
                         is AppDestination.ReferenceData ->
                             ReferenceDataScreen(
                                 onBack = {

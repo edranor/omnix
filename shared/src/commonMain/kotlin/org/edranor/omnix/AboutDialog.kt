@@ -85,7 +85,7 @@ fun AboutDialog(onDismiss: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    text = "\nFor more information, please see the README.md and USER_GUIDE.md files.",
+                    text = "\nFor more information, please see README.md and docs/USER_GUIDE.md.",
                     style = MaterialTheme.typography.bodySmall,
                     textAlign = TextAlign.Center,
                 )

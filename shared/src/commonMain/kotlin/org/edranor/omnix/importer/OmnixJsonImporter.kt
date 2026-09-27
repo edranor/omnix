@@ -48,9 +48,11 @@ class OmnixJsonImporter(
     private val settingsRepository: org.edranor.omnix.domain.repository.SettingsRepository? = null,
     private val currenciesRepository: CurrenciesRepository? = null,
     private val certificationServicesRepository: CertificationServicesRepository? = null,
+    savedDatasetsRepository: org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository? = null,
 ) {
     private val variantsRepository: VariantsRepository? = variantsRepository
     private val imageRepository: ImageRepository? = imageRepository
+    private val savedDatasetsRepository: org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository? = savedDatasetsRepository
 
     private val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 
@@ -64,16 +66,30 @@ class OmnixJsonImporter(
     @Suppress("LongMethod", "CyclomaticComplexMethod")
     suspend fun importJson(jsonContent: String): ImportResult {
         val cleanContent = jsonContent.replace("\uFEFF", "")
-        val exportData =
+        val (exportData, isBundleOnly) =
             try {
-                jsonParser.decodeFromString<OmnixExportData>(cleanContent)
+                Pair(jsonParser.decodeFromString<OmnixExportData>(cleanContent), false)
             } catch (e: Exception) {
-                println("IMPORT ERROR: ${e.message}")
-                e.printStackTrace()
-                return ImportResult(0, listOf("Invalid Omnix JSON format: ${e.message}"))
+                try {
+                    val bundle = jsonParser.decodeFromString<org.edranor.omnix.exporter.SavedDatasetsExportBundle>(cleanContent)
+                    val dummyExportData =
+                        OmnixExportData(
+                            source = bundle.source,
+                            version = bundle.version,
+                            dbSchemaVersion = 1L,
+                            categoryName = "General",
+                            items = emptyList(),
+                            datasets = bundle.datasets,
+                        )
+                    Pair(dummyExportData, true)
+                } catch (e2: Exception) {
+                    println("IMPORT ERROR: ${e.message}")
+                    e.printStackTrace()
+                    return ImportResult(0, listOf("Invalid Omnix JSON format: ${e.message}"))
+                }
             }
 
-        if (exportData.source != "Omnix") {
+        if (exportData.source != "Omnix" && exportData.source != "OmnixDatasets") {
             return ImportResult(0, listOf("Invalid Omnix JSON format: missing or incorrect Source"))
         }
 
@@ -138,7 +154,10 @@ class OmnixJsonImporter(
                             publishersRepository.upsertPublisher(pub)
                         }
                         categoriesRepository.upsertCategory(categoryModel)
-                        categoryIdToUse = categoryModel.id
+                        val existing =
+                            categoryModel.code?.let { categoriesRepository.getCategoryByCodeOrName(it) }
+                                ?: categoriesRepository.getCategoryByCodeOrName(categoryModel.name)
+                        categoryIdToUse = existing?.id ?: categoryModel.id
                     }
 
                     if (categoryIdToUse == null) {
@@ -310,9 +329,41 @@ class OmnixJsonImporter(
             }
         }
 
+        var importedDatasetsCount = 0
+        exportData.datasets?.forEach { ds ->
+            try {
+                val catExists = categoriesRepository.getCategoryById(ds.categoryId) != null
+                val targetCatId =
+                    if (catExists) {
+                        ds.categoryId
+                    } else {
+                        val matchingCat =
+                            categoriesRepository.getCategoryByCodeOrName(exportData.categoryName)
+                                ?: categoriesRepository.getCategoryByCodeOrName(
+                                    exportData.categoryName.lowercase().replace(" ", "_"),
+                                )
+                        matchingCat?.id ?: getFallbackCategoryId()
+                    }
+                savedDatasetsRepository?.upsertDataset(
+                    id = ds.id,
+                    categoryId = targetCatId,
+                    name = ds.name,
+                    queryString = ds.queryString,
+                    sortQuery = ds.sortQuery,
+                    target = ds.target,
+                    createdAt = ds.createdAt,
+                )
+                importedDatasetsCount++
+            } catch (e: Exception) {
+                println("Failed to import dataset '${ds.name}': ${e.message}")
+                errors.add("Failed to import dataset '${ds.name}': ${e.message}")
+            }
+        }
+
         variantsRepository?.normalizeMinorVariantRoots()
 
-        return ImportResult(importedCount, errors, exportData.systemSettings)
+        val finalImportedCount = if (importedCount > 0) importedCount else importedDatasetsCount
+        return ImportResult(finalImportedCount, errors, exportData.systemSettings)
     }
 
     private suspend fun seedLocationsForExportData(exportData: OmnixExportData) {

@@ -44,6 +44,7 @@ import kotlin.io.encoding.ExperimentalEncodingApi
  * @property categoryName Categorization label of exported items.
  * @property systemSettings Optional snapshot of system configuration key-values.
  * @property items Ordered collection of exported items.
+ * @property datasets Optional list of saved dataset queries.
  */
 @Serializable
 data class OmnixExportData(
@@ -52,7 +53,32 @@ data class OmnixExportData(
     val dbSchemaVersion: Long,
     val categoryName: String,
     val systemSettings: Map<String, String>? = null,
-    val items: List<OmnixExportItem>,
+    val items: List<OmnixExportItem> = emptyList(),
+    val datasets: List<SavedDatasetExportModel>? = null,
+)
+
+/**
+ * Serialized representation of a saved dataset filter embedded in JSON exports.
+ */
+@Serializable
+data class SavedDatasetExportModel(
+    val id: String,
+    val categoryId: String,
+    val name: String,
+    val queryString: String,
+    val sortQuery: String? = null,
+    val target: String = "CATALOG",
+    val createdAt: String? = null,
+)
+
+/**
+ * Standalone archive containing only saved dataset query filters.
+ */
+@Serializable
+data class SavedDatasetsExportBundle(
+    val source: String = "OmnixDatasets",
+    val version: String = "1.0",
+    val datasets: List<SavedDatasetExportModel>,
 )
 
 /**
@@ -102,8 +128,10 @@ class JsonExporter(
     private val databaseSettingsRepository: DatabaseSettingsRepository,
     private val referenceItemsRepository: ReferenceItemsRepository,
     imageRepository: ImageRepository? = null,
+    savedDatasetsRepository: org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository? = null,
 ) {
     private val imageRepository: ImageRepository? = imageRepository
+    private val savedDatasetsRepository: org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository? = savedDatasetsRepository
 
     /**
      * Exports reference items to a JSON string formatted for Omnix import.
@@ -111,6 +139,7 @@ class JsonExporter(
      * @param items List of reference items to serialize.
      * @param categoryId Unique identifier of the category being exported.
      * @param includeImages If `true`, encodes and embeds all linked images as Base-64.
+     * @param datasetIds Optional set of dataset IDs to selectively export, or null for all.
      * @return Formatted JSON string representing the export payload.
      */
     @OptIn(ExperimentalEncodingApi::class)
@@ -118,6 +147,7 @@ class JsonExporter(
         items: List<ReferenceItemModel>,
         categoryId: String,
         includeImages: Boolean = true,
+        datasetIds: Set<String>? = null,
     ): String {
         val categoryName = categoriesRepository.getAllCategories().first().find { it.id == categoryId }?.name ?: "Unknown"
 
@@ -161,12 +191,34 @@ class JsonExporter(
 
         val settingsMap = databaseSettingsRepository.getAllSettings()
 
+        val allCategoryDatasets = savedDatasetsRepository?.getDatasetsByCategory(categoryId) ?: emptyList()
+        val filteredDatasets =
+            if (datasetIds != null) {
+                allCategoryDatasets.filter { it.id in datasetIds }
+            } else {
+                allCategoryDatasets
+            }
+
+        val exportDatasets =
+            filteredDatasets.map { ds ->
+                SavedDatasetExportModel(
+                    id = ds.id,
+                    categoryId = ds.categoryId,
+                    name = ds.name,
+                    queryString = ds.queryString,
+                    sortQuery = ds.sortQuery,
+                    target = ds.target,
+                    createdAt = ds.createdAt,
+                )
+            }.takeIf { it.isNotEmpty() }
+
         val exportData =
             OmnixExportData(
                 dbSchemaVersion = org.edranor.omnix.database.OmnixDatabase.Schema.version,
                 categoryName = categoryName,
                 systemSettings = if (settingsMap.isNotEmpty()) settingsMap else null,
                 items = exportItems,
+                datasets = exportDatasets,
             )
 
         val json =

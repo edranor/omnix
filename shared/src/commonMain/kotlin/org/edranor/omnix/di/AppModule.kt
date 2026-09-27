@@ -20,6 +20,7 @@ package org.edranor.omnix.di
 import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.TransformationRulesManager
+import org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
@@ -30,6 +31,8 @@ import org.edranor.omnix.feature.catalog.domain.repository.VariantsRepository
 import org.edranor.omnix.feature.catalog.presentation.CatalogLayoutViewModel
 import org.edranor.omnix.feature.catalog.presentation.CatalogViewModel
 import org.edranor.omnix.feature.catalog.presentation.PublishersViewModel
+import org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel
+import org.edranor.omnix.feature.catalog.presentation.SetsViewModel
 import org.edranor.omnix.feature.catalog.presentation.TransformationRulesViewModel
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
@@ -59,7 +62,7 @@ import org.koin.dsl.module
 val appModule =
     module {
         factory { org.edranor.omnix.exporter.CsvExporter(get(), get(), get(), get(), get()) }
-        factory { org.edranor.omnix.exporter.JsonExporter(get(), get(), get(), get(), get(), get(), get()) }
+        factory { org.edranor.omnix.exporter.JsonExporter(get(), get(), get(), get(), get(), get(), get(), getOrNull()) }
         factory {
             org.edranor.omnix.feature.catalog.domain.usecase.ExportUseCases(
                 get(),
@@ -128,9 +131,20 @@ val appModule =
                 customToolActionCoordinator = get(),
             )
         }
-        factory { org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel(get<SavedDatasetsRepository>()) }
+        factory {
+            SetsViewModel(
+                setRepository = get(),
+                categoriesRepository = get(),
+                countriesRepository = get(),
+                savedDatasetsRepository = getOrNull(),
+                referenceItemsRepository = getOrNull(),
+                currenciesRepository = getOrNull(),
+            )
+        }
         factory { org.edranor.omnix.feature.catalog.presentation.CategorySchemaViewModel(get()) }
         factory { org.edranor.omnix.feature.catalog.presentation.AddToPageSetViewModel(get(), get()) }
+        factory { org.edranor.omnix.feature.catalog.presentation.AddToSetViewModel(get<CollectibleSetRepository>()) }
+        factory { SavedDatasetsViewModel(get()) }
         factory { PublishersViewModel(get()) }
         factory { CategoriesViewModel(get(), get(), get(), coreSchemaManager = get()) }
         factory { org.edranor.omnix.feature.referencedata.presentation.ImportOverridesViewModel(get()) }
@@ -163,6 +177,7 @@ val appModule =
                 inventoryRepository = get(),
                 imageRepository = get(),
                 tagRepository = get(),
+                setRepository = getOrNull(),
             )
         }
         factory {
@@ -295,6 +310,7 @@ val repositoryModule =
             )
         }
         factory<SavedDatasetsRepository> { org.edranor.omnix.feature.catalog.data.SavedDatasetsRepository(get()) }
+        factory<CollectibleSetRepository> { org.edranor.omnix.feature.catalog.data.CollectibleSetRepository(get()) }
         factory<TransformationRulesRepository> {
             org.edranor.omnix.feature.catalog.data.TransformationRulesRepository(get(), get())
         }

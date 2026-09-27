@@ -1,0 +1,165 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.catalog.domain
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class SetDiscoveryEngineTest {
+    @Test
+    fun testFilterDuplicatesRemovesCandidatesWithFewerThanTwoItems() {
+        val candidates =
+            listOf(
+                SuggestedSetCandidate(
+                    name = "Single Item Set",
+                    categoryId = "stamps",
+                    items = listOf(ReferenceItemCandidate("i1", "Item 1")),
+                ),
+            )
+
+        val filtered = SetDiscoveryEngine.filterDuplicates(candidates, emptySet(), emptyList())
+        assertTrue(filtered.isEmpty())
+    }
+
+    @Test
+    fun testFilterDuplicatesRemovesExistingSetNameMatches() {
+        val candidates =
+            listOf(
+                SuggestedSetCandidate(
+                    name = "King George VI Definitives",
+                    categoryId = "stamps",
+                    items =
+                        listOf(
+                            ReferenceItemCandidate("i1", "Item 1"),
+                            ReferenceItemCandidate("i2", "Item 2"),
+                        ),
+                ),
+            )
+
+        val existingNames = setOf("king george vi definitives")
+        val filtered = SetDiscoveryEngine.filterDuplicates(candidates, existingNames, emptyList())
+        assertTrue(filtered.isEmpty())
+    }
+
+    @Test
+    fun testFilterDuplicatesRemovesCandidatesWhoseItemsAreAlreadyCovered() {
+        val candidates =
+            listOf(
+                SuggestedSetCandidate(
+                    name = "New Discovered Set",
+                    categoryId = "stamps",
+                    items =
+                        listOf(
+                            ReferenceItemCandidate("i1", "Item 1"),
+                            ReferenceItemCandidate("i2", "Item 2"),
+                        ),
+                ),
+            )
+
+        val existingItemSets = listOf(setOf("i1", "i2", "i3"))
+        val filtered = SetDiscoveryEngine.filterDuplicates(candidates, emptySet(), existingItemSets)
+        assertTrue(filtered.isEmpty())
+    }
+
+    @Test
+    fun testFilterDuplicatesRetainsValidNewCandidate() {
+        val candidates =
+            listOf(
+                SuggestedSetCandidate(
+                    name = "1953 Coronation Issue",
+                    categoryId = "stamps",
+                    countryId = "co_uk",
+                    items =
+                        listOf(
+                            ReferenceItemCandidate("c1", "2 1/2d Coronation"),
+                            ReferenceItemCandidate("c2", "4d Coronation"),
+                            ReferenceItemCandidate("c3", "1s 3d Coronation"),
+                            ReferenceItemCandidate("c4", "1s 6d Coronation"),
+                        ),
+                ),
+            )
+
+        val filtered = SetDiscoveryEngine.filterDuplicates(candidates, setOf("different set"), listOf(setOf("x1", "x2")))
+        assertEquals(1, filtered.size)
+        assertEquals("1953 Coronation Issue", filtered[0].name)
+        assertEquals(4, filtered[0].items.size)
+    }
+
+    @Test
+    fun testFilterDuplicatesDeduplicatesWithinBatch() {
+        val candidate1 =
+            SuggestedSetCandidate(
+                name = "Duplicate Candidate",
+                categoryId = "stamps",
+                countryId = "co_uk",
+                items = listOf(ReferenceItemCandidate("a1", "A1"), ReferenceItemCandidate("a2", "A2")),
+            )
+        val candidate2 =
+            SuggestedSetCandidate(
+                name = "Duplicate Candidate",
+                categoryId = "stamps",
+                countryId = "co_uk",
+                items = listOf(ReferenceItemCandidate("b1", "B1"), ReferenceItemCandidate("b2", "B2")),
+            )
+
+        val filtered = SetDiscoveryEngine.filterDuplicates(listOf(candidate1, candidate2), emptySet(), emptyList())
+        assertEquals(1, filtered.size)
+    }
+
+    @Test
+    fun testFilterDuplicatesRemovesSameItemsDiscoveredByDifferentHeuristics() {
+        val seriesCandidate =
+            SuggestedSetCandidate(
+                name = "Coronation 1953",
+                categoryId = "stamps",
+                countryId = "co_uk",
+                setType = "SERIES",
+                items = listOf(ReferenceItemCandidate("c1", "2 1/2d"), ReferenceItemCandidate("c2", "4d")),
+            )
+        val commemCandidate =
+            SuggestedSetCandidate(
+                name = "Commemorative Issue - 1953-06-02",
+                categoryId = "stamps",
+                countryId = "co_uk",
+                setType = "COMMEMORATIVE",
+                items = listOf(ReferenceItemCandidate("c1", "2 1/2d"), ReferenceItemCandidate("c2", "4d")),
+            )
+
+        val filtered = SetDiscoveryEngine.filterDuplicates(listOf(seriesCandidate, commemCandidate), emptySet(), emptyList())
+        assertEquals(1, filtered.size)
+        assertEquals("Coronation 1953", filtered[0].name)
+    }
+
+    @Test
+    fun testReferenceItemCandidateSortedByCatRef() {
+        val candidates =
+            listOf(
+                ReferenceItemCandidate("i1", "Item 1", catalogCode = "SG 10"),
+                ReferenceItemCandidate("i2", "Item 2", catalogCode = "SG 2"),
+                ReferenceItemCandidate("i3", "Item 3", catalogCode = "SG 1"),
+            )
+        val sorted = candidates.sortedWith(ReferenceItemCandidateComparator)
+        assertEquals("i3", sorted[0].id)
+        assertEquals("SG 1", sorted[0].catalogCode)
+        assertEquals("i2", sorted[1].id)
+        assertEquals("SG 2", sorted[1].catalogCode)
+        assertEquals("i1", sorted[2].id)
+        assertEquals("SG 10", sorted[2].catalogCode)
+    }
+}

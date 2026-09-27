@@ -32,6 +32,7 @@ import org.edranor.omnix.feature.referencedata.data.CountriesRepository
 import org.edranor.omnix.feature.referencedata.data.DataSourcesRepository
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class JsonExporterTest {
@@ -137,5 +138,70 @@ class JsonExporterTest {
 
             assertTrue(json.contains("\"images\": ["))
             assertTrue(json.contains("\"base64Data\": \"AQIDBA==\""))
+        }
+
+    @Test
+    fun testExportJsonWithDatasets() =
+        runTest {
+            val catId = categoriesRepository.ensureCategoryExists("stamps", "Stamps", null)
+            val savedDatasetsRepository = org.edranor.omnix.feature.catalog.data.SavedDatasetsRepository(database)
+            savedDatasetsRepository.saveDataset(catId, "19th Century", "issueYear < 1900", "issueYear ASC")
+
+            val exporterWithDatasets =
+                JsonExporter(
+                    categoriesRepository,
+                    CountriesRepository(database),
+                    DataSourcesRepository(database),
+                    PublishersRepository(database),
+                    org.edranor.omnix.data.repository.DatabaseSettingsRepository(database),
+                    referenceItemsRepository,
+                    imageRepository = imageRepository,
+                    savedDatasetsRepository = savedDatasetsRepository,
+                )
+
+            val json = exporterWithDatasets.exportJson(emptyList(), catId)
+            assertTrue(json.contains("\"datasets\": ["))
+            assertTrue(json.contains("\"name\": \"19th Century\""))
+            assertTrue(json.contains("\"queryString\": \"issueYear < 1900\""))
+        }
+
+    @Test
+    fun testExportJsonWithSelectiveDatasets() =
+        runTest {
+            val catId = categoriesRepository.ensureCategoryExists("stamps", "Stamps", null)
+            val savedDatasetsRepository = org.edranor.omnix.feature.catalog.data.SavedDatasetsRepository(database)
+            savedDatasetsRepository.saveDataset(catId, "19th Century", "issueYear < 1900", "issueYear ASC")
+            savedDatasetsRepository.saveDataset(catId, "20th Century", "issueYear >= 1900", "issueYear ASC")
+            val datasets = savedDatasetsRepository.getDatasetsByCategory(catId)
+            val ds1 = datasets.first { it.name == "19th Century" }
+            val ds2 = datasets.first { it.name == "20th Century" }
+
+            val exporterWithDatasets =
+                JsonExporter(
+                    categoriesRepository,
+                    CountriesRepository(database),
+                    DataSourcesRepository(database),
+                    PublishersRepository(database),
+                    org.edranor.omnix.data.repository.DatabaseSettingsRepository(database),
+                    referenceItemsRepository,
+                    imageRepository = imageRepository,
+                    savedDatasetsRepository = savedDatasetsRepository,
+                )
+
+            // Export only ds1
+            val jsonSelective = exporterWithDatasets.exportJson(emptyList(), catId, datasetIds = setOf(ds1.id))
+            assertTrue(jsonSelective.contains("\"name\": \"19th Century\""))
+            assertFalse(jsonSelective.contains("\"name\": \"20th Century\""))
+
+            // Export only ds2
+            val jsonSelective2 = exporterWithDatasets.exportJson(emptyList(), catId, datasetIds = setOf(ds2.id))
+            assertFalse(jsonSelective2.contains("\"name\": \"19th Century\""))
+            assertTrue(jsonSelective2.contains("\"name\": \"20th Century\""))
+
+            // Export with emptySet (when Include Saved Datasets is unchecked)
+            val jsonEmptyDatasets = exporterWithDatasets.exportJson(emptyList(), catId, datasetIds = emptySet())
+            assertFalse(jsonEmptyDatasets.contains("\"datasets\": ["))
+            assertFalse(jsonEmptyDatasets.contains("\"19th Century\""))
+            assertFalse(jsonEmptyDatasets.contains("\"20th Century\""))
         }
 }

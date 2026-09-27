@@ -40,7 +40,7 @@ import org.edranor.omnix.feature.referencedata.domain.repository.DataSourcesRepo
 @Serializable
 data class ExportCategoryModel(
     val category: CategoryModel,
-    val defaultCatalog: PublisherModel?,
+    val defaultCatalog: PublisherModel? = null,
 )
 
 /**

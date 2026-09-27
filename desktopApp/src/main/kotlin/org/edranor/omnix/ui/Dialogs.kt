@@ -391,11 +391,22 @@ fun DeleteDatabaseDialog(
             ) {
                 items(availableDatabases.size) { index ->
                     val db = availableDatabases[index]
+                    val isCurrent = db == currentDatabase
                     Card(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 4.dp),
+                                .padding(vertical = 4.dp)
+                                .then(
+                                    if (!isCurrent) {
+                                        Modifier.clickable {
+                                            dbToDelete = db
+                                            confirmDbName = ""
+                                        }
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
                         elevation = 2.dp,
                     ) {
                         Row(
@@ -407,14 +418,15 @@ fun DeleteDatabaseDialog(
                                 buildString {
                                     append(db)
                                     if (db == DEFAULT_DATABASE_NAME) append(" (Default)")
-                                    if (db == currentDatabase) append(" (Current)")
+                                    if (isCurrent) append(" (Active - cannot delete)")
                                 }
                             Text(
                                 text = dbText,
-                                fontWeight = if (db == currentDatabase || db == DEFAULT_DATABASE_NAME) FontWeight.Bold else null,
+                                fontWeight = if (isCurrent || db == DEFAULT_DATABASE_NAME) FontWeight.Bold else null,
+                                color = if (isCurrent) androidx.compose.ui.graphics.Color.Gray else androidx.compose.ui.graphics.Color.Unspecified,
                                 modifier = Modifier.weight(1f),
                             )
-                            if (db != currentDatabase && db != DEFAULT_DATABASE_NAME) {
+                            if (!isCurrent) {
                                 androidx.compose.material.TextButton(onClick = {
                                     dbToDelete = db
                                     confirmDbName = ""

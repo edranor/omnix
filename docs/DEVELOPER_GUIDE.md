@@ -53,7 +53,7 @@ Dependencies always point *inward*. The UI knows about the Presentation layer, t
 
 ### Repository Interface Abstraction
 
-All 13 repositories across the codebase expose pure Kotlin interfaces residing in their respective `domain.repository` packages:
+All 14 repositories across the codebase expose pure Kotlin interfaces residing in their respective `domain.repository` packages:
 1. `org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository`
 2. `org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository`
 3. `org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository`
@@ -67,12 +67,16 @@ All 13 repositories across the codebase expose pure Kotlin interfaces residing i
 11. `org.edranor.omnix.domain.repository.SettingsRepository`
 12. `org.edranor.omnix.domain.repository.DatabaseSettingsRepository`
 13. `org.edranor.omnix.importer.CustomScriptRepository`
+14. `org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository`
 
 Concrete implementations live in `data` packages and are bound to their respective interfaces in Koin (`repositoryModule`).
 
 ### Domain Use Case Layer
 
 To prevent ViewModels from becoming monolithic "God ViewModels", complex business orchestration and data mapping have been decomposed into dedicated domain Use Cases:
+- **`SetDiscoveryEngine`**: Heuristic catalog analysis engine detecting candidate collectible sets from `details.Series` and same-day Commemorative emissions, deduplicated against confirmed sets.
+- **`SetCompletenessEvaluator`**: Evaluates set completeness percentages and computes net collection value (100% full set value, <100% full value less missing items' catalog prices, with fallback to owned items' catalog prices).
+- **`SetValuationEngine`**: Pro-rata value distribution hierarchy (`CATALOG_RATIO`, `FACE_VALUE_RATIO`, `EQUAL_SPLIT`, `LUMP_SUM_ONLY`, `AUTO`) with integer-cent floor and remainder cent reconciliation.
 - **`ItemDetailsNavigationUseCase`**: Computes next/previous item navigation boundaries, item indices, and transitions across active datasets.
 - **`LoadItemVariantsUseCase`**: Orchestrates variant lookups (major, minor, overprints) and manages variant group caching.
 - **`CategorySchemaUseCases`**: Encapsulates schema validation, field discovery, dynamic derived field evaluation, and schema definition persistence.
@@ -141,6 +145,7 @@ The database is strictly divided into logical domains:
 * **Presentation:** `page_set`, `printable_page`, `page_element`. The visual layout templates used for PDF generation.
 * **Reporting & SSG Publishing:** `report_definition` (`id`, `title`, `description`, `category_id`, `template_content`, `query_criteria`, `output_format`, `execution_mode`, `is_system`, `created_at`, `updated_at`). Stores reporting definitions and SSG export templates.
 * **Market Valuation & Currencies:** `currency_rate` (currency codes, names, symbols, base currency flags, exchange rates) and `item_price_history` (historical pricing milestones, market trend tracking).
+* **Sets & Series Valuation:** `collectible_set`, `collectible_set_item`, `collectible_set_valuation`, `collectible_set_view`. Curates definitive sets, commemorative omnibus series, completeness tracking, and set-level valuations.
 
 ### Handling Dynamic Attributes
 
@@ -180,6 +185,7 @@ To avoid expensive repeated joins, complex Kotlin-side projections, and N+1 quer
 8. **`publisher_summary_view`**: Computes item counts and owned/wanted inventory statistics grouped per catalog publisher.
 9. **`location_view`**: Performs hierarchical self-joins on `location` to resolve parent/grandparent relationships and generate a human-readable `full_path` string (e.g., `"Main Cabinet > Binder 1 > Page 3"`).
 10. **`saved_dataset_view`**: Joins `saved_dataset` with `category_schema` to resolve human-readable category names and codes alongside dataset queries.
+11. **`collectible_set_view`**: Denormalizes collectible sets with category and country names, aggregates total member item count, and left-joins latest set market valuation details (`latest_valuation_price`, `latest_valuation_currency`, `latest_valuation_date`, and `latest_distribution_mode`).
 
 ### Schema Initialization & System Reports Seeding (`DatabaseMigrationManager`)
 
@@ -506,12 +512,21 @@ Domain enums eliminate magic strings throughout search, routing, and autocomplet
 
 ---
 
-## 10. Code Quality & CI/CD
+## 10. Code Quality, Testing & CI/CD
 
-Omnix enforces strict static analysis to maintain a pristine codebase.
+Omnix enforces strict static analysis and testing to maintain a pristine, regression-free codebase.
 
-* **Ktlint:** Enforces official Kotlin styling rules. Run `./gradlew ktlintFormat` to automatically fix spacing and style violations.
+* **Ktlint:** Enforces official Kotlin styling rules. Run `./gradlew ktlintFormat` to automatically fix spacing and style violations, or `./gradlew ktlintCheck` to verify.
 * **Detekt:** Analyzes the code for code smells and complexity. Run `./gradlew detekt`.
+* **Automated Unit Tests:** Extensive automated unit test suites (~1,500 tests) cover domain models, use cases, viewmodels, SQLDelight queries, and serialization. Run all tests via:
+  ```bash
+  ./gradlew check
+  ```
+  Or run target-specific tests:
+  ```bash
+  ./gradlew :shared:jvmTest
+  ```
+* **Pre-Release System Test Checklist:** Prior to merging major features, tagging release versions, or publishing builds, follow the standardized manual test verification procedures in [SYSTEM_TEST_CHECKLIST.md](SYSTEM_TEST_CHECKLIST.md). It outlines a fast 10-step sequential smoke test (covering data import, images, search, datasets, sets, export, and clean database recreation) and a full release audit.
 
 ---
 

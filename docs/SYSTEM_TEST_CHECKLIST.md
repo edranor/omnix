@@ -1,0 +1,287 @@
+# Omnix Pre-Release System Test Checklist
+
+This document provides a repeatable, sequential manual verification procedure to validate desktop builds of **Omnix** before tagging a release, merging significant feature branches, or publishing the repository.
+
+While Omnix includes extensive automated unit tests (~1,500 tests) covering domain logic, parsers, and viewmodels, this system test checklist validates real-world desktop integration points:
+- Native OS file pickers and dialogs
+- SQLite dynamic connection swapping and file lifecycle
+- Media rendering, lightbox interaction, and file exports
+- Script sandboxing and external process execution (e.g. AlbumEasy)
+
+---
+
+## Quick Reference & When to Use
+
+| Test Tier | Estimated Time | When to Run | Focus Area |
+| :--- | :--- | :--- | :--- |
+| **Tier 1: Sequential Smoke Test** | ~10 minutes | After major PRs, UI refactors, or feature merges | End-to-end core loop (Import CSV $\rightarrow$ Search $\rightarrow$ Sets $\rightarrow$ Export JSON $\rightarrow$ Switch DB $\rightarrow$ Import JSON) |
+| **Tier 2: Comprehensive Subsystem Audit** | ~30 minutes | Before version tags (`v1.0.0`), releases, or public publishing | Full subsystem regression check across databases, scripts, templates, and edge cases |
+
+---
+
+## Prerequisites Before Testing
+
+1. Launch the desktop application:
+   ```bash
+   ./gradlew :desktopApp:run
+   ```
+2. Have a sample Colnect CSV file ready (e.g. a small test export of 5–15 stamps or coins).
+3. Have at least one test image file (`.jpg` or `.png`) available on your local file system.
+
+---
+
+## Tier 1: 10-Step Sequential Smoke Test
+
+> **Note on Counts**: The checklist below uses a sample file of **10 items** (with 3 items from the year 1943) as a clear example. Substitute your actual test file numbers when verifying.
+
+### - [ ] Step 1: Clean Startup & Baseline Check
+- **Actions**:
+  1. Launch Omnix on desktop with no existing database.
+- **Expected Results**:
+  - [ ] Application window opens cleanly with no error dialogs.
+  - [ ] Top bar displays Catalog.
+  - [ ] Main screen contains No Items In the database yet and Import CSV button.
+  - [ ] Status bar displays 'Data: omnix' and `Total:0` (clean starting state).
+
+
+---
+
+### - [ ] Step 2a: Import CSV
+- **Actions**:
+  1. Open menu: `File -> Import Data` or click the Import CSV button.
+  2. Select  Colnect CSV files  for UK Stamps 1937 and 1938.
+  3. Click `Import`.
+- **Expected Results**:
+  - [ ] The import dialog completes and displays 'Successfully imported 39 items into your collection'.
+  - [ ] Main Catalog screen updates immediately without requiring an application restart.
+  - [ ] The status bar displays Data: omnix | Stamps and 'Total:39'.
+  - [ ] All 39 imported items are displayed in the catalog table or card grid.
+- 
+### - [ ] Step 2b: Import Images
+  - [ ] Open main menu and select Database | IMPORT & EXPORT | Bulk Import Images...
+  - [ ] Select folder containing images for UK Stamps 1937 and 1938 and then click Import on import screen.
+  - [ ] Wait for import to finish and click Close. It is normal to see 'Item with matching ref not found' errors.
+  - **Expected Results**:
+    - [ ] Image thumbnails display images for the imported items.
+
+---
+
+### - [ ] Step 3: Item & Image Verification
+- **Actions**:
+  1. Double-click any item in the catalog table to open the **Item Details** screen.
+  2. Confirm the thumbnail displays in the header.
+  3. Click the `Images` tab.
+  4. Click the image card to launch the **CatalogLightbox**.
+  5. Verify enlarged view rendering and multi-image pager navigation (arrows / dots when multiple images exist).
+  6. Click the quick-export download button on the image.
+  7. Close the lightbox with the close button, clicking outside, or pressing <kbd>Esc</kbd>.
+- **Expected Results**:
+  - [ ] Header thumbnail and `Images` tab card display a visible image (not a grey or broken placeholder).
+  - [ ] Lightbox opens displaying the enlarged, high-resolution fitted view.
+  - [ ] Multi-image pager navigation operates smoothly when multiple images exist.
+  - [ ] Quick-export saves an image file to disk; opening the exported file confirms it is a valid picture.
+  - [ ] Lightbox closes cleanly and returns focus to the Details screen.
+
+---
+
+### - [ ] Step 4: Search Query & Dataset Filter
+- **Actions**:
+  1. Return to the Catalog screen.
+  2. In the search bar enter query Format = Stamp AND Emission = Definitive AND year = 1937
+  3. Verify 6 items displayed then open the first row menu and click on Exclude from View.
+  4. Verify the narrowed thea count is 5.
+  5. Click `Save Dataset`, name it `1937 Definitives`, and save.
+  6. Use the dataset dropdown selector chip to switch between "All Items" and `1937 Definitives`.
+- **Expected Results**:
+    - [ ] Status bar displays Data: omnix | Stamps | 1937 Definitives and Dataset: 5 Total 39 
+    - [ ] Saved dataset `1937 Definitives` appears in the dropdown chip selector.
+    - [ ] Selecting `1937 Definitives` shows exactly 5 items.
+    - [ ] Selecting `All Items` immediately restores all 39 items.
+
+---
+
+### - [ ] Step 5a: Sets & Valuation Verification
+- **Actions**:
+  1. Open the navigation drawer and navigate to **Sets**.
+  2. Click `Create Set`, name it `1943 Definitives`.
+  3. Add 2 items from your catalog into this set.
+  4. Enter a catalog set valuation of `£50.00`.
+  5. Return to the Catalog screen and open Item Details for one of those 2 member items.
+- **Expected Results**:
+  - [ ] The Sets screen displays the card `1943 Definitives` showing **2 items** and **Value: £50.00**.
+  - [ ] Completeness indicator displays set status (e.g. "Complete" or "2/2 items").
+  - [ ] On the member item's Details screen under the Sets section, `1943 Definitives` appears with an allocated valuation estimate (e.g. `£25.00`).
+
+### - [ ] Step 5b: Add Items to Inventory
+- **Actions**:
+  1. In Catalog, open the extension menu and click add Selected to Inventory.
+  2. Click `Add Selected to Inventory`.
+  3. Go to Sets and 1936 Definitives, status shoult be the members should be listed as Owned.
+  4. Enter a quantity of 1.
+  5. Click `Save`.
+- **Expected Results**:
+  - [ ] The Inventory screen displays the added item with a quantity of 1.
+  - [ ] The item's Details screen displays the added item with a quantity of 1.
+
+---
+
+### - [ ] Step 6: Export JSON
+- **Actions**:
+  1. Open menu: `File -> Export Catalog` (or Settings -> Export).
+  2. Select export format: **Omnix JSON Archive**.
+  3. Ensure both checkboxes are selected:
+     - [x] **Include Images**
+     - [x] **Include Saved Datasets**
+  4. Choose destination file `omnix_test_backup.json` and click `Export`.
+- **Expected Results**:
+  - [ ] Export progress completes with a success confirmation banner.
+  - [ ] The file `omnix_test_backup.json` is created in your chosen folder.
+  - [ ] File size is non-zero (typically several hundred KB or a few MB because images are embedded).
+
+---
+
+### - [ ] Step 7: Report Generation & Web Publishing
+- **Actions**:
+  1. Open the navigation drawer and select **Reports & Web Publishing**.
+  2. Select an existing report definition (e.g. *HTML Catalog* or *Markdown Summary*).
+  3. Click `Run Report` (or the Play button) to open the execution dialog.
+  4. Optionally select a dataset override or leave default (All Items).
+  5. Click `Run Report` to execute the templated generation.
+  6. Click `Open in Browser` (for HTML) or `Open Folder` to inspect the generated output.
+- **Expected Results**:
+  - [ ] The execution dialog completes and displays the generated item count matching your dataset.
+  - [ ] The output destination path/directory is displayed.
+  - [ ] Clicking `Open in Browser` opens the rendered HTML report in your default browser, or `Open Folder` opens the output directory containing the generated report files.
+
+---
+
+### - [ ] Step 8: Create New Database
+- **Actions**:
+  1. Navigate to `Settings -> Database`.
+  2. Click `Create Database`.
+  3. Enter the name `omnix_test_empty.db` and click `Create`.
+- **Expected Results**:
+  - [ ] Omnix switches active connection to `omnix_test_empty.db` without crashing or freezing.
+  - [ ] All 34 internal database tables initialize automatically.
+  - [ ] The Catalog screen is completely fresh: displays **0 items**.
+  - [ ] The Sets screen displays **No sets found**.
+  - [ ] The dataset dropdown chip contains no custom filters (only default "All Items").
+
+---
+
+### - [ ] Step 9: Delete Original Database
+- **Actions**:
+  1. In `Settings -> Database`, click `Manage Databases`.
+  2. Select the original database used in Steps 1–7.
+  3. Click `Delete Database` and confirm the prompt.
+- **Expected Results**:
+  - [ ] The original database file is removed from disk.
+  - [ ] The deleted database disappears from the database selection list.
+  - [ ] Omnix continues running smoothly on `omnix_test_empty.db` with zero SQLite errors or locks.
+
+---
+
+### - [ ] Step 10: Import JSON & Verification of Success Criteria
+- **Actions**:
+  1. Open menu: `File -> Import Data`.
+  2. Select the file `omnix_test_backup.json` created in Step 6.
+  3. Confirm the import and wait for the completion dialog.
+
+#### Criteria for Success (All 5 Must Pass):
+- [ ] **1. Exact Item Count Restored**:
+  - The Catalog header and category badge update from `0 items` back to **exactly 10 items** (matching your original CSV count).
+- [ ] **2. All Images Restored**:
+  - Items display their picture thumbnails in both table and card views.
+  - Opening an item's `Images` tab displays its pictures, and clicking them opens the full-screen `CatalogLightbox` without blank squares or error icons.
+- [ ] **3. Saved Datasets Restored & Working**:
+  - The saved dataset `1943 Issues` reappears in the dataset dropdown chip and in the *Manage Datasets* dialog.
+  - Selecting `1943 Issues` immediately filters the catalog to the exact **3 items**.
+- [ ] **4. Sets & Valuations Restored**:
+  - The Sets screen displays `1943 Definitives` with its **2 member items** and **£50.00 valuation**.
+  - Member items show their allocated value on their Details screen.
+- [ ] **5. Clean Log & Stability**:
+  - No error popups, no database constraint errors, and no application freezes occur.
+
+---
+
+## Tier 2: Comprehensive Subsystem Audit
+
+Run this comprehensive audit prior to tagging releases (`v1.0.0`) or publishing the repository.
+
+### 1. Database & Persistence Management
+- [ ] **Dynamic Connection Switching**: Switch between 3 different database files; verify catalog items update immediately to reflect the chosen database.
+- [ ] **Backup Database**: Click `Backup Database` $\rightarrow$ save `.db.bak` file $\rightarrow$ verify file is written.
+- [ ] **Restore Database**: Modify data in the active DB $\rightarrow$ click `Restore Backup` $\rightarrow$ choose `.db.bak` $\rightarrow$ verify original state is restored.
+- [ ] **Concurrent File Locks**: Verify that opening native file pickers does not trigger `database is locked` or `busy` errors.
+
+### 2. Ingestion Engines & Script Sandboxing
+- [ ] **Colnect CSV Variations**: Import CSVs containing edge cases:
+  - Items with parent/variant hierarchies.
+  - Items with multiple catalog numbers (e.g. SG, Michel, Scott).
+  - Items with fractional face values (e.g. `2'6` or `1/2d`).
+- [ ] **Custom QuickJS Script Import**: Execute a custom JavaScript importer script (`tools/sample_import.js`); verify the QuickJS sandbox executes securely without memory leaks.
+- [ ] **Standalone Dataset Export & Import**:
+  - In *Manage Datasets*, export a dataset bundle (`.json`).
+  - Switch to a different database and import the dataset bundle.
+  - Verify datasets appear and queries execute correctly.
+
+### 3. Catalog, Navigation & Bulk Operations
+- [ ] **View Modes**: Switch between **Table**, **Card**, and **Gallery** views under large collections ($1,000+$ items).
+- [ ] **Infinite Scrolling & Pagination**: Scroll through large datasets; verify smooth rendering with no UI stutter or unbounded memory growth.
+- [ ] **Advanced Query Parser**: Test boolean queries with mixed operators:
+  - `country: "United Kingdom" AND year >= 1940 AND year <= 1952`
+  - `(emission: Definitive OR emission: Commemorative) AND denomination: "2'6"`
+- [ ] **Bulk Operations**:
+  - Multi-select 5 items in the Catalog.
+  - Click `Bulk Add to Inventory` with condition "Very Fine" and location "Album 1".
+  - Verify all 5 items appear in the Inventory screen with correct attributes.
+  - Bulk delete: Select items, confirm deletion, verify items are removed.
+
+### 4. Media & Lightbox Capabilities
+- [ ] **Drag & Drop Images**: Drag an image file from the desktop file manager onto an item's `Images` tab; verify it adds successfully.
+- [ ] **Primary & Alternate Images**: Toggle primary image status and alternate image flags; verify badges update in gallery and table views.
+- [ ] **Image Reordering**: Drag to reorder image cards in the `Edit Images` tab; verify order persists after re-opening.
+- [ ] **Lightbox Inspection**:
+  - Test keyboard arrow navigation (left/right chevrons).
+  - Verify provenance pill overlay (e.g. "Catalog Reference" vs "Owned Copy").
+  - Test lightbox background color selector (Default, Light, Dark).
+
+### 5. Sets, Completeness & Valuation Engine
+- [ ] **Candidate Discovery**: Run "Discover Candidate Sets"; verify heuristic grouping by series and commemorative issue dates.
+- [ ] **Partial Set Valuation**: Create a set with 4 items where 3 are owned and 1 is missing. Set a full set catalog value and confirm partial set valuation reflects missing item deductions.
+- [ ] **Pro-Rata Valuation Allocation**: Confirm individual member items display allocated values using the hierarchy:
+  1. Catalog Price Ratio
+  2. Face Value Ratio
+  3. Equal Split (fallback)
+
+### 6. Inventory, Grading & Storage Locations
+- [ ] **Inventory Item Creation**: Add an item to inventory with condition, grading service, purchase price, purchase date, and seller notes.
+- [ ] **Storage Location Management**: Create, rename, and assign items to storage locations (e.g. "Safe Box A", "Binder 3, Page 12").
+- [ ] **Deaccession & Sale Recording**: Record sale price, sale date, and buyer; verify item marks as sold without removing catalog reference.
+
+### 7. Reports & External Tooling
+- [ ] **Pebble Template Customization**: Edit an existing report template or create a custom one; preview variable substitutions.
+- [ ] **AlbumEasy Integration**: Open an item with an album layout configuration; click `Compile AlbumEasy` and verify the external AlbumEasy executable launches and produces a `.pdf` page.
+- [ ] **External Image Viewer**: If an external image tool (e.g. ImageMagick or system viewer) is configured in Preferences, verify opening external viewer succeeds.
+
+---
+
+## Sign-Off Template
+
+When performing a release verification, copy and record the results:
+
+```markdown
+### Omnix Release Verification Sign-Off
+- **Version / Commit**: ___________________________
+- **Date**: ___________________________
+- **Tester**: ___________________________
+- **OS / Platform**: [ ] Linux (Ubuntu/Debian)  [ ] macOS  [ ] Windows
+
+#### Results
+- [ ] Tier 1 Smoke Test (Steps 1–10): PASSED
+- [ ] Tier 2 Comprehensive Audit: PASSED
+- [ ] Automated Gradle Tests (`./gradlew check`): PASSED
+
+**Notes / Observations**:
+__________________________________________________________________
+```

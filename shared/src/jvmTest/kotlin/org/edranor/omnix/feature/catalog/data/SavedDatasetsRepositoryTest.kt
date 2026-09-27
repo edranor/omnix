@@ -174,4 +174,39 @@ class SavedDatasetsRepositoryTest {
             assertTrue(names.contains("Cat 1 Set"))
             assertTrue(names.contains("Cat 2 Set"))
         }
+
+    @Test
+    fun testUpsertDatasetAndGetLists() =
+        runTest {
+            repository.upsertDataset(
+                id = "ds_upsert_1",
+                categoryId = "cat1",
+                name = "Original Name",
+                queryString = "year = 1950",
+                sortQuery = null,
+                target = "CATALOG",
+            )
+
+            val cat1List = repository.getDatasetsByCategory("cat1")
+            assertEquals(1, cat1List.size)
+            assertEquals("Original Name", cat1List[0].name)
+
+            // Upsert with same name/category/target should update query without failing
+            repository.upsertDataset(
+                id = "ds_upsert_2",
+                categoryId = "cat1",
+                name = "Original Name",
+                queryString = "year = 1952",
+                sortQuery = "year ASC",
+                target = "CATALOG",
+            )
+
+            val updatedList = repository.getDatasetsByCategory("cat1")
+            assertEquals(1, updatedList.size)
+            assertEquals("year = 1952", updatedList[0].queryString)
+            assertEquals("year ASC", updatedList[0].sortQuery)
+
+            val all = repository.getAllDatasets()
+            assertEquals(1, all.size)
+        }
 }

@@ -19,7 +19,7 @@ By submitting a Pull Request to this repository, you agree to grant the project 
 3. **Strict Unit Testing Requirement**: Whenever you add a feature or fix a data transformation, parsing, or business logic bug, you MUST write or update a corresponding unit test to lock behavior in place.
 4. Ensure the test suite passes (`./gradlew :shared:jvmTest`).
 5. Ensure code styling and static analysis pass (`./gradlew ktlintCheck detekt` or `./gradlew ktlintFormat`).
-6. If you've changed APIs, architecture, or features, update `README.md`, `DEVELOPER_GUIDE.md`, and `USER_GUIDE.md`.
+6. If you've changed APIs, architecture, or features, update `README.md`, `docs/DEVELOPER_GUIDE.md`, and `docs/USER_GUIDE.md`.
 7. Issue that pull request.
 
 ## Setting up the Development Environment

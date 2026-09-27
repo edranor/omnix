@@ -101,4 +101,28 @@ interface SavedDatasetsRepository {
         id: String,
         newName: String,
     )
+
+    /**
+     * Upserts a dataset filter record, updating query and sort criteria if a dataset with the same name,
+     * category, and target exists.
+     */
+    suspend fun upsertDataset(
+        id: String,
+        categoryId: String,
+        name: String,
+        queryString: String,
+        sortQuery: String?,
+        target: String,
+        createdAt: String? = null,
+    )
+
+    /**
+     * Retrieves all saved datasets across all categories.
+     */
+    suspend fun getAllDatasets(): List<SavedDatasetModel>
+
+    /**
+     * Retrieves saved datasets for a specific category.
+     */
+    suspend fun getDatasetsByCategory(categoryId: String): List<SavedDatasetModel>
 }

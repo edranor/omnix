@@ -1,0 +1,359 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.catalog.data
+
+import app.cash.sqldelight.coroutines.asFlow
+import app.cash.sqldelight.coroutines.mapToList
+import app.cash.sqldelight.coroutines.mapToOneOrNull
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import org.edranor.omnix.core.utils.generateUuidString
+import org.edranor.omnix.database.Collectible_set_view
+import org.edranor.omnix.database.GetCollectibleSetItems
+import org.edranor.omnix.database.GetValuationsForSet
+import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetItemComparator
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetItemModel
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetValuationModel
+import org.edranor.omnix.feature.catalog.domain.SetDiscoveryEngine
+import org.edranor.omnix.feature.catalog.domain.SuggestedSetCandidate
+import org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
+
+typealias CollectibleSetRepository = org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
+
+/**
+ * Implementation of [CollectibleSetRepository] using SQLDelight and SQLite.
+ *
+ * @param database Omnix database instance.
+ * @param dispatcher Coroutine dispatcher for database queries.
+ */
+class CollectibleSetRepositoryImpl(
+    private val database: OmnixDatabase,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+) : CollectibleSetRepository {
+    private val queries = database.collectiblesQueries
+    private val discoveryEngine = SetDiscoveryEngine(database)
+
+    override fun getAllSets(): Flow<List<CollectibleSetModel>> =
+        queries.getAllCollectibleSets()
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list -> list.map { it.toDomainModel() } }
+
+    override fun getSetsByCategory(categoryId: String): Flow<List<CollectibleSetModel>> =
+        queries.getCollectibleSetsByCategory(categoryId)
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list -> list.map { it.toDomainModel() } }
+
+    override fun getSetById(id: String): Flow<CollectibleSetModel?> =
+        queries.getCollectibleSetById(id)
+            .asFlow()
+            .mapToOneOrNull(dispatcher)
+            .map { it?.toDomainModel() }
+
+    override suspend fun saveSet(set: CollectibleSetModel): String =
+        withContext(dispatcher) {
+            val id = if (set.id.isBlank()) generateUuidString() else set.id
+            val existing = queries.getCollectibleSetById(id).executeAsOneOrNull()
+            if (existing != null) {
+                queries.updateCollectibleSet(
+                    category_id = set.categoryId,
+                    country_id = set.countryId,
+                    name = set.name,
+                    code = set.code,
+                    set_type = set.setType,
+                    description = set.description,
+                    start_year = set.startYear,
+                    end_year = set.endYear,
+                    expected_items_count = set.expectedItemsCount,
+                    is_auto_discovered = if (set.isAutoDiscovered) 1L else 0L,
+                    id = id,
+                )
+            } else {
+                queries.insertCollectibleSet(
+                    id = id,
+                    category_id = set.categoryId,
+                    country_id = set.countryId,
+                    name = set.name,
+                    code = set.code,
+                    set_type = set.setType,
+                    description = set.description,
+                    start_year = set.startYear,
+                    end_year = set.endYear,
+                    expected_items_count = set.expectedItemsCount,
+                    is_auto_discovered = if (set.isAutoDiscovered) 1L else 0L,
+                )
+            }
+            id
+        }
+
+    override suspend fun deleteSet(id: String) =
+        withContext(dispatcher) {
+            database.transaction {
+                queries.clearCollectibleSetItems(id)
+                queries.deleteValuationsForSet(id)
+                queries.deleteCollectibleSet(id)
+            }
+        }
+
+    override fun getSetItems(setId: String): Flow<List<CollectibleSetItemModel>> =
+        queries.getCollectibleSetItems(setId)
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list -> list.map { it.toDomainModel() }.sortedWith(CollectibleSetItemComparator) }
+
+    override suspend fun setItems(
+        setId: String,
+        itemIds: List<String>,
+    ) = withContext(dispatcher) {
+        database.transaction {
+            queries.clearCollectibleSetItems(setId)
+            itemIds.forEachIndexed { index, itemId ->
+                queries.insertCollectibleSetItem(
+                    set_id = setId,
+                    reference_item_id = itemId,
+                    sequence_order = index.toLong(),
+                )
+            }
+        }
+    }
+
+    override suspend fun addItemToSet(
+        setId: String,
+        referenceItemId: String,
+        sequenceOrder: Long,
+    ) = withContext(dispatcher) {
+        queries.insertCollectibleSetItem(
+            set_id = setId,
+            reference_item_id = referenceItemId,
+            sequence_order = sequenceOrder,
+        )
+    }
+
+    override suspend fun removeItemFromSet(
+        setId: String,
+        referenceItemId: String,
+    ) = withContext(dispatcher) {
+        queries.removeCollectibleSetItem(
+            set_id = setId,
+            reference_item_id = referenceItemId,
+        )
+    }
+
+    override fun getSetsForReferenceItem(referenceItemId: String): Flow<List<CollectibleSetModel>> =
+        queries.getSetsForReferenceItem(referenceItemId)
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list -> list.map { it.toDomainModel() } }
+
+    override fun getValuationsForSet(setId: String): Flow<List<CollectibleSetValuationModel>> =
+        queries.getValuationsForSet(setId)
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list -> list.map { it.toDomainModel() } }
+
+    override suspend fun saveValuation(valuation: CollectibleSetValuationModel): String =
+        withContext(dispatcher) {
+            val id = if (valuation.id.isBlank()) generateUuidString() else valuation.id
+            val dateNum =
+                valuation.valuationDateNum
+                    ?: valuation.valuationDate.replace("-", "").toLongOrNull()
+            queries.insertCollectibleSetValuation(
+                id = id,
+                set_id = valuation.setId,
+                condition_id = valuation.conditionId,
+                publisher_id = valuation.publisherId,
+                valuation_date = valuation.valuationDate,
+                valuation_date_num = dateNum,
+                price = valuation.price,
+                currency = valuation.currency,
+                valuation_type = valuation.valuationType,
+                distribution_mode = valuation.distributionMode,
+                notes = valuation.notes,
+            )
+            id
+        }
+
+    override suspend fun deleteValuation(id: String) =
+        withContext(dispatcher) {
+            queries.deleteCollectibleSetValuation(id)
+        }
+
+    override suspend fun discoverCandidates(categoryId: String?): List<SuggestedSetCandidate> =
+        withContext(dispatcher) {
+            discoveryEngine.discoverCandidates(categoryId)
+        }
+
+    override suspend fun confirmDiscoveredSet(
+        candidate: SuggestedSetCandidate,
+        confirmedItemIds: List<String>,
+    ): CollectibleSetModel =
+        withContext(dispatcher) {
+            val setId = generateUuidString()
+            val newSet =
+                CollectibleSetModel(
+                    id = setId,
+                    categoryId = candidate.categoryId,
+                    countryId = candidate.countryId,
+                    name = candidate.name,
+                    setType = candidate.setType,
+                    description = candidate.description,
+                    startYear = candidate.startYear,
+                    endYear = candidate.endYear,
+                    expectedItemsCount = confirmedItemIds.size.toLong(),
+                    isAutoDiscovered = true,
+                )
+            database.transaction {
+                queries.insertCollectibleSet(
+                    id = setId,
+                    category_id = newSet.categoryId,
+                    country_id = newSet.countryId,
+                    name = newSet.name,
+                    code = newSet.code,
+                    set_type = newSet.setType,
+                    description = newSet.description,
+                    start_year = newSet.startYear,
+                    end_year = newSet.endYear,
+                    expected_items_count = newSet.expectedItemsCount,
+                    is_auto_discovered = 1L,
+                )
+                confirmedItemIds.forEachIndexed { index, itemId ->
+                    queries.insertCollectibleSetItem(
+                        set_id = setId,
+                        reference_item_id = itemId,
+                        sequence_order = index.toLong(),
+                    )
+                }
+            }
+            newSet.copy(memberItemsCount = confirmedItemIds.size.toLong())
+        }
+
+    override suspend fun applyAllocatedValuationsToPriceHistory(
+        setId: String,
+        allocatedValues: Map<String, Double>,
+        valuation: CollectibleSetValuationModel,
+        setName: String,
+    ): Int =
+        withContext(dispatcher) {
+            var count = 0
+            val dateNum =
+                valuation.valuationDateNum
+                    ?: valuation.valuationDate.replace("-", "").toLongOrNull()
+            val sourceNotes = "Allocated from set: $setName"
+            database.transaction {
+                allocatedValues.forEach { (refItemId, price) ->
+                    queries.deleteAllocatedSetPrices(
+                        referenceItemId = refItemId,
+                        sourceNotes = sourceNotes,
+                    )
+                    queries.insertReferenceItemPrice(
+                        id = generateUuidString(),
+                        reference_item_id = refItemId,
+                        publisher_id = valuation.publisherId,
+                        condition_id = valuation.conditionId,
+                        price_date = valuation.valuationDate,
+                        price_date_num = dateNum,
+                        price = price,
+                        currency = valuation.currency,
+                        price_type = "ESTIMATE",
+                        source_notes = sourceNotes,
+                    )
+                    count++
+                }
+            }
+            count
+        }
+}
+
+private fun Collectible_set_view.toDomainModel() =
+    CollectibleSetModel(
+        id = id,
+        categoryId = category_id,
+        countryId = country_id,
+        name = name,
+        code = code,
+        setType = set_type,
+        description = description,
+        startYear = start_year,
+        endYear = end_year,
+        expectedItemsCount = expected_items_count,
+        isAutoDiscovered = is_auto_discovered == 1L,
+        createdAt = created_at,
+        categoryName = category_name,
+        categoryCode = category_code,
+        countryName = country_name,
+        countryCode = country_code,
+        memberItemsCount = member_items_count,
+        ownedItemsCount = owned_items_count ?: 0L,
+        latestValuationPrice = latest_valuation_price,
+        latestValuationCurrency = latest_valuation_currency,
+        latestValuationDate = latest_valuation_date,
+        latestDistributionMode = latest_distribution_mode,
+    )
+
+private fun GetCollectibleSetItems.toDomainModel() =
+    CollectibleSetItemModel(
+        setId = set_id,
+        referenceItemId = reference_item_id,
+        sequenceOrder = sequence_order,
+        title = title,
+        issueYear = issue_year,
+        issueDate = issue_date,
+        issueDateNum = issue_date_num,
+        faceValue = face_value,
+        faceValueNum = face_value_num,
+        details = details,
+        catalogCode = catalog_code,
+        denominationSymbol = denomination_symbol,
+        denominationIsSymbolPrefix = denomination_is_symbol_prefix,
+        catalogPrice = catalog_price,
+        catalogCurrency = catalog_currency,
+        ownedQuantity = owned_quantity,
+    )
+
+private fun GetValuationsForSet.toDomainModel() =
+    CollectibleSetValuationModel(
+        id = id,
+        setId = set_id,
+        conditionId = condition_id,
+        conditionCode = condition_code,
+        conditionName = condition_name,
+        publisherId = publisher_id,
+        publisherName = publisher_name,
+        valuationDate = valuation_date,
+        valuationDateNum = valuation_date_num,
+        price = price,
+        currency = currency,
+        valuationType = valuation_type,
+        distributionMode = distribution_mode,
+        notes = notes,
+        createdAt = created_at,
+    )
+
+/**
+ * Factory function creating a [CollectibleSetRepository] instance.
+ */
+fun CollectibleSetRepository(
+    database: OmnixDatabase,
+    dispatcher: CoroutineDispatcher = Dispatchers.Default,
+): CollectibleSetRepository = CollectibleSetRepositoryImpl(database, dispatcher)

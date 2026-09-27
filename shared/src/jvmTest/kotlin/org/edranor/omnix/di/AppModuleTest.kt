@@ -118,6 +118,15 @@ class AppModuleTest {
         val reportsVm = koin.get<org.edranor.omnix.feature.reports.presentation.ReportsViewModel>()
         assertNotNull(reportsVm)
 
+        val savedDatasetsVm = koin.get<org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel>()
+        assertNotNull(savedDatasetsVm)
+
+        val setsVm = koin.get<org.edranor.omnix.feature.catalog.presentation.SetsViewModel>()
+        assertNotNull(setsVm)
+
+        val addToSetVm = koin.get<org.edranor.omnix.feature.catalog.presentation.AddToSetViewModel>()
+        assertNotNull(addToSetVm)
+
         val reportsRepo = koin.get<org.edranor.omnix.feature.reports.data.ReportsRepository>()
         assertNotNull(reportsRepo)
 
@@ -130,5 +139,8 @@ class AppModuleTest {
         catalogLayoutVm.viewModelScope.cancel()
         inventoryLayoutVm.viewModelScope.cancel()
         reportsVm.viewModelScope.cancel()
+        savedDatasetsVm.viewModelScope.cancel()
+        setsVm.viewModelScope.cancel()
+        addToSetVm.viewModelScope.cancel()
     }
 }

@@ -1,0 +1,694 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.catalog.presentation
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetItemModel
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetValuationModel
+import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
+import org.edranor.omnix.feature.catalog.domain.SetCompletenessEvaluator
+import org.edranor.omnix.feature.catalog.domain.SetCompletenessResult
+import org.edranor.omnix.feature.catalog.domain.SetValuationEngine
+import org.edranor.omnix.feature.catalog.domain.SuggestedSetCandidate
+import org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
+import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository
+import org.edranor.omnix.feature.referencedata.domain.CategoryModel
+import org.edranor.omnix.feature.referencedata.domain.CountryModel
+import org.edranor.omnix.feature.referencedata.domain.CurrencyModel
+import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepository
+
+/**
+ * UI state for collectible sets and grouped valuation management.
+ */
+data class SetsViewState(
+    val selectedCategoryId: String? = null,
+    val sets: List<SetCompletenessResult> = emptyList(),
+    val categories: List<CategoryModel> = emptyList(),
+    val countries: List<CountryModel> = emptyList(),
+    val isLoading: Boolean = false,
+    val appError: String? = null,
+    val discoveryQueue: List<SuggestedSetCandidate> = emptyList(),
+    val isDiscoveryQueueOpen: Boolean = false,
+    val isRunningDiscovery: Boolean = false,
+    val selectedSet: CollectibleSetModel? = null,
+    val selectedSetItems: List<CollectibleSetItemModel> = emptyList(),
+    val selectedSetValuations: List<CollectibleSetValuationModel> = emptyList(),
+    val allocatedValues: Map<String, Double> = emptyMap(),
+    val isEditingSet: Boolean = false,
+    val editingSet: CollectibleSetModel? = null,
+    val isAddingValuation: Boolean = false,
+    val savedDatasets: List<SavedDatasetModel> = emptyList(),
+    val isAddFromDatasetDialogOpen: Boolean = false,
+    val statusMessage: String? = null,
+    val baseCurrency: String = "USD",
+    val currencies: List<CurrencyModel> = emptyList(),
+)
+
+/**
+ * ViewModel managing collectible set cataloging, auto-discovery review queue,
+ * completeness calculation, and pro-rata set valuation distributions.
+ */
+class SetsViewModel(
+    private val setRepository: CollectibleSetRepository,
+    private val categoriesRepository: CategoriesRepository,
+    private val countriesRepository: CountriesRepository,
+    private val savedDatasetsRepository: SavedDatasetsRepository? = null,
+    private val referenceItemsRepository: ReferenceItemsRepository? = null,
+    private val currenciesRepository: CurrenciesRepository? = null,
+    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
+) : ViewModel() {
+    /**
+     * User actions supported by [SetsViewModel].
+     */
+    sealed interface Intent {
+        /** Select category to filter sets by, or null for all categories. */
+        data class SelectCategory(val categoryId: String?) : Intent
+
+        /** Select a specific set by ID to view details, or null to deselect. */
+        data class SelectSet(val setId: String?) : Intent
+
+        /** Trigger background heuristic set discovery. */
+        data object RunDiscovery : Intent
+
+        /** Close the auto-discovery candidate review queue dialog. */
+        data object CloseDiscoveryQueue : Intent
+
+        /** Confirm and accept an auto-discovered candidate set into the confirmed catalog. */
+        data class ConfirmCandidate(val candidate: SuggestedSetCandidate, val itemIds: List<String>) : Intent
+
+        /** Dismiss and reject an auto-discovered candidate set. */
+        data class DismissCandidate(val candidate: SuggestedSetCandidate) : Intent
+
+        /** Open the create/edit set dialog with existing set data, or null to create a new set. */
+        data class SetEditingSet(val set: CollectibleSetModel?) : Intent
+
+        /** Persist a new or modified collectible set. */
+        data class SaveSet(val set: CollectibleSetModel, val itemIds: List<String>? = null) : Intent
+
+        /** Delete a collectible set and associated member mappings/valuations. */
+        data class DeleteSet(val id: String) : Intent
+
+        /** Toggle the add valuation dialog visibility. */
+        data class SetAddingValuation(val isAdding: Boolean) : Intent
+
+        /** Persist a set valuation and optionally publish pro-rata distributions to price history. */
+        data class SaveValuation(
+            val valuation: CollectibleSetValuationModel,
+            val publishToPriceHistory: Boolean = false,
+        ) : Intent
+
+        /** Delete a specific set valuation record. */
+        data class DeleteValuation(val id: String) : Intent
+
+        /** Add a reference item to a set. */
+        data class AddItemToSet(val setId: String, val referenceItemId: String) : Intent
+
+        /** Remove a reference item from a set. */
+        data class RemoveItemFromSet(val setId: String, val referenceItemId: String) : Intent
+
+        /** Dismiss the current error banner. */
+        data object ClearError : Intent
+
+        /** Persist distributed set valuations to reference item price history. */
+        data class ApplyAllocatedValuationsToPriceHistory(val setId: String) : Intent
+
+        /** Toggle the add from dataset dialog visibility. */
+        data class SetAddingFromDataset(val isOpen: Boolean) : Intent
+
+        /** Add reference items matching a saved dataset to the specified set. */
+        data class AddItemsFromDataset(val setId: String, val dataset: SavedDatasetModel) : Intent
+
+        /** Dismiss the current status message dialog. */
+        data object ClearStatusMessage : Intent
+
+        /** Force reload collectible sets and their evaluations. */
+        data object Refresh : Intent
+    }
+
+    private val _state = MutableStateFlow(SetsViewState())
+    val state: StateFlow<SetsViewState> = _state.asStateFlow()
+
+    private var loadSetsJob: Job? = null
+    private var observeSelectedSetJob: Job? = null
+
+    init {
+        loadMetadata()
+        loadSets(null)
+    }
+
+    private fun loadMetadata() {
+        loadCategories()
+        loadCountries()
+        loadSavedDatasets()
+        loadCurrencies()
+    }
+
+    private fun loadCurrencies() {
+        currenciesRepository?.let { repo ->
+            viewModelScope.launch(defaultDispatcher) {
+                try {
+                    repo.getAllCurrencies().collect { currList ->
+                        val base =
+                            currList.firstOrNull { it.isBase }?.code
+                                ?: currList.firstOrNull()?.code
+                                ?: "USD"
+                        _state.update { it.copy(baseCurrency = base, currencies = currList) }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Non-critical metadata
+                }
+            }
+        }
+    }
+
+    private fun loadCategories() {
+        viewModelScope.launch(defaultDispatcher) {
+            try {
+                categoriesRepository.getAllCategories().collect { cats ->
+                    _state.update { it.copy(categories = cats) }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(appError = "Failed to load categories: ${e.message}") }
+            }
+        }
+    }
+
+    private fun loadCountries() {
+        viewModelScope.launch(defaultDispatcher) {
+            try {
+                countriesRepository.getAllCountries().collect { countries ->
+                    _state.update { it.copy(countries = countries) }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(appError = "Failed to load countries: ${e.message}") }
+            }
+        }
+    }
+
+    private fun loadSavedDatasets() {
+        savedDatasetsRepository?.let { repo ->
+            viewModelScope.launch(defaultDispatcher) {
+                try {
+                    val datasets = repo.getAllDatasets()
+                    _state.update { it.copy(savedDatasets = datasets) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Non-critical metadata
+                }
+            }
+        }
+    }
+
+    /**
+     * Dispatches user intents to handle UI interactions and state updates.
+     *
+     * @param intent The user intent to process.
+     */
+    fun onIntent(intent: Intent) {
+        when (intent) {
+            is Intent.SelectCategory -> {
+                _state.update { it.copy(selectedCategoryId = intent.categoryId, selectedSet = null) }
+                loadSets(intent.categoryId)
+            }
+            is Intent.SelectSet -> selectSet(intent.setId)
+            is Intent.RunDiscovery -> runDiscovery()
+            is Intent.CloseDiscoveryQueue -> _state.update { it.copy(isDiscoveryQueueOpen = false) }
+            is Intent.ConfirmCandidate -> confirmCandidate(intent.candidate, intent.itemIds)
+            is Intent.DismissCandidate -> dismissCandidate(intent.candidate)
+            is Intent.SetEditingSet -> _state.update { it.copy(isEditingSet = intent.set != null, editingSet = intent.set) }
+            is Intent.SaveSet -> saveSet(intent.set, intent.itemIds)
+            is Intent.DeleteSet -> deleteSet(intent.id)
+            is Intent.SetAddingValuation -> _state.update { it.copy(isAddingValuation = intent.isAdding) }
+            is Intent.SaveValuation -> saveValuation(intent.valuation, intent.publishToPriceHistory)
+            is Intent.DeleteValuation -> deleteValuation(intent.id)
+            is Intent.AddItemToSet -> addItemToSet(intent.setId, intent.referenceItemId)
+            is Intent.RemoveItemFromSet -> removeItemFromSet(intent.setId, intent.referenceItemId)
+            is Intent.ClearError -> _state.update { it.copy(appError = null) }
+            is Intent.ApplyAllocatedValuationsToPriceHistory -> applyAllocatedValuations(intent.setId)
+            is Intent.SetAddingFromDataset -> {
+                if (intent.isOpen) {
+                    loadDatasets()
+                }
+                _state.update { it.copy(isAddFromDatasetDialogOpen = intent.isOpen) }
+            }
+            is Intent.AddItemsFromDataset -> addItemsFromDataset(intent.setId, intent.dataset)
+            is Intent.ClearStatusMessage -> _state.update { it.copy(statusMessage = null) }
+            is Intent.Refresh -> loadSets(_state.value.selectedCategoryId)
+        }
+    }
+
+    private fun loadSets(categoryId: String?) {
+        loadSetsJob?.cancel()
+        loadSetsJob =
+            viewModelScope.launch(defaultDispatcher) {
+                _state.update { it.copy(isLoading = true) }
+                try {
+                    val flow =
+                        if (categoryId == null) {
+                            setRepository.getAllSets()
+                        } else {
+                            setRepository.getSetsByCategory(categoryId)
+                        }
+
+                    flow.collect { setList ->
+                        val evaluated =
+                            setList.map { set ->
+                                val items = setRepository.getSetItems(set.id).firstOrNull() ?: emptyList()
+                                SetCompletenessEvaluator.evaluate(set, items)
+                            }
+                        _state.update { it.copy(sets = evaluated, isLoading = false) }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    _state.update { it.copy(isLoading = false, appError = "Failed to load sets: ${e.message}") }
+                }
+            }
+    }
+
+    private fun selectSet(setId: String?) {
+        observeSelectedSetJob?.cancel()
+        if (setId == null) {
+            _state.update {
+                it.copy(
+                    selectedSet = null,
+                    selectedSetItems = emptyList(),
+                    selectedSetValuations = emptyList(),
+                    allocatedValues = emptyMap(),
+                )
+            }
+            return
+        }
+
+        observeSelectedSetJob =
+            viewModelScope.launch(defaultDispatcher) {
+                try {
+                    val initialSet = setRepository.getSetById(setId).firstOrNull()
+                    if (initialSet == null) {
+                        _state.update { it.copy(selectedSet = null) }
+                        return@launch
+                    }
+
+                    // Observe items
+                    launch {
+                        setRepository.getSetItems(setId).collect { items ->
+                            val currentSet = _state.value.selectedSet ?: initialSet
+                            val setVal = currentSet.latestValuationPrice ?: 0.0
+                            val distMode = currentSet.latestDistributionMode ?: "AUTO"
+                            val allocated =
+                                if (setVal > 0.0) {
+                                    SetValuationEngine.distributeValuation(setVal, items, distMode)
+                                } else {
+                                    emptyMap()
+                                }
+                            val evaluated = SetCompletenessEvaluator.evaluate(currentSet, items)
+                            _state.update { currentState ->
+                                val updatedSets =
+                                    currentState.sets.map { res ->
+                                        if (res.set.id == setId) evaluated else res
+                                    }
+                                currentState.copy(
+                                    sets = updatedSets,
+                                    selectedSet = currentSet,
+                                    selectedSetItems = items,
+                                    allocatedValues = allocated,
+                                )
+                            }
+                        }
+                    }
+
+                    // Observe set changes
+                    launch {
+                        setRepository.getSetById(setId).collect { updatedSet ->
+                            if (updatedSet != null) {
+                                val currentItems = _state.value.selectedSetItems
+                                val setVal = updatedSet.latestValuationPrice ?: 0.0
+                                val distMode = updatedSet.latestDistributionMode ?: "AUTO"
+                                val allocated =
+                                    if (setVal > 0.0) {
+                                        SetValuationEngine.distributeValuation(setVal, currentItems, distMode)
+                                    } else {
+                                        emptyMap()
+                                    }
+                                val evaluated = SetCompletenessEvaluator.evaluate(updatedSet, currentItems)
+                                _state.update { currentState ->
+                                    val updatedSets =
+                                        currentState.sets.map { res ->
+                                            if (res.set.id == setId) evaluated else res
+                                        }
+                                    currentState.copy(
+                                        sets = updatedSets,
+                                        selectedSet = updatedSet,
+                                        allocatedValues = allocated,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Observe valuations
+                    launch {
+                        setRepository.getValuationsForSet(setId).collect { valuations ->
+                            _state.update { it.copy(selectedSetValuations = valuations) }
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    _state.update { it.copy(appError = "Failed to select set: ${e.message}") }
+                }
+            }
+    }
+
+    private fun runDiscovery() {
+        viewModelScope.launch(defaultDispatcher) {
+            _state.update { it.copy(isRunningDiscovery = true) }
+            try {
+                val candidates = setRepository.discoverCandidates(_state.value.selectedCategoryId)
+                _state.update {
+                    it.copy(
+                        discoveryQueue = candidates,
+                        isDiscoveryQueueOpen = true,
+                        isRunningDiscovery = false,
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(
+                        isRunningDiscovery = false,
+                        appError = "Discovery failed: ${e.message}",
+                    )
+                }
+            }
+        }
+    }
+
+    private fun confirmCandidate(
+        candidate: SuggestedSetCandidate,
+        itemIds: List<String>,
+    ) {
+        viewModelScope.launch(defaultDispatcher) {
+            try {
+                setRepository.confirmDiscoveredSet(candidate, itemIds)
+                _state.update {
+                    it.copy(
+                        discoveryQueue = it.discoveryQueue.filterNot { c -> c.name == candidate.name },
+                    )
+                }
+                if (_state.value.discoveryQueue.isEmpty()) {
+                    _state.update { it.copy(isDiscoveryQueueOpen = false) }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(appError = "Failed to confirm set: ${e.message}") }
+            }
+        }
+    }
+
+    private fun dismissCandidate(candidate: SuggestedSetCandidate) {
+        _state.update {
+            val updated = it.discoveryQueue.filterNot { c -> c.name == candidate.name }
+            it.copy(
+                discoveryQueue = updated,
+                isDiscoveryQueueOpen = updated.isNotEmpty(),
+            )
+        }
+    }
+
+    private fun saveSet(
+        set: CollectibleSetModel,
+        itemIds: List<String>?,
+    ) {
+        viewModelScope.launch(defaultDispatcher) {
+            try {
+                val setId = setRepository.saveSet(set)
+                if (itemIds != null) {
+                    setRepository.setItems(setId, itemIds)
+                }
+                _state.update { it.copy(isEditingSet = false, editingSet = null) }
+                selectSet(setId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(appError = "Failed to save set: ${e.message}") }
+            }
+        }
+    }
+
+    private fun deleteSet(id: String) {
+        if (_state.value.selectedSet?.id == id) {
+            observeSelectedSetJob?.cancel()
+        }
+        viewModelScope.launch(defaultDispatcher) {
+            try {
+                setRepository.deleteSet(id)
+                _state.update {
+                    if (it.selectedSet?.id == id) {
+                        it.copy(
+                            selectedSet = null,
+                            selectedSetItems = emptyList(),
+                            selectedSetValuations = emptyList(),
+                            allocatedValues = emptyMap(),
+                        )
+                    } else {
+                        it
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(appError = "Failed to delete set: ${e.message}") }
+            }
+        }
+    }
+
+    private fun saveValuation(
+        valuation: CollectibleSetValuationModel,
+        publishToPriceHistory: Boolean = false,
+    ) {
+        viewModelScope.launch(defaultDispatcher) {
+            try {
+                setRepository.saveValuation(valuation)
+                _state.update { it.copy(isAddingValuation = false) }
+                // Refresh selected set
+                selectSet(valuation.setId)
+                if (publishToPriceHistory) {
+                    val currentSet = _state.value.selectedSet ?: setRepository.getSetById(valuation.setId).firstOrNull()
+                    val items = setRepository.getSetItems(valuation.setId).firstOrNull() ?: emptyList()
+                    val allocated =
+                        SetValuationEngine.distributeValuation(
+                            setValuation = valuation.price,
+                            items = items,
+                            mode = valuation.distributionMode,
+                        )
+                    if (allocated.isNotEmpty() && currentSet != null) {
+                        val count =
+                            setRepository.applyAllocatedValuationsToPriceHistory(
+                                setId = valuation.setId,
+                                allocatedValues = allocated,
+                                valuation = valuation,
+                                setName = currentSet.name,
+                            )
+                        _state.update {
+                            it.copy(
+                                statusMessage = "Saved valuation and published $count allocated valuation(s) to reference item price history.",
+                            )
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(appError = "Failed to save valuation: ${e.message}") }
+            }
+        }
+    }
+
+    private fun deleteValuation(id: String) {
+        viewModelScope.launch(defaultDispatcher) {
+            try {
+                val currentSetId = _state.value.selectedSet?.id
+                setRepository.deleteValuation(id)
+                if (currentSetId != null) {
+                    selectSet(currentSetId)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(appError = "Failed to delete valuation: ${e.message}") }
+            }
+        }
+    }
+
+    private fun addItemToSet(
+        setId: String,
+        referenceItemId: String,
+    ) {
+        viewModelScope.launch(defaultDispatcher) {
+            try {
+                setRepository.addItemToSet(setId, referenceItemId)
+                selectSet(setId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(appError = "Failed to add item to set: ${e.message}") }
+            }
+        }
+    }
+
+    private fun removeItemFromSet(
+        setId: String,
+        referenceItemId: String,
+    ) {
+        viewModelScope.launch(defaultDispatcher) {
+            try {
+                setRepository.removeItemFromSet(setId, referenceItemId)
+                selectSet(setId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(appError = "Failed to remove item from set: ${e.message}") }
+            }
+        }
+    }
+
+    private fun applyAllocatedValuations(setId: String) {
+        viewModelScope.launch(defaultDispatcher) {
+            try {
+                val currentSet = _state.value.selectedSet ?: return@launch
+                val latestValuation = _state.value.selectedSetValuations.firstOrNull()
+                if (latestValuation == null) {
+                    _state.update { it.copy(appError = "No set valuation available to publish.") }
+                    return@launch
+                }
+                val allocated = _state.value.allocatedValues
+                if (allocated.isEmpty()) {
+                    _state.update { it.copy(appError = "No allocated item values to publish.") }
+                    return@launch
+                }
+                val publishedCount =
+                    setRepository.applyAllocatedValuationsToPriceHistory(
+                        setId = setId,
+                        allocatedValues = allocated,
+                        valuation = latestValuation,
+                        setName = currentSet.name,
+                    )
+                _state.update {
+                    it.copy(
+                        statusMessage = "Published $publishedCount allocated valuation(s) to reference item price history.",
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(appError = "Failed to publish valuations: ${e.message}") }
+            }
+        }
+    }
+
+    private fun addItemsFromDataset(
+        setId: String,
+        dataset: SavedDatasetModel,
+    ) {
+        viewModelScope.launch(defaultDispatcher) {
+            try {
+                _state.update { it.copy(isLoading = true, isAddFromDatasetDialogOpen = false) }
+                val targetCategory = dataset.categoryId.ifBlank { _state.value.selectedCategoryId }
+                val items =
+                    referenceItemsRepository?.searchReferenceItemsPaged(
+                        query = dataset.queryString,
+                        limit = 10000L,
+                        offset = 0L,
+                        categoryId = targetCategory,
+                        sortQuery = dataset.sortQuery,
+                    )?.firstOrNull() ?: emptyList()
+
+                if (items.isEmpty()) {
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            appError = "Dataset '${dataset.name}' returned no matching catalog items.",
+                        )
+                    }
+                    return@launch
+                }
+
+                items.forEach { item ->
+                    setRepository.addItemToSet(setId, item.id)
+                }
+
+                selectSet(setId)
+                _state.update {
+                    it.copy(
+                        isLoading = false,
+                        statusMessage = "Added ${items.size} item(s) from dataset '${dataset.name}' to set.",
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(
+                        isLoading = false,
+                        appError = "Failed to add items from dataset: ${e.message}",
+                    )
+                }
+            }
+        }
+    }
+
+    private fun loadDatasets() {
+        savedDatasetsRepository?.let { repo ->
+            viewModelScope.launch(defaultDispatcher) {
+                try {
+                    val datasets = repo.getAllDatasets()
+                    _state.update { it.copy(savedDatasets = datasets) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Non-critical metadata
+                }
+            }
+        }
+    }
+}
