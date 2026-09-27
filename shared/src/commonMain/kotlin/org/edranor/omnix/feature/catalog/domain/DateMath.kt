@@ -33,6 +33,14 @@ fun parseDateToNum(date: String?): Long? {
 
     val yearPart = parts[0].filter { it.isDigit() }
     if (yearPart.isEmpty()) return null
+
+    if (parts.size == 1 && yearPart.length == 8) {
+        val y = yearPart.substring(0, 4).toLongOrNull() ?: return null
+        val m = yearPart.substring(4, 6).toLongOrNull()?.coerceIn(1L, 12L) ?: 1L
+        val d = yearPart.substring(6, 8).toLongOrNull()?.coerceIn(1L, 31L) ?: 1L
+        return y * 10000 + m * 100 + d
+    }
+
     val year = yearPart.toLongOrNull() ?: return null
 
     var month = 1L

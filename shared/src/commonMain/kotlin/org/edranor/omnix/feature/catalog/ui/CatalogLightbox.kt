@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import io.kamel.image.KamelImage
@@ -71,6 +73,7 @@ fun CatalogLightbox(
     val closeLightbox = {
         onDismissRequest()
     }
+    val exportImage = rememberImageExportLauncher()
 
     androidx.compose.ui.window.Dialog(
         onDismissRequest = closeLightbox,
@@ -188,11 +191,50 @@ fun CatalogLightbox(
                                 }
                             }
 
-                            IconButton(
-                                onClick = closeLightbox,
+                            Row(
                                 modifier = Modifier.align(Alignment.CenterEnd).padding(end = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                Icon(Icons.Outlined.Close, contentDescription = "Close", tint = LocalContentColor.current)
+                                if (allImages.isNotEmpty() && onLoadImageBlob != null) {
+                                    IconButton(
+                                        onClick = {
+                                            coroutineScope.launch {
+                                                val activePage = imagePagerState.currentPage
+                                                val activePath = allImages.getOrNull(activePage)
+                                                if (activePath != null) {
+                                                    val bytes =
+                                                        ImageExportUtils.resolveImageBytes(
+                                                            activePath,
+                                                            onLoadImageBlob,
+                                                        )
+                                                    if (bytes != null) {
+                                                        val fileName =
+                                                            ImageExportUtils.buildDefaultExportFileName(
+                                                                itemCatalogNumber = currentItem?.catalogCode ?: currentItem?.title,
+                                                                caption = if (allImages.size > 1) "${activePage + 1}" else null,
+                                                                originalFilename = null,
+                                                                bytes = bytes,
+                                                            )
+                                                        exportImage(bytes, fileName)
+                                                    }
+                                                }
+                                            }
+                                        },
+                                    ) {
+                                        Icon(
+                                            Icons.Outlined.Download,
+                                            contentDescription = "Export Image",
+                                            tint = LocalContentColor.current,
+                                        )
+                                    }
+                                }
+
+                                IconButton(
+                                    onClick = closeLightbox,
+                                ) {
+                                    Icon(Icons.Outlined.Close, contentDescription = "Close", tint = LocalContentColor.current)
+                                }
                             }
                         }
 
@@ -286,13 +328,20 @@ fun CatalogLightbox(
  * @property provenanceBadge Text displayed in the provenance pill (e.g. "Catalog Reference" or "Owned Copy: VF • Safe").
  * @property caption Optional descriptive caption.
  * @property isOwned Whether this image belongs to an owned copy rather than catalog reference.
+ * @property originalFilename Original filename of the imported image file, if known.
+ * @property itemCatalogNumber Parent catalog number or title for default naming.
  */
 data class GalleryLightboxItem(
     val imagePath: String,
     val provenanceBadge: String,
     val caption: String? = null,
     val isOwned: Boolean = false,
-)
+    val originalFilename: String? = null,
+    val itemCatalogNumber: String? = null,
+) {
+    val displayCaption: String?
+        get() = caption?.takeIf { it.isNotBlank() } ?: ImageExportUtils.formatFallbackCaption(originalFilename)
+}
 
 /**
  * Fullscreen lightbox for inspecting unified catalog and owned copy images.
@@ -308,6 +357,7 @@ fun CatalogLightbox(
     if (images.isEmpty()) return
 
     val closeLightbox = { onDismissRequest() }
+    val exportImage = rememberImageExportLauncher()
 
     androidx.compose.ui.window.Dialog(
         onDismissRequest = closeLightbox,
@@ -366,7 +416,7 @@ fun CatalogLightbox(
                 ) {
                     val coroutineScope = rememberCoroutineScope()
 
-                    // Top Bar with Provenance & Close Button
+                    // Top Bar with Provenance, Export & Close Button
                     Row(
                         modifier =
                             Modifier
@@ -409,8 +459,45 @@ fun CatalogLightbox(
                             }
                         }
 
-                        IconButton(onClick = closeLightbox) {
-                            Icon(Icons.Outlined.Close, contentDescription = "Close", tint = LocalContentColor.current)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            if (onLoadImageBlob != null) {
+                                IconButton(
+                                    onClick = {
+                                        coroutineScope.launch {
+                                            val activePage = imagePagerState.currentPage
+                                            val activeItem = images.getOrNull(activePage) ?: currentItem
+                                            val bytes =
+                                                ImageExportUtils.resolveImageBytes(
+                                                    activeItem.imagePath,
+                                                    onLoadImageBlob,
+                                                )
+                                            if (bytes != null) {
+                                                val fileName =
+                                                    ImageExportUtils.buildDefaultExportFileName(
+                                                        itemCatalogNumber = activeItem.itemCatalogNumber,
+                                                        caption = activeItem.caption,
+                                                        originalFilename = activeItem.originalFilename,
+                                                        bytes = bytes,
+                                                    )
+                                                exportImage(bytes, fileName)
+                                            }
+                                        }
+                                    },
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Download,
+                                        contentDescription = "Export Image",
+                                        tint = LocalContentColor.current,
+                                    )
+                                }
+                            }
+
+                            IconButton(onClick = closeLightbox) {
+                                Icon(Icons.Outlined.Close, contentDescription = "Close", tint = LocalContentColor.current)
+                            }
                         }
                     }
 
@@ -439,12 +526,14 @@ fun CatalogLightbox(
                     }
 
                     // Caption if available
-                    if (!currentItem.caption.isNullOrBlank()) {
+                    val captionText = currentItem.displayCaption
+                    if (!captionText.isNullOrBlank()) {
                         Text(
-                            text = currentItem.caption,
+                            text = captionText,
                             style = MaterialTheme.typography.bodyMedium,
                             color = LocalContentColor.current,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                         )
                     }
 

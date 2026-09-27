@@ -224,4 +224,99 @@ class DynamicQueryBuilderTest {
         assertEquals("ORDER BY issue_year DESC", builder.buildOrderByClause("Issue Year DESC"))
         assertEquals("ORDER BY catalog_code ASC", builder.buildOrderByClause("Catalog Ref ASC"))
     }
+
+    @Test
+    fun testBuildWhereClauseNumericDateExactDate() {
+        val builder = DynamicQueryBuilder()
+        val ast = org.edranor.omnix.domain.query.QueryParser("issued < 1952-12-05").parse()
+        val sql = builder.buildWhereClause(ast, null)
+        assertTrue(sql.contains("issue_date_num < ?"))
+        assertEquals(19521205L, builder.binds[0])
+    }
+
+    @Test
+    fun testBuildWhereClauseNumericDateInclusiveUpperBound() {
+        val builder = DynamicQueryBuilder()
+        val ast = org.edranor.omnix.domain.query.QueryParser("issued <= 1952-12-05").parse()
+        val sql = builder.buildWhereClause(ast, null)
+        assertTrue(sql.contains("issue_date_num <= ?"))
+        assertEquals(19521205L, builder.binds[0])
+    }
+
+    @Test
+    fun testBuildWhereClauseNumericDateEightDigitStart() {
+        val builder = DynamicQueryBuilder()
+        val ast = org.edranor.omnix.domain.query.QueryParser("issued >= 19370101").parse()
+        val sql = builder.buildWhereClause(ast, null)
+        assertTrue(sql.contains("issue_date_num >= ?"))
+        assertEquals(19370101L, builder.binds[0])
+    }
+
+    @Test
+    fun testBuildWhereClauseNumericDateYearOnlyEquals() {
+        val builder = DynamicQueryBuilder()
+        val ast = org.edranor.omnix.domain.query.QueryParser("issued = 1952").parse()
+        val sql = builder.buildWhereClause(ast, null)
+        assertTrue(sql.contains("(issue_date_num >= ? AND issue_date_num <= ?)"))
+        assertEquals(19520101L, builder.binds[0])
+        assertEquals(19521231L, builder.binds[1])
+    }
+
+    @Test
+    fun testBuildWhereClauseNumericDateYearOnlyInequalities() {
+        val builderLt = DynamicQueryBuilder()
+        val astLt = org.edranor.omnix.domain.query.QueryParser("issued < 1952").parse()
+        val sqlLt = builderLt.buildWhereClause(astLt, null)
+        assertTrue(sqlLt.contains("issue_date_num < ?"))
+        assertEquals(19520101L, builderLt.binds[0])
+
+        val builderLte = DynamicQueryBuilder()
+        val astLte = org.edranor.omnix.domain.query.QueryParser("issued <= 1952").parse()
+        val sqlLte = builderLte.buildWhereClause(astLte, null)
+        assertTrue(sqlLte.contains("issue_date_num <= ?"))
+        assertEquals(19521231L, builderLte.binds[0])
+
+        val builderGt = DynamicQueryBuilder()
+        val astGt = org.edranor.omnix.domain.query.QueryParser("issued > 1952").parse()
+        val sqlGt = builderGt.buildWhereClause(astGt, null)
+        assertTrue(sqlGt.contains("issue_date_num > ?"))
+        assertEquals(19521231L, builderGt.binds[0])
+
+        val builderGte = DynamicQueryBuilder()
+        val astGte = org.edranor.omnix.domain.query.QueryParser("issued >= 1952").parse()
+        val sqlGte = builderGte.buildWhereClause(astGte, null)
+        assertTrue(sqlGte.contains("issue_date_num >= ?"))
+        assertEquals(19520101L, builderGte.binds[0])
+    }
+
+    @Test
+    fun testBuildWhereClauseNumericDateYearMonth() {
+        val builder = DynamicQueryBuilder()
+        val ast = org.edranor.omnix.domain.query.QueryParser("issued = 1952-12").parse()
+        val sql = builder.buildWhereClause(ast, null)
+        assertTrue(sql.contains("(issue_date_num >= ? AND issue_date_num <= ?)"))
+        assertEquals(19521201L, builder.binds[0])
+        assertEquals(19521231L, builder.binds[1])
+    }
+
+    @Test
+    fun testBuildWhereClauseUserReportedSearch() {
+        val query = "issued >= 19370101 AND issued < 1952-12-05 AND face_value_num < 24 AND Format = Stamp AND Emission = Definitive AND catalog.code IS NOT NULL"
+        val builder = DynamicQueryBuilder()
+        val ast = org.edranor.omnix.domain.query.QueryParser(query).parse()
+        val sql = builder.buildWhereClause(ast, null)
+
+        assertTrue(sql.contains("issue_date_num >= ?"))
+        assertTrue(sql.contains("issue_date_num < ?"))
+        assertTrue(sql.contains("face_value_num < ?"))
+        assertTrue(sql.contains("json_extract(details, '$.Format') = ?"))
+        assertTrue(sql.contains("json_extract(details, '$.Emission') = ?"))
+        assertTrue(sql.contains("catalog_code IS NOT NULL"))
+
+        assertEquals(19370101L, builder.binds[0])
+        assertEquals(19521205L, builder.binds[1])
+        assertEquals(24.0, builder.binds[2])
+        assertEquals("Stamp", builder.binds[3])
+        assertEquals("Definitive", builder.binds[4])
+    }
 }

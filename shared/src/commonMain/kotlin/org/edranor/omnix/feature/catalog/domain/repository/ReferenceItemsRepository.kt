@@ -74,6 +74,21 @@ interface ReferenceItemsRepository {
     ): Flow<List<ReferenceItemModel>>
 
     /**
+     * Searches reference items by query with optional sorting and category filter,
+     * returning only the matching item IDs.
+     *
+     * @param query Search query string.
+     * @param categoryId Optional category ID filter.
+     * @param sortQuery Optional sort query string.
+     * @return Flow emitting matching item IDs in order.
+     */
+    fun searchReferenceItemIds(
+        query: String,
+        categoryId: String? = null,
+        sortQuery: String? = null,
+    ): Flow<List<String>>
+
+    /**
      * Returns a flow emitting the total count of reference items for a category.
      *
      * @param categoryId Optional category ID filter.

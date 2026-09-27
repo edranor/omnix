@@ -44,15 +44,12 @@ class ItemDetailsNavigationUseCase(
         categoryId: String?,
         currentItemId: String?,
     ): NavigationState {
-        val items =
-            repository.searchReferenceItemsPaged(
+        val ids =
+            repository.searchReferenceItemIds(
                 query = query,
-                limit = Long.MAX_VALUE,
-                offset = 0,
                 categoryId = categoryId,
                 sortQuery = sortQuery,
             ).firstOrNull() ?: emptyList()
-        val ids = items.map { it.id }
         val idx = if (currentItemId != null) ids.indexOf(currentItemId) else -1
         return NavigationState(currentIndex = idx, total = ids.size, itemIds = ids)
     }

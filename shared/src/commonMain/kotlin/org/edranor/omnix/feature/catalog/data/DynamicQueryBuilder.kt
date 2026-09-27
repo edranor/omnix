@@ -90,8 +90,14 @@ class DynamicQueryBuilder(
                     return
                 }
 
+                if (isNumericDateColumn(column)) {
+                    buildNumericDateCondition(column, expr.operator, expr.value)
+                    return
+                }
+
                 val value = expr.value
-                if (expr.operator.equals("NOT IN", ignoreCase = true) && value is List<*>) {
+                val upperOp = expr.operator.uppercase()
+                if (upperOp == "NOT IN" && value is List<*>) {
                     if (value.isEmpty()) {
                         sql.append("1=1")
                     } else {
@@ -100,7 +106,7 @@ class DynamicQueryBuilder(
                         binds.addAll(value.filterNotNull())
                         sql.append(") OR ").append(column).append(" IS NULL)")
                     }
-                } else if (expr.operator.equals("IN", ignoreCase = true) && value is List<*>) {
+                } else if (upperOp == "IN" && value is List<*>) {
                     sql.append(column).append(" IN (")
                     if (value.isEmpty()) {
                         sql.append("NULL")
@@ -109,39 +115,12 @@ class DynamicQueryBuilder(
                         binds.addAll(value.filterNotNull())
                     }
                     sql.append(")")
-                } else if (expr.operator.equals("STARTSWITH", ignoreCase = true)) {
-                    sql.append(column).append(" LIKE ?")
-                    binds.add("${expr.value}%")
-                } else if (expr.operator.equals("ENDSWITH", ignoreCase = true)) {
-                    sql.append(column).append(" LIKE ?")
-                    binds.add("%${expr.value}")
-                } else if (expr.operator.equals("INCLUDES", ignoreCase = true)) {
-                    sql.append(column).append(" LIKE ?")
-                    binds.add("%${expr.value}%")
-                } else if (expr.operator.equals("LIKE", ignoreCase = true)) {
-                    sql.append(column).append(" LIKE ?")
-                    val likeValue = expr.value.toString().replace("*", "%").replace("?", "_")
-                    binds.add(likeValue)
-                } else if (expr.operator.equals("NOT LIKE", ignoreCase = true)) {
-                    val likeValue = expr.value.toString().replace("*", "%").replace("?", "_")
-                    sql.append("(").append(column).append(" NOT LIKE ? OR ").append(column).append(" IS NULL)")
-                    binds.add(likeValue)
-                } else if (expr.operator.equals("GLOB", ignoreCase = true)) {
-                    sql.append(column).append(" GLOB ?")
-                    binds.add(expr.value.toString())
-                } else if (expr.operator.equals("NOT GLOB", ignoreCase = true)) {
-                    sql.append("(").append(column).append(" NOT GLOB ? OR ").append(column).append(" IS NULL)")
-                    binds.add(expr.value.toString())
-                } else if (expr.operator.equals("IS NULL", ignoreCase = true) || expr.operator.equals("IS NOT NULL", ignoreCase = true)) {
-                    sql.append(column).append(" ").append(expr.operator.uppercase())
+                } else if (upperOp in PATTERN_OPERATORS) {
+                    appendPatternCondition(column, upperOp, value)
+                } else if (upperOp == "IS NULL" || upperOp == "IS NOT NULL") {
+                    sql.append(column).append(" ").append(upperOp)
                 } else {
-                    val sqlOperator = if (expr.operator == ":") "=" else expr.operator
-                    if (sqlOperator == "!=" || sqlOperator == "<>") {
-                        sql.append("(").append(column).append(" ").append(sqlOperator).append(" ? OR ").append(column).append(" IS NULL)")
-                    } else {
-                        sql.append(column).append(" ").append(sqlOperator).append(" ?")
-                    }
-                    binds.add(expr.value)
+                    appendStandardCondition(column, expr.operator, value)
                 }
             }
             is QueryExpr.TextSearch -> {
@@ -153,6 +132,215 @@ class DynamicQueryBuilder(
                 }
             }
         }
+    }
+
+    private fun isNumericDateColumn(column: String): Boolean {
+        return column == "issue_date_num" || column.endsWith("_date_num")
+    }
+
+    private data class DateRange(val startNum: Long, val endNum: Long, val isExactDay: Boolean)
+
+    private fun parseDateRange(value: Any?): DateRange? {
+        if (value == null) return null
+        return when (value) {
+            is Number -> {
+                val longVal = value.toLong()
+                when {
+                    longVal in 10000101L..99991231L -> DateRange(longVal, longVal, true)
+                    longVal in 1000L..9999L -> DateRange(longVal * 10000L + 101L, longVal * 10000L + 1231L, false)
+                    else -> null
+                }
+            }
+            is String -> {
+                val clean = value.trim().removeSurrounding("\"").removeSurrounding("'")
+                val parts = clean.split(Regex("[\\-/. ]+")).filter { it.isNotBlank() }
+                if (parts.isEmpty()) return null
+
+                val yearPart = parts[0].filter { it.isDigit() }
+                if (parts.size == 1) {
+                    if (yearPart.length == 8) {
+                        val y = yearPart.substring(0, 4).toLongOrNull() ?: return null
+                        val m = yearPart.substring(4, 6).toLongOrNull()?.coerceIn(1L, 12L) ?: 1L
+                        val d = yearPart.substring(6, 8).toLongOrNull()?.coerceIn(1L, 31L) ?: 1L
+                        val num = y * 10000L + m * 100L + d
+                        return DateRange(num, num, true)
+                    }
+                    val y = yearPart.toLongOrNull() ?: return null
+                    if (y in 1000L..9999L) {
+                        return DateRange(y * 10000L + 101L, y * 10000L + 1231L, false)
+                    }
+                    return null
+                }
+                val y = yearPart.toLongOrNull() ?: return null
+                if (parts.size == 2) {
+                    val m = parts[1].filter { it.isDigit() }.toLongOrNull()?.coerceIn(1L, 12L) ?: 1L
+                    val lastDay = getDaysInMonth(y, m)
+                    return DateRange(y * 10000L + m * 100L + 1L, y * 10000L + m * 100L + lastDay, false)
+                }
+                if (parts.size >= 3) {
+                    val m = parts[1].filter { it.isDigit() }.toLongOrNull()?.coerceIn(1L, 12L) ?: 1L
+                    val d = parts[2].filter { it.isDigit() }.toLongOrNull()?.coerceIn(1L, 31L) ?: 1L
+                    val num = y * 10000L + m * 100L + d
+                    return DateRange(num, num, true)
+                }
+                null
+            }
+            else -> null
+        }
+    }
+
+    private fun getDaysInMonth(
+        year: Long,
+        month: Long,
+    ): Long {
+        return when (month) {
+            1L, 3L, 5L, 7L, 8L, 10L, 12L -> 31L
+            4L, 6L, 9L, 11L -> 30L
+            2L -> if ((year % 4L == 0L && year % 100L != 0L) || (year % 400L == 0L)) 29L else 28L
+            else -> 31L
+        }
+    }
+
+    private fun buildNumericDateCondition(
+        column: String,
+        operator: String,
+        value: Any,
+    ) {
+        val upperOp = operator.uppercase()
+        if (upperOp == "IS NULL" || upperOp == "IS NOT NULL") {
+            sql.append(column).append(" ").append(upperOp)
+            return
+        }
+
+        if ((upperOp == "IN" || upperOp == "NOT IN") && value is List<*>) {
+            val parsedList = value.mapNotNull { parseDateRange(it)?.startNum }
+            if (upperOp == "NOT IN") {
+                if (parsedList.isEmpty()) {
+                    sql.append("1=1")
+                } else {
+                    sql.append("(").append(column).append(" NOT IN (")
+                    sql.append(parsedList.joinToString(", ") { "?" })
+                    binds.addAll(parsedList)
+                    sql.append(") OR ").append(column).append(" IS NULL)")
+                }
+            } else {
+                sql.append(column).append(" IN (")
+                if (parsedList.isEmpty()) {
+                    sql.append("NULL")
+                } else {
+                    sql.append(parsedList.joinToString(", ") { "?" })
+                    binds.addAll(parsedList)
+                }
+                sql.append(")")
+            }
+            return
+        }
+
+        if (upperOp in PATTERN_OPERATORS) {
+            appendPatternCondition(column, upperOp, value)
+            return
+        }
+
+        val range = parseDateRange(value)
+        if (range == null) {
+            appendStandardCondition(column, operator, value)
+            return
+        }
+
+        when (operator) {
+            "<" -> {
+                sql.append(column).append(" < ?")
+                binds.add(range.startNum)
+            }
+            "<=" -> {
+                sql.append(column).append(" <= ?")
+                binds.add(range.endNum)
+            }
+            ">" -> {
+                sql.append(column).append(" > ?")
+                binds.add(range.endNum)
+            }
+            ">=" -> {
+                sql.append(column).append(" >= ?")
+                binds.add(range.startNum)
+            }
+            "=", ":" -> {
+                if (range.isExactDay) {
+                    sql.append(column).append(" = ?")
+                    binds.add(range.startNum)
+                } else {
+                    sql.append("(").append(column).append(" >= ? AND ").append(column).append(" <= ?)")
+                    binds.add(range.startNum)
+                    binds.add(range.endNum)
+                }
+            }
+            "!=", "<>" -> {
+                if (range.isExactDay) {
+                    sql.append("(").append(column).append(" != ? OR ").append(column).append(" IS NULL)")
+                    binds.add(range.startNum)
+                } else {
+                    sql.append("(").append(column).append(" < ? OR ").append(column).append(" > ? OR ").append(column).append(" IS NULL)")
+                    binds.add(range.startNum)
+                    binds.add(range.endNum)
+                }
+            }
+            else -> {
+                appendStandardCondition(column, operator, range.startNum)
+            }
+        }
+    }
+
+    private fun appendPatternCondition(
+        column: String,
+        upperOp: String,
+        value: Any,
+    ) {
+        when (upperOp) {
+            "STARTSWITH" -> {
+                sql.append(column).append(" LIKE ?")
+                binds.add("$value%")
+            }
+            "ENDSWITH" -> {
+                sql.append(column).append(" LIKE ?")
+                binds.add("%$value")
+            }
+            "INCLUDES" -> {
+                sql.append(column).append(" LIKE ?")
+                binds.add("%$value%")
+            }
+            "LIKE" -> {
+                sql.append(column).append(" LIKE ?")
+                val likeValue = value.toString().replace("*", "%").replace("?", "_")
+                binds.add(likeValue)
+            }
+            "NOT LIKE" -> {
+                val likeValue = value.toString().replace("*", "%").replace("?", "_")
+                sql.append("(").append(column).append(" NOT LIKE ? OR ").append(column).append(" IS NULL)")
+                binds.add(likeValue)
+            }
+            "GLOB" -> {
+                sql.append(column).append(" GLOB ?")
+                binds.add(value.toString())
+            }
+            "NOT GLOB" -> {
+                sql.append("(").append(column).append(" NOT GLOB ? OR ").append(column).append(" IS NULL)")
+                binds.add(value.toString())
+            }
+        }
+    }
+
+    private fun appendStandardCondition(
+        column: String,
+        operator: String,
+        value: Any,
+    ) {
+        val sqlOperator = if (operator == ":") "=" else operator
+        if (sqlOperator == "!=" || sqlOperator == "<>") {
+            sql.append("(").append(column).append(" ").append(sqlOperator).append(" ? OR ").append(column).append(" IS NULL)")
+        } else {
+            sql.append(column).append(" ").append(sqlOperator).append(" ?")
+        }
+        binds.add(value)
     }
 
     /**
@@ -218,6 +406,7 @@ class DynamicQueryBuilder(
 
     companion object {
         val TEXT_SEARCH_COLUMNS = listOf("title", "issue_year", "country_name", "catalog_code")
+        val PATTERN_OPERATORS = listOf("LIKE", "NOT LIKE", "STARTSWITH", "ENDSWITH", "INCLUDES", "GLOB", "NOT GLOB")
         const val DEFAULT_ORDER_BY = "ORDER BY issue_year ASC, title ASC"
     }
 }

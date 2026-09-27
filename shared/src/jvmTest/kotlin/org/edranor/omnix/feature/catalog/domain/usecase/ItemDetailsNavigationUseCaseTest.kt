@@ -140,4 +140,35 @@ class ItemDetailsNavigationUseCaseTest {
         val nullItem = navigationUseCase.updateCurrentIndex(state, null)
         assertEquals(0, nullItem.currentIndex)
     }
+
+    @Test
+    fun testComputeNavigationState_largeDataset_handlesThousandsOfItemsWithoutSQLiteVariableOverflow() =
+        runTest(testDispatcher) {
+            database.collectiblesQueries.insertCategory("cat_large", "CL", "Cat Large", "[]", "[]", null)
+            val count = 1100
+            for (i in 0 until count) {
+                val formattedIndex = i.toString().padStart(4, '0')
+                repository.insertReferenceItem(
+                    createItem(
+                        id = "item_$formattedIndex",
+                        title = "Item $formattedIndex",
+                        year = 2000L + (i % 25),
+                    ).copy(categoryId = CategoryId("cat_large")),
+                )
+            }
+
+            val state =
+                navigationUseCase.computeNavigationState(
+                    query = "",
+                    sortQuery = "title ASC",
+                    categoryId = "cat_large",
+                    currentItemId = "item_0500",
+                )
+
+            assertEquals(1100, state.total)
+            assertEquals(500, state.currentIndex)
+            assertEquals("item_0500", state.itemIds[state.currentIndex])
+            assertEquals("item_0501", navigationUseCase.getNextItemId(state))
+            assertEquals("item_0499", navigationUseCase.getPreviousItemId(state))
+        }
 }

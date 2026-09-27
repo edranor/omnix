@@ -282,8 +282,12 @@ You can view an item's details by clicking on it in the catalog, or by opening i
 - **Images (Unified Dual-Layer Gallery)**: Omnix features a unified image viewing experience that combines official catalog reference photos and high-resolution photos of your actual physical copies in one place:
   - **Segmented Filter Chips**: Quickly filter the gallery with chips for **All** (total count), **Catalog**, and **Inventory**.
   - **Provenance Badges**: Every photo card clearly indicates its origin using compact provenance badges: `Cat.` for official reference images, or `Inv: [Condition] • [Location]` (e.g., `Inv: VF • Safe Box 1`, or `Inv.` when no details are specified) for physical copy photos.
-  - **Image Captions**: Both reference images and physical copy photos support rich captions describing specifics (e.g. centering notes, cancel details, or certificate info).
-  - **Interactive Lightbox**: Clicking any image opens a full-screen Lightbox inspector with smooth zooming, panning, image rotation, keyboard navigation, and caption/provenance overlays.
+  - **Image Captions & Smart Fallback**: Both reference images and physical copy photos support rich captions describing specifics (e.g. centering notes, cancel details, or certificate info). When no explicit caption has been entered, Omnix intelligently synthesizes a clean, centered fallback caption from the original filename (e.g. converting bulk-imported `colnect-12345-front.jpg` into `"Front"` and `colnect-12345-watermark.png` into `"Watermark"`, while gracefully suppressing raw database identifiers and generic camera prefixes).
+  - **Single Image Export to Disk**: Any database-stored image can be exported directly to the local filesystem without opening an edit session:
+    - **Card Quick Export**: Click the download icon button on any card in the Images tab.
+    - **Lightbox Export**: Click the download icon button in the top action bar of the full-screen Lightbox inspector.
+    - **Smart File Naming**: Automatically infers the correct file extension from image binary data (JPEG, PNG, GIF, WEBP) and builds clean, sanitized default filenames based on catalog identifiers and captions.
+  - **Interactive Lightbox**: Clicking any image opens a full-screen Lightbox inspector with smooth zooming, panning, image rotation, keyboard navigation, centered caption overlays, and provenance pill overlays.
 
 [![Item Details Images](screenshots/item_details_images.png)](screenshots/item_details_images.png)
 *Figure: Unified dual-layer image gallery with segmented filter chips (All, Catalog, Inventory).*

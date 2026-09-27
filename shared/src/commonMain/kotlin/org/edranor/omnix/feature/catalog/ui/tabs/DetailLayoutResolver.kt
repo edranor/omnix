@@ -86,8 +86,9 @@ fun computeDetailLayoutSections(
                     fieldsBySection[currentSec]?.add(
                         Pair(
                             FieldDefinition(
-                                name = "ImageGallery",
+                                name = "ImageGallery_${element.id}",
                                 type = FieldDataType.IMAGE,
+                                label = element.caption,
                             ),
                             element.width,
                         ),
@@ -278,13 +279,24 @@ fun resolveDetailFieldValue(
             false,
         )
     }
-    if (field.type == FieldDataType.IMAGE) {
+    if (field.type == FieldDataType.IMAGE || field.name.startsWith("ImageGallery")) {
+        val imageNodeId = field.name.removePrefix("ImageGallery_").takeIf { it != field.name }
+        val imageNode =
+            if (imageNodeId != null) {
+                detailSettings?.layoutElements?.filterIsInstance<ImageNode>()?.find { it.id == imageNodeId }
+            } else {
+                detailSettings?.layoutElements?.filterIsInstance<ImageNode>()?.find {
+                    it.id.equals(field.name, ignoreCase = true)
+                } ?: detailSettings?.layoutElements?.filterIsInstance<ImageNode>()?.firstOrNull()
+            }
+        val align = imageNode?.alignment?.takeIf { it.isNotBlank() } ?: "center"
+        val caption = imageNode?.caption?.takeIf { it.isNotBlank() } ?: field.label ?: "ImageGallery"
         return DetailFieldData(
-            field.name,
+            caption,
             "__IMAGE_GALLERY__",
             wStr,
             false,
-            "center",
+            align,
             false,
         )
     }

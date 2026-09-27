@@ -44,10 +44,24 @@ fun DetailRow(
 ) {
     if (value == "__IMAGE_GALLERY__" && refItem != null && onLoadImageBlob != null) {
         val align =
-            when (alignmentValue.lowercase()) {
-                "start", "left" -> Alignment.CenterStart
-                "end", "right" -> Alignment.CenterEnd
+            when (alignmentValue.trim().lowercase()) {
+                "start", "left", "l" -> Alignment.CenterStart
+                "end", "right", "r" -> Alignment.CenterEnd
                 else -> Alignment.Center
+            }
+
+        val columnHorizontalAlign =
+            when (alignmentValue.trim().lowercase()) {
+                "start", "left", "l" -> Alignment.Start
+                "end", "right", "r" -> Alignment.End
+                else -> Alignment.CenterHorizontally
+            }
+
+        val textAlignment =
+            when (alignmentValue.trim().lowercase()) {
+                "start", "left", "l" -> TextAlign.Start
+                "end", "right", "r" -> TextAlign.End
+                else -> TextAlign.Center
             }
 
         var resolvedCaption = label
@@ -71,7 +85,7 @@ fun DetailRow(
             modifier = Modifier.fillMaxWidth(),
             contentAlignment = align,
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(horizontalAlignment = columnHorizontalAlign) {
                 Card(
                     modifier = Modifier.wrapContentWidth().heightIn(max = 250.dp),
                     colors = CardDefaults.cardColors(containerColor = Color.Transparent),
@@ -85,6 +99,7 @@ fun DetailRow(
                     Text(
                         text = resolvedCaption,
                         style = MaterialTheme.typography.bodySmall,
+                        textAlign = textAlignment,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

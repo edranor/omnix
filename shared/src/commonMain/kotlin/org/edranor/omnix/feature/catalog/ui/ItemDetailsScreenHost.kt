@@ -18,9 +18,11 @@
 package org.edranor.omnix.feature.catalog.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.catalog.presentation.CatalogLayoutViewModel
 import org.edranor.omnix.feature.catalog.presentation.CatalogViewModel
 import org.edranor.omnix.feature.catalog.presentation.ItemDetailsViewModel
@@ -59,7 +61,9 @@ private fun InventoryItemDetailsRoute(
     val inventoryViewModel = koinViewModel<InventoryListViewModel>()
     val catalogViewModel = koinViewModel<CatalogViewModel>()
     val inventoryState by inventoryViewModel.state.collectAsState()
-    val catalogState by catalogViewModel.state.collectAsState()
+    val savedDatasets by inventoryViewModel.savedDatasets.collectAsState()
+    val totalCount by inventoryViewModel.totalItems.collectAsState()
+    val databaseTotalItems by inventoryViewModel.databaseTotalItems.collectAsState()
 
     ItemDetailsScreenContent(
         dest = dest,
@@ -71,8 +75,9 @@ private fun InventoryItemDetailsRoute(
         activeCategoryId = inventoryState.activeCategoryId,
         activeDatabaseName = inventoryState.activeDatabaseName,
         categories = inventoryState.categories,
-        totalCount = catalogState.totalItems,
-        databaseTotalItems = catalogState.databaseTotalItems,
+        savedDatasets = savedDatasets,
+        totalCount = totalCount,
+        databaseTotalItems = databaseTotalItems,
     )
 }
 
@@ -83,7 +88,15 @@ private fun CatalogItemDetailsRoute(
     onViewInInventory: ((inventoryItemId: String, categoryId: String?, searchQuery: String?) -> Unit)? = null,
 ) {
     val catalogViewModel = koinViewModel<CatalogViewModel>()
+    val datasetsViewModel = koinViewModel<SavedDatasetsViewModel>()
     val catalogState by catalogViewModel.state.collectAsState()
+    val savedDatasets by datasetsViewModel.savedDatasets.collectAsState()
+
+    LaunchedEffect(catalogState.activeCategoryId) {
+        datasetsViewModel.processIntent(
+            SavedDatasetsViewModel.Intent.SetActiveCategory(catalogState.activeCategoryId),
+        )
+    }
 
     ItemDetailsScreenContent(
         dest = dest,
@@ -95,6 +108,7 @@ private fun CatalogItemDetailsRoute(
         activeCategoryId = catalogState.activeCategoryId,
         activeDatabaseName = catalogState.activeDatabaseName,
         categories = catalogState.categories,
+        savedDatasets = savedDatasets,
         totalCount = catalogState.totalItems,
         databaseTotalItems = catalogState.databaseTotalItems,
     )
@@ -111,6 +125,7 @@ private fun ItemDetailsScreenContent(
     activeCategoryId: String?,
     activeDatabaseName: String?,
     categories: List<CategoryModel>,
+    savedDatasets: List<SavedDatasetModel>,
     totalCount: Long,
     databaseTotalItems: Long,
     onViewInInventory: ((inventoryItemId: String, categoryId: String?, searchQuery: String?) -> Unit)? = null,
@@ -118,9 +133,11 @@ private fun ItemDetailsScreenContent(
     val itemViewModel = koinViewModel<ItemDetailsViewModel>()
     val layoutViewModel = koinViewModel<CatalogLayoutViewModel>()
     val settingsViewModel = koinViewModel<SettingsViewModel>()
-    val datasetsViewModel = koinViewModel<SavedDatasetsViewModel>()
 
-    val savedDatasets by datasetsViewModel.savedDatasets.collectAsState()
+    LaunchedEffect(activeCategoryId) {
+        layoutViewModel.setActiveCategory(activeCategoryId)
+    }
+
     val layoutState by layoutViewModel.state.collectAsState()
     val itemSettingsState by settingsViewModel.state.collectAsState()
     val showCatalogsAsTab = itemSettingsState.showCatalogsAsTab

@@ -24,15 +24,21 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import kotlinx.coroutines.flow.MutableSharedFlow
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
+import org.edranor.omnix.feature.catalog.presentation.ItemDetailsViewModel
 import org.edranor.omnix.feature.catalog.presentation.ItemDetailsViewState
+import org.edranor.omnix.feature.catalog.presentation.NavigationState
+import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 import org.edranor.omnix.ui.components.table.LayoutState
 import org.edranor.omnix.ui.navigation.ItemDetailsTab
 import org.junit.Rule
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 class ReferenceItemDetailsScreenTest {
     @get:Rule
@@ -196,5 +202,180 @@ class ReferenceItemDetailsScreenTest {
         // The new item's initial tab must take effect rather than retaining Details from item-1
         composeTestRule.onNodeWithText("Inventory").assertIsSelected()
         composeTestRule.onNodeWithText("Details").assertIsNotSelected()
+    }
+
+    @Test
+    fun testReferenceItemDetailsScreen_bottomAppBar_displaysDatasetAndNavControls() {
+        val testItem = ReferenceItemModel(id = "item-2", title = "Test Item 2")
+        val navState =
+            NavigationState(
+                currentIndex = 1,
+                total = 5,
+                itemIds = listOf("item-1", "item-2", "item-3", "item-4", "item-5"),
+            )
+        val viewState =
+            ItemDetailsViewState(
+                item = testItem,
+                navigationState = navState,
+            )
+        val dataset =
+            SavedDatasetModel(
+                id = "ds-1",
+                categoryId = "cat-stamps",
+                name = "Rare Stamps",
+                queryString = "status=rare",
+                sortQuery = null,
+                target = "CATALOG",
+                createdAt = "2026-01-01T00:00:00Z",
+            )
+        val category =
+            CategoryModel(
+                id = "cat-stamps",
+                code = "ST",
+                name = "Stamps",
+                displayName = null,
+                schemaDefinition = "[]",
+                inventorySchemaDefinition = "[]",
+                defaultCatalogId = null,
+            )
+        val intentsReceived = mutableListOf<ItemDetailsViewModel.Intent>()
+
+        composeTestRule.setContent {
+            ReferenceItemDetailsScreen(
+                navigationContext =
+                    ItemDetailsNavigationContext(
+                        itemId = testItem.id,
+                        onBack = {},
+                        initialTab = ItemDetailsTab.Details,
+                        searchQuery = "status=rare",
+                        activeCategoryId = "cat-stamps",
+                        activeDatabaseName = "Philately",
+                        categories = listOf(category),
+                        savedDatasets = listOf(dataset),
+                        totalCount = 5,
+                        databaseTotalItems = 100,
+                    ),
+                displayState =
+                    ItemDetailsDisplayState(
+                        state = viewState,
+                        layoutState = LayoutState(),
+                    ),
+                layoutActions =
+                    ItemDetailsLayoutActions(
+                        onUpdateDetailSettings = {},
+                        onUpdateEditSettings = {},
+                        onReloadLayout = {},
+                        onResetToBlueprint = {},
+                        onSetActiveCategory = {},
+                        onUpdateShowCatalogsAsTab = {},
+                        onUpdateShowTagsAsTab = {},
+                    ),
+                actions =
+                    ItemDetailsActions(
+                        onIntent = { intentsReceived.add(it) },
+                        uiEvents = MutableSharedFlow(),
+                        onLoadImageBlob = { null },
+                        onGetOrphanKeys = { emptyList() },
+                        onSearchReferenceItem = { _, _ -> emptyList() },
+                    ),
+            )
+        }
+
+        // Verify dataset and category name displayed in bottom app bar
+        composeTestRule.onNodeWithText("Data: Philately | Stamps | Rare Stamps").assertIsDisplayed()
+
+        // Verify navigation status text
+        composeTestRule.onNodeWithText("2 of 5").assertIsDisplayed()
+
+        // Verify Previous button click sends NavigateToPrevious
+        composeTestRule.onNodeWithContentDescription("Previous").assertIsDisplayed().performClick()
+        assertEquals(true, intentsReceived.any { it is ItemDetailsViewModel.Intent.NavigateToPrevious })
+
+        // Verify Next button click sends NavigateToNext
+        composeTestRule.onNodeWithContentDescription("Next").assertIsDisplayed().performClick()
+        assertEquals(true, intentsReceived.any { it is ItemDetailsViewModel.Intent.NavigateToNext })
+    }
+
+    @Test
+    fun testReferenceItemDetailsScreen_bottomAppBar_resolvesDatasetByMatchingSortQuery() {
+        val testItem = ReferenceItemModel(id = "item-10", title = "Test Item 10")
+        val navState = NavigationState(currentIndex = 0, total = 3, itemIds = listOf("item-10", "item-11", "item-12"))
+        val viewState = ItemDetailsViewState(item = testItem, navigationState = navState)
+
+        val datasetAsc =
+            SavedDatasetModel(
+                id = "ds-asc",
+                categoryId = "cat-coins",
+                name = "Silver Coins Ascending",
+                queryString = "metal=silver",
+                sortQuery = "year ASC",
+                target = "CATALOG",
+                createdAt = "2026-01-01T00:00:00Z",
+            )
+        val datasetDesc =
+            SavedDatasetModel(
+                id = "ds-desc",
+                categoryId = "cat-coins",
+                name = "Silver Coins Descending",
+                queryString = "metal=silver",
+                sortQuery = "year DESC",
+                target = "CATALOG",
+                createdAt = "2026-01-02T00:00:00Z",
+            )
+        val category =
+            CategoryModel(
+                id = "cat-coins",
+                code = "CO",
+                name = "Coins",
+                displayName = null,
+                schemaDefinition = "[]",
+                inventorySchemaDefinition = "[]",
+                defaultCatalogId = null,
+            )
+
+        composeTestRule.setContent {
+            ReferenceItemDetailsScreen(
+                navigationContext =
+                    ItemDetailsNavigationContext(
+                        itemId = testItem.id,
+                        onBack = {},
+                        initialTab = ItemDetailsTab.Details,
+                        searchQuery = "metal=silver",
+                        sortQuery = "year DESC",
+                        activeCategoryId = "cat-coins",
+                        activeDatabaseName = "Numismatics",
+                        categories = listOf(category),
+                        savedDatasets = listOf(datasetAsc, datasetDesc),
+                        totalCount = 3,
+                        databaseTotalItems = 50,
+                    ),
+                displayState =
+                    ItemDetailsDisplayState(
+                        state = viewState,
+                        layoutState = LayoutState(),
+                    ),
+                layoutActions =
+                    ItemDetailsLayoutActions(
+                        onUpdateDetailSettings = {},
+                        onUpdateEditSettings = {},
+                        onReloadLayout = {},
+                        onResetToBlueprint = {},
+                        onSetActiveCategory = {},
+                        onUpdateShowCatalogsAsTab = {},
+                        onUpdateShowTagsAsTab = {},
+                    ),
+                actions =
+                    ItemDetailsActions(
+                        onIntent = {},
+                        uiEvents = MutableSharedFlow(),
+                        onLoadImageBlob = { null },
+                        onGetOrphanKeys = { emptyList() },
+                        onSearchReferenceItem = { _, _ -> emptyList() },
+                    ),
+            )
+        }
+
+        // Verify it matches datasetDesc ("Silver Coins Descending") rather than the first matching query string datasetAsc
+        composeTestRule.onNodeWithText("Data: Numismatics | Coins | Silver Coins Descending").assertIsDisplayed()
     }
 }

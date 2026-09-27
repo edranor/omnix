@@ -49,4 +49,10 @@ class DateMathTest {
         // If year part after filtering is empty
         assertNull(parseDateToNum("abc"))
     }
+
+    @Test
+    fun testParseDateToNum_EightDigits() {
+        assertEquals(19370101L, parseDateToNum("19370101"))
+        assertEquals(19521205L, parseDateToNum("19521205"))
+    }
 }

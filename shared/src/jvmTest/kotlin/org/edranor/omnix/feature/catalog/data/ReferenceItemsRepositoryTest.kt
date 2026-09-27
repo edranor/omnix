@@ -914,4 +914,129 @@ class ReferenceItemsRepositoryTest {
 
             assertEquals(0, results.size)
         }
+
+    @Test
+    fun testSearchReferenceItemIds() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_ids_test", "code", "Coins", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co_ids", "United Kingdom", "GB", "UK")
+
+            val item1 = createDummyItem("ids_1", "Silver Sovereign", "cat_ids_test").copy(issueYear = 2020)
+            val item2 = createDummyItem("ids_2", "Gold Sovereign", "cat_ids_test").copy(issueYear = 2021)
+            val item3 = createDummyItem("ids_3", "Bronze Coin", "cat_ids_test").copy(issueYear = 2022)
+
+            repository.insertReferenceItem(item1)
+            repository.insertReferenceItem(item2)
+            repository.insertReferenceItem(item3)
+
+            val sovereignIds =
+                repository.searchReferenceItemIds(
+                    query = "Sovereign",
+                    categoryId = "cat_ids_test",
+                    sortQuery = "title ASC",
+                ).first()
+
+            assertEquals(listOf("ids_2", "ids_1"), sovereignIds)
+
+            val sortedByYearDesc =
+                repository.searchReferenceItemIds(
+                    query = "",
+                    categoryId = "cat_ids_test",
+                    sortQuery = "issue_year DESC",
+                ).first()
+
+            assertEquals(listOf("ids_3", "ids_2", "ids_1"), sortedByYearDesc)
+        }
+
+    @Test
+    fun testSearchReferenceItemsPaged_chunkingHandlesOver500Items() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_paged_chunk", "code", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co_paged_chunk", "United Kingdom", "GB", "UK")
+
+            val ids = (1..600).map { "paged_chunk_$it" }
+            database.collectiblesQueries.transaction {
+                ids.forEach { id ->
+                    database.collectiblesQueries.insertReferenceItem(
+                        id = id,
+                        category_id = "cat_paged_chunk",
+                        country_id = "co_paged_chunk",
+                        title = "Paged Chunk Item $id",
+                        issue_year = 2024L,
+                        issue_date = null,
+                        issue_date_num = null,
+                        face_value = null,
+                        face_value_num = null,
+                        denomination_id = null,
+                        data_source_id = null,
+                        data_source_item_id = null,
+                        details = "{}",
+                    )
+                }
+            }
+
+            val paged =
+                repository.searchReferenceItemsPaged(
+                    query = "",
+                    limit = 1000,
+                    offset = 0,
+                    categoryId = "cat_paged_chunk",
+                    sortQuery = null,
+                ).first()
+
+            assertEquals(600, paged.size)
+
+            val idsOnly =
+                repository.searchReferenceItemIds(
+                    query = "",
+                    categoryId = "cat_paged_chunk",
+                    sortQuery = null,
+                ).first()
+
+            assertEquals(600, idsOnly.size)
+        }
+
+    @Test
+    fun testSearchReferenceItemIds_dynamicJsonSortAndBooleanBinds() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_dyn_json", "code_dyn", "Militaria", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co_dyn", "United Kingdom", "GB", "UK")
+
+            val itemA =
+                createDummyItem("dyn_a", "Alpha Medal", "cat_dyn_json").copy(
+                    details = mapOf("rarity" to "Common", "is_mint" to "true"),
+                )
+            val itemB =
+                createDummyItem("dyn_b", "Beta Medal", "cat_dyn_json").copy(
+                    details = mapOf("rarity" to "Ultra-Rare", "is_mint" to "false"),
+                )
+            val itemC =
+                createDummyItem("dyn_c", "Gamma Medal", "cat_dyn_json").copy(
+                    details = mapOf("rarity" to "Rare", "is_mint" to "true"),
+                )
+
+            repository.insertReferenceItem(itemA)
+            repository.insertReferenceItem(itemB)
+            repository.insertReferenceItem(itemC)
+
+            // Test sorting by dynamic JSON detail attribute
+            val sortedByRarityAsc =
+                repository.searchReferenceItemIds(
+                    query = "",
+                    categoryId = "cat_dyn_json",
+                    sortQuery = "rarity ASC",
+                ).first()
+
+            assertEquals(listOf("dyn_a", "dyn_c", "dyn_b"), sortedByRarityAsc)
+
+            // Test query filtering by boolean bind
+            val mintIds =
+                repository.searchReferenceItemIds(
+                    query = "is_mint:true",
+                    categoryId = "cat_dyn_json",
+                    sortQuery = "title ASC",
+                ).first()
+
+            assertEquals(listOf("dyn_a", "dyn_c"), mintIds)
+        }
 }

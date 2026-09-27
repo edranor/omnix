@@ -16,11 +16,13 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -29,18 +31,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.ui.CatalogItemImage
 import org.edranor.omnix.feature.catalog.ui.CatalogLightbox
 import org.edranor.omnix.feature.catalog.ui.GalleryLightboxItem
+import org.edranor.omnix.feature.catalog.ui.ImageExportUtils
 import org.edranor.omnix.feature.catalog.ui.parseImageBackground
+import org.edranor.omnix.feature.catalog.ui.rememberImageExportLauncher
 import org.edranor.omnix.feature.inventory.domain.OwnedCopyImageModel
 import org.edranor.omnix.theme.Dimens
 
@@ -63,6 +70,9 @@ sealed interface UnifiedGalleryImage {
     val isPrimary: Boolean
     val isOwned: Boolean
     val provenanceBadge: String
+    val originalFilename: String? get() = null
+    val displayCaption: String?
+        get() = caption?.takeIf { it.isNotBlank() } ?: ImageExportUtils.formatFallbackCaption(originalFilename)
 
     /** Wrapper for reference catalog images. */
     data class Catalog(
@@ -74,6 +84,7 @@ sealed interface UnifiedGalleryImage {
     ) : UnifiedGalleryImage {
         override val isOwned: Boolean get() = false
         override val provenanceBadge: String get() = "Cat."
+        override val originalFilename: String? get() = model?.originalFilename
     }
 
     /** Wrapper for inventory owned copy images. */
@@ -93,6 +104,7 @@ sealed interface UnifiedGalleryImage {
                         .joinToString(" • ")
                 return if (details.isNotEmpty()) "Inv: $details" else "Inv."
             }
+        override val originalFilename: String? get() = model.originalFilename
     }
 }
 
@@ -164,6 +176,8 @@ fun ImagesTab(
         }
 
     var lightboxInitialIndex by remember { mutableIntStateOf(-1) }
+    val coroutineScope = rememberCoroutineScope()
+    val exportImage = rememberImageExportLauncher()
 
     Column(
         modifier =
@@ -273,16 +287,48 @@ fun ImagesTab(
                                     }
                                 }
 
-                                if (img.isPrimary) {
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = MaterialTheme.colorScheme.primaryContainer,
-                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    if (img.isPrimary) {
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = MaterialTheme.colorScheme.primaryContainer,
+                                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        ) {
+                                            Text(
+                                                text = "Primary",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                            )
+                                        }
+                                    }
+
+                                    IconButton(
+                                        onClick = {
+                                            coroutineScope.launch {
+                                                val bytes =
+                                                    ImageExportUtils.resolveImageBytes(img.imagePath, onLoadImageBlob)
+                                                if (bytes != null) {
+                                                    val fileName =
+                                                        ImageExportUtils.buildDefaultExportFileName(
+                                                            itemCatalogNumber = item.catalogCode ?: item.title,
+                                                            caption = img.caption,
+                                                            originalFilename = img.originalFilename,
+                                                            bytes = bytes,
+                                                        )
+                                                    exportImage(bytes, fileName)
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.size(24.dp),
                                     ) {
-                                        Text(
-                                            text = "Primary",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                        Icon(
+                                            imageVector = Icons.Outlined.Download,
+                                            contentDescription = "Export Image",
+                                            modifier = Modifier.size(16.dp),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
                                 }
@@ -315,14 +361,16 @@ fun ImagesTab(
                             }
 
                             // Caption if available
-                            if (!img.caption.isNullOrBlank()) {
+                            val captionText = img.displayCaption
+                            if (!captionText.isNullOrBlank()) {
                                 Text(
-                                    text = img.caption ?: "",
+                                    text = captionText,
                                     style = MaterialTheme.typography.bodySmall,
+                                    textAlign = TextAlign.Center,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 4.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                                 )
                             }
                         }
@@ -340,6 +388,8 @@ fun ImagesTab(
                     provenanceBadge = it.provenanceBadge,
                     caption = it.caption,
                     isOwned = it.isOwned,
+                    originalFilename = it.originalFilename,
+                    itemCatalogNumber = item.catalogCode ?: item.title,
                 )
             }
         CatalogLightbox(

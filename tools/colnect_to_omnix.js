@@ -12,6 +12,16 @@ function parseDateToNum(dateStr) {
     if (parts.length === 0) return null;
     const yearPart = parts[0].replace(/\D/g, '');
     if (!yearPart) return null;
+    if (parts.length === 1 && yearPart.length === 8) {
+        const year = parseInt(yearPart.substring(0, 4), 10);
+        let month = parseInt(yearPart.substring(4, 6), 10);
+        let day = parseInt(yearPart.substring(6, 8), 10);
+        if (month < 1) month = 1;
+        if (month > 12) month = 12;
+        if (day < 1) day = 1;
+        if (day > 31) day = 31;
+        return year * 10000 + month * 100 + day;
+    }
     const year = parseInt(yearPart, 10);
     let month = 1;
     let day = 1;

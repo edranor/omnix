@@ -1,0 +1,198 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.catalog.ui
+
+private val ILLEGAL_CHARS_REGEX = Regex("[^a-zA-Z0-9._-]")
+private val UNDERSCORES_REGEX = Regex("_+")
+private val GENERIC_NAMES = setOf("image", "photo", "pic", "thumbnail", "preview")
+private val KNOWN_IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp", "gif")
+
+private val SOURCE_ROOT_PREFIX_REGEX =
+    Regex("^[a-zA-Z]+-(?:root|[^\\d_-]*\\d[a-zA-Z0-9_]*)(?:-(.+))?$", RegexOption.IGNORE_CASE)
+private val CAMERA_NAME_REGEX = Regex("^(?:IMG|DSC|SCAN|PHOTO|PIC)[_-]?\\d+$", RegexOption.IGNORE_CASE)
+private val EXTENDED_GENERIC_NAMES = setOf("image", "photo", "pic", "thumbnail", "preview", "img", "scan", "root")
+private val SEPARATOR_REGEX = Regex("[_\\-]+")
+private val WHITESPACE_REGEX = Regex("\\s+")
+
+private val JPEG_MAGIC = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte())
+private val PNG_MAGIC = byteArrayOf(0x89.toByte(), 0x50.toByte(), 0x4E.toByte(), 0x47.toByte())
+private val GIF_MAGIC = byteArrayOf(0x47.toByte(), 0x49.toByte(), 0x46.toByte(), 0x38.toByte())
+private val RIFF_MAGIC = byteArrayOf(0x52.toByte(), 0x49.toByte(), 0x46.toByte(), 0x46.toByte())
+private val WEBP_MAGIC = byteArrayOf(0x57.toByte(), 0x45.toByte(), 0x42.toByte(), 0x50.toByte())
+
+private fun startsWith(
+    bytes: ByteArray,
+    magic: ByteArray,
+    offset: Int = 0,
+): Boolean {
+    if (bytes.size < offset + magic.size) return false
+    for (i in magic.indices) {
+        if (bytes[offset + i] != magic[i]) return false
+    }
+    return true
+}
+
+private fun sanitizeName(name: String): String =
+    name
+        .replace(ILLEGAL_CHARS_REGEX, "_")
+        .replace(UNDERSCORES_REGEX, "_")
+        .trim('_', '-', '.')
+
+private fun capitalizeWords(text: String): String {
+    return text.split(' ').joinToString(" ") { word ->
+        word.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+    }
+}
+
+private fun extractCandidateDescriptor(baseName: String): String? {
+    if (!baseName.contains('-')) return baseName
+    val match = SOURCE_ROOT_PREFIX_REGEX.matchEntire(baseName) ?: return baseName
+    val descriptor = match.groupValues.getOrNull(1)?.trim()
+    if (descriptor.isNullOrEmpty() || descriptor.equals("root", ignoreCase = true)) {
+        return null
+    }
+    return descriptor
+}
+
+private fun resolveOriginalFileName(
+    rawOriginal: String,
+    itemCatalogNumber: String?,
+    bytes: ByteArray,
+): String? {
+    val fileNameOnly = rawOriginal.substringAfterLast('/').substringAfterLast('\\').trim()
+    val baseName = fileNameOnly.substringBeforeLast('.').trim()
+    val isGeneric = GENERIC_NAMES.contains(baseName.lowercase())
+    if (isGeneric && !itemCatalogNumber.isNullOrBlank()) {
+        return null
+    }
+    val sanitized = sanitizeName(fileNameOnly)
+    if (sanitized.isEmpty()) return null
+    val ext = sanitized.substringAfterLast('.', "").lowercase()
+    if (sanitized.contains('.') && ext in KNOWN_IMAGE_EXTENSIONS) {
+        return sanitized
+    }
+    val base = sanitized.trimEnd('.')
+    val detectedExt = ImageExportUtils.detectImageExtension(bytes)
+    return if (base.isEmpty()) "image.$detectedExt" else "$base.$detectedExt"
+}
+
+/**
+ * Utility functions for image export: file extension detection from magic bytes,
+ * sanitization, and default filename construction.
+ */
+object ImageExportUtils {
+    /**
+     * Resolves the raw binary image data for an image path or database ID.
+     *
+     * @param imagePath The image path or URI (e.g. `db://image/123`).
+     * @param onLoadImageBlob Suspend loader lambda returning raw bytes.
+     * @return The raw byte array, or null if loading failed.
+     */
+    suspend fun resolveImageBytes(
+        imagePath: String,
+        onLoadImageBlob: (suspend (String) -> ByteArray?)?,
+    ): ByteArray? {
+        if (onLoadImageBlob == null) return null
+        val id =
+            if (imagePath.startsWith("db://image/")) {
+                imagePath.removePrefix("db://image/")
+            } else {
+                imagePath
+            }
+        return onLoadImageBlob(id)
+    }
+
+    /**
+     * Detects image file extension based on magic bytes.
+     *
+     * @param bytes Raw image binary data.
+     * @return "jpg", "png", "webp", or "gif". Defaults to "jpg" if unrecognized.
+     */
+    fun detectImageExtension(bytes: ByteArray): String {
+        return when {
+            startsWith(bytes, JPEG_MAGIC) -> "jpg"
+            startsWith(bytes, PNG_MAGIC) -> "png"
+            startsWith(bytes, GIF_MAGIC) -> "gif"
+            startsWith(bytes, RIFF_MAGIC) && startsWith(bytes, WEBP_MAGIC, offset = 8) -> "webp"
+            else -> "jpg"
+        }
+    }
+
+    /**
+     * Builds a clean default export filename with extension.
+     *
+     * @param itemCatalogNumber Catalog code or title of the collectible.
+     * @param caption Optional caption for the image.
+     * @param originalFilename Original file name if known.
+     * @param bytes Raw image binary data used for extension detection.
+     * @return Formatted and sanitized file name with extension.
+     */
+    fun buildDefaultExportFileName(
+        itemCatalogNumber: String? = null,
+        caption: String? = null,
+        originalFilename: String? = null,
+        bytes: ByteArray = byteArrayOf(),
+    ): String {
+        val rawOriginal = originalFilename?.trim()?.takeIf { it.isNotEmpty() }
+        if (rawOriginal != null) {
+            val resolved = resolveOriginalFileName(rawOriginal, itemCatalogNumber, bytes)
+            if (resolved != null) return resolved
+        }
+
+        val rawBase =
+            listOfNotNull(
+                itemCatalogNumber?.trim()?.takeIf { it.isNotEmpty() },
+                caption?.trim()?.takeIf { it.isNotEmpty() },
+            ).joinToString("_")
+
+        val sanitizedBase = sanitizeName(rawBase)
+        val base = sanitizedBase.ifEmpty { "image" }
+        val ext = detectImageExtension(bytes)
+        return "$base.$ext"
+    }
+
+    /**
+     * Formats an image's original file name as a human-readable fallback caption,
+     * stripping file extensions, data source prefixes (e.g. "colnect-12345-"),
+     * and suppressing generic or technical filenames.
+     *
+     * @param originalFilename The raw original filename or identifier.
+     * @return Cleaned, capitalized caption string, or null if uninformative.
+     */
+    fun formatFallbackCaption(originalFilename: String?): String? {
+        if (originalFilename.isNullOrBlank()) return null
+        val fileNameOnly = originalFilename.substringAfterLast('/').substringAfterLast('\\').trim()
+        val baseName = fileNameOnly.substringBeforeLast('.').trim()
+        if (baseName.isEmpty()) return null
+
+        val candidate = extractCandidateDescriptor(baseName) ?: return null
+        val lower = candidate.lowercase()
+        if (lower in EXTENDED_GENERIC_NAMES || candidate.all { it.isDigit() } || CAMERA_NAME_REGEX.matches(candidate)) {
+            return null
+        }
+
+        val cleaned =
+            candidate
+                .replace(SEPARATOR_REGEX, " ")
+                .replace(WHITESPACE_REGEX, " ")
+                .trim()
+
+        if (cleaned.isEmpty()) return null
+        return capitalizeWords(cleaned)
+    }
+}

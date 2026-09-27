@@ -137,6 +137,9 @@ class ReferenceItemsRepositoryImpl(
                                     is Long -> bindLong(i, bind)
                                     is Int -> bindLong(i, bind.toLong())
                                     is Double -> bindDouble(i, bind)
+                                    is Float -> bindDouble(i, bind.toDouble())
+                                    is Boolean -> bindLong(i, if (bind) 1L else 0L)
+                                    else -> bindString(i, bind.toString())
                                 }
                             }
                         },
@@ -148,12 +151,60 @@ class ReferenceItemsRepositoryImpl(
                 emit(emptyList())
             } else {
                 emitAll(
-                    queries.getReferenceItemsByIds(ids).asFlow().mapToList(dispatcher).map { list ->
+                    getReferenceItemsByIds(ids).map { list ->
                         val modelsById = list.associateBy { it.id }
-                        ids.mapNotNull { modelsById[it]?.toDomainModel() }
+                        ids.mapNotNull { modelsById[it] }
                     },
                 )
             }
+        }
+
+    override fun searchReferenceItemIds(
+        query: String,
+        categoryId: String?,
+        sortQuery: String?,
+    ): Flow<List<String>> =
+        flow {
+            val ast = QueryParser(query).parse() ?: if (query.isNotBlank()) QueryExpr.TextSearch(query) else null
+            val builder = DynamicQueryBuilder()
+            val whereClause = builder.buildWhereClause(ast, categoryId)
+            val orderByClause = builder.buildOrderByClause(sortQuery)
+            val fromClause = "FROM reference_item_view"
+
+            val sql = "SELECT DISTINCT id $fromClause $whereClause $orderByClause"
+            val binds = builder.binds
+
+            val ids =
+                withContext(dispatcher) {
+                    val resultIds = mutableListOf<String>()
+                    driver.executeQuery(
+                        identifier = null,
+                        sql = sql,
+                        mapper = { cursor ->
+                            while (cursor.next().value) {
+                                resultIds.add(cursor.getString(0)!!)
+                            }
+                            app.cash.sqldelight.db.QueryResult.Value(Unit)
+                        },
+                        parameters = binds.size,
+                        binders = {
+                            binds.forEachIndexed { i, bind ->
+                                when (bind) {
+                                    is String -> bindString(i, bind)
+                                    is Long -> bindLong(i, bind)
+                                    is Int -> bindLong(i, bind.toLong())
+                                    is Double -> bindDouble(i, bind)
+                                    is Float -> bindDouble(i, bind.toDouble())
+                                    is Boolean -> bindLong(i, if (bind) 1L else 0L)
+                                    else -> bindString(i, bind.toString())
+                                }
+                            }
+                        },
+                    ).value
+                    resultIds
+                }
+
+            emit(ids)
         }
 
     override fun getReferenceItemsCount(categoryId: String?): Flow<Long> {
@@ -194,6 +245,9 @@ class ReferenceItemsRepositoryImpl(
                                     is Long -> bindLong(i, bind)
                                     is Int -> bindLong(i, bind.toLong())
                                     is Double -> bindDouble(i, bind)
+                                    is Float -> bindDouble(i, bind.toDouble())
+                                    is Boolean -> bindLong(i, if (bind) 1L else 0L)
+                                    else -> bindString(i, bind.toString())
                                 }
                             }
                         },

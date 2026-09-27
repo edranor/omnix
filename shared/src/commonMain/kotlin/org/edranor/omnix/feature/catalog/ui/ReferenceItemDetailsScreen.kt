@@ -233,7 +233,22 @@ fun ReferenceItemDetailsScreen(
 
     Scaffold(
         bottomBar = {
-            val currentDataset = savedDatasets.find { it.queryString == searchQuery && searchQuery.isNotEmpty() }
+            val currentDataset =
+                savedDatasets.find { dataset ->
+                    if (searchQuery.isNotEmpty()) {
+                        dataset.queryString == searchQuery && (dataset.sortQuery.isNullOrEmpty() || dataset.sortQuery == sortQuery)
+                    } else if (sortQuery.isNotEmpty()) {
+                        dataset.queryString.isEmpty() && dataset.sortQuery == sortQuery
+                    } else {
+                        false
+                    }
+                } ?: savedDatasets.find { dataset ->
+                    if (searchQuery.isNotEmpty()) {
+                        dataset.queryString == searchQuery
+                    } else {
+                        false
+                    }
+                }
             val activeCat = categories.find { it.id == activeCategoryId }
             org.edranor.omnix.feature.catalog.ui.components.ItemDetailsBottomAppBar(
                 activeDatabaseName = activeDatabaseName ?: "",
