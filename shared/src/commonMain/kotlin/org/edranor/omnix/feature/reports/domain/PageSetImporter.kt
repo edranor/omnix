@@ -197,6 +197,9 @@ class PageSetImporter(
                         val resolvedRefId = resolveReferenceItemId(elementData.itemLocator)
                         if (resolvedRefId != null) {
                             itemsLinkedCount++
+                            val targetItem = referenceItemsRepository.getReferenceItemById(resolvedRefId).first()
+                            val effectiveImagePath = elementData.imagePath ?: targetItem?.primaryImage
+                            val effectiveCaption = elementData.imageCaption ?: targetItem?.faceValue
                             PageElementModel(
                                 id = newElementId,
                                 pageId = newPageId,
@@ -214,8 +217,8 @@ class PageSetImporter(
                                 rightPadding = elementData.rightPadding,
                                 fontFamily = elementData.fontFamily,
                                 fontSize = elementData.fontSize,
-                                imagePath = elementData.imagePath,
-                                imageCaption = elementData.imageCaption,
+                                imagePath = effectiveImagePath,
+                                imageCaption = effectiveCaption,
                                 showBorder = elementData.showBorder,
                             )
                         } else {

@@ -28,7 +28,9 @@ import org.edranor.omnix.feature.catalog.data.PublishersRepository
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.data.SavedDatasetsRepository
 import org.edranor.omnix.feature.catalog.data.VariantsRepository
+import org.edranor.omnix.feature.catalog.domain.CatalogReference
 import org.edranor.omnix.feature.catalog.domain.CategoryId
+import org.edranor.omnix.feature.catalog.domain.CountryId
 import org.edranor.omnix.feature.catalog.domain.DataSourceId
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager
@@ -1016,4 +1018,131 @@ class PageSetExportImportTest {
         val jsonResult = pageSetImporter.parseBundle(malformedJson)
         assertTrue(jsonResult.isFailure)
     }
+
+    @Test
+    fun testImportBundleWhenItemsExistWithoutImages_linksImagesAndPopulatesCatalogThumbnail() =
+        runTest {
+            categoriesRepository.ensureCategoryExists("stamps", "Stamps", null)
+            countriesRepository.addCountry("Belgium", "BE", "Belgium")
+
+            // 1. Simulate export source environment: an item with an image attached
+            val sourceItem =
+                ReferenceItemModel(
+                    id = "source_item_be_1",
+                    categoryId = CategoryId("cat_stamps"),
+                    countryId = CountryId("country_be"),
+                    title = "Epaulettes 10c",
+                    issueYear = 1849L,
+                    faceValue = "10 c",
+                    faceValueNum = 0.10,
+                    dataSourceId = DataSourceId("src_colnect"),
+                    dataSourceItemId = "12345",
+                    catalogCode = "COB:BE 1",
+                    defaultCatalogName = "COB",
+                    allCatalogs = listOf(CatalogReference("COB", "COB", "BE 1")),
+                )
+            referenceItemsRepository.insertReferenceItem(sourceItem)
+            val sampleImageBytes = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+            imageRepository.insertImage(
+                itemId = sourceItem.id,
+                imageData = sampleImageBytes,
+                originalFilename = "epaulettes_10c.png",
+                caption = "Epaulettes 10c Brown",
+                imageId = "img_be_source_1",
+                isPrimary = true,
+            )
+
+            val pageSet =
+                PageSetModel(
+                    id = "ps_export_src",
+                    name = "Belgium First Issues",
+                    templateFilename = null,
+                    pageWidth = 210.0,
+                    pageHeight = 297.0,
+                    topMargin = 12.0,
+                    bottomMargin = 12.0,
+                    leftMargin = 12.0,
+                    rightMargin = 12.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 1.0,
+                    defaultHeader = null,
+                    defaultSubHeader = null,
+                    defaultFooter = null,
+                )
+            pageSetRepository.insertPageSet(pageSet)
+            val page =
+                PageModel(
+                    id = "page_src_1",
+                    pageSetId = pageSet.id,
+                    sequence = 1,
+                    name = "Page 1",
+                )
+            pageSetRepository.insertPage(page)
+            pageSetRepository.insertElement(
+                PageElementModel(
+                    id = "elem_src_1",
+                    pageId = page.id,
+                    sequence = 1,
+                    elementType = PageElementType.ITEM,
+                    referenceItemId = sourceItem.id,
+                    width = 21.0,
+                    height = 25.0,
+                ),
+            )
+
+            // Export bundle WITH embedded items and images
+            val bundle = pageSetExporter.exportPageSet(pageSet.id, includeCatalogItemsAndImages = true)
+            assertNotNull(bundle.embeddedItems)
+            assertEquals(1, bundle.embeddedItems.size)
+
+            // 2. Clean up export source records to prepare the target DB state
+            pageSetRepository.deletePageSet(pageSet.id)
+            database.collectiblesQueries.deleteReferenceItemImages(sourceItem.id)
+            referenceItemsRepository.deleteReferenceItem(sourceItem.id)
+
+            // 3. Target database ALREADY HAS the item, but with a different local UUID
+            // (e.g. from Colnect import) and WITHOUT any images.
+            val targetExistingItem =
+                ReferenceItemModel(
+                    id = "target_item_local_uuid_999",
+                    categoryId = CategoryId("cat_stamps"),
+                    countryId = CountryId("country_be"),
+                    title = "Epaulettes 10c",
+                    issueYear = 1849L,
+                    faceValue = "10 c",
+                    faceValueNum = 0.10,
+                    dataSourceId = DataSourceId("colnect"),
+                    dataSourceItemId = "12345",
+                    catalogCode = "COB:BE 1",
+                    defaultCatalogName = "COB",
+                    allCatalogs = listOf(CatalogReference("COB", "COB", "BE 1")),
+                )
+            referenceItemsRepository.insertReferenceItem(targetExistingItem)
+
+            // Verify before import: target item has NO primaryImage and NO images in repo
+            val beforeItem = referenceItemsRepository.getReferenceItemById(targetExistingItem.id).first()
+            assertNotNull(beforeItem)
+            assertNull(beforeItem.primaryImage)
+            assertTrue(imageRepository.getImagesForReferenceItem(targetExistingItem.id).first().isEmpty())
+
+            // 4. Import the bundle
+            val importResult = pageSetImporter.importPageSet(bundle, importMissingCatalogItems = true)
+            assertEquals(1, importResult.itemsLinkedCount)
+
+            // 5. Verify target item in catalog view NOW HAS its primary thumbnail populated!
+            val afterItem = referenceItemsRepository.getReferenceItemById(targetExistingItem.id).first()
+            assertNotNull(afterItem)
+            assertNotNull(afterItem.primaryImage, "Catalog thumbnail (primaryImage) must be populated for existing item")
+            assertTrue(afterItem.primaryImage.startsWith("db://image/"))
+
+            // Verify image records exist for the target item
+            val targetImages = imageRepository.getImagesForReferenceItem(targetExistingItem.id).first()
+            assertEquals(1, targetImages.size)
+            assertEquals(1L, targetImages[0].isPrimary)
+
+            // Verify no duplicate reference item was created
+            val duplicateItem = referenceItemsRepository.getReferenceItemById(sourceItem.id).first()
+            assertNull(duplicateItem, "Should not create a duplicate reference item when item already exists in target DB")
+        }
 }

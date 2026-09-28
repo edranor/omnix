@@ -117,6 +117,14 @@ interface ReferenceItemsRepository {
     fun getReferenceItemById(id: String): Flow<ReferenceItemModel?>
 
     /**
+     * Retrieves a reference item synchronously by its unique ID.
+     *
+     * @param id The reference item ID.
+     * @return [ReferenceItemModel] or null if not found.
+     */
+    fun getReferenceItemByIdSync(id: String): ReferenceItemModel?
+
+    /**
      * Observes a list of reference items by their unique IDs.
      *
      * @param ids The list of reference item IDs.

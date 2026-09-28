@@ -265,6 +265,10 @@ class ReferenceItemsRepositoryImpl(
             .map { list -> list.firstOrNull()?.toDomainModel() }
     }
 
+    override fun getReferenceItemByIdSync(id: String): ReferenceItemModel? {
+        return queries.getReferenceItemById(id).executeAsOneOrNull()?.toDomainModel()
+    }
+
     override fun getReferenceItemsByIds(ids: List<String>): Flow<List<ReferenceItemModel>> {
         if (ids.isEmpty()) return flowOf(emptyList())
         val chunks = ids.chunked(500)

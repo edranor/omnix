@@ -19,6 +19,7 @@ package org.edranor.omnix.importer
 
 import kotlinx.serialization.json.Json
 import org.edranor.omnix.exporter.OmnixExportData
+import org.edranor.omnix.exporter.OmnixExportItem
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
@@ -287,11 +288,7 @@ class OmnixJsonImporter(
                             schema,
                         )
 
-                    val existingId =
-                        referenceItemsRepository.getReferenceItemIdBySource(
-                            sourceIdToUse,
-                            exportItem.item.dataSourceItemId ?: "",
-                        )
+                    val existingId = resolveExistingReferenceItemId(exportItem, sourceIdToUse)
 
                     val itemToInsert =
                         exportItem.item.copy(
@@ -322,14 +319,17 @@ class OmnixJsonImporter(
                         referenceItemsRepository.insertPublisherCode(itemToInsert.id, catId, catalog.value)
                     }
 
-                    exportItem.images?.forEach { img ->
+                    exportItem.images?.forEachIndexed { index, img ->
                         val bytes = Base64.decode(img.base64Data)
+                        val existingImages = imageRepository?.getImagesListForReferenceItem(itemToInsert.id) ?: emptyList()
+                        val hasPrimary = existingImages.any { it.isPrimary == 1L }
+                        val shouldBePrimary = img.isPrimary || (!hasPrimary && index == 0)
+
                         imageRepository?.insertImage(
                             itemId = itemToInsert.id,
                             imageData = bytes,
-                            // optional: keep the same ID or generate new
                             imageId = img.id,
-                            isPrimary = img.isPrimary,
+                            isPrimary = shouldBePrimary,
                         )
                     }
 
@@ -419,5 +419,129 @@ class OmnixJsonImporter(
                 }
             }
         inventoryRepository?.seedLocations(locationsToSeed, categoryId = categoryKey)
+    }
+
+    private fun resolveExistingReferenceItemId(
+        exportItem: OmnixExportItem,
+        sourceIdToUse: String,
+    ): String? {
+        return resolveBySourceRef(exportItem, sourceIdToUse)
+            ?: resolveByLocalId(exportItem)
+            ?: resolveByCatalogCodes(exportItem)
+            ?: resolveByNaturalKey(exportItem)
+    }
+
+    private fun resolveBySourceRef(
+        exportItem: OmnixExportItem,
+        sourceIdToUse: String,
+    ): String? {
+        val sourceRef = exportItem.item.dataSourceItemId ?: return null
+        if (sourceRef.isBlank()) return null
+
+        val sourceIdsToTry =
+            listOfNotNull(
+                sourceIdToUse.ifBlank { null },
+                exportItem.item.sourceId?.value?.ifBlank { null },
+                "src_colnect",
+                "colnect",
+            ).distinct()
+
+        for (sId in sourceIdsToTry) {
+            val matchedId = referenceItemsRepository.getReferenceItemIdBySource(sId, sourceRef)
+            if (matchedId != null) return matchedId
+        }
+        return null
+    }
+
+    private fun resolveByLocalId(exportItem: OmnixExportItem): String? {
+        if (exportItem.item.id.isBlank()) return null
+        val existingItem = referenceItemsRepository.getReferenceItemByIdSync(exportItem.item.id) ?: return null
+
+        val titleMatches =
+            exportItem.item.title.isBlank() ||
+                existingItem.title.trim().equals(exportItem.item.title.trim(), ignoreCase = true)
+        val sourceRefMatches =
+            exportItem.item.dataSourceItemId.isNullOrBlank() ||
+                existingItem.dataSourceItemId.isNullOrBlank() ||
+                existingItem.dataSourceItemId == exportItem.item.dataSourceItemId
+
+        return if (titleMatches && sourceRefMatches) existingItem.id else null
+    }
+
+    private fun resolveByCatalogCodes(exportItem: OmnixExportItem): String? {
+        for (catalog in exportItem.item.allCatalogs) {
+            if (catalog.value.isBlank()) continue
+            val pubCodesToTry = listOfNotNull(catalog.code.ifBlank { null }, catalog.name.ifBlank { null }).distinct()
+            val countryCode = exportItem.country?.code ?: exportItem.item.countryCode
+            val countryName = exportItem.country?.name ?: exportItem.item.countryName
+            val categoryCode = exportItem.exportCategory?.category?.code ?: exportItem.item.categoryCode
+
+            for (pubCode in pubCodesToTry) {
+                val scopedMatch =
+                    referenceItemsRepository.getReferenceItemIdByPublisherCode(
+                        publisherCode = pubCode,
+                        codeValue = catalog.value,
+                        countryCode = countryCode,
+                        countryName = countryName,
+                        categoryCode = categoryCode,
+                    )
+                if (scopedMatch != null) return scopedMatch
+
+                val relaxedMatch =
+                    referenceItemsRepository.getReferenceItemIdByPublisherCode(
+                        publisherCode = pubCode,
+                        codeValue = catalog.value,
+                        countryCode = null,
+                        countryName = null,
+                        categoryCode = null,
+                    )
+                if (relaxedMatch != null) return relaxedMatch
+            }
+        }
+        return null
+    }
+
+    private fun resolveByNaturalKey(exportItem: OmnixExportItem): String? {
+        if (exportItem.item.title.isBlank()) return null
+        val countryCode = exportItem.country?.code ?: exportItem.item.countryCode
+        val countryName = exportItem.country?.name ?: exportItem.item.countryName
+        val categoryCode = exportItem.exportCategory?.category?.code ?: exportItem.item.categoryCode
+        val issueYear = exportItem.item.issueYear
+
+        val exactMatch =
+            referenceItemsRepository.getReferenceItemIdByNaturalKey(
+                countryCode = countryCode,
+                countryName = countryName,
+                issueYear = issueYear,
+                title = exportItem.item.title,
+                categoryCode = categoryCode,
+            )
+        if (exactMatch != null) return exactMatch
+
+        if (issueYear != null) {
+            val withoutYear =
+                referenceItemsRepository.getReferenceItemIdByNaturalKey(
+                    countryCode = countryCode,
+                    countryName = countryName,
+                    issueYear = null,
+                    title = exportItem.item.title,
+                    categoryCode = categoryCode,
+                )
+            if (withoutYear != null) return withoutYear
+        }
+
+        if (categoryCode != null) {
+            val withoutCategory =
+                referenceItemsRepository.getReferenceItemIdByNaturalKey(
+                    countryCode = countryCode,
+                    countryName = countryName,
+                    issueYear = issueYear,
+                    title = exportItem.item.title,
+                    categoryCode = null,
+                )
+            if (withoutCategory != null) return withoutCategory
+        }
+
+        return null
     }
 }
