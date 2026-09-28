@@ -124,6 +124,8 @@ data class PageItemLocator(
     val issueYear: Long? = null,
     val issueDate: String? = null,
     val faceValue: String? = null,
+    val rawFaceValue: String? = null,
+    val faceValueNum: Double? = null,
     val primaryImagePath: String? = null,
 )
 

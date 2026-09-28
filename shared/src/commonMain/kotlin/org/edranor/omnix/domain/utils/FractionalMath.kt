@@ -138,4 +138,14 @@ object FractionalMath {
 
         return if (intPart > 0) "$intPart $fractionString" else fractionString
     }
+
+    /**
+     * Strips currency symbols and non-numeric/fraction characters from a face value string.
+     * E.g., "½d" -> "½", "1d" -> "1", "1½d" -> "1½", "10 c" -> "10", "£5" -> "5".
+     */
+    fun extractRawFaceValue(value: String?): String? {
+        if (value.isNullOrBlank()) return null
+        val stripped = value.replace(Regex("[^0-9/.,\\s½¼¾⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]"), "").trim()
+        return stripped.ifBlank { value.trim() }
+    }
 }

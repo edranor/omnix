@@ -301,6 +301,8 @@ class PageSetExporter(
                 issueYear = refItem.issueYear,
                 issueDate = refItem.issueDate,
                 faceValue = formattedFaceValue,
+                rawFaceValue = refItem.faceValue,
+                faceValueNum = refItem.faceValueNum,
                 primaryImagePath = refItem.primaryImage,
             )
         } else {
@@ -308,6 +310,8 @@ class PageSetExporter(
                 originalReferenceItemId = element.referenceItemId,
                 title = element.referenceTitle,
                 faceValue = element.referenceFaceValue,
+                rawFaceValue = element.referenceFaceValue,
+                faceValueNum = null,
                 issueYear = element.referenceYear,
                 issueDate = element.referenceDate,
                 countryName = element.referenceCountryName,

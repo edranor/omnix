@@ -41,6 +41,7 @@ import org.edranor.omnix.feature.referencedata.data.DataSourcesRepository
 import org.edranor.omnix.feature.reports.data.PageSetRepository
 import org.edranor.omnix.importer.ColnectVariantNormalizer
 import org.edranor.omnix.importer.OmnixJsonImporter
+import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -74,11 +75,18 @@ class PageSetExportImportTest {
         pageSetRepository = PageSetRepository(database, testDispatcher)
         categoriesRepository = CategoriesRepository(database, CategoryGradingDefaultsManager(null))
         countriesRepository = CountriesRepository(database)
-        publishersRepository = PublishersRepository(database)
+        publishersRepository = PublishersRepository(database, testDispatcher)
         dataSourcesRepository = DataSourcesRepository(database)
-        referenceItemsRepository = ReferenceItemsRepository(database, driver)
-        imageRepository = ImageRepository(database)
-        val variantsRepository = VariantsRepository(database, normalizer = ColnectVariantNormalizer())
+        val variantsRepository = VariantsRepository(database, testDispatcher, normalizer = ColnectVariantNormalizer())
+        referenceItemsRepository =
+            ReferenceItemsRepository(
+                database = database,
+                driver = driver,
+                dispatcher = testDispatcher,
+                variantsRepository = variantsRepository,
+                publishersRepository = publishersRepository,
+            )
+        imageRepository = ImageRepository(database, testDispatcher)
         savedDatasetsRepository = SavedDatasetsRepository(database)
 
         val jsonExporter =
@@ -119,6 +127,11 @@ class PageSetExportImportTest {
                 omnixJsonImporter = omnixJsonImporter,
                 savedDatasetsRepository = savedDatasetsRepository,
             )
+    }
+
+    @AfterTest
+    fun tearDown() {
+        driver.close()
     }
 
     @Test
@@ -778,6 +791,7 @@ class PageSetExportImportTest {
 
             // Import bundle with unpack
             val importResult = pageSetImporter.importPageSet(bundle, importMissingCatalogItems = true)
+            assertTrue(importResult.errors.isEmpty(), "Import errors: ${importResult.errors}")
             assertEquals(1, importResult.newCatalogItemsImported)
             assertEquals(1, importResult.itemsLinkedCount)
 
@@ -1157,5 +1171,162 @@ class PageSetExportImportTest {
             } finally {
                 collectJob.cancel()
             }
+        }
+
+    @Test
+    fun testNaturalKeyResolution_disambiguatesSameTitleAndYearByDenomination() =
+        runTest {
+            categoriesRepository.ensureCategoryExists("stamps", "Stamps", null)
+            countriesRepository.addCountry("United Kingdom", "GB", "United Kingdom")
+
+            // Three stamps in the same definitive series sharing identical title and issue year, differing only in face value
+            val itemHalfD =
+                ReferenceItemModel(
+                    id = "src_kgvi_half_d",
+                    categoryId = CategoryId("cat_stamps"),
+                    countryId = CountryId("country_gb"),
+                    title = "King George VI",
+                    issueYear = 1937L,
+                    faceValue = "½",
+                    faceValueNum = 0.5,
+                )
+            val itemOneD =
+                ReferenceItemModel(
+                    id = "src_kgvi_one_d",
+                    categoryId = CategoryId("cat_stamps"),
+                    countryId = CountryId("country_gb"),
+                    title = "King George VI",
+                    issueYear = 1937L,
+                    faceValue = "1",
+                    faceValueNum = 1.0,
+                )
+            val itemOneHalfD =
+                ReferenceItemModel(
+                    id = "src_kgvi_one_half_d",
+                    categoryId = CategoryId("cat_stamps"),
+                    countryId = CountryId("country_gb"),
+                    title = "King George VI",
+                    issueYear = 1937L,
+                    faceValue = "1½",
+                    faceValueNum = 1.5,
+                )
+
+            referenceItemsRepository.insertReferenceItem(itemHalfD)
+            referenceItemsRepository.insertReferenceItem(itemOneD)
+            referenceItemsRepository.insertReferenceItem(itemOneHalfD)
+
+            val sampleBytes = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+            imageRepository.insertImage(itemHalfD.id, sampleBytes, "half_d.png", "1/2d Green", "img_half_d", true)
+            imageRepository.insertImage(itemOneD.id, sampleBytes, "one_d.png", "1d Red", "img_one_d", true)
+            imageRepository.insertImage(itemOneHalfD.id, sampleBytes, "one_half_d.png", "1.5d Brown", "img_one_half_d", true)
+
+            val pageSet =
+                PageSetModel(
+                    id = "ps_kgvi_definitives",
+                    name = "King George VI 1937 Definitives",
+                    templateFilename = null,
+                    pageWidth = 210.0,
+                    pageHeight = 297.0,
+                    topMargin = 10.0,
+                    bottomMargin = 10.0,
+                    leftMargin = 10.0,
+                    rightMargin = 10.0,
+                    horizontalSpacing = 5.0,
+                    verticalSpacing = 5.0,
+                    mountBorderSize = 1.0,
+                    defaultHeader = null,
+                    defaultSubHeader = null,
+                    defaultFooter = null,
+                )
+            pageSetRepository.insertPageSet(pageSet)
+            val page = PageModel(id = "page_kgvi_1", pageSetId = pageSet.id, sequence = 1, name = "Page 1")
+            pageSetRepository.insertPage(page)
+            pageSetRepository.insertElement(
+                PageElementModel(
+                    id = "elem_half_d",
+                    pageId = page.id,
+                    sequence = 1,
+                    elementType = PageElementType.ITEM,
+                    referenceItemId = itemHalfD.id,
+                    width = 21.0,
+                    height = 24.0,
+                ),
+            )
+            pageSetRepository.insertElement(
+                PageElementModel(
+                    id = "elem_one_d",
+                    pageId = page.id,
+                    sequence = 2,
+                    elementType = PageElementType.ITEM,
+                    referenceItemId = itemOneD.id,
+                    width = 21.0,
+                    height = 24.0,
+                ),
+            )
+            pageSetRepository.insertElement(
+                PageElementModel(
+                    id = "elem_one_half_d",
+                    pageId = page.id,
+                    sequence = 3,
+                    elementType = PageElementType.ITEM,
+                    referenceItemId = itemOneHalfD.id,
+                    width = 21.0,
+                    height = 24.0,
+                ),
+            )
+
+            val bundle = pageSetExporter.exportPageSet(pageSet.id, includeCatalogItemsAndImages = true)
+
+            // Reset database to simulate target database where ONLY the 1d stamp exists (with different local UID)
+            pageSetRepository.deletePageSet(pageSet.id)
+            listOf(itemHalfD.id, itemOneD.id, itemOneHalfD.id).forEach {
+                database.collectiblesQueries.deleteReferenceItemImages(it)
+                referenceItemsRepository.deleteReferenceItem(it)
+            }
+
+            val targetExistingOneD =
+                ReferenceItemModel(
+                    id = "target_kgvi_one_d_local_uid",
+                    categoryId = CategoryId("cat_stamps"),
+                    countryId = CountryId("country_gb"),
+                    title = "King George VI",
+                    issueYear = 1937L,
+                    faceValue = "1",
+                    faceValueNum = 1.0,
+                )
+            referenceItemsRepository.insertReferenceItem(targetExistingOneD)
+
+            // Import bundle:
+            // - 1d item must resolve to targetExistingOneD and link its image
+            // - 1/2d and 1 1/2d MUST NOT resolve to the 1d item! They must be imported as distinct items.
+            val importResult = pageSetImporter.importPageSet(bundle, importMissingCatalogItems = true)
+            assertEquals(3, importResult.itemsLinkedCount)
+            assertEquals(3, importResult.newCatalogItemsImported)
+
+            val importedPages = pageSetRepository.getPagesForPageSet(importResult.pageSetId)
+            val elements = pageSetRepository.getElementsForPage(importedPages[0].id)
+            assertEquals(3, elements.size)
+
+            val elem1 = elements[0]
+            val elem2 = elements[1]
+            val elem3 = elements[2]
+
+            // Elem 2 is the 1d stamp -> linked to targetExistingOneD
+            assertEquals("target_kgvi_one_d_local_uid", elem2.referenceItemId)
+
+            // Elem 1 (1/2d) and Elem 3 (1 1/2d) must be linked to distinct items, NOT to targetExistingOneD
+            assertNotNull(elem1.referenceItemId)
+            assertNotNull(elem3.referenceItemId)
+            assertTrue(elem1.referenceItemId != "target_kgvi_one_d_local_uid", "1/2d must not resolve to 1d stamp")
+            assertTrue(elem3.referenceItemId != "target_kgvi_one_d_local_uid", "1 1/2d must not resolve to 1d stamp")
+            assertTrue(elem1.referenceItemId != elem3.referenceItemId, "1/2d and 1 1/2d must be distinct items")
+
+            val item1 = referenceItemsRepository.getReferenceItemById(elem1.referenceItemId).first()!!
+            val item2 = referenceItemsRepository.getReferenceItemById(elem2.referenceItemId!!).first()!!
+            val item3 = referenceItemsRepository.getReferenceItemById(elem3.referenceItemId).first()!!
+
+            assertEquals("½", item1.faceValue)
+            assertEquals("1", item2.faceValue)
+            assertEquals("1½", item3.faceValue)
         }
 }

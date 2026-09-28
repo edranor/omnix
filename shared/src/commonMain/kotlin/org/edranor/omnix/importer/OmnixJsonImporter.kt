@@ -511,6 +511,8 @@ class OmnixJsonImporter(
         val countryName = exportItem.country?.name ?: exportItem.item.countryName
         val categoryCode = exportItem.exportCategory?.category?.code ?: exportItem.item.categoryCode
         val issueYear = exportItem.item.issueYear
+        val rawFace = exportItem.item.faceValue?.let { org.edranor.omnix.domain.utils.FractionalMath.extractRawFaceValue(it) }
+        val faceNum = exportItem.item.faceValueNum ?: rawFace?.let { org.edranor.omnix.domain.utils.FractionalMath.parseToDouble(it) }
 
         val exactMatch =
             referenceItemsRepository.getReferenceItemIdByNaturalKey(
@@ -519,6 +521,8 @@ class OmnixJsonImporter(
                 issueYear = issueYear,
                 title = exportItem.item.title,
                 categoryCode = categoryCode,
+                faceValue = rawFace,
+                faceValueNum = faceNum,
             )
         if (exactMatch != null) return exactMatch
 
@@ -530,6 +534,8 @@ class OmnixJsonImporter(
                     issueYear = null,
                     title = exportItem.item.title,
                     categoryCode = categoryCode,
+                    faceValue = rawFace,
+                    faceValueNum = faceNum,
                 )
             if (withoutYear != null) return withoutYear
         }
@@ -542,6 +548,8 @@ class OmnixJsonImporter(
                     issueYear = issueYear,
                     title = exportItem.item.title,
                     categoryCode = null,
+                    faceValue = rawFace,
+                    faceValueNum = faceNum,
                 )
             if (withoutCategory != null) return withoutCategory
         }

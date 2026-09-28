@@ -170,6 +170,8 @@ interface ReferenceItemsRepository {
      * @param issueYear Optional issue year.
      * @param title Collectible item title.
      * @param categoryCode Optional category schema code or name.
+     * @param faceValue Optional raw or display face value (e.g. "1d", "½", "10 c").
+     * @param faceValueNum Optional numeric face value (e.g. 0.5, 1.0, 10.0).
      * @return Reference item ID or null if not found.
      */
     fun getReferenceItemIdByNaturalKey(
@@ -178,6 +180,8 @@ interface ReferenceItemsRepository {
         issueYear: Long?,
         title: String,
         categoryCode: String? = null,
+        faceValue: String? = null,
+        faceValueNum: Double? = null,
     ): String?
 
     /**

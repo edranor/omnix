@@ -319,6 +319,8 @@ class ReferenceItemsRepositoryImpl(
         issueYear: Long?,
         title: String,
         categoryCode: String?,
+        faceValue: String?,
+        faceValueNum: Double?,
     ): String? {
         return queries.getReferenceItemIdByNaturalKey(
             countryCode = countryCode,
@@ -326,6 +328,8 @@ class ReferenceItemsRepositoryImpl(
             issueYear = issueYear,
             title = title,
             categoryCode = categoryCode,
+            faceValue = faceValue,
+            faceValueNum = faceValueNum,
         ).executeAsOneOrNull()
     }
 
@@ -357,6 +361,8 @@ class ReferenceItemsRepositoryImpl(
     override fun deleteReferenceItem(id: String) {
         queries.transaction {
             variantsRepository.deleteVariantsForItem(id)
+            publishersRepository.deletePublisherCodesForItem(id)
+            queries.deleteReferenceItemImages(id)
             queries.deleteReferenceItem(id)
         }
     }
@@ -365,6 +371,8 @@ class ReferenceItemsRepositoryImpl(
         queries.transaction {
             ids.forEach { id ->
                 variantsRepository.deleteVariantsForItem(id)
+                publishersRepository.deletePublisherCodesForItem(id)
+                queries.deleteReferenceItemImages(id)
                 queries.deleteReferenceItem(id)
             }
         }

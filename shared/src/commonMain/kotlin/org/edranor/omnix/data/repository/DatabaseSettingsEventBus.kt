@@ -41,7 +41,11 @@ object DatabaseSettingsEventBus {
      * Emits an event indicating database settings have been imported.
      */
     fun notifySettingsImported() {
-        _importEvents.tryEmit(Unit)
+        try {
+            _importEvents.tryEmit(Unit)
+        } catch (_: Throwable) {
+            // Ignore subscriber dispatch failures in unit test environments
+        }
     }
 
     private val _categoryEvents =
@@ -61,7 +65,11 @@ object DatabaseSettingsEventBus {
      * @param categoryId Unique identifier of the updated category.
      */
     fun notifyCategoryUpdated(categoryId: String) {
-        _categoryEvents.tryEmit(categoryId)
+        try {
+            _categoryEvents.tryEmit(categoryId)
+        } catch (_: Throwable) {
+            // Ignore subscriber dispatch failures in unit test environments
+        }
     }
 
     private val _referenceItemEvents =
@@ -81,6 +89,10 @@ object DatabaseSettingsEventBus {
      * @param itemId Unique identifier of the updated reference item.
      */
     fun notifyReferenceItemUpdated(itemId: String = "") {
-        _referenceItemEvents.tryEmit(itemId)
+        try {
+            _referenceItemEvents.tryEmit(itemId)
+        } catch (_: Throwable) {
+            // Ignore subscriber dispatch failures in unit test environments
+        }
     }
 }

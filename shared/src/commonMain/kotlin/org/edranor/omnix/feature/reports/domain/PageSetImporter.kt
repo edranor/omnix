@@ -401,7 +401,10 @@ class PageSetImporter(
 
     private suspend fun resolveByNaturalKey(locator: PageItemLocator): String? {
         if (locator.title.isNullOrBlank()) return null
-        // 1. Exact match with country, year, and category
+        val rawFace = locator.rawFaceValue ?: org.edranor.omnix.domain.utils.FractionalMath.extractRawFaceValue(locator.faceValue)
+        val faceNum = locator.faceValueNum ?: rawFace?.let { org.edranor.omnix.domain.utils.FractionalMath.parseToDouble(it) }
+
+        // 1. Exact match with country, year, category, and face value
         val exactMatch =
             referenceItemsRepository.getReferenceItemIdByNaturalKey(
                 countryCode = locator.countryCode,
@@ -409,6 +412,8 @@ class PageSetImporter(
                 issueYear = locator.issueYear,
                 title = locator.title,
                 categoryCode = locator.categoryCode,
+                faceValue = rawFace,
+                faceValueNum = faceNum,
             )
         if (exactMatch != null) return exactMatch
 
@@ -421,6 +426,8 @@ class PageSetImporter(
                     issueYear = null,
                     title = locator.title,
                     categoryCode = locator.categoryCode,
+                    faceValue = rawFace,
+                    faceValueNum = faceNum,
                 )
             if (withoutYear != null) return withoutYear
         }
@@ -434,6 +441,8 @@ class PageSetImporter(
                     issueYear = locator.issueYear,
                     title = locator.title,
                     categoryCode = null,
+                    faceValue = rawFace,
+                    faceValueNum = faceNum,
                 )
             if (withoutCategory != null) return withoutCategory
         }
