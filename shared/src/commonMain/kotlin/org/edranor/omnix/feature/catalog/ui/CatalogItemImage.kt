@@ -20,8 +20,10 @@ package org.edranor.omnix.feature.catalog.ui
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -112,12 +114,14 @@ fun parseImageBackground(bg: String?): Color {
  * @param enableLightbox Whether clicking the image opens it in a full-screen lightbox.
  * @param onLightboxDismissed Optional callback invoked when the lightbox is dismissed, providing the last viewed index.
  * @param onImageClick Optional callback invoked when the image is clicked.
+ * @param onDoubleClick Optional callback invoked when the image is double-clicked.
  * @param onAspectRatioDetected Optional callback invoked when the image's aspect ratio is determined.
  * @param targetSize Target max dimension in pixels for decoding image bitmaps.
  * @param interactionSource The interaction source for handling hover and click events.
  * @param matchImageAspect Whether to size the container surface to match the image aspect ratio with uniform contentPadding on all sides.
  * @param colorFilter Optional color filter applied to the image rendering.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun CatalogItemImage(
@@ -136,6 +140,7 @@ fun CatalogItemImage(
     enableLightbox: Boolean = true,
     onLightboxDismissed: ((Int) -> Unit)? = null,
     onImageClick: (() -> Unit)? = null,
+    onDoubleClick: (() -> Unit)? = null,
     onAspectRatioDetected: ((Float) -> Unit)? = null,
     targetSize: Int? = 512,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
@@ -200,17 +205,42 @@ fun CatalogItemImage(
             BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
         }
 
-    val dragAndHoverModifier =
-        dragModifier.hoverable(interactionSource = interactionSource).clickable(
-            interactionSource = remember { MutableInteractionSource() },
-            indication = null,
-        ) {
-            if (onImageClick != null) {
-                onImageClick.invoke()
-            } else if (enableLightbox && imageResource != null) {
-                showLightbox = true
+    val isClickable = onImageClick != null || onDoubleClick != null || (enableLightbox && imageResource != null)
+    val clickModifier =
+        if (isClickable) {
+            if (onDoubleClick != null) {
+                Modifier.combinedClickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onDoubleClick = onDoubleClick,
+                    onClick = {
+                        if (onImageClick != null) {
+                            onImageClick.invoke()
+                        } else if (enableLightbox && imageResource != null) {
+                            showLightbox = true
+                        }
+                    },
+                )
+            } else {
+                Modifier.clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) {
+                    if (onImageClick != null) {
+                        onImageClick.invoke()
+                    } else if (enableLightbox && imageResource != null) {
+                        showLightbox = true
+                    }
+                }
             }
+        } else {
+            Modifier
         }
+
+    val dragAndHoverModifier =
+        dragModifier
+            .hoverable(interactionSource = interactionSource)
+            .then(clickModifier)
 
     val currentResource = imageResource
     val bitmap =

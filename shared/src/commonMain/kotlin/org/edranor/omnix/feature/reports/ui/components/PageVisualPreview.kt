@@ -825,6 +825,12 @@ fun PageVisualPreview(
                                             onLoadImageBlob = onLoadImageBlob,
                                             enableHoverZoom = false,
                                             enableLightbox = false,
+                                            onDoubleClick =
+                                                if (refId != null && onViewItemDetail != null) {
+                                                    { onViewItemDetail(refId) }
+                                                } else {
+                                                    null
+                                                },
                                         )
                                     }
                                     if (item == null || effectiveImagePath.isNullOrBlank() || onLoadImageBlob == null) {
@@ -930,26 +936,12 @@ fun PageVisualPreview(
                                         Modifier
                                     }
 
-                                val imageRefId = element.referenceItemId
-                                val imageClickModifier =
-                                    if (imageRefId != null && onViewItemDetail != null) {
-                                        Modifier
-                                            .pointerHoverIcon(PointerIcon.Hand)
-                                            .combinedClickable(
-                                                onDoubleClick = { onViewItemDetail(imageRefId) },
-                                                onClick = {},
-                                            )
-                                    } else {
-                                        Modifier
-                                    }
-
                                 Box(
                                     modifier =
                                         Modifier
                                             .offset(x = (currentX * scale).dp, y = (currentY * scale).dp)
                                             .size((w * scale).dp, (h * scale).dp)
                                             .then(borderModifier)
-                                            .then(imageClickModifier)
                                             .testTag("preview_image_${element.id}"),
                                 ) {
                                     val imagePadding = if (hasBorder) (mountBorder * scale).dp else 0.dp

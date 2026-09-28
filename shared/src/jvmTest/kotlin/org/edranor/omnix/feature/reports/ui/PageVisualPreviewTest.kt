@@ -53,6 +53,7 @@ import org.junit.Rule
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
@@ -1052,7 +1053,43 @@ class PageVisualPreviewTest {
     }
 
     @Test
-    fun testPageVisualPreview_doubleClickImageWithRefId_triggersOnViewItemDetail() {
+    fun testPageVisualPreview_doubleClickItemWithImage_triggersOnViewItemDetail() {
+        var viewedRefId: String? = null
+        val stampItem =
+            ReferenceItemModel(
+                id = "ref_with_img",
+                title = "Stamp With Image",
+                primaryImage = "db://image/img_1",
+            )
+        val itemElem =
+            PageElementModel(
+                id = "elem_with_img",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "ITEM",
+                referenceItemId = "ref_with_img",
+                width = 25.0,
+                height = 30.0,
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(itemElem),
+                itemDetails = mapOf("ref_with_img" to stampItem),
+                onViewItemDetail = { viewedRefId = it },
+                onLoadImageBlob = { ByteArray(10) },
+            )
+        }
+
+        composeTestRule.onNodeWithTag("preview_item_elem_with_img").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("preview_item_elem_with_img").performTouchInput { doubleClick() }
+        assertEquals("ref_with_img", viewedRefId)
+    }
+
+    @Test
+    fun testPageVisualPreview_imageItem_doesNotTriggerOnViewItemDetail() {
         var viewedRefId: String? = null
         val imgElem =
             PageElementModel(
@@ -1077,6 +1114,6 @@ class PageVisualPreviewTest {
 
         composeTestRule.onNodeWithTag("preview_image_elem_img").assertIsDisplayed()
         composeTestRule.onNodeWithTag("preview_image_elem_img").performTouchInput { doubleClick() }
-        assertEquals("ref_image_target", viewedRefId)
+        assertNull(viewedRefId)
     }
 }
