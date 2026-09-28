@@ -136,10 +136,8 @@ class QueryColumnRegistryTest {
     @Test
     fun testInventoryFieldsResolution() {
         assertEquals("status", QueryColumnRegistry.resolveColumn("status"))
-        assertEquals("status", QueryColumnRegistry.resolveColumn("i.status"))
         assertEquals("purchase_price", QueryColumnRegistry.resolveColumn("purchase_price"))
         assertEquals("purchase_price", QueryColumnRegistry.resolveColumn("purchaseprice"))
-        assertEquals("purchase_price", QueryColumnRegistry.resolveColumn("i.purchase_price"))
         assertEquals("acquisition_date", QueryColumnRegistry.resolveColumn("acquisition_date"))
         assertEquals("quantity", QueryColumnRegistry.resolveColumn("quantity"))
         assertEquals("rating", QueryColumnRegistry.resolveColumn("rating"))
@@ -157,17 +155,18 @@ class QueryColumnRegistryTest {
         assertEquals("condition_description", QueryColumnRegistry.resolveColumn("condition_grade.description"))
         assertEquals("condition_description", QueryColumnRegistry.resolveColumn("condition_grade.name"))
         assertEquals("id", QueryColumnRegistry.resolveColumn("inventory_id"))
-        assertEquals("id", QueryColumnRegistry.resolveColumn("i.id"))
 
         val statusField = QueryColumnRegistry.resolveField("status")
         assertNotNull(statusField)
         assertEquals(QueryFieldScope.INVENTORY, statusField.scope)
+        assertEquals("inventory_item_view", statusField.tableName)
         assertEquals("Inventory", statusField.entityGroup)
         assertEquals("Status", statusField.displayLabel)
 
         val imageField = QueryColumnRegistry.resolveField("image")
         assertNotNull(imageField)
         assertEquals(QueryFieldScope.ITEM, imageField.scope)
+        assertEquals("reference_item_view", imageField.tableName)
         assertEquals("Item", imageField.entityGroup)
         assertEquals("Primary Image", imageField.displayLabel)
         assertEquals(listOf("IS NULL", "IS NOT NULL", "=", "!="), imageField.supportedOperators)

@@ -41,6 +41,7 @@ enum class QueryFieldScope {
  * @property scope Operational scope (catalog item vs inventory item).
  * @property userFacing Whether this field should appear in graphical dropdowns in the Search Builder.
  * @property supportedOperators Optional restricted list of operators supported by this field (e.g. for image fields).
+ * @property tableName The underlying SQLite table or view name (e.g. "reference_item_view", "inventory_item_view").
  */
 @Serializable
 data class SearchFieldDefinition(
@@ -52,4 +53,5 @@ data class SearchFieldDefinition(
     val scope: QueryFieldScope = QueryFieldScope.ITEM,
     val userFacing: Boolean = true,
     val supportedOperators: List<String>? = null,
+    val tableName: String = if (scope == QueryFieldScope.INVENTORY) "inventory_item_view" else "reference_item_view",
 )
