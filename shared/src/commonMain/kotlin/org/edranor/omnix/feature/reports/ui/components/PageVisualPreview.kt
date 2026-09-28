@@ -53,6 +53,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
@@ -918,15 +919,20 @@ fun PageVisualPreview(
                                         if (item != null && onLoadImageBlob != null && !effectiveImagePath.isNullOrBlank()) {
                                             val colorFilter =
                                                 if (isMissing) {
-                                                    ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
+                                                    createLightMonochromeColorFilter()
                                                 } else {
                                                     null
                                                 }
+                                            val imageModifier =
+                                                Modifier
+                                                    .fillMaxSize()
+                                                    .padding((mountBorder * scale).dp)
+                                                    .then(if (isMissing) Modifier.alpha(0.65f) else Modifier)
                                             org.edranor.omnix.feature.catalog.ui.CatalogItemImage(
                                                 item = item,
                                                 imagePath = effectiveImagePath,
                                                 colorFilter = colorFilter,
-                                                modifier = Modifier.fillMaxSize().padding((mountBorder * scale).dp),
+                                                modifier = imageModifier,
                                                 onLoadImageBlob = onLoadImageBlob,
                                                 enableHoverZoom = false,
                                                 enableLightbox = false,
@@ -992,7 +998,7 @@ fun PageVisualPreview(
                                     val catCode = item?.catalogCode
                                     val yearStr = (item?.issueYear ?: element.referenceYear)?.toString()
                                     if (!catCode.isNullOrBlank() || !yearStr.isNullOrBlank()) {
-                                        val captionColor = if (isMissing) Color.Gray.copy(alpha = 0.7f) else Color.DarkGray
+                                        val captionColor = Color.DarkGray
                                         Box(
                                             modifier =
                                                 Modifier
@@ -1115,4 +1121,28 @@ fun PageVisualPreview(
             }
         }
     }
+}
+
+/**
+ * Creates a desaturated, high-key (substantially lighter) ColorMatrix for missing reference items.
+ *
+ * Compresses dynamic contrast and lifts baseline luminance so that dark inks, engravings, and
+ * silhouettes render as a soft, pale monochrome watermark rather than a heavy black graphic.
+ */
+private fun createLightMonochromeColorFilter(): ColorFilter {
+    val contrast = 0.35f
+    val brightness = 145f
+    val r = 0.213f * contrast
+    val g = 0.715f * contrast
+    val b = 0.072f * contrast
+    val matrix =
+        ColorMatrix(
+            floatArrayOf(
+                r, g, b, 0f, brightness,
+                r, g, b, 0f, brightness,
+                r, g, b, 0f, brightness,
+                0f, 0f, 0f, 1f, 0f,
+            ),
+        )
+    return ColorFilter.colorMatrix(matrix)
 }
