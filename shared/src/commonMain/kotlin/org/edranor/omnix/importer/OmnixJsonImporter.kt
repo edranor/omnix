@@ -374,6 +374,10 @@ class OmnixJsonImporter(
 
         variantsRepository?.normalizeMinorVariantRoots()
 
+        if (importedCount > 0) {
+            org.edranor.omnix.data.repository.DatabaseSettingsEventBus.notifyReferenceItemUpdated()
+        }
+
         val finalImportedCount = if (importedCount > 0) importedCount else importedDatasetsCount
         return ImportResult(finalImportedCount, errors, exportData.systemSettings)
     }

@@ -280,6 +280,10 @@ class PageSetImporter(
             pageSetRepository.savePageElements(newPageId, elementModels)
         }
 
+        if (newCatalogItemsImported > 0 || !bundle.embeddedItems.isNullOrEmpty()) {
+            org.edranor.omnix.data.repository.DatabaseSettingsEventBus.notifyReferenceItemUpdated()
+        }
+
         return PageSetImportResult(
             pageSetId = newPageSetId,
             pageSetName = resolvedPageSetName,

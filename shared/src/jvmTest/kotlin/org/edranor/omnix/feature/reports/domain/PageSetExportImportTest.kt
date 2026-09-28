@@ -19,6 +19,7 @@ package org.edranor.omnix.feature.reports.domain
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.edranor.omnix.database.OmnixDatabase
@@ -1126,23 +1127,35 @@ class PageSetExportImportTest {
             assertNull(beforeItem.primaryImage)
             assertTrue(imageRepository.getImagesForReferenceItem(targetExistingItem.id).first().isEmpty())
 
-            // 4. Import the bundle
-            val importResult = pageSetImporter.importPageSet(bundle, importMissingCatalogItems = true)
-            assertEquals(1, importResult.itemsLinkedCount)
+            // 4. Import the bundle and verify UI refresh event is emitted
+            var eventReceived = false
+            val collectJob =
+                launch(UnconfinedTestDispatcher()) {
+                    org.edranor.omnix.data.repository.DatabaseSettingsEventBus.referenceItemEvents.collect {
+                        eventReceived = true
+                    }
+                }
+            try {
+                val importResult = pageSetImporter.importPageSet(bundle, importMissingCatalogItems = true)
+                assertEquals(1, importResult.itemsLinkedCount)
+                assertTrue(eventReceived, "Catalog UI should receive referenceItemEvents to refresh without manual search")
 
-            // 5. Verify target item in catalog view NOW HAS its primary thumbnail populated!
-            val afterItem = referenceItemsRepository.getReferenceItemById(targetExistingItem.id).first()
-            assertNotNull(afterItem)
-            assertNotNull(afterItem.primaryImage, "Catalog thumbnail (primaryImage) must be populated for existing item")
-            assertTrue(afterItem.primaryImage.startsWith("db://image/"))
+                // 5. Verify target item in catalog view NOW HAS its primary thumbnail populated!
+                val afterItem = referenceItemsRepository.getReferenceItemById(targetExistingItem.id).first()
+                assertNotNull(afterItem)
+                assertNotNull(afterItem.primaryImage, "Catalog thumbnail (primaryImage) must be populated for existing item")
+                assertTrue(afterItem.primaryImage.startsWith("db://image/"))
 
-            // Verify image records exist for the target item
-            val targetImages = imageRepository.getImagesForReferenceItem(targetExistingItem.id).first()
-            assertEquals(1, targetImages.size)
-            assertEquals(1L, targetImages[0].isPrimary)
+                // Verify image records exist for the target item
+                val targetImages = imageRepository.getImagesForReferenceItem(targetExistingItem.id).first()
+                assertEquals(1, targetImages.size)
+                assertEquals(1L, targetImages[0].isPrimary)
 
-            // Verify no duplicate reference item was created
-            val duplicateItem = referenceItemsRepository.getReferenceItemById(sourceItem.id).first()
-            assertNull(duplicateItem, "Should not create a duplicate reference item when item already exists in target DB")
+                // Verify no duplicate reference item was created
+                val duplicateItem = referenceItemsRepository.getReferenceItemById(sourceItem.id).first()
+                assertNull(duplicateItem, "Should not create a duplicate reference item when item already exists in target DB")
+            } finally {
+                collectJob.cancel()
+            }
         }
 }
