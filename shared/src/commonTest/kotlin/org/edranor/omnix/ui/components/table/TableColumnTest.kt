@@ -94,10 +94,16 @@ class TableColumnTest {
                     type = FieldDataType.TEXT,
                     core_mapping = "cert_number",
                 ),
+                InventoryFieldDefinition(
+                    name = "BlankLabelField",
+                    label = "   ",
+                    type = FieldDataType.TEXT,
+                    core_mapping = "blank_label",
+                ),
             )
 
         val columns = TableColumn.createInventoryColumns(customFields)
-        assertEquals(2, columns.size)
+        assertEquals(3, columns.size)
 
         val first = columns[0] as TableColumn.CoreDetail
         assertEquals("CustomGrade", first.name)
@@ -108,6 +114,11 @@ class TableColumnTest {
         assertEquals("CertNumber", second.name)
         assertEquals("CertNumber", second.label) // fallback to name when label is null
         assertEquals("cert_number", second.coreMapping)
+
+        val third = columns[2] as TableColumn.CoreDetail
+        assertEquals("BlankLabelField", third.name)
+        assertEquals("BlankLabelField", third.label) // fallback to name when label is blank
+        assertEquals("blank_label", third.coreMapping)
     }
 
     @Test

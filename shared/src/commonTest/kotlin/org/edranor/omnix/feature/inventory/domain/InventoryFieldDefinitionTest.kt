@@ -111,16 +111,49 @@ class InventoryFieldDefinitionTest {
     }
 
     @Test
-    fun testFallbackWhenJsonMalformed() {
-        val result =
-            try {
-                json.decodeFromString<List<InventoryFieldDefinition>>("not valid json")
-            } catch (_: Exception) {
-                InventoryFieldDefinition.FALLBACK_INVENTORY_FIELDS
-            }
+    fun testParseInventoryFieldsMalformedFallback() {
+        val result = InventoryFieldDefinition.parseInventoryFields("not valid json")
         assertEquals(16, result.size)
-        assertEquals("Location", result.first().name)
-        assertEquals("Notes", result.last().name)
+        assertEquals(InventoryFieldDefinition.FALLBACK_INVENTORY_FIELDS, result)
+    }
+
+    @Test
+    fun testParseInventoryFieldsNullOrBlankFallback() {
+        val nullResult = InventoryFieldDefinition.parseInventoryFields(null)
+        assertEquals(InventoryFieldDefinition.FALLBACK_INVENTORY_FIELDS, nullResult)
+
+        val emptyResult = InventoryFieldDefinition.parseInventoryFields("")
+        assertEquals(InventoryFieldDefinition.FALLBACK_INVENTORY_FIELDS, emptyResult)
+
+        val blankResult = InventoryFieldDefinition.parseInventoryFields("   \n\t  ")
+        assertEquals(InventoryFieldDefinition.FALLBACK_INVENTORY_FIELDS, blankResult)
+    }
+
+    @Test
+    fun testParseInventoryFieldsEmptyArrayFallback() {
+        val result = InventoryFieldDefinition.parseInventoryFields("[]")
+        assertEquals(InventoryFieldDefinition.FALLBACK_INVENTORY_FIELDS, result)
+    }
+
+    @Test
+    fun testParseInventoryFieldsValid() {
+        val customJson =
+            """
+            [
+              {
+                "name": "CustomA",
+                "label": "Custom Label A",
+                "type": "text",
+                "core_mapping": "custom_a"
+              }
+            ]
+            """.trimIndent()
+        val result = InventoryFieldDefinition.parseInventoryFields(customJson)
+        assertEquals(1, result.size)
+        assertEquals("CustomA", result[0].name)
+        assertEquals("Custom Label A", result[0].label)
+        assertEquals(FieldDataType.TEXT, result[0].type)
+        assertEquals("custom_a", result[0].core_mapping)
     }
 
     @Test

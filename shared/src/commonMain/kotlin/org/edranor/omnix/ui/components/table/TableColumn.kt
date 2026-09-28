@@ -106,7 +106,7 @@ open class TableColumn(
             fields.map {
                 CoreDetail(
                     name = it.name,
-                    label = it.label ?: it.name,
+                    label = it.label?.takeIf { l -> l.isNotBlank() } ?: it.name,
                     coreMapping = it.core_mapping,
                 )
             }

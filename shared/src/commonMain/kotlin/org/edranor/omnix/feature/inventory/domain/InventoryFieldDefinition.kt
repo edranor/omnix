@@ -37,11 +37,25 @@ data class InventoryFieldDefinition(
             }
 
         /**
+         * Parses a JSON string containing a list of [InventoryFieldDefinition] instances.
+         * Falls back to [FALLBACK_INVENTORY_FIELDS] if the string is null, blank, malformed, or empty.
+         */
+        fun parseInventoryFields(jsonString: String?): List<InventoryFieldDefinition> {
+            if (jsonString.isNullOrBlank()) return FALLBACK_INVENTORY_FIELDS
+            return try {
+                val parsed = json.decodeFromString<List<InventoryFieldDefinition>>(jsonString)
+                parsed.ifEmpty { FALLBACK_INVENTORY_FIELDS }
+            } catch (_: Exception) {
+                FALLBACK_INVENTORY_FIELDS
+            }
+        }
+
+        /**
          * Default inventory field definitions loaded dynamically from composeResources, falling back to static definitions.
          */
         val DEFAULT_INVENTORY_FIELDS: List<InventoryFieldDefinition> by lazy {
             try {
-                json.decodeFromString<List<InventoryFieldDefinition>>(loadInventoryFieldsJson())
+                parseInventoryFields(loadInventoryFieldsJson())
             } catch (_: Exception) {
                 FALLBACK_INVENTORY_FIELDS
             }
