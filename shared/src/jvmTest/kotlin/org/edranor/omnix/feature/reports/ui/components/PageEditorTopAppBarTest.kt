@@ -122,7 +122,7 @@ class PageEditorTopAppBarTest {
                 onAddHorizontalSpacer = {},
                 onAddVerticalSpacer = {},
                 onAddLineBreak = {},
-                progressModeEnabled = true,
+                progressModeEnabled = false,
                 showSpecimenPhotos = false,
                 onToggleProgressMode = {},
                 onToggleShowSpecimenPhotos = { specimenToggleCount++ },
@@ -132,5 +132,36 @@ class PageEditorTopAppBarTest {
         composeTestRule.onNodeWithContentDescription("Display Specimen Photos").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Display Specimen Photos").performClick()
         assertEquals(1, specimenToggleCount)
+    }
+
+    @Test
+    fun testPageEditorTopAppBar_autoLayoutButtonClick() {
+        var autoLayoutCount = 0
+
+        composeTestRule.setContent {
+            PageEditorTopAppBar(
+                pages = emptyList(),
+                currentPageId = "p1",
+                onBack = {},
+                onOpenPage = {},
+                onEditTemplateExternal = {},
+                onEditTemplateInternal = {},
+                onReloadTemplate = {},
+                onOpenPageSetSettings = {},
+                onOpenPageAttributes = {},
+                onOpenInAlbumEasy = {},
+                onGeneratePdf = {},
+                onApplyAutoLayout = { autoLayoutCount++ },
+                onAddCatalogItem = {},
+                onAddTextArea = {},
+                onAddHorizontalSpacer = {},
+                onAddVerticalSpacer = {},
+                onAddLineBreak = {},
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("Auto-Layout").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Auto-Layout").performClick()
+        assertEquals(1, autoLayoutCount)
     }
 }

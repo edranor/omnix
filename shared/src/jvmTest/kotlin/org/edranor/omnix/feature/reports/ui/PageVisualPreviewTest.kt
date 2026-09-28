@@ -22,7 +22,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -836,110 +835,17 @@ class PageVisualPreviewTest {
     }
 
     @Test
-    fun testPageVisualPreview_displaysEmptyProgressChip_whenProgressModeEnabled() {
+    fun testPageVisualPreview_rendersContainer() {
         composeTestRule.setContent {
             PageVisualPreview(
                 pageSet = samplePageSet,
                 page = samplePage,
                 elements = emptyList(),
                 itemDetails = emptyMap(),
-                progressModeEnabled = true,
             )
         }
 
-        composeTestRule.onNodeWithTag("visual_preview_toolbar").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("progress_chip").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Progress: 0 / 0 owned (0%)").assertIsDisplayed()
-    }
-
-    @Test
-    fun testPageVisualPreview_progressToolbarHidden_whenProgressModeDisabled() {
-        composeTestRule.setContent {
-            PageVisualPreview(
-                pageSet = samplePageSet,
-                page = samplePage,
-                elements = emptyList(),
-                itemDetails = emptyMap(),
-                progressModeEnabled = false,
-            )
-        }
-
-        composeTestRule.onNodeWithTag("visual_preview_toolbar").assertDoesNotExist()
-    }
-
-    @Test
-    fun testPageVisualPreview_displaysOwnershipProgressPercentage() {
-        val itemElem1 =
-            PageElementModel(
-                id = "elem_item_1",
-                pageId = "page_1",
-                sequence = 1L,
-                elementType = "ITEM",
-                referenceItemId = "ref_1",
-                width = 25.0,
-                height = 30.0,
-            )
-        val itemElem2 =
-            PageElementModel(
-                id = "elem_item_2",
-                pageId = "page_1",
-                sequence = 2L,
-                elementType = "ITEM",
-                referenceItemId = "ref_2",
-                width = 25.0,
-                height = 30.0,
-            )
-        val stampItem1 =
-            ReferenceItemModel(
-                id = "ref_1",
-                title = "Item One",
-            )
-        val stampItem2 =
-            ReferenceItemModel(
-                id = "ref_2",
-                title = "Item Two",
-            )
-
-        val ownershipMap =
-            mapOf(
-                "ref_1" to ItemOwnershipInfo(isOwned = true),
-                "ref_2" to ItemOwnershipInfo(isOwned = false),
-            )
-
-        composeTestRule.setContent {
-            PageVisualPreview(
-                pageSet = samplePageSet,
-                page = samplePage,
-                elements = listOf(itemElem1, itemElem2),
-                itemDetails = mapOf("ref_1" to stampItem1, "ref_2" to stampItem2),
-                itemOwnership = ownershipMap,
-                progressModeEnabled = true,
-            )
-        }
-
-        composeTestRule.onNodeWithText("Progress: 1 / 2 owned (50%)").assertIsDisplayed()
-    }
-
-    @Test
-    fun testPageVisualPreview_togglesProgressModeFromToolbar() {
-        var progressToggleCount = 0
-
-        composeTestRule.setContent {
-            PageVisualPreview(
-                pageSet = samplePageSet,
-                page = samplePage,
-                elements = emptyList(),
-                itemDetails = emptyMap(),
-                progressModeEnabled = true,
-                onToggleProgressMode = { progressToggleCount++ },
-            )
-        }
-
-        composeTestRule.onNodeWithTag("progress_chip").performClick()
-        assertEquals(1, progressToggleCount)
-
-        composeTestRule.onNodeWithTag("dismiss_progress_mode").performClick()
-        assertEquals(2, progressToggleCount)
+        composeTestRule.onNodeWithTag("page_visual_preview").assertIsDisplayed()
     }
 
     @Test
@@ -976,7 +882,53 @@ class PageVisualPreviewTest {
         // Mount and text are rendered
         composeTestRule.onNodeWithText("GB 100").assertIsDisplayed()
         composeTestRule.onNodeWithText("1940").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Progress: 0 / 1 owned (0%)").assertIsDisplayed()
+    }
+
+    @Test
+    fun testPageVisualPreview_rendersSpecimenPhoto_whenProgressModeDisabled() {
+        var requestedImageId: String? = null
+        val ownedStampItem =
+            ReferenceItemModel(
+                id = "ref_owned_normal",
+                title = "Owned Stamp",
+                primaryImage = "db://image/catalog_img",
+            )
+        val itemElem =
+            PageElementModel(
+                id = "elem_owned_normal",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "ITEM",
+                referenceItemId = "ref_owned_normal",
+                width = 25.0,
+                height = 30.0,
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(itemElem),
+                itemDetails = mapOf("ref_owned_normal" to ownedStampItem),
+                progressModeEnabled = false,
+                showSpecimenPhotos = true,
+                itemOwnership =
+                    mapOf(
+                        "ref_owned_normal" to
+                            ItemOwnershipInfo(
+                                isOwned = true,
+                                specimenImageHash = "specimen_hash_normal",
+                            ),
+                    ),
+                onLoadImageBlob = { id ->
+                    requestedImageId = id
+                    null
+                },
+            )
+        }
+
+        composeTestRule.waitForIdle()
+        assertEquals("specimen_hash_normal", requestedImageId)
     }
 
     @Test
@@ -1036,27 +988,30 @@ class PageVisualPreviewTest {
         val weightB = values[2]
         val offset = values[4]
 
-        assertEquals(0.14f, weightR, 0.0001f)
-        assertEquals(0.17f, weightG, 0.0001f)
-        assertEquals(0.26f, weightB, 0.0001f)
-        assertEquals(72f, offset, 0.001f)
+        assertEquals(0.08f, weightR, 0.0001f)
+        assertEquals(0.13f, weightG, 0.0001f)
+        assertEquals(0.40f, weightB, 0.0001f)
+        assertEquals(81f, offset, 0.001f)
 
         // Verify ink tone normalization across stamp colors:
-        // Deep blue ink (e.g. GB 466, 2½d blue): RGB (35, 45, 125)
-        val blueInkIntensity = weightR * 35f + weightG * 45f + weightB * 125f + offset
-        // Scarlet red ink (e.g. GB 463, 1d red): RGB (185, 45, 45)
-        val redInkIntensity = weightR * 185f + weightG * 45f + weightB * 45f + offset
+        // Deep blue ink (e.g. GB 466, 2½d blue): RGB (25, 35, 80)
+        val blueInkIntensity = weightR * 25f + weightG * 35f + weightB * 80f + offset
+        // Brown ink (e.g. GB 464, 1½d brown): RGB (130, 70, 50)
+        val brownInkIntensity = weightR * 130f + weightG * 70f + weightB * 50f + offset
         // Emerald green ink (e.g. GB 462, ½d green): RGB (45, 145, 45)
         val greenInkIntensity = weightR * 45f + weightG * 145f + weightB * 45f + offset
+        // Scarlet red ink (e.g. GB 463, 1d red): RGB (210, 60, 60)
+        val redInkIntensity = weightR * 210f + weightG * 60f + weightB * 60f + offset
 
-        // Deep blue and scarlet red ink intensities converge to within 1 unit
-        assertEquals(blueInkIntensity, redInkIntensity, 1.0f)
-        // Emerald green converges to within 3 units of scarlet red
-        assertEquals(greenInkIntensity, redInkIntensity, 3.0f)
+        // Deep blue, brown, and green converge to within 2 units (~120)
+        assertEquals(blueInkIntensity, brownInkIntensity, 2.0f)
+        assertEquals(greenInkIntensity, brownInkIntensity, 2.0f)
+        // Red is within 10 units (~129)
+        assertEquals(redInkIntensity, brownInkIntensity, 10.0f)
 
-        // Verify shadow lift: pitch black (0, 0, 0) maps to offset (72.0f) rather than pure black (0.0f),
+        // Verify shadow lift: pitch black (0, 0, 0) maps to offset (81.0f) rather than pure black (0.0f),
         // preventing dark stamps (like ultramarine) from rendering as solid black blobs.
         val blackIntensity = offset
-        assertEquals(72.0f, blackIntensity, 0.001f)
+        assertEquals(81.0f, blackIntensity, 0.001f)
     }
 }

@@ -21,6 +21,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ViewQuilt
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.ChevronLeft
@@ -42,7 +43,6 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.TopAppBar
@@ -158,7 +158,7 @@ fun PageEditorTopAppBar(
                 icon = Icons.Outlined.Checklist,
                 tint = if (progressModeEnabled) MaterialTheme.colorScheme.primary else LocalContentColor.current,
             )
-            if (progressModeEnabled && onToggleShowSpecimenPhotos != null) {
+            if (onToggleShowSpecimenPhotos != null) {
                 EditorTooltipIconButton(
                     text = if (showSpecimenPhotos) "Display Reference Images" else "Display Specimen Photos",
                     onClick = onToggleShowSpecimenPhotos,
@@ -166,9 +166,11 @@ fun PageEditorTopAppBar(
                     tint = if (showSpecimenPhotos) MaterialTheme.colorScheme.primary else LocalContentColor.current,
                 )
             }
-            TextButton(onClick = onApplyAutoLayout) {
-                Text("Auto-Layout", color = MaterialTheme.colorScheme.primary)
-            }
+            EditorTooltipIconButton(
+                text = "Auto-Layout",
+                onClick = onApplyAutoLayout,
+                icon = Icons.AutoMirrored.Outlined.ViewQuilt,
+            )
             Box {
                 EditorTooltipIconButton(
                     text = "Add Element",
