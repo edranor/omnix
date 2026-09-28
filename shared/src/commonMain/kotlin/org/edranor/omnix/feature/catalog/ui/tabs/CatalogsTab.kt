@@ -69,7 +69,7 @@ import org.edranor.omnix.theme.Dimens
  * @param publishers Available catalog publishers.
  * @param conditions Available condition grades.
  * @param currencies Available currencies.
- * @param onSavePrice Callback when a catalog price is added or updated.
+ * @param onSavePrice Callback when a catalog price is added or updated (with optional new catalog reference).
  * @param onDeletePrice Callback when a catalog price is deleted.
  */
 @Composable
@@ -80,7 +80,7 @@ fun CatalogsTab(
     publishers: List<PublisherModel> = emptyList(),
     conditions: List<ConditionModel> = emptyList(),
     currencies: List<CurrencyModel> = emptyList(),
-    onSavePrice: ((ReferenceItemPriceModel) -> Unit)? = null,
+    onSavePrice: ((ReferenceItemPriceModel, String?) -> Unit)? = null,
     onDeletePrice: ((String) -> Unit)? = null,
 ) {
     var showDialog by remember { mutableStateOf(false) }
@@ -267,12 +267,13 @@ fun CatalogsTab(
             publishers = publishers,
             conditions = conditions,
             currencies = currencies,
+            itemCatalogs = item.allCatalogs,
             onDismissRequest = {
                 showDialog = false
                 priceToEdit = null
             },
-            onSavePrice = { savedPrice ->
-                onSavePrice?.invoke(savedPrice)
+            onSavePrice = { savedPrice, newRef ->
+                onSavePrice?.invoke(savedPrice, newRef)
                 showDialog = false
                 priceToEdit = null
             },

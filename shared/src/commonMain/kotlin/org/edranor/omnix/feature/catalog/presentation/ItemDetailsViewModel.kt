@@ -185,7 +185,10 @@ class ItemDetailsViewModel(
         data class UpdateCategorySchema(val newSchema: List<FieldDefinition>) : Intent
 
         /** Saves or updates a catalog valuation or price record for this item. */
-        data class SaveCatalogPrice(val price: ReferenceItemPriceModel) : Intent
+        data class SaveCatalogPrice(
+            val price: ReferenceItemPriceModel,
+            val newCatalogNumber: String? = null,
+        ) : Intent
 
         /** Deletes a catalog valuation or price record by ID. */
         data class DeleteCatalogPrice(val priceId: String) : Intent
@@ -278,7 +281,7 @@ class ItemDetailsViewModel(
             is Intent.UpdateImageCaption -> updateImageCaption(intent.imageId, intent.caption)
             is Intent.ReorderImages -> reorderImages(intent.imageIds)
             is Intent.UpdateCategorySchema -> updateCategorySchema(intent.newSchema)
-            is Intent.SaveCatalogPrice -> saveCatalogPrice(intent.price)
+            is Intent.SaveCatalogPrice -> saveCatalogPrice(intent.price, intent.newCatalogNumber)
             is Intent.DeleteCatalogPrice -> deleteCatalogPrice(intent.priceId)
         }
     }
@@ -708,10 +711,21 @@ class ItemDetailsViewModel(
             categorySchemaUseCases.getInventorySchema(_state.value.item?.categoryId?.value)
         }
 
-    private fun saveCatalogPrice(price: ReferenceItemPriceModel) {
+    private fun saveCatalogPrice(
+        price: ReferenceItemPriceModel,
+        newCatalogNumber: String? = null,
+    ) {
         viewModelScope.launch {
             try {
                 priceRepository?.saveReferenceItemPrice(price)
+                if (!newCatalogNumber.isNullOrBlank() && price.publisherId != null) {
+                    referenceItemsRepository.insertPublisherCode(
+                        itemId = price.referenceItemId,
+                        catalogId = price.publisherId,
+                        code = newCatalogNumber.trim(),
+                    )
+                    loadItem(price.referenceItemId)
+                }
                 DatabaseSettingsEventBus.notifyReferenceItemUpdated(price.referenceItemId)
             } catch (e: CancellationException) {
                 throw e

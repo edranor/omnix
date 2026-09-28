@@ -16,6 +16,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.ImageRepository
+import org.edranor.omnix.feature.catalog.data.ReferenceItemPriceRepositoryImpl
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepositoryImpl
 import org.edranor.omnix.feature.catalog.data.TagRepository
@@ -1080,6 +1081,70 @@ class ItemDetailsViewModelTest {
             advanceUntilIdle()
 
             assertEquals(0, vm.state.value.priceHistory.size)
+
+            vm.viewModelScope.cancel()
+        }
+
+    @Test
+    fun testSaveCatalogPrice_withNewCatalogNumber_insertsPublisherCodeAndReloadsItem() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_price_2", "code_p2", "Category Price 2", "[]", "[]", null)
+            database.collectiblesQueries.insertPublisher("pub_sg", "SG", "Stanley Gibbons")
+
+            val item =
+                ReferenceItemModel(
+                    id = "item_ref_add_test",
+                    categoryId = CategoryId("cat_price_2"),
+                    title = "Test Penny",
+                    allCatalogs = emptyList(),
+                )
+            referenceItemsRepository.insertReferenceItem(item)
+
+            val priceRepo = ReferenceItemPriceRepositoryImpl(database, testDispatcher)
+            val vm =
+                ItemDetailsViewModel(
+                    referenceItemsRepository = referenceItemsRepository,
+                    categoriesRepository = categoriesRepository,
+                    dataSourcesRepository = dataSourcesRepository,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            org.edranor.omnix.data.repository.DatabaseSettingsRepository(database, testDispatcher),
+                            org.edranor.omnix.data.repository.SettingsRepository(com.russhwolf.settings.MapSettings()),
+                        ),
+                    priceRepository = priceRepo,
+                )
+
+            vm.processIntent(ItemDetailsViewModel.Intent.LoadItem("item_ref_add_test"))
+            advanceUntilIdle()
+            assertEquals(0, vm.state.value.item?.allCatalogs?.size ?: 0)
+
+            val priceModel =
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemPriceModel(
+                    id = "price_sg_1",
+                    referenceItemId = "item_ref_add_test",
+                    publisherId = "pub_sg",
+                    priceDate = "2024",
+                    price = 150.0,
+                    currency = "GBP",
+                )
+
+            vm.processIntent(
+                ItemDetailsViewModel.Intent.SaveCatalogPrice(
+                    price = priceModel,
+                    newCatalogNumber = "SG 123",
+                ),
+            )
+            advanceUntilIdle()
+
+            // Verify price was saved
+            assertEquals(1, vm.state.value.priceHistory.size)
+            assertEquals(150.0, vm.state.value.priceHistory[0].price)
+
+            // Verify catalog reference was inserted and item was reloaded
+            val updatedCatalogs = vm.state.value.item?.allCatalogs ?: emptyList()
+            assertEquals(1, updatedCatalogs.size)
+            assertEquals("Stanley Gibbons", updatedCatalogs[0].name)
+            assertEquals("SG 123", updatedCatalogs[0].value)
 
             vm.viewModelScope.cancel()
         }

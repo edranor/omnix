@@ -20,6 +20,7 @@ package org.edranor.omnix.feature.catalog.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -29,6 +30,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -39,6 +41,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import org.edranor.omnix.feature.catalog.domain.CatalogReference
 import org.edranor.omnix.feature.catalog.domain.PublisherModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemPriceModel
 import org.edranor.omnix.feature.referencedata.domain.ConditionModel
@@ -55,8 +59,9 @@ private val PRICE_TYPES = listOf("CATALOG", "AUCTION", "RETAIL", "ESTIMATE")
  * @param publishers Available catalog publishers for selection.
  * @param conditions Available condition grades for selection.
  * @param currencies Available currency rates for selection.
+ * @param itemCatalogs Currently associated catalog references on the reference item.
  * @param onDismissRequest Callback invoked to dismiss the dialog.
- * @param onSavePrice Callback delivering the created or updated [ReferenceItemPriceModel].
+ * @param onSavePrice Callback delivering the created or updated [ReferenceItemPriceModel] and optional new catalog code.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,11 +72,32 @@ fun CatalogPriceDialog(
     publishers: List<PublisherModel>,
     conditions: List<ConditionModel>,
     currencies: List<CurrencyModel>,
+    itemCatalogs: List<CatalogReference> = emptyList(),
     onDismissRequest: () -> Unit,
-    onSavePrice: (ReferenceItemPriceModel) -> Unit,
+    onSavePrice: (ReferenceItemPriceModel, String?) -> Unit,
 ) {
+    val associatedPublishers =
+        remember(publishers, itemCatalogs) {
+            publishers.filter { pub ->
+                itemCatalogs.any { ref ->
+                    ref.code == pub.id || ref.code == pub.code || ref.name.equals(pub.name, ignoreCase = true)
+                }
+            }
+        }
+    val otherPublishers =
+        remember(publishers, associatedPublishers) {
+            publishers.filter { it !in associatedPublishers }
+        }
+
     var selectedPublisherId by remember(priceToEdit) { mutableStateOf(priceToEdit?.publisherId) }
     var publisherExpanded by remember { mutableStateOf(false) }
+
+    val isSelectedPublisherAssociated =
+        remember(selectedPublisherId, associatedPublishers) {
+            selectedPublisherId == null || associatedPublishers.any { it.id == selectedPublisherId }
+        }
+
+    var newCatalogNumber by remember(priceToEdit) { mutableStateOf("") }
 
     var selectedConditionId by remember(priceToEdit) { mutableStateOf(priceToEdit?.conditionId) }
     var conditionExpanded by remember { mutableStateOf(false) }
@@ -141,16 +167,77 @@ fun CatalogPriceDialog(
                                 publisherExpanded = false
                             },
                         )
-                        publishers.forEach { pub ->
-                            DropdownMenuItem(
-                                text = { Text(pub.name) },
-                                onClick = {
-                                    selectedPublisherId = pub.id
-                                    publisherExpanded = false
-                                },
+                        if (associatedPublishers.isNotEmpty()) {
+                            HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingExtraSmall))
+                            Text(
+                                text = "Item's Catalogs",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier =
+                                    Modifier.padding(
+                                        horizontal = Dimens.paddingMedium,
+                                        vertical = Dimens.paddingExtraSmall,
+                                    ),
                             )
+                            associatedPublishers.forEach { pub ->
+                                val refVal =
+                                    itemCatalogs.find {
+                                        it.code == pub.id || it.code == pub.code || it.name.equals(pub.name, ignoreCase = true)
+                                    }?.value
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = if (refVal != null) "${pub.name} ($refVal)" else pub.name,
+                                            fontWeight = FontWeight.Medium,
+                                        )
+                                    },
+                                    onClick = {
+                                        selectedPublisherId = pub.id
+                                        publisherExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                        if (otherPublishers.isNotEmpty()) {
+                            HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingExtraSmall))
+                            if (associatedPublishers.isNotEmpty()) {
+                                Text(
+                                    text = "Other Publishers",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier =
+                                        Modifier.padding(
+                                            horizontal = Dimens.paddingMedium,
+                                            vertical = Dimens.paddingExtraSmall,
+                                        ),
+                                )
+                            }
+                            otherPublishers.forEach { pub ->
+                                DropdownMenuItem(
+                                    text = { Text(pub.name) },
+                                    onClick = {
+                                        selectedPublisherId = pub.id
+                                        publisherExpanded = false
+                                    },
+                                )
+                            }
                         }
                     }
+                }
+
+                if (selectedPublisherId != null && !isSelectedPublisherAssociated) {
+                    val pub = publishers.find { it.id == selectedPublisherId }
+                    OutlinedTextField(
+                        value = newCatalogNumber,
+                        onValueChange = { newCatalogNumber = it },
+                        label = { Text("Catalog Reference / Number (Optional)") },
+                        placeholder = { Text("e.g. ${pub?.code ?: "Cat"} 123") },
+                        supportingText = {
+                            Text("If provided, this reference will be added to the stamp's catalogs.")
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                    )
                 }
 
                 // Condition Dropdown
@@ -353,7 +440,10 @@ fun CatalogPriceDialog(
                                 priceType = selectedPriceType,
                                 sourceNotes = sourceNotes.trim().takeIf { it.isNotBlank() },
                             )
-                        onSavePrice(model)
+                        onSavePrice(
+                            model,
+                            newCatalogNumber.trim().takeIf { it.isNotEmpty() && !isSelectedPublisherAssociated },
+                        )
                         onDismissRequest()
                     }
                 },
