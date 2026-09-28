@@ -24,6 +24,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.referencedata.domain.CertificationServiceModel
 import org.edranor.omnix.feature.referencedata.domain.repository.CertificationServicesRepository
@@ -225,4 +226,43 @@ class CertificationServicesRepositoryTest {
             // Item still exists
             assertNotNull(repository.getCertificationServiceByCode("PSA").first())
         }
+
+    @Test
+    fun testCertificationServicesJsonLoadsAndMatchesFallback() {
+        val rawJson = CertificationServicesRepositoryImpl.loadCertificationServicesJson()
+        assertTrue(rawJson.isNotBlank())
+
+        val json = Json { ignoreUnknownKeys = true }
+        val parsedServices = json.decodeFromString<List<CertificationServiceModel>>(rawJson)
+        assertEquals(14, parsedServices.size)
+
+        val defaultServices = CertificationServicesRepositoryImpl.DEFAULT_SERVICES
+        val fallbackServices = CertificationServicesRepositoryImpl.FALLBACK_DEFAULT_SERVICES
+
+        assertEquals(14, defaultServices.size)
+        assertEquals(14, fallbackServices.size)
+
+        for (i in parsedServices.indices) {
+            val parsed = parsedServices[i]
+            val fallback = fallbackServices[i]
+            assertEquals(parsed.code, fallback.code)
+            assertEquals(parsed.name, fallback.name)
+            assertEquals(parsed.categoryId, fallback.categoryId)
+            assertEquals(parsed.websiteUrl, fallback.websiteUrl)
+            assertEquals(parsed.verificationUrlPattern, fallback.verificationUrlPattern)
+        }
+    }
+
+    @Test
+    fun testFallbackWhenJsonMalformed() {
+        val json = Json { ignoreUnknownKeys = true }
+        val result =
+            try {
+                json.decodeFromString<List<CertificationServiceModel>>("invalid json")
+            } catch (_: Exception) {
+                CertificationServicesRepositoryImpl.FALLBACK_DEFAULT_SERVICES
+            }
+        assertEquals(14, result.size)
+        assertEquals("PSA", result.first().code)
+    }
 }

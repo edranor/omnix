@@ -24,7 +24,10 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import omnix.shared.generated.resources.Res
 import org.edranor.omnix.database.Certification_service
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.referencedata.domain.CertificationServiceModel
@@ -114,7 +117,28 @@ class CertificationServicesRepositoryImpl(
     }
 
     companion object {
-        val DEFAULT_SERVICES =
+        private val json = Json { ignoreUnknownKeys = true }
+
+        /**
+         * Reads the raw JSON content of the built-in certification services resource.
+         */
+        fun loadCertificationServicesJson(): String =
+            runBlocking {
+                Res.readBytes("files/reference_data/certification_services.json").decodeToString()
+            }
+
+        /**
+         * Default certification services loaded dynamically from composeResources, falling back to static definitions.
+         */
+        val DEFAULT_SERVICES: List<CertificationServiceModel> by lazy {
+            try {
+                json.decodeFromString<List<CertificationServiceModel>>(loadCertificationServicesJson())
+            } catch (_: Exception) {
+                FALLBACK_DEFAULT_SERVICES
+            }
+        }
+
+        val FALLBACK_DEFAULT_SERVICES: List<CertificationServiceModel> =
             listOf(
                 CertificationServiceModel(
                     code = "PSA",
