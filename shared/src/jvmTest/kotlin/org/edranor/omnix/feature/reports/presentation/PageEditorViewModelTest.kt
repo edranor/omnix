@@ -678,4 +678,117 @@ class PageEditorViewModelTest {
             assertEquals(1, viewModel.state.value.ownedReferenceItemsCount)
             assertEquals(33, viewModel.state.value.progressPercentage)
         }
+
+    @Test
+    fun testRealtimeInventoryStatusUpdateReflectedInPageEditor() =
+        runTest(testDispatcher) {
+            val invRepo = org.edranor.omnix.feature.inventory.data.InventoryRepository(database, driver = null, dispatcher = testDispatcher)
+            database.collectiblesQueries.insertReferenceItem(
+                id = "ref_gb463",
+                data_source_id = null,
+                data_source_item_id = "ds_gb463",
+                category_id = "cat_prog",
+                country_id = null,
+                title = "1940 Stamp",
+                issue_date = null,
+                issue_date_num = null,
+                issue_year = 1940,
+                face_value = null,
+                face_value_num = null,
+                denomination_id = null,
+                details = "{}",
+            )
+            val invItem =
+                org.edranor.omnix.feature.inventory.domain.InventoryItemModel(
+                    id = "inv_gb463",
+                    referenceItemId = "ref_gb463",
+                    conditionId = null,
+                    status = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED,
+                    customAttributes = "{}",
+                    locationQuantities = emptyList(),
+                )
+            invRepo.insertInventoryItem(invItem)
+
+            val elements =
+                listOf(
+                    PageElementModel(
+                        id = "e_gb463",
+                        pageId = "page1",
+                        sequence = 1,
+                        elementType = PageElementType.ITEM,
+                        referenceItemId = "ref_gb463",
+                    ),
+                )
+            viewModel.processIntent(PageEditorViewModel.Action.SetElements(elements))
+            advanceUntilIdle()
+
+            assertTrue(viewModel.state.value.itemOwnership["ref_gb463"]?.isOwned == true)
+            assertEquals(1, viewModel.state.value.ownedReferenceItemsCount)
+
+            // Update status to WANTED
+            invRepo.updateInventoryItem(invItem.copy(status = org.edranor.omnix.feature.inventory.domain.InventoryStatus.WANTED))
+            advanceUntilIdle()
+
+            assertFalse(viewModel.state.value.itemOwnership["ref_gb463"]?.isOwned == true)
+            assertEquals(0, viewModel.state.value.ownedReferenceItemsCount)
+        }
+
+    @Test
+    fun testItemWithBothOwnedAndWantedTreatedAsWanted() =
+        runTest(testDispatcher) {
+            val invRepo = org.edranor.omnix.feature.inventory.data.InventoryRepository(database, driver = null, dispatcher = testDispatcher)
+            database.collectiblesQueries.insertReferenceItem(
+                id = "ref_dual",
+                data_source_id = null,
+                data_source_item_id = "ds_dual",
+                category_id = "cat_prog",
+                country_id = null,
+                title = "Dual Item",
+                issue_date = null,
+                issue_date_num = null,
+                issue_year = 1950,
+                face_value = null,
+                face_value_num = null,
+                denomination_id = null,
+                details = "{}",
+            )
+            // Insert both an OWNED item and a WANTED item for the same reference item
+            invRepo.insertInventoryItem(
+                org.edranor.omnix.feature.inventory.domain.InventoryItemModel(
+                    id = "inv_dual_owned",
+                    referenceItemId = "ref_dual",
+                    conditionId = null,
+                    status = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED,
+                    customAttributes = "{}",
+                    locationQuantities = emptyList(),
+                ),
+            )
+            invRepo.insertInventoryItem(
+                org.edranor.omnix.feature.inventory.domain.InventoryItemModel(
+                    id = "inv_dual_wanted",
+                    referenceItemId = "ref_dual",
+                    conditionId = null,
+                    status = org.edranor.omnix.feature.inventory.domain.InventoryStatus.WANTED,
+                    customAttributes = "{}",
+                    locationQuantities = emptyList(),
+                ),
+            )
+
+            val elements =
+                listOf(
+                    PageElementModel(
+                        id = "e_dual",
+                        pageId = "page1",
+                        sequence = 1,
+                        elementType = PageElementType.ITEM,
+                        referenceItemId = "ref_dual",
+                    ),
+                )
+            viewModel.processIntent(PageEditorViewModel.Action.SetElements(elements))
+            advanceUntilIdle()
+
+            // Since it is marked WANTED, it should not be considered owned on the page progress board
+            assertFalse(viewModel.state.value.itemOwnership["ref_dual"]?.isOwned == true)
+            assertEquals(0, viewModel.state.value.ownedReferenceItemsCount)
+        }
 }

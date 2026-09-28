@@ -281,13 +281,29 @@ fun ReferenceItemDetailsScreen(
                 ItemDetailsHeader(
                     item = item,
                     onAddToCollectionClicked = {
+                        val ownedItem =
+                            inventorySummary.firstOrNull {
+                                it.status.equals(org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED.name, ignoreCase = true)
+                            }
+                        val wantedItem =
+                            inventorySummary.firstOrNull {
+                                it.status.equals(org.edranor.omnix.feature.inventory.domain.InventoryStatus.WANTED.name, ignoreCase = true)
+                            }
                         allocationStatus = org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED
-                        editingInventoryItemId = null
+                        editingInventoryItemId = ownedItem?.id ?: wantedItem?.id ?: inventorySummary.firstOrNull()?.id
                         showAllocationDialog = true
                     },
                     onWishlistClicked = {
+                        val ownedItem =
+                            inventorySummary.firstOrNull {
+                                it.status.equals(org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED.name, ignoreCase = true)
+                            }
+                        val wantedItem =
+                            inventorySummary.firstOrNull {
+                                it.status.equals(org.edranor.omnix.feature.inventory.domain.InventoryStatus.WANTED.name, ignoreCase = true)
+                            }
                         allocationStatus = org.edranor.omnix.feature.inventory.domain.InventoryStatus.WANTED
-                        editingInventoryItemId = null
+                        editingInventoryItemId = wantedItem?.id ?: ownedItem?.id ?: inventorySummary.firstOrNull()?.id
                         showAllocationDialog = true
                     },
                     onEditClicked = {

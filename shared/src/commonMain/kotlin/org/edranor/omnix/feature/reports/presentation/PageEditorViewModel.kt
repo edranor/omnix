@@ -348,11 +348,15 @@ class PageEditorViewModel(
                                 launch {
                                     referenceItemsRepository.getInventorySummaryForReferenceItem(id).collect { summaries ->
                                         if (!coroutineContext.isActive) return@collect
+                                        val hasWanted =
+                                            summaries.any {
+                                                it.status.equals("WANTED", ignoreCase = true)
+                                            }
                                         val ownedSummaries =
                                             summaries.filter {
                                                 it.status.equals("OWNED", ignoreCase = true)
                                             }
-                                        val isOwned = ownedSummaries.isNotEmpty()
+                                        val isOwned = ownedSummaries.isNotEmpty() && !hasWanted
                                         val specimenHash =
                                             ownedSummaries.firstNotNullOfOrNull { it.primaryImageHash?.takeIf { h -> h.isNotBlank() } }
                                                 ?: summaries.firstNotNullOfOrNull { it.primaryImageHash?.takeIf { h -> h.isNotBlank() } }
