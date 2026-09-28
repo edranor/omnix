@@ -36,6 +36,7 @@ import org.edranor.omnix.feature.reports.domain.PageModel
 import org.edranor.omnix.feature.reports.domain.PageSetModel
 import org.edranor.omnix.feature.reports.presentation.ItemOwnershipInfo
 import org.edranor.omnix.feature.reports.ui.components.PageVisualPreview
+import org.edranor.omnix.feature.reports.ui.components.createMonochromeColorMatrix
 import org.edranor.omnix.feature.reports.ui.components.parseAlbumHeader
 import org.edranor.omnix.feature.reports.ui.components.parseHasBorder
 import org.edranor.omnix.feature.reports.ui.components.parseTemplateFooterFont
@@ -1033,5 +1034,35 @@ class PageVisualPreviewTest {
 
         composeTestRule.waitForIdle()
         assertEquals("specimen_hash_xyz", requestedImageId)
+    }
+
+    @Test
+    fun testCreateMonochromeColorMatrix_normalizesIntensityAcrossColors() {
+        val matrix = createMonochromeColorMatrix()
+        val values = matrix.values
+
+        // Weight should be equal across R, G, B channels (~0.2167f)
+        val weightR = values[0]
+        val weightG = values[1]
+        val weightB = values[2]
+        val offset = values[4]
+
+        assertEquals(weightR, weightG, 0.0001f)
+        assertEquals(weightR, weightB, 0.0001f)
+        assertEquals(60f, offset, 0.001f)
+
+        // For any pure primary color of intensity 255 (Pure Red, Pure Green, Pure Blue),
+        // the calculated monochrome intensity MUST be identical!
+        val redIntensity = 255f * weightR + offset
+        val greenIntensity = 255f * weightG + offset
+        val blueIntensity = 255f * weightB + offset
+
+        assertEquals(redIntensity, blueIntensity, 0.001f)
+        assertEquals(greenIntensity, blueIntensity, 0.001f)
+
+        // Verify shadow lift: pitch black (0, 0, 0) maps to offset (60.0f) rather than pure black (0.0f),
+        // preventing dark stamps (like ultramarine) from turning into solid black blobs.
+        val blackIntensity = 0f * weightR + offset
+        assertEquals(60.0f, blackIntensity, 0.001f)
     }
 }
