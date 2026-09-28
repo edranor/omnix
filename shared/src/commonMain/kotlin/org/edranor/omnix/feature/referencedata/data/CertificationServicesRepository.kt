@@ -181,6 +181,7 @@ class CertificationServicesRepositoryImpl(
                 CertificationServiceModel(
                     code = "PSA",
                     name = "Professional Sports Authenticator",
+                    categoryCode = "trading_cards",
                     websiteUrl = "https://www.psacard.com",
                     verificationUrlPattern = "https://www.psacard.com/cert/{certNumber}",
                 ),
@@ -208,6 +209,7 @@ class CertificationServicesRepositoryImpl(
                 CertificationServiceModel(
                     code = "CGC",
                     name = "Certified Guaranty Company",
+                    categoryCode = "comics",
                     websiteUrl = "https://www.cgccomics.com",
                     verificationUrlPattern = "https://www.cgccomics.com/certlookup/{certNumber}",
                 ),
@@ -228,12 +230,14 @@ class CertificationServicesRepositoryImpl(
                 CertificationServiceModel(
                     code = "SGC",
                     name = "Sportscard Guaranty Corporation",
+                    categoryCode = "trading_cards",
                     websiteUrl = "https://www.gosgc.com",
                     verificationUrlPattern = "https://www.gosgc.com/cert-code-lookup?certNumber={certNumber}",
                 ),
                 CertificationServiceModel(
                     code = "ACE",
                     name = "Ace Grading",
+                    categoryCode = "trading_cards",
                     websiteUrl = "https://acegrading.com",
                     verificationUrlPattern = "https://acegrading.com/lookup/{certNumber}",
                 ),
@@ -261,6 +265,7 @@ class CertificationServicesRepositoryImpl(
                 CertificationServiceModel(
                     code = "MGC",
                     name = "Majestic Grading Company",
+                    categoryCode = "trading_cards",
                     websiteUrl = "https://majesticgrading.co.uk",
                     verificationUrlPattern = "https://majesticgrading.co.uk/verify/{certNumber}",
                 ),

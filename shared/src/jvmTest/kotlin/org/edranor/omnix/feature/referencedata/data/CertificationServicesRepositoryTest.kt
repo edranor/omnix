@@ -310,6 +310,8 @@ class CertificationServicesRepositoryTest {
             database.collectiblesQueries.insertCategory("cat_coins_id", "coins", "Coins", "[]", "[]", null)
             database.collectiblesQueries.insertCategory("cat_stamps_id", "stamps", "Stamps", "[]", "[]", null)
             database.collectiblesQueries.insertCategory("cat_banknotes_id", "banknotes", "Banknotes", "[]", "[]", null)
+            database.collectiblesQueries.insertCategory("cat_comics_id", "comics", "Comics", "[]", "[]", null)
+            database.collectiblesQueries.insertCategory("cat_cards_id", "trading_cards", "Trading Cards", "[]", "[]", null)
 
             repository.seedDefaultsIfEmpty()
 
@@ -331,12 +333,14 @@ class CertificationServicesRepositoryTest {
             // Banknotes
             assertEquals("cat_banknotes_id", map["PMG"]?.categoryId)
 
-            // Universal / All Categories
-            assertNull(map["PSA"]?.categoryId)
-            assertNull(map["CGC"]?.categoryId)
-            assertNull(map["SGC"]?.categoryId)
-            assertNull(map["ACE"]?.categoryId)
-            assertNull(map["MGC"]?.categoryId)
+            // Comics
+            assertEquals("cat_comics_id", map["CGC"]?.categoryId)
+
+            // Trading Cards
+            assertEquals("cat_cards_id", map["PSA"]?.categoryId)
+            assertEquals("cat_cards_id", map["SGC"]?.categoryId)
+            assertEquals("cat_cards_id", map["ACE"]?.categoryId)
+            assertEquals("cat_cards_id", map["MGC"]?.categoryId)
         }
 
     @Test
@@ -347,10 +351,14 @@ class CertificationServicesRepositoryTest {
             val initial = repository.getAllCertificationServices().first().associateBy { it.code }
             assertNull(initial["LCGS"]?.categoryId)
             assertNull(initial["PCGS"]?.categoryId)
+            assertNull(initial["CGC"]?.categoryId)
+            assertNull(initial["PSA"]?.categoryId)
 
             // Categories are created later
             database.collectiblesQueries.insertCategory("cat_coins_id", "coins", "Coins", "[]", "[]", null)
             database.collectiblesQueries.insertCategory("cat_stamps_id", "stamps", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCategory("cat_comics_id", "comics", "Comics", "[]", "[]", null)
+            database.collectiblesQueries.insertCategory("cat_cards_id", "trading_cards", "Trading Cards", "[]", "[]", null)
 
             // Subsequent seed backfills category_id for default services
             repository.seedDefaultsIfEmpty()
@@ -358,6 +366,9 @@ class CertificationServicesRepositoryTest {
             assertEquals("cat_coins_id", updated["LCGS"]?.categoryId)
             assertEquals("cat_coins_id", updated["PCGS"]?.categoryId)
             assertEquals("cat_stamps_id", updated["BPA"]?.categoryId)
+            assertEquals("cat_comics_id", updated["CGC"]?.categoryId)
+            assertEquals("cat_cards_id", updated["PSA"]?.categoryId)
+            assertEquals("cat_cards_id", updated["SGC"]?.categoryId)
         }
 
     @Test
