@@ -59,12 +59,13 @@ class PublishersRepositoryImpl(
         if (existing != null) {
             // Auto-heal publishers that were created with identical code and name during early seeding
             if (existing.name == existing.code && name != existing.code) {
-                queries.upsertPublisher(existing.id, existing.code, name)
+                queries.upsertPublisher(existing.id, existing.code, name, existing.is_pricing_catalog)
             }
             return existing.id
         }
         val newId = "cat_${code.hashCode().toUInt()}"
-        queries.insertPublisher(newId, code, name)
+        val isPricing = if (code.equals("Col", ignoreCase = true) || name.equals("Colnect", ignoreCase = true)) 0L else 1L
+        queries.insertPublisher(newId, code, name, isPricing)
         return newId
     }
 
@@ -90,13 +91,15 @@ class PublishersRepositoryImpl(
      *
      * @param code The unique code for the catalog.
      * @param name The display name of the catalog.
+     * @param isPricingCatalog Whether this publisher publishes pricing/valuation data.
      */
     override fun addPublisher(
         code: String,
         name: String,
+        isPricingCatalog: Boolean,
     ) {
         val newId = "cat_${code.hashCode().toUInt()}"
-        queries.insertPublisher(newId, code, name)
+        queries.insertPublisher(newId, code, name, if (isPricingCatalog) 1L else 0L)
     }
 
     /**
@@ -105,7 +108,7 @@ class PublishersRepositoryImpl(
      * @param publisher The [PublisherModel] domain model to upsert.
      */
     override fun upsertPublisher(publisher: PublisherModel) {
-        queries.upsertPublisher(publisher.id, publisher.code, publisher.name)
+        queries.upsertPublisher(publisher.id, publisher.code, publisher.name, if (publisher.isPricingCatalog) 1L else 0L)
     }
 
     /**
@@ -114,13 +117,15 @@ class PublishersRepositoryImpl(
      * @param id The ID of the catalog to update.
      * @param code The new code for the catalog.
      * @param name The new name for the catalog.
+     * @param isPricingCatalog Whether this publisher publishes pricing/valuation data.
      */
     override fun updatePublisher(
         id: String,
         code: String,
         name: String,
+        isPricingCatalog: Boolean,
     ) {
-        queries.updatePublisher(code, name, id)
+        queries.updatePublisher(code, name, if (isPricingCatalog) 1L else 0L, id)
     }
 
     /**
@@ -168,6 +173,18 @@ class PublishersRepositoryImpl(
     ): List<PublisherModel> =
         withContext(dispatcher) {
             queries.getAllPublishers(limit, offset).executeAsList().map { it.toDomainModel() }
+        }
+
+    override fun getPricingPublishers(): Flow<List<PublisherModel>> {
+        return queries.getPricingPublishers()
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list -> list.map { it.toDomainModel() } }
+    }
+
+    override suspend fun getPricingPublishersList(): List<PublisherModel> =
+        withContext(dispatcher) {
+            queries.getPricingPublishers().executeAsList().map { it.toDomainModel() }
         }
 
     override fun insertPublisherCode(

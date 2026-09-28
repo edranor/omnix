@@ -50,14 +50,16 @@ interface PublishersRepository {
     ): Flow<List<PublisherModel>>
 
     /**
-     * Adds a new publisher with the specified code and name.
+     * Adds a new publisher with the specified code, name, and pricing catalog flag.
      *
      * @param code Unique code for the publisher.
      * @param name Display name for the publisher.
+     * @param isPricingCatalog Whether this publisher publishes pricing/valuation data.
      */
     fun addPublisher(
         code: String,
         name: String,
+        isPricingCatalog: Boolean = true,
     )
 
     /**
@@ -68,16 +70,18 @@ interface PublishersRepository {
     fun upsertPublisher(publisher: PublisherModel)
 
     /**
-     * Updates an existing publisher's code and name.
+     * Updates an existing publisher's code, name, and pricing catalog flag.
      *
      * @param id The publisher ID.
      * @param code The updated code.
      * @param name The updated name.
+     * @param isPricingCatalog Whether this publisher publishes pricing/valuation data.
      */
     fun updatePublisher(
         id: String,
         code: String,
         name: String,
+        isPricingCatalog: Boolean = true,
     )
 
     /**
@@ -121,6 +125,20 @@ interface PublishersRepository {
         limit: Long = 10000,
         offset: Long = 0,
     ): List<PublisherModel>
+
+    /**
+     * Observes all publishers configured as valuation/pricing catalogs.
+     *
+     * @return Flow emitting list of [PublisherModel] instances.
+     */
+    fun getPricingPublishers(): Flow<List<PublisherModel>>
+
+    /**
+     * Retrieves all publishers configured as valuation/pricing catalogs as a list.
+     *
+     * @return List of [PublisherModel] instances.
+     */
+    suspend fun getPricingPublishersList(): List<PublisherModel>
 
     /**
      * Inserts a publisher catalog code reference for an item.

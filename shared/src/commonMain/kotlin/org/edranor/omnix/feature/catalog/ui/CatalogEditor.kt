@@ -67,13 +67,16 @@ fun CatalogEditor(
     onAttemptDelete: (PublisherModel) -> Unit,
     onConfirmDelete: () -> Unit,
     onCancelDelete: () -> Unit,
-    onSave: (code: String, name: String) -> Unit,
+    onSave: (code: String, name: String, isPricingCatalog: Boolean) -> Unit,
     onClearError: () -> Unit,
 ) {
     val columns =
         listOf(
             CrudColumn<PublisherModel>("Code", 1f) { Text(it.code) },
             CrudColumn<PublisherModel>("Name", 2f) { Text(it.name) },
+            CrudColumn<PublisherModel>("Pricing", 1f) {
+                Text(if (it.isPricingCatalog) "Yes" else "No")
+            },
         )
 
     CrudListEditor(
@@ -87,6 +90,9 @@ fun CatalogEditor(
             if (isAdding || editingCatalog != null) {
                 var code by remember(isAdding, editingCatalog) { mutableStateOf(editingCatalog?.code ?: "") }
                 var name by remember(isAdding, editingCatalog) { mutableStateOf(editingCatalog?.name ?: "") }
+                var isPricingCatalog by remember(isAdding, editingCatalog) {
+                    mutableStateOf(editingCatalog?.isPricingCatalog ?: true)
+                }
 
                 AlertDialog(
                     onDismissRequest = {
@@ -108,12 +114,25 @@ fun CatalogEditor(
                                 onValueChange = { name = it },
                                 label = { Text(stringResource(Res.string.name)) },
                                 singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
                             )
+                            androidx.compose.foundation.layout.Row(
+                                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                androidx.compose.material3.Checkbox(
+                                    checked = isPricingCatalog,
+                                    onCheckedChange = { isPricingCatalog = it },
+                                )
+                                Text(
+                                    text = "Valuation / Pricing Catalog",
+                                    modifier = Modifier.padding(start = Dimens.paddingSmall),
+                                )
+                            }
                         }
                     },
                     confirmButton = {
-                        Button(onClick = { onSave(code, name) }) { Text(stringResource(Res.string.save)) }
+                        Button(onClick = { onSave(code, name, isPricingCatalog) }) { Text(stringResource(Res.string.save)) }
                     },
                     dismissButton = {
                         TextButton(onClick = {

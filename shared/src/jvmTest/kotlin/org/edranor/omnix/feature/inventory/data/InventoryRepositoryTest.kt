@@ -492,7 +492,7 @@ class InventoryRepositoryTest {
     @Test
     fun testSearchInventoryItemsPaged_SortingByCatalogCodeAscAndDesc() =
         runTest {
-            database.collectiblesQueries.insertPublisher("pub_sg", "SG", "Stanley Gibbons")
+            database.collectiblesQueries.insertPublisher("pub_sg", "SG", "Stanley Gibbons", 1L)
             database.collectiblesQueries.insertCategory("cat_stamps_sort", "stamps", "Stamps", "[]", "[]", "pub_sg")
 
             // Insert reference items

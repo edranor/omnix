@@ -109,7 +109,8 @@ CREATE TABLE reference_item_variant (
 CREATE TABLE publisher (
     id TEXT PRIMARY KEY,
     code TEXT NOT NULL UNIQUE CHECK (length(trim(code)) > 0),
-    name TEXT NOT NULL UNIQUE CHECK (length(trim(name)) > 0)
+    name TEXT NOT NULL UNIQUE CHECK (length(trim(name)) > 0),
+    is_pricing_catalog INTEGER NOT NULL DEFAULT 1 CHECK (is_pricing_catalog IN (0, 1))
 );
 
 CREATE TABLE reference_item_publisher_code (
@@ -511,6 +512,7 @@ SELECT
     p.id,
     p.code,
     p.name,
+    p.is_pricing_catalog,
     COUNT(DISTINCT ripc.reference_item_id) AS total_reference_items,
     COUNT(DISTINCT ii.id) AS total_inventory_items,
     COALESCE(SUM(CASE WHEN ii.status = 'OWNED' THEN 1 ELSE 0 END), 0) AS owned_count,
@@ -1004,12 +1006,12 @@ countReferenceItems:
 SELECT COUNT(*) FROM reference_item_publisher_code WHERE publisher_id = ?;
 
 insertPublisher:
-INSERT OR IGNORE INTO publisher (id, code, name)
-VALUES (?, ?, ?);
+INSERT OR IGNORE INTO publisher (id, code, name, is_pricing_catalog)
+VALUES (?, ?, ?, ?);
 
 upsertPublisher:
-INSERT OR REPLACE INTO publisher (id, code, name)
-VALUES (?, ?, ?);
+INSERT OR REPLACE INTO publisher (id, code, name, is_pricing_catalog)
+VALUES (?, ?, ?, ?);
 
 getPublisherByCode:
 SELECT * FROM publisher WHERE code = ?;
@@ -1028,8 +1030,11 @@ getAllPublishers:
 SELECT * FROM publisher ORDER BY name ASC
 LIMIT :limit OFFSET :offset;
 
+getPricingPublishers:
+SELECT * FROM publisher WHERE is_pricing_catalog = 1 ORDER BY name ASC;
+
 updatePublisher:
-UPDATE publisher SET code = ?, name = ? WHERE id = ?;
+UPDATE publisher SET code = ?, name = ?, is_pricing_catalog = ? WHERE id = ?;
 
 
 deletePublisher:

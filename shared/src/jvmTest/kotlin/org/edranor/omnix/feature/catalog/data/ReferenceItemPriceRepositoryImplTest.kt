@@ -46,8 +46,8 @@ open class ReferenceItemPriceRepositoryImplTest {
         repository = ReferenceItemPriceRepositoryImpl(database, testDispatcher)
 
         database.collectiblesQueries.insertCategory("cat1", "stamps", "Stamps", "[]", "[]", null)
-        database.collectiblesQueries.insertPublisher("pub_scott", "SC", "Scott")
-        database.collectiblesQueries.insertPublisher("pub_sg", "SG", "Stanley Gibbons")
+        database.collectiblesQueries.insertPublisher("pub_scott", "SC", "Scott", 1L)
+        database.collectiblesQueries.insertPublisher("pub_sg", "SG", "Stanley Gibbons", 1L)
         database.collectiblesQueries.insertCondition("MNH", "Mint Never Hinged", "cat1")
         database.collectiblesQueries.insertCondition("USED", "Used", "cat1")
         database.collectiblesQueries.insertCurrencyRate("USD", "US Dollar", "$", 1.0, 1L)

@@ -166,7 +166,9 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                             onAttemptDelete = { vm.processIntent(PublishersViewModel.Intent.AttemptDeletePublisher(it)) },
                             onConfirmDelete = { vm.processIntent(PublishersViewModel.Intent.ConfirmDeletePublisher) },
                             onCancelDelete = { vm.processIntent(PublishersViewModel.Intent.CancelDeletePublisher) },
-                            onSave = { code, name -> vm.processIntent(PublishersViewModel.Intent.SavePublisher(code, name)) },
+                            onSave = { code, name, isPricing ->
+                                vm.processIntent(PublishersViewModel.Intent.SavePublisher(code, name, isPricing))
+                            },
                             onClearError = { vm.processIntent(PublishersViewModel.Intent.ClearError) },
                         )
                     }

@@ -78,10 +78,7 @@ fun CatalogPriceDialog(
 ) {
     val eligiblePublishers =
         remember(publishers) {
-            publishers.filter { pub ->
-                !pub.code.equals("Col", ignoreCase = true) &&
-                    !pub.name.equals("Colnect", ignoreCase = true)
-            }
+            publishers.filter { pub -> pub.isPricingCatalog }
         }
 
     val associatedPublishers =

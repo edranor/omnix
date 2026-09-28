@@ -128,7 +128,8 @@ class CategoriesRepositoryImpl(
             if (publisher == null) {
                 val pubName = getOverrides().publishers[catalogIdOrCode] ?: catalogIdOrCode
                 val pubId = "cat_${catalogIdOrCode.hashCode().toUInt()}"
-                queries.insertPublisher(pubId, catalogIdOrCode, pubName)
+                val isPricing = if (catalogIdOrCode.equals("Col", ignoreCase = true) || catalogIdOrCode.equals("Colnect", ignoreCase = true)) 0L else 1L
+                queries.insertPublisher(pubId, catalogIdOrCode, pubName, isPricing)
                 publisher = queries.getPublisherByCodeOrName(catalogIdOrCode).executeAsOneOrNull()
             }
         }

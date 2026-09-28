@@ -38,6 +38,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -121,5 +122,28 @@ class PublishersViewModelTest {
 
             publishers = viewModel.catalogs.first { it.isEmpty() }
             assertTrue(publishers.isEmpty())
+        }
+
+    @Test
+    fun testSavePublisherWithPricingCatalogFlag() =
+        runTest(testDispatcher) {
+            viewModel.processIntent(PublishersViewModel.Intent.SetAddingPublisher(true))
+            viewModel.processIntent(PublishersViewModel.Intent.SavePublisher("COL", "Colnect", isPricingCatalog = false))
+            advanceUntilIdle()
+
+            var publishers = viewModel.catalogs.first { it.isNotEmpty() }
+            assertEquals(1, publishers.size)
+            assertEquals("COL", publishers[0].code)
+            assertFalse(publishers[0].isPricingCatalog)
+
+            // Edit publisher to enable pricing catalog
+            viewModel.processIntent(PublishersViewModel.Intent.SetAddingPublisher(false))
+            viewModel.processIntent(PublishersViewModel.Intent.SetEditingPublisher(publishers[0]))
+            viewModel.processIntent(PublishersViewModel.Intent.SavePublisher("COL", "Colnect", isPricingCatalog = true))
+            advanceUntilIdle()
+
+            publishers = viewModel.catalogs.first { it.isNotEmpty() && it[0].isPricingCatalog }
+            assertEquals(1, publishers.size)
+            assertTrue(publishers[0].isPricingCatalog)
         }
 }

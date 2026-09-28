@@ -318,4 +318,67 @@ class DatabaseSchemaTest {
         val currencies = database.collectiblesQueries.getAllCurrencyRates().executeAsList()
         assertEquals(0, currencies.size)
     }
+
+    @Test
+    fun testMigratePublishersPricingCatalog() {
+        // Initialize full schema
+        OmnixDatabase.Schema.create(driver)
+        driver.execute(null, "PRAGMA user_version = 1;", 0)
+
+        // Simulate legacy publisher table without is_pricing_catalog
+        driver.execute(null, "DROP VIEW IF EXISTS publisher_summary_view;", 0)
+        driver.execute(null, "DROP TABLE IF EXISTS publisher;", 0)
+        driver.execute(
+            null,
+            """
+            CREATE TABLE publisher (
+                id TEXT NOT NULL PRIMARY KEY,
+                code TEXT NOT NULL UNIQUE,
+                name TEXT NOT NULL
+            );
+            """.trimIndent(),
+            0,
+        )
+        driver.execute(null, "INSERT INTO publisher (id, code, name) VALUES ('pub_sc', 'SC', 'Scott');", 0)
+        driver.execute(null, "INSERT INTO publisher (id, code, name) VALUES ('pub_col', 'Col', 'Colnect Standard');", 0)
+        driver.execute(null, "INSERT INTO publisher (id, code, name) VALUES ('pub_col2', 'CN', 'Colnect');", 0)
+
+        val manager = DatabaseMigrationManager()
+        manager.migrateIfNeeded(driver)
+
+        // Verify column was added and populated properly
+        val pricingFlags =
+            driver.executeQuery(
+                identifier = null,
+                sql = "SELECT code, is_pricing_catalog FROM publisher;",
+                mapper = { cursor ->
+                    val map = mutableMapOf<String, Long>()
+                    while (cursor.next().value) {
+                        val code = cursor.getString(0)!!
+                        val flag = cursor.getLong(1)!!
+                        map[code] = flag
+                    }
+                    app.cash.sqldelight.db.QueryResult.Value(map)
+                },
+                parameters = 0,
+                binders = null,
+            ).value
+
+        assertEquals(1L, pricingFlags["SC"])
+        assertEquals(0L, pricingFlags["Col"])
+        assertEquals(0L, pricingFlags["CN"])
+
+        // Verify publisher_summary_view was recreated and is queryable
+        val viewCount =
+            driver.executeQuery(
+                identifier = null,
+                sql = "SELECT count(*) FROM publisher_summary_view;",
+                mapper = { cursor ->
+                    app.cash.sqldelight.db.QueryResult.Value(if (cursor.next().value) cursor.getLong(0) else 0L)
+                },
+                parameters = 0,
+                binders = null,
+            ).value
+        assertEquals(3L, viewCount)
+    }
 }

@@ -104,22 +104,29 @@ class CountriesRepositoryImpl(
                 newId
             }
 
-        override?.defaultCatalogs?.forEach { (catCode, pubCode) ->
-            val category = queries.getCategoryByCodeOrName(catCode).executeAsOneOrNull()
-            if (category != null) {
-                var publisher = queries.getPublisherByCodeOrName(pubCode).executeAsOneOrNull()
-                if (publisher == null) {
-                    val pubId = "cat_${pubCode.hashCode().toUInt()}"
-                    queries.insertPublisher(pubId, pubCode, pubCode)
-                    publisher = queries.getPublisherByCodeOrName(pubCode).executeAsOneOrNull()
-                }
-                if (publisher != null) {
-                    queries.insertCountryDefaultPublisher(countryId, category.id, publisher.id)
-                }
-            }
-        }
+        override?.defaultCatalogs?.let { seedCountryDefaultCatalogs(countryId, it) }
 
         return countryId
+    }
+
+    private fun seedCountryDefaultCatalogs(
+        countryId: String,
+        defaultCatalogs: Map<String, String>,
+    ) {
+        defaultCatalogs.forEach { (catCode, pubCode) ->
+            val category = queries.getCategoryByCodeOrName(catCode).executeAsOneOrNull() ?: return@forEach
+            val publisher =
+                queries.getPublisherByCodeOrName(pubCode).executeAsOneOrNull()
+                    ?: run {
+                        val pubId = "cat_${pubCode.hashCode().toUInt()}"
+                        val isPricing = if (pubCode.equals("Col", ignoreCase = true) || pubCode.equals("Colnect", ignoreCase = true)) 0L else 1L
+                        queries.insertPublisher(pubId, pubCode, pubCode, isPricing)
+                        queries.getPublisherByCodeOrName(pubCode).executeAsOneOrNull()
+                    }
+            if (publisher != null) {
+                queries.insertCountryDefaultPublisher(countryId, category.id, publisher.id)
+            }
+        }
     }
 
     override fun getAllCountries(

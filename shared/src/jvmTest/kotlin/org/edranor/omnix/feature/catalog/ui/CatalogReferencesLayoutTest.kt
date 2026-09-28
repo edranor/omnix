@@ -270,7 +270,7 @@ class CatalogReferencesLayoutTest {
 
         val pubs =
             listOf(
-                PublisherModel("pub_col", "Col", "Colnect"),
+                PublisherModel("pub_col", "Col", "Colnect", isPricingCatalog = false),
                 PublisherModel("pub_mi", "MI", "Michel"),
                 PublisherModel("pub_sg", "SG", "Stanley Gibbons"),
             )

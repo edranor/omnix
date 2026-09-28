@@ -7,5 +7,6 @@ fun org.edranor.omnix.database.Publisher.toDomainModel(): PublisherModel {
         id = id,
         code = code,
         name = name,
+        isPricingCatalog = is_pricing_catalog == 1L,
     )
 }

@@ -27,6 +27,7 @@ import org.edranor.omnix.database.OmnixDatabase
 import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class PublishersRepositoryTest {
@@ -141,5 +142,51 @@ class PublishersRepositoryTest {
             val summary = repository.getPublisherSummaryById(pub.id).first()
             assertEquals(pub.id, summary?.id)
             assertEquals("SG", summary?.code)
+        }
+
+    @Test
+    fun testPricingCatalogFlagInAddAndUpdate() =
+        runTest {
+            repository.addPublisher("SCOTT", "Scott Publishing", isPricingCatalog = true)
+            repository.addPublisher("COL", "Colnect", isPricingCatalog = false)
+
+            val publishers = repository.getAllPublishersList()
+            val scott = publishers.first { it.code == "SCOTT" }
+            val colnect = publishers.first { it.code == "COL" }
+
+            assertTrue(scott.isPricingCatalog)
+            assertFalse(colnect.isPricingCatalog)
+
+            // Update Scott to false
+            repository.updatePublisher(scott.id, scott.code, scott.name, isPricingCatalog = false)
+            val updatedScott = repository.getAllPublishersList().first { it.id == scott.id }
+            assertFalse(updatedScott.isPricingCatalog)
+        }
+
+    @Test
+    fun testGetPricingPublishersFiltersCorrectly() =
+        runTest {
+            repository.addPublisher("MICHEL", "Michel", isPricingCatalog = true)
+            repository.addPublisher("COL", "Colnect", isPricingCatalog = false)
+
+            val pricingList = repository.getPricingPublishersList()
+            assertEquals(1, pricingList.size)
+            assertEquals("MICHEL", pricingList[0].code)
+
+            val pricingFlowList = repository.getPricingPublishers().first()
+            assertEquals(1, pricingFlowList.size)
+            assertEquals("MICHEL", pricingFlowList[0].code)
+        }
+
+    @Test
+    fun testGetOrCreatePublisherColnectDefaultsToFalse() =
+        runTest {
+            val colId = repository.getOrCreatePublisher("Col", "Colnect")
+            val pub = repository.getAllPublishersList().first { it.id == colId }
+            assertFalse(pub.isPricingCatalog)
+
+            val sgId = repository.getOrCreatePublisher("SG", "Stanley Gibbons")
+            val sgPub = repository.getAllPublishersList().first { it.id == sgId }
+            assertTrue(sgPub.isPricingCatalog)
         }
 }

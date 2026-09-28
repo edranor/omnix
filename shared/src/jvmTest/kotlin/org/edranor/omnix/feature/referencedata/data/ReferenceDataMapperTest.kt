@@ -214,6 +214,7 @@ class ReferenceDataMapperTest {
                 id = "pub_1",
                 code = "SG",
                 name = "Stanley Gibbons",
+                is_pricing_catalog = 1L,
                 total_reference_items = 50L,
                 total_inventory_items = 12L,
                 owned_count = 10L,
@@ -223,6 +224,7 @@ class ReferenceDataMapperTest {
         assertEquals("pub_1", model.id)
         assertEquals("SG", model.code)
         assertEquals(50L, model.totalReferenceItems)
+        assertTrue(model.isPricingCatalog)
     }
 
     @Test

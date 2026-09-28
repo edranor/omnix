@@ -1289,9 +1289,9 @@ class DatabaseQueriesTest {
 
     @Test
     fun testPublisherSummaryView() {
-        queries.insertPublisher("pub_scott", "SC", "Scott")
-        queries.insertPublisher("pub_michel", "MI", "Michel")
-        queries.insertPublisher("pub_empty", "EMP", "Empty Catalog")
+        queries.insertPublisher("pub_scott", "SC", "Scott", 1L)
+        queries.insertPublisher("pub_michel", "MI", "Michel", 1L)
+        queries.insertPublisher("pub_empty", "EMP", "Empty Catalog", 0L)
 
         // 2 reference items mapped to Scott
         queries.insertReferenceItem(
@@ -1339,18 +1339,21 @@ class DatabaseQueriesTest {
         assertEquals("pub_scott", scottSummary.id)
         assertEquals("SC", scottSummary.code)
         assertEquals("Scott", scottSummary.name)
+        assertEquals(1L, scottSummary.is_pricing_catalog)
         assertEquals(2L, scottSummary.total_reference_items)
         assertEquals(2L, scottSummary.total_inventory_items)
         assertEquals(1L, scottSummary.owned_count)
         assertEquals(1L, scottSummary.wanted_count)
 
         val michelSummary = queries.getPublisherSummaryById("pub_michel").executeAsOne()
+        assertEquals(1L, michelSummary.is_pricing_catalog)
         assertEquals(1L, michelSummary.total_reference_items)
         assertEquals(1L, michelSummary.total_inventory_items)
         assertEquals(0L, michelSummary.owned_count)
         assertEquals(1L, michelSummary.wanted_count)
 
         val emptySummary = queries.getPublisherSummaryById("pub_empty").executeAsOne()
+        assertEquals(0L, emptySummary.is_pricing_catalog)
         assertEquals(0L, emptySummary.total_reference_items)
         assertEquals(0L, emptySummary.total_inventory_items)
         assertEquals(0L, emptySummary.owned_count)

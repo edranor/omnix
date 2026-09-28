@@ -100,7 +100,7 @@ class GenerateReportUseCaseTest {
         database.collectiblesQueries.insertCategory("cat_stamps", "stamps", "Stamps", "[]", "[]", null)
         database.collectiblesQueries.insertCountry("cnt_uk", "Great Britain", "GB", "UK")
         database.collectiblesQueries.insertDataSource("src_colnect", "Colnect", "COL")
-        database.collectiblesQueries.insertPublisher("pub_sg", "Stanley Gibbons", "SG")
+        database.collectiblesQueries.insertPublisher("pub_sg", "Stanley Gibbons", "SG", 1L)
         database.collectiblesQueries.insertLocation("loc_default", "cat_stamps", null, "Box", "Safe Deposit Box Alpha")
     }
 

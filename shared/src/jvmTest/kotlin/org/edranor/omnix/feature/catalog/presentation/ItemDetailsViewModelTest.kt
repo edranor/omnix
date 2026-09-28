@@ -404,8 +404,8 @@ class ItemDetailsViewModelTest {
             database.collectiblesQueries.insertCountry("c_de", "Germany", "DE", "Germany")
             database.collectiblesQueries.insertCountryDenomination("den_fr", "c_fr", "Franc", "F", "Franc", 0, 1.0)
             database.collectiblesQueries.insertCountryDenomination("den_de", "c_de", "Mark", "DM", "Mark", 0, 1.0)
-            database.collectiblesQueries.insertPublisher("pub_yvert", "yvert", "Yvert & Tellier")
-            database.collectiblesQueries.insertPublisher("pub_michel", "michel", "Michel")
+            database.collectiblesQueries.insertPublisher("pub_yvert", "yvert", "Yvert & Tellier", 1L)
+            database.collectiblesQueries.insertPublisher("pub_michel", "michel", "Michel", 1L)
 
             val schemaJson =
                 """
@@ -1006,7 +1006,7 @@ class ItemDetailsViewModelTest {
             val currRepo = org.edranor.omnix.feature.referencedata.data.CurrenciesRepository(database, testDispatcher)
 
             database.collectiblesQueries.insertCategory("cat_price", "stamps", "Stamps", "[]", "[]", null)
-            database.collectiblesQueries.insertPublisher("pub_sc", "SC", "Scott")
+            database.collectiblesQueries.insertPublisher("pub_sc", "SC", "Scott", 1L)
             database.collectiblesQueries.insertCondition("MNH", "Mint Never Hinged", "cat_price")
             database.collectiblesQueries.insertCurrencyRate("USD", "US Dollar", "$", 1.0, 1L)
 
@@ -1089,7 +1089,7 @@ class ItemDetailsViewModelTest {
     fun testSaveCatalogPrice_withNewCatalogNumber_insertsPublisherCodeAndReloadsItem() =
         runTest {
             database.collectiblesQueries.insertCategory("cat_price_2", "code_p2", "Category Price 2", "[]", "[]", null)
-            database.collectiblesQueries.insertPublisher("pub_sg", "SG", "Stanley Gibbons")
+            database.collectiblesQueries.insertPublisher("pub_sg", "SG", "Stanley Gibbons", 1L)
 
             val item =
                 ReferenceItemModel(

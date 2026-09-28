@@ -28,6 +28,7 @@ fun Publisher_summary_view.toDomainModel(): PublisherSummaryModel {
         id = id,
         code = code,
         name = name,
+        isPricingCatalog = is_pricing_catalog == 1L,
         totalReferenceItems = total_reference_items,
         totalInventoryItems = total_inventory_items,
         ownedCount = owned_count,

@@ -684,7 +684,7 @@ class ReferenceItemsRepositoryTest {
             database.collectiblesQueries.insertCategory("cat1", "code", "Stamps", "[]", "[]", null)
             database.collectiblesQueries.insertCountry("co1", "United Kingdom", "GB", "UK")
             database.collectiblesQueries.insertCountry("co2", "France", "FR", "FR")
-            database.collectiblesQueries.insertPublisher("pub1", "SG", "Stanley Gibbons")
+            database.collectiblesQueries.insertPublisher("pub1", "SG", "Stanley Gibbons", 1L)
             database.collectiblesQueries.insertCountryDefaultPublisher("co1", "cat1", "pub1")
 
             repository.insertReferenceItem(

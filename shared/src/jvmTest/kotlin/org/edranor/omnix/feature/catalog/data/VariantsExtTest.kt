@@ -13,7 +13,9 @@ import org.edranor.omnix.feature.catalog.domain.usecase.UpdateItemDetailsUseCase
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 class VariantsExtTest {
     private lateinit var database: OmnixDatabase
@@ -158,10 +160,21 @@ class VariantsExtTest {
                 id = "pub_1",
                 code = "SG",
                 name = "Stanley Gibbons",
+                is_pricing_catalog = 1L,
             )
         val domain = publisherEntity.toDomainModel()
         assertEquals("pub_1", domain.id)
         assertEquals("SG", domain.code)
         assertEquals("Stanley Gibbons", domain.name)
+        assertTrue(domain.isPricingCatalog)
+
+        val nonPricingEntity =
+            org.edranor.omnix.database.Publisher(
+                id = "pub_2",
+                code = "Col",
+                name = "Colnect",
+                is_pricing_catalog = 0L,
+            )
+        assertFalse(nonPricingEntity.toDomainModel().isPricingCatalog)
     }
 }

@@ -61,8 +61,12 @@ class PublishersViewModel(
         /** Cancels the pending publisher deletion. */
         data object CancelDeletePublisher : Intent
 
-        /** Saves a new or updated publisher with the specified code and name. */
-        data class SavePublisher(val code: String, val name: String) : Intent
+        /** Saves a new or updated publisher with the specified code, name, and pricing catalog flag. */
+        data class SavePublisher(
+            val code: String,
+            val name: String,
+            val isPricingCatalog: Boolean = true,
+        ) : Intent
     }
 
     /**
@@ -110,7 +114,7 @@ class PublishersViewModel(
             is Intent.AttemptDeletePublisher -> attemptDeletePublisher(intent.catalog)
             is Intent.ConfirmDeletePublisher -> confirmDeletePublisher()
             is Intent.CancelDeletePublisher -> cancelDeletePublisher()
-            is Intent.SavePublisher -> savePublisher(intent.code, intent.name)
+            is Intent.SavePublisher -> savePublisher(intent.code, intent.name, intent.isPricingCatalog)
         }
     }
 
@@ -172,15 +176,16 @@ class PublishersViewModel(
     private fun savePublisher(
         code: String,
         name: String,
+        isPricingCatalog: Boolean,
     ) {
         viewModelScope.launch {
             try {
                 withContext(defaultDispatcher) {
                     if (_state.value.isAddingCatalog) {
-                        repository.addPublisher(code, name)
+                        repository.addPublisher(code, name, isPricingCatalog)
                     } else {
                         _state.value.editingCatalog?.let { cat ->
-                            repository.updatePublisher(cat.id, code, name)
+                            repository.updatePublisher(cat.id, code, name, isPricingCatalog)
                         }
                     }
                 }

@@ -322,7 +322,7 @@ class CollectibleSetRepositoryTest {
     @Test
     fun testSetMemberItemsSortedByCatRef() =
         runTest {
-            database.collectiblesQueries.insertPublisher("pub_sg", "SG", "Stanley Gibbons")
+            database.collectiblesQueries.insertPublisher("pub_sg", "SG", "Stanley Gibbons", 1L)
             database.collectiblesQueries.insertCountryDefaultPublisher("co_gb", "cat1", "pub_sg")
 
             database.collectiblesQueries.insertReferenceItem(
