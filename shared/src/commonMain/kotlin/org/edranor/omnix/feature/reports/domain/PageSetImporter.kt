@@ -21,10 +21,13 @@ import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.Json
 import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.exporter.OmnixExportData
+import org.edranor.omnix.exporter.OmnixExportItem
+import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository
 import org.edranor.omnix.feature.reports.domain.repository.PageSetRepository
 import org.edranor.omnix.importer.OmnixJsonImporter
+import kotlin.io.encoding.Base64
 
 /**
  * Handles importing portable [PageSetExportBundle] files into the local database.
@@ -38,6 +41,7 @@ class PageSetImporter(
     private val referenceItemsRepository: ReferenceItemsRepository,
     private val omnixJsonImporter: OmnixJsonImporter,
     private val savedDatasetsRepository: SavedDatasetsRepository? = null,
+    private val imageRepository: ImageRepository? = null,
 ) {
     private val json =
         Json {
@@ -105,24 +109,49 @@ class PageSetImporter(
 
         // 1. Process bundled catalog data and images if present
         if (importMissingCatalogItems && !bundle.embeddedItems.isNullOrEmpty()) {
-            try {
-                val categoryName =
-                    bundle.embeddedItems.firstOrNull()?.exportCategory?.category?.name
-                        ?: bundle.embeddedItems.firstOrNull()?.item?.categoryName
-                        ?: "General"
-                val exportData =
-                    OmnixExportData(
-                        source = "Omnix",
-                        version = bundle.version,
-                        dbSchemaVersion = org.edranor.omnix.database.OmnixDatabase.Schema.version,
-                        categoryName = categoryName,
-                        items = bundle.embeddedItems,
-                    )
-                val importResult = omnixJsonImporter.importExportData(exportData)
-                newCatalogItemsImported = importResult.importedCount
-                errors.addAll(importResult.errors)
-            } catch (e: Exception) {
-                errors.add("Failed to import embedded items: ${e.message}")
+            val missingItems = mutableListOf<OmnixExportItem>()
+            for (embeddedItem in bundle.embeddedItems) {
+                val locator = buildLocatorFromExportItem(embeddedItem)
+                val existingId = resolveReferenceItemId(locator)
+                if (existingId != null) {
+                    // Item already exists in target DB. Attach bundled images if needed!
+                    embeddedItem.images?.forEachIndexed { index, img ->
+                        val bytes = Base64.decode(img.base64Data)
+                        val existingImages = imageRepository?.getImagesListForReferenceItem(existingId) ?: emptyList()
+                        val hasPrimary = existingImages.any { it.isPrimary == 1L }
+                        val shouldBePrimary = img.isPrimary || (!hasPrimary && index == 0)
+                        imageRepository?.insertImage(
+                            itemId = existingId,
+                            imageData = bytes,
+                            imageId = img.id,
+                            isPrimary = shouldBePrimary,
+                        )
+                    }
+                } else {
+                    missingItems.add(embeddedItem)
+                }
+            }
+
+            if (missingItems.isNotEmpty()) {
+                try {
+                    val categoryName =
+                        missingItems.firstOrNull()?.exportCategory?.category?.name
+                            ?: missingItems.firstOrNull()?.item?.categoryName
+                            ?: "General"
+                    val exportData =
+                        OmnixExportData(
+                            source = "Omnix",
+                            version = bundle.version,
+                            dbSchemaVersion = org.edranor.omnix.database.OmnixDatabase.Schema.version,
+                            categoryName = categoryName,
+                            items = missingItems,
+                        )
+                    val importResult = omnixJsonImporter.importExportData(exportData)
+                    newCatalogItemsImported = importResult.importedCount
+                    errors.addAll(importResult.errors)
+                } catch (e: Exception) {
+                    errors.add("Failed to import embedded items: ${e.message}")
+                }
             }
         }
 
@@ -448,5 +477,47 @@ class PageSetImporter(
         }
 
         return null
+    }
+
+    private fun buildLocatorFromExportItem(exportItem: OmnixExportItem): PageItemLocator {
+        val item = exportItem.item
+        val catalogCodes =
+            item.allCatalogs.map {
+                CatalogCodeExportData(
+                    publisherCode = it.code,
+                    publisherName = it.name,
+                    codeValue = it.value,
+                )
+            }.ifEmpty {
+                if (!item.catalogCode.isNullOrBlank()) {
+                    listOf(
+                        CatalogCodeExportData(
+                            publisherCode = item.defaultCatalogName ?: "",
+                            publisherName = item.defaultCatalogFullName ?: "",
+                            codeValue = item.catalogCode,
+                        ),
+                    )
+                } else {
+                    emptyList()
+                }
+            }
+
+        return PageItemLocator(
+            originalReferenceItemId = item.id,
+            dataSourceId = item.dataSourceId?.value ?: exportItem.source?.id,
+            dataSourceItemId = item.dataSourceItemId,
+            catalogCodes = catalogCodes,
+            categoryCode = exportItem.exportCategory?.category?.code ?: item.categoryCode,
+            categoryName = exportItem.exportCategory?.category?.name ?: item.categoryName,
+            countryCode = exportItem.country?.code ?: item.countryCode,
+            countryName = exportItem.country?.name ?: item.countryName,
+            title = item.title,
+            issueYear = item.issueYear,
+            issueDate = item.issueDate,
+            faceValue = item.displayFaceValue.takeIf { it.isNotBlank() && it != "Unknown" } ?: item.faceValue,
+            rawFaceValue = item.faceValue,
+            faceValueNum = item.faceValueNum,
+            primaryImagePath = item.primaryImage,
+        )
     }
 }

@@ -555,4 +555,92 @@ class OmnixJsonImporterTest {
             org.junit.Assert.assertNotNull(item)
             assertEquals(initialCatId, item?.categoryId?.value)
         }
+
+    @Test
+    fun testImport_preservesDistinctItemsSharingTitleYearAndFaceValue() =
+        runTest {
+            CategoriesRepository(
+                database,
+                org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+            ).ensureCategoryExists("stamps", "Stamps")
+
+            val json =
+                """
+                {
+                  "source": "Omnix",
+                  "version": "1.0",
+                  "dbSchemaVersion": 1,
+                  "categoryName": "Stamps",
+                  "items": [
+                    {
+                      "item": {
+                        "id": "kgvi_1d_normal",
+                        "categoryId": "stamps",
+                        "title": "King George VI",
+                        "issueYear": 1937,
+                        "faceValue": "1d",
+                        "sourceId": "src_colnect",
+                        "sourceRef": "colnect_1001",
+                        "details": {}
+                      },
+                      "country": {
+                        "id": "gb",
+                        "name": "United Kingdom",
+                        "code": "GB",
+                        "displayName": "United Kingdom"
+                      }
+                    },
+                    {
+                      "item": {
+                        "id": "kgvi_1d_inverted",
+                        "categoryId": "stamps",
+                        "title": "King George VI",
+                        "issueYear": 1937,
+                        "faceValue": "1d",
+                        "sourceId": "src_colnect",
+                        "sourceRef": "colnect_1002",
+                        "details": {}
+                      },
+                      "country": {
+                        "id": "gb",
+                        "name": "United Kingdom",
+                        "code": "GB",
+                        "displayName": "United Kingdom"
+                      }
+                    },
+                    {
+                      "item": {
+                        "id": "kgvi_1d_sideways",
+                        "categoryId": "stamps",
+                        "title": "King George VI",
+                        "issueYear": 1937,
+                        "faceValue": "1d",
+                        "sourceId": "src_colnect",
+                        "sourceRef": "colnect_1003",
+                        "details": {}
+                      },
+                      "country": {
+                        "id": "gb",
+                        "name": "United Kingdom",
+                        "code": "GB",
+                        "displayName": "United Kingdom"
+                      }
+                    }
+                  ]
+                }
+                """.trimIndent()
+
+            val result = importer.importJson(json)
+            assertTrue(result.errors.isEmpty(), "Import errors: ${result.errors}")
+            assertEquals(3, result.importedCount)
+
+            val item1 = referenceItemsRepository.getReferenceItemById("kgvi_1d_normal").first()
+            val item2 = referenceItemsRepository.getReferenceItemById("kgvi_1d_inverted").first()
+            val item3 = referenceItemsRepository.getReferenceItemById("kgvi_1d_sideways").first()
+            org.junit.Assert.assertNotNull(item1)
+            org.junit.Assert.assertNotNull(item2)
+            org.junit.Assert.assertNotNull(item3)
+            val count = referenceItemsRepository.getReferenceItemsCount(null).first()
+            assertEquals(3L, count)
+        }
 }

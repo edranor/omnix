@@ -431,8 +431,6 @@ class OmnixJsonImporter(
     ): String? {
         return resolveBySourceRef(exportItem, sourceIdToUse)
             ?: resolveByLocalId(exportItem)
-            ?: resolveByCatalogCodes(exportItem)
-            ?: resolveByNaturalKey(exportItem)
     }
 
     private fun resolveBySourceRef(
@@ -470,90 +468,5 @@ class OmnixJsonImporter(
                 existingItem.dataSourceItemId == exportItem.item.dataSourceItemId
 
         return if (titleMatches && sourceRefMatches) existingItem.id else null
-    }
-
-    private fun resolveByCatalogCodes(exportItem: OmnixExportItem): String? {
-        for (catalog in exportItem.item.allCatalogs) {
-            if (catalog.value.isBlank()) continue
-            val pubCodesToTry = listOfNotNull(catalog.code.ifBlank { null }, catalog.name.ifBlank { null }).distinct()
-            val countryCode = exportItem.country?.code ?: exportItem.item.countryCode
-            val countryName = exportItem.country?.name ?: exportItem.item.countryName
-            val categoryCode = exportItem.exportCategory?.category?.code ?: exportItem.item.categoryCode
-
-            for (pubCode in pubCodesToTry) {
-                val scopedMatch =
-                    referenceItemsRepository.getReferenceItemIdByPublisherCode(
-                        publisherCode = pubCode,
-                        codeValue = catalog.value,
-                        countryCode = countryCode,
-                        countryName = countryName,
-                        categoryCode = categoryCode,
-                    )
-                if (scopedMatch != null) return scopedMatch
-
-                val relaxedMatch =
-                    referenceItemsRepository.getReferenceItemIdByPublisherCode(
-                        publisherCode = pubCode,
-                        codeValue = catalog.value,
-                        countryCode = null,
-                        countryName = null,
-                        categoryCode = null,
-                    )
-                if (relaxedMatch != null) return relaxedMatch
-            }
-        }
-        return null
-    }
-
-    private fun resolveByNaturalKey(exportItem: OmnixExportItem): String? {
-        if (exportItem.item.title.isBlank()) return null
-        val countryCode = exportItem.country?.code ?: exportItem.item.countryCode
-        val countryName = exportItem.country?.name ?: exportItem.item.countryName
-        val categoryCode = exportItem.exportCategory?.category?.code ?: exportItem.item.categoryCode
-        val issueYear = exportItem.item.issueYear
-        val rawFace = exportItem.item.faceValue?.let { org.edranor.omnix.domain.utils.FractionalMath.extractRawFaceValue(it) }
-        val faceNum = exportItem.item.faceValueNum ?: rawFace?.let { org.edranor.omnix.domain.utils.FractionalMath.parseToDouble(it) }
-
-        val exactMatch =
-            referenceItemsRepository.getReferenceItemIdByNaturalKey(
-                countryCode = countryCode,
-                countryName = countryName,
-                issueYear = issueYear,
-                title = exportItem.item.title,
-                categoryCode = categoryCode,
-                faceValue = rawFace,
-                faceValueNum = faceNum,
-            )
-        if (exactMatch != null) return exactMatch
-
-        if (issueYear != null) {
-            val withoutYear =
-                referenceItemsRepository.getReferenceItemIdByNaturalKey(
-                    countryCode = countryCode,
-                    countryName = countryName,
-                    issueYear = null,
-                    title = exportItem.item.title,
-                    categoryCode = categoryCode,
-                    faceValue = rawFace,
-                    faceValueNum = faceNum,
-                )
-            if (withoutYear != null) return withoutYear
-        }
-
-        if (categoryCode != null) {
-            val withoutCategory =
-                referenceItemsRepository.getReferenceItemIdByNaturalKey(
-                    countryCode = countryCode,
-                    countryName = countryName,
-                    issueYear = issueYear,
-                    title = exportItem.item.title,
-                    categoryCode = null,
-                    faceValue = rawFace,
-                    faceValueNum = faceNum,
-                )
-            if (withoutCategory != null) return withoutCategory
-        }
-
-        return null
     }
 }

@@ -259,6 +259,7 @@ val appModule =
                 referenceItemsRepository = get(),
                 omnixJsonImporter = get(),
                 savedDatasetsRepository = getOrNull(),
+                imageRepository = getOrNull(),
             )
         }
         factory {

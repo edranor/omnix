@@ -126,6 +126,7 @@ class PageSetExportImportTest {
                 referenceItemsRepository = referenceItemsRepository,
                 omnixJsonImporter = omnixJsonImporter,
                 savedDatasetsRepository = savedDatasetsRepository,
+                imageRepository = imageRepository,
             )
     }
 
@@ -1301,7 +1302,7 @@ class PageSetExportImportTest {
             // - 1/2d and 1 1/2d MUST NOT resolve to the 1d item! They must be imported as distinct items.
             val importResult = pageSetImporter.importPageSet(bundle, importMissingCatalogItems = true)
             assertEquals(3, importResult.itemsLinkedCount)
-            assertEquals(3, importResult.newCatalogItemsImported)
+            assertEquals(2, importResult.newCatalogItemsImported)
 
             val importedPages = pageSetRepository.getPagesForPageSet(importResult.pageSetId)
             val elements = pageSetRepository.getElementsForPage(importedPages[0].id)
