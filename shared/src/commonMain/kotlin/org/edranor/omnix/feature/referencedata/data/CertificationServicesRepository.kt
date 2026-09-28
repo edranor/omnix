@@ -71,10 +71,16 @@ class CertificationServicesRepositoryImpl(
 
     override suspend fun upsertCertificationService(service: CertificationServiceModel) {
         withContext(dispatcher) {
+            val resolvedCategoryId =
+                service.categoryId?.trim()?.takeIf { it.isNotBlank() }
+                    ?: service.categoryCode?.trim()?.takeIf { it.isNotBlank() }?.let { code ->
+                        queries.getCategoryByCode(code).executeAsOneOrNull()?.id
+                            ?: queries.getCategoryByCodeOrName(code).executeAsOneOrNull()?.id
+                    }
             queries.insertCertificationService(
                 code = service.code.trim().uppercase(),
                 name = service.name.trim(),
-                category_id = service.categoryId?.trim()?.takeIf { it.isNotBlank() },
+                category_id = resolvedCategoryId,
                 website_url = service.websiteUrl?.trim()?.takeIf { it.isNotBlank() },
                 verification_url_pattern = service.verificationUrlPattern?.trim()?.takeIf { it.isNotBlank() },
             )
@@ -100,15 +106,33 @@ class CertificationServicesRepositoryImpl(
     override suspend fun seedDefaultsIfEmpty() {
         withContext(dispatcher) {
             queries.transaction {
-                val existingCodes = queries.getAllCertificationServices().executeAsList().map { it.code.uppercase() }.toSet()
+                val existingServices = queries.getAllCertificationServices().executeAsList()
+                val existingMap = existingServices.associateBy { it.code.uppercase() }
                 DEFAULT_SERVICES.forEach { service ->
-                    if (service.code.uppercase() !in existingCodes) {
+                    val upperCode = service.code.uppercase()
+                    val existing = existingMap[upperCode]
+                    val resolvedCategoryId =
+                        service.categoryId?.trim()?.takeIf { it.isNotBlank() }
+                            ?: service.categoryCode?.trim()?.takeIf { it.isNotBlank() }?.let { code ->
+                                queries.getCategoryByCode(code).executeAsOneOrNull()?.id
+                                    ?: queries.getCategoryByCodeOrName(code).executeAsOneOrNull()?.id
+                            }
+
+                    if (existing == null) {
                         queries.insertCertificationService(
                             code = service.code,
                             name = service.name,
-                            category_id = service.categoryId,
+                            category_id = resolvedCategoryId,
                             website_url = service.websiteUrl,
                             verification_url_pattern = service.verificationUrlPattern,
+                        )
+                    } else if (existing.category_id == null && resolvedCategoryId != null) {
+                        queries.insertCertificationService(
+                            code = existing.code,
+                            name = existing.name,
+                            category_id = resolvedCategoryId,
+                            website_url = existing.website_url,
+                            verification_url_pattern = existing.verification_url_pattern,
                         )
                     }
                 }
@@ -163,18 +187,21 @@ class CertificationServicesRepositoryImpl(
                 CertificationServiceModel(
                     code = "PCGS",
                     name = "Professional Coin Grading Service",
+                    categoryCode = "coins",
                     websiteUrl = "https://www.pcgs.com",
                     verificationUrlPattern = "https://www.pcgs.com/cert/{certNumber}",
                 ),
                 CertificationServiceModel(
                     code = "NGC",
                     name = "Numismatic Guaranty Company",
+                    categoryCode = "coins",
                     websiteUrl = "https://www.ngccoin.com",
                     verificationUrlPattern = "https://www.ngccoin.com/certlookup/{certNumber}",
                 ),
                 CertificationServiceModel(
                     code = "PMG",
                     name = "Paper Money Guaranty",
+                    categoryCode = "banknotes",
                     websiteUrl = "https://www.pmgnotes.com",
                     verificationUrlPattern = "https://www.pmgnotes.com/certlookup/{certNumber}",
                 ),
@@ -187,12 +214,14 @@ class CertificationServicesRepositoryImpl(
                 CertificationServiceModel(
                     code = "ANACS",
                     name = "American Numismatic Association Certification Service",
+                    categoryCode = "coins",
                     websiteUrl = "https://www.anacs.com",
                     verificationUrlPattern = "https://www.anacs.com/verify-cert/?certNumber={certNumber}",
                 ),
                 CertificationServiceModel(
                     code = "CAC",
                     name = "Certified Acceptance Corporation",
+                    categoryCode = "coins",
                     websiteUrl = "https://www.cacgrading.com",
                     verificationUrlPattern = "https://www.cacgrading.com/cert-lookup?cert={certNumber}",
                 ),
@@ -211,18 +240,21 @@ class CertificationServicesRepositoryImpl(
                 CertificationServiceModel(
                     code = "LCGS",
                     name = "London Coin Grading Service",
+                    categoryCode = "coins",
                     websiteUrl = "https://www.coingrading.co.uk",
                     verificationUrlPattern = "https://www.coingrading.co.uk/cert/{certNumber}",
                 ),
                 CertificationServiceModel(
                     code = "BPA",
                     name = "British Philatelic Association",
+                    categoryCode = "stamps",
                     websiteUrl = "https://www.bpaexpertising.com",
                     verificationUrlPattern = "https://www.bpaexpertising.com/certificate/{certNumber}",
                 ),
                 CertificationServiceModel(
                     code = "RPSL",
                     name = "Royal Philatelic Society London",
+                    categoryCode = "stamps",
                     websiteUrl = "https://www.rpsl.org.uk",
                     verificationUrlPattern = "https://www.rpsl.org.uk/expertising/{certNumber}",
                 ),
@@ -235,6 +267,7 @@ class CertificationServicesRepositoryImpl(
                 CertificationServiceModel(
                     code = "TRM",
                     name = "The Royal Mint Collector Services",
+                    categoryCode = "coins",
                     websiteUrl = "https://www.royalmint.com/collector-services/authentication/",
                     verificationUrlPattern = "https://www.royalmint.com",
                 ),

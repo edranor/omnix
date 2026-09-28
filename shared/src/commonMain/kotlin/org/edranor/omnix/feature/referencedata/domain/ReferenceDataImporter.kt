@@ -170,6 +170,7 @@ class ReferenceDataImporter(
                         code = service.code,
                         name = service.name,
                         categoryId = service.categoryId,
+                        categoryCode = service.categoryCode,
                         websiteUrl = service.websiteUrl,
                         verificationUrlPattern = service.verificationUrlPattern,
                     ),

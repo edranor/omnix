@@ -99,6 +99,7 @@ data class CurrencySeed(
  * @property code Short acronym or identifier (e.g. PSA, PCGS, NGC).
  * @property name Full name of the certification company.
  * @property categoryId Optional category ID this service specializes in.
+ * @property categoryCode Optional category code this service specializes in (e.g. coins, stamps, banknotes).
  * @property websiteUrl Main website URL of the service.
  * @property verificationUrlPattern URL lookup pattern containing {certNumber}.
  */
@@ -107,6 +108,7 @@ data class CertificationServiceSeed(
     val code: String,
     val name: String,
     val categoryId: String? = null,
+    val categoryCode: String? = null,
     val websiteUrl: String? = null,
     val verificationUrlPattern: String? = null,
 )
