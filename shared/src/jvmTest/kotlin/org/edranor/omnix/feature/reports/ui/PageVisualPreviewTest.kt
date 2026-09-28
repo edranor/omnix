@@ -37,7 +37,14 @@ import org.edranor.omnix.feature.reports.domain.PageModel
 import org.edranor.omnix.feature.reports.domain.PageSetModel
 import org.edranor.omnix.feature.reports.presentation.ItemOwnershipInfo
 import org.edranor.omnix.feature.reports.ui.components.PageVisualPreview
+import org.edranor.omnix.feature.reports.ui.components.VisualPreviewRowInfo
+import org.edranor.omnix.feature.reports.ui.components.VisualPreviewRowLayoutInfo
+import org.edranor.omnix.feature.reports.ui.components.VisualPreviewRowSlot
+import org.edranor.omnix.feature.reports.ui.components.VisualPreviewSlot
 import org.edranor.omnix.feature.reports.ui.components.createMonochromeColorMatrix
+import org.edranor.omnix.feature.reports.ui.components.findInsertionSlot
+import org.edranor.omnix.feature.reports.ui.components.findNewRowSlot
+import org.edranor.omnix.feature.reports.ui.components.findRowInsertionSlot
 import org.edranor.omnix.feature.reports.ui.components.parseAlbumHeader
 import org.edranor.omnix.feature.reports.ui.components.parseHasBorder
 import org.edranor.omnix.feature.reports.ui.components.parseTemplateFooterFont
@@ -1211,5 +1218,328 @@ class PageVisualPreviewTest {
 
         assertEquals("ref_1", viewedRefId)
         assertEquals(false, reordered)
+    }
+
+    @Test
+    fun testFindInsertionSlot_resolvesSlotsCorrectly() {
+        val slots =
+            listOf(
+                VisualPreviewSlot(desiredInsertIndexInElements = 0, indicatorXMm = 5.0, indicatorYMm = 20.0, indicatorHeightMm = 30.0),
+                VisualPreviewSlot(desiredInsertIndexInElements = 1, indicatorXMm = 40.0, indicatorYMm = 20.0, indicatorHeightMm = 30.0),
+                VisualPreviewSlot(desiredInsertIndexInElements = 2, indicatorXMm = 75.0, indicatorYMm = 20.0, indicatorHeightMm = 30.0),
+            )
+        val rowInfo =
+            VisualPreviewRowInfo(
+                yMm = 20.0,
+                heightMm = 30.0,
+                elementCentersX = listOf(22.5, 57.5),
+                slots = slots,
+            )
+
+        // Pointer to the left of the first item center
+        val slotLeft = findInsertionSlot(10.0, 30.0, listOf(rowInfo))
+        assertEquals(0, slotLeft?.desiredInsertIndexInElements)
+
+        // Pointer in the gap between first and second items
+        val slotMiddle = findInsertionSlot(40.0, 30.0, listOf(rowInfo))
+        assertEquals(1, slotMiddle?.desiredInsertIndexInElements)
+
+        // Pointer to the right of the second item center
+        val slotRight = findInsertionSlot(70.0, 30.0, listOf(rowInfo))
+        assertEquals(2, slotRight?.desiredInsertIndexInElements)
+    }
+
+    @Test
+    fun testPageVisualPreview_dragIntoGap_showsInsertionIndicatorAndReorders() {
+        var reorderedFrom: Int? = null
+        var reorderedTo: Int? = null
+
+        val elem1 =
+            PageElementModel(
+                id = "elem_1",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "ITEM",
+                referenceItemId = "ref_1",
+                width = 25.0,
+                height = 30.0,
+            )
+        val elem2 =
+            PageElementModel(
+                id = "elem_2",
+                pageId = "page_1",
+                sequence = 2L,
+                elementType = "ITEM",
+                referenceItemId = "ref_2",
+                width = 25.0,
+                height = 30.0,
+            )
+
+        val item1 = ReferenceItemModel(id = "ref_1", title = "Stamp 1")
+        val item2 = ReferenceItemModel(id = "ref_2", title = "Stamp 2")
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(elem1, elem2),
+                itemDetails = mapOf("ref_1" to item1, "ref_2" to item2),
+                onReorder = { from, to ->
+                    reorderedFrom = from
+                    reorderedTo = to
+                },
+            )
+        }
+
+        val node1 = composeTestRule.onNodeWithTag("preview_item_elem_1")
+        val node2 = composeTestRule.onNodeWithTag("preview_item_elem_2")
+        val bounds1 = node1.fetchSemanticsNode().boundsInRoot
+        val bounds2 = node2.fetchSemanticsNode().boundsInRoot
+        val delta = bounds2.center - bounds1.center
+
+        node1.performTouchInput {
+            down(center)
+            moveTo(center + delta)
+        }
+
+        // Verify insertion indicator appears during drag
+        composeTestRule.onNodeWithTag("preview_insertion_indicator").assertIsDisplayed()
+
+        node1.performTouchInput {
+            up()
+        }
+
+        assertEquals(0, reorderedFrom)
+        assertEquals(1, reorderedTo)
+    }
+
+    @Test
+    fun testFindRowInsertionSlot_resolvesSlotsCorrectly() {
+        val slots =
+            listOf(
+                VisualPreviewRowSlot(desiredInsertIndexInElements = 0, indicatorYMm = 1.0),
+                VisualPreviewRowSlot(desiredInsertIndexInElements = 2, indicatorYMm = 35.0),
+                VisualPreviewRowSlot(desiredInsertIndexInElements = 4, indicatorYMm = 70.0),
+            )
+        val rowCentersY = listOf(20.0, 55.0)
+
+        // Pointer above first row center (y < 20.0) -> Slot 0
+        val slotAbove = findRowInsertionSlot(10.0, slots, rowCentersY)
+        assertEquals(0, slotAbove?.desiredInsertIndexInElements)
+
+        // Pointer between first row center and second row center (20.0 <= y < 55.0) -> Slot 1
+        val slotBetween = findRowInsertionSlot(40.0, slots, rowCentersY)
+        assertEquals(2, slotBetween?.desiredInsertIndexInElements)
+
+        // Pointer below second row center (y >= 55.0) -> Slot 2
+        val slotBelow = findRowInsertionSlot(80.0, slots, rowCentersY)
+        assertEquals(4, slotBelow?.desiredInsertIndexInElements)
+    }
+
+    @Test
+    fun testPageVisualPreview_dragImage_showsInsertionIndicatorAndReorders() {
+        var reorderedFrom: Int? = null
+        var reorderedTo: Int? = null
+
+        val elemItem =
+            PageElementModel(
+                id = "elem_item_1",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "ITEM",
+                referenceItemId = "ref_1",
+                width = 25.0,
+                height = 30.0,
+            )
+        val elemImage =
+            PageElementModel(
+                id = "elem_img_1",
+                pageId = "page_1",
+                sequence = 2L,
+                elementType = "IMAGE",
+                imagePath = "db://image/crest_img",
+                width = 25.0,
+                height = 30.0,
+            )
+
+        val item1 = ReferenceItemModel(id = "ref_1", title = "Stamp 1")
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(elemItem, elemImage),
+                itemDetails = mapOf("ref_1" to item1),
+                onLoadImageBlob = { null },
+                onReorder = { from, to ->
+                    reorderedFrom = from
+                    reorderedTo = to
+                },
+            )
+        }
+
+        val itemNode = composeTestRule.onNodeWithTag("preview_item_elem_item_1")
+        val imageNode = composeTestRule.onNodeWithTag("preview_image_elem_img_1")
+        val boundsItem = itemNode.fetchSemanticsNode().boundsInRoot
+        val boundsImage = imageNode.fetchSemanticsNode().boundsInRoot
+        val delta = boundsItem.center - boundsImage.center
+
+        imageNode.performTouchInput {
+            down(center)
+            moveTo(center + delta)
+        }
+
+        composeTestRule.onNodeWithTag("preview_insertion_indicator").assertIsDisplayed()
+
+        imageNode.performTouchInput {
+            up()
+        }
+
+        assertEquals(1, reorderedFrom)
+        assertEquals(0, reorderedTo)
+    }
+
+    @Test
+    fun testPageVisualPreview_dragParagraphRow_showsRowInsertionIndicatorAndReorders() {
+        var reorderedFrom: Int? = null
+        var reorderedTo: Int? = null
+
+        val elemPara =
+            PageElementModel(
+                id = "elem_para_1",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "PARAGRAPH",
+                textContent = "This is a detailed paragraph about the page collection.",
+                fontSize = 10.0,
+            )
+        val elemItem =
+            PageElementModel(
+                id = "elem_item_1",
+                pageId = "page_1",
+                sequence = 2L,
+                elementType = "ITEM",
+                referenceItemId = "ref_1",
+                width = 25.0,
+                height = 30.0,
+            )
+
+        val item1 = ReferenceItemModel(id = "ref_1", title = "Stamp 1")
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(elemPara, elemItem),
+                itemDetails = mapOf("ref_1" to item1),
+                onReorder = { from, to ->
+                    reorderedFrom = from
+                    reorderedTo = to
+                },
+            )
+        }
+
+        val paraNode = composeTestRule.onNodeWithTag("preview_paragraph_elem_para_1")
+        val itemNode = composeTestRule.onNodeWithTag("preview_item_elem_item_1")
+        val boundsPara = paraNode.fetchSemanticsNode().boundsInRoot
+        val boundsItem = itemNode.fetchSemanticsNode().boundsInRoot
+        val delta = boundsItem.center - boundsPara.center
+
+        paraNode.performTouchInput {
+            down(center)
+            moveTo(center + delta)
+        }
+
+        composeTestRule.onNodeWithTag("preview_row_insertion_indicator").assertIsDisplayed()
+
+        paraNode.performTouchInput {
+            up()
+        }
+
+        assertEquals(0, reorderedFrom)
+        assertEquals(1, reorderedTo)
+    }
+
+    @Test
+    fun testFindNewRowSlot_resolvesTopMiddleAndBottomSlotsCorrectly() {
+        val rowLayouts =
+            listOf(
+                VisualPreviewRowLayoutInfo(yMm = 20.0, heightMm = 30.0, firstElementIndexInElements = 0, lastElementIndexInElements = 1),
+                VisualPreviewRowLayoutInfo(yMm = 60.0, heightMm = 30.0, firstElementIndexInElements = 2, lastElementIndexInElements = 3),
+            )
+
+        // Above first row center (y < 35.0) -> targetRowIndex = 0
+        val slotAbove = findNewRowSlot(15.0, rowLayouts, usableHeight = 200.0)
+        assertEquals(0, slotAbove?.targetRowIndex)
+
+        // Between first and second row centers (35.0 <= y < 75.0) -> targetRowIndex = 1
+        val slotBetween = findNewRowSlot(55.0, rowLayouts, usableHeight = 200.0)
+        assertEquals(1, slotBetween?.targetRowIndex)
+
+        // Below second row center (y >= 75.0) -> targetRowIndex = 2
+        val slotBelow = findNewRowSlot(90.0, rowLayouts, usableHeight = 200.0)
+        assertEquals(2, slotBelow?.targetRowIndex)
+    }
+
+    @Test
+    fun testPageVisualPreview_dragItemIntoVerticalGap_showsNewRowIndicatorAndCallsOnMoveToNewRow() {
+        var movedElementId: String? = null
+        var movedTargetRow: Int? = null
+
+        val elem1 =
+            PageElementModel(
+                id = "elem_1",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "ITEM",
+                referenceItemId = "ref_1",
+                width = 25.0,
+                height = 30.0,
+            )
+        val elem2 =
+            PageElementModel(
+                id = "elem_2",
+                pageId = "page_1",
+                sequence = 2L,
+                elementType = "ITEM",
+                referenceItemId = "ref_2",
+                width = 25.0,
+                height = 30.0,
+            )
+
+        val item1 = ReferenceItemModel(id = "ref_1", title = "Stamp 1")
+        val item2 = ReferenceItemModel(id = "ref_2", title = "Stamp 2")
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(elem1, elem2),
+                itemDetails = mapOf("ref_1" to item1, "ref_2" to item2),
+                onMoveToNewRow = { elemId, targetRow ->
+                    movedElementId = elemId
+                    movedTargetRow = targetRow
+                },
+            )
+        }
+
+        val node2 = composeTestRule.onNodeWithTag("preview_item_elem_2")
+        val bounds2 = node2.fetchSemanticsNode().boundsInRoot
+
+        // Drag downwards below the row
+        node2.performTouchInput {
+            down(center)
+            moveTo(center + androidx.compose.ui.geometry.Offset(0f, bounds2.height * 2f))
+        }
+
+        // Horizontal new row indicator should appear
+        composeTestRule.onNodeWithTag("preview_new_row_indicator").assertIsDisplayed()
+
+        node2.performTouchInput {
+            up()
+        }
+
+        assertEquals("elem_2", movedElementId)
+        assertEquals(1, movedTargetRow)
     }
 }

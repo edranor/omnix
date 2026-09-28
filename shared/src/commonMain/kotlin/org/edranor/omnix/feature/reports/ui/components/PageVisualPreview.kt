@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -120,6 +121,166 @@ private data class VisualPreviewRow(
     val fontFamily: String,
     val fontSizePt: Double,
 )
+
+/**
+ * Represents a potential drop insertion slot in a visual preview row.
+ */
+internal data class VisualPreviewSlot(
+    val desiredInsertIndexInElements: Int,
+    val indicatorXMm: Double,
+    val indicatorYMm: Double,
+    val indicatorHeightMm: Double,
+)
+
+/**
+ * Geometric metrics for an item row used to detect drop targets across spaces and gaps.
+ */
+internal data class VisualPreviewRowInfo(
+    val yMm: Double,
+    val heightMm: Double,
+    val elementCentersX: List<Double>,
+    val slots: List<VisualPreviewSlot>,
+)
+
+/**
+ * Geometric layout info for a page row used to compute vertical row insertion slots.
+ */
+internal data class VisualPreviewRowLayoutInfo(
+    val yMm: Double,
+    val heightMm: Double,
+    val firstElementIndexInElements: Int,
+    val lastElementIndexInElements: Int,
+)
+
+/**
+ * Represents a horizontal drop insertion slot between rows for row elements (PARAGRAPH, TEXT).
+ */
+internal data class VisualPreviewRowSlot(
+    val desiredInsertIndexInElements: Int,
+    val indicatorYMm: Double,
+)
+
+/**
+ * Resolves the closest row insertion slot based on pointer vertical position.
+ */
+internal fun findRowInsertionSlot(
+    pointerYMm: Double,
+    rowSlots: List<VisualPreviewRowSlot>,
+    rowCentersY: List<Double>,
+): VisualPreviewRowSlot? {
+    if (rowSlots.isEmpty() || rowCentersY.isEmpty()) return null
+    val n = rowCentersY.size
+    return when {
+        pointerYMm < rowCentersY[0] -> rowSlots[0]
+        pointerYMm >= rowCentersY[n - 1] -> rowSlots.getOrElse(n) { rowSlots.last() }
+        else -> {
+            var selectedSlot = rowSlots.getOrElse(n) { rowSlots.last() }
+            for (i in 0 until n - 1) {
+                if (pointerYMm >= rowCentersY[i] && pointerYMm < rowCentersY[i + 1]) {
+                    selectedSlot = rowSlots.getOrElse(i + 1) { rowSlots.last() }
+                    break
+                }
+            }
+            selectedSlot
+        }
+    }
+}
+
+/**
+ * Represents a drop target to place an element into a new standalone row.
+ */
+internal data class VisualPreviewNewRowSlot(
+    val targetRowIndex: Int,
+    val indicatorYMm: Double,
+)
+
+/**
+ * Resolves whether the pointer position corresponds to a new row drop insertion point.
+ */
+internal fun findNewRowSlot(
+    pointerYMm: Double,
+    rowLayoutInfos: List<VisualPreviewRowLayoutInfo>,
+    usableHeight: Double,
+): VisualPreviewNewRowSlot? {
+    if (rowLayoutInfos.isEmpty()) {
+        return VisualPreviewNewRowSlot(
+            targetRowIndex = 0,
+            indicatorYMm = 2.0,
+        )
+    }
+
+    val n = rowLayoutInfos.size
+    val centers = rowLayoutInfos.map { it.yMm + (it.heightMm / 2.0) }
+
+    return when {
+        pointerYMm < centers[0] -> {
+            VisualPreviewNewRowSlot(
+                targetRowIndex = 0,
+                indicatorYMm = (rowLayoutInfos[0].yMm - 1.0).coerceAtLeast(0.5),
+            )
+        }
+        pointerYMm >= centers[n - 1] -> {
+            val last = rowLayoutInfos[n - 1]
+            VisualPreviewNewRowSlot(
+                targetRowIndex = n,
+                indicatorYMm = (last.yMm + last.heightMm + 1.0).coerceAtMost(usableHeight - 1.0),
+            )
+        }
+        else -> {
+            var selectedIdx = n
+            var selectedY = (rowLayoutInfos.last().yMm + rowLayoutInfos.last().heightMm + 1.0).coerceAtMost(usableHeight - 1.0)
+            for (i in 0 until n - 1) {
+                if (pointerYMm >= centers[i] && pointerYMm < centers[i + 1]) {
+                    selectedIdx = i + 1
+                    val prevBottom = rowLayoutInfos[i].yMm + rowLayoutInfos[i].heightMm
+                    val nextTop = rowLayoutInfos[i + 1].yMm
+                    selectedY = (prevBottom + nextTop) / 2.0
+                    break
+                }
+            }
+            VisualPreviewNewRowSlot(
+                targetRowIndex = selectedIdx,
+                indicatorYMm = selectedY,
+            )
+        }
+    }
+}
+
+/**
+ * Resolves the closest insertion slot across rows based on pointer position.
+ */
+internal fun findInsertionSlot(
+    pointerXMm: Double,
+    pointerYMm: Double,
+    rowInfos: List<VisualPreviewRowInfo>,
+): VisualPreviewSlot? {
+    if (rowInfos.isEmpty()) return null
+    val targetRow =
+        rowInfos.minByOrNull { rowInfo ->
+            val rowCenterY = rowInfo.yMm + (rowInfo.heightMm / 2.0)
+            kotlin.math.abs(rowCenterY - pointerYMm)
+        } ?: return null
+
+    val centers = targetRow.elementCentersX
+    val slots = targetRow.slots
+    if (centers.isEmpty() || slots.isEmpty()) return null
+
+    val n = centers.size
+    return when {
+        pointerXMm < centers[0] -> slots[0]
+        pointerXMm >= centers[n - 1] -> slots.getOrElse(n) { slots.last() }
+        else -> {
+            var selectedSlot = slots.getOrElse(n) { slots.last() }
+            for (i in 0 until n - 1) {
+                if (pointerXMm >= centers[i] && pointerXMm < centers[i + 1]) {
+                    selectedSlot = slots.getOrElse(i + 1) { slots.last() }
+                    break
+                }
+            }
+            selectedSlot
+        }
+    }
+}
 
 /**
  * Parses page width and height from template content if specified via ALBUM_PAGES_SIZE (w h).
@@ -384,6 +545,7 @@ fun PageVisualPreview(
     onToggleShowSpecimenPhotos: (() -> Unit)? = null,
     onViewItemDetail: ((String) -> Unit)? = null,
     onReorder: ((fromIndex: Int, toIndex: Int) -> Unit)? = null,
+    onMoveToNewRow: ((elementId: String, targetRowIndex: Int) -> Unit)? = null,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     templateContent: String? = null,
     modifier: Modifier = Modifier,
@@ -417,8 +579,14 @@ fun PageVisualPreview(
         var draggingElementId by remember { mutableStateOf<String?>(null) }
         var dragOffset by remember { mutableStateOf(Offset.Zero) }
         var dragStartPointer by remember { mutableStateOf(Offset.Zero) }
-        var hoveredTargetElementId by remember { mutableStateOf<String?>(null) }
+        var activeInsertionSlot by remember { mutableStateOf<VisualPreviewSlot?>(null) }
+        var activeNewRowSlot by remember { mutableStateOf<VisualPreviewNewRowSlot?>(null) }
+        var activeRowInsertionSlot by remember { mutableStateOf<VisualPreviewRowSlot?>(null) }
         val itemBoundsMap = remember { mutableMapOf<String, Rect>() }
+        val previewRowInfos = remember { mutableListOf<VisualPreviewRowInfo>() }
+        val allRowLayoutInfos = remember { mutableListOf<VisualPreviewRowLayoutInfo>() }
+        val pageRowSlots = remember { mutableListOf<VisualPreviewRowSlot>() }
+        val pageRowCentersY = remember { mutableListOf<Double>() }
 
         // Calculate fit scale
         val availableWidth = maxWidth.value
@@ -427,6 +595,7 @@ fun PageVisualPreview(
         val scaleX = availableWidth / pageWidthMm
         val scaleY = availableHeight / pageHeightMm
         val scale = minOf(scaleX, scaleY) * 0.95f
+        val pxPerMm = with(density) { (1.0 * scale).dp.toPx() }
 
         val scaledWidthDp = (pageWidthMm * scale).dp
         val scaledHeightDp = (pageHeightMm * scale).dp
@@ -514,6 +683,10 @@ fun PageVisualPreview(
                         .clipToBounds(),
             ) {
                 itemBoundsMap.clear()
+                previewRowInfos.clear()
+                allRowLayoutInfos.clear()
+                pageRowSlots.clear()
+                pageRowCentersY.clear()
                 var currentY = if (layout.hasBorder) 2.0 else 0.0
 
                 val defaultRowFontFamily = page?.fontFamily ?: "HN"
@@ -586,6 +759,16 @@ fun PageVisualPreview(
                     val firstType = row.first().elementType
                     if (firstType == PageElementType.VSPACER) {
                         val vSpace = row.first().height ?: row.first().width ?: 10.0
+                        val elem = row.first()
+                        val elemIdx = elements.indexOfFirst { it.id == elem.id }
+                        allRowLayoutInfos.add(
+                            VisualPreviewRowLayoutInfo(
+                                yMm = currentY,
+                                heightMm = vSpace,
+                                firstElementIndexInElements = elemIdx,
+                                lastElementIndexInElements = elemIdx,
+                            ),
+                        )
                         currentY = (currentY + vSpace).coerceAtLeast(0.0)
                         continue
                     }
@@ -638,6 +821,108 @@ fun PageVisualPreview(
                         val calculatedHeightMm = totalEstimatedLines * (fontSizeMm * effectiveFactor)
                         val textHeightMm = maxOf(calculatedHeightMm, fontSizeMm * effectiveFactor)
 
+                        val postSpacing = element.vspace ?: 0.0
+                        val totalRowHeightMm = textHeightMm + postSpacing
+                        val elemIdx = elements.indexOfFirst { it.id == element.id }
+
+                        allRowLayoutInfos.add(
+                            VisualPreviewRowLayoutInfo(
+                                yMm = currentY,
+                                heightMm = totalRowHeightMm,
+                                firstElementIndexInElements = elemIdx,
+                                lastElementIndexInElements = elemIdx,
+                            ),
+                        )
+
+                        val rowBounds =
+                            Rect(
+                                left = with(density) { (textLeftMm * scale).dp.toPx() },
+                                top = with(density) { (currentY * scale).dp.toPx() },
+                                right = with(density) { ((textLeftMm + textWidthMm) * scale).dp.toPx() },
+                                bottom = with(density) { ((currentY + textHeightMm) * scale).dp.toPx() },
+                            )
+                        itemBoundsMap[element.id] = rowBounds
+
+                        val isBeingDragged = draggingElementId == element.id
+                        val dragTransformModifier =
+                            if (isBeingDragged) {
+                                Modifier
+                                    .offset { IntOffset(dragOffset.x.roundToInt(), dragOffset.y.roundToInt()) }
+                                    .zIndex(100f)
+                                    .alpha(0.85f)
+                            } else {
+                                Modifier
+                            }
+
+                        val highlightModifier =
+                            if (isBeingDragged) {
+                                Modifier
+                                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.2f), RoundedCornerShape(4.dp))
+                                    .border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp))
+                            } else {
+                                Modifier
+                            }
+
+                        val rowDragModifier =
+                            if (onReorder != null) {
+                                Modifier.pointerInput(element.id) {
+                                    detectDragGestures(
+                                        onDragStart = { startOffset ->
+                                            dragStartPointer = startOffset
+                                            draggingElementId = element.id
+                                            dragOffset = Offset.Zero
+                                            activeRowInsertionSlot = null
+                                            activeInsertionSlot = null
+                                        },
+                                        onDrag = { change, dragAmount ->
+                                            change.consume()
+                                            dragOffset += dragAmount
+                                            val startBounds = itemBoundsMap[element.id]
+                                            if (startBounds != null && pxPerMm > 0f) {
+                                                val pointerYPx = startBounds.top + dragStartPointer.y + dragOffset.y
+                                                val pointerYMm = pointerYPx / pxPerMm
+                                                activeRowInsertionSlot =
+                                                    findRowInsertionSlot(
+                                                        pointerYMm.toDouble(),
+                                                        pageRowSlots,
+                                                        pageRowCentersY,
+                                                    )
+                                            }
+                                        },
+                                        onDragEnd = {
+                                            val fromId = draggingElementId
+                                            val slot = activeRowInsertionSlot
+                                            if (fromId != null && slot != null) {
+                                                val fromIndex = elements.indexOfFirst { it.id == fromId }
+                                                val desiredIndex = slot.desiredInsertIndexInElements
+                                                val toIndex =
+                                                    if (desiredIndex > fromIndex) desiredIndex - 1 else desiredIndex
+                                                if (fromIndex != -1 && toIndex != -1 && fromIndex != toIndex) {
+                                                    onReorder(fromIndex, toIndex)
+                                                }
+                                            }
+                                            draggingElementId = null
+                                            dragOffset = Offset.Zero
+                                            activeRowInsertionSlot = null
+                                        },
+                                        onDragCancel = {
+                                            draggingElementId = null
+                                            dragOffset = Offset.Zero
+                                            activeRowInsertionSlot = null
+                                        },
+                                    )
+                                }
+                            } else {
+                                Modifier
+                            }
+
+                        val rowHoverModifier =
+                            if (onReorder != null) {
+                                Modifier.pointerHoverIcon(PointerIcon.Hand)
+                            } else {
+                                Modifier
+                            }
+
                         val (boxAlignment, textAlignment) =
                             when (element.textAlignment) {
                                 PageElementAlignment.LEFT -> Alignment.TopStart to TextAlign.Start
@@ -652,12 +937,18 @@ fun PageVisualPreview(
                                 }
                             }
 
+                        val tagPrefix = if (isParagraph) "preview_paragraph_" else "preview_text_"
                         Box(
                             modifier =
                                 Modifier
                                     .offset(x = (textLeftMm * scale).dp, y = (currentY * scale).dp)
+                                    .then(dragTransformModifier)
                                     .width((textWidthMm * scale).dp)
-                                    .heightIn(min = (textHeightMm * scale).dp),
+                                    .heightIn(min = (textHeightMm * scale).dp)
+                                    .then(highlightModifier)
+                                    .then(rowHoverModifier)
+                                    .then(rowDragModifier)
+                                    .testTag("$tagPrefix${element.id}"),
                         ) {
                             Text(
                                 text = if (isParagraph) lines.joinToString("\n\n") else textStr,
@@ -673,7 +964,6 @@ fun PageVisualPreview(
                             )
                         }
 
-                        val postSpacing = element.vspace ?: 0.0
                         currentY += textHeightMm + postSpacing
                     } else {
                         // It's a row of ITEMS, IMAGES, and SPACERS
@@ -767,6 +1057,81 @@ fun PageVisualPreview(
                             }
                         }
 
+                        val rowSlots = mutableListOf<VisualPreviewSlot>()
+                        val elementCentersX = mutableListOf<Double>()
+                        var slotCalcX = currentX
+                        row.forEachIndexed { index, element ->
+                            val (w, _) = itemDimensions[index]
+                            val centerX = slotCalcX + (w / 2.0)
+                            elementCentersX.add(centerX)
+
+                            val elemIdx = elements.indexOfFirst { it.id == element.id }
+                            if (index == 0) {
+                                val slotXMm = (slotCalcX - (gap / 2.0)).coerceAtLeast(1.0)
+                                rowSlots.add(
+                                    VisualPreviewSlot(
+                                        desiredInsertIndexInElements = elemIdx,
+                                        indicatorXMm = slotXMm,
+                                        indicatorYMm = currentY,
+                                        indicatorHeightMm = rowMaxHeight,
+                                    ),
+                                )
+                            }
+
+                            val nextElem = row.getOrNull(index + 1)
+                            val slotDesiredIdx =
+                                if (nextElem != null) {
+                                    elements.indexOfFirst { it.id == nextElem.id }
+                                } else {
+                                    elemIdx + 1
+                                }
+                            val slotXMm =
+                                if (nextElem != null) {
+                                    slotCalcX + w + (gap / 2.0)
+                                } else {
+                                    (slotCalcX + w + (gap / 2.0)).coerceAtMost(usableWidth - 1.0)
+                                }
+                            rowSlots.add(
+                                VisualPreviewSlot(
+                                    desiredInsertIndexInElements = slotDesiredIdx,
+                                    indicatorXMm = slotXMm,
+                                    indicatorYMm = currentY,
+                                    indicatorHeightMm = rowMaxHeight,
+                                ),
+                            )
+
+                            slotCalcX += w + gap
+                        }
+
+                        if (row.isNotEmpty()) {
+                            previewRowInfos.add(
+                                VisualPreviewRowInfo(
+                                    yMm = currentY,
+                                    heightMm = rowMaxHeight,
+                                    elementCentersX = elementCentersX,
+                                    slots = rowSlots,
+                                ),
+                            )
+                            val firstElem = row.first()
+                            val lastElem = row.last()
+                            val firstIdx = elements.indexOfFirst { it.id == firstElem.id }
+                            val lastIdx = elements.indexOfFirst { it.id == lastElem.id }
+                            val rowStartIdx =
+                                if (firstIdx > 0 && elements[firstIdx - 1].elementType == PageElementType.LINE_BREAK) {
+                                    firstIdx - 1
+                                } else {
+                                    firstIdx
+                                }
+                            allRowLayoutInfos.add(
+                                VisualPreviewRowLayoutInfo(
+                                    yMm = currentY,
+                                    heightMm = rowMaxHeight,
+                                    firstElementIndexInElements = rowStartIdx,
+                                    lastElementIndexInElements = lastIdx,
+                                ),
+                            )
+                        }
+
                         row.forEachIndexed { index, element ->
                             val (w, h) = itemDimensions[index]
                             val itemBounds =
@@ -812,7 +1177,6 @@ fun PageVisualPreview(
                                     }
 
                                 val isBeingDragged = draggingElementId == element.id
-                                val isHoveredDropTarget = hoveredTargetElementId == element.id && !isBeingDragged
 
                                 val dragTransformModifier =
                                     if (isBeingDragged) {
@@ -825,64 +1189,89 @@ fun PageVisualPreview(
                                     }
 
                                 val highlightModifier =
-                                    when {
-                                        isHoveredDropTarget -> Modifier.border(2.dp, MaterialTheme.colorScheme.primary)
-                                        isBeingDragged -> Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary)
-                                        else -> Modifier
+                                    if (isBeingDragged) {
+                                        Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary)
+                                    } else {
+                                        Modifier
                                     }
 
                                 val itemDragModifier =
-                                    if (onReorder != null) {
+                                    if (onReorder != null || onMoveToNewRow != null) {
                                         Modifier.pointerInput(element.id) {
                                             detectDragGestures(
                                                 onDragStart = { startOffset ->
                                                     dragStartPointer = startOffset
                                                     draggingElementId = element.id
                                                     dragOffset = Offset.Zero
-                                                    hoveredTargetElementId = null
+                                                    activeInsertionSlot = null
+                                                    activeNewRowSlot = null
+                                                    activeRowInsertionSlot = null
                                                 },
                                                 onDrag = { change, dragAmount ->
                                                     change.consume()
                                                     dragOffset += dragAmount
                                                     val startBounds = itemBoundsMap[element.id]
-                                                    if (startBounds != null) {
-                                                        val currentPointer =
-                                                            Offset(
-                                                                startBounds.left + dragStartPointer.x + dragOffset.x,
-                                                                startBounds.top + dragStartPointer.y + dragOffset.y,
-                                                            )
-                                                        val draggedCenter =
-                                                            Offset(
-                                                                startBounds.left + (startBounds.width / 2f) + dragOffset.x,
-                                                                startBounds.top + (startBounds.height / 2f) + dragOffset.y,
-                                                            )
-                                                        val target =
-                                                            itemBoundsMap.entries.firstOrNull { (id, bounds) ->
-                                                                id != element.id && bounds.contains(currentPointer)
-                                                            }?.key ?: itemBoundsMap.entries.firstOrNull { (id, bounds) ->
-                                                                id != element.id && bounds.contains(draggedCenter)
-                                                            }?.key
-                                                        hoveredTargetElementId = target
+                                                    if (startBounds != null && pxPerMm > 0f) {
+                                                        val pointerXPx = startBounds.left + dragStartPointer.x + dragOffset.x
+                                                        val pointerYPx = startBounds.top + dragStartPointer.y + dragOffset.y
+                                                        val pointerXMm = pointerXPx / pxPerMm
+                                                        val pointerYMm = pointerYPx / pxPerMm
+
+                                                        val matchingItemRow =
+                                                            previewRowInfos.find { rowInfo ->
+                                                                val rowTop = rowInfo.yMm + (rowInfo.heightMm * 0.15)
+                                                                val rowBottom = rowInfo.yMm + (rowInfo.heightMm * 0.85)
+                                                                pointerYMm >= rowTop && pointerYMm <= rowBottom
+                                                            }
+
+                                                        if (matchingItemRow != null) {
+                                                            activeNewRowSlot = null
+                                                            activeInsertionSlot =
+                                                                findInsertionSlot(
+                                                                    pointerXMm.toDouble(),
+                                                                    pointerYMm.toDouble(),
+                                                                    listOf(matchingItemRow),
+                                                                )
+                                                        } else {
+                                                            activeInsertionSlot = null
+                                                            activeNewRowSlot =
+                                                                findNewRowSlot(
+                                                                    pointerYMm.toDouble(),
+                                                                    allRowLayoutInfos,
+                                                                    usableHeight,
+                                                                )
+                                                        }
                                                     }
                                                 },
                                                 onDragEnd = {
                                                     val fromId = draggingElementId
-                                                    val toId = hoveredTargetElementId
-                                                    if (fromId != null && toId != null && fromId != toId) {
-                                                        val fromIndex = elements.indexOfFirst { it.id == fromId }
-                                                        val toIndex = elements.indexOfFirst { it.id == toId }
-                                                        if (fromIndex != -1 && toIndex != -1 && fromIndex != toIndex) {
-                                                            onReorder(fromIndex, toIndex)
+                                                    val inRowSlot = activeInsertionSlot
+                                                    val newRowSlot = activeNewRowSlot
+                                                    if (fromId != null) {
+                                                        if (inRowSlot != null && onReorder != null) {
+                                                            val fromIndex = elements.indexOfFirst { it.id == fromId }
+                                                            val desiredIndex = inRowSlot.desiredInsertIndexInElements
+                                                            val toIndex =
+                                                                if (desiredIndex > fromIndex) desiredIndex - 1 else desiredIndex
+                                                            if (fromIndex != -1 && toIndex != -1 && fromIndex != toIndex) {
+                                                                onReorder(fromIndex, toIndex)
+                                                            }
+                                                        } else if (newRowSlot != null && onMoveToNewRow != null) {
+                                                            onMoveToNewRow(fromId, newRowSlot.targetRowIndex)
                                                         }
                                                     }
                                                     draggingElementId = null
                                                     dragOffset = Offset.Zero
-                                                    hoveredTargetElementId = null
+                                                    activeInsertionSlot = null
+                                                    activeNewRowSlot = null
+                                                    activeRowInsertionSlot = null
                                                 },
                                                 onDragCancel = {
                                                     draggingElementId = null
                                                     dragOffset = Offset.Zero
-                                                    hoveredTargetElementId = null
+                                                    activeInsertionSlot = null
+                                                    activeNewRowSlot = null
+                                                    activeRowInsertionSlot = null
                                                 },
                                             )
                                         }
@@ -1046,10 +1435,111 @@ fun PageVisualPreview(
                                         Modifier
                                     }
 
-                                val isImageDropTarget = hoveredTargetElementId == element.id && draggingElementId != element.id
-                                val imageHighlightModifier =
-                                    if (isImageDropTarget) {
-                                        Modifier.border(2.dp, MaterialTheme.colorScheme.primary)
+                                val isBeingDragged = draggingElementId == element.id
+                                val dragTransformModifier =
+                                    if (isBeingDragged) {
+                                        Modifier
+                                            .offset { IntOffset(dragOffset.x.roundToInt(), dragOffset.y.roundToInt()) }
+                                            .zIndex(100f)
+                                            .alpha(0.85f)
+                                    } else {
+                                        Modifier
+                                    }
+
+                                val highlightModifier =
+                                    if (isBeingDragged) {
+                                        Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary)
+                                    } else {
+                                        Modifier
+                                    }
+
+                                val imageDragModifier =
+                                    if (onReorder != null || onMoveToNewRow != null) {
+                                        Modifier.pointerInput(element.id) {
+                                            detectDragGestures(
+                                                onDragStart = { startOffset ->
+                                                    dragStartPointer = startOffset
+                                                    draggingElementId = element.id
+                                                    dragOffset = Offset.Zero
+                                                    activeInsertionSlot = null
+                                                    activeNewRowSlot = null
+                                                    activeRowInsertionSlot = null
+                                                },
+                                                onDrag = { change, dragAmount ->
+                                                    change.consume()
+                                                    dragOffset += dragAmount
+                                                    val startBounds = itemBoundsMap[element.id]
+                                                    if (startBounds != null && pxPerMm > 0f) {
+                                                        val pointerXPx = startBounds.left + dragStartPointer.x + dragOffset.x
+                                                        val pointerYPx = startBounds.top + dragStartPointer.y + dragOffset.y
+                                                        val pointerXMm = pointerXPx / pxPerMm
+                                                        val pointerYMm = pointerYPx / pxPerMm
+
+                                                        val matchingItemRow =
+                                                            previewRowInfos.find { rowInfo ->
+                                                                val rowTop = rowInfo.yMm + (rowInfo.heightMm * 0.15)
+                                                                val rowBottom = rowInfo.yMm + (rowInfo.heightMm * 0.85)
+                                                                pointerYMm >= rowTop && pointerYMm <= rowBottom
+                                                            }
+
+                                                        if (matchingItemRow != null) {
+                                                            activeNewRowSlot = null
+                                                            activeInsertionSlot =
+                                                                findInsertionSlot(
+                                                                    pointerXMm.toDouble(),
+                                                                    pointerYMm.toDouble(),
+                                                                    listOf(matchingItemRow),
+                                                                )
+                                                        } else {
+                                                            activeInsertionSlot = null
+                                                            activeNewRowSlot =
+                                                                findNewRowSlot(
+                                                                    pointerYMm.toDouble(),
+                                                                    allRowLayoutInfos,
+                                                                    usableHeight,
+                                                                )
+                                                        }
+                                                    }
+                                                },
+                                                onDragEnd = {
+                                                    val fromId = draggingElementId
+                                                    val inRowSlot = activeInsertionSlot
+                                                    val newRowSlot = activeNewRowSlot
+                                                    if (fromId != null) {
+                                                        if (inRowSlot != null && onReorder != null) {
+                                                            val fromIndex = elements.indexOfFirst { it.id == fromId }
+                                                            val desiredIndex = inRowSlot.desiredInsertIndexInElements
+                                                            val toIndex =
+                                                                if (desiredIndex > fromIndex) desiredIndex - 1 else desiredIndex
+                                                            if (fromIndex != -1 && toIndex != -1 && fromIndex != toIndex) {
+                                                                onReorder(fromIndex, toIndex)
+                                                            }
+                                                        } else if (newRowSlot != null && onMoveToNewRow != null) {
+                                                            onMoveToNewRow(fromId, newRowSlot.targetRowIndex)
+                                                        }
+                                                    }
+                                                    draggingElementId = null
+                                                    dragOffset = Offset.Zero
+                                                    activeInsertionSlot = null
+                                                    activeNewRowSlot = null
+                                                    activeRowInsertionSlot = null
+                                                },
+                                                onDragCancel = {
+                                                    draggingElementId = null
+                                                    dragOffset = Offset.Zero
+                                                    activeInsertionSlot = null
+                                                    activeNewRowSlot = null
+                                                    activeRowInsertionSlot = null
+                                                },
+                                            )
+                                        }
+                                    } else {
+                                        Modifier
+                                    }
+
+                                val imageHoverModifier =
+                                    if (onReorder != null) {
+                                        Modifier.pointerHoverIcon(PointerIcon.Hand)
                                     } else {
                                         Modifier
                                     }
@@ -1058,9 +1548,12 @@ fun PageVisualPreview(
                                     modifier =
                                         Modifier
                                             .offset(x = (currentX * scale).dp, y = (currentY * scale).dp)
+                                            .then(dragTransformModifier)
                                             .size((w * scale).dp, (h * scale).dp)
                                             .then(borderModifier)
-                                            .then(imageHighlightModifier)
+                                            .then(highlightModifier)
+                                            .then(imageHoverModifier)
+                                            .then(imageDragModifier)
                                             .testTag("preview_image_${element.id}"),
                                 ) {
                                     val imagePadding = if (hasBorder) (mountBorder * scale).dp else 0.dp
@@ -1124,6 +1617,96 @@ fun PageVisualPreview(
                         }
                         currentY += rowMaxHeight + vSpacing
                     }
+                }
+
+                if (allRowLayoutInfos.isNotEmpty()) {
+                    allRowLayoutInfos.forEach { r ->
+                        pageRowCentersY.add(r.yMm + (r.heightMm / 2.0))
+                    }
+                    pageRowSlots.add(
+                        VisualPreviewRowSlot(
+                            desiredInsertIndexInElements = allRowLayoutInfos[0].firstElementIndexInElements,
+                            indicatorYMm = (allRowLayoutInfos[0].yMm - 1.0).coerceAtLeast(0.5),
+                        ),
+                    )
+                    for (i in 0 until allRowLayoutInfos.size - 1) {
+                        val prevBottom = allRowLayoutInfos[i].yMm + allRowLayoutInfos[i].heightMm
+                        val nextTop = allRowLayoutInfos[i + 1].yMm
+                        val betweenY = (prevBottom + nextTop) / 2.0
+                        pageRowSlots.add(
+                            VisualPreviewRowSlot(
+                                desiredInsertIndexInElements = allRowLayoutInfos[i + 1].firstElementIndexInElements,
+                                indicatorYMm = betweenY,
+                            ),
+                        )
+                    }
+                    val last = allRowLayoutInfos.last()
+                    pageRowSlots.add(
+                        VisualPreviewRowSlot(
+                            desiredInsertIndexInElements = last.lastElementIndexInElements + 1,
+                            indicatorYMm = (last.yMm + last.heightMm + 1.0).coerceAtMost(usableHeight - 1.0),
+                        ),
+                    )
+                }
+
+                if (draggingElementId != null && activeInsertionSlot != null) {
+                    val slot = activeInsertionSlot!!
+                    Box(
+                        modifier =
+                            Modifier
+                                .offset(
+                                    x = (slot.indicatorXMm * scale).dp - 1.5.dp,
+                                    y = (slot.indicatorYMm * scale).dp,
+                                )
+                                .width(3.dp)
+                                .height((slot.indicatorHeightMm * scale).dp)
+                                .zIndex(200f)
+                                .background(
+                                    color = MaterialTheme.colorScheme.primary,
+                                    shape = RoundedCornerShape(1.5.dp),
+                                )
+                                .testTag("preview_insertion_indicator"),
+                    )
+                }
+
+                if (draggingElementId != null && activeRowInsertionSlot != null) {
+                    val slot = activeRowInsertionSlot!!
+                    Box(
+                        modifier =
+                            Modifier
+                                .offset(
+                                    x = 0.dp,
+                                    y = (slot.indicatorYMm * scale).dp - 1.5.dp,
+                                )
+                                .fillMaxWidth()
+                                .height(3.dp)
+                                .zIndex(200f)
+                                .background(
+                                    color = MaterialTheme.colorScheme.primary,
+                                    shape = RoundedCornerShape(1.5.dp),
+                                )
+                                .testTag("preview_row_insertion_indicator"),
+                    )
+                }
+
+                if (draggingElementId != null && activeNewRowSlot != null) {
+                    val slot = activeNewRowSlot!!
+                    Box(
+                        modifier =
+                            Modifier
+                                .offset(
+                                    x = 0.dp,
+                                    y = (slot.indicatorYMm * scale).dp - 1.5.dp,
+                                )
+                                .fillMaxWidth()
+                                .height(3.dp)
+                                .zIndex(200f)
+                                .background(
+                                    color = MaterialTheme.colorScheme.primary,
+                                    shape = RoundedCornerShape(1.5.dp),
+                                )
+                                .testTag("preview_new_row_indicator"),
+                    )
                 }
             }
         }

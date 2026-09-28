@@ -210,4 +210,139 @@ class PageElementOperationsUseCase(
         pageSetRepository.savePageElements(pageId, newElements)
         return pageSetRepository.getElementsForPage(pageId)
     }
+
+    /**
+     * Splits elements into row groups matching the visual layout structure on an album page.
+     */
+    internal fun groupElementsByRows(elements: List<PageElementModel>): List<List<PageElementModel>> {
+        val rows = mutableListOf<List<PageElementModel>>()
+        var currentRow = mutableListOf<PageElementModel>()
+
+        for (element in elements) {
+            when (element.elementType) {
+                PageElementType.LINE_BREAK -> {
+                    if (currentRow.isNotEmpty()) {
+                        rows.add(currentRow)
+                        currentRow = mutableListOf()
+                    }
+                    currentRow.add(element)
+                }
+                PageElementType.TEXT, PageElementType.PARAGRAPH, PageElementType.VSPACER -> {
+                    if (currentRow.isNotEmpty()) {
+                        rows.add(currentRow)
+                        currentRow = mutableListOf()
+                    }
+                    rows.add(listOf(element))
+                }
+                PageElementType.ITEM, PageElementType.SPACER, PageElementType.IMAGE -> {
+                    currentRow.add(element)
+                }
+            }
+        }
+        if (currentRow.isNotEmpty()) {
+            rows.add(currentRow)
+        }
+        return rows
+    }
+
+    /**
+     * Cleans up redundant, adjacent, or orphaned line breaks from an elements list.
+     */
+    internal fun cleanupRedundantLineBreaks(elements: List<PageElementModel>): List<PageElementModel> {
+        val result = mutableListOf<PageElementModel>()
+        for (elem in elements) {
+            if (elem.elementType == PageElementType.LINE_BREAK) {
+                if (result.isEmpty()) continue
+                val prevType = result.last().elementType
+                if (isStandaloneRowType(prevType)) {
+                    continue
+                }
+            }
+            result.add(elem)
+        }
+        while (result.isNotEmpty() && result.last().elementType == PageElementType.LINE_BREAK) {
+            result.removeAt(result.size - 1)
+        }
+        return result
+    }
+
+    /**
+     * Moves an element into a new standalone row at [targetRowIndex], inserting necessary line breaks.
+     *
+     * @param pageId Parent page ID.
+     * @param currentElements Current elements on the page.
+     * @param elementId ID of the element to move to a new row.
+     * @param targetRowIndex The 0-based target row position.
+     * @return Updated element list with refreshed sequences, or null if element not found.
+     */
+    suspend fun moveElementToNewRow(
+        pageId: String,
+        currentElements: List<PageElementModel>,
+        elementId: String,
+        targetRowIndex: Int,
+    ): List<PageElementModel>? {
+        val elementToMove = currentElements.find { it.id == elementId } ?: return null
+
+        val withoutElement = currentElements.filter { it.id != elementId }
+        val cleanedList = cleanupRedundantLineBreaks(withoutElement)
+        val remainingRows = groupElementsByRows(cleanedList)
+        val targetIdx = targetRowIndex.coerceIn(0, remainingRows.size)
+
+        val result = mutableListOf<PageElementModel>()
+
+        fun createLineBreak(): PageElementModel =
+            PageElementModel(
+                id = "elem_" + generateUuidString(),
+                pageId = pageId,
+                sequence = 0L,
+                elementType = PageElementType.LINE_BREAK,
+            )
+
+        for (i in 0 until targetIdx) {
+            result.addAll(remainingRows[i])
+        }
+
+        val prevElem = result.lastOrNull()
+        if (prevElem != null && isInlineElementType(prevElem.elementType)) {
+            result.add(createLineBreak())
+        }
+
+        result.add(elementToMove)
+
+        val nextRowFirstElem = remainingRows.getOrNull(targetIdx)?.firstOrNull()
+        if (nextRowFirstElem != null && isInlineElementType(nextRowFirstElem.elementType)) {
+            result.add(createLineBreak())
+        }
+
+        for (i in targetIdx until remainingRows.size) {
+            result.addAll(remainingRows[i])
+        }
+
+        val finalElements =
+            cleanupRedundantLineBreaks(result).mapIndexed { idx, elem ->
+                elem.copy(sequence = idx + 1L)
+            }
+
+        pageSetRepository.savePageElements(pageId, finalElements)
+        return finalElements
+    }
+
+    private fun isStandaloneRowType(type: PageElementType): Boolean =
+        when (type) {
+            PageElementType.LINE_BREAK,
+            PageElementType.TEXT,
+            PageElementType.PARAGRAPH,
+            PageElementType.VSPACER,
+            -> true
+            else -> false
+        }
+
+    private fun isInlineElementType(type: PageElementType): Boolean =
+        when (type) {
+            PageElementType.ITEM,
+            PageElementType.IMAGE,
+            PageElementType.SPACER,
+            -> true
+            else -> false
+        }
 }

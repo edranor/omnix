@@ -195,4 +195,50 @@ class PageElementOperationsUseCaseTest {
             val laidOut = operationsUseCase.applyAutoLayout(pageSet, "page1")
             assertEquals(2, laidOut.size)
         }
+
+    @Test
+    fun testMoveElementToNewRow_splitsRowWithLineBreaks() =
+        runTest(testDispatcher) {
+            val items = operationsUseCase.addItems("page1", listOf("ref1", "ref2", "ref3"))
+            assertEquals(3, items.size)
+
+            // Step 1: Move ref3 to a new row below -> [ref1, ref2, LINE_BREAK, ref3]
+            val twoRows = operationsUseCase.moveElementToNewRow("page1", items, items[2].id, targetRowIndex = 1)
+            assertNotNull(twoRows)
+            assertEquals(4, twoRows.size)
+
+            // Step 2: Move ref2 to a new row between row 0 and row 1 -> [ref1, LINE_BREAK, ref2, LINE_BREAK, ref3]
+            val ref2Id = items[1].id
+            val result = operationsUseCase.moveElementToNewRow("page1", twoRows, ref2Id, targetRowIndex = 1)
+            assertNotNull(result)
+
+            // Expected: [ref1, LINE_BREAK, ref2, LINE_BREAK, ref3]
+            assertEquals(5, result.size)
+            assertEquals("ref1", result[0].referenceItemId)
+            assertEquals(PageElementType.LINE_BREAK, result[1].elementType)
+            assertEquals("ref2", result[2].referenceItemId)
+            assertEquals(PageElementType.LINE_BREAK, result[3].elementType)
+            assertEquals("ref3", result[4].referenceItemId)
+        }
+
+    @Test
+    fun testMoveElementToNewRow_cleansUpRedundantLineBreaks() =
+        runTest(testDispatcher) {
+            val initial = operationsUseCase.addItems("page1", listOf("ref1", "ref2"))
+            val ref2Id = initial[1].id
+
+            // Move ref2 to bottom -> [ref1, LINE_BREAK, ref2]
+            val step1 = operationsUseCase.moveElementToNewRow("page1", initial, ref2Id, targetRowIndex = 1)
+            assertNotNull(step1)
+            assertEquals(3, step1.size)
+            assertEquals(PageElementType.LINE_BREAK, step1[1].elementType)
+
+            // Move ref2 to top -> [ref2, LINE_BREAK, ref1]
+            val step2 = operationsUseCase.moveElementToNewRow("page1", step1, ref2Id, targetRowIndex = 0)
+            assertNotNull(step2)
+            assertEquals(3, step2.size)
+            assertEquals("ref2", step2[0].referenceItemId)
+            assertEquals(PageElementType.LINE_BREAK, step2[1].elementType)
+            assertEquals("ref1", step2[2].referenceItemId)
+        }
 }

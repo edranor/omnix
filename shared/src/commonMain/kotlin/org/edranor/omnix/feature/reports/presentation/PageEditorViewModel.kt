@@ -246,6 +246,9 @@ class PageEditorViewModel(
         /** Reorders an element from one index to another. */
         data class ReorderElements(val fromIndex: Int, val toIndex: Int) : Action
 
+        /** Moves an element into a new standalone row. */
+        data class MoveElementToNewRow(val elementId: String, val targetRowIndex: Int) : Action
+
         /** Computes and applies automatic layout and row breaks. */
         data class ApplyAutoLayout(val pageSetId: String) : Action
 
@@ -404,6 +407,7 @@ class PageEditorViewModel(
             is Action.DeleteElement -> handleDeleteElement(action)
             is Action.UpdateElement -> handleUpdateElement(action)
             is Action.ReorderElements -> handleReorderElements(action)
+            is Action.MoveElementToNewRow -> handleMoveElementToNewRow(action)
             is Action.ApplyAutoLayout -> handleApplyAutoLayout(action)
             is Action.EditTemplateExternal -> handleEditTemplateExternal()
             is Action.OpenInternalTemplateEditor -> handleOpenInternalTemplateEditor()
@@ -734,6 +738,24 @@ class PageEditorViewModel(
         val pageId = currentPageId ?: return
         viewModelScope.launch {
             val updated = pageElementOperationsUseCase.reorderElements(pageId, _state.value.elements, action.fromIndex, action.toIndex)
+            if (updated != null) {
+                _state.update { reduce(it, Action.SetElements(updated)) }
+                val curPage = _state.value.pages.find { it.id == pageId }
+                recomputeRenderedMarkup(_state.value.pageSet, curPage, updated, _state.value.templateContent)
+            }
+        }
+    }
+
+    private fun handleMoveElementToNewRow(action: Action.MoveElementToNewRow) {
+        val pageId = currentPageId ?: return
+        viewModelScope.launch {
+            val updated =
+                pageElementOperationsUseCase.moveElementToNewRow(
+                    pageId,
+                    _state.value.elements,
+                    action.elementId,
+                    action.targetRowIndex,
+                )
             if (updated != null) {
                 _state.update { reduce(it, Action.SetElements(updated)) }
                 val curPage = _state.value.pages.find { it.id == pageId }
