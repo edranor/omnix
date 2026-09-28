@@ -225,4 +225,179 @@ class CertificationServicesRepositoryTest {
             // Item still exists
             assertNotNull(repository.getCertificationServiceByCode("PSA").first())
         }
+
+    @Test
+    fun testCertificationServicesJsonLoadsAndMatchesFallback() {
+        val rawJson = CertificationServicesRepositoryImpl.loadCertificationServicesJson()
+        assertTrue(rawJson.isNotBlank())
+
+        val parsedServices = CertificationServicesRepositoryImpl.parseCertificationServicesJson(rawJson)
+        val defaultServices = CertificationServicesRepositoryImpl.DEFAULT_SERVICES
+        val fallbackServices = CertificationServicesRepositoryImpl.FALLBACK_DEFAULT_SERVICES
+
+        assertEquals(14, parsedServices.size)
+        assertEquals(14, defaultServices.size)
+        assertEquals(14, fallbackServices.size)
+
+        assertEquals(fallbackServices, parsedServices)
+        assertEquals(fallbackServices, defaultServices)
+    }
+
+    @Test
+    fun testParseCertificationServicesJson_malformedFallback() {
+        val result = CertificationServicesRepositoryImpl.parseCertificationServicesJson("invalid json")
+        assertEquals(14, result.size)
+        assertEquals(CertificationServicesRepositoryImpl.FALLBACK_DEFAULT_SERVICES, result)
+    }
+
+    @Test
+    fun testParseCertificationServicesJson_blankFallback() {
+        val emptyResult = CertificationServicesRepositoryImpl.parseCertificationServicesJson("")
+        val whitespaceResult = CertificationServicesRepositoryImpl.parseCertificationServicesJson("   \n\t  ")
+        assertEquals(CertificationServicesRepositoryImpl.FALLBACK_DEFAULT_SERVICES, emptyResult)
+        assertEquals(CertificationServicesRepositoryImpl.FALLBACK_DEFAULT_SERVICES, whitespaceResult)
+    }
+
+    @Test
+    fun testParseCertificationServicesJson_unknownKeysIgnored() {
+        val jsonWithUnknownKeys =
+            """
+            [
+              {
+                "code": "TEST",
+                "name": "Test Service",
+                "unknownField": 12345,
+                "anotherUnknown": { "subField": true }
+              }
+            ]
+            """.trimIndent()
+        val result = CertificationServicesRepositoryImpl.parseCertificationServicesJson(jsonWithUnknownKeys)
+        assertEquals(1, result.size)
+        assertEquals("TEST", result[0].code)
+        assertEquals("Test Service", result[0].name)
+        assertNull(result[0].categoryId)
+        assertNull(result[0].websiteUrl)
+        assertNull(result[0].verificationUrlPattern)
+    }
+
+    @Test
+    fun testParseCertificationServicesJson_validCustomServices() {
+        val customJson =
+            """
+            [
+              {
+                "code": "XYZ",
+                "name": "XYZ Grading",
+                "categoryId": "coins",
+                "websiteUrl": "https://xyz.com",
+                "verificationUrlPattern": "https://xyz.com/verify/{certNumber}"
+              }
+            ]
+            """.trimIndent()
+        val result = CertificationServicesRepositoryImpl.parseCertificationServicesJson(customJson)
+        assertEquals(1, result.size)
+        val service = result[0]
+        assertEquals("XYZ", service.code)
+        assertEquals("XYZ Grading", service.name)
+        assertEquals("coins", service.categoryId)
+        assertEquals("https://xyz.com", service.websiteUrl)
+        assertEquals("https://xyz.com/verify/{certNumber}", service.verificationUrlPattern)
+    }
+
+    @Test
+    fun testSeedDefaultsIfEmpty_resolvesCategoryIdsWhenCategoriesExist() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_coins_id", "coins", "Coins", "[]", "[]", null)
+            database.collectiblesQueries.insertCategory("cat_stamps_id", "stamps", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCategory("cat_banknotes_id", "banknotes", "Banknotes", "[]", "[]", null)
+            database.collectiblesQueries.insertCategory("cat_comics_id", "comics", "Comics", "[]", "[]", null)
+            database.collectiblesQueries.insertCategory("cat_cards_id", "trading_cards", "Trading Cards", "[]", "[]", null)
+
+            repository.seedDefaultsIfEmpty()
+
+            val all = repository.getAllCertificationServices().first()
+            val map = all.associateBy { it.code }
+
+            // Coins
+            assertEquals("cat_coins_id", map["LCGS"]?.categoryId)
+            assertEquals("cat_coins_id", map["PCGS"]?.categoryId)
+            assertEquals("cat_coins_id", map["NGC"]?.categoryId)
+            assertEquals("cat_coins_id", map["ANACS"]?.categoryId)
+            assertEquals("cat_coins_id", map["CAC"]?.categoryId)
+            assertEquals("cat_coins_id", map["TRM"]?.categoryId)
+
+            // Stamps
+            assertEquals("cat_stamps_id", map["BPA"]?.categoryId)
+            assertEquals("cat_stamps_id", map["RPSL"]?.categoryId)
+
+            // Banknotes
+            assertEquals("cat_banknotes_id", map["PMG"]?.categoryId)
+
+            // Comics
+            assertEquals("cat_comics_id", map["CGC"]?.categoryId)
+
+            // Trading Cards
+            assertEquals("cat_cards_id", map["PSA"]?.categoryId)
+            assertEquals("cat_cards_id", map["SGC"]?.categoryId)
+            assertEquals("cat_cards_id", map["ACE"]?.categoryId)
+            assertEquals("cat_cards_id", map["MGC"]?.categoryId)
+        }
+
+    @Test
+    fun testSeedDefaultsIfEmpty_backfillsCategoryIdsOnSubsequentRun() =
+        runTest {
+            // Initial seed without categories
+            repository.seedDefaultsIfEmpty()
+            val initial = repository.getAllCertificationServices().first().associateBy { it.code }
+            assertNull(initial["LCGS"]?.categoryId)
+            assertNull(initial["PCGS"]?.categoryId)
+            assertNull(initial["CGC"]?.categoryId)
+            assertNull(initial["PSA"]?.categoryId)
+
+            // Categories are created later
+            database.collectiblesQueries.insertCategory("cat_coins_id", "coins", "Coins", "[]", "[]", null)
+            database.collectiblesQueries.insertCategory("cat_stamps_id", "stamps", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCategory("cat_comics_id", "comics", "Comics", "[]", "[]", null)
+            database.collectiblesQueries.insertCategory("cat_cards_id", "trading_cards", "Trading Cards", "[]", "[]", null)
+
+            // Subsequent seed backfills category_id for default services
+            repository.seedDefaultsIfEmpty()
+            val updated = repository.getAllCertificationServices().first().associateBy { it.code }
+            assertEquals("cat_coins_id", updated["LCGS"]?.categoryId)
+            assertEquals("cat_coins_id", updated["PCGS"]?.categoryId)
+            assertEquals("cat_stamps_id", updated["BPA"]?.categoryId)
+            assertEquals("cat_comics_id", updated["CGC"]?.categoryId)
+            assertEquals("cat_cards_id", updated["PSA"]?.categoryId)
+            assertEquals("cat_cards_id", updated["SGC"]?.categoryId)
+        }
+
+    @Test
+    fun testUpsertCertificationService_resolvesCategoryCode() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_coins_id", "coins", "Coins", "[]", "[]", null)
+
+            val customCoin =
+                CertificationServiceModel(
+                    code = "CUSTOM_COIN",
+                    name = "Custom Coin Service",
+                    categoryCode = "coins",
+                )
+            repository.upsertCertificationService(customCoin)
+
+            val fetched = repository.getCertificationServiceByCode("CUSTOM_COIN").first()
+            assertNotNull(fetched)
+            assertEquals("cat_coins_id", fetched.categoryId)
+
+            val customUnknown =
+                CertificationServiceModel(
+                    code = "CUSTOM_UNKNOWN",
+                    name = "Custom Unknown Service",
+                    categoryCode = "unknown_category",
+                )
+            repository.upsertCertificationService(customUnknown)
+
+            val fetchedUnknown = repository.getCertificationServiceByCode("CUSTOM_UNKNOWN").first()
+            assertNotNull(fetchedUnknown)
+            assertNull(fetchedUnknown.categoryId)
+        }
 }

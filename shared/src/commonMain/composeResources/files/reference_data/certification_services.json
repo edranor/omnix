@@ -1,0 +1,100 @@
+[
+  {
+    "code": "PSA",
+    "name": "Professional Sports Authenticator",
+    "categoryCode": "trading_cards",
+    "websiteUrl": "https://www.psacard.com",
+    "verificationUrlPattern": "https://www.psacard.com/cert/{certNumber}"
+  },
+  {
+    "code": "PCGS",
+    "name": "Professional Coin Grading Service",
+    "categoryCode": "coins",
+    "websiteUrl": "https://www.pcgs.com",
+    "verificationUrlPattern": "https://www.pcgs.com/cert/{certNumber}"
+  },
+  {
+    "code": "NGC",
+    "name": "Numismatic Guaranty Company",
+    "categoryCode": "coins",
+    "websiteUrl": "https://www.ngccoin.com",
+    "verificationUrlPattern": "https://www.ngccoin.com/certlookup/{certNumber}"
+  },
+  {
+    "code": "PMG",
+    "name": "Paper Money Guaranty",
+    "categoryCode": "banknotes",
+    "websiteUrl": "https://www.pmgnotes.com",
+    "verificationUrlPattern": "https://www.pmgnotes.com/certlookup/{certNumber}"
+  },
+  {
+    "code": "CGC",
+    "name": "Certified Guaranty Company",
+    "categoryCode": "comics",
+    "websiteUrl": "https://www.cgccomics.com",
+    "verificationUrlPattern": "https://www.cgccomics.com/certlookup/{certNumber}"
+  },
+  {
+    "code": "ANACS",
+    "name": "American Numismatic Association Certification Service",
+    "categoryCode": "coins",
+    "websiteUrl": "https://www.anacs.com",
+    "verificationUrlPattern": "https://www.anacs.com/verify-cert/?certNumber={certNumber}"
+  },
+  {
+    "code": "CAC",
+    "name": "Certified Acceptance Corporation",
+    "categoryCode": "coins",
+    "websiteUrl": "https://www.cacgrading.com",
+    "verificationUrlPattern": "https://www.cacgrading.com/cert-lookup?cert={certNumber}"
+  },
+  {
+    "code": "SGC",
+    "name": "Sportscard Guaranty Corporation",
+    "categoryCode": "trading_cards",
+    "websiteUrl": "https://www.gosgc.com",
+    "verificationUrlPattern": "https://www.gosgc.com/cert-code-lookup?certNumber={certNumber}"
+  },
+  {
+    "code": "ACE",
+    "name": "Ace Grading",
+    "categoryCode": "trading_cards",
+    "websiteUrl": "https://acegrading.com",
+    "verificationUrlPattern": "https://acegrading.com/lookup/{certNumber}"
+  },
+  {
+    "code": "LCGS",
+    "name": "London Coin Grading Service",
+    "categoryCode": "coins",
+    "websiteUrl": "https://www.coingrading.co.uk",
+    "verificationUrlPattern": "https://www.coingrading.co.uk/cert/{certNumber}"
+  },
+  {
+    "code": "BPA",
+    "name": "British Philatelic Association",
+    "categoryCode": "stamps",
+    "websiteUrl": "https://www.bpaexpertising.com",
+    "verificationUrlPattern": "https://www.bpaexpertising.com/certificate/{certNumber}"
+  },
+  {
+    "code": "RPSL",
+    "name": "Royal Philatelic Society London",
+    "categoryCode": "stamps",
+    "websiteUrl": "https://www.rpsl.org.uk",
+    "verificationUrlPattern": "https://www.rpsl.org.uk/expertising/{certNumber}"
+  },
+  {
+    "code": "MGC",
+    "name": "Majestic Grading Company",
+    "categoryCode": "trading_cards",
+    "websiteUrl": "https://majesticgrading.co.uk",
+    "verificationUrlPattern": "https://majesticgrading.co.uk/verify/{certNumber}"
+  },
+  {
+    "code": "TRM",
+    "name": "The Royal Mint Collector Services",
+    "categoryCode": "coins",
+    "websiteUrl": "https://www.royalmint.com/collector-services/authentication/",
+    "verificationUrlPattern": "https://www.royalmint.com"
+  }
+]

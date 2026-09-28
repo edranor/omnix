@@ -25,6 +25,7 @@ import kotlinx.serialization.Serializable
  * @property code Short unique identifier/acronym for the service (e.g. PSA, PCGS, NGC).
  * @property name Full legal or trade name of the certification service.
  * @property categoryId Optional category ID this service specializes in (null = universal / all categories).
+ * @property categoryCode Optional category code this service specializes in (e.g. coins, stamps, banknotes).
  * @property websiteUrl Main website URL of the service.
  * @property verificationUrlPattern URL pattern for online certification lookup, supporting {certNumber} token.
  */
@@ -33,6 +34,7 @@ data class CertificationServiceModel(
     val code: String,
     val name: String,
     val categoryId: String? = null,
+    val categoryCode: String? = null,
     val websiteUrl: String? = null,
     val verificationUrlPattern: String? = null,
 ) {
