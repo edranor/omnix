@@ -38,72 +38,9 @@ class DatabaseMigrationManager {
         if (currentVer == 0L) {
             OmnixDatabase.Schema.create(driver).value
             driver.execute(null, "PRAGMA user_version = $schemaVer;", 0)
-        } else {
-            migratePublishersPricingCatalog(driver)
         }
 
         ensureSystemReportsSeeded(driver)
-    }
-
-    private fun migratePublishersPricingCatalog(driver: SqlDriver) {
-        val hasPricingColumn =
-            driver.executeQuery(
-                identifier = null,
-                sql = "PRAGMA table_info(publisher);",
-                mapper = { cursor ->
-                    var found = false
-                    while (cursor.next().value) {
-                        val colName = cursor.getString(1)
-                        if (colName.equals("is_pricing_catalog", ignoreCase = true)) {
-                            found = true
-                            break
-                        }
-                    }
-                    QueryResult.Value(found)
-                },
-                parameters = 0,
-                binders = null,
-            ).value
-
-        if (!hasPricingColumn) {
-            driver.execute(
-                null,
-                "ALTER TABLE publisher ADD COLUMN is_pricing_catalog INTEGER NOT NULL DEFAULT 1 CHECK (is_pricing_catalog IN (0, 1));",
-                0,
-            )
-            driver.execute(
-                null,
-                "DROP VIEW IF EXISTS publisher_summary_view;",
-                0,
-            )
-            driver.execute(
-                null,
-                """
-                CREATE VIEW publisher_summary_view AS
-                SELECT 
-                    p.id,
-                    p.code,
-                    p.name,
-                    p.is_pricing_catalog,
-                    COUNT(DISTINCT ripc.reference_item_id) AS total_reference_items,
-                    COUNT(DISTINCT ii.id) AS total_inventory_items,
-                    COALESCE(SUM(CASE WHEN ii.status = 'OWNED' THEN 1 ELSE 0 END), 0) AS owned_count,
-                    COALESCE(SUM(CASE WHEN ii.status = 'WANTED' THEN 1 ELSE 0 END), 0) AS wanted_count
-                FROM publisher p
-                LEFT JOIN reference_item_publisher_code ripc ON ripc.publisher_id = p.id
-                LEFT JOIN inventory_item ii ON ii.reference_item_id = ripc.reference_item_id
-                GROUP BY p.id;
-                """.trimIndent(),
-                0,
-            )
-        }
-
-        // Ensure Col / Colnect is set to is_pricing_catalog = 0
-        driver.execute(
-            null,
-            "UPDATE publisher SET is_pricing_catalog = 0 WHERE lower(code) = 'col' OR lower(name) = 'colnect';",
-            0,
-        )
     }
 
     private fun getCurrentVersion(driver: SqlDriver): Long =
