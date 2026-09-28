@@ -294,4 +294,35 @@ class EditPageSetDialogTest {
         assertNotNull(savedPageSet)
         assertEquals("Clear", savedPageSet.mountColor)
     }
+
+    @Test
+    fun testEditPageSetDialog_selectingPresetUpdatesDimensionsAndMargins() {
+        var savedPageSet: PageSetModel? = null
+
+        composeTestRule.setContent {
+            EditPageSetDialog(
+                pageSet = samplePageSet,
+                templates = listOf("initial.jinja"),
+                onSave = { savedPageSet = it },
+                onDismiss = {},
+            )
+        }
+
+        // Change preset from US Letter to Davo
+        composeTestRule.onNodeWithText(PageSizePreset.US_LETTER.displayName).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText(PageSizePreset.DAVO.displayName).performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.waitForIdle()
+
+        assertNotNull(savedPageSet)
+        assertEquals(PageSizePreset.DAVO.widthMm, savedPageSet.pageWidth)
+        assertEquals(PageSizePreset.DAVO.heightMm, savedPageSet.pageHeight)
+        assertEquals(PageSizePreset.DAVO.topMarginMm, savedPageSet.topMargin)
+        assertEquals(PageSizePreset.DAVO.bottomMarginMm, savedPageSet.bottomMargin)
+        assertEquals(PageSizePreset.DAVO.leftMarginMm, savedPageSet.leftMargin)
+        assertEquals(PageSizePreset.DAVO.rightMarginMm, savedPageSet.rightMargin)
+    }
 }

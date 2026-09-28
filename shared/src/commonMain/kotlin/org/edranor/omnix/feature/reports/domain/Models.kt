@@ -1,5 +1,7 @@
 package org.edranor.omnix.feature.reports.domain
 
+import kotlinx.serialization.Serializable
+
 /**
  * Domain model representing a printable or digital page set collection.
  *
@@ -46,27 +48,72 @@ data class PageSetModel(
 )
 
 /**
- * Standard page size presets with dimensions in millimeters.
+ * Standard page size presets with dimensions and default album margins in millimeters.
  *
+ * Preset definitions are loaded dynamically from composeResources via [SysPagePresetDefaults].
+ *
+ * @property id Unique identifier of the preset.
  * @property displayName Human-readable name of the preset.
  * @property widthMm Width in millimeters.
  * @property heightMm Height in millimeters.
+ * @property leftMarginMm Left margin (binding side) in millimeters.
+ * @property rightMarginMm Right margin in millimeters.
+ * @property topMarginMm Top margin in millimeters.
+ * @property bottomMarginMm Bottom margin in millimeters.
  */
-enum class PageSizePreset(
+@Serializable
+data class PageSizePreset(
+    val id: String = "CUSTOM",
     val displayName: String,
     val widthMm: Double,
     val heightMm: Double,
+    val leftMarginMm: Double = 20.0,
+    val rightMarginMm: Double = 20.0,
+    val topMarginMm: Double = 20.0,
+    val bottomMarginMm: Double = 20.0,
 ) {
-    A4("A4 (210 × 297 mm)", 210.0, 297.0),
-    US_LETTER("US Letter (8.5\" × 11\" / 215.9 × 279.4 mm)", 215.9, 279.4),
-    US_LEGAL("US Legal (8.5\" × 14\" / 215.9 × 355.6 mm)", 215.9, 355.6),
-    SCOTT_SPECIALTY("Scott Specialty (10\" × 11.5\" / 254 × 292 mm)", 254.0, 292.0),
-    LIGHTHOUSE("Lighthouse / Leuchtturm (270 × 297 mm)", 270.0, 297.0),
-    CUSTOM("Custom", 0.0, 0.0),
-    ;
+    /**
+     * Usable print width in millimeters (total width minus left and right margins).
+     */
+    val usableWidthMm: Double
+        get() = if (id == "CUSTOM") 0.0 else widthMm - leftMarginMm - rightMarginMm
+
+    /**
+     * Usable print height in millimeters (total height minus top and bottom margins).
+     */
+    val usableHeightMm: Double
+        get() = if (id == "CUSTOM") 0.0 else heightMm - topMarginMm - bottomMarginMm
 
     companion object {
         private const val EPSILON = 0.5
+
+        val CUSTOM =
+            PageSizePreset(
+                id = "CUSTOM",
+                displayName = "Custom",
+                widthMm = 0.0,
+                heightMm = 0.0,
+                leftMarginMm = 20.0,
+                rightMarginMm = 20.0,
+                topMarginMm = 20.0,
+                bottomMarginMm = 20.0,
+            )
+
+        /**
+         * List of available page size presets, loaded dynamically from composeResources,
+         * with [CUSTOM] appended.
+         */
+        val entries: List<PageSizePreset> by lazy {
+            SysPagePresetDefaults.FACTORY_PRESETS + CUSTOM
+        }
+
+        val A4: PageSizePreset get() = entries.firstOrNull { it.id == "A4" } ?: entries[0]
+        val US_LETTER: PageSizePreset get() = entries.firstOrNull { it.id == "US_LETTER" } ?: entries[0]
+        val US_LEGAL: PageSizePreset get() = entries.firstOrNull { it.id == "US_LEGAL" } ?: entries[0]
+        val SCOTT_SPECIALTY: PageSizePreset get() = entries.firstOrNull { it.id == "SCOTT_SPECIALTY" } ?: entries[0]
+        val LIGHTHOUSE: PageSizePreset get() = entries.firstOrNull { it.id == "LIGHTHOUSE" } ?: entries[0]
+        val DAVO: PageSizePreset get() = entries.firstOrNull { it.id == "DAVO" } ?: entries[0]
+        val SCHAUBEK: PageSizePreset get() = entries.firstOrNull { it.id == "SCHAUBEK" } ?: entries[0]
 
         /**
          * Finds a matching [PageSizePreset] for given dimensions, or returns [CUSTOM].
@@ -81,7 +128,7 @@ enum class PageSizePreset(
         ): PageSizePreset {
             if (width == null || height == null) return US_LETTER
             return entries.firstOrNull { preset ->
-                preset != CUSTOM &&
+                preset.id != "CUSTOM" &&
                     kotlin.math.abs(preset.widthMm - width) < EPSILON &&
                     kotlin.math.abs(preset.heightMm - height) < EPSILON
             } ?: CUSTOM

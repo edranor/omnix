@@ -87,12 +87,12 @@ fun CreatePageSetDialog(
     var newPageSetHeaderFontSize by remember { mutableStateOf("24.0") }
     var selectedPreset by remember { mutableStateOf(PageSizePreset.US_LETTER) }
     var presetDropdownExpanded by remember { mutableStateOf(false) }
-    var newPageWidth by remember { mutableStateOf("215.9") }
-    var newPageHeight by remember { mutableStateOf("279.4") }
-    var newTopMargin by remember { mutableStateOf("20.0") }
-    var newBottomMargin by remember { mutableStateOf("20.0") }
-    var newLeftMargin by remember { mutableStateOf("20.0") }
-    var newRightMargin by remember { mutableStateOf("20.0") }
+    var newPageWidth by remember { mutableStateOf(PageSizePreset.US_LETTER.widthMm.toString()) }
+    var newPageHeight by remember { mutableStateOf(PageSizePreset.US_LETTER.heightMm.toString()) }
+    var newTopMargin by remember { mutableStateOf(PageSizePreset.US_LETTER.topMarginMm.toString()) }
+    var newBottomMargin by remember { mutableStateOf(PageSizePreset.US_LETTER.bottomMarginMm.toString()) }
+    var newLeftMargin by remember { mutableStateOf(PageSizePreset.US_LETTER.leftMarginMm.toString()) }
+    var newRightMargin by remember { mutableStateOf(PageSizePreset.US_LETTER.rightMarginMm.toString()) }
     var newHSpacing by remember { mutableStateOf("5.0") }
     var newVSpacing by remember { mutableStateOf("5.0") }
     var newMountBorder by remember { mutableStateOf("2.0") }
@@ -190,6 +190,10 @@ fun CreatePageSetDialog(
                                     if (preset != PageSizePreset.CUSTOM) {
                                         newPageWidth = preset.widthMm.toString()
                                         newPageHeight = preset.heightMm.toString()
+                                        newTopMargin = preset.topMarginMm.toString()
+                                        newBottomMargin = preset.bottomMarginMm.toString()
+                                        newLeftMargin = preset.leftMarginMm.toString()
+                                        newRightMargin = preset.rightMarginMm.toString()
                                     }
                                 },
                             )
@@ -349,10 +353,10 @@ fun CreatePageSetDialog(
                 if (newPageSetName.isNotBlank()) {
                     val w = newPageWidth.toDoubleOrNull() ?: selectedPreset.widthMm
                     val h = newPageHeight.toDoubleOrNull() ?: selectedPreset.heightMm
-                    val topM = newTopMargin.toDoubleOrNull() ?: 20.0
-                    val botM = newBottomMargin.toDoubleOrNull() ?: 20.0
-                    val leftM = newLeftMargin.toDoubleOrNull() ?: 20.0
-                    val rightM = newRightMargin.toDoubleOrNull() ?: 20.0
+                    val topM = newTopMargin.toDoubleOrNull() ?: selectedPreset.topMarginMm
+                    val botM = newBottomMargin.toDoubleOrNull() ?: selectedPreset.bottomMarginMm
+                    val leftM = newLeftMargin.toDoubleOrNull() ?: selectedPreset.leftMarginMm
+                    val rightM = newRightMargin.toDoubleOrNull() ?: selectedPreset.rightMarginMm
                     val hSpace = newHSpacing.toDoubleOrNull() ?: 5.0
                     val vSpace = newVSpacing.toDoubleOrNull() ?: 5.0
                     val mBorder = newMountBorder.toDoubleOrNull() ?: 2.0

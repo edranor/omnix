@@ -30,6 +30,7 @@ import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.reports.domain.PageSetModel
+import org.edranor.omnix.feature.reports.domain.PageSizePreset
 import org.edranor.omnix.feature.reports.domain.SavedDatasetModel
 import org.edranor.omnix.feature.reports.domain.repository.PageSetRepository
 
@@ -272,12 +273,12 @@ class PageSetListViewModel(
                         id = "pageset_" + generateUuidString(),
                         name = name,
                         templateFilename = templateFilename,
-                        pageWidth = pageWidth ?: 215.9,
-                        pageHeight = pageHeight ?: 279.4,
-                        topMargin = topMargin ?: 20.0,
-                        bottomMargin = bottomMargin ?: 20.0,
-                        leftMargin = leftMargin ?: 20.0,
-                        rightMargin = rightMargin ?: 20.0,
+                        pageWidth = pageWidth ?: PageSizePreset.US_LETTER.widthMm,
+                        pageHeight = pageHeight ?: PageSizePreset.US_LETTER.heightMm,
+                        topMargin = topMargin ?: PageSizePreset.US_LETTER.topMarginMm,
+                        bottomMargin = bottomMargin ?: PageSizePreset.US_LETTER.bottomMarginMm,
+                        leftMargin = leftMargin ?: PageSizePreset.US_LETTER.leftMarginMm,
+                        rightMargin = rightMargin ?: PageSizePreset.US_LETTER.rightMarginMm,
                         horizontalSpacing = horizontalSpacing ?: 5.0,
                         verticalSpacing = verticalSpacing ?: 5.0,
                         mountBorderSize = mountBorderSize ?: 2.0,

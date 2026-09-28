@@ -159,6 +159,10 @@ fun EditPageSetDialog(
                                     if (preset != PageSizePreset.CUSTOM) {
                                         width = preset.widthMm.toString()
                                         height = preset.heightMm.toString()
+                                        topMargin = preset.topMarginMm.toString()
+                                        bottomMargin = preset.bottomMarginMm.toString()
+                                        leftMargin = preset.leftMarginMm.toString()
+                                        rightMargin = preset.rightMarginMm.toString()
                                     }
                                 },
                             )

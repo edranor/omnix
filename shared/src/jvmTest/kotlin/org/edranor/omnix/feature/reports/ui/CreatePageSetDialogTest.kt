@@ -82,7 +82,7 @@ class CreatePageSetDialogTest {
         assertNull(createdTemplate)
         assertEquals(PageSizePreset.US_LETTER.widthMm, createdW)
         assertEquals(PageSizePreset.US_LETTER.heightMm, createdH)
-        assertEquals(20.0, createdTopM)
+        assertEquals(PageSizePreset.US_LETTER.topMarginMm, createdTopM)
         assertEquals(5.0, createdHSpace)
         assertEquals(2.0, createdMountBorder)
         assertEquals("Black", createdMountColor)
@@ -296,5 +296,49 @@ class CreatePageSetDialogTest {
         composeTestRule.waitForIdle()
 
         assertEquals("Clear", createdMountColor)
+    }
+
+    @Test
+    fun testCreatePageSetDialog_selectingPresetUpdatesDimensionsAndMargins() {
+        var createdW: Double? = null
+        var createdH: Double? = null
+        var createdTopM: Double? = null
+        var createdBotM: Double? = null
+        var createdLeftM: Double? = null
+        var createdRightM: Double? = null
+
+        composeTestRule.setContent {
+            CreatePageSetDialog(
+                templates = listOf("custom.jinja"),
+                onCreate = { _, _, _, w, h, topM, botM, leftM, rightM, _, _, _, _, _, _, _ ->
+                    createdW = w
+                    createdH = h
+                    createdTopM = topM
+                    createdBotM = botM
+                    createdLeftM = leftM
+                    createdRightM = rightM
+                },
+                onDismiss = {},
+            )
+        }
+
+        // Select Lighthouse preset
+        composeTestRule.onNodeWithText(PageSizePreset.US_LETTER.displayName).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText(PageSizePreset.LIGHTHOUSE.displayName).performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("e.g. My Stamps 2026").performTextInput("Lighthouse Album")
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Create").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(PageSizePreset.LIGHTHOUSE.widthMm, createdW)
+        assertEquals(PageSizePreset.LIGHTHOUSE.heightMm, createdH)
+        assertEquals(PageSizePreset.LIGHTHOUSE.topMarginMm, createdTopM)
+        assertEquals(PageSizePreset.LIGHTHOUSE.bottomMarginMm, createdBotM)
+        assertEquals(PageSizePreset.LIGHTHOUSE.leftMarginMm, createdLeftM)
+        assertEquals(PageSizePreset.LIGHTHOUSE.rightMarginMm, createdRightM)
     }
 }

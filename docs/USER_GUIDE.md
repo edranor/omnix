@@ -613,12 +613,14 @@ The following variables are exposed to your template:
 Omnix provides full control over physical sheet dimensions both globally across an entire Page Set and individually per page.
 
 #### Standard Page Size Presets
-When editing Page Set settings or individual page attributes, you can select from industry-standard presets or enter custom dimensions:
-- **US Letter:** 8.5" × 11" (215.9 × 279.4 mm) — North American standard.
-- **A4:** 210 × 297 mm — International standard.
-- **US Legal:** 8.5" × 14" (215.9 × 355.6 mm).
-- **Scott Specialty:** 10" × 11.5" (254.0 × 292.0 mm) — Standard three-ring binder album sheets.
-- **Lighthouse / Leuchtturm:** 270.0 × 297.0 mm — Turn-bar and springback album sheets.
+When editing Page Set settings or individual page attributes, you can select from industry-standard presets or enter custom dimensions. Standard presets automatically configure sheet dimensions and optimal binder/printing margins (loaded from `composeResources/files/presets/page_presets.json`):
+- **Lighthouse / Leuchtturm:** 270.0 × 297.0 mm (Left: 25.0 mm, Right: 15.0 mm, Top/Bottom: 13.5 mm; usable area ~230 × 270 mm) — Turn-bar and springback album sheets.
+- **A4:** 210.0 × 297.0 mm (Left: 20.0 mm, Right: 12.0 mm, Top/Bottom: 12.5 mm; usable area ~178 × 272 mm) — International standard.
+- **US Letter:** 8.5" × 11" / 215.9 × 279.4 mm (Left: 22.0 mm, Right: 13.0 mm, Top/Bottom: 13.0 mm; usable area ~181 × 253 mm) — North American standard.
+- **Davo:** 240.0 × 285.0 mm (Left: 25.0 mm, Right: 10.0 mm, Top/Bottom: 13.5 mm; usable area ~205 × 258 mm) — Standard Davo album sheets.
+- **Schaubek:** 276.0 × 292.0 mm (Left: 28.0 mm, Right: 15.0 mm, Top/Bottom: 13.5 mm; usable area ~233 × 265 mm) — Screw-post and springback Schaubek album sheets.
+- **Scott Specialty:** 10" × 11.5" / 254.0 × 292.0 mm (Left: 25.0 mm, Right: 13.0 mm, Top/Bottom: 13.5 mm) — Standard three-ring / 2-post binder album sheets.
+- **US Legal:** 8.5" × 14" / 215.9 × 355.6 mm (Left: 22.0 mm, Right: 13.0 mm, Top/Bottom: 13.0 mm).
 - **Custom:** Unlocks manual entry of custom Width (mm) and Height (mm).
 
 #### Page Dimension Resolution Precedence
