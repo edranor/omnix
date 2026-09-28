@@ -76,25 +76,37 @@ fun CatalogPriceDialog(
     onDismissRequest: () -> Unit,
     onSavePrice: (ReferenceItemPriceModel, String?) -> Unit,
 ) {
-    val associatedPublishers =
-        remember(publishers, itemCatalogs) {
+    val eligiblePublishers =
+        remember(publishers) {
             publishers.filter { pub ->
+                !pub.code.equals("Col", ignoreCase = true) &&
+                    !pub.name.equals("Colnect", ignoreCase = true)
+            }
+        }
+
+    val associatedPublishers =
+        remember(eligiblePublishers, itemCatalogs) {
+            eligiblePublishers.filter { pub ->
                 itemCatalogs.any { ref ->
                     ref.code == pub.id || ref.code == pub.code || ref.name.equals(pub.name, ignoreCase = true)
                 }
             }
         }
     val otherPublishers =
-        remember(publishers, associatedPublishers) {
-            publishers.filter { it !in associatedPublishers }
+        remember(eligiblePublishers, associatedPublishers) {
+            eligiblePublishers.filter { it !in associatedPublishers }
         }
 
-    var selectedPublisherId by remember(priceToEdit) { mutableStateOf(priceToEdit?.publisherId) }
+    val defaultPublisherId =
+        priceToEdit?.publisherId
+            ?: associatedPublishers.firstOrNull()?.id
+            ?: eligiblePublishers.firstOrNull()?.id
+    var selectedPublisherId by remember(priceToEdit) { mutableStateOf(defaultPublisherId) }
     var publisherExpanded by remember { mutableStateOf(false) }
 
     val isSelectedPublisherAssociated =
         remember(selectedPublisherId, associatedPublishers) {
-            selectedPublisherId == null || associatedPublishers.any { it.id == selectedPublisherId }
+            selectedPublisherId != null && associatedPublishers.any { it.id == selectedPublisherId }
         }
 
     var newCatalogNumber by remember(priceToEdit) { mutableStateOf("") }
@@ -120,11 +132,13 @@ fun CatalogPriceDialog(
 
     var sourceNotes by remember(priceToEdit) { mutableStateOf(priceToEdit?.sourceNotes ?: "") }
 
+    val isPublisherValid = selectedPublisherId != null
     val parsedPrice = priceText.toDoubleOrNull()
     val isPriceValid = parsedPrice != null && parsedPrice > 0.0
     val parsedDateNum = remember(priceDate) { ReferenceItemPriceModel.parseDateNum(priceDate) }
     val isDateValid = parsedDateNum != null
-    val isFormValid = isPriceValid && isDateValid
+    val isCatalogRefValid = isSelectedPublisherAssociated || newCatalogNumber.trim().isNotBlank()
+    val isFormValid = isPublisherValid && isPriceValid && isDateValid && isCatalogRefValid
 
     AlertDialog(
         onDismissRequest = onDismissRequest,
@@ -144,12 +158,12 @@ fun CatalogPriceDialog(
                     expanded = publisherExpanded,
                     onExpandedChange = { publisherExpanded = it },
                 ) {
-                    val pubName = publishers.find { it.id == selectedPublisherId }?.name ?: "None / General"
+                    val pubName = eligiblePublishers.find { it.id == selectedPublisherId }?.name ?: "Select Publisher"
                     OutlinedTextField(
                         value = pubName,
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("Publisher") },
+                        label = { Text("Publisher *") },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = publisherExpanded) },
                         modifier =
                             Modifier
@@ -160,15 +174,7 @@ fun CatalogPriceDialog(
                         expanded = publisherExpanded,
                         onDismissRequest = { publisherExpanded = false },
                     ) {
-                        DropdownMenuItem(
-                            text = { Text("None / General") },
-                            onClick = {
-                                selectedPublisherId = null
-                                publisherExpanded = false
-                            },
-                        )
                         if (associatedPublishers.isNotEmpty()) {
-                            HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingExtraSmall))
                             Text(
                                 text = "Item's Catalogs",
                                 style = MaterialTheme.typography.labelSmall,
@@ -199,8 +205,8 @@ fun CatalogPriceDialog(
                             }
                         }
                         if (otherPublishers.isNotEmpty()) {
-                            HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingExtraSmall))
                             if (associatedPublishers.isNotEmpty()) {
+                                HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingExtraSmall))
                                 Text(
                                     text = "Other Publishers",
                                     style = MaterialTheme.typography.labelSmall,
@@ -226,14 +232,20 @@ fun CatalogPriceDialog(
                 }
 
                 if (selectedPublisherId != null && !isSelectedPublisherAssociated) {
-                    val pub = publishers.find { it.id == selectedPublisherId }
+                    val pub = eligiblePublishers.find { it.id == selectedPublisherId }
+                    val isRefBlank = newCatalogNumber.trim().isBlank()
                     OutlinedTextField(
                         value = newCatalogNumber,
                         onValueChange = { newCatalogNumber = it },
-                        label = { Text("Catalog Reference / Number (Optional)") },
+                        label = { Text("Catalog Reference / Number *") },
                         placeholder = { Text("e.g. ${pub?.code ?: "Cat"} 123") },
+                        isError = isRefBlank,
                         supportingText = {
-                            Text("If provided, this reference will be added to the stamp's catalogs.")
+                            if (isRefBlank) {
+                                Text("Required for catalogs not yet on this stamp", color = MaterialTheme.colorScheme.error)
+                            } else {
+                                Text("This reference will be added to the stamp's catalogs.")
+                            }
                         },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,

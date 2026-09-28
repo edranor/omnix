@@ -2,6 +2,8 @@ package org.edranor.omnix.feature.catalog.ui
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -241,9 +243,10 @@ class CatalogReferencesLayoutTest {
             MaterialTheme {
                 CatalogPriceDialog(
                     referenceItemId = "ref-1",
-                    publishers = emptyList(),
+                    publishers = listOf(PublisherModel("pub_sc", "SC", "Scott")),
                     conditions = emptyList(),
                     currencies = emptyList(),
+                    itemCatalogs = listOf(CatalogReference("pub_sc", "Scott", "SC 100")),
                     onDismissRequest = {},
                     onSavePrice = { price, _ -> saved = price },
                 )
@@ -257,20 +260,23 @@ class CatalogReferencesLayoutTest {
         assertEquals(50.0, saved.price)
         assertEquals("2024", saved.priceDate)
         assertEquals(20240101L, saved.priceDateNum)
+        assertEquals("pub_sc", saved.publisherId)
     }
 
     @Test
-    fun testCatalogPriceDialog_groupsPublishersAndAllowsEnteringNewCatalogReference() {
+    fun testCatalogPriceDialog_groupsPublishersAndRequiresCatalogReferenceForNewPublishers() {
         var savedPrice: org.edranor.omnix.feature.catalog.domain.ReferenceItemPriceModel? = null
         var savedRef: String? = null
 
         val pubs =
             listOf(
+                PublisherModel("pub_col", "Col", "Colnect"),
                 PublisherModel("pub_mi", "MI", "Michel"),
                 PublisherModel("pub_sg", "SG", "Stanley Gibbons"),
             )
         val itemRefs =
             listOf(
+                CatalogReference(code = "pub_col", name = "Colnect", value = "1001"),
                 CatalogReference(code = "pub_mi", name = "Michel", value = "123"),
             )
 
@@ -292,7 +298,11 @@ class CatalogReferencesLayoutTest {
         }
 
         // Open publisher dropdown
-        composeTestRule.onNodeWithText("Publisher").performClick()
+        composeTestRule.onNodeWithText("Publisher *").performClick()
+
+        // Colnect must NOT appear anywhere in the valuation publisher dropdown
+        composeTestRule.onNodeWithText("Colnect").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Colnect (1001)").assertDoesNotExist()
 
         // Associated section and items
         composeTestRule.onNodeWithText("Item's Catalogs").assertIsDisplayed()
@@ -305,12 +315,20 @@ class CatalogReferencesLayoutTest {
         // Select Stanley Gibbons (which is not in itemCatalogs)
         composeTestRule.onNodeWithText("Stanley Gibbons").performClick()
 
-        // Verify the optional catalog reference input appears
-        composeTestRule.onNodeWithText("Catalog Reference / Number (Optional)").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Catalog Reference / Number (Optional)").performTextInput("SG 999")
+        // Verify the mandatory catalog reference input appears
+        composeTestRule.onNodeWithText("Catalog Reference / Number *").assertIsDisplayed()
 
         // Enter price
         composeTestRule.onNodeWithText("Price Amount").performTextInput("120.0")
+
+        // Save should be disabled because catalog reference is mandatory for unassociated publisher
+        composeTestRule.onNodeWithText("Save").assertIsNotEnabled()
+
+        // Type catalog reference
+        composeTestRule.onNodeWithText("Catalog Reference / Number *").performTextInput("SG 999")
+
+        // Save is now enabled
+        composeTestRule.onNodeWithText("Save").assertIsEnabled()
         composeTestRule.onNodeWithText("Save").performClick()
 
         assertNotNull(savedPrice)
