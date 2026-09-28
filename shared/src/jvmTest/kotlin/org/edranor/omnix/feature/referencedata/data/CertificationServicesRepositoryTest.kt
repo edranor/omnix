@@ -24,7 +24,6 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.Json
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.referencedata.domain.CertificationServiceModel
 import org.edranor.omnix.feature.referencedata.domain.repository.CertificationServicesRepository
@@ -232,37 +231,76 @@ class CertificationServicesRepositoryTest {
         val rawJson = CertificationServicesRepositoryImpl.loadCertificationServicesJson()
         assertTrue(rawJson.isNotBlank())
 
-        val json = Json { ignoreUnknownKeys = true }
-        val parsedServices = json.decodeFromString<List<CertificationServiceModel>>(rawJson)
-        assertEquals(14, parsedServices.size)
-
+        val parsedServices = CertificationServicesRepositoryImpl.parseCertificationServicesJson(rawJson)
         val defaultServices = CertificationServicesRepositoryImpl.DEFAULT_SERVICES
         val fallbackServices = CertificationServicesRepositoryImpl.FALLBACK_DEFAULT_SERVICES
 
+        assertEquals(14, parsedServices.size)
         assertEquals(14, defaultServices.size)
         assertEquals(14, fallbackServices.size)
 
-        for (i in parsedServices.indices) {
-            val parsed = parsedServices[i]
-            val fallback = fallbackServices[i]
-            assertEquals(parsed.code, fallback.code)
-            assertEquals(parsed.name, fallback.name)
-            assertEquals(parsed.categoryId, fallback.categoryId)
-            assertEquals(parsed.websiteUrl, fallback.websiteUrl)
-            assertEquals(parsed.verificationUrlPattern, fallback.verificationUrlPattern)
-        }
+        assertEquals(fallbackServices, parsedServices)
+        assertEquals(fallbackServices, defaultServices)
     }
 
     @Test
-    fun testFallbackWhenJsonMalformed() {
-        val json = Json { ignoreUnknownKeys = true }
-        val result =
-            try {
-                json.decodeFromString<List<CertificationServiceModel>>("invalid json")
-            } catch (_: Exception) {
-                CertificationServicesRepositoryImpl.FALLBACK_DEFAULT_SERVICES
-            }
+    fun testParseCertificationServicesJson_malformedFallback() {
+        val result = CertificationServicesRepositoryImpl.parseCertificationServicesJson("invalid json")
         assertEquals(14, result.size)
-        assertEquals("PSA", result.first().code)
+        assertEquals(CertificationServicesRepositoryImpl.FALLBACK_DEFAULT_SERVICES, result)
+    }
+
+    @Test
+    fun testParseCertificationServicesJson_blankFallback() {
+        val emptyResult = CertificationServicesRepositoryImpl.parseCertificationServicesJson("")
+        val whitespaceResult = CertificationServicesRepositoryImpl.parseCertificationServicesJson("   \n\t  ")
+        assertEquals(CertificationServicesRepositoryImpl.FALLBACK_DEFAULT_SERVICES, emptyResult)
+        assertEquals(CertificationServicesRepositoryImpl.FALLBACK_DEFAULT_SERVICES, whitespaceResult)
+    }
+
+    @Test
+    fun testParseCertificationServicesJson_unknownKeysIgnored() {
+        val jsonWithUnknownKeys =
+            """
+            [
+              {
+                "code": "TEST",
+                "name": "Test Service",
+                "unknownField": 12345,
+                "anotherUnknown": { "subField": true }
+              }
+            ]
+            """.trimIndent()
+        val result = CertificationServicesRepositoryImpl.parseCertificationServicesJson(jsonWithUnknownKeys)
+        assertEquals(1, result.size)
+        assertEquals("TEST", result[0].code)
+        assertEquals("Test Service", result[0].name)
+        assertNull(result[0].categoryId)
+        assertNull(result[0].websiteUrl)
+        assertNull(result[0].verificationUrlPattern)
+    }
+
+    @Test
+    fun testParseCertificationServicesJson_validCustomServices() {
+        val customJson =
+            """
+            [
+              {
+                "code": "XYZ",
+                "name": "XYZ Grading",
+                "categoryId": "coins",
+                "websiteUrl": "https://xyz.com",
+                "verificationUrlPattern": "https://xyz.com/verify/{certNumber}"
+              }
+            ]
+            """.trimIndent()
+        val result = CertificationServicesRepositoryImpl.parseCertificationServicesJson(customJson)
+        assertEquals(1, result.size)
+        val service = result[0]
+        assertEquals("XYZ", service.code)
+        assertEquals("XYZ Grading", service.name)
+        assertEquals("coins", service.categoryId)
+        assertEquals("https://xyz.com", service.websiteUrl)
+        assertEquals("https://xyz.com/verify/{certNumber}", service.verificationUrlPattern)
     }
 }

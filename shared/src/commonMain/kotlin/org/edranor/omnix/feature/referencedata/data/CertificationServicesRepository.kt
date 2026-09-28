@@ -128,11 +128,25 @@ class CertificationServicesRepositoryImpl(
             }
 
         /**
+         * Parses certification services JSON string, falling back to [FALLBACK_DEFAULT_SERVICES] if malformed or blank.
+         */
+        fun parseCertificationServicesJson(jsonContent: String): List<CertificationServiceModel> =
+            try {
+                if (jsonContent.isBlank()) {
+                    FALLBACK_DEFAULT_SERVICES
+                } else {
+                    json.decodeFromString<List<CertificationServiceModel>>(jsonContent)
+                }
+            } catch (_: Exception) {
+                FALLBACK_DEFAULT_SERVICES
+            }
+
+        /**
          * Default certification services loaded dynamically from composeResources, falling back to static definitions.
          */
         val DEFAULT_SERVICES: List<CertificationServiceModel> by lazy {
             try {
-                json.decodeFromString<List<CertificationServiceModel>>(loadCertificationServicesJson())
+                parseCertificationServicesJson(loadCertificationServicesJson())
             } catch (_: Exception) {
                 FALLBACK_DEFAULT_SERVICES
             }
