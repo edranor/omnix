@@ -917,7 +917,7 @@ fun PageVisualPreview(
                                         if (item != null && onLoadImageBlob != null && !effectiveImagePath.isNullOrBlank()) {
                                             val colorFilter =
                                                 if (isMissing) {
-                                                    createLightMonochromeColorFilter()
+                                                    createMonochromeColorFilter()
                                                 } else {
                                                     null
                                                 }
@@ -1115,25 +1115,9 @@ fun PageVisualPreview(
 }
 
 /**
- * Creates a desaturated, high-key (substantially lighter) ColorMatrix for missing reference items.
- *
- * Compresses dynamic contrast and lifts baseline luminance so that dark inks, engravings, and
- * silhouettes render as a soft, pale monochrome watermark rather than a heavy black graphic.
+ * Creates a desaturated monochrome greyscale ColorFilter for missing reference items in progress mode.
  */
-private fun createLightMonochromeColorFilter(): ColorFilter {
-    val contrast = 0.35f
-    val brightness = 145f
-    val r = 0.213f * contrast
-    val g = 0.715f * contrast
-    val b = 0.072f * contrast
-    val matrix =
-        ColorMatrix(
-            floatArrayOf(
-                r, g, b, 0f, brightness,
-                r, g, b, 0f, brightness,
-                r, g, b, 0f, brightness,
-                0f, 0f, 0f, 1f, 0f,
-            ),
-        )
+private fun createMonochromeColorFilter(): ColorFilter {
+    val matrix = ColorMatrix().apply { setToSaturation(0f) }
     return ColorFilter.colorMatrix(matrix)
 }
