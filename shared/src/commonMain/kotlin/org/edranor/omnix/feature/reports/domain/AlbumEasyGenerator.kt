@@ -81,7 +81,11 @@ class AlbumEasyGenerator(
                                         if (element.height == null) h = parsed.second
                                     }
                                 }
+                            } else {
+                                title = (element.referenceTitle ?: "").replace("\"", "\\\"")
                             }
+                        } else if (element.elementType == PageElementType.ITEM) {
+                            title = (element.referenceTitle ?: "").replace("\"", "\\\"")
                         } else if (element.elementType == PageElementType.VSPACER) {
                             val vHeight = element.height ?: element.width ?: 10.0
                             h = vHeight
@@ -99,7 +103,13 @@ class AlbumEasyGenerator(
                             }
 
                         val isParagraph = element.elementType == PageElementType.PARAGRAPH
-                        val fontFam = element.fontFamily ?: page.fontFamily ?: "HN"
+                        val effectiveFontFamily =
+                            if (element.elementType == PageElementType.ITEM && element.fontFamily?.toLongOrNull() != null) {
+                                null
+                            } else {
+                                element.fontFamily
+                            }
+                        val fontFam = effectiveFontFamily ?: page.fontFamily ?: "HN"
                         val fontSizeVal = element.fontSize ?: page.fontSize ?: 10.0
 
                         val rawColors = refItem?.details?.get("Colors") ?: refItem?.details?.get("Color")
@@ -168,26 +178,26 @@ class AlbumEasyGenerator(
                             "paragraph_text" to paragraphText,
                             "text_content" to if (isParagraph) paragraphText else escapedText,
                             "text_alignment" to if (isParagraph) paragraphAlignment else (element.textAlignment?.code ?: "CENTER"),
-                            "font_family" to (element.fontFamily ?: page.fontFamily ?: "HN"),
+                            "font_family" to (effectiveFontFamily ?: page.fontFamily ?: "HN"),
                             "font_size" to (element.fontSize ?: page.fontSize ?: 10.0),
-                            "font" to (element.fontFamily ?: page.fontFamily ?: "HN"),
+                            "font" to (effectiveFontFamily ?: page.fontFamily ?: "HN"),
                             "fontsize" to (element.fontSize ?: page.fontSize ?: 10.0),
-                            "fontFamily" to (element.fontFamily ?: page.fontFamily ?: "HN"),
+                            "fontFamily" to (effectiveFontFamily ?: page.fontFamily ?: "HN"),
                             "fontSize" to (element.fontSize ?: page.fontSize ?: 10.0),
                             "item" to effectiveRefItem,
                             "catalog_code" to (refItem?.catalogCode ?: ""),
-                            "issue_year" to (refItem?.issueYear ?: ""),
-                            "issue_date" to (refItem?.issueDate ?: ""),
+                            "issue_year" to (refItem?.issueYear ?: element.referenceYear ?: ""),
+                            "issue_date" to (refItem?.issueDate ?: element.referenceDate ?: ""),
                             "face_value" to formattedFaceValue,
                             "faceValue" to formattedFaceValue,
-                            "raw_face_value" to (refItem?.faceValue ?: ""),
-                            "rawFaceValue" to (refItem?.faceValue ?: ""),
+                            "raw_face_value" to (refItem?.faceValue ?: element.referenceFaceValue ?: ""),
+                            "rawFaceValue" to (refItem?.faceValue ?: element.referenceFaceValue ?: ""),
                             "display_face_value" to formattedFaceValue,
                             "displayFaceValue" to formattedFaceValue,
                             "colors" to wrappedColors,
                             "wrapped_colors" to wrappedColors,
-                            "country" to (refItem?.countryName ?: ""),
-                            "country_name" to (refItem?.countryName ?: ""),
+                            "country" to (refItem?.countryName ?: element.referenceCountryName ?: ""),
+                            "country_name" to (refItem?.countryName ?: element.referenceCountryName ?: ""),
                             "country_short_name" to (refItem?.countryShortName ?: ""),
                             "category_name" to (refItem?.categoryName ?: ""),
                             "category_code" to (refItem?.categoryCode ?: ""),

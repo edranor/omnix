@@ -38,14 +38,18 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.launch
 import org.edranor.omnix.feature.reports.domain.PageModel
+import org.edranor.omnix.feature.reports.domain.PageSetExportSummary
 import org.edranor.omnix.feature.reports.presentation.PageSetEditorViewModel
 import org.edranor.omnix.feature.reports.ui.components.PageSetEditorTopAppBar
 import org.edranor.omnix.feature.reports.ui.components.PageSetPageCard
 import org.edranor.omnix.feature.reports.ui.dialogs.EditPageAttributesDialog
 import org.edranor.omnix.feature.reports.ui.dialogs.EditPageSetDialog
+import org.edranor.omnix.feature.reports.ui.dialogs.ExportPageSetDialog
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.pageUpDownScroll
 
@@ -68,8 +72,19 @@ fun PageSetEditorScreen(
 
     var pageToEdit by remember { mutableStateOf<PageModel?>(null) }
     var showEditPageSetDialog by remember { mutableStateOf(false) }
+    var exportSummary by remember { mutableStateOf<PageSetExportSummary?>(null) }
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    val exportLauncher =
+        rememberPageSetExportLauncher { success, path ->
+            if (success && path != null) {
+                scope.launch {
+                    snackbarHostState.showSnackbar("Page set exported successfully to $path")
+                }
+            }
+        }
 
     LaunchedEffect(pageSetId) {
         viewModel.processIntent(PageSetEditorViewModel.Intent.LoadPageSet(pageSetId))
@@ -119,6 +134,23 @@ fun PageSetEditorScreen(
         )
     }
 
+    exportSummary?.let { summary ->
+        ExportPageSetDialog(
+            summary = summary,
+            onDismiss = { exportSummary = null },
+            onExport = { includeBundle ->
+                exportSummary = null
+                scope.launch {
+                    val exportResult = viewModel.exportPageSet(includeBundle)
+                    if (exportResult != null) {
+                        val (fileName, jsonContent) = exportResult
+                        exportLauncher(jsonContent, fileName)
+                    }
+                }
+            },
+        )
+    }
+
     Scaffold(
         snackbarHost = {
             SnackbarHost(hostState = snackbarHostState) { data ->
@@ -139,6 +171,14 @@ fun PageSetEditorScreen(
                 onOpenPageSetSettings = { showEditPageSetDialog = true },
                 onGeneratePdf = { viewModel.processIntent(PageSetEditorViewModel.Intent.GeneratePdf) },
                 onAddPage = { pageSet?.id?.let { viewModel.processIntent(PageSetEditorViewModel.Intent.AddPage(it)) } },
+                onExportPageSet = {
+                    scope.launch {
+                        val summary = viewModel.getExportSummary()
+                        if (summary != null) {
+                            exportSummary = summary
+                        }
+                    }
+                },
             )
         },
     ) { paddingValues ->

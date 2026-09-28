@@ -21,6 +21,7 @@ import androidx.compose.foundation.background
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -47,6 +48,7 @@ fun PageSetEditorTopAppBar(
     onOpenPageSetSettings: () -> Unit,
     onGeneratePdf: () -> Unit,
     onAddPage: () -> Unit,
+    onExportPageSet: (() -> Unit)? = null,
 ) {
     TopAppBar(
         title = { Text(pageSet?.name ?: "Loading Page Set...") },
@@ -56,6 +58,11 @@ fun PageSetEditorTopAppBar(
             }
         },
         actions = {
+            if (onExportPageSet != null) {
+                IconButton(onClick = onExportPageSet) {
+                    Icon(imageVector = Icons.Outlined.Download, contentDescription = "Export Page Set")
+                }
+            }
             IconButton(onClick = onOpenPageSetSettings) {
                 Icon(imageVector = Icons.Outlined.Tune, contentDescription = "Page Set Settings")
             }

@@ -151,43 +151,7 @@ class JsonExporter(
     ): String {
         val categoryName = categoriesRepository.getAllCategories().first().find { it.id == categoryId }?.name ?: "Unknown"
 
-        val categories = categoriesRepository.getAllCategories().first()
-        val categoryMap = categories.associateBy { it.id }
-
-        val countries = countriesRepository.getAllCountries().first()
-        val countryMap = countries.associateBy { it.id }
-
-        val denominations = countriesRepository.getAllDenominations().first()
-        val denominationMap = denominations.associateBy { it.id }
-
-        val dataSources = dataSourcesRepository.getAllDataSources().first()
-        val dataSourceMap = dataSources.associateBy { it.id }
-
-        val publishers = publishersRepository.getAllPublishers().first()
-        val publisherMap = publishers.associateBy { it.id }
-
-        val exportItems =
-            items.map { item ->
-                val category = item.categoryId?.value?.let { categoryMap[it] }
-                val exportCategory =
-                    category?.let {
-                        ExportCategoryModel(it, it.defaultCatalogId?.let { id -> publisherMap[id] })
-                    }
-                val country = item.countryId?.value?.let { countryMap[it] }
-                val denomination = item.denominationId?.value?.let { denominationMap[it] }
-                val source = item.dataSourceId?.value?.let { dataSourceMap[it] }
-
-                val exportImages = getExportImages(item, includeImages)
-
-                OmnixExportItem(
-                    item = item,
-                    exportCategory = exportCategory,
-                    country = country,
-                    denomination = denomination,
-                    source = source,
-                    images = exportImages,
-                )
-            }
+        val exportItems = buildExportItems(items, includeImages)
 
         val settingsMap = databaseSettingsRepository.getAllSettings()
 
@@ -228,6 +192,55 @@ class JsonExporter(
             }
 
         return json.encodeToString(exportData)
+    }
+
+    /**
+     * Builds a list of [OmnixExportItem]s enriched with reference data and images.
+     *
+     * @param items List of reference items to enrich.
+     * @param includeImages Whether to embed image records as Base-64.
+     * @return List of [OmnixExportItem].
+     */
+    suspend fun buildExportItems(
+        items: List<ReferenceItemModel>,
+        includeImages: Boolean = true,
+    ): List<OmnixExportItem> {
+        val categories = categoriesRepository.getAllCategories().first()
+        val categoryMap = categories.associateBy { it.id }
+
+        val countries = countriesRepository.getAllCountries().first()
+        val countryMap = countries.associateBy { it.id }
+
+        val denominations = countriesRepository.getAllDenominations().first()
+        val denominationMap = denominations.associateBy { it.id }
+
+        val dataSources = dataSourcesRepository.getAllDataSources().first()
+        val dataSourceMap = dataSources.associateBy { it.id }
+
+        val publishers = publishersRepository.getAllPublishers().first()
+        val publisherMap = publishers.associateBy { it.id }
+
+        return items.map { item ->
+            val category = item.categoryId?.value?.let { categoryMap[it] }
+            val exportCategory =
+                category?.let {
+                    ExportCategoryModel(it, it.defaultCatalogId?.let { id -> publisherMap[id] })
+                }
+            val country = item.countryId?.value?.let { countryMap[it] }
+            val denomination = item.denominationId?.value?.let { denominationMap[it] }
+            val source = item.dataSourceId?.value?.let { dataSourceMap[it] }
+
+            val exportImages = getExportImages(item, includeImages)
+
+            OmnixExportItem(
+                item = item,
+                exportCategory = exportCategory,
+                country = country,
+                denomination = denomination,
+                source = source,
+                images = exportImages,
+            )
+        }
     }
 
     @OptIn(ExperimentalEncodingApi::class)

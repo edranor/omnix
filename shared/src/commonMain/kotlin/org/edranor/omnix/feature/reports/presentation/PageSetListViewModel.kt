@@ -29,6 +29,12 @@ import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
+import org.edranor.omnix.feature.reports.domain.PageSetExportBundle
+import org.edranor.omnix.feature.reports.domain.PageSetExportSummary
+import org.edranor.omnix.feature.reports.domain.PageSetExporter
+import org.edranor.omnix.feature.reports.domain.PageSetImportPreview
+import org.edranor.omnix.feature.reports.domain.PageSetImportResult
+import org.edranor.omnix.feature.reports.domain.PageSetImporter
 import org.edranor.omnix.feature.reports.domain.PageSetModel
 import org.edranor.omnix.feature.reports.domain.PageSizePreset
 import org.edranor.omnix.feature.reports.domain.SavedDatasetModel
@@ -61,10 +67,14 @@ typealias AlbumListViewState = PageSetListViewState
  *
  * @param pageSetRepository Repository for page set entities.
  * @param settingsRepository Repository for global application settings.
+ * @param pageSetExporter Exporter for generating portable page set layouts and bundles.
+ * @param pageSetImporter Importer for ingesting portable page set layouts and bundles.
  */
 class PageSetListViewModel(
     private val pageSetRepository: PageSetRepository,
     private val settingsRepository: SettingsRepository,
+    private val pageSetExporter: PageSetExporter? = null,
+    private val pageSetImporter: PageSetImporter? = null,
 ) : ViewModel() {
     private val externalToolsLauncher = ExternalToolsLauncher()
 
@@ -326,6 +336,95 @@ class PageSetListViewModel(
             } catch (e: Exception) {
                 e.printStackTrace()
                 _state.update { reduce(it, Action.SetMessage("Error updating page set: ${e.message}")) }
+            }
+        }
+    }
+
+    /**
+     * Inspects a page set and calculates high-level statistics for export dialog confirmation.
+     */
+    suspend fun getExportSummary(pageSetId: String): PageSetExportSummary? {
+        return try {
+            pageSetExporter?.getPageSetExportSummary(pageSetId)
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        }
+    }
+
+    /**
+     * Exports a page set to file, returning suggested filename and serialized JSON string.
+     */
+    suspend fun exportPageSet(
+        pageSetId: String,
+        includeBundle: Boolean,
+    ): Pair<String, String>? {
+        return try {
+            val exporter = pageSetExporter ?: return null
+            val summary = exporter.getPageSetExportSummary(pageSetId)
+            val fileName = exporter.getExportFileName(summary.pageSetName, includeBundle)
+            val jsonContent = exporter.exportPageSetJson(pageSetId, includeBundle)
+            fileName to jsonContent
+        } catch (e: Exception) {
+            e.printStackTrace()
+            _state.update { reduce(it, Action.SetMessage("Error exporting page set: ${e.message}")) }
+            null
+        }
+    }
+
+    /**
+     * Parses and validates raw JSON text into a [PageSetExportBundle].
+     */
+    fun parseBundle(jsonContent: String): Result<PageSetExportBundle> {
+        val importer = pageSetImporter ?: return Result.failure(IllegalStateException("Importer not available"))
+        return importer.parseBundle(jsonContent)
+    }
+
+    /**
+     * Previews a bundle prior to import.
+     */
+    suspend fun previewImport(bundle: PageSetExportBundle): PageSetImportPreview? {
+        return try {
+            pageSetImporter?.previewImport(bundle)
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        }
+    }
+
+    /**
+     * Imports an entire [PageSetExportBundle] into the database.
+     */
+    fun importPageSet(
+        bundle: PageSetExportBundle,
+        importMissingCatalogItems: Boolean,
+        onComplete: (PageSetImportResult) -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            try {
+                val importer = pageSetImporter ?: error("Importer not available")
+                val result = importer.importPageSet(bundle, importMissingCatalogItems)
+                processIntent(Action.LoadPageSets)
+                val statusMessage =
+                    if (result.itemsUnlinkedCount > 0) {
+                        "Imported '${result.pageSetName}' (${result.pageCount} pages, " +
+                            "${result.itemsLinkedCount} items linked, ${result.itemsUnlinkedCount} unlinked)."
+                    } else {
+                        "Imported '${result.pageSetName}' (${result.pageCount} pages, " +
+                            "${result.itemsLinkedCount} items linked)."
+                    }
+                _state.update {
+                    reduce(
+                        it,
+                        Action.SetMessage(statusMessage),
+                    )
+                }
+                onComplete(result)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                e.printStackTrace()
+                _state.update { reduce(it, Action.SetMessage("Error importing page set: ${e.message}")) }
             }
         }
     }

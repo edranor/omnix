@@ -137,6 +137,42 @@ interface ReferenceItemsRepository {
     ): String?
 
     /**
+     * Looks up a reference item ID by publisher code or name and code value.
+     *
+     * @param publisherCode The publisher code or name.
+     * @param codeValue The catalog number or code value.
+     * @param countryCode Optional country ISO code.
+     * @param countryName Optional country display name.
+     * @param categoryCode Optional category schema code or name.
+     * @return Reference item ID or null if not found.
+     */
+    fun getReferenceItemIdByPublisherCode(
+        publisherCode: String,
+        codeValue: String,
+        countryCode: String? = null,
+        countryName: String? = null,
+        categoryCode: String? = null,
+    ): String?
+
+    /**
+     * Looks up a reference item ID by natural attributes (Country, Year, Title, Category).
+     *
+     * @param countryCode Optional country ISO code.
+     * @param countryName Optional country display name.
+     * @param issueYear Optional issue year.
+     * @param title Collectible item title.
+     * @param categoryCode Optional category schema code or name.
+     * @return Reference item ID or null if not found.
+     */
+    fun getReferenceItemIdByNaturalKey(
+        countryCode: String?,
+        countryName: String?,
+        issueYear: Long?,
+        title: String,
+        categoryCode: String? = null,
+    ): String?
+
+    /**
      * Returns all distinct detail JSON keys present in the database.
      *
      * @param categoryId Optional category ID filter.

@@ -1,7 +1,7 @@
 # Omnix Page Set Export & Import Architecture Proposal
 
 > [!NOTE]
-> **Implementation Status: Proposed / In Backlog**
+> **Implementation Status: Implemented**
 > This proposal outlines the portable architecture for exporting and importing printable Page Sets (`.omnix-pageset.json` and `.omnix-pageset-bundle.json`) while resolving database reference item UIDs.
 
 ## Executive Summary

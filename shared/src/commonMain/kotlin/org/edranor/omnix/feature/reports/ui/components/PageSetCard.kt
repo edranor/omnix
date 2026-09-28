@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -53,6 +54,7 @@ fun PageSetCard(
     onEdit: (PageSetModel) -> Unit,
     onDelete: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onExport: ((PageSetModel) -> Unit)? = null,
 ) {
     Card(
         modifier =
@@ -93,6 +95,15 @@ fun PageSetCard(
                     contentDescription = "Edit Pages",
                     tint = MaterialTheme.colorScheme.primary,
                 )
+            }
+            if (onExport != null) {
+                IconButton(onClick = { onExport(pageSet) }) {
+                    Icon(
+                        imageVector = Icons.Outlined.Download,
+                        contentDescription = "Export Page Set",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             IconButton(onClick = { onEdit(pageSet) }) {
                 Icon(

@@ -93,6 +93,18 @@ class OmnixJsonImporter(
             return ImportResult(0, listOf("Invalid Omnix JSON format: missing or incorrect Source"))
         }
 
+        return importExportData(exportData)
+    }
+
+    /**
+     * Imports an [OmnixExportData] instance into the database.
+     *
+     * @param exportData The deserialized export payload.
+     * @return [ImportResult] containing count of imported items and any diagnostic errors.
+     */
+    @OptIn(ExperimentalEncodingApi::class)
+    @Suppress("LongMethod", "CyclomaticComplexMethod")
+    suspend fun importExportData(exportData: OmnixExportData): ImportResult {
         var fallbackCategoryId: String? = null
 
         fun getFallbackCategoryId(): String {

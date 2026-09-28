@@ -32,6 +32,8 @@ import org.edranor.omnix.feature.reports.domain.AlbumEasyGenerator
 import org.edranor.omnix.feature.reports.domain.AlbumEasyRunner
 import org.edranor.omnix.feature.reports.domain.PageImageResolver
 import org.edranor.omnix.feature.reports.domain.PageModel
+import org.edranor.omnix.feature.reports.domain.PageSetExportSummary
+import org.edranor.omnix.feature.reports.domain.PageSetExporter
 import org.edranor.omnix.feature.reports.domain.PageSetModel
 import org.edranor.omnix.feature.reports.domain.repository.PageSetRepository
 
@@ -44,6 +46,7 @@ import org.edranor.omnix.feature.reports.domain.repository.PageSetRepository
  * @param albumEasyRunner Runner invoking the external AlbumEasy executable.
  * @param imageRepository Optional repository for loading image blobs from database.
  * @param externalToolsLauncher Platform launcher for external editors and templates.
+ * @param pageSetExporter Optional exporter for generating portable page set layouts and bundles.
  */
 class PageSetEditorViewModel(
     private val pageSetRepository: PageSetRepository,
@@ -52,6 +55,7 @@ class PageSetEditorViewModel(
     private val albumEasyRunner: AlbumEasyRunner,
     private val imageRepository: ImageRepository? = null,
     private val externalToolsLauncher: ExternalToolsLauncher = ExternalToolsLauncher(),
+    private val pageSetExporter: PageSetExporter? = null,
 ) : ViewModel() {
     /**
      * User intents supported by [PageSetEditorViewModel].
@@ -382,6 +386,37 @@ class PageSetEditorViewModel(
             } else {
                 reduce(Action.SetMessage("Error: ${result.message}"))
             }
+        }
+    }
+
+    /**
+     * Inspects the current page set and calculates high-level statistics for export dialog confirmation.
+     */
+    suspend fun getExportSummary(): PageSetExportSummary? {
+        val currentSet = _pageSet.value ?: return null
+        return try {
+            pageSetExporter?.getPageSetExportSummary(currentSet.id)
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        }
+    }
+
+    /**
+     * Exports the current page set to file, returning suggested filename and serialized JSON string.
+     */
+    suspend fun exportPageSet(includeBundle: Boolean): Pair<String, String>? {
+        val currentSet = _pageSet.value ?: return null
+        return try {
+            val exporter = pageSetExporter ?: return null
+            val summary = exporter.getPageSetExportSummary(currentSet.id)
+            val fileName = exporter.getExportFileName(summary.pageSetName, includeBundle)
+            val jsonContent = exporter.exportPageSetJson(currentSet.id, includeBundle)
+            fileName to jsonContent
+        } catch (e: Exception) {
+            e.printStackTrace()
+            reduce(Action.SetMessage("Error exporting page set: ${e.message}"))
+            null
         }
     }
 }

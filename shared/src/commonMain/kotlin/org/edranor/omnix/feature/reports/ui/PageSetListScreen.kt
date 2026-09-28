@@ -45,16 +45,23 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+import org.edranor.omnix.feature.reports.domain.PageSetExportBundle
+import org.edranor.omnix.feature.reports.domain.PageSetExportSummary
+import org.edranor.omnix.feature.reports.domain.PageSetImportPreview
 import org.edranor.omnix.feature.reports.domain.PageSetModel
 import org.edranor.omnix.feature.reports.presentation.PageSetListViewModel
 import org.edranor.omnix.feature.reports.ui.components.PageSetCard
 import org.edranor.omnix.feature.reports.ui.components.PageSetTopAppBar
 import org.edranor.omnix.feature.reports.ui.dialogs.CreatePageSetDialog
 import org.edranor.omnix.feature.reports.ui.dialogs.EditPageSetDialog
+import org.edranor.omnix.feature.reports.ui.dialogs.ExportPageSetDialog
+import org.edranor.omnix.feature.reports.ui.dialogs.ImportPageSetConfirmationDialog
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.pageUpDownScroll
 import org.koin.compose.viewmodel.koinViewModel
@@ -79,6 +86,46 @@ fun PageSetListScreen(
     var pageSetToEdit by remember { mutableStateOf<PageSetModel?>(null) }
     var pageSetToDelete by remember { mutableStateOf<String?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    var exportSummary by remember { mutableStateOf<PageSetExportSummary?>(null) }
+    var exportPageSetId by remember { mutableStateOf<String?>(null) }
+    var pendingImportBundle by remember { mutableStateOf<PageSetExportBundle?>(null) }
+    var pendingImportPreview by remember { mutableStateOf<PageSetImportPreview?>(null) }
+
+    val exportLauncher =
+        rememberPageSetExportLauncher { success, path ->
+            if (success && path != null) {
+                scope.launch {
+                    snackbarHostState.showSnackbar("Page set exported successfully to $path")
+                }
+            }
+        }
+
+    val importLauncher =
+        rememberPageSetImportLauncher { content ->
+            if (content != null) {
+                val parseResult = viewModel.parseBundle(content)
+                parseResult.fold(
+                    onSuccess = { bundle ->
+                        scope.launch {
+                            val preview = viewModel.previewImport(bundle)
+                            if (preview != null) {
+                                pendingImportBundle = bundle
+                                pendingImportPreview = preview
+                            } else {
+                                snackbarHostState.showSnackbar("Failed to preview page set import.")
+                            }
+                        }
+                    },
+                    onFailure = { error ->
+                        scope.launch {
+                            snackbarHostState.showSnackbar("Invalid page set file: ${error.message}")
+                        }
+                    },
+                )
+            }
+        }
 
     LaunchedEffect(message) {
         message?.let {
@@ -169,6 +216,48 @@ fun PageSetListScreen(
         )
     }
 
+    exportSummary?.let { summary ->
+        ExportPageSetDialog(
+            summary = summary,
+            onDismiss = {
+                exportSummary = null
+                exportPageSetId = null
+            },
+            onExport = { includeBundle ->
+                val idToExport = exportPageSetId
+                exportSummary = null
+                exportPageSetId = null
+                if (idToExport != null) {
+                    scope.launch {
+                        val exportResult = viewModel.exportPageSet(idToExport, includeBundle)
+                        if (exportResult != null) {
+                            val (fileName, jsonContent) = exportResult
+                            exportLauncher(jsonContent, fileName)
+                        }
+                    }
+                }
+            },
+        )
+    }
+
+    pendingImportPreview?.let { preview ->
+        ImportPageSetConfirmationDialog(
+            preview = preview,
+            onDismiss = {
+                pendingImportPreview = null
+                pendingImportBundle = null
+            },
+            onConfirm = { importMissingCatalogItems ->
+                val bundle = pendingImportBundle
+                pendingImportPreview = null
+                pendingImportBundle = null
+                if (bundle != null) {
+                    viewModel.importPageSet(bundle, importMissingCatalogItems)
+                }
+            },
+        )
+    }
+
     Scaffold(
         snackbarHost = {
             SnackbarHost(hostState = snackbarHostState) { data ->
@@ -185,6 +274,7 @@ fun PageSetListScreen(
                 onManageTemplates = onManageTemplates,
                 onCreatePageSet = { showCreateDialog = true },
                 onBack = onBack,
+                onImportPageSet = { importLauncher() },
             )
         },
     ) { paddingValues ->
@@ -235,6 +325,15 @@ fun PageSetListScreen(
                             onViewPageSet = onViewPageSet,
                             onEdit = { pageSetToEdit = it },
                             onDelete = { pageSetToDelete = it },
+                            onExport = { set ->
+                                scope.launch {
+                                    val summary = viewModel.getExportSummary(set.id)
+                                    if (summary != null) {
+                                        exportSummary = summary
+                                        exportPageSetId = set.id
+                                    }
+                                }
+                            },
                         )
                     }
                 }

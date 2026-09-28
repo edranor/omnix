@@ -293,6 +293,38 @@ class ReferenceItemsRepositoryImpl(
         return queries.getReferenceItemIdBySource(sourceId, sourceRef).executeAsOneOrNull()
     }
 
+    override fun getReferenceItemIdByPublisherCode(
+        publisherCode: String,
+        codeValue: String,
+        countryCode: String?,
+        countryName: String?,
+        categoryCode: String?,
+    ): String? {
+        return queries.getReferenceItemIdByPublisherCode(
+            publisherCode = publisherCode,
+            codeValue = codeValue,
+            countryCode = countryCode,
+            countryName = countryName,
+            categoryCode = categoryCode,
+        ).executeAsOneOrNull()
+    }
+
+    override fun getReferenceItemIdByNaturalKey(
+        countryCode: String?,
+        countryName: String?,
+        issueYear: Long?,
+        title: String,
+        categoryCode: String?,
+    ): String? {
+        return queries.getReferenceItemIdByNaturalKey(
+            countryCode = countryCode,
+            countryName = countryName,
+            issueYear = issueYear,
+            title = title,
+            categoryCode = categoryCode,
+        ).executeAsOneOrNull()
+    }
+
     override suspend fun getDistinctDetailKeys(categoryId: String?): List<String> =
         withContext(dispatcher) {
             val detailsList = queries.getAllReferenceItemDetails(categoryId).executeAsList()

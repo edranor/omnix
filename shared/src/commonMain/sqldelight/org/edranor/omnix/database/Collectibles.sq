@@ -468,8 +468,8 @@ SELECT
     pe.image_path,
     pe.image_caption,
     pe.show_border,
-    ri.title AS reference_title,
-    ri.issue_year AS reference_year,
+    COALESCE(ri.title, CASE WHEN pe.element_type = 'ITEM' AND pe.reference_item_id IS NULL THEN pe.text_content ELSE NULL END) AS reference_title,
+    COALESCE(ri.issue_year, CASE WHEN pe.element_type = 'ITEM' AND pe.reference_item_id IS NULL AND pe.font_family GLOB '[0-9]*' THEN CAST(pe.font_family AS INTEGER) ELSE NULL END) AS reference_year,
     ri.issue_date AS reference_date,
     CASE
         WHEN ri.face_value IS NOT NULL AND ri.denomination_symbol IS NOT NULL AND ri.denomination_symbol != '' THEN
@@ -479,10 +479,11 @@ SELECT
                 ELSE ri.face_value || ri.denomination_symbol
             END
         WHEN ri.face_value IS NOT NULL THEN ri.face_value
+        WHEN pe.element_type = 'ITEM' AND pe.reference_item_id IS NULL THEN pe.image_caption
         ELSE NULL
     END AS reference_face_value,
     ri.country_name AS reference_country_name,
-    ri.primary_image_path AS reference_image_path
+    COALESCE(ri.primary_image_path, CASE WHEN pe.element_type = 'ITEM' AND pe.reference_item_id IS NULL THEN pe.image_path ELSE NULL END) AS reference_image_path
 FROM page_element pe
 LEFT JOIN reference_item_view ri ON pe.reference_item_id = ri.id;
 
@@ -948,6 +949,46 @@ SELECT * FROM reference_item_variant WHERE reference_item_id = ?;
 getReferenceItemIdBySource:
 SELECT id FROM reference_item WHERE data_source_id = ? AND data_source_item_id = ? LIMIT 1;
 
+getReferenceItemIdByPublisherCode:
+SELECT ripc.reference_item_id
+FROM reference_item_publisher_code ripc
+JOIN publisher p ON p.id = ripc.publisher_id
+JOIN reference_item ri ON ri.id = ripc.reference_item_id
+LEFT JOIN country c ON c.id = ri.country_id
+LEFT JOIN category_schema cs ON cs.id = ri.category_id
+WHERE (lower(p.code) = lower(:publisherCode) OR lower(p.name) = lower(:publisherCode) OR lower(p.id) = lower(:publisherCode))
+  AND lower(ripc.code_value) = lower(:codeValue)
+  AND (
+    (:countryCode IS NOT NULL AND lower(c.code) = lower(:countryCode))
+    OR (:countryName IS NOT NULL AND lower(c.name) = lower(:countryName))
+    OR (:countryCode IS NULL AND :countryName IS NULL)
+  )
+  AND (
+    :categoryCode IS NULL
+    OR lower(cs.code) = lower(:categoryCode)
+    OR lower(cs.name) = lower(:categoryCode)
+  )
+LIMIT 1;
+
+getReferenceItemIdByNaturalKey:
+SELECT ri.id
+FROM reference_item ri
+LEFT JOIN country c ON c.id = ri.country_id
+LEFT JOIN category_schema cs ON cs.id = ri.category_id
+WHERE (
+    (:countryCode IS NOT NULL AND lower(c.code) = lower(:countryCode))
+    OR (:countryName IS NOT NULL AND lower(c.name) = lower(:countryName))
+    OR (:countryCode IS NULL AND :countryName IS NULL)
+)
+AND (:issueYear IS NULL OR ri.issue_year = :issueYear)
+AND (
+    :categoryCode IS NULL
+    OR lower(cs.code) = lower(:categoryCode)
+    OR lower(cs.name) = lower(:categoryCode)
+)
+AND lower(trim(ri.title)) = lower(trim(:title))
+LIMIT 1;
+
 getReferenceItemByDataSourceItemId:
 SELECT id, category_id FROM reference_item WHERE data_source_item_id = ? LIMIT 1;
 
@@ -1371,7 +1412,7 @@ countImages:
 SELECT COUNT(*) FROM images;
 
 insertReferenceItemImage:
-INSERT INTO reference_item_image (id, reference_item_id, image_hash, original_filename, caption, is_primary, is_alt_image, sort_order)
+INSERT OR REPLACE INTO reference_item_image (id, reference_item_id, image_hash, original_filename, caption, is_primary, is_alt_image, sort_order)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?);
 
 getImagesForReferenceItem:

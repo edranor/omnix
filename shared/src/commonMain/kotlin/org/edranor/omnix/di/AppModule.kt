@@ -229,8 +229,56 @@ val appModule =
         factory { org.edranor.omnix.feature.reports.domain.AlbumEasyRunner() }
         factory { org.edranor.omnix.feature.reports.domain.AlbumEasyGenerator(get(), get(), getOrNull()) }
         factory { org.edranor.omnix.feature.reports.presentation.TemplateManagementViewModel(get(), get(), get()) }
-        factory { org.edranor.omnix.feature.reports.presentation.PageSetListViewModel(get(), get()) }
-        factory { org.edranor.omnix.feature.reports.presentation.PageSetEditorViewModel(get(), get(), get(), get(), getOrNull()) }
+        factory {
+            org.edranor.omnix.importer.OmnixJsonImporter(
+                categoriesRepository = get(),
+                countriesRepository = get(),
+                publishersRepository = get(),
+                referenceItemsRepository = get(),
+                dataSourcesRepository = get(),
+                inventoryRepository = getOrNull(),
+                variantsRepository = getOrNull(),
+                imageRepository = getOrNull(),
+                settingsRepository = getOrNull(),
+                currenciesRepository = getOrNull(),
+                certificationServicesRepository = getOrNull(),
+                savedDatasetsRepository = getOrNull(),
+            )
+        }
+        factory {
+            org.edranor.omnix.feature.reports.domain.PageSetExporter(
+                pageSetRepository = get(),
+                referenceItemsRepository = get(),
+                jsonExporter = get(),
+                savedDatasetsRepository = getOrNull(),
+            )
+        }
+        factory {
+            org.edranor.omnix.feature.reports.domain.PageSetImporter(
+                pageSetRepository = get(),
+                referenceItemsRepository = get(),
+                omnixJsonImporter = get(),
+                savedDatasetsRepository = getOrNull(),
+            )
+        }
+        factory {
+            org.edranor.omnix.feature.reports.presentation.PageSetListViewModel(
+                pageSetRepository = get(),
+                settingsRepository = get(),
+                pageSetExporter = getOrNull(),
+                pageSetImporter = getOrNull(),
+            )
+        }
+        factory {
+            org.edranor.omnix.feature.reports.presentation.PageSetEditorViewModel(
+                pageSetRepository = get(),
+                settingsRepository = get(),
+                albumEasyGenerator = get(),
+                albumEasyRunner = get(),
+                imageRepository = getOrNull(),
+                pageSetExporter = getOrNull(),
+            )
+        }
         factory { org.edranor.omnix.feature.reports.domain.PageSetAutoLayoutEngine(get()) }
         factory {
             org.edranor.omnix.feature.reports.presentation.PageEditorViewModel(
