@@ -20,7 +20,9 @@ package org.edranor.omnix.feature.reports.ui
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -32,6 +34,7 @@ import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.reports.domain.PageElementModel
 import org.edranor.omnix.feature.reports.domain.PageModel
 import org.edranor.omnix.feature.reports.domain.PageSetModel
+import org.edranor.omnix.feature.reports.presentation.ItemOwnershipInfo
 import org.edranor.omnix.feature.reports.ui.components.PageVisualPreview
 import org.edranor.omnix.feature.reports.ui.components.parseAlbumHeader
 import org.edranor.omnix.feature.reports.ui.components.parseHasBorder
@@ -829,5 +832,206 @@ class PageVisualPreviewTest {
         composeTestRule.onNodeWithText("Designed by Edmund Dulac (head) and Eric Gill (frame)").assertIsDisplayed()
         composeTestRule.onNodeWithText("GB 471").assertIsDisplayed()
         composeTestRule.onNodeWithText("1937").assertIsDisplayed()
+    }
+
+    @Test
+    fun testPageVisualPreview_displaysEmptyProgressChip_whenNoItems() {
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = emptyList(),
+                itemDetails = emptyMap(),
+            )
+        }
+
+        composeTestRule.onNodeWithTag("visual_preview_toolbar").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("progress_chip").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Progress: 0 / 0 owned (0%)").assertIsDisplayed()
+    }
+
+    @Test
+    fun testPageVisualPreview_displaysOwnershipProgressPercentage() {
+        val itemElem1 =
+            PageElementModel(
+                id = "elem_item_1",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "ITEM",
+                referenceItemId = "ref_1",
+                width = 25.0,
+                height = 30.0,
+            )
+        val itemElem2 =
+            PageElementModel(
+                id = "elem_item_2",
+                pageId = "page_1",
+                sequence = 2L,
+                elementType = "ITEM",
+                referenceItemId = "ref_2",
+                width = 25.0,
+                height = 30.0,
+            )
+        val stampItem1 =
+            ReferenceItemModel(
+                id = "ref_1",
+                title = "Item One",
+            )
+        val stampItem2 =
+            ReferenceItemModel(
+                id = "ref_2",
+                title = "Item Two",
+            )
+
+        val ownershipMap =
+            mapOf(
+                "ref_1" to ItemOwnershipInfo(isOwned = true),
+                "ref_2" to ItemOwnershipInfo(isOwned = false),
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(itemElem1, itemElem2),
+                itemDetails = mapOf("ref_1" to stampItem1, "ref_2" to stampItem2),
+                itemOwnership = ownershipMap,
+            )
+        }
+
+        composeTestRule.onNodeWithText("Progress: 1 / 2 owned (50%)").assertIsDisplayed()
+    }
+
+    @Test
+    fun testPageVisualPreview_togglesProgressModeAndSpecimenPhotos() {
+        var progressToggleCount = 0
+        var specimenToggleCount = 0
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = emptyList(),
+                itemDetails = emptyMap(),
+                progressModeEnabled = true,
+                showSpecimenPhotos = true,
+                onToggleProgressMode = { progressToggleCount++ },
+                onToggleShowSpecimenPhotos = { specimenToggleCount++ },
+            )
+        }
+
+        composeTestRule.onNodeWithTag("progress_chip").performClick()
+        assertEquals(1, progressToggleCount)
+
+        composeTestRule.onNodeWithTag("toggle_progress_mode").performClick()
+        assertEquals(2, progressToggleCount)
+
+        composeTestRule.onNodeWithTag("toggle_specimen_photos").performClick()
+        assertEquals(1, specimenToggleCount)
+    }
+
+    @Test
+    fun testPageVisualPreview_progressModeRendersMutedMountForMissingItem() {
+        val missingStampItem =
+            ReferenceItemModel(
+                id = "ref_missing",
+                title = "Missing 1d Red",
+                catalogCode = "GB 100",
+                issueYear = 1940L,
+            )
+        val itemElem =
+            PageElementModel(
+                id = "elem_missing",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "ITEM",
+                referenceItemId = "ref_missing",
+                width = 25.0,
+                height = 30.0,
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(itemElem),
+                itemDetails = mapOf("ref_missing" to missingStampItem),
+                progressModeEnabled = true,
+                itemOwnership = mapOf("ref_missing" to ItemOwnershipInfo(isOwned = false)),
+            )
+        }
+
+        // Mount and text are rendered
+        composeTestRule.onNodeWithText("GB 100").assertIsDisplayed()
+        composeTestRule.onNodeWithText("1940").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Progress: 0 / 1 owned (0%)").assertIsDisplayed()
+    }
+
+    @Test
+    fun testPageVisualPreview_specimenPhotosDisabled_whenProgressModeDisabled() {
+        var specimenToggleCount = 0
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = emptyList(),
+                itemDetails = emptyMap(),
+                progressModeEnabled = false,
+                showSpecimenPhotos = true,
+                onToggleProgressMode = {},
+                onToggleShowSpecimenPhotos = { specimenToggleCount++ },
+            )
+        }
+
+        composeTestRule.onNodeWithTag("toggle_specimen_photos").performClick()
+        assertEquals(0, specimenToggleCount)
+    }
+
+    @Test
+    fun testPageVisualPreview_rendersSpecimenPhoto_whenOwnedAndSpecimenAvailable() {
+        var requestedImageId: String? = null
+        val ownedStampItem =
+            ReferenceItemModel(
+                id = "ref_owned",
+                title = "Owned Stamp",
+                primaryImage = "db://image/catalog_img",
+            )
+        val itemElem =
+            PageElementModel(
+                id = "elem_owned",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "ITEM",
+                referenceItemId = "ref_owned",
+                width = 25.0,
+                height = 30.0,
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(itemElem),
+                itemDetails = mapOf("ref_owned" to ownedStampItem),
+                progressModeEnabled = true,
+                showSpecimenPhotos = true,
+                itemOwnership =
+                    mapOf(
+                        "ref_owned" to
+                            ItemOwnershipInfo(
+                                isOwned = true,
+                                specimenImageHash = "specimen_hash_xyz",
+                            ),
+                    ),
+                onLoadImageBlob = { id ->
+                    requestedImageId = id
+                    null
+                },
+            )
+        }
+
+        composeTestRule.waitForIdle()
+        assertEquals("specimen_hash_xyz", requestedImageId)
     }
 }

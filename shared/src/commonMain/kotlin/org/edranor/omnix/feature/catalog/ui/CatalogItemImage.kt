@@ -64,6 +64,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
@@ -115,6 +116,7 @@ fun parseImageBackground(bg: String?): Color {
  * @param targetSize Target max dimension in pixels for decoding image bitmaps.
  * @param interactionSource The interaction source for handling hover and click events.
  * @param matchImageAspect Whether to size the container surface to match the image aspect ratio with uniform contentPadding on all sides.
+ * @param colorFilter Optional color filter applied to the image rendering.
  */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
@@ -138,6 +140,7 @@ fun CatalogItemImage(
     targetSize: Int? = 512,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     matchImageAspect: Boolean = false,
+    colorFilter: ColorFilter? = null,
 ) {
     var loadedBlob by remember { mutableStateOf<ByteArray?>(null) }
     var imageResource by remember(imagePath) { mutableStateOf<Any?>(null) }
@@ -262,6 +265,7 @@ fun CatalogItemImage(
                         contentDescription = "Item Image",
                         contentScale = contentScale,
                         alignment = alignment,
+                        colorFilter = colorFilter,
                         filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -271,6 +275,7 @@ fun CatalogItemImage(
                         contentDescription = "Item Image",
                         contentScale = contentScale,
                         alignment = alignment,
+                        colorFilter = colorFilter,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }

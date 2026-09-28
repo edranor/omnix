@@ -21,14 +21,29 @@ import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.reports.domain.PageElementModel
+import org.edranor.omnix.feature.reports.domain.PageElementType
 import org.edranor.omnix.feature.reports.domain.PageModel
 import org.edranor.omnix.feature.reports.domain.PageSetModel
+
+/**
+ * Summary of reference item physical ownership and associated specimen photograph.
+ *
+ * @property isOwned True if the reference item is owned in inventory.
+ * @property specimenImageHash Optional image hash for the collector's owned specimen.
+ */
+data class ItemOwnershipInfo(
+    val isOwned: Boolean,
+    val specimenImageHash: String? = null,
+)
 
 /**
  * UI view state for the interactive page layout editor.
  *
  * @property elements Visual elements positioned on the page.
  * @property itemDetails Resolved reference item models keyed by reference item ID.
+ * @property itemOwnership Map of reference item IDs to ownership and specimen photo info.
+ * @property progressModeEnabled Whether visual progress mode (color owned, grayscale missing) is active.
+ * @property showSpecimenPhotos Whether to show personal specimen photos instead of catalog photos for owned items.
  * @property pageSet The parent page set model.
  * @property pages All pages in the parent page set.
  * @property message Transient status or notification message.
@@ -47,6 +62,9 @@ import org.edranor.omnix.feature.reports.domain.PageSetModel
 data class PageEditorViewState(
     val elements: List<PageElementModel> = emptyList(),
     val itemDetails: Map<String, ReferenceItemModel> = emptyMap(),
+    val itemOwnership: Map<String, ItemOwnershipInfo> = emptyMap(),
+    val progressModeEnabled: Boolean = false,
+    val showSpecimenPhotos: Boolean = true,
     val pageSet: PageSetModel? = null,
     val pages: List<PageModel> = emptyList(),
     val message: String? = null,
@@ -64,4 +82,26 @@ data class PageEditorViewState(
 ) {
     /** Deprecated alias for backwards compatibility during migration. */
     val album: PageSetModel? get() = pageSet
+
+    /** Total count of reference items positioned on the page. */
+    val totalReferenceItemsCount: Int
+        get() = elements.count { it.elementType == PageElementType.ITEM && !it.referenceItemId.isNullOrBlank() }
+
+    /** Count of reference items on the page that are owned in inventory. */
+    val ownedReferenceItemsCount: Int
+        get() =
+            elements.count {
+                it.elementType == PageElementType.ITEM &&
+                    !it.referenceItemId.isNullOrBlank() &&
+                    itemOwnership[it.referenceItemId]?.isOwned == true
+            }
+
+    /** Collection progress percentage for the page (0-100), zero-safe when empty. */
+    val progressPercentage: Int
+        get() =
+            if (totalReferenceItemsCount > 0) {
+                ((ownedReferenceItemsCount * 100) / totalReferenceItemsCount).coerceIn(0, 100)
+            } else {
+                0
+            }
 }

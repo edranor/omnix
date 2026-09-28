@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AutoStories
+import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Description
@@ -36,6 +37,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
@@ -81,6 +83,8 @@ fun PageEditorTopAppBar(
     onAddHorizontalSpacer: () -> Unit,
     onAddVerticalSpacer: () -> Unit,
     onAddLineBreak: () -> Unit,
+    progressModeEnabled: Boolean = false,
+    onToggleProgressMode: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var showAddMenu by remember { mutableStateOf(false) }
@@ -144,6 +148,12 @@ fun PageEditorTopAppBar(
                 text = "Generate PDF",
                 onClick = onGeneratePdf,
                 icon = Icons.Outlined.PictureAsPdf,
+            )
+            EditorTooltipIconButton(
+                text = if (progressModeEnabled) "Disable Progress Mode" else "Enable Progress Mode",
+                onClick = onToggleProgressMode,
+                icon = Icons.Outlined.Checklist,
+                tint = if (progressModeEnabled) MaterialTheme.colorScheme.primary else LocalContentColor.current,
             )
             TextButton(onClick = onApplyAutoLayout) {
                 Text("Auto-Layout", color = MaterialTheme.colorScheme.primary)
@@ -236,6 +246,7 @@ private fun EditorTooltipIconButton(
     onClick: () -> Unit,
     icon: ImageVector,
     enabled: Boolean = true,
+    tint: Color = LocalContentColor.current,
 ) {
     TooltipBox(
         positionProvider =
@@ -250,7 +261,7 @@ private fun EditorTooltipIconButton(
         state = rememberTooltipState(),
     ) {
         IconButton(onClick = onClick, enabled = enabled) {
-            Icon(imageVector = icon, contentDescription = text)
+            Icon(imageVector = icon, contentDescription = text, tint = tint)
         }
     }
 }

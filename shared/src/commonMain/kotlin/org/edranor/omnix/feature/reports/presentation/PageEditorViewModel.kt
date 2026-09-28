@@ -22,12 +22,14 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.utils.DefaultFileSystemManager
 import org.edranor.omnix.core.utils.DefaultPlatformProcessLauncher
@@ -270,7 +272,21 @@ class PageEditorViewModel(
 
         /** Reloads active template from disk. */
         object ReloadTemplate : Action
+
+        /** Toggles album page visual progress mode. */
+        object ToggleProgressMode : Action
+
+        /** Sets album page visual progress mode. */
+        data class SetProgressMode(val enabled: Boolean) : Action
+
+        /** Toggles display of collector specimen photos in progress mode. */
+        object ToggleShowSpecimenPhotos : Action
+
+        /** Sets display of collector specimen photos in progress mode. */
+        data class SetShowSpecimenPhotos(val show: Boolean) : Action
     }
+
+    private val activeOwnershipJobs = mutableMapOf<String, kotlinx.coroutines.Job>()
 
     init {
         viewModelScope.launch {
@@ -305,6 +321,63 @@ class PageEditorViewModel(
                     )
                 }
             }
+        }
+        viewModelScope.launch {
+            _state
+                .map { s ->
+                    s.elements
+                        .filter { it.elementType == PageElementType.ITEM }
+                        .mapNotNull { it.referenceItemId?.takeIf { id -> id.isNotBlank() } }
+                        .toSet()
+                }
+                .distinctUntilChanged()
+                .collect { currentIds ->
+                    val removedIds = activeOwnershipJobs.keys - currentIds
+                    for (id in removedIds) {
+                        activeOwnershipJobs.remove(id)?.cancel()
+                    }
+                    if (removedIds.isNotEmpty()) {
+                        _state.update { s ->
+                            s.copy(itemOwnership = s.itemOwnership - removedIds)
+                        }
+                    }
+
+                    for (id in currentIds) {
+                        if (!activeOwnershipJobs.containsKey(id)) {
+                            activeOwnershipJobs[id] =
+                                launch {
+                                    referenceItemsRepository.getInventorySummaryForReferenceItem(id).collect { summaries ->
+                                        if (!coroutineContext.isActive) return@collect
+                                        val ownedSummaries =
+                                            summaries.filter {
+                                                it.status.equals("OWNED", ignoreCase = true)
+                                            }
+                                        val isOwned = ownedSummaries.isNotEmpty()
+                                        val specimenHash =
+                                            ownedSummaries.firstNotNullOfOrNull { it.primaryImageHash?.takeIf { h -> h.isNotBlank() } }
+                                                ?: summaries.firstNotNullOfOrNull { it.primaryImageHash?.takeIf { h -> h.isNotBlank() } }
+
+                                        _state.update { s ->
+                                            if (s.elements.none { it.elementType == PageElementType.ITEM && it.referenceItemId == id }) {
+                                                s
+                                            } else {
+                                                s.copy(
+                                                    itemOwnership =
+                                                        s.itemOwnership + (
+                                                            id to
+                                                                ItemOwnershipInfo(
+                                                                    isOwned = isOwned,
+                                                                    specimenImageHash = specimenHash,
+                                                                )
+                                                        ),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                        }
+                    }
+                }
         }
     }
 
@@ -718,7 +791,17 @@ class PageEditorViewModel(
                     pickerSortQuery = action.dataset?.sortQuery ?: "",
                 )
             is Action.SetCustomFonts -> state.copy(customFonts = action.customFonts)
+            is Action.ToggleProgressMode -> state.copy(progressModeEnabled = !state.progressModeEnabled)
+            is Action.SetProgressMode -> state.copy(progressModeEnabled = action.enabled)
+            is Action.ToggleShowSpecimenPhotos -> state.copy(showSpecimenPhotos = !state.showSpecimenPhotos)
+            is Action.SetShowSpecimenPhotos -> state.copy(showSpecimenPhotos = action.show)
             else -> state
         }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        activeOwnershipJobs.values.forEach { it.cancel() }
+        activeOwnershipJobs.clear()
     }
 }

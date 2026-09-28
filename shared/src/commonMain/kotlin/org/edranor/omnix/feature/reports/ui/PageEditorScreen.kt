@@ -306,6 +306,8 @@ fun PageEditorScreen(
                     newLineBreakFontSize = ""
                     showAddLineBreakDialog = true
                 },
+                progressModeEnabled = state.progressModeEnabled,
+                onToggleProgressMode = { viewModel.processIntent(PageEditorViewModel.Action.ToggleProgressMode) },
             )
         },
     ) { paddingValues ->
@@ -336,6 +338,11 @@ fun PageEditorScreen(
                         page = pages.find { it.id == pageId },
                         elements = elements,
                         itemDetails = itemDetails,
+                        itemOwnership = state.itemOwnership,
+                        progressModeEnabled = state.progressModeEnabled,
+                        showSpecimenPhotos = state.showSpecimenPhotos,
+                        onToggleProgressMode = { viewModel.processIntent(PageEditorViewModel.Action.ToggleProgressMode) },
+                        onToggleShowSpecimenPhotos = { viewModel.processIntent(PageEditorViewModel.Action.ToggleShowSpecimenPhotos) },
                         onLoadImageBlob = { viewModel.loadImageBlob(it) },
                         templateContent = state.renderedMarkup.ifBlank { state.templateContent },
                         modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -362,6 +369,15 @@ fun PageEditorScreen(
                                 page = pages.find { it.id == pageId },
                                 elements = elements,
                                 itemDetails = itemDetails,
+                                itemOwnership = state.itemOwnership,
+                                progressModeEnabled = state.progressModeEnabled,
+                                showSpecimenPhotos = state.showSpecimenPhotos,
+                                onToggleProgressMode = { viewModel.processIntent(PageEditorViewModel.Action.ToggleProgressMode) },
+                                onToggleShowSpecimenPhotos = {
+                                    viewModel.processIntent(
+                                        PageEditorViewModel.Action.ToggleShowSpecimenPhotos,
+                                    )
+                                },
                                 onLoadImageBlob = { viewModel.loadImageBlob(it) },
                                 templateContent = state.renderedMarkup.ifBlank { state.templateContent },
                                 modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium),

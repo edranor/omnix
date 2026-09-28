@@ -36,6 +36,8 @@ import org.edranor.omnix.feature.reports.data.PageSetRepository
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.reports.domain.AlbumEasyGenerator
 import org.edranor.omnix.feature.reports.domain.AlbumEasyRunner
+import org.edranor.omnix.feature.reports.domain.PageElementModel
+import org.edranor.omnix.feature.reports.domain.PageElementType
 import org.edranor.omnix.feature.reports.domain.PageModel
 import org.edranor.omnix.feature.reports.domain.PageSetAutoLayoutEngine
 import org.edranor.omnix.feature.reports.domain.PageSetModel
@@ -44,6 +46,7 @@ import org.junit.Before
 import org.junit.Test
 import java.io.File
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -374,5 +377,305 @@ class PageEditorViewModelTest {
             assertEquals(ds, viewModel.state.value.pickerDataset)
             assertEquals("country = 'UK'", viewModel.state.value.pickerSearchQuery)
             assertEquals("year ASC", viewModel.state.value.pickerSortQuery)
+        }
+
+    @Test
+    fun testProgressModeTogglesAndExplicitSetters() =
+        runTest(testDispatcher) {
+            assertFalse(viewModel.state.value.progressModeEnabled)
+            assertTrue(viewModel.state.value.showSpecimenPhotos)
+
+            viewModel.processIntent(PageEditorViewModel.Action.ToggleProgressMode)
+            advanceUntilIdle()
+            assertTrue(viewModel.state.value.progressModeEnabled)
+
+            viewModel.processIntent(PageEditorViewModel.Action.ToggleProgressMode)
+            advanceUntilIdle()
+            assertFalse(viewModel.state.value.progressModeEnabled)
+
+            viewModel.processIntent(PageEditorViewModel.Action.SetProgressMode(true))
+            advanceUntilIdle()
+            assertTrue(viewModel.state.value.progressModeEnabled)
+
+            viewModel.processIntent(PageEditorViewModel.Action.ToggleShowSpecimenPhotos)
+            advanceUntilIdle()
+            assertFalse(viewModel.state.value.showSpecimenPhotos)
+
+            viewModel.processIntent(PageEditorViewModel.Action.ToggleShowSpecimenPhotos)
+            advanceUntilIdle()
+            assertTrue(viewModel.state.value.showSpecimenPhotos)
+
+            viewModel.processIntent(PageEditorViewModel.Action.SetShowSpecimenPhotos(false))
+            advanceUntilIdle()
+            assertFalse(viewModel.state.value.showSpecimenPhotos)
+        }
+
+    @Test
+    fun testProgressPercentageCalculationsZeroSafe() =
+        runTest(testDispatcher) {
+            val emptyState = PageEditorViewState()
+            assertEquals(0, emptyState.totalReferenceItemsCount)
+            assertEquals(0, emptyState.ownedReferenceItemsCount)
+            assertEquals(0, emptyState.progressPercentage)
+
+            val textElementsState =
+                PageEditorViewState(
+                    elements =
+                        listOf(
+                            PageElementModel(id = "1", pageId = "p", sequence = 1, elementType = PageElementType.TEXT),
+                            PageElementModel(id = "2", pageId = "p", sequence = 2, elementType = PageElementType.LINE_BREAK),
+                            PageElementModel(
+                                id = "3",
+                                pageId = "p",
+                                sequence = 3,
+                                elementType = PageElementType.ITEM,
+                                referenceItemId = "",
+                            ),
+                            PageElementModel(
+                                id = "4",
+                                pageId = "p",
+                                sequence = 4,
+                                elementType = PageElementType.IMAGE,
+                                referenceItemId = "ref_ignored",
+                            ),
+                        ),
+                )
+            assertEquals(0, textElementsState.totalReferenceItemsCount)
+            assertEquals(0, textElementsState.ownedReferenceItemsCount)
+            assertEquals(0, textElementsState.progressPercentage)
+
+            val mixedState =
+                PageEditorViewState(
+                    elements =
+                        listOf(
+                            PageElementModel(
+                                id = "1",
+                                pageId = "p",
+                                sequence = 1,
+                                elementType = PageElementType.ITEM,
+                                referenceItemId = "ref1",
+                            ),
+                            PageElementModel(
+                                id = "2",
+                                pageId = "p",
+                                sequence = 2,
+                                elementType = PageElementType.ITEM,
+                                referenceItemId = "ref2",
+                            ),
+                            PageElementModel(
+                                id = "3",
+                                pageId = "p",
+                                sequence = 3,
+                                elementType = PageElementType.ITEM,
+                                referenceItemId = "ref3",
+                            ),
+                            PageElementModel(
+                                id = "4",
+                                pageId = "p",
+                                sequence = 4,
+                                elementType = PageElementType.ITEM,
+                                referenceItemId = "ref4",
+                            ),
+                        ),
+                    itemOwnership =
+                        mapOf(
+                            "ref1" to ItemOwnershipInfo(isOwned = true),
+                            "ref2" to ItemOwnershipInfo(isOwned = true),
+                            "ref3" to ItemOwnershipInfo(isOwned = false),
+                        ),
+                )
+            assertEquals(4, mixedState.totalReferenceItemsCount)
+            assertEquals(2, mixedState.ownedReferenceItemsCount)
+            assertEquals(50, mixedState.progressPercentage)
+
+            val allOwnedState =
+                mixedState.copy(
+                    itemOwnership =
+                        mapOf(
+                            "ref1" to ItemOwnershipInfo(isOwned = true),
+                            "ref2" to ItemOwnershipInfo(isOwned = true),
+                            "ref3" to ItemOwnershipInfo(isOwned = true),
+                            "ref4" to ItemOwnershipInfo(isOwned = true),
+                        ),
+                )
+            assertEquals(4, allOwnedState.totalReferenceItemsCount)
+            assertEquals(4, allOwnedState.ownedReferenceItemsCount)
+            assertEquals(100, allOwnedState.progressPercentage)
+        }
+
+    @Test
+    fun testReactiveItemOwnershipObservation() =
+        runTest(testDispatcher) {
+            database.collectiblesQueries.insertCategory("cat_prog", "stamps", "Progress Test Category", "[]", "[]", null)
+            database.collectiblesQueries.insertReferenceItem(
+                id = "ref_prog_1",
+                data_source_id = null,
+                data_source_item_id = null,
+                category_id = "cat_prog",
+                country_id = null,
+                title = "Item 1",
+                issue_date = null,
+                issue_date_num = null,
+                issue_year = null,
+                face_value = null,
+                face_value_num = null,
+                denomination_id = null,
+                details = "{}",
+            )
+            database.collectiblesQueries.insertReferenceItem(
+                id = "ref_prog_2",
+                data_source_id = null,
+                data_source_item_id = null,
+                category_id = "cat_prog",
+                country_id = null,
+                title = "Item 2",
+                issue_date = null,
+                issue_date_num = null,
+                issue_year = null,
+                face_value = null,
+                face_value_num = null,
+                denomination_id = null,
+                details = "{}",
+            )
+            database.collectiblesQueries.insertReferenceItem(
+                id = "ref_prog_wanted",
+                data_source_id = null,
+                data_source_item_id = null,
+                category_id = "cat_prog",
+                country_id = null,
+                title = "Item Wanted",
+                issue_date = null,
+                issue_date_num = null,
+                issue_year = null,
+                face_value = null,
+                face_value_num = null,
+                denomination_id = null,
+                details = "{}",
+            )
+
+            // Seed inventory
+            database.collectiblesQueries.insertInventoryItem(
+                id = "inv_prog_1",
+                reference_item_id = "ref_prog_1",
+                condition_id = null,
+                status = "OWNED",
+                custom_attributes = "{}",
+                acquisition_date = null,
+                acquisition_date_num = null,
+                acquired_from = null,
+                sold_date = null,
+                sold_date_num = null,
+                disposition_notes = null,
+                sold_to = null,
+            )
+            database.collectiblesQueries.insertImageBlob("specimen_hash_1", byteArrayOf(1, 2, 3))
+            database.collectiblesQueries.insertInventoryItemImage(
+                id = "img_inv_1",
+                inventory_item_id = "inv_prog_1",
+                image_hash = "specimen_hash_1",
+                original_filename = "specimen.jpg",
+                caption = "Specimen 1",
+                is_primary = 1L,
+                sort_order = 0L,
+            )
+
+            database.collectiblesQueries.insertInventoryItem(
+                id = "inv_prog_2",
+                reference_item_id = "ref_prog_2",
+                condition_id = null,
+                status = "OWNED",
+                custom_attributes = "{}",
+                acquisition_date = null,
+                acquisition_date_num = null,
+                acquired_from = null,
+                sold_date = null,
+                sold_date_num = null,
+                disposition_notes = null,
+                sold_to = null,
+            )
+
+            database.collectiblesQueries.insertInventoryItem(
+                id = "inv_prog_3",
+                reference_item_id = "ref_prog_wanted",
+                condition_id = null,
+                status = "WANTED",
+                custom_attributes = "{}",
+                acquisition_date = null,
+                acquisition_date_num = null,
+                acquired_from = null,
+                sold_date = null,
+                sold_date_num = null,
+                disposition_notes = null,
+                sold_to = null,
+            )
+
+            val elements =
+                listOf(
+                    PageElementModel(
+                        id = "e1",
+                        pageId = "page1",
+                        sequence = 1,
+                        elementType = PageElementType.ITEM,
+                        referenceItemId = "ref_prog_1",
+                    ),
+                    PageElementModel(
+                        id = "e2",
+                        pageId = "page1",
+                        sequence = 2,
+                        elementType = PageElementType.ITEM,
+                        referenceItemId = "ref_prog_2",
+                    ),
+                    PageElementModel(
+                        id = "e3",
+                        pageId = "page1",
+                        sequence = 3,
+                        elementType = PageElementType.ITEM,
+                        referenceItemId = "ref_prog_wanted",
+                    ),
+                    PageElementModel(
+                        id = "e4",
+                        pageId = "page1",
+                        sequence = 4,
+                        elementType = PageElementType.ITEM,
+                        referenceItemId = "ref_prog_unowned",
+                    ),
+                    PageElementModel(
+                        id = "e_img",
+                        pageId = "page1",
+                        sequence = 5,
+                        elementType = PageElementType.IMAGE,
+                        referenceItemId = "ref_prog_img",
+                    ),
+                )
+            viewModel.processIntent(PageEditorViewModel.Action.SetElements(elements))
+            advanceUntilIdle()
+
+            val ownershipMap = viewModel.state.value.itemOwnership
+            assertTrue(ownershipMap.containsKey("ref_prog_1"))
+            assertTrue(ownershipMap["ref_prog_1"]?.isOwned == true)
+            assertEquals("specimen_hash_1", ownershipMap["ref_prog_1"]?.specimenImageHash)
+
+            assertTrue(ownershipMap.containsKey("ref_prog_2"))
+            assertTrue(ownershipMap["ref_prog_2"]?.isOwned == true)
+            assertNull(ownershipMap["ref_prog_2"]?.specimenImageHash)
+
+            assertTrue(ownershipMap.containsKey("ref_prog_wanted"))
+            assertFalse(ownershipMap["ref_prog_wanted"]?.isOwned == true)
+
+            assertFalse(ownershipMap.containsKey("ref_prog_img"))
+
+            assertEquals(4, viewModel.state.value.totalReferenceItemsCount)
+            assertEquals(2, viewModel.state.value.ownedReferenceItemsCount)
+            assertEquals(50, viewModel.state.value.progressPercentage)
+
+            // Remove e1 and verify ref_prog_1 is cleaned up from ownership map
+            val remainingElements = elements.filterNot { it.id == "e1" }
+            viewModel.processIntent(PageEditorViewModel.Action.SetElements(remainingElements))
+            advanceUntilIdle()
+
+            assertFalse(viewModel.state.value.itemOwnership.containsKey("ref_prog_1"))
+            assertEquals(3, viewModel.state.value.totalReferenceItemsCount)
+            assertEquals(1, viewModel.state.value.ownedReferenceItemsCount)
+            assertEquals(33, viewModel.state.value.progressPercentage)
         }
 }
