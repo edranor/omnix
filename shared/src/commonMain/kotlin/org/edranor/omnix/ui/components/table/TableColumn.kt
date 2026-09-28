@@ -1,5 +1,8 @@
 package org.edranor.omnix.ui.components.table
 
+import org.edranor.omnix.feature.catalog.domain.CoreSchemaManager
+import org.edranor.omnix.feature.inventory.domain.InventoryFieldDefinition
+
 /**
  * Horizontal text and content alignment options for table columns.
  */
@@ -88,7 +91,7 @@ open class TableColumn(
     companion object {
         /** Default static columns derived from default core schema. */
         val defaultStaticColumns: List<TableColumn> =
-            org.edranor.omnix.feature.catalog.domain.CoreSchemaManager.DEFAULT_SCHEMA.map {
+            CoreSchemaManager.DEFAULT_SCHEMA.map {
                 CoreDetail(it.name, it.label ?: it.name, coreMapping = it.core_mapping)
             }
 
@@ -96,26 +99,26 @@ open class TableColumn(
         val availableStaticColumns: List<TableColumn>
             get() = defaultStaticColumns
 
+        /** Converts a list of [InventoryFieldDefinition] into corresponding [TableColumn.CoreDetail] table columns. */
+        fun createInventoryColumns(
+            fields: List<InventoryFieldDefinition> = InventoryFieldDefinition.DEFAULT_INVENTORY_FIELDS,
+        ): List<TableColumn> =
+            fields.map {
+                CoreDetail(
+                    name = it.name,
+                    label = it.label?.takeIf { l -> l.isNotBlank() } ?: it.name,
+                    coreMapping = it.core_mapping,
+                )
+            }
+
         /** All available static inventory columns that the user can choose from. */
-        val availableInventoryColumns: List<TableColumn> =
-            listOf(
-                CoreDetail("Location", "Location", coreMapping = "location"),
-                CoreDetail("Quantity", "Quantity", coreMapping = "quantity"),
-                CoreDetail("Inventory Status", "Status", coreMapping = "inventory_status"),
-                CoreDetail("Purchase Price", "Purchase Price", coreMapping = "purchase_price"),
-                CoreDetail("Current Value", "Current Value", coreMapping = "current_value"),
-                CoreDetail("Acquired From", "Acquired From", coreMapping = "acquired_from"),
-                CoreDetail("Sold Price", "Sold Price", coreMapping = "sold_price"),
-                CoreDetail("Sold Date", "Sold Date", coreMapping = "sold_date"),
-                CoreDetail("Disposition Notes", "Disposition Notes", coreMapping = "disposition_notes"),
-                CoreDetail("Gain / Loss", "Gain / Loss", coreMapping = "realized_gain_loss"),
-                CoreDetail("Unrealized Gain / Loss", "Unrealized Gain / Loss", coreMapping = "unrealized_gain_loss"),
-                CoreDetail("Acquisition Date", "Acquisition Date", coreMapping = "acquisition_date"),
-                CoreDetail("Condition", "Condition", coreMapping = "condition"),
-                CoreDetail("Condition Code", "Condition Code", coreMapping = "condition_code"),
-                CoreDetail("Condition Name", "Condition Name", coreMapping = "condition_name"),
-                CoreDetail("Notes", "Notes", coreMapping = "notes"),
-            )
+        val availableInventoryColumns: List<TableColumn> by lazy {
+            createInventoryColumns(InventoryFieldDefinition.DEFAULT_INVENTORY_FIELDS)
+        }
+
+        val FALLBACK_INVENTORY_COLUMNS: List<TableColumn> by lazy {
+            createInventoryColumns(InventoryFieldDefinition.FALLBACK_INVENTORY_FIELDS)
+        }
 
         private val DEFAULT_COLUMN_NAMES =
             setOf(

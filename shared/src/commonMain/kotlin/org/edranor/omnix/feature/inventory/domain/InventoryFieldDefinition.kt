@@ -1,6 +1,9 @@
 package org.edranor.omnix.feature.inventory.domain
 
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import omnix.shared.generated.resources.Res
 import org.edranor.omnix.feature.catalog.domain.FieldDataType
 
 /**
@@ -23,26 +26,43 @@ data class InventoryFieldDefinition(
     val core_mapping: String? = null,
 ) {
     companion object {
-        val DEFAULT_INVENTORY_FIELDS =
+        private val json = Json { ignoreUnknownKeys = true }
+
+        /**
+         * Reads the raw JSON content of the built-in default inventory fields resource.
+         */
+        fun loadInventoryFieldsJson(): String =
+            runBlocking {
+                Res.readBytes("files/inventory/inventory_fields.json").decodeToString()
+            }
+
+        /**
+         * Parses a JSON string containing a list of [InventoryFieldDefinition] instances.
+         * Falls back to [FALLBACK_INVENTORY_FIELDS] if the string is null, blank, malformed, or empty.
+         */
+        fun parseInventoryFields(jsonString: String?): List<InventoryFieldDefinition> {
+            if (jsonString.isNullOrBlank()) return FALLBACK_INVENTORY_FIELDS
+            return try {
+                val parsed = json.decodeFromString<List<InventoryFieldDefinition>>(jsonString)
+                parsed.ifEmpty { FALLBACK_INVENTORY_FIELDS }
+            } catch (_: Exception) {
+                FALLBACK_INVENTORY_FIELDS
+            }
+        }
+
+        /**
+         * Default inventory field definitions loaded dynamically from composeResources, falling back to static definitions.
+         */
+        val DEFAULT_INVENTORY_FIELDS: List<InventoryFieldDefinition> by lazy {
+            try {
+                parseInventoryFields(loadInventoryFieldsJson())
+            } catch (_: Exception) {
+                FALLBACK_INVENTORY_FIELDS
+            }
+        }
+
+        val FALLBACK_INVENTORY_FIELDS: List<InventoryFieldDefinition> =
             listOf(
-                InventoryFieldDefinition(
-                    name = "Condition",
-                    label = "Condition",
-                    type = FieldDataType.TEXT,
-                    core_mapping = "condition",
-                ),
-                InventoryFieldDefinition(
-                    name = "Condition Code",
-                    label = "Condition Code",
-                    type = FieldDataType.TEXT,
-                    core_mapping = "condition_code",
-                ),
-                InventoryFieldDefinition(
-                    name = "Condition Name",
-                    label = "Condition Name",
-                    type = FieldDataType.TEXT,
-                    core_mapping = "condition_name",
-                ),
                 InventoryFieldDefinition(
                     name = "Location",
                     label = "Location",
@@ -68,10 +88,70 @@ data class InventoryFieldDefinition(
                     core_mapping = "purchase_price",
                 ),
                 InventoryFieldDefinition(
+                    name = "Current Value",
+                    label = "Current Value",
+                    type = FieldDataType.NUMBER,
+                    core_mapping = "current_value",
+                ),
+                InventoryFieldDefinition(
+                    name = "Acquired From",
+                    label = "Acquired From",
+                    type = FieldDataType.TEXT,
+                    core_mapping = "acquired_from",
+                ),
+                InventoryFieldDefinition(
+                    name = "Sold Price",
+                    label = "Sold Price",
+                    type = FieldDataType.NUMBER,
+                    core_mapping = "sold_price",
+                ),
+                InventoryFieldDefinition(
+                    name = "Sold Date",
+                    label = "Sold Date",
+                    type = FieldDataType.TEXT,
+                    core_mapping = "sold_date",
+                ),
+                InventoryFieldDefinition(
+                    name = "Disposition Notes",
+                    label = "Disposition Notes",
+                    type = FieldDataType.TEXT,
+                    core_mapping = "disposition_notes",
+                ),
+                InventoryFieldDefinition(
+                    name = "Gain / Loss",
+                    label = "Gain / Loss",
+                    type = FieldDataType.NUMBER,
+                    core_mapping = "realized_gain_loss",
+                ),
+                InventoryFieldDefinition(
+                    name = "Unrealized Gain / Loss",
+                    label = "Unrealized Gain / Loss",
+                    type = FieldDataType.NUMBER,
+                    core_mapping = "unrealized_gain_loss",
+                ),
+                InventoryFieldDefinition(
                     name = "Acquisition Date",
                     label = "Acquisition Date",
                     type = FieldDataType.TEXT,
                     core_mapping = "acquisition_date",
+                ),
+                InventoryFieldDefinition(
+                    name = "Condition",
+                    label = "Condition",
+                    type = FieldDataType.TEXT,
+                    core_mapping = "condition",
+                ),
+                InventoryFieldDefinition(
+                    name = "Condition Code",
+                    label = "Condition Code",
+                    type = FieldDataType.TEXT,
+                    core_mapping = "condition_code",
+                ),
+                InventoryFieldDefinition(
+                    name = "Condition Name",
+                    label = "Condition Name",
+                    type = FieldDataType.TEXT,
+                    core_mapping = "condition_name",
                 ),
                 InventoryFieldDefinition(
                     name = "Notes",
