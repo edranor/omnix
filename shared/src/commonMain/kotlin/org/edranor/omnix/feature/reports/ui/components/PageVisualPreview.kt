@@ -17,9 +17,11 @@
 
 package org.edranor.omnix.feature.reports.ui.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,6 +47,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextLayoutResult
@@ -357,6 +361,7 @@ internal fun resolvePageLayout(
 /**
  * Composable that displays an interactive or visual layout preview of a printable page.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PageVisualPreview(
     pageSet: PageSetModel?,
@@ -368,6 +373,7 @@ fun PageVisualPreview(
     showSpecimenPhotos: Boolean = true,
     onToggleProgressMode: (() -> Unit)? = null,
     onToggleShowSpecimenPhotos: (() -> Unit)? = null,
+    onViewItemDetail: ((String) -> Unit)? = null,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     templateContent: String? = null,
     modifier: Modifier = Modifier,
@@ -777,13 +783,27 @@ fun PageVisualPreview(
                                         else -> Color.DarkGray
                                     }
 
+                                val itemClickModifier =
+                                    if (refId != null && onViewItemDetail != null) {
+                                        Modifier
+                                            .pointerHoverIcon(PointerIcon.Hand)
+                                            .combinedClickable(
+                                                onDoubleClick = { onViewItemDetail(refId) },
+                                                onClick = {},
+                                            )
+                                    } else {
+                                        Modifier
+                                    }
+
                                 Box(
                                     modifier =
                                         Modifier
                                             .offset(x = (currentX * scale).dp, y = (currentY * scale).dp)
                                             .size((w * scale).dp, (h * scale).dp)
                                             .background(mountBgColor)
-                                            .border(0.5.dp, mountBorderColor),
+                                            .border(0.5.dp, mountBorderColor)
+                                            .then(itemClickModifier)
+                                            .testTag("preview_item_${element.id}"),
                                 ) {
                                     if (item != null && onLoadImageBlob != null && !effectiveImagePath.isNullOrBlank()) {
                                         val colorFilter =
@@ -910,12 +930,27 @@ fun PageVisualPreview(
                                         Modifier
                                     }
 
+                                val imageRefId = element.referenceItemId
+                                val imageClickModifier =
+                                    if (imageRefId != null && onViewItemDetail != null) {
+                                        Modifier
+                                            .pointerHoverIcon(PointerIcon.Hand)
+                                            .combinedClickable(
+                                                onDoubleClick = { onViewItemDetail(imageRefId) },
+                                                onClick = {},
+                                            )
+                                    } else {
+                                        Modifier
+                                    }
+
                                 Box(
                                     modifier =
                                         Modifier
                                             .offset(x = (currentX * scale).dp, y = (currentY * scale).dp)
                                             .size((w * scale).dp, (h * scale).dp)
-                                            .then(borderModifier),
+                                            .then(borderModifier)
+                                            .then(imageClickModifier)
+                                            .testTag("preview_image_${element.id}"),
                                 ) {
                                     val imagePadding = if (hasBorder) (mountBorder * scale).dp else 0.dp
                                     if (imgPath.startsWith("db://image/") && onLoadImageBlob != null) {

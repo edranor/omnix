@@ -19,9 +19,11 @@ package org.edranor.omnix.feature.reports.ui
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -1013,5 +1015,68 @@ class PageVisualPreviewTest {
         // preventing dark stamps (like ultramarine) from rendering as solid black blobs.
         val blackIntensity = offset
         assertEquals(81.0f, blackIntensity, 0.001f)
+    }
+
+    @Test
+    fun testPageVisualPreview_doubleClickItem_triggersOnViewItemDetail() {
+        var viewedRefId: String? = null
+        val stampItem =
+            ReferenceItemModel(
+                id = "ref_target",
+                title = "Target Stamp",
+            )
+        val itemElem =
+            PageElementModel(
+                id = "elem_target",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "ITEM",
+                referenceItemId = "ref_target",
+                width = 25.0,
+                height = 30.0,
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(itemElem),
+                itemDetails = mapOf("ref_target" to stampItem),
+                onViewItemDetail = { viewedRefId = it },
+            )
+        }
+
+        composeTestRule.onNodeWithTag("preview_item_elem_target").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("preview_item_elem_target").performTouchInput { doubleClick() }
+        assertEquals("ref_target", viewedRefId)
+    }
+
+    @Test
+    fun testPageVisualPreview_doubleClickImageWithRefId_triggersOnViewItemDetail() {
+        var viewedRefId: String? = null
+        val imgElem =
+            PageElementModel(
+                id = "elem_img",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "IMAGE",
+                referenceItemId = "ref_image_target",
+                width = 25.0,
+                height = 30.0,
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(imgElem),
+                itemDetails = emptyMap(),
+                onViewItemDetail = { viewedRefId = it },
+            )
+        }
+
+        composeTestRule.onNodeWithTag("preview_image_elem_img").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("preview_image_elem_img").performTouchInput { doubleClick() }
+        assertEquals("ref_image_target", viewedRefId)
     }
 }
