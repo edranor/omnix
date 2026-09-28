@@ -41,8 +41,7 @@ class PageEditorTopAppBarTest {
                 currentPageId = "p1",
                 onBack = {},
                 onOpenPage = {},
-                onEditTemplateExternal = {},
-                onEditTemplateInternal = {},
+                onEditTemplate = {},
                 onReloadTemplate = {},
                 onOpenPageSetSettings = {},
                 onOpenPageAttributes = {},
@@ -75,8 +74,7 @@ class PageEditorTopAppBarTest {
                 currentPageId = "p1",
                 onBack = {},
                 onOpenPage = {},
-                onEditTemplateExternal = {},
-                onEditTemplateInternal = {},
+                onEditTemplate = {},
                 onReloadTemplate = {},
                 onOpenPageSetSettings = {},
                 onOpenPageAttributes = {},
@@ -109,8 +107,7 @@ class PageEditorTopAppBarTest {
                 currentPageId = "p1",
                 onBack = {},
                 onOpenPage = {},
-                onEditTemplateExternal = {},
-                onEditTemplateInternal = {},
+                onEditTemplate = {},
                 onReloadTemplate = {},
                 onOpenPageSetSettings = {},
                 onOpenPageAttributes = {},
@@ -144,8 +141,7 @@ class PageEditorTopAppBarTest {
                 currentPageId = "p1",
                 onBack = {},
                 onOpenPage = {},
-                onEditTemplateExternal = {},
-                onEditTemplateInternal = {},
+                onEditTemplate = {},
                 onReloadTemplate = {},
                 onOpenPageSetSettings = {},
                 onOpenPageAttributes = {},
@@ -163,5 +159,38 @@ class PageEditorTopAppBarTest {
         composeTestRule.onNodeWithContentDescription("Auto-Layout").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Auto-Layout").performClick()
         assertEquals(1, autoLayoutCount)
+    }
+
+    @Test
+    fun testPageEditorTopAppBar_editTemplateButtonClick() {
+        var editTemplateCount = 0
+
+        composeTestRule.setContent {
+            PageEditorTopAppBar(
+                pages = emptyList(),
+                currentPageId = "p1",
+                onBack = {},
+                onOpenPage = {},
+                onEditTemplate = { editTemplateCount++ },
+                onReloadTemplate = {},
+                onOpenPageSetSettings = {},
+                onOpenPageAttributes = {},
+                onOpenInAlbumEasy = {},
+                onGeneratePdf = {},
+                onApplyAutoLayout = {},
+                onAddCatalogItem = {},
+                onAddTextArea = {},
+                onAddHorizontalSpacer = {},
+                onAddVerticalSpacer = {},
+                onAddLineBreak = {},
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("Edit Template").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Edit Template").performClick()
+        assertEquals(1, editTemplateCount)
+
+        composeTestRule.onNodeWithContentDescription("Edit Template (External)").assertDoesNotExist()
+        composeTestRule.onNodeWithContentDescription("Edit Template (Internal)").assertDoesNotExist()
     }
 }

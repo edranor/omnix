@@ -131,6 +131,9 @@ fun PageEditorDialogOrchestrator(
             onDismiss = {
                 viewModel.processIntent(PageEditorViewModel.Action.DismissInternalTemplateEditor)
             },
+            onOpenExternalEditor = {
+                viewModel.processIntent(PageEditorViewModel.Action.EditTemplateExternal)
+            },
         )
     }
 

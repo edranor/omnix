@@ -670,6 +670,8 @@ class PageEditorViewModel(
             val (launched, fullPath) = pageTemplateOperationsUseCase.launchExternalEditor(curPage, ps)
             if (!launched) {
                 _state.update { reduce(it, Action.SetMessage("Failed to open external editor for: $fullPath")) }
+            } else {
+                _state.update { it.copy(showTemplateEditorDialog = false) }
             }
         }
     }

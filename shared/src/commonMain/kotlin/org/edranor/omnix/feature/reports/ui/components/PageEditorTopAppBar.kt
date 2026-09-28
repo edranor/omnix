@@ -27,7 +27,6 @@ import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PictureAsPdf
@@ -69,8 +68,7 @@ fun PageEditorTopAppBar(
     currentPageId: String,
     onBack: () -> Unit,
     onOpenPage: (String) -> Unit,
-    onEditTemplateExternal: () -> Unit,
-    onEditTemplateInternal: () -> Unit,
+    onEditTemplate: () -> Unit,
     onReloadTemplate: () -> Unit,
     onOpenPageSetSettings: () -> Unit,
     onOpenPageAttributes: () -> Unit,
@@ -118,13 +116,8 @@ fun PageEditorTopAppBar(
                 )
             }
             EditorTooltipIconButton(
-                text = "Edit Template (External)",
-                onClick = onEditTemplateExternal,
-                icon = Icons.Outlined.Edit,
-            )
-            EditorTooltipIconButton(
-                text = "Edit Template (Internal)",
-                onClick = onEditTemplateInternal,
+                text = "Edit Template",
+                onClick = onEditTemplate,
                 icon = Icons.Outlined.EditNote,
             )
             EditorTooltipIconButton(
