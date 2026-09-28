@@ -58,12 +58,21 @@ object SearchBuilderHelper {
 
         if (dynamicDetailFields.isNotEmpty()) {
             val detailsMap = groups.getOrPut("Details") { linkedMapOf() }
-            dynamicDetailFields.distinct().sorted().forEach {
+            dynamicDetailFields.distinct().forEach {
                 detailsMap[it] = it
             }
         }
 
-        return groups.mapValues { it.value.toMap() }
+        val sortedGroups = linkedMapOf<String, Map<String, String>>()
+        for (groupEntry in groups.entries.sortedWith(compareBy { it.key.lowercase() })) {
+            val sortedAttributes =
+                groupEntry.value.entries
+                    .sortedWith(compareBy { it.key.lowercase() })
+                    .associate { it.key to it.value }
+            sortedGroups[groupEntry.key] = sortedAttributes
+        }
+
+        return sortedGroups
     }
 
     /**

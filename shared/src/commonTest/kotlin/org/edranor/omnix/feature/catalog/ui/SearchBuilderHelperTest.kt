@@ -212,4 +212,35 @@ class SearchBuilderHelperTest {
         assertEquals(">", conditions[0].operator)
         assertEquals("100", conditions[0].value)
     }
+
+    @Test
+    fun testFieldGroupsAndAttributesAreSortedAlphabetically() {
+        val groups =
+            SearchBuilderHelper.getFieldGroups(
+                dynamicDetailFields = listOf("Zebra Custom", "Alpha Custom"),
+                showInventoryFields = true,
+            )
+
+        // Verify entity groups are sorted alphabetically (case-insensitive)
+        val entityKeys = groups.keys.toList()
+        val expectedEntityKeys = entityKeys.sortedWith(compareBy(String::lowercase))
+        assertEquals(expectedEntityKeys, entityKeys)
+
+        // Verify each entity's attribute fields are sorted alphabetically
+        for ((entity, attributes) in groups) {
+            val attrKeys = attributes.keys.toList()
+            val expectedAttrKeys = attrKeys.sortedWith(compareBy(String::lowercase))
+            assertEquals(
+                expectedAttrKeys,
+                attrKeys,
+                "Attributes under entity '$entity' are not sorted alphabetically",
+            )
+        }
+
+        // Verify dynamic custom fields are sorted in Details group
+        val detailAttrs = groups["Details"]?.keys?.toList() ?: emptyList()
+        kotlin.test.assertTrue(detailAttrs.contains("Alpha Custom"))
+        kotlin.test.assertTrue(detailAttrs.contains("Zebra Custom"))
+        kotlin.test.assertTrue(detailAttrs.indexOf("Alpha Custom") < detailAttrs.indexOf("Zebra Custom"))
+    }
 }
