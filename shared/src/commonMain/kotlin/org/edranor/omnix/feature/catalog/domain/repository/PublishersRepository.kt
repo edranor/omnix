@@ -30,11 +30,13 @@ interface PublishersRepository {
      *
      * @param code The unique code of the publisher.
      * @param name The display name of the publisher.
+     * @param isPricingCatalog Whether this publisher publishes pricing/valuation data.
      * @return The ID of the found or newly created publisher.
      */
     fun getOrCreatePublisher(
         code: String,
         name: String,
+        isPricingCatalog: Boolean = true,
     ): String
 
     /**

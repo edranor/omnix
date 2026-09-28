@@ -126,8 +126,8 @@ class OmnixJsonImporter(
         val overridesManager = org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverridesManager(settingsRepository)
         val allOverrides = overridesManager.getAllOverrides()
         for (override in allOverrides) {
-            for ((code, name) in override.publishers) {
-                publishersRepository.getOrCreatePublisher(code, name)
+            for (pub in override.publishers) {
+                publishersRepository.getOrCreatePublisher(pub.code, pub.name, pub.isPricingCatalog)
             }
             for (curr in override.currencies) {
                 currenciesRepository?.upsertCurrency(
@@ -315,8 +315,10 @@ class OmnixJsonImporter(
 
                     for (catalog in exportItem.item.allCatalogs) {
                         val canonicalCode = allOverrides.firstNotNullOfOrNull { it.catalogAliases[catalog.code] } ?: catalog.code
-                        val pubName = allOverrides.firstNotNullOfOrNull { it.publishers[canonicalCode] } ?: catalog.name
-                        val catId = publishersRepository.getOrCreatePublisher(canonicalCode, pubName)
+                        val pubOverride = allOverrides.firstNotNullOfOrNull { ov -> ov.publishers.find { it.code == canonicalCode } }
+                        val pubName = pubOverride?.name ?: catalog.name
+                        val isPricing = pubOverride?.isPricingCatalog ?: true
+                        val catId = publishersRepository.getOrCreatePublisher(canonicalCode, pubName, isPricing)
                         referenceItemsRepository.insertPublisherCode(itemToInsert.id, catId, catalog.value)
                     }
 

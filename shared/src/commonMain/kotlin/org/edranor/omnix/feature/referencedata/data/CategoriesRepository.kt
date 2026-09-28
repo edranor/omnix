@@ -59,7 +59,7 @@ class CategoriesRepositoryImpl(
 
             val allCategories = allOverrides.flatMap { it.categories }
             val globalDefault = allOverrides.firstNotNullOfOrNull { it.globalDefaultCatalog }
-            val allPublishers = allOverrides.flatMap { it.publishers.entries }.associate { it.key to it.value }
+            val allPublishers = allOverrides.flatMap { it.publishers }.distinctBy { it.code }
             overridesCache =
                 org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverrides(
                     globalDefaultCatalog = globalDefault,
@@ -122,18 +122,20 @@ class CategoriesRepositoryImpl(
     private fun resolvePublisherId(catalogIdOrCode: String?): String? {
         if (catalogIdOrCode.isNullOrBlank()) return null
 
-        var publisher = queries.getPublisherById(catalogIdOrCode).executeAsOneOrNull()
-        if (publisher == null) {
-            publisher = queries.getPublisherByCodeOrName(catalogIdOrCode).executeAsOneOrNull()
-            if (publisher == null) {
-                val pubName = getOverrides().publishers[catalogIdOrCode] ?: catalogIdOrCode
-                val pubId = "cat_${catalogIdOrCode.hashCode().toUInt()}"
-                val isPricing = if (catalogIdOrCode.equals("Col", ignoreCase = true) || catalogIdOrCode.equals("Colnect", ignoreCase = true)) 0L else 1L
-                queries.insertPublisher(pubId, catalogIdOrCode, pubName, isPricing)
-                publisher = queries.getPublisherByCodeOrName(catalogIdOrCode).executeAsOneOrNull()
+        queries.getPublisherById(catalogIdOrCode).executeAsOneOrNull()?.let { return it.id }
+        queries.getPublisherByCodeOrName(catalogIdOrCode).executeAsOneOrNull()?.let { return it.id }
+
+        val pubOverride = getOverrides().publishers.find { it.code.equals(catalogIdOrCode, true) }
+        val pubName = pubOverride?.name ?: catalogIdOrCode
+        val pubId = "cat_${catalogIdOrCode.hashCode().toUInt()}"
+        val isPricing =
+            when {
+                pubOverride != null -> if (pubOverride.isPricingCatalog) 1L else 0L
+                catalogIdOrCode.equals("Col", ignoreCase = true) || catalogIdOrCode.equals("Colnect", ignoreCase = true) -> 0L
+                else -> 1L
             }
-        }
-        return publisher?.id
+        queries.insertPublisher(pubId, catalogIdOrCode, pubName, isPricing)
+        return queries.getPublisherByCodeOrName(catalogIdOrCode).executeAsOneOrNull()?.id
     }
 
     private fun insertDefaultConditions(

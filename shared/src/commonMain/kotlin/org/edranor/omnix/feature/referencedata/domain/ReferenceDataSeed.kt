@@ -1,6 +1,22 @@
 package org.edranor.omnix.feature.referencedata.domain
 
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.descriptors.buildClassSerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonEncoder
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 
 /**
  * Seed definition for a country in reference data override files.
@@ -114,6 +130,85 @@ data class CertificationServiceSeed(
 )
 
 /**
+ * Seed definition for a catalog publisher in reference data override files.
+ *
+ * @property code Short unique code of the publisher (e.g. Col, SG, Sn).
+ * @property name Full display name of the publisher.
+ * @property isPricingCatalog Whether this publisher publishes pricing/valuation data.
+ */
+@Serializable
+data class PublisherSeed(
+    val code: String,
+    val name: String,
+    val isPricingCatalog: Boolean = true,
+)
+
+/**
+ * Custom serializer for [PublisherSeed] list supporting both legacy map syntax and new array of objects.
+ */
+object PublisherSeedListSerializer : KSerializer<List<PublisherSeed>> {
+    override val descriptor: SerialDescriptor =
+        buildClassSerialDescriptor("PublisherSeedList")
+
+    override fun serialize(
+        encoder: Encoder,
+        value: List<PublisherSeed>,
+    ) {
+        val jsonEncoder = encoder as? JsonEncoder ?: throw SerializationException("Only Json supported")
+        val array =
+            buildJsonArray {
+                for (seed in value) {
+                    add(
+                        buildJsonObject {
+                            put("code", seed.code)
+                            put("name", seed.name)
+                            put("isPricingCatalog", seed.isPricingCatalog)
+                        },
+                    )
+                }
+            }
+        jsonEncoder.encodeJsonElement(array)
+    }
+
+    override fun deserialize(decoder: Decoder): List<PublisherSeed> {
+        val jsonDecoder = decoder as? JsonDecoder ?: throw SerializationException("Only Json supported")
+        return when (val element = jsonDecoder.decodeJsonElement()) {
+            is JsonArray -> {
+                element.map { item ->
+                    if (item is JsonObject) {
+                        val code = item["code"]?.jsonPrimitive?.content ?: ""
+                        val name = item["name"]?.jsonPrimitive?.content ?: ""
+                        val isPricing = item["isPricingCatalog"]?.jsonPrimitive?.booleanOrNull ?: true
+                        PublisherSeed(code, name, isPricing)
+                    } else {
+                        PublisherSeed(code = item.jsonPrimitive.content, name = item.jsonPrimitive.content)
+                    }
+                }
+            }
+            is JsonObject -> {
+                element.map { (key, value) ->
+                    when (value) {
+                        is JsonPrimitive -> {
+                            val isPricing = !key.equals("Col", ignoreCase = true) && !value.content.equals("Colnect", ignoreCase = true)
+                            PublisherSeed(code = key, name = value.content, isPricingCatalog = isPricing)
+                        }
+                        is JsonObject -> {
+                            val name = value["name"]?.jsonPrimitive?.content ?: key
+                            val isPricing =
+                                value["isPricingCatalog"]?.jsonPrimitive?.booleanOrNull
+                                    ?: (!key.equals("Col", ignoreCase = true) && !name.equals("Colnect", ignoreCase = true))
+                            PublisherSeed(code = key, name = name, isPricingCatalog = isPricing)
+                        }
+                        else -> PublisherSeed(code = key, name = key)
+                    }
+                }
+            }
+            else -> emptyList()
+        }
+    }
+}
+
+/**
  * Container model for user-defined reference data overrides serialized to JSON.
  *
  * @property globalDefaultCatalog Default catalog code applied when no category-level default is set.
@@ -121,7 +216,7 @@ data class CertificationServiceSeed(
  * @property countries List of seed countries to override or insert.
  * @property denominations List of seed denominations to override or insert.
  * @property locations List of seed storage locations to override or insert.
- * @property publishers Map of publisher codes to display names.
+ * @property publishers List of publisher seed definitions.
  * @property catalogAliases Map of alias names to canonical catalog codes.
  * @property currencies List of seed currency rates to override or insert.
  * @property certificationServices List of seed certification services to override or insert.
@@ -133,8 +228,12 @@ data class ReferenceDataOverrides(
     val countries: List<CountrySeed> = emptyList(),
     val denominations: List<DenominationSeed> = emptyList(),
     val locations: List<LocationSeed> = emptyList(),
-    val publishers: Map<String, String> = emptyMap(),
+    @Serializable(with = PublisherSeedListSerializer::class)
+    val publishers: List<PublisherSeed> = emptyList(),
     val catalogAliases: Map<String, String> = emptyMap(),
     val currencies: List<CurrencySeed> = emptyList(),
     val certificationServices: List<CertificationServiceSeed> = emptyList(),
-)
+) {
+    /** Map of publisher codes to display names for convenient lookup. */
+    val publishersMap: Map<String, String> get() = publishers.associate { it.code to it.name }
+}

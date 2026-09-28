@@ -47,11 +47,13 @@ class PublishersRepositoryImpl(
      *
      * @param code The unique code for the catalog (e.g., "Mi" for Michel).
      * @param name The display name of the catalog (e.g., "Michel").
+     * @param isPricingCatalog Whether this publisher publishes pricing/valuation data.
      * @return The string ID of the retrieved or newly created catalog.
      */
     override fun getOrCreatePublisher(
         code: String,
         name: String,
+        isPricingCatalog: Boolean,
     ): String {
         val existing =
             queries.getPublisherByCode(code).executeAsOneOrNull()
@@ -64,7 +66,12 @@ class PublishersRepositoryImpl(
             return existing.id
         }
         val newId = "cat_${code.hashCode().toUInt()}"
-        val isPricing = if (code.equals("Col", ignoreCase = true) || name.equals("Colnect", ignoreCase = true)) 0L else 1L
+        val isPricing =
+            if (!isPricingCatalog || code.equals("Col", ignoreCase = true) || name.equals("Colnect", ignoreCase = true)) {
+                0L
+            } else {
+                1L
+            }
         queries.insertPublisher(newId, code, name, isPricing)
         return newId
     }

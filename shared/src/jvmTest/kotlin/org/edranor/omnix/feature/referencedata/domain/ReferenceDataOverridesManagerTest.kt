@@ -70,7 +70,7 @@ class ReferenceDataOverridesManagerTest {
                         LocationSeed(name = "Box 1", type = "Box"),
                         LocationSeed(name = "Album 1", type = "Album"),
                     ),
-                publishers = mapOf("SG" to "Stanley Gibbons"),
+                publishers = listOf(PublisherSeed("SG", "Stanley Gibbons", isPricingCatalog = true)),
                 catalogAliases = mapOf("Scott" to "SC"),
             )
 
@@ -88,7 +88,10 @@ class ReferenceDataOverridesManagerTest {
         assertEquals("Box", loaded.locations[0].type)
         assertEquals("Album 1", loaded.locations[1].name)
         assertEquals("Album", loaded.locations[1].type)
-        assertEquals("Stanley Gibbons", loaded.publishers["SG"])
+        val loadedPub = loaded.publishers.find { it.code == "SG" }
+        kotlin.test.assertNotNull(loadedPub)
+        assertEquals("Stanley Gibbons", loadedPub.name)
+        assertTrue(loadedPub.isPricingCatalog)
         assertEquals("SC", loaded.catalogAliases["Scott"])
     }
 
@@ -190,20 +193,32 @@ class ReferenceDataOverridesManagerTest {
         // Verify publishers and catalog aliases are populated
         assertTrue(overrides.publishers.isNotEmpty(), "Publishers should be populated in colnect_reference_data.json")
         assertEquals(14, overrides.publishers.size)
-        assertEquals("Colnect", overrides.publishers["Col"])
-        assertEquals("Stanley Gibbons", overrides.publishers["Sg"])
-        assertEquals("Scott", overrides.publishers["Sn"])
-        assertEquals("Michel", overrides.publishers["Mi"])
-        assertEquals("Yvert et Tellier", overrides.publishers["Yt"])
-        assertEquals("World Coin Catalog", overrides.publishers["WCC"])
-        assertEquals("World Paper Money", overrides.publishers["Wor"])
-        assertEquals("Krause-Mishler", overrides.publishers["KM"])
-        assertEquals("Pick", overrides.publishers["P"])
-        assertEquals("Banknote Book", overrides.publishers["BN"])
-        assertEquals("Unificato", overrides.publishers["Un"])
-        assertEquals("Sassone", overrides.publishers["Scc"])
-        assertEquals("AFA", overrides.publishers["Afa"])
-        assertEquals("Zumstein", overrides.publishers["Zum"])
+        val col = overrides.publishers.find { it.code == "Col" }
+        kotlin.test.assertNotNull(col)
+        assertEquals("Colnect", col.name)
+        assertFalse(col.isPricingCatalog)
+
+        val sg = overrides.publishers.find { it.code == "Sg" }
+        kotlin.test.assertNotNull(sg)
+        assertEquals("Stanley Gibbons", sg.name)
+        assertTrue(sg.isPricingCatalog)
+
+        val sn = overrides.publishers.find { it.code == "Sn" }
+        kotlin.test.assertNotNull(sn)
+        assertEquals("Scott", sn.name)
+        assertTrue(sn.isPricingCatalog)
+
+        assertEquals("Michel", overrides.publishers.find { it.code == "Mi" }?.name)
+        assertEquals("Yvert et Tellier", overrides.publishers.find { it.code == "Yt" }?.name)
+        assertEquals("World Coin Catalog", overrides.publishers.find { it.code == "WCC" }?.name)
+        assertEquals("World Paper Money", overrides.publishers.find { it.code == "Wor" }?.name)
+        assertEquals("Krause-Mishler", overrides.publishers.find { it.code == "KM" }?.name)
+        assertEquals("Pick", overrides.publishers.find { it.code == "P" }?.name)
+        assertEquals("Banknote Book", overrides.publishers.find { it.code == "BN" }?.name)
+        assertEquals("Unificato", overrides.publishers.find { it.code == "Un" }?.name)
+        assertEquals("Sassone", overrides.publishers.find { it.code == "Scc" }?.name)
+        assertEquals("AFA", overrides.publishers.find { it.code == "Afa" }?.name)
+        assertEquals("Zumstein", overrides.publishers.find { it.code == "Zum" }?.name)
 
         assertTrue(overrides.catalogAliases.isNotEmpty(), "Catalog aliases should be populated in colnect_reference_data.json")
         assertEquals(9, overrides.catalogAliases.size)
@@ -230,5 +245,57 @@ class ReferenceDataOverridesManagerTest {
         val eur = overrides.currencies.find { it.code == "EUR" }
         kotlin.test.assertNotNull(eur)
         assertEquals("Euro", eur.name)
+    }
+
+    @Test
+    fun testDeserializeLegacyPublisherMap() {
+        val legacyJson =
+            """
+            {
+              "publishers": {
+                "Col": "Colnect",
+                "SG": "Stanley Gibbons"
+              }
+            }
+            """.trimIndent()
+        val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+        val overrides = json.decodeFromString<ReferenceDataOverrides>(legacyJson)
+
+        assertEquals(2, overrides.publishers.size)
+        val col = overrides.publishers.find { it.code == "Col" }
+        kotlin.test.assertNotNull(col)
+        assertEquals("Colnect", col.name)
+        assertFalse(col.isPricingCatalog)
+
+        val sg = overrides.publishers.find { it.code == "SG" }
+        kotlin.test.assertNotNull(sg)
+        assertEquals("Stanley Gibbons", sg.name)
+        assertTrue(sg.isPricingCatalog)
+    }
+
+    @Test
+    fun testDeserializeObjectMapPublishers() {
+        val mapOfObjectsJson =
+            """
+            {
+              "publishers": {
+                "Col": { "name": "Colnect Custom", "isPricingCatalog": false },
+                "SG": { "name": "Stanley Gibbons Custom", "isPricingCatalog": true }
+              }
+            }
+            """.trimIndent()
+        val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+        val overrides = json.decodeFromString<ReferenceDataOverrides>(mapOfObjectsJson)
+
+        assertEquals(2, overrides.publishers.size)
+        val col = overrides.publishers.find { it.code == "Col" }
+        kotlin.test.assertNotNull(col)
+        assertEquals("Colnect Custom", col.name)
+        assertFalse(col.isPricingCatalog)
+
+        val sg = overrides.publishers.find { it.code == "SG" }
+        kotlin.test.assertNotNull(sg)
+        assertEquals("Stanley Gibbons Custom", sg.name)
+        assertTrue(sg.isPricingCatalog)
     }
 }

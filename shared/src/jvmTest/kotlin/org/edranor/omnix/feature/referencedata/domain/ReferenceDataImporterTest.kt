@@ -137,7 +137,11 @@ class ReferenceDataImporterTest {
                             LocationSeed(name = "Safe Box", type = "Safe"),
                             LocationSeed(name = "Binder Alpha", type = "Binder"),
                         ),
-                    publishers = mapOf("SG" to "Stanley Gibbons"),
+                    publishers =
+                        listOf(
+                            PublisherSeed("SG", "Stanley Gibbons", isPricingCatalog = true),
+                            PublisherSeed("Col", "Colnect", isPricingCatalog = false),
+                        ),
                 )
 
             importer.importReferenceData(overrides)
@@ -150,6 +154,12 @@ class ReferenceDataImporterTest {
             val pub = database.collectiblesQueries.getPublisherByCode("SG").executeAsOneOrNull()
             kotlin.test.assertNotNull(pub)
             assertEquals("Stanley Gibbons", pub.name)
+            assertEquals(1L, pub.is_pricing_catalog)
+
+            val colPub = database.collectiblesQueries.getPublisherByCode("Col").executeAsOneOrNull()
+            kotlin.test.assertNotNull(colPub)
+            assertEquals("Colnect", colPub.name)
+            assertEquals(0L, colPub.is_pricing_catalog)
         }
 
     @Test

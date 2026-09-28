@@ -125,8 +125,8 @@ class ReferenceDataImporter(
         }
 
         // Seed publishers
-        overrides.publishers.forEach { (code, name) ->
-            publishersRepository?.getOrCreatePublisher(code, name)
+        overrides.publishers.forEach { pub ->
+            publishersRepository?.getOrCreatePublisher(pub.code, pub.name, pub.isPricingCatalog)
         }
 
         // Seed categories

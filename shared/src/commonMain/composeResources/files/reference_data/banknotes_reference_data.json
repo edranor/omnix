@@ -35,10 +35,18 @@
       "type": "Box"
     }
   ],
-  "publishers": {
-    "P": "Pick",
-    "BN": "Banknote Book"
-  },
+  "publishers": [
+    {
+      "code": "P",
+      "name": "Pick",
+      "isPricingCatalog": true
+    },
+    {
+      "code": "BN",
+      "name": "Banknote Book",
+      "isPricingCatalog": true
+    }
+  ],
   "catalogAliases": {
     "Pick": "P"
   }

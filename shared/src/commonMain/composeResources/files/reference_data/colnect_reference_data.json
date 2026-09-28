@@ -167,22 +167,78 @@
             "baseMultiplier": 240.0
         }
     ],
-    "publishers": {
-        "Col": "Colnect",
-        "Sg": "Stanley Gibbons",
-        "Sn": "Scott",
-        "Mi": "Michel",
-        "Yt": "Yvert et Tellier",
-        "WCC": "World Coin Catalog",
-        "Wor": "World Paper Money",
-        "KM": "Krause-Mishler",
-        "P": "Pick",
-        "BN": "Banknote Book",
-        "Un": "Unificato",
-        "Scc": "Sassone",
-        "Afa": "AFA",
-        "Zum": "Zumstein"
-    },
+    "publishers": [
+        {
+            "code": "Col",
+            "name": "Colnect",
+            "isPricingCatalog": false
+        },
+        {
+            "code": "Sg",
+            "name": "Stanley Gibbons",
+            "isPricingCatalog": true
+        },
+        {
+            "code": "Sn",
+            "name": "Scott",
+            "isPricingCatalog": true
+        },
+        {
+            "code": "Mi",
+            "name": "Michel",
+            "isPricingCatalog": true
+        },
+        {
+            "code": "Yt",
+            "name": "Yvert et Tellier",
+            "isPricingCatalog": true
+        },
+        {
+            "code": "WCC",
+            "name": "World Coin Catalog",
+            "isPricingCatalog": true
+        },
+        {
+            "code": "Wor",
+            "name": "World Paper Money",
+            "isPricingCatalog": true
+        },
+        {
+            "code": "KM",
+            "name": "Krause-Mishler",
+            "isPricingCatalog": true
+        },
+        {
+            "code": "P",
+            "name": "Pick",
+            "isPricingCatalog": true
+        },
+        {
+            "code": "BN",
+            "name": "Banknote Book",
+            "isPricingCatalog": true
+        },
+        {
+            "code": "Un",
+            "name": "Unificato",
+            "isPricingCatalog": true
+        },
+        {
+            "code": "Scc",
+            "name": "Sassone",
+            "isPricingCatalog": true
+        },
+        {
+            "code": "Afa",
+            "name": "AFA",
+            "isPricingCatalog": true
+        },
+        {
+            "code": "Zum",
+            "name": "Zumstein",
+            "isPricingCatalog": true
+        }
+    ],
     "currencies": [
         {
             "code": "USD",

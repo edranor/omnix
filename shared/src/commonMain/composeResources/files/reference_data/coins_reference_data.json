@@ -35,10 +35,18 @@
       "type": "Box"
     }
   ],
-  "publishers": {
-    "KM": "Krause-Mishler",
-    "WCC": "World Coin Catalog"
-  },
+  "publishers": [
+    {
+      "code": "KM",
+      "name": "Krause-Mishler",
+      "isPricingCatalog": true
+    },
+    {
+      "code": "WCC",
+      "name": "World Coin Catalog",
+      "isPricingCatalog": true
+    }
+  ],
   "catalogAliases": {
     "Krause": "KM"
   }

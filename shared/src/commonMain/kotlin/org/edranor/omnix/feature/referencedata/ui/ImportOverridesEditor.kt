@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import org.edranor.omnix.feature.referencedata.domain.PublisherSeed
 import org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverrides
 import org.edranor.omnix.feature.referencedata.presentation.ImportOverridesViewModel
 import org.koin.compose.viewmodel.koinViewModel
@@ -156,11 +157,9 @@ private fun OverridesTabs(
                     onUpdate = { newMap -> onUpdate(overrides.copy(catalogAliases = newMap)) },
                 )
             1 ->
-                MapEditor(
-                    map = overrides.publishers,
-                    keyLabel = "Code (e.g. Col)",
-                    valueLabel = "Name (e.g. Colnect)",
-                    onUpdate = { newMap -> onUpdate(overrides.copy(publishers = newMap)) },
+                PublisherListEditor(
+                    items = overrides.publishers,
+                    onUpdate = { newList -> onUpdate(overrides.copy(publishers = newList)) },
                 )
             2 ->
                 CategoryListEditor(
@@ -240,6 +239,79 @@ private fun MapEditor(
                     val newMap = map.toMutableMap()
                     newMap[""] = ""
                     onUpdate(newMap)
+                },
+                modifier = Modifier.padding(top = 8.dp),
+            ) {
+                Icon(Icons.Default.Add, contentDescription = "Add")
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Add Entry")
+            }
+        }
+    }
+}
+
+@Composable
+private fun PublisherListEditor(
+    items: List<PublisherSeed>,
+    onUpdate: (List<PublisherSeed>) -> Unit,
+) {
+    LazyColumn(modifier = Modifier.fillMaxWidth()) {
+        items(items.size) { index ->
+            val item = items[index]
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedTextField(
+                    value = item.code,
+                    onValueChange = { newCode ->
+                        val newList = items.toMutableList()
+                        newList[index] = item.copy(code = newCode)
+                        onUpdate(newList)
+                    },
+                    label = { Text("Code (e.g. Col)") },
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                OutlinedTextField(
+                    value = item.name,
+                    onValueChange = { newName ->
+                        val newList = items.toMutableList()
+                        newList[index] = item.copy(name = newName)
+                        onUpdate(newList)
+                    },
+                    label = { Text("Name (e.g. Colnect)") },
+                    modifier = Modifier.weight(2f),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                ) {
+                    Checkbox(
+                        checked = item.isPricingCatalog,
+                        onCheckedChange = { checked ->
+                            val newList = items.toMutableList()
+                            newList[index] = item.copy(isPricingCatalog = checked)
+                            onUpdate(newList)
+                        },
+                    )
+                    Text("Pricing", style = MaterialTheme.typography.bodySmall)
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                IconButton(onClick = {
+                    val newList = items.toMutableList()
+                    newList.removeAt(index)
+                    onUpdate(newList)
+                }) {
+                    Icon(Icons.Default.Delete, contentDescription = "Remove", tint = MaterialTheme.colorScheme.onSurface)
+                }
+            }
+        }
+        item {
+            Button(
+                onClick = {
+                    onUpdate(items + PublisherSeed(code = "", name = "", isPricingCatalog = true))
                 },
                 modifier = Modifier.padding(top = 8.dp),
             ) {

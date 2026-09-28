@@ -51,11 +51,13 @@ class CountriesRepositoryImpl(
 
             val allCountries = allOverrides.flatMap { it.countries }
             val allDenoms = allOverrides.flatMap { it.denominations }
+            val allPublishers = allOverrides.flatMap { it.publishers }.distinctBy { it.code }
 
             overridesCache =
                 org.edranor.omnix.feature.referencedata.domain.ReferenceDataOverrides(
                     countries = allCountries,
                     denominations = allDenoms,
+                    publishers = allPublishers,
                 )
         }
         return overridesCache!!
@@ -114,19 +116,33 @@ class CountriesRepositoryImpl(
         defaultCatalogs: Map<String, String>,
     ) {
         defaultCatalogs.forEach { (catCode, pubCode) ->
-            val category = queries.getCategoryByCodeOrName(catCode).executeAsOneOrNull() ?: return@forEach
-            val publisher =
-                queries.getPublisherByCodeOrName(pubCode).executeAsOneOrNull()
-                    ?: run {
-                        val pubId = "cat_${pubCode.hashCode().toUInt()}"
-                        val isPricing = if (pubCode.equals("Col", ignoreCase = true) || pubCode.equals("Colnect", ignoreCase = true)) 0L else 1L
-                        queries.insertPublisher(pubId, pubCode, pubCode, isPricing)
-                        queries.getPublisherByCodeOrName(pubCode).executeAsOneOrNull()
-                    }
-            if (publisher != null) {
-                queries.insertCountryDefaultPublisher(countryId, category.id, publisher.id)
-            }
+            seedCountryCategoryCatalog(countryId, catCode, pubCode)
         }
+    }
+
+    private fun seedCountryCategoryCatalog(
+        countryId: String,
+        catCode: String,
+        pubCode: String,
+    ) {
+        val category = queries.getCategoryByCodeOrName(catCode).executeAsOneOrNull() ?: return
+        val publisherId = resolveOrInsertPublisher(pubCode) ?: return
+        queries.insertCountryDefaultPublisher(countryId, category.id, publisherId)
+    }
+
+    private fun resolveOrInsertPublisher(pubCode: String): String? {
+        queries.getPublisherByCodeOrName(pubCode).executeAsOneOrNull()?.let { return it.id }
+
+        val pubId = "cat_${pubCode.hashCode().toUInt()}"
+        val pubOverride = getOverrides().publishers.find { it.code.equals(pubCode, true) }
+        val isPricing =
+            when {
+                pubOverride != null -> if (pubOverride.isPricingCatalog) 1L else 0L
+                pubCode.equals("Col", ignoreCase = true) || pubCode.equals("Colnect", ignoreCase = true) -> 0L
+                else -> 1L
+            }
+        queries.insertPublisher(pubId, pubCode, pubCode, isPricing)
+        return queries.getPublisherByCodeOrName(pubCode).executeAsOneOrNull()?.id
     }
 
     override fun getAllCountries(
