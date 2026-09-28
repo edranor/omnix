@@ -895,14 +895,13 @@ fun PageVisualPreview(
 
                                     val mountBgColor =
                                         when {
-                                            isMissing && isBlackMount -> Color(0xFF1E1E1E)
-                                            isMissing -> Color(0xFFFAFAFA)
+                                            isMissing -> Color.Transparent
                                             isBlackMount -> Color.Black
                                             else -> Color(0xFFF2F2F2)
                                         }
                                     val mountBorderColor =
                                         when {
-                                            isMissing -> (if (isBlackMount) Color.DarkGray else Color.Gray).copy(alpha = 0.4f)
+                                            isMissing -> Color.Gray
                                             isBlackMount -> Color.Black
                                             else -> Color.DarkGray
                                         }
@@ -966,14 +965,7 @@ fun PageVisualPreview(
                                                 }
                                             val textColor =
                                                 when {
-                                                    isMissing ->
-                                                        if (isBlackMount) {
-                                                            Color.Gray.copy(
-                                                                alpha = 0.6f,
-                                                            )
-                                                        } else {
-                                                            Color.Gray.copy(alpha = 0.7f)
-                                                        }
+                                                    isMissing -> Color.Gray
                                                     isBlackMount -> Color.White
                                                     else -> Color.DarkGray
                                                 }
