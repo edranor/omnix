@@ -53,7 +53,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
@@ -927,11 +926,11 @@ fun PageVisualPreview(
                                                 Modifier
                                                     .fillMaxSize()
                                                     .padding((mountBorder * scale).dp)
-                                                    .then(if (isMissing) Modifier.alpha(0.65f) else Modifier)
                                             org.edranor.omnix.feature.catalog.ui.CatalogItemImage(
                                                 item = item,
                                                 imagePath = effectiveImagePath,
                                                 colorFilter = colorFilter,
+                                                backgroundColor = Color.Transparent,
                                                 modifier = imageModifier,
                                                 onLoadImageBlob = onLoadImageBlob,
                                                 enableHoverZoom = false,
