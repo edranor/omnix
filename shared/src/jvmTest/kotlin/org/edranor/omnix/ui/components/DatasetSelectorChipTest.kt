@@ -104,10 +104,11 @@ class DatasetSelectorChipTest {
 
         // Verify dataset name and count displayed
         composeTestRule.onNodeWithText("Penny Black Study (42)").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("Clear dataset").assertIsDisplayed()
 
-        // Click clear button
-        composeTestRule.onNodeWithContentDescription("Clear dataset").performClick()
+        // Open menu and select All items
+        composeTestRule.onNodeWithText("Penny Black Study (42)").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("All items").performClick()
         composeTestRule.waitForIdle()
         assertEquals("", querySet)
     }
@@ -163,7 +164,6 @@ class DatasetSelectorChipTest {
         }
 
         composeTestRule.onNodeWithText("Filtered (15)").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("Clear filter").assertIsDisplayed()
 
         // Open menu
         composeTestRule.onNodeWithText("Filtered (15)").performClick()
@@ -178,8 +178,10 @@ class DatasetSelectorChipTest {
         composeTestRule.waitForIdle()
         assertTrue(saveDatasetOpened)
 
-        // Clear filter via clear button
-        composeTestRule.onNodeWithContentDescription("Clear filter").performClick()
+        // Clear filter via Clear Filter menu item
+        composeTestRule.onNodeWithText("Filtered (15)").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Clear Filter").performClick()
         composeTestRule.waitForIdle()
         assertEquals("", querySet)
     }

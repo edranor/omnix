@@ -20,7 +20,6 @@ package org.edranor.omnix.feature.inventory.ui.components
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
@@ -84,8 +83,10 @@ class InventoryTopAppBarTest {
         // Dataset chip displays name and count
         composeTestRule.onNodeWithText("Mint Condition (28)").assertIsDisplayed()
 
-        // Clear dataset button
-        composeTestRule.onNodeWithContentDescription("Clear dataset").performClick()
+        // Open dataset dropdown and select All items to clear dataset
+        composeTestRule.onNodeWithText("Mint Condition (28)").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("All items").performClick()
         composeTestRule.waitForIdle()
         assertTrue(queryCleared)
     }

@@ -24,7 +24,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DisplaySettings
@@ -217,17 +216,6 @@ fun InventoryTopAppBar(
             ) {
                 IconButton(onClick = onToggleSortBar) {
                     Icon(Icons.Outlined.SwapVert, contentDescription = "Toggle Sort Bar")
-                }
-            }
-            if (searchQuery.isNotEmpty() || sortQuery.isNotEmpty()) {
-                TooltipBox(
-                    positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = TooltipAnchorPosition.Above),
-                    tooltip = { PlainTooltip { Text("Save Dataset") } },
-                    state = rememberTooltipState(),
-                ) {
-                    IconButton(onClick = onShowSaveDataset) {
-                        Icon(Icons.Outlined.BookmarkAdd, contentDescription = "Save Dataset")
-                    }
                 }
             }
             TooltipBox(

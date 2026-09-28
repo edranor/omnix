@@ -195,23 +195,6 @@ fun CatalogTopAppBar(
                     )
                 }
             }
-            if (searchQuery.isNotEmpty() || sortQuery.isNotEmpty()) {
-                TooltipBox(
-                    positionProvider =
-                        TooltipDefaults.rememberTooltipPositionProvider(
-                            positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
-                        ),
-                    tooltip = { PlainTooltip { Text("Save Dataset") } },
-                    state = rememberTooltipState(),
-                ) {
-                    IconButton(onClick = onShowSaveDatasetDialog) {
-                        Icon(
-                            imageVector = Icons.Outlined.BookmarkAdd,
-                            contentDescription = "Save Dataset",
-                        )
-                    }
-                }
-            }
 
             TooltipBox(
                 positionProvider =

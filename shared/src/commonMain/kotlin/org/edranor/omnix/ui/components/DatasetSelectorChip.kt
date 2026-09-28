@@ -25,13 +25,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.DisplaySettings
 import androidx.compose.material.icons.outlined.FilterAlt
@@ -138,7 +136,7 @@ fun DatasetSelectorChip(
                     Modifier
                         .clip(RoundedCornerShape(16.dp))
                         .clickable { showMenu = true }
-                        .padding(start = 10.dp, end = if (isFilterActive) 4.dp else 8.dp),
+                        .padding(start = 10.dp, end = 8.dp),
             ) {
                 Icon(
                     imageVector = leadingIcon,
@@ -158,23 +156,6 @@ fun DatasetSelectorChip(
                     contentDescription = "Select dataset",
                     modifier = Modifier.size(18.dp),
                 )
-                if (isFilterActive) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier =
-                            Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .clickable { onSetSearchQuery("") }
-                                .padding(2.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Close,
-                            contentDescription = if (currentDataset != null) "Clear dataset" else "Clear filter",
-                            modifier = Modifier.size(14.dp),
-                        )
-                    }
-                }
             }
         }
 

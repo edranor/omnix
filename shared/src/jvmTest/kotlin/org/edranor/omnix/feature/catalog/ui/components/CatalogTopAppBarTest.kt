@@ -240,8 +240,10 @@ class CatalogTopAppBarTest {
         // Dataset chip displays name and count
         composeTestRule.onNodeWithText("Penny Black Study (42)").assertIsDisplayed()
 
-        // Clear dataset button
-        composeTestRule.onNodeWithContentDescription("Clear dataset").performClick()
+        // Open dataset dropdown and select All items to clear dataset
+        composeTestRule.onNodeWithText("Penny Black Study (42)").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("All items").performClick()
         composeTestRule.waitForIdle()
         assertTrue(queryCleared)
     }
