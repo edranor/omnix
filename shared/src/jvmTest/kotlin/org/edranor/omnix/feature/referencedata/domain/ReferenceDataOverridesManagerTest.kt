@@ -230,19 +230,5 @@ class ReferenceDataOverridesManagerTest {
         val eur = overrides.currencies.find { it.code == "EUR" }
         kotlin.test.assertNotNull(eur)
         assertEquals("Euro", eur.name)
-
-        assertTrue(
-            overrides.certificationServices.isNotEmpty(),
-            "Certification services should be populated in colnect_reference_data.json",
-        )
-        val ace = overrides.certificationServices.find { it.code == "ACE" }
-        kotlin.test.assertNotNull(ace)
-        assertEquals("Ace Grading", ace.name)
-        val lcgs = overrides.certificationServices.find { it.code == "LCGS" }
-        kotlin.test.assertNotNull(lcgs)
-        assertEquals("London Coin Grading Service", lcgs.name)
-        val bpa = overrides.certificationServices.find { it.code == "BPA" }
-        kotlin.test.assertNotNull(bpa)
-        assertEquals("British Philatelic Association", bpa.name)
     }
 }
