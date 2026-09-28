@@ -243,4 +243,42 @@ class SearchBuilderHelperTest {
         kotlin.test.assertTrue(detailAttrs.contains("Zebra Custom"))
         kotlin.test.assertTrue(detailAttrs.indexOf("Alpha Custom") < detailAttrs.indexOf("Zebra Custom"))
     }
+
+    @Test
+    fun testSortFieldGroupsAreSortedAlphabeticallyAndExcludeImages() {
+        val sortGroups =
+            SearchBuilderHelper.getSortFieldGroups(
+                dynamicDetailFields = listOf("Zebra Custom", "Alpha Custom"),
+                showInventoryFields = true,
+            )
+
+        // Verify entity groups are sorted alphabetically (case-insensitive)
+        val entityKeys = sortGroups.keys.toList()
+        val expectedEntityKeys = entityKeys.sortedWith(compareBy(String::lowercase))
+        assertEquals(expectedEntityKeys, entityKeys)
+
+        // Verify each entity's attributes are sorted alphabetically
+        for ((entity, attributes) in sortGroups) {
+            val attrKeys = attributes.keys.toList()
+            val expectedAttrKeys = attrKeys.sortedWith(compareBy(String::lowercase))
+            assertEquals(
+                expectedAttrKeys,
+                attrKeys,
+                "Sort attributes under entity '$entity' are not sorted alphabetically",
+            )
+        }
+
+        // Verify image fields are excluded from sort fields
+        val itemAttrs = sortGroups["Item"]?.keys?.toList() ?: emptyList()
+        kotlin.test.assertFalse(itemAttrs.contains("Primary Image"))
+        kotlin.test.assertFalse(itemAttrs.contains("Alt Image"))
+        kotlin.test.assertTrue(itemAttrs.contains("Title"))
+        kotlin.test.assertTrue(itemAttrs.contains("Year"))
+
+        // Verify dynamic detail fields are present and sorted
+        val detailAttrs = sortGroups["Details"]?.keys?.toList() ?: emptyList()
+        kotlin.test.assertTrue(detailAttrs.contains("Alpha Custom"))
+        kotlin.test.assertTrue(detailAttrs.contains("Zebra Custom"))
+        kotlin.test.assertTrue(detailAttrs.indexOf("Alpha Custom") < detailAttrs.indexOf("Zebra Custom"))
+    }
 }

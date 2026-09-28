@@ -76,6 +76,25 @@ object SearchBuilderHelper {
     }
 
     /**
+     * Builds the map of entity names to their sortable attributes and underlying query fields,
+     * sorted alphabetically. Excludes non-sortable fields like raw images.
+     *
+     * @param dynamicDetailFields Optional list of dynamic category custom attributes.
+     * @param showInventoryFields True to include inventory-specific entity attributes.
+     * @return Map of entity display names to attribute-to-field maps.
+     */
+    fun getSortFieldGroups(
+        dynamicDetailFields: List<String> = emptyList(),
+        showInventoryFields: Boolean = false,
+    ): Map<String, Map<String, String>> {
+        val nonSortable = setOf("image", "alt_image_path", "all_images_string")
+        return getFieldGroups(dynamicDetailFields, showInventoryFields)
+            .mapValues { (_, attrs) ->
+                attrs.filterValues { it !in nonSortable }
+            }.filterValues { it.isNotEmpty() }
+    }
+
+    /**
      * Returns the supported operators for a given entity and attribute in the Search Builder.
      */
     fun getOperatorsForField(

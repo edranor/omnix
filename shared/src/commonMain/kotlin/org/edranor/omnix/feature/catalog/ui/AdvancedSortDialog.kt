@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import org.edranor.omnix.feature.catalog.data.QueryColumnRegistry
 import org.edranor.omnix.ui.components.pageUpDownScroll
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -74,50 +75,7 @@ fun AdvancedSortDialog(
 ) {
     val fieldGroups =
         remember(dynamicDetailFields, showInventoryFields) {
-            val detailsMap = dynamicDetailFields.distinct().sorted().associateWith { it }
-
-            val groups =
-                mutableMapOf(
-                    "Item" to
-                        mapOf(
-                            "Title" to "title",
-                            "Year" to "year",
-                            "Issued" to "issued",
-                            "Face Value" to "face_value",
-                            "Face Value Num" to "face_value_num",
-                            "Catalog Code" to "catalog.code",
-                        ),
-                    "Country" to
-                        mapOf(
-                            "Display Name" to "country.display_name",
-                            "Name" to "country.name",
-                            "Code" to "country.code",
-                            "Short Name" to "country.short_name",
-                        ),
-                    "Source" to
-                        mapOf(
-                            "Name" to "source.name",
-                            "Code" to "source.code",
-                            "Source Ref" to "source.ref",
-                        ),
-                    "Details" to detailsMap,
-                )
-
-            if (showInventoryFields) {
-                groups["Inventory"] =
-                    mapOf(
-                        "Status" to "status",
-                        "Purchase Price" to "purchase_price",
-                        "Acquisition Date" to "acquisition_date",
-                        "Quantity" to "quantity",
-                        "Location" to "location_name",
-                        "Condition" to "condition_code",
-                        "Condition Code" to "condition_code",
-                        "Condition Name" to "condition_name",
-                    )
-            }
-
-            groups.toMap()
+            SearchBuilderHelper.getSortFieldGroups(dynamicDetailFields, showInventoryFields)
         }
 
     val directions = listOf("Ascending" to true, "Descending" to false)
@@ -142,12 +100,18 @@ fun AdvancedSortDialog(
                                 .removePrefix("riv.")
                                 .removePrefix("details.")
                                 .trim()
-                        outer@ for ((entity, attrs) in fieldGroups) {
-                            for ((attr, field) in attrs) {
-                                if (matchesSortField(field, cleanSortField) || matchesSortField(attr, cleanSortField)) {
-                                    foundEntity = entity
-                                    foundAttr = attr
-                                    break@outer
+                        val resolved = QueryColumnRegistry.resolveField(cleanSortField)
+                        if (resolved != null && fieldGroups[resolved.entityGroup]?.containsKey(resolved.displayLabel) == true) {
+                            foundEntity = resolved.entityGroup
+                            foundAttr = resolved.displayLabel
+                        } else {
+                            outer@ for ((entity, attrs) in fieldGroups) {
+                                for ((attr, field) in attrs) {
+                                    if (matchesSortField(field, cleanSortField) || matchesSortField(attr, cleanSortField)) {
+                                        foundEntity = entity
+                                        foundAttr = attr
+                                        break@outer
+                                    }
                                 }
                             }
                         }
