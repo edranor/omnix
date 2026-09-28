@@ -38,13 +38,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.CheckCircleOutline
-import androidx.compose.material.icons.outlined.Checklist
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -426,184 +424,93 @@ fun PageVisualPreview(
         }
 
     Column(modifier = modifier.fillMaxSize()) {
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            tonalElevation = 1.dp,
-            modifier = Modifier.fillMaxWidth().testTag("visual_preview_toolbar"),
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color =
-                            if (progressModeEnabled) {
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainerHigh
-                            },
-                        border =
-                            BorderStroke(
-                                width = 1.dp,
-                                color =
-                                    if (progressModeEnabled) {
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-                                    } else {
-                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-                                    },
-                            ),
+        if (progressModeEnabled) {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                tonalElevation = 1.dp,
+                modifier = Modifier.fillMaxWidth().testTag("visual_preview_toolbar"),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
                         modifier =
                             Modifier
-                                .testTag("progress_chip")
-                                .clickable(enabled = onToggleProgressMode != null) {
-                                    onToggleProgressMode?.invoke()
-                                },
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        ) {
-                            Icon(
-                                imageVector = if (progressModeEnabled) Icons.Outlined.CheckCircle else Icons.Outlined.Checklist,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint =
-                                    if (progressModeEnabled) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                            )
-                            Text(
-                                text = "Progress: $ownedReferenceItemsCount / $totalReferenceItemsCount owned ($progressPercentage%)",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                softWrap = false,
-                                color =
-                                    if (progressModeEnabled) {
-                                        MaterialTheme.colorScheme.onPrimaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                            )
-                            LinearProgressIndicator(
-                                progress = {
-                                    if (totalReferenceItemsCount > 0) {
-                                        (ownedReferenceItemsCount.toFloat() / totalReferenceItemsCount).coerceIn(0f, 1f)
-                                    } else {
-                                        0f
-                                    }
-                                },
-                                modifier =
-                                    Modifier
-                                        .width(72.dp)
-                                        .height(6.dp)
-                                        .clip(RoundedCornerShape(3.dp)),
-                                color = MaterialTheme.colorScheme.primary,
-                                trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f),
-                            )
-                        }
-                    }
-
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        FilterChip(
-                            selected = progressModeEnabled,
-                            onClick = { onToggleProgressMode?.invoke() },
-                            label = {
-                                Text(
-                                    text = "Progress Mode",
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    style = MaterialTheme.typography.labelMedium,
-                                )
-                            },
-                            enabled = onToggleProgressMode != null,
+                        Surface(
                             shape = RoundedCornerShape(8.dp),
-                            colors =
-                                FilterChipDefaults.filterChipColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    selectedLeadingIconColor = MaterialTheme.colorScheme.primary,
-                                ),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
                             border =
-                                FilterChipDefaults.filterChipBorder(
-                                    enabled = onToggleProgressMode != null,
-                                    selected = progressModeEnabled,
-                                    borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                                    selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
-                                    borderWidth = 1.dp,
-                                    selectedBorderWidth = 1.dp,
+                                BorderStroke(
+                                    width = 1.dp,
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
                                 ),
-                            leadingIcon = {
+                            modifier =
+                                Modifier
+                                    .testTag("progress_chip")
+                                    .clickable(enabled = onToggleProgressMode != null) {
+                                        onToggleProgressMode?.invoke()
+                                    },
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            ) {
                                 Icon(
-                                    imageVector = if (progressModeEnabled) Icons.Outlined.CheckCircle else Icons.Outlined.CheckCircleOutline,
+                                    imageVector = Icons.Outlined.CheckCircle,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp),
+                                    tint = MaterialTheme.colorScheme.primary,
                                 )
-                            },
-                            modifier = Modifier.height(32.dp).testTag("toggle_progress_mode"),
-                        )
+                                Text(
+                                    text = "Progress: $ownedReferenceItemsCount / $totalReferenceItemsCount owned ($progressPercentage%)",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
+                                LinearProgressIndicator(
+                                    progress = {
+                                        if (totalReferenceItemsCount > 0) {
+                                            (ownedReferenceItemsCount.toFloat() / totalReferenceItemsCount).coerceIn(0f, 1f)
+                                        } else {
+                                            0f
+                                        }
+                                    },
+                                    modifier =
+                                        Modifier
+                                            .width(72.dp)
+                                            .height(6.dp)
+                                            .clip(RoundedCornerShape(3.dp)),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f),
+                                )
+                            }
+                        }
 
-                        FilterChip(
-                            selected = showSpecimenPhotos,
-                            onClick = { onToggleShowSpecimenPhotos?.invoke() },
-                            label = {
-                                Text(
-                                    text = "Specimen Photos",
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    style = MaterialTheme.typography.labelMedium,
-                                )
-                            },
-                            enabled = progressModeEnabled && onToggleShowSpecimenPhotos != null,
-                            shape = RoundedCornerShape(8.dp),
-                            colors =
-                                FilterChipDefaults.filterChipColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    selectedLeadingIconColor = MaterialTheme.colorScheme.primary,
-                                ),
-                            border =
-                                FilterChipDefaults.filterChipBorder(
-                                    enabled = progressModeEnabled && onToggleShowSpecimenPhotos != null,
-                                    selected = showSpecimenPhotos,
-                                    borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                                    selectedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
-                                    borderWidth = 1.dp,
-                                    selectedBorderWidth = 1.dp,
-                                ),
-                            leadingIcon = {
+                        if (onToggleProgressMode != null) {
+                            IconButton(
+                                onClick = onToggleProgressMode,
+                                modifier = Modifier.size(28.dp).testTag("dismiss_progress_mode"),
+                            ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.Image,
-                                    contentDescription = null,
+                                    imageVector = Icons.Outlined.Close,
+                                    contentDescription = "Hide Progress Mode",
                                     modifier = Modifier.size(16.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                            },
-                            modifier = Modifier.height(32.dp).testTag("toggle_specimen_photos"),
-                        )
+                            }
+                        }
                     }
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                        thickness = 0.5.dp,
+                    )
                 }
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                    thickness = 0.5.dp,
-                )
             }
         }
 
@@ -1202,20 +1109,21 @@ fun PageVisualPreview(
 /**
  * Creates the normalized monochrome ColorMatrix for missing reference items in progress mode.
  *
- * Rather than standard perceptual luminance (which penalizes blue pigments at only 11% weight,
- * causing deep blue stamps to turn pitch-black), this applies equal-weight RGB chrominance (1/3 each)
- * with a calibrated shadow lift. This guarantees that all unowned items render with the exact same
- * balanced, watermark-like tonal intensity regardless of whether the original stamp was ultramarine,
- * vermilion, emerald, or black.
+ * Pigment-calibrated color weighting (R: 0.14, G: 0.17, B: 0.26, offset: 72.0) normalizes
+ * perceived tonal intensity across diverse stamp ink pigments (ultramarine blue, scarlet red,
+ * emerald green, brown) so that all unowned stamp images appear with consistent gray intensity,
+ * while lifting black shadows to prevent deep blue or dark stamps from rendering as solid black blobs.
  */
 internal fun createMonochromeColorMatrix(): ColorMatrix {
-    val weight = 0.65f / 3f
-    val offset = 60f
+    val weightR = 0.14f
+    val weightG = 0.17f
+    val weightB = 0.26f
+    val offset = 72f
     return ColorMatrix(
         floatArrayOf(
-            weight, weight, weight, 0f, offset,
-            weight, weight, weight, 0f, offset,
-            weight, weight, weight, 0f, offset,
+            weightR, weightG, weightB, 0f, offset,
+            weightR, weightG, weightB, 0f, offset,
+            weightR, weightG, weightB, 0f, offset,
             0f, 0f, 0f, 1f, 0f,
         ),
     )

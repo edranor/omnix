@@ -307,7 +307,11 @@ fun PageEditorScreen(
                     showAddLineBreakDialog = true
                 },
                 progressModeEnabled = state.progressModeEnabled,
+                showSpecimenPhotos = state.showSpecimenPhotos,
                 onToggleProgressMode = { viewModel.processIntent(PageEditorViewModel.Action.ToggleProgressMode) },
+                onToggleShowSpecimenPhotos = {
+                    viewModel.processIntent(PageEditorViewModel.Action.ToggleShowSpecimenPhotos)
+                },
             )
         },
     ) { paddingValues ->

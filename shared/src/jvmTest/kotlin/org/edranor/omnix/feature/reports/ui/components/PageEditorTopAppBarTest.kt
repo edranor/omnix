@@ -59,9 +59,9 @@ class PageEditorTopAppBarTest {
             )
         }
 
-        // When disabled, button tooltip/content description is "Enable Progress Mode"
-        composeTestRule.onNodeWithContentDescription("Enable Progress Mode").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("Enable Progress Mode").performClick()
+        // When disabled, button tooltip/content description is "Show Progress Mode"
+        composeTestRule.onNodeWithContentDescription("Show Progress Mode").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Show Progress Mode").performClick()
         assertEquals(1, toggleCount)
     }
 
@@ -93,9 +93,44 @@ class PageEditorTopAppBarTest {
             )
         }
 
-        // When enabled, button tooltip/content description is "Disable Progress Mode"
-        composeTestRule.onNodeWithContentDescription("Disable Progress Mode").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("Disable Progress Mode").performClick()
+        // When enabled, button tooltip/content description is "Hide Progress Mode"
+        composeTestRule.onNodeWithContentDescription("Hide Progress Mode").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Hide Progress Mode").performClick()
         assertEquals(1, toggleCount)
+    }
+
+    @Test
+    fun testPageEditorTopAppBar_specimenPhotosToggle() {
+        var specimenToggleCount = 0
+
+        composeTestRule.setContent {
+            PageEditorTopAppBar(
+                pages = emptyList(),
+                currentPageId = "p1",
+                onBack = {},
+                onOpenPage = {},
+                onEditTemplateExternal = {},
+                onEditTemplateInternal = {},
+                onReloadTemplate = {},
+                onOpenPageSetSettings = {},
+                onOpenPageAttributes = {},
+                onOpenInAlbumEasy = {},
+                onGeneratePdf = {},
+                onApplyAutoLayout = {},
+                onAddCatalogItem = {},
+                onAddTextArea = {},
+                onAddHorizontalSpacer = {},
+                onAddVerticalSpacer = {},
+                onAddLineBreak = {},
+                progressModeEnabled = true,
+                showSpecimenPhotos = false,
+                onToggleProgressMode = {},
+                onToggleShowSpecimenPhotos = { specimenToggleCount++ },
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("Display Specimen Photos").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Display Specimen Photos").performClick()
+        assertEquals(1, specimenToggleCount)
     }
 }

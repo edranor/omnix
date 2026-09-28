@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.PostAdd
 import androidx.compose.material.icons.outlined.Refresh
@@ -84,7 +85,9 @@ fun PageEditorTopAppBar(
     onAddVerticalSpacer: () -> Unit,
     onAddLineBreak: () -> Unit,
     progressModeEnabled: Boolean = false,
+    showSpecimenPhotos: Boolean = false,
     onToggleProgressMode: () -> Unit = {},
+    onToggleShowSpecimenPhotos: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     var showAddMenu by remember { mutableStateOf(false) }
@@ -150,11 +153,19 @@ fun PageEditorTopAppBar(
                 icon = Icons.Outlined.PictureAsPdf,
             )
             EditorTooltipIconButton(
-                text = if (progressModeEnabled) "Disable Progress Mode" else "Enable Progress Mode",
+                text = if (progressModeEnabled) "Hide Progress Mode" else "Show Progress Mode",
                 onClick = onToggleProgressMode,
                 icon = Icons.Outlined.Checklist,
                 tint = if (progressModeEnabled) MaterialTheme.colorScheme.primary else LocalContentColor.current,
             )
+            if (progressModeEnabled && onToggleShowSpecimenPhotos != null) {
+                EditorTooltipIconButton(
+                    text = if (showSpecimenPhotos) "Display Reference Images" else "Display Specimen Photos",
+                    onClick = onToggleShowSpecimenPhotos,
+                    icon = Icons.Outlined.PhotoCamera,
+                    tint = if (showSpecimenPhotos) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                )
+            }
             TextButton(onClick = onApplyAutoLayout) {
                 Text("Auto-Layout", color = MaterialTheme.colorScheme.primary)
             }

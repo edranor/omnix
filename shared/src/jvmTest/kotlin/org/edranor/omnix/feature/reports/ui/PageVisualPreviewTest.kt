@@ -836,19 +836,35 @@ class PageVisualPreviewTest {
     }
 
     @Test
-    fun testPageVisualPreview_displaysEmptyProgressChip_whenNoItems() {
+    fun testPageVisualPreview_displaysEmptyProgressChip_whenProgressModeEnabled() {
         composeTestRule.setContent {
             PageVisualPreview(
                 pageSet = samplePageSet,
                 page = samplePage,
                 elements = emptyList(),
                 itemDetails = emptyMap(),
+                progressModeEnabled = true,
             )
         }
 
         composeTestRule.onNodeWithTag("visual_preview_toolbar").assertIsDisplayed()
         composeTestRule.onNodeWithTag("progress_chip").assertIsDisplayed()
         composeTestRule.onNodeWithText("Progress: 0 / 0 owned (0%)").assertIsDisplayed()
+    }
+
+    @Test
+    fun testPageVisualPreview_progressToolbarHidden_whenProgressModeDisabled() {
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = emptyList(),
+                itemDetails = emptyMap(),
+                progressModeEnabled = false,
+            )
+        }
+
+        composeTestRule.onNodeWithTag("visual_preview_toolbar").assertDoesNotExist()
     }
 
     @Test
@@ -897,6 +913,7 @@ class PageVisualPreviewTest {
                 elements = listOf(itemElem1, itemElem2),
                 itemDetails = mapOf("ref_1" to stampItem1, "ref_2" to stampItem2),
                 itemOwnership = ownershipMap,
+                progressModeEnabled = true,
             )
         }
 
@@ -904,9 +921,8 @@ class PageVisualPreviewTest {
     }
 
     @Test
-    fun testPageVisualPreview_togglesProgressModeAndSpecimenPhotos() {
+    fun testPageVisualPreview_togglesProgressModeFromToolbar() {
         var progressToggleCount = 0
-        var specimenToggleCount = 0
 
         composeTestRule.setContent {
             PageVisualPreview(
@@ -915,20 +931,15 @@ class PageVisualPreviewTest {
                 elements = emptyList(),
                 itemDetails = emptyMap(),
                 progressModeEnabled = true,
-                showSpecimenPhotos = true,
                 onToggleProgressMode = { progressToggleCount++ },
-                onToggleShowSpecimenPhotos = { specimenToggleCount++ },
             )
         }
 
         composeTestRule.onNodeWithTag("progress_chip").performClick()
         assertEquals(1, progressToggleCount)
 
-        composeTestRule.onNodeWithTag("toggle_progress_mode").performClick()
+        composeTestRule.onNodeWithTag("dismiss_progress_mode").performClick()
         assertEquals(2, progressToggleCount)
-
-        composeTestRule.onNodeWithTag("toggle_specimen_photos").performClick()
-        assertEquals(1, specimenToggleCount)
     }
 
     @Test
@@ -966,27 +977,6 @@ class PageVisualPreviewTest {
         composeTestRule.onNodeWithText("GB 100").assertIsDisplayed()
         composeTestRule.onNodeWithText("1940").assertIsDisplayed()
         composeTestRule.onNodeWithText("Progress: 0 / 1 owned (0%)").assertIsDisplayed()
-    }
-
-    @Test
-    fun testPageVisualPreview_specimenPhotosDisabled_whenProgressModeDisabled() {
-        var specimenToggleCount = 0
-
-        composeTestRule.setContent {
-            PageVisualPreview(
-                pageSet = samplePageSet,
-                page = samplePage,
-                elements = emptyList(),
-                itemDetails = emptyMap(),
-                progressModeEnabled = false,
-                showSpecimenPhotos = true,
-                onToggleProgressMode = {},
-                onToggleShowSpecimenPhotos = { specimenToggleCount++ },
-            )
-        }
-
-        composeTestRule.onNodeWithTag("toggle_specimen_photos").performClick()
-        assertEquals(0, specimenToggleCount)
     }
 
     @Test
@@ -1041,28 +1031,32 @@ class PageVisualPreviewTest {
         val matrix = createMonochromeColorMatrix()
         val values = matrix.values
 
-        // Weight should be equal across R, G, B channels (~0.2167f)
         val weightR = values[0]
         val weightG = values[1]
         val weightB = values[2]
         val offset = values[4]
 
-        assertEquals(weightR, weightG, 0.0001f)
-        assertEquals(weightR, weightB, 0.0001f)
-        assertEquals(60f, offset, 0.001f)
+        assertEquals(0.14f, weightR, 0.0001f)
+        assertEquals(0.17f, weightG, 0.0001f)
+        assertEquals(0.26f, weightB, 0.0001f)
+        assertEquals(72f, offset, 0.001f)
 
-        // For any pure primary color of intensity 255 (Pure Red, Pure Green, Pure Blue),
-        // the calculated monochrome intensity MUST be identical!
-        val redIntensity = 255f * weightR + offset
-        val greenIntensity = 255f * weightG + offset
-        val blueIntensity = 255f * weightB + offset
+        // Verify ink tone normalization across stamp colors:
+        // Deep blue ink (e.g. GB 466, 2½d blue): RGB (35, 45, 125)
+        val blueInkIntensity = weightR * 35f + weightG * 45f + weightB * 125f + offset
+        // Scarlet red ink (e.g. GB 463, 1d red): RGB (185, 45, 45)
+        val redInkIntensity = weightR * 185f + weightG * 45f + weightB * 45f + offset
+        // Emerald green ink (e.g. GB 462, ½d green): RGB (45, 145, 45)
+        val greenInkIntensity = weightR * 45f + weightG * 145f + weightB * 45f + offset
 
-        assertEquals(redIntensity, blueIntensity, 0.001f)
-        assertEquals(greenIntensity, blueIntensity, 0.001f)
+        // Deep blue and scarlet red ink intensities converge to within 1 unit
+        assertEquals(blueInkIntensity, redInkIntensity, 1.0f)
+        // Emerald green converges to within 3 units of scarlet red
+        assertEquals(greenInkIntensity, redInkIntensity, 3.0f)
 
-        // Verify shadow lift: pitch black (0, 0, 0) maps to offset (60.0f) rather than pure black (0.0f),
-        // preventing dark stamps (like ultramarine) from turning into solid black blobs.
-        val blackIntensity = 0f * weightR + offset
-        assertEquals(60.0f, blackIntensity, 0.001f)
+        // Verify shadow lift: pitch black (0, 0, 0) maps to offset (72.0f) rather than pure black (0.0f),
+        // preventing dark stamps (like ultramarine) from rendering as solid black blobs.
+        val blackIntensity = offset
+        assertEquals(72.0f, blackIntensity, 0.001f)
     }
 }
