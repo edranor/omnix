@@ -372,8 +372,8 @@ fun ReferenceItemDetailsScreen(
                                             publishers = state.publishers,
                                             conditions = state.conditions,
                                             currencies = state.currencies,
-                                            onSavePrice = { price ->
-                                                onIntent(ItemDetailsViewModel.Intent.SaveCatalogPrice(price))
+                                            onSavePrice = { price, newRef ->
+                                                onIntent(ItemDetailsViewModel.Intent.SaveCatalogPrice(price, newRef))
                                             },
                                             onDeletePrice = { priceId ->
                                                 onIntent(ItemDetailsViewModel.Intent.DeleteCatalogPrice(priceId))

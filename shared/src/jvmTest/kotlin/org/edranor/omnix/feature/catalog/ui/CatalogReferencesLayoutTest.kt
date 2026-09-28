@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.CatalogReference
 import org.edranor.omnix.feature.catalog.domain.CategoryId
 import org.edranor.omnix.feature.catalog.domain.CountryId
+import org.edranor.omnix.feature.catalog.domain.PublisherModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.ui.tabs.CatalogsTab
 import org.edranor.omnix.feature.catalog.ui.tabs.DetailSection
@@ -244,7 +245,7 @@ class CatalogReferencesLayoutTest {
                     conditions = emptyList(),
                     currencies = emptyList(),
                     onDismissRequest = {},
-                    onSavePrice = { saved = it },
+                    onSavePrice = { price, _ -> saved = price },
                 )
             }
         }
@@ -256,6 +257,66 @@ class CatalogReferencesLayoutTest {
         assertEquals(50.0, saved.price)
         assertEquals("2024", saved.priceDate)
         assertEquals(20240101L, saved.priceDateNum)
+    }
+
+    @Test
+    fun testCatalogPriceDialog_groupsPublishersAndAllowsEnteringNewCatalogReference() {
+        var savedPrice: org.edranor.omnix.feature.catalog.domain.ReferenceItemPriceModel? = null
+        var savedRef: String? = null
+
+        val pubs =
+            listOf(
+                PublisherModel("pub_mi", "MI", "Michel"),
+                PublisherModel("pub_sg", "SG", "Stanley Gibbons"),
+            )
+        val itemRefs =
+            listOf(
+                CatalogReference(code = "pub_mi", name = "Michel", value = "123"),
+            )
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                CatalogPriceDialog(
+                    referenceItemId = "ref-item-123",
+                    publishers = pubs,
+                    conditions = emptyList(),
+                    currencies = emptyList(),
+                    itemCatalogs = itemRefs,
+                    onDismissRequest = {},
+                    onSavePrice = { price, newRef ->
+                        savedPrice = price
+                        savedRef = newRef
+                    },
+                )
+            }
+        }
+
+        // Open publisher dropdown
+        composeTestRule.onNodeWithText("Publisher").performClick()
+
+        // Associated section and items
+        composeTestRule.onNodeWithText("Item's Catalogs").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Michel (123)").assertIsDisplayed()
+
+        // Other publishers section
+        composeTestRule.onNodeWithText("Other Publishers").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Stanley Gibbons").assertIsDisplayed()
+
+        // Select Stanley Gibbons (which is not in itemCatalogs)
+        composeTestRule.onNodeWithText("Stanley Gibbons").performClick()
+
+        // Verify the optional catalog reference input appears
+        composeTestRule.onNodeWithText("Catalog Reference / Number (Optional)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Catalog Reference / Number (Optional)").performTextInput("SG 999")
+
+        // Enter price
+        composeTestRule.onNodeWithText("Price Amount").performTextInput("120.0")
+        composeTestRule.onNodeWithText("Save").performClick()
+
+        assertNotNull(savedPrice)
+        assertEquals(120.0, savedPrice.price)
+        assertEquals("pub_sg", savedPrice.publisherId)
+        assertEquals("SG 999", savedRef)
     }
 
     @Test
