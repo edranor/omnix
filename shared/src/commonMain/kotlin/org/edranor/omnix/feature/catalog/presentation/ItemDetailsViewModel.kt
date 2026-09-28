@@ -42,7 +42,9 @@ import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.PublisherModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemPriceModel
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
+import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemPriceRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.TagRepository
 import org.edranor.omnix.feature.catalog.domain.repository.VariantsRepository
@@ -55,9 +57,13 @@ import org.edranor.omnix.feature.catalog.domain.usecase.LoadItemVariantsUseCase
 import org.edranor.omnix.feature.catalog.domain.usecase.SearchUseCases
 import org.edranor.omnix.feature.catalog.domain.usecase.UpdateItemDetailsUseCase
 import org.edranor.omnix.feature.inventory.domain.InventorySummaryModel
+import org.edranor.omnix.feature.referencedata.domain.ConditionModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
+import org.edranor.omnix.feature.referencedata.domain.CurrencyModel
 import org.edranor.omnix.feature.referencedata.domain.DataSourceModel
 import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.DataSourcesRepository
 
 /**
@@ -83,6 +89,9 @@ import org.edranor.omnix.feature.referencedata.domain.repository.DataSourcesRepo
  * @param tagRepository Segregated repository for tag operations.
  * @param variantsRepository Segregated repository for variant operations.
  * @param setRepository Segregated repository for collectible set operations.
+ * @param priceRepository Repository for reference item catalog valuation prices.
+ * @param conditionsRepository Repository for condition grades.
+ * @param currenciesRepository Repository for currency exchange rates.
  */
 @Suppress("TooManyFunctions")
 class ItemDetailsViewModel(
@@ -109,11 +118,17 @@ class ItemDetailsViewModel(
     tagRepository: TagRepository? = null,
     variantsRepository: VariantsRepository? = null,
     setRepository: org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository? = null,
+    priceRepository: ReferenceItemPriceRepository? = null,
+    conditionsRepository: ConditionsRepository? = null,
+    currenciesRepository: CurrenciesRepository? = null,
 ) : ViewModel() {
     private val inventoryRepository = inventoryRepository
     private val setRepository = setRepository
     private val imageRepository: ImageRepository? = imageRepository
     private val tagRepository: TagRepository? = tagRepository
+    private val priceRepository: ReferenceItemPriceRepository? = priceRepository
+    private val conditionsRepository: ConditionsRepository? = conditionsRepository
+    private val currenciesRepository: CurrenciesRepository? = currenciesRepository
     private val variantsUseCase: LoadItemVariantsUseCase? =
         variantsUseCase ?: variantsRepository?.let { LoadItemVariantsUseCase(it) }
 
@@ -168,6 +183,12 @@ class ItemDetailsViewModel(
         data class ReorderImages(val imageIds: List<String>) : Intent
 
         data class UpdateCategorySchema(val newSchema: List<FieldDefinition>) : Intent
+
+        /** Saves or updates a catalog valuation or price record for this item. */
+        data class SaveCatalogPrice(val price: ReferenceItemPriceModel) : Intent
+
+        /** Deletes a catalog valuation or price record by ID. */
+        data class DeleteCatalogPrice(val priceId: String) : Intent
     }
 
     sealed interface Action {
@@ -205,6 +226,15 @@ class ItemDetailsViewModel(
         data class OwnedCopyImagesLoaded(val images: List<org.edranor.omnix.feature.inventory.domain.OwnedCopyImageModel>) : Action
 
         data class InventorySummaryLoaded(val summary: List<InventorySummaryModel>) : Action
+
+        /** Dispatched when catalog price history entries are loaded. */
+        data class PriceHistoryLoaded(val priceHistory: List<ReferenceItemPriceModel>) : Action
+
+        /** Dispatched when condition grades are loaded. */
+        data class ConditionsLoaded(val conditions: List<ConditionModel>) : Action
+
+        /** Dispatched when currency exchange rates are loaded. */
+        data class CurrenciesLoaded(val currencies: List<CurrencyModel>) : Action
 
         /**
          * Dispatched when tool execution starts.
@@ -248,6 +278,8 @@ class ItemDetailsViewModel(
             is Intent.UpdateImageCaption -> updateImageCaption(intent.imageId, intent.caption)
             is Intent.ReorderImages -> reorderImages(intent.imageIds)
             is Intent.UpdateCategorySchema -> updateCategorySchema(intent.newSchema)
+            is Intent.SaveCatalogPrice -> saveCatalogPrice(intent.price)
+            is Intent.DeleteCatalogPrice -> deleteCatalogPrice(intent.priceId)
         }
     }
 
@@ -290,6 +322,9 @@ class ItemDetailsViewModel(
             is Action.ItemImagesLoaded -> state.copy(itemImages = action.images)
             is Action.OwnedCopyImagesLoaded -> state.copy(ownedCopyImages = action.images)
             is Action.InventorySummaryLoaded -> state.copy(inventorySummary = action.summary)
+            is Action.PriceHistoryLoaded -> state.copy(priceHistory = action.priceHistory)
+            is Action.ConditionsLoaded -> state.copy(conditions = action.conditions)
+            is Action.CurrenciesLoaded -> state.copy(currencies = action.currencies)
             is Action.ToolExecutionStarted -> state.copy(runningToolName = action.toolName)
             is Action.ToolExecutionFinished -> state.copy(runningToolName = null)
         }
@@ -318,6 +353,16 @@ class ItemDetailsViewModel(
         viewModelScope.launch {
             val countries = referenceItemsRepository.getAllCountries()
             dispatch(Action.CountriesLoaded(countries))
+        }
+        viewModelScope.launch {
+            conditionsRepository?.getAllConditions()?.collect { conditions ->
+                dispatch(Action.ConditionsLoaded(conditions))
+            }
+        }
+        viewModelScope.launch {
+            currenciesRepository?.getAllCurrencies()?.collect { currencies ->
+                dispatch(Action.CurrenciesLoaded(currencies))
+            }
         }
     }
 
@@ -443,6 +488,15 @@ class ItemDetailsViewModel(
                     referenceItemsRepository.getInventorySummaryForReferenceItem(id).collect { summary ->
                         if (activeItemId == id) {
                             dispatch(Action.InventorySummaryLoaded(summary))
+                        }
+                    }
+                }
+                if (priceRepository != null) {
+                    launch {
+                        priceRepository.getPriceHistoryForReferenceItem(id).collect { prices ->
+                            if (activeItemId == id) {
+                                dispatch(Action.PriceHistoryLoaded(prices))
+                            }
                         }
                     }
                 }
@@ -653,4 +707,33 @@ class ItemDetailsViewModel(
         _state.value.inventorySchema.ifEmpty {
             categorySchemaUseCases.getInventorySchema(_state.value.item?.categoryId?.value)
         }
+
+    private fun saveCatalogPrice(price: ReferenceItemPriceModel) {
+        viewModelScope.launch {
+            try {
+                priceRepository?.saveReferenceItemPrice(price)
+                DatabaseSettingsEventBus.notifyReferenceItemUpdated(price.referenceItemId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiEvents.emit("Failed to save catalog price: ${e.message}")
+            }
+        }
+    }
+
+    private fun deleteCatalogPrice(priceId: String) {
+        viewModelScope.launch {
+            try {
+                priceRepository?.deleteReferenceItemPrice(priceId)
+                val itemId = _state.value.item?.id
+                if (itemId != null) {
+                    DatabaseSettingsEventBus.notifyReferenceItemUpdated(itemId)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiEvents.emit("Failed to delete catalog price: ${e.message}")
+            }
+        }
+    }
 }

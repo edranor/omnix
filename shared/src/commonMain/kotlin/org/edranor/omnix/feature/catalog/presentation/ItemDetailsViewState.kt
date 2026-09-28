@@ -40,6 +40,9 @@ data class NavigationState(
  * @property runningToolName Name of the tool currently executing, or null if no tool is running.
  * @property parentSets Collectible sets that include this reference item as a member.
  * @property parentSetAllocatedValues Map of set ID to allocated pro-rata value for this reference item.
+ * @property priceHistory Catalog valuation and price records for this reference item.
+ * @property conditions Available condition grades for valuation attribution.
+ * @property currencies Available currency rates.
  */
 data class ItemDetailsViewState(
     val customTools: List<CustomTool> = emptyList(),
@@ -62,6 +65,9 @@ data class ItemDetailsViewState(
     val runningToolName: String? = null,
     val parentSets: List<org.edranor.omnix.feature.catalog.domain.CollectibleSetModel> = emptyList(),
     val parentSetAllocatedValues: Map<String, Double> = emptyMap(),
+    val priceHistory: List<org.edranor.omnix.feature.catalog.domain.ReferenceItemPriceModel> = emptyList(),
+    val conditions: List<org.edranor.omnix.feature.referencedata.domain.ConditionModel> = emptyList(),
+    val currencies: List<org.edranor.omnix.feature.referencedata.domain.CurrencyModel> = emptyList(),
 ) {
     val tagsFieldName: String
         get() {

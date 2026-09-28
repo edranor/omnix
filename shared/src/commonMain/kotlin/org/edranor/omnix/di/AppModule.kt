@@ -178,6 +178,9 @@ val appModule =
                 imageRepository = get(),
                 tagRepository = get(),
                 setRepository = getOrNull(),
+                priceRepository = getOrNull(),
+                conditionsRepository = getOrNull(),
+                currenciesRepository = getOrNull(),
             )
         }
         factory {
@@ -403,6 +406,9 @@ val repositoryModule =
         single { TransformationRulesManager(get()) }
 
         single<org.edranor.omnix.importer.CustomScriptRepository> { org.edranor.omnix.importer.CustomScriptRepository(get()) }
+        single<org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemPriceRepository> {
+            org.edranor.omnix.feature.catalog.data.ReferenceItemPriceRepositoryImpl(get())
+        }
         single { org.edranor.omnix.core.domain.tools.CustomToolsManager(get()) }
         single { org.edranor.omnix.core.utils.ExternalToolsLauncher() }
         single<org.edranor.omnix.core.utils.FileSystemManager> { org.edranor.omnix.core.utils.DefaultFileSystemManager(get()) }

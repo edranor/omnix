@@ -354,6 +354,7 @@ fun ReferenceItemDetailsScreen(
                                             imageBackground = layoutState.detailSettings.imageBackground ?: layoutState.defaultImageBackground,
                                             parentSets = state.parentSets,
                                             parentSetAllocatedValues = state.parentSetAllocatedValues,
+                                            priceHistory = state.priceHistory,
                                         )
                                     }
                                     "Images" ->
@@ -364,7 +365,20 @@ fun ReferenceItemDetailsScreen(
                                             ownedCopyImages = state.ownedCopyImages,
                                             catalogImages = state.itemImages,
                                         )
-                                    "Catalogs" -> CatalogsTab(currentItem)
+                                    "Catalogs" ->
+                                        CatalogsTab(
+                                            item = currentItem,
+                                            priceHistory = state.priceHistory,
+                                            publishers = state.publishers,
+                                            conditions = state.conditions,
+                                            currencies = state.currencies,
+                                            onSavePrice = { price ->
+                                                onIntent(ItemDetailsViewModel.Intent.SaveCatalogPrice(price))
+                                            },
+                                            onDeletePrice = { priceId ->
+                                                onIntent(ItemDetailsViewModel.Intent.DeleteCatalogPrice(priceId))
+                                            },
+                                        )
                                     "Tags" -> {
                                         val validationRulesMap = state.validationRules.associateBy { it.name }
                                         val aliases =
