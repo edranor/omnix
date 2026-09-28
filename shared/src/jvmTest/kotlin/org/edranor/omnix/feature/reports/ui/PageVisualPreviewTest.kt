@@ -1116,4 +1116,100 @@ class PageVisualPreviewTest {
         composeTestRule.onNodeWithTag("preview_image_elem_img").performTouchInput { doubleClick() }
         assertNull(viewedRefId)
     }
+
+    @Test
+    fun testPageVisualPreview_dragAndDrop_reordersItems() {
+        var reorderedFrom: Int? = null
+        var reorderedTo: Int? = null
+
+        val elem1 =
+            PageElementModel(
+                id = "elem_1",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "ITEM",
+                referenceItemId = "ref_1",
+                width = 25.0,
+                height = 30.0,
+            )
+        val elem2 =
+            PageElementModel(
+                id = "elem_2",
+                pageId = "page_1",
+                sequence = 2L,
+                elementType = "ITEM",
+                referenceItemId = "ref_2",
+                width = 25.0,
+                height = 30.0,
+            )
+
+        val item1 = ReferenceItemModel(id = "ref_1", title = "Stamp 1")
+        val item2 = ReferenceItemModel(id = "ref_2", title = "Stamp 2")
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(elem1, elem2),
+                itemDetails = mapOf("ref_1" to item1, "ref_2" to item2),
+                onReorder = { from, to ->
+                    reorderedFrom = from
+                    reorderedTo = to
+                },
+            )
+        }
+
+        val node1 = composeTestRule.onNodeWithTag("preview_item_elem_1")
+        val node2 = composeTestRule.onNodeWithTag("preview_item_elem_2")
+        node1.assertIsDisplayed()
+        node2.assertIsDisplayed()
+
+        val bounds1 = node1.fetchSemanticsNode().boundsInRoot
+        val bounds2 = node2.fetchSemanticsNode().boundsInRoot
+        val delta = bounds2.center - bounds1.center
+
+        node1.performTouchInput {
+            down(center)
+            moveTo(center + delta)
+            up()
+        }
+
+        assertEquals(0, reorderedFrom)
+        assertEquals(1, reorderedTo)
+    }
+
+    @Test
+    fun testPageVisualPreview_doubleClick_withReorderEnabled_triggersOnViewItemDetail() {
+        var viewedRefId: String? = null
+        var reordered = false
+
+        val elem1 =
+            PageElementModel(
+                id = "elem_1",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "ITEM",
+                referenceItemId = "ref_1",
+                width = 25.0,
+                height = 30.0,
+            )
+        val item1 = ReferenceItemModel(id = "ref_1", title = "Stamp 1")
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(elem1),
+                itemDetails = mapOf("ref_1" to item1),
+                onViewItemDetail = { viewedRefId = it },
+                onReorder = { _, _ -> reordered = true },
+            )
+        }
+
+        composeTestRule.onNodeWithTag("preview_item_elem_1").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("preview_item_elem_1").performTouchInput { doubleClick() }
+
+        assertEquals("ref_1", viewedRefId)
+        assertEquals(false, reordered)
+    }
 }

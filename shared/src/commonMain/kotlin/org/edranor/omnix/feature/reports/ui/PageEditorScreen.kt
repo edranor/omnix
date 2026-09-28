@@ -347,6 +347,7 @@ fun PageEditorScreen(
                         onToggleProgressMode = { viewModel.processIntent(PageEditorViewModel.Action.ToggleProgressMode) },
                         onToggleShowSpecimenPhotos = { viewModel.processIntent(PageEditorViewModel.Action.ToggleShowSpecimenPhotos) },
                         onViewItemDetail = onViewItemDetail,
+                        onReorder = { from, to -> viewModel.processIntent(PageEditorViewModel.Action.ReorderElements(from, to)) },
                         onLoadImageBlob = { viewModel.loadImageBlob(it) },
                         templateContent = state.renderedMarkup.ifBlank { state.templateContent },
                         modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -383,6 +384,7 @@ fun PageEditorScreen(
                                     )
                                 },
                                 onViewItemDetail = onViewItemDetail,
+                                onReorder = { from, to -> viewModel.processIntent(PageEditorViewModel.Action.ReorderElements(from, to)) },
                                 onLoadImageBlob = { viewModel.loadImageBlob(it) },
                                 templateContent = state.renderedMarkup.ifBlank { state.templateContent },
                                 modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium),

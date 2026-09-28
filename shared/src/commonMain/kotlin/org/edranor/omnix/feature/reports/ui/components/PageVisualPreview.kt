@@ -22,6 +22,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,24 +43,31 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import io.kamel.image.KamelImage
 import io.kamel.image.asyncPainterResource
 import org.edranor.omnix.core.utils.decodeImageBitmap
@@ -72,6 +80,7 @@ import org.edranor.omnix.feature.reports.domain.PageModel
 import org.edranor.omnix.feature.reports.domain.PageSetModel
 import org.edranor.omnix.feature.reports.domain.wrapBoxText
 import org.edranor.omnix.feature.reports.presentation.ItemOwnershipInfo
+import kotlin.math.roundToInt
 
 /**
  * Resolved layout metrics and decorative properties for rendering a printable page preview.
@@ -374,6 +383,7 @@ fun PageVisualPreview(
     onToggleProgressMode: (() -> Unit)? = null,
     onToggleShowSpecimenPhotos: (() -> Unit)? = null,
     onViewItemDetail: ((String) -> Unit)? = null,
+    onReorder: ((fromIndex: Int, toIndex: Int) -> Unit)? = null,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     templateContent: String? = null,
     modifier: Modifier = Modifier,
@@ -403,6 +413,13 @@ fun PageVisualPreview(
         modifier = modifier.fillMaxSize().padding(16.dp).testTag("page_visual_preview"),
         contentAlignment = Alignment.Center,
     ) {
+        val density = LocalDensity.current
+        var draggingElementId by remember { mutableStateOf<String?>(null) }
+        var dragOffset by remember { mutableStateOf(Offset.Zero) }
+        var dragStartPointer by remember { mutableStateOf(Offset.Zero) }
+        var hoveredTargetElementId by remember { mutableStateOf<String?>(null) }
+        val itemBoundsMap = remember { mutableMapOf<String, Rect>() }
+
         // Calculate fit scale
         val availableWidth = maxWidth.value
         val availableHeight = maxHeight.value
@@ -496,6 +513,7 @@ fun PageVisualPreview(
                         )
                         .clipToBounds(),
             ) {
+                itemBoundsMap.clear()
                 var currentY = if (layout.hasBorder) 2.0 else 0.0
 
                 val defaultRowFontFamily = page?.fontFamily ?: "HN"
@@ -751,6 +769,16 @@ fun PageVisualPreview(
 
                         row.forEachIndexed { index, element ->
                             val (w, h) = itemDimensions[index]
+                            val itemBounds =
+                                Rect(
+                                    left = with(density) { (currentX * scale).dp.toPx() },
+                                    top = with(density) { (currentY * scale).dp.toPx() },
+                                    right = with(density) { ((currentX + w) * scale).dp.toPx() },
+                                    bottom = with(density) { ((currentY + h) * scale).dp.toPx() },
+                                )
+                            if (element.elementType == PageElementType.ITEM || element.elementType == PageElementType.IMAGE) {
+                                itemBoundsMap[element.id] = itemBounds
+                            }
 
                             if (element.elementType == PageElementType.ITEM) {
                                 val refId = element.referenceItemId
@@ -783,6 +811,85 @@ fun PageVisualPreview(
                                         else -> Color.DarkGray
                                     }
 
+                                val isBeingDragged = draggingElementId == element.id
+                                val isHoveredDropTarget = hoveredTargetElementId == element.id && !isBeingDragged
+
+                                val dragTransformModifier =
+                                    if (isBeingDragged) {
+                                        Modifier
+                                            .offset { IntOffset(dragOffset.x.roundToInt(), dragOffset.y.roundToInt()) }
+                                            .zIndex(100f)
+                                            .alpha(0.85f)
+                                    } else {
+                                        Modifier
+                                    }
+
+                                val highlightModifier =
+                                    when {
+                                        isHoveredDropTarget -> Modifier.border(2.dp, MaterialTheme.colorScheme.primary)
+                                        isBeingDragged -> Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary)
+                                        else -> Modifier
+                                    }
+
+                                val itemDragModifier =
+                                    if (onReorder != null) {
+                                        Modifier.pointerInput(element.id) {
+                                            detectDragGestures(
+                                                onDragStart = { startOffset ->
+                                                    dragStartPointer = startOffset
+                                                    draggingElementId = element.id
+                                                    dragOffset = Offset.Zero
+                                                    hoveredTargetElementId = null
+                                                },
+                                                onDrag = { change, dragAmount ->
+                                                    change.consume()
+                                                    dragOffset += dragAmount
+                                                    val startBounds = itemBoundsMap[element.id]
+                                                    if (startBounds != null) {
+                                                        val currentPointer =
+                                                            Offset(
+                                                                startBounds.left + dragStartPointer.x + dragOffset.x,
+                                                                startBounds.top + dragStartPointer.y + dragOffset.y,
+                                                            )
+                                                        val draggedCenter =
+                                                            Offset(
+                                                                startBounds.left + (startBounds.width / 2f) + dragOffset.x,
+                                                                startBounds.top + (startBounds.height / 2f) + dragOffset.y,
+                                                            )
+                                                        val target =
+                                                            itemBoundsMap.entries.firstOrNull { (id, bounds) ->
+                                                                id != element.id && bounds.contains(currentPointer)
+                                                            }?.key ?: itemBoundsMap.entries.firstOrNull { (id, bounds) ->
+                                                                id != element.id && bounds.contains(draggedCenter)
+                                                            }?.key
+                                                        hoveredTargetElementId = target
+                                                    }
+                                                },
+                                                onDragEnd = {
+                                                    val fromId = draggingElementId
+                                                    val toId = hoveredTargetElementId
+                                                    if (fromId != null && toId != null && fromId != toId) {
+                                                        val fromIndex = elements.indexOfFirst { it.id == fromId }
+                                                        val toIndex = elements.indexOfFirst { it.id == toId }
+                                                        if (fromIndex != -1 && toIndex != -1 && fromIndex != toIndex) {
+                                                            onReorder(fromIndex, toIndex)
+                                                        }
+                                                    }
+                                                    draggingElementId = null
+                                                    dragOffset = Offset.Zero
+                                                    hoveredTargetElementId = null
+                                                },
+                                                onDragCancel = {
+                                                    draggingElementId = null
+                                                    dragOffset = Offset.Zero
+                                                    hoveredTargetElementId = null
+                                                },
+                                            )
+                                        }
+                                    } else {
+                                        Modifier
+                                    }
+
                                 val itemClickModifier =
                                     if (refId != null && onViewItemDetail != null) {
                                         Modifier
@@ -799,10 +906,13 @@ fun PageVisualPreview(
                                     modifier =
                                         Modifier
                                             .offset(x = (currentX * scale).dp, y = (currentY * scale).dp)
+                                            .then(dragTransformModifier)
                                             .size((w * scale).dp, (h * scale).dp)
                                             .background(mountBgColor)
                                             .border(0.5.dp, mountBorderColor)
+                                            .then(highlightModifier)
                                             .then(itemClickModifier)
+                                            .then(itemDragModifier)
                                             .testTag("preview_item_${element.id}"),
                                 ) {
                                     if (item != null && onLoadImageBlob != null && !effectiveImagePath.isNullOrBlank()) {
@@ -936,12 +1046,21 @@ fun PageVisualPreview(
                                         Modifier
                                     }
 
+                                val isImageDropTarget = hoveredTargetElementId == element.id && draggingElementId != element.id
+                                val imageHighlightModifier =
+                                    if (isImageDropTarget) {
+                                        Modifier.border(2.dp, MaterialTheme.colorScheme.primary)
+                                    } else {
+                                        Modifier
+                                    }
+
                                 Box(
                                     modifier =
                                         Modifier
                                             .offset(x = (currentX * scale).dp, y = (currentY * scale).dp)
                                             .size((w * scale).dp, (h * scale).dp)
                                             .then(borderModifier)
+                                            .then(imageHighlightModifier)
                                             .testTag("preview_image_${element.id}"),
                                 ) {
                                     val imagePadding = if (hasBorder) (mountBorder * scale).dp else 0.dp

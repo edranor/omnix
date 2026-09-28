@@ -314,6 +314,8 @@ fun App(
                                         AppDestination.ItemDetails(
                                             itemId = it,
                                             startInEditMode = false,
+                                            initialTab = ItemDetailsTab.Inventory,
+                                            returnDestination = dest,
                                         ),
                                     )
                                 },
