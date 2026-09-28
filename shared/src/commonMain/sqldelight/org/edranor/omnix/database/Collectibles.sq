@@ -1237,6 +1237,31 @@ UPDATE currency_rate SET is_base = 1, rate_to_base = 1.0 WHERE code = ?;
 countInventoryItemsUsingCurrency:
 SELECT COUNT(*) FROM inventory_item_financial WHERE currency = ? OR original_currency = ?;
 
+deleteReferenceItemPriceById:
+DELETE FROM reference_item_price_history WHERE id = ?;
+
+getPriceHistoryWithDetailsForReferenceItem:
+SELECT 
+    ph.id,
+    ph.reference_item_id,
+    ph.publisher_id,
+    pub.name AS publisher_name,
+    ph.condition_id,
+    cg.code AS condition_code,
+    cg.description AS condition_description,
+    ph.price_date,
+    ph.price_date_num,
+    ph.price,
+    ph.currency,
+    ph.price_type,
+    ph.source_notes,
+    ph.created_at
+FROM reference_item_price_history ph
+LEFT JOIN publisher pub ON ph.publisher_id = pub.id
+LEFT JOIN condition_grade cg ON ph.condition_id = cg.id
+WHERE ph.reference_item_id = ?
+ORDER BY ph.price_date_num DESC, ph.created_at DESC;
+
 insertReferenceItemPrice:
 INSERT OR REPLACE INTO reference_item_price_history (
     id, reference_item_id, publisher_id, condition_id, price_date, price_date_num, price, currency, price_type, source_notes

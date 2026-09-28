@@ -4,6 +4,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.CatalogReference
 import org.edranor.omnix.feature.catalog.domain.CategoryId
@@ -14,6 +16,8 @@ import org.edranor.omnix.feature.catalog.ui.tabs.DetailSection
 import org.edranor.omnix.feature.catalog.ui.tabs.DetailsTab
 import org.junit.Rule
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 
 class CatalogReferencesLayoutTest {
     @get:Rule
@@ -171,5 +175,126 @@ class CatalogReferencesLayoutTest {
         composeTestRule.onNodeWithText("Un:").assertIsDisplayed()
         composeTestRule.onNodeWithText("GB J20").assertIsDisplayed()
         composeTestRule.onNodeWithText("GB S18").assertIsDisplayed()
+    }
+
+    @Test
+    fun testCatalogsTab_withPriceHistory_rendersPriceAndBadges() {
+        val testItem =
+            createDummyItem(
+                id = "test-item-3",
+                title = "Penny Black",
+            )
+        val prices =
+            listOf(
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemPriceModel(
+                    id = "p-1",
+                    referenceItemId = "test-item-3",
+                    publisherName = "Scott",
+                    conditionCode = "MNH",
+                    priceDate = "2024",
+                    price = 125.0,
+                    currency = "USD",
+                    priceType = "CATALOG",
+                    sourceNotes = "2024 Specialised",
+                ),
+            )
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                CatalogsTab(
+                    item = testItem,
+                    priceHistory = prices,
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Catalog Values & Valuations").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Add Catalog Value").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Scott").assertIsDisplayed()
+        composeTestRule.onNodeWithText("MNH").assertIsDisplayed()
+        composeTestRule.onNodeWithText("CATALOG").assertIsDisplayed()
+        composeTestRule.onNodeWithText("• 2024").assertIsDisplayed()
+        composeTestRule.onNodeWithText("$125.00").assertIsDisplayed()
+        composeTestRule.onNodeWithText("2024 Specialised").assertIsDisplayed()
+    }
+
+    @Test
+    fun testCatalogsTab_clickingAdd_opensDialog() {
+        val testItem = createDummyItem(id = "item-add-dialog", title = "Test")
+        composeTestRule.setContent {
+            MaterialTheme {
+                CatalogsTab(item = testItem)
+            }
+        }
+
+        composeTestRule.onNodeWithText("Add Catalog Value").performClick()
+        composeTestRule.onNodeWithText("Price Amount").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Cancel").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Cancel").performClick()
+    }
+
+    @Test
+    fun testCatalogPriceDialog_validationAndSave() {
+        var saved: org.edranor.omnix.feature.catalog.domain.ReferenceItemPriceModel? = null
+        composeTestRule.setContent {
+            MaterialTheme {
+                CatalogPriceDialog(
+                    referenceItemId = "ref-1",
+                    publishers = emptyList(),
+                    conditions = emptyList(),
+                    currencies = emptyList(),
+                    onDismissRequest = {},
+                    onSavePrice = { saved = it },
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("Price Amount").performTextInput("50.0")
+        composeTestRule.onNodeWithText("Save").performClick()
+
+        assertNotNull(saved)
+        assertEquals(50.0, saved.price)
+        assertEquals("2024", saved.priceDate)
+        assertEquals(20240101L, saved.priceDateNum)
+    }
+
+    @Test
+    fun testDetailsTab_rendersCatalogValues() {
+        val testItem = createDummyItem(id = "details-item", title = "Penny")
+        val prices =
+            listOf(
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemPriceModel(
+                    id = "p-det",
+                    referenceItemId = "details-item",
+                    publisherName = "Michel",
+                    conditionCode = "USED",
+                    priceDate = "2023",
+                    price = 45.0,
+                    currency = "EUR",
+                ),
+            )
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                DetailsTab(
+                    item = testItem,
+                    detailSettings = null,
+                    onLoadImageBlob = { null },
+                    schema = emptyList(),
+                    showCatalogsSection = true,
+                    showTagsSection = false,
+                    allTags = emptyList(),
+                    onToggleTag = { _, _ -> },
+                    tagsFieldName = "",
+                    aliases = emptyList(),
+                    imageBackground = "white",
+                    priceHistory = prices,
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithText("CATALOG VALUES").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Michel (USED):").assertIsDisplayed()
+        composeTestRule.onNodeWithText("€45.00 (2023)").assertIsDisplayed()
     }
 }

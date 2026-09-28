@@ -48,6 +48,7 @@ fun DetailsTab(
     columnAlignments: Map<String, ColumnAlignment> = emptyMap(),
     parentSets: List<org.edranor.omnix.feature.catalog.domain.CollectibleSetModel> = emptyList(),
     parentSetAllocatedValues: Map<String, Double> = emptyMap(),
+    priceHistory: List<org.edranor.omnix.feature.catalog.domain.ReferenceItemPriceModel> = emptyList(),
 ) {
     Column(
         modifier =
@@ -215,6 +216,26 @@ fun DetailsTab(
                 )
             } else {
                 Text("No catalog references available", style = MaterialTheme.typography.bodyLarge)
+            }
+
+            if (priceHistory.isNotEmpty()) {
+                Spacer(Modifier.height(Dimens.paddingSmall))
+                DetailSection(
+                    title = "Catalog Values",
+                    items =
+                        priceHistory.map { price ->
+                            val label =
+                                buildString {
+                                    append(price.publisherName ?: "Catalog")
+                                    if (!price.conditionCode.isNullOrBlank()) append(" (${price.conditionCode})")
+                                }
+                            val formattedPrice = formatCatalogPrice(price.price, price.currency)
+                            val value = "$formattedPrice (${price.priceDate})"
+                            DetailFieldData(label, value, "small", alignment = "left")
+                        },
+                    columns = 3,
+                    arrangeVertically = false,
+                )
             }
         }
 
