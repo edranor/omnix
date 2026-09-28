@@ -147,9 +147,11 @@ fun AdvancedSearchDialog(
                                     val newAttr = fieldGroups[newEntity]?.keys?.firstOrNull() ?: ""
                                     val newField = fieldGroups[newEntity]?.get(newAttr)
                                     val defaultVal = if (newField == "status") "OWNED" else ""
+                                    val allowedOps = SearchBuilderHelper.getOperatorsForField(newEntity, newAttr)
+                                    val newOp = if (condition.operator in allowedOps) condition.operator else allowedOps.first()
                                     conditions =
                                         conditions.toMutableList().apply {
-                                            this[index] = condition.copy(entity = newEntity, attribute = newAttr, value = defaultVal)
+                                            this[index] = condition.copy(entity = newEntity, attribute = newAttr, operator = newOp, value = defaultVal)
                                         }
                                 },
                                 modifier = Modifier.weight(1f),
@@ -163,18 +165,21 @@ fun AdvancedSearchDialog(
                                 onSelected = { newAttr ->
                                     val newField = fieldGroups[condition.entity]?.get(newAttr)
                                     val defaultVal = if (newField == "status") "OWNED" else ""
+                                    val allowedOps = SearchBuilderHelper.getOperatorsForField(condition.entity, newAttr)
+                                    val newOp = if (condition.operator in allowedOps) condition.operator else allowedOps.first()
                                     conditions =
                                         conditions.toMutableList().apply {
-                                            this[index] = condition.copy(attribute = newAttr, value = defaultVal)
+                                            this[index] = condition.copy(attribute = newAttr, operator = newOp, value = defaultVal)
                                         }
                                 },
                                 modifier = Modifier.weight(1f),
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             // Operator
+                            val rowOperators = SearchBuilderHelper.getOperatorsForField(condition.entity, condition.attribute)
                             SimpleDropdown(
-                                options = operators,
-                                selected = condition.operator,
+                                options = rowOperators,
+                                selected = if (condition.operator in rowOperators) condition.operator else rowOperators.first(),
                                 onSelected = { newOp ->
                                     conditions = conditions.toMutableList().apply { this[index] = condition.copy(operator = newOp) }
                                 },

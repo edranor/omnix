@@ -19,16 +19,14 @@ package org.edranor.omnix.feature.catalog.ui
 
 import org.edranor.omnix.domain.query.QueryExpr
 import org.edranor.omnix.domain.query.QueryParser
+import org.edranor.omnix.feature.catalog.data.QueryColumnRegistry
+import org.edranor.omnix.feature.catalog.data.QueryFieldScope
 
 /**
  * Helper utility for parsing query strings into structured [SearchCondition] items
  * and formatting conditions back into canonical query strings for the Search Builder dialog.
  */
 object SearchBuilderHelper {
-    private val ID_ALIASES = listOf("id", "uuid", "item_id", "item_uuid")
-    private val COUNTRY_ALIASES = listOf("country", "country_name", "country name")
-    private val SOURCE_ALIASES = listOf("source", "source_name", "source name")
-
     val OPERATORS =
         listOf(
             "=", "!=", "<", ">", "<=", ">=",
@@ -50,50 +48,33 @@ object SearchBuilderHelper {
         dynamicDetailFields: List<String> = emptyList(),
         showInventoryFields: Boolean = false,
     ): Map<String, Map<String, String>> {
-        val detailsMap = dynamicDetailFields.distinct().sorted().associateWith { it }
-        val groups =
-            mutableMapOf(
-                "Item" to
-                    mapOf(
-                        "ID" to "id",
-                        "Title" to "title",
-                        "Year" to "year",
-                        "Issued" to "issued",
-                        "Face Value" to "face_value",
-                        "Face Value Num" to "face_value_num",
-                        "Catalog Code" to "catalog.code",
-                    ),
-                "Country" to
-                    mapOf(
-                        "Display Name" to "country.display_name",
-                        "Name" to "country.name",
-                        "Code" to "country.code",
-                        "Short Name" to "country.short_name",
-                    ),
-                "Source" to
-                    mapOf(
-                        "Name" to "source.name",
-                        "Code" to "source.code",
-                        "Source Ref" to "source.ref",
-                    ),
-                "Details" to detailsMap,
-            )
-
-        if (showInventoryFields) {
-            groups["Inventory"] =
-                mapOf(
-                    "Status" to "status",
-                    "Purchase Price" to "purchase_price",
-                    "Acquisition Date" to "acquisition_date",
-                    "Quantity" to "quantity",
-                    "Location" to "location_name",
-                    "Condition" to "condition_code",
-                    "Condition Code" to "condition_code",
-                    "Condition Name" to "condition_name",
-                )
+        val groups = linkedMapOf<String, MutableMap<String, String>>()
+        for (field in QueryColumnRegistry.allFields) {
+            if (!field.userFacing) continue
+            if (field.scope == QueryFieldScope.INVENTORY && !showInventoryFields) continue
+            val entityMap = groups.getOrPut(field.entityGroup) { linkedMapOf() }
+            entityMap[field.displayLabel] = field.canonicalField
         }
 
-        return groups.toMap()
+        if (dynamicDetailFields.isNotEmpty()) {
+            val detailsMap = groups.getOrPut("Details") { linkedMapOf() }
+            dynamicDetailFields.distinct().sorted().forEach {
+                detailsMap[it] = it
+            }
+        }
+
+        return groups.mapValues { it.value.toMap() }
+    }
+
+    /**
+     * Returns the supported operators for a given entity and attribute in the Search Builder.
+     */
+    fun getOperatorsForField(
+        entity: String,
+        attribute: String,
+    ): List<String> {
+        val field = QueryColumnRegistry.findField(entity, attribute)
+        return field?.supportedOperators ?: OPERATORS
     }
 
     /**
@@ -169,30 +150,18 @@ object SearchBuilderHelper {
         rawField: String,
     ): Pair<String, String> {
         val normalized = rawField.replace("`", "").trim()
-        val lower = normalized.lowercase()
+        val resolvedField = QueryColumnRegistry.resolveField(normalized)
+        if (resolvedField != null && fieldGroups[resolvedField.entityGroup]?.containsKey(resolvedField.displayLabel) == true) {
+            return Pair(resolvedField.entityGroup, resolvedField.displayLabel)
+        }
         for ((entity, attrs) in fieldGroups) {
             for ((attr, field) in attrs) {
-                if (isFieldMatch(attr, field, normalized, lower)) {
+                if (field.equals(normalized, ignoreCase = true) || attr.equals(normalized, ignoreCase = true)) {
                     return Pair(entity, attr)
                 }
             }
         }
         return Pair("Item", "Title")
-    }
-
-    private fun isFieldMatch(
-        attr: String,
-        field: String,
-        normalized: String,
-        lower: String,
-    ): Boolean {
-        if (field.equals(normalized, ignoreCase = true) || attr.equals(normalized, ignoreCase = true)) {
-            return true
-        }
-        if (field == "id" && lower in ID_ALIASES) return true
-        if (field == "country.name" && lower in COUNTRY_ALIASES) return true
-        if (field == "source.name" && lower in SOURCE_ALIASES) return true
-        return false
     }
 
     private fun formatDisplayValue(value: Any?): String {

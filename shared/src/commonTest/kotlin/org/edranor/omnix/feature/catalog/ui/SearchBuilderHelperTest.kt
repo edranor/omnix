@@ -167,4 +167,49 @@ class SearchBuilderHelperTest {
         val query = SearchBuilderHelper.buildQueryString(conditions, fieldGroups)
         assertEquals("catalog.code GLOB \"GB*[0-9]\" AND catalog.code NOT GLOB \"*[a-z]\"", query)
     }
+
+    @Test
+    fun testPrimaryImageFieldAndNullOperators() {
+        val query = "image IS NULL"
+        val conditions = SearchBuilderHelper.parseQueryToConditions(query, fieldGroups)
+        assertEquals(1, conditions.size)
+        assertEquals("Item", conditions[0].entity)
+        assertEquals("Primary Image", conditions[0].attribute)
+        assertEquals("IS NULL", conditions[0].operator)
+
+        val builtQuery = SearchBuilderHelper.buildQueryString(conditions, fieldGroups)
+        assertEquals("image IS NULL", builtQuery)
+
+        val notNullQuery = "image IS NOT NULL"
+        val notNullConditions = SearchBuilderHelper.parseQueryToConditions(notNullQuery, fieldGroups)
+        assertEquals("IS NOT NULL", notNullConditions[0].operator)
+        assertEquals("image IS NOT NULL", SearchBuilderHelper.buildQueryString(notNullConditions, fieldGroups))
+    }
+
+    @Test
+    fun testFieldSpecificOperatorsForPrimaryImage() {
+        val imageOps = SearchBuilderHelper.getOperatorsForField("Item", "Primary Image")
+        assertEquals(listOf("IS NULL", "IS NOT NULL", "=", "!="), imageOps)
+
+        val titleOps = SearchBuilderHelper.getOperatorsForField("Item", "Title")
+        assertEquals(SearchBuilderHelper.OPERATORS, titleOps)
+    }
+
+    @Test
+    fun testInventoryFieldGroupsAndResolution() {
+        val invGroups = SearchBuilderHelper.getFieldGroups(showInventoryFields = true)
+        val invMap = invGroups["Inventory"]
+        kotlin.test.assertNotNull(invMap)
+        assertEquals("status", invMap["Status"])
+        assertEquals("sold_price", invMap["Sold Price"])
+        assertEquals("purchase_price", invMap["Purchase Price"])
+
+        val query = "sold_price > 100"
+        val conditions = SearchBuilderHelper.parseQueryToConditions(query, invGroups)
+        assertEquals(1, conditions.size)
+        assertEquals("Inventory", conditions[0].entity)
+        assertEquals("Sold Price", conditions[0].attribute)
+        assertEquals(">", conditions[0].operator)
+        assertEquals("100", conditions[0].value)
+    }
 }

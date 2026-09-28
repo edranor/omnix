@@ -364,12 +364,12 @@ class DynamicQueryBuilder(
                         it.import_aliases?.any { alias -> alias.equals(cleanField, ignoreCase = true) } == true
                 }?.core_mapping
         val normalizedField = (coreMapping ?: cleanField).lowercase()
-        val registeredColumn = QueryColumnRegistry.resolveColumn(normalizedField)
-        if (registeredColumn != null) {
-            if (!isInventoryQuery && registeredColumn.startsWith("i.")) {
+        val registeredField = QueryColumnRegistry.resolveField(normalizedField)
+        if (registeredField != null) {
+            if (!isInventoryQuery && registeredField.scope == QueryFieldScope.INVENTORY) {
                 return null
             }
-            return registeredColumn
+            return registeredField.sqlExpression
         }
         val sanitized = cleanField.replace("'", "")
         return "json_extract(details, '$.$sanitized')"
