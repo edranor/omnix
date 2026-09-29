@@ -126,7 +126,7 @@ fun SetsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Text("Sets & Series")
+                        Text("Sets")
                         CategoryFilterSelector(
                             categories = state.categories,
                             selectedCategoryId = state.selectedCategoryId,

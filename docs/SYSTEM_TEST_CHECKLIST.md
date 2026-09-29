@@ -30,7 +30,7 @@ While Omnix includes extensive automated unit tests (~1,500 tests) covering doma
 
 ---
 
-## Tier 1: 10-Step Sequential Smoke Test
+## Tier 1: 12-Step Sequential Smoke Test
 
 > **Note on Counts**: The checklist below uses a sample file of **10 items** (with 3 items from the year 1943) as a clear example. Substitute your actual test file numbers when verifying.
 
@@ -43,30 +43,32 @@ While Omnix includes extensive automated unit tests (~1,500 tests) covering doma
   - [ ] Main screen contains No Items In the database yet and Import CSV button.
   - [ ] Status bar displays 'Data: omnix' and `Total:0` (clean starting state).
 
-
 ---
 
-### - [ ] Step 2a: Import CSV
+### - [ ] Step 2: Import CSV
 - **Actions**:
   1. Open menu: `File -> Import Data` or click the Import CSV button.
-  2. Select  Colnect CSV files  for UK Stamps 1937 and 1938.
+  2. Select Colnect CSV files for UK Stamps 1937 and 1938.
   3. Click `Import`.
 - **Expected Results**:
   - [ ] The import dialog completes and displays 'Successfully imported 39 items into your collection'.
   - [ ] Main Catalog screen updates immediately without requiring an application restart.
   - [ ] The status bar displays Data: omnix | Stamps and 'Total:39'.
   - [ ] All 39 imported items are displayed in the catalog table or card grid.
-- 
-### - [ ] Step 2b: Import Images
-  - [ ] Open main menu and select Database | IMPORT & EXPORT | Bulk Import Images...
-  - [ ] Select folder containing images for UK Stamps 1937 and 1938 and then click Import on import screen.
-  - [ ] Wait for import to finish and click Close. It is normal to see 'Item with matching ref not found' errors.
-  - **Expected Results**:
-    - [ ] Image thumbnails display images for the imported items.
 
 ---
 
-### - [ ] Step 3: Item & Image Verification
+### - [ ] Step 3: Import Images
+- **Actions**:
+  1. Open main menu and select `Database -> IMPORT & EXPORT -> Bulk Import Images...`.
+  2. Select folder containing images for UK Stamps 1937 and 1938 and then click Import on import screen.
+  3. Wait for import to finish and click Close. It is normal to see 'Item with matching ref not found' errors.
+- **Expected Results**:
+  - [ ] Image thumbnails display images for the imported items.
+
+---
+
+### - [ ] Step 4: Item & Image Verification
 - **Actions**:
   1. Double-click any item in the catalog table to open the **Item Details** screen.
   2. Confirm the thumbnail displays in the header.
@@ -84,10 +86,10 @@ While Omnix includes extensive automated unit tests (~1,500 tests) covering doma
 
 ---
 
-### - [ ] Step 4: Search Query & Dataset Filter
+### - [ ] Step 5: Search Query & Dataset Filter
 - **Actions**:
   1. Return to the Catalog screen.
-  2. In the search bar enter query Format = Stamp AND Emission = Definitive AND year = 1937
+  2. In the search bar enter query format = Stamp AND emission = Definitive AND year = 1937
   3. Verify 6 items displayed then open the first row menu and click on Exclude from View.
   4. Verify the narrowed thea count is 5.
   5. Click `Save Dataset`, name it `1937 Definitives`, and save.
@@ -100,7 +102,7 @@ While Omnix includes extensive automated unit tests (~1,500 tests) covering doma
 
 ---
 
-### - [ ] Step 5a: Sets & Valuation Verification
+### - [ ] Step 6: Sets & Valuation Verification
 - **Actions**:
   1. Open the navigation drawer and navigate to **Sets**.
   2. Click `Create Set`, name it `1943 Definitives`.
@@ -112,7 +114,9 @@ While Omnix includes extensive automated unit tests (~1,500 tests) covering doma
   - [ ] Completeness indicator displays set status (e.g. "Complete" or "2/2 items").
   - [ ] On the member item's Details screen under the Sets section, `1943 Definitives` appears with an allocated valuation estimate (e.g. `£25.00`).
 
-### - [ ] Step 5b: Add Items to Inventory
+---
+
+### - [ ] Step 7: Add Items to Inventory
 - **Actions**:
   1. In Catalog, open the extension menu and click add Selected to Inventory.
   2. Click `Add Selected to Inventory`.
@@ -125,7 +129,7 @@ While Omnix includes extensive automated unit tests (~1,500 tests) covering doma
 
 ---
 
-### - [ ] Step 6: Export JSON
+### - [ ] Step 8: Export JSON
 - **Actions**:
   1. Open menu: `File -> Export Catalog` (or Settings -> Export).
   2. Select export format: **Omnix JSON Archive**.
@@ -140,9 +144,9 @@ While Omnix includes extensive automated unit tests (~1,500 tests) covering doma
 
 ---
 
-### - [ ] Step 7: Report Generation & Web Publishing
+### - [ ] Step 9: Report Generation & Web Publishing
 - **Actions**:
-  1. Open the navigation drawer and select **Reports & Web Publishing**.
+  1. Open the navigation drawer and select **Reports**.
   2. Select an existing report definition (e.g. *HTML Catalog* or *Markdown Summary*).
   3. Click `Run Report` (or the Play button) to open the execution dialog.
   4. Optionally select a dataset override or leave default (All Items).
@@ -155,7 +159,7 @@ While Omnix includes extensive automated unit tests (~1,500 tests) covering doma
 
 ---
 
-### - [ ] Step 8: Create New Database
+### - [ ] Step 10: Create New Database
 - **Actions**:
   1. Navigate to `Settings -> Database`.
   2. Click `Create Database`.
@@ -169,10 +173,10 @@ While Omnix includes extensive automated unit tests (~1,500 tests) covering doma
 
 ---
 
-### - [ ] Step 9: Delete Original Database
+### - [ ] Step 11: Delete Original Database
 - **Actions**:
   1. In `Settings -> Database`, click `Manage Databases`.
-  2. Select the original database used in Steps 1–7.
+  2. Select the original database used in Steps 1–9.
   3. Click `Delete Database` and confirm the prompt.
 - **Expected Results**:
   - [ ] The original database file is removed from disk.
@@ -181,10 +185,10 @@ While Omnix includes extensive automated unit tests (~1,500 tests) covering doma
 
 ---
 
-### - [ ] Step 10: Import JSON & Verification of Success Criteria
+### - [ ] Step 12: Import JSON & Verification of Success Criteria
 - **Actions**:
   1. Open menu: `File -> Import Data`.
-  2. Select the file `omnix_test_backup.json` created in Step 6.
+  2. Select the file `omnix_test_backup.json` created in Step 8.
   3. Confirm the import and wait for the completion dialog.
 
 #### Criteria for Success (All 5 Must Pass):
@@ -278,7 +282,7 @@ When performing a release verification, copy and record the results:
 - **OS / Platform**: [ ] Linux (Ubuntu/Debian)  [ ] macOS  [ ] Windows
 
 #### Results
-- [ ] Tier 1 Smoke Test (Steps 1–10): PASSED
+- [ ] Tier 1 Smoke Test (Steps 1–12): PASSED
 - [ ] Tier 2 Comprehensive Audit: PASSED
 - [ ] Automated Gradle Tests (`./gradlew check`): PASSED
 

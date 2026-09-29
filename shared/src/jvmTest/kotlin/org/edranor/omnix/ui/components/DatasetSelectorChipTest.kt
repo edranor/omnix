@@ -246,4 +246,33 @@ class DatasetSelectorChipTest {
         assertEquals("title:Penny Black", selectedQuery)
         assertEquals("year:asc", selectedSort)
     }
+
+    @Test
+    fun testDatasetSelectorChip_savedDatasetActive_selectsAllItemsClearsSearchOnlyAndPreservesSort() {
+        var querySet = "title:Penny Black"
+        var sortSet: String? = "catalog_code:asc"
+
+        composeTestRule.setContent {
+            DatasetSelectorChip(
+                savedDatasets = listOf(sampleDataset1),
+                searchQuery = "title:Penny Black",
+                totalCount = 42L,
+                onSetSearchQuery = { querySet = it },
+                onSetSortQuery = { sortSet = it },
+                onShowSaveDataset = {},
+                onShowManageDatasets = {},
+            )
+        }
+
+        // Open menu and select All items
+        composeTestRule.onNodeWithText("Penny Black Study (42)").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("All items").performClick()
+        composeTestRule.waitForIdle()
+
+        // Search query should be cleared to show all items
+        assertEquals("", querySet)
+        // Sort order should be preserved
+        assertEquals("catalog_code:asc", sortSet)
+    }
 }

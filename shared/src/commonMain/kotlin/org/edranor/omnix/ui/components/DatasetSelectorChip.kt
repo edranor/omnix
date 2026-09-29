@@ -180,7 +180,6 @@ fun DatasetSelectorChip(
                 onClick = {
                     showMenu = false
                     onSetSearchQuery("")
-                    onSetSortQuery?.invoke("")
                 },
             )
 

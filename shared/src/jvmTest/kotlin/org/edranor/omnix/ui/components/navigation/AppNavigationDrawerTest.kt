@@ -112,7 +112,7 @@ class AppNavigationDrawerTest {
         composeTestRule.onNodeWithText("Collections").performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("Sets & Series").performClick()
+        composeTestRule.onNodeWithText("Sets").performClick()
         composeTestRule.waitForIdle()
         assertEquals(AppDestination.Sets(), navigatedDestination)
         assertTrue(drawerState.isClosed)

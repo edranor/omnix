@@ -85,7 +85,7 @@ Omnix organizes its features into a clean, collapsible side navigation drawer ac
 | **Catalog** | Main Catalog Screen | Master encyclopedia and reference browsing (table, card, and gallery views). |
 | **Inventory** | Inventory Screen | Master physical specimen registry, financial valuation, and stock allocations. |
 | **Collections** | ▾ *Collapsible* | |
-| ↳ *Sets & Series* | Sets & Series Screen | Curate definitive series, commemorative issues, auto-discovery review queue, completeness-driven valuations, and pro-rata distributions. |
+| ↳ *Sets* | Sets Screen | Curate definitive series, commemorative issues, auto-discovery review queue, completeness-driven valuations, and pro-rata distributions. |
 | ↳ *Page Sets* | Page Sets Screen | Create and curate digital album pages and compile printable PDFs via AlbumEasy. |
 | ↳ *Page Templates* | Templates Screen | Manage Jinja/Pebble page layout templates for custom album styling. |
 | **Reports** | Reports Screen | Run valuation, audit, want list, and gain/loss reports, or generate standalone web showcases and SSG directory bundles. |
@@ -826,7 +826,7 @@ Omnix comes pre-seeded with fifteen production-ready templates dynamically loade
    - Groups items with item counts, valuation totals, acquisition financials, certification attributes, and physical storage location paths.
 
 ### Categorized & Alphabetical Group Navigation
-Reports on the **Reports & Web Publishing** dashboard are automatically organized into visual category sections:
+Reports on the **Reports** dashboard are automatically organized into visual category sections:
 - **Valuation & Insurance**: Asset appraisal, certified specimen census, and KPI dashboards.
 - **Physical Inventory**: Location audit checklists, album index inserts, duplicate sheets, and spreadsheet/JSON exports.
 - **Want Lists**: Wishlists and acquisition targets.

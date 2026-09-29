@@ -339,7 +339,7 @@ class GenerateReportUseCase(
         return result
     }
 
-    private fun mapReferenceItemToContext(
+    internal fun mapReferenceItemToContext(
         ref: org.edranor.omnix.feature.catalog.domain.ReferenceItemModel,
         defaultCategoryName: String?,
     ): MutableMap<String, Any?> {
@@ -727,7 +727,7 @@ class GenerateReportUseCase(
             else -> ""
         }
 
-    private fun mapInventoryItemToContext(
+    internal fun mapInventoryItemToContext(
         details: InventoryItemDetailsModel,
         defaultCategoryName: String?,
         redactFinancials: Boolean,
@@ -834,7 +834,7 @@ class GenerateReportUseCase(
         return Pair(code, symbol)
     }
 
-    private fun computeSummary(
+    internal fun computeSummary(
         items: List<Map<String, Any?>>,
         redactFinancials: Boolean,
     ): Map<String, Any?> {

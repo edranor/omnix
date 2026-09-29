@@ -62,7 +62,7 @@
   {
     "entityGroup": "Item",
     "displayLabel": "Catalog Code",
-    "canonicalField": "catalog.code",
+    "canonicalField": "catalog_code",
     "tableName": "reference_item_view",
     "sqlExpression": "catalog_code",
     "aliases": ["catalog_code", "catalog.code", "catalog ref", "catalog_ref", "catalog code"],

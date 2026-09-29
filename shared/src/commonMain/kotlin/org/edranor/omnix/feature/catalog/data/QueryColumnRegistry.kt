@@ -150,7 +150,7 @@ object QueryColumnRegistry {
             SearchFieldDefinition(
                 "Item",
                 "Catalog Code",
-                "catalog.code",
+                "catalog_code",
                 "catalog_code",
                 listOf("catalog_code", "catalog.code", "catalog ref", "catalog_ref", "catalog code"),
                 QueryFieldScope.ITEM,

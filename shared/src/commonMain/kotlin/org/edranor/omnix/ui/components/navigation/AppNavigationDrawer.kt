@@ -183,7 +183,7 @@ fun AppNavigationDrawer(
                 )
                 if (collectionsMenuExpanded) {
                     NavigationDrawerItem(
-                        label = { Text("Sets & Series") },
+                        label = { Text("Sets") },
                         selected = currentDestination is AppDestination.Sets,
                         onClick = {
                             scope.launch { drawerState.close() }

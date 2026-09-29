@@ -19,6 +19,7 @@ package org.edranor.omnix.feature.catalog.ui
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 
 class SearchBuilderHelperTest {
     private val fieldGroups = SearchBuilderHelper.getFieldGroups()
@@ -130,7 +131,8 @@ class SearchBuilderHelperTest {
 
     @Test
     fun testParseGlobAndNotGlobQuery() {
-        val query = "catalog.code GLOB \"GB*[0-9]\" AND catalog.code NOT GLOB \"*[a-z]\""
+        // Test canonical token catalog_code
+        val query = "catalog_code GLOB \"GB*[0-9]\" AND catalog_code NOT GLOB \"*[a-z]\""
         val conditions = SearchBuilderHelper.parseQueryToConditions(query, fieldGroups)
 
         assertEquals(2, conditions.size)
@@ -144,6 +146,13 @@ class SearchBuilderHelperTest {
         assertEquals("Catalog Code", conditions[1].attribute)
         assertEquals("NOT GLOB", conditions[1].operator)
         assertEquals("*[a-z]", conditions[1].value)
+
+        // Verify backward compatibility alias catalog.code still parses correctly
+        val legacyQuery = "catalog.code GLOB \"GB*[0-9]\""
+        val legacyConditions = SearchBuilderHelper.parseQueryToConditions(legacyQuery, fieldGroups)
+        assertEquals(1, legacyConditions.size)
+        assertEquals("Item", legacyConditions[0].entity)
+        assertEquals("Catalog Code", legacyConditions[0].attribute)
     }
 
     @Test
@@ -165,7 +174,7 @@ class SearchBuilderHelperTest {
                 ),
             )
         val query = SearchBuilderHelper.buildQueryString(conditions, fieldGroups)
-        assertEquals("catalog.code GLOB \"GB*[0-9]\" AND catalog.code NOT GLOB \"*[a-z]\"", query)
+        assertEquals("catalog_code GLOB \"GB*[0-9]\" AND catalog_code NOT GLOB \"*[a-z]\"", query)
     }
 
     @Test
@@ -280,5 +289,50 @@ class SearchBuilderHelperTest {
         kotlin.test.assertTrue(detailAttrs.contains("Alpha Custom"))
         kotlin.test.assertTrue(detailAttrs.contains("Zebra Custom"))
         kotlin.test.assertTrue(detailAttrs.indexOf("Alpha Custom") < detailAttrs.indexOf("Zebra Custom"))
+    }
+
+    @Test
+    fun testDynamicDetailFieldsPreserveCanonicalLowercaseForRegisteredDetailsFields() {
+        val groupsWithCapitalizedDetails =
+            SearchBuilderHelper.getFieldGroups(
+                dynamicDetailFields = listOf("Format", "Emission", "Watermark", "CustomKey"),
+                showInventoryFields = false,
+            )
+
+        val detailsMap = groupsWithCapitalizedDetails["Details"]
+        assertNotNull(detailsMap)
+        // Registered details fields must retain lowercase canonical tokens
+        assertEquals("format", detailsMap["Format"])
+        assertEquals("emission", detailsMap["Emission"])
+        assertEquals("watermark", detailsMap["Watermark"])
+        // Custom keys retain their own key
+        assertEquals("CustomKey", detailsMap["CustomKey"])
+
+        // Verify buildQueryString outputs all lowercase query tokens
+        val conditions =
+            listOf(
+                SearchCondition(
+                    entity = "Details",
+                    attribute = "Format",
+                    operator = "=",
+                    value = "Stamp",
+                    logicalOp = "AND",
+                ),
+                SearchCondition(
+                    entity = "Details",
+                    attribute = "Emission",
+                    operator = "=",
+                    value = "Definitive",
+                    logicalOp = "AND",
+                ),
+                SearchCondition(
+                    entity = "Item",
+                    attribute = "Year",
+                    operator = "=",
+                    value = "1937",
+                ),
+            )
+        val builtQuery = SearchBuilderHelper.buildQueryString(conditions, groupsWithCapitalizedDetails)
+        assertEquals("format = Stamp AND emission = Definitive AND year = 1937", builtQuery)
     }
 }

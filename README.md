@@ -78,7 +78,7 @@ Omnix stands out by offering a powerful, unified experience tailored to the need
 
 - [**User Guide**](docs/USER_GUIDE.md): Complete guide to cataloging, custom layouts, image workflows, digital album generation, and collection management.
 - [**Developer & Architecture Guide**](docs/DEVELOPER_GUIDE.md): In-depth guide to Clean Architecture, KMP structure, SQLDelight database views, and coding conventions.
-- [**Pre-Release System Test Checklist**](docs/SYSTEM_TEST_CHECKLIST.md): Standardized 10-step smoke test and comprehensive pre-release verification audit.
+- [**Pre-Release System Test Checklist**](docs/SYSTEM_TEST_CHECKLIST.md): Standardized 12-step smoke test and comprehensive pre-release verification audit.
 
 ## Project Structure
 

@@ -91,6 +91,27 @@ To prevent ViewModels from becoming monolithic "God ViewModels", complex busines
 - **`ExportUseCases` & `ImageManagementUseCases`**: Manages catalog snapshots (JSON/CSV) and item image blobs.
 - **`BulkImageImportUseCase`**: High-throughput multi-threaded local image discovery, filename pattern parsing, and database synchronization.
 
+### Naming & Boundary Mapping Conventions (Internal vs. External)
+
+To maintain clarity and consistency across all architectural layers, Omnix follows a strict rule of thumb separating internal logic from external storage and query interfaces:
+
+$$\text{Internal } (\texttt{camelCase} \text{ / } \texttt{aaaBbbCcc}) \longleftrightarrow \text{External } (\texttt{snake\_case} \text{ / } \texttt{aaa\_bbb\_ccc})$$
+
+| Layer | Environment | Convention | Format | Concrete Examples |
+| :--- | :--- | :--- | :--- | :--- |
+| **Internal** | Kotlin Domain Models (`ReferenceItemModel`, `InventoryItemModel`) | `camelCase` | `aaaBbbCcc` | `catalogCode`, `issueYear`, `faceValue`, `countryName`, `purchasePrice`, `currentValue` |
+| **Internal** | ViewModels, Use Cases & Pebble Report Context | `camelCase` | `aaaBbbCcc` | `{{ item.catalogCode }}`, `{{ item.countryName }}`, `{{ item.purchasePrice }}` |
+| **External** | SQLite Schema & SQLDelight (`.sq` queries & tables) | `snake_case` | `aaa_bbb_ccc` | `catalog_code`, `issue_year`, `face_value`, `country_name`, `purchase_price`, `current_value` |
+| **External** | Search Bar Syntax, Filters & Datasets | `snake_case` | `aaa_bbb_ccc` | `catalog_code = "SG 465"`, `issue_year >= 1937`, `purchase_price > 100` |
+| **External** | Resource Schemas (`search_fields.json`, `inventory_fields.json`, `report_fields.json`) | `snake_case` | `aaa_bbb_ccc` | `"column": "r.catalog_code"`, `"core_mapping": "catalog_code"` |
+| **External** | AlbumEasy Jinja Album Elements | `snake_case` | `aaa_bbb_ccc` | `element.catalog_code`, `element.issue_year`, `element.country_name` |
+
+#### Boundary Translation Points
+Translation between these two conventions is strictly localized to dedicated boundary layers:
+1. **Data Mappers (`*Mapper.kt` and Repository queries):** Translate between SQLDelight `snake_case` columns and Kotlin `camelCase` domain properties (e.g. `catalogCode = catalog_code` in `ReferenceItemMapper.kt` and `catalog_code = item.catalogCode` in `ReferenceItemsRepository.kt`).
+2. **Query Engine (`QueryColumnRegistry.kt`):** Maps user-entered `snake_case` search tokens (`catalog_code`, `face_value`) to SQL column expressions (`r.catalog_code`, `r.face_value`).
+3. **Template Engine Mappers (`GenerateReportUseCase.kt` & `AlbumEasyGenerator.kt`):** Expose domain model fields into template evaluation maps, providing aliased access (e.g. `faceValue` and `face_value`) where appropriate to prevent template authoring regressions.
+
 ---
 
 ## 3. State Management (MVI / MVVM)
@@ -533,7 +554,7 @@ Omnix enforces strict static analysis and testing to maintain a pristine, regres
   ```bash
   ./gradlew :shared:jvmTest
   ```
-* **Pre-Release System Test Checklist:** Prior to merging major features, tagging release versions, or publishing builds, follow the standardized manual test verification procedures in [SYSTEM_TEST_CHECKLIST.md](SYSTEM_TEST_CHECKLIST.md). It outlines a fast 10-step sequential smoke test (covering data import, images, search, datasets, sets, export, and clean database recreation) and a full release audit.
+* **Pre-Release System Test Checklist:** Prior to merging major features, tagging release versions, or publishing builds, follow the standardized manual test verification procedures in [SYSTEM_TEST_CHECKLIST.md](SYSTEM_TEST_CHECKLIST.md). It outlines a fast 12-step sequential smoke test (covering data import, images, search, datasets, sets, export, and clean database recreation) and a full release audit.
 
 ---
 

@@ -58,8 +58,15 @@ object SearchBuilderHelper {
 
         if (dynamicDetailFields.isNotEmpty()) {
             val detailsMap = groups.getOrPut("Details") { linkedMapOf() }
-            dynamicDetailFields.distinct().forEach {
-                detailsMap[it] = it
+            dynamicDetailFields.distinct().forEach { detailKey ->
+                val existing =
+                    QueryColumnRegistry.findField("Details", detailKey)
+                        ?: QueryColumnRegistry.resolveField(detailKey)
+                if (existing != null) {
+                    detailsMap[existing.displayLabel] = existing.canonicalField
+                } else if (!detailsMap.containsKey(detailKey)) {
+                    detailsMap[detailKey] = detailKey
+                }
             }
         }
 
