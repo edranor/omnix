@@ -1,0 +1,243 @@
+[
+  {
+    "group": "report",
+    "section": "Report Metadata & Currency",
+    "external_name": "code",
+    "internal_name": "code",
+    "name": "currency.code",
+    "label": "Currency Code (e.g. USD)",
+    "snippet": "{{ currency.code }}",
+    "type": "string",
+    "description": "ISO 4217 three-letter currency code",
+    "example": "USD"
+  },
+  {
+    "group": "report",
+    "section": "Report Metadata & Currency",
+    "external_name": "symbol",
+    "internal_name": "symbol",
+    "name": "currency.symbol",
+    "label": "Currency Symbol (e.g. $)",
+    "snippet": "{{ currency.symbol }}",
+    "type": "string",
+    "description": "Active currency symbol",
+    "example": "$"
+  },
+  {
+    "group": "report",
+    "section": "Report Metadata & Currency",
+    "external_name": "description",
+    "internal_name": "description",
+    "name": "report.description",
+    "label": "Description",
+    "snippet": "{{ report.description }}",
+    "type": "string",
+    "description": "Summary description of the report's purpose"
+  },
+  {
+    "group": "report",
+    "section": "Report Metadata & Currency",
+    "external_name": "generated_at",
+    "internal_name": "generatedAt",
+    "name": "report.generatedAt",
+    "label": "Generation Timestamp",
+    "snippet": "{{ report.generatedAt }}",
+    "type": "string",
+    "description": "Formatted timestamp when the report was compiled"
+  },
+  {
+    "group": "report",
+    "section": "Report Metadata & Currency",
+    "external_name": "name",
+    "internal_name": "name",
+    "name": "report.name",
+    "label": "Report Name",
+    "snippet": "{{ report.name }}",
+    "type": "string",
+    "description": "Title of the active report definition",
+    "example": "Valuation & Insurance Schedule"
+  },
+  {
+    "group": "report",
+    "section": "Aggregated Summary Totals",
+    "external_name": "owned_count",
+    "internal_name": "ownedCount",
+    "name": "summary.ownedCount",
+    "label": "Count of Owned Items",
+    "snippet": "{{ summary.ownedCount }}",
+    "type": "number",
+    "description": "Number of items with OWNED status",
+    "example": "38"
+  },
+  {
+    "group": "report",
+    "section": "Aggregated Summary Totals",
+    "external_name": "sold_count",
+    "internal_name": "soldCount",
+    "name": "summary.soldCount",
+    "label": "Count of Sold Items",
+    "snippet": "{{ summary.soldCount }}",
+    "type": "number",
+    "description": "Number of items with SOLD status",
+    "example": "1"
+  },
+  {
+    "group": "report",
+    "section": "Aggregated Summary Totals",
+    "external_name": "wanted_count",
+    "internal_name": "wantedCount",
+    "name": "summary.wantedCount",
+    "label": "Count of Wanted Items",
+    "snippet": "{{ summary.wantedCount }}",
+    "type": "number",
+    "description": "Number of items with WANTED status",
+    "example": "3"
+  },
+  {
+    "group": "report",
+    "section": "Aggregated Summary Totals",
+    "external_name": "total_quantity",
+    "internal_name": "totalQuantity",
+    "name": "summary.totalQuantity",
+    "label": "Total Collectibles Quantity",
+    "snippet": "{{ summary.totalQuantity }}",
+    "type": "number",
+    "description": "Aggregate quantity across all items",
+    "example": "56"
+  },
+  {
+    "group": "report",
+    "section": "Aggregated Summary Totals",
+    "external_name": "total_items",
+    "internal_name": "totalItems",
+    "name": "summary.totalItems",
+    "label": "Total Items Count",
+    "snippet": "{{ summary.totalItems }}",
+    "type": "number",
+    "description": "Count of distinct items included in the report",
+    "example": "42"
+  },
+  {
+    "group": "report",
+    "section": "Aggregated Summary Totals",
+    "external_name": "total_current_value",
+    "internal_name": "totalCurrentValue",
+    "name": "summary.totalCurrentValue",
+    "label": "Total Portfolio Valuation",
+    "snippet": "{{ summary.totalCurrentValue }}",
+    "type": "number",
+    "description": "Total sum of current values for all included items",
+    "example": "1425.00"
+  },
+  {
+    "group": "report",
+    "section": "Aggregated Summary Totals",
+    "external_name": "total_purchase_cost",
+    "internal_name": "totalPurchaseCost",
+    "name": "summary.totalPurchaseCost",
+    "label": "Total Purchase Cost",
+    "snippet": "{{ summary.totalPurchaseCost }}",
+    "type": "number",
+    "description": "Total acquisition purchase costs",
+    "example": "850.00"
+  },
+  {
+    "group": "report",
+    "section": "Aggregated Summary Totals",
+    "external_name": "total_realized_gain",
+    "internal_name": "totalRealizedGain",
+    "name": "summary.totalRealizedGain",
+    "label": "Total Realized Gain",
+    "snippet": "{{ summary.totalRealizedGain }}",
+    "type": "number",
+    "description": "Total net realized gain on sold items",
+    "example": "45.00"
+  },
+  {
+    "group": "report",
+    "section": "Aggregated Summary Totals",
+    "external_name": "total_sold_price",
+    "internal_name": "totalSoldPrice",
+    "name": "summary.totalSoldPrice",
+    "label": "Total Realized Revenue",
+    "snippet": "{{ summary.totalSoldPrice }}",
+    "type": "number",
+    "description": "Total revenue realized from sold items",
+    "example": "120.00"
+  },
+  {
+    "group": "report",
+    "section": "Aggregated Summary Totals",
+    "external_name": "total_unrealized_gain",
+    "internal_name": "totalUnrealizedGain",
+    "name": "summary.totalUnrealizedGain",
+    "label": "Total Unrealized Gain",
+    "snippet": "{{ summary.totalUnrealizedGain }}",
+    "type": "number",
+    "description": "Total unrealized gain on active holdings",
+    "example": "575.00"
+  },
+  {
+    "group": "logic",
+    "section": "Pebble / Jinja Control Flow",
+    "name": "loop_items",
+    "label": "Loop Items (for item in items)",
+    "snippet": "{% for item in items %}\n\n{% endfor %}",
+    "type": "control_flow",
+    "description": "Loop across all items in the dataset"
+  },
+  {
+    "group": "logic",
+    "section": "Pebble / Jinja Control Flow",
+    "name": "if_owned",
+    "label": "Condition (status == 'OWNED')",
+    "snippet": "{% if item.status == 'OWNED' %}\n\n{% endif %}",
+    "type": "control_flow",
+    "description": "Conditional branch checking if item is owned"
+  },
+  {
+    "group": "logic",
+    "section": "Pebble / Jinja Control Flow",
+    "name": "if_certified",
+    "label": "Condition (isCertified)",
+    "snippet": "{% if item.isCertified %}\n\n{% endif %}",
+    "type": "control_flow",
+    "description": "Conditional branch checking if item is certified"
+  },
+  {
+    "group": "logic",
+    "section": "Pebble / Jinja Control Flow",
+    "name": "if_current_value",
+    "label": "Condition (has currentValue)",
+    "snippet": "{% if item.currentValue %}\n\n{% endif %}",
+    "type": "control_flow",
+    "description": "Conditional branch checking if item has a current valuation"
+  },
+  {
+    "group": "logic",
+    "section": "Pebble / Jinja Control Flow",
+    "name": "else_block",
+    "label": "Else block",
+    "snippet": "{% else %}",
+    "type": "control_flow",
+    "description": "Else branch for if condition"
+  },
+  {
+    "group": "logic",
+    "section": "Pebble / Jinja Control Flow",
+    "name": "endif_tag",
+    "label": "End If tag",
+    "snippet": "{% endif %}",
+    "type": "control_flow",
+    "description": "Close if statement"
+  },
+  {
+    "group": "logic",
+    "section": "Pebble / Jinja Control Flow",
+    "name": "endfor_tag",
+    "label": "End For tag",
+    "snippet": "{% endfor %}",
+    "type": "control_flow",
+    "description": "Close for loop"
+  }
+]

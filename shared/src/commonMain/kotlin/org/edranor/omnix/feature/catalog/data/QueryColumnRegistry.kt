@@ -31,25 +31,34 @@ data class QueryColumnMapping(
 
 /**
  * Declarative configuration registry for mapping logical query field names to their corresponding SQL expressions.
- * Loads mappings dynamically from `composeResources/files/query/search_fields.json`, with a static compiled fallback.
+ * Loads mappings dynamically from `composeResources/files/schema/item_attributes.json`, with a static compiled fallback.
  */
 object QueryColumnRegistry {
     private val json = Json { ignoreUnknownKeys = true }
 
     /**
-     * Reads the raw JSON content of the built-in search fields resource.
+     * Reads the raw JSON content of the canonical item attributes resource.
      */
-    fun loadSearchFieldsJson(): String =
+    fun loadItemAttributesJson(): String =
         runBlocking {
-            Res.readBytes("files/query/search_fields.json").decodeToString()
+            Res.readBytes("files/schema/item_attributes.json").decodeToString()
         }
+
+    /**
+     * Reads the raw JSON content of the canonical item attributes resource (legacy alias).
+     */
+    @Deprecated("Use loadItemAttributesJson instead", ReplaceWith("loadItemAttributesJson()"))
+    fun loadSearchFieldsJson(): String = loadItemAttributesJson()
 
     /**
      * All registered search field definitions loaded from composeResources, falling back to static definitions.
      */
     val allFields: List<SearchFieldDefinition> by lazy {
         try {
-            json.decodeFromString<List<SearchFieldDefinition>>(loadSearchFieldsJson())
+            val jsonStr = loadItemAttributesJson()
+            org.edranor.omnix.feature.catalog.domain.ItemAttributeDefinition.parseItemAttributes(jsonStr)
+                .map { it.toSearchFieldDefinition() }
+                .ifEmpty { FALLBACK_FIELDS }
         } catch (_: Exception) {
             FALLBACK_FIELDS
         }

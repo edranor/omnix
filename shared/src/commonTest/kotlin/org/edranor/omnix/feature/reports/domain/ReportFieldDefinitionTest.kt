@@ -27,19 +27,21 @@ class ReportFieldDefinitionTest {
 
     @Test
     fun testRawJsonLoadsAndContainsExpectedFields() {
-        val rawJson = ReportFieldDefinition.loadReportFieldsJson()
-        assertTrue(rawJson.isNotBlank(), "Raw report fields JSON should not be blank")
+        val itemAttributesJson = ReportFieldDefinition.loadItemAttributesJson()
+        assertTrue(itemAttributesJson.isNotBlank(), "Item attributes JSON should not be blank")
+        val parsedItemAttrs = org.edranor.omnix.feature.catalog.domain.ItemAttributeDefinition.parseItemAttributes(itemAttributesJson)
+        assertTrue(parsedItemAttrs.size >= 50, "Expected at least 50 item attributes, found ${parsedItemAttrs.size}")
 
-        val parsedFields = json.decodeFromString<List<ReportFieldDefinition>>(rawJson)
-        assertTrue(
-            parsedFields.size >= 40,
-            "Expected at least 40 report field definitions in JSON, found ${parsedFields.size}",
-        )
+        val reportVariablesJson = ReportFieldDefinition.loadReportVariablesJson()
+        assertTrue(reportVariablesJson.isNotBlank(), "Report variables JSON should not be blank")
+        val parsedReportVars = json.decodeFromString<List<ReportFieldDefinition>>(reportVariablesJson)
+        assertTrue(parsedReportVars.size >= 20, "Expected at least 20 report variables, found ${parsedReportVars.size}")
 
-        val groups = parsedFields.map { it.group }.distinct().toSet()
-        assertTrue(groups.contains("item"), "Report fields JSON must define 'item' group")
-        assertTrue(groups.contains("report"), "Report fields JSON must define 'report' group")
-        assertTrue(groups.contains("logic"), "Report fields JSON must define 'logic' group")
+        val combinedFields = ReportFieldDefinition.DEFAULT_REPORT_FIELDS
+        val groups = combinedFields.map { it.group }.distinct().toSet()
+        assertTrue(groups.contains("item"), "DEFAULT_REPORT_FIELDS must include 'item' group")
+        assertTrue(groups.contains("report"), "DEFAULT_REPORT_FIELDS must include 'report' group")
+        assertTrue(groups.contains("logic"), "DEFAULT_REPORT_FIELDS must include 'logic' group")
     }
 
     @Test

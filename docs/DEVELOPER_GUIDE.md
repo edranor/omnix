@@ -103,12 +103,16 @@ $$\text{Internal } (\texttt{camelCase} \text{ / } \texttt{aaaBbbCcc}) \longleftr
 | **Internal** | ViewModels & Use Cases | `camelCase` | `aaaBbbCcc` | `items.sumOf { it.purchasePrice }`, `details.conditionCode` |
 | **External** | SQLite Schema & SQLDelight (`.sq` queries & tables) | `snake_case` | `aaa_bbb_ccc` | `catalog_code`, `issue_year`, `face_value`, `country_name`, `purchase_price`, `current_value` |
 | **External** | Search Bar Syntax, Filters & Datasets | `snake_case` (canonical) / `camelCase` (aliased) | `aaa_bbb_ccc` or `aaaBbbCcc` | `catalog_code = "SG 465"`, `catalogCode = "SG 465"`, `issue_year >= 1937`, `purchasePrice > 100` |
-| **External** | Resource Schemas (`report_fields.json`, `search_fields.json`) | Explicit `external_name` & `internal_name` | JSON keys | `"external_name": "catalog_code"`, `"internal_name": "catalogCode"` |
+| **External** | Resource Schemas (`files/schema/item_attributes.json`, `report_variables.json`) | Explicit `external_name` & `internal_name` | JSON keys | `"external_name": "catalog_code"`, `"internal_name": "catalogCode"` |
 | **Templates**| Pebble Reports & AlbumEasy Templates | Dual-Case (`camelCase` & `snake_case`) | Both supported | `{{ item.catalogCode }}` or `{{ item.catalog_code }}`, `{{ element.countryName }}` or `{{ element.country_name }}` |
 
-#### Schema Definition & Explicit Nomenclature (`composeResources`)
+#### Schema Definition & Explicit Nomenclature (`composeResources/files/schema`)
 
-In metadata resource files such as `shared/src/commonMain/composeResources/files/reports/report_fields.json` and domain model `ReportFieldDefinition.kt`, fields define both representations explicitly using clear, unambiguous properties:
+Omnix maintains a single source of truth for collectible item attributes and report metadata under `shared/src/commonMain/composeResources/files/schema/`, completely separated from report templates in `files/reports/`:
+- **`files/schema/item_attributes.json`**: The single source of truth defining all collectible item attributes across database queries, search syntax, and report templates. Loaded via `ItemAttributeDefinition.kt` and consumed by both `QueryColumnRegistry.kt` (for search parsing) and `ReportFieldDefinition.kt` (filtered by `in_reports: true` for report templates).
+- **`files/schema/report_variables.json`**: Dedicated metadata file for non-item report variables: report metadata (`report.name`, `report.generatedAt`), currency context (`currency.code`, `currency.symbol`), aggregated summary totals (`summary.totalItems`, `summary.totalPurchaseCost`), and Pebble/Jinja control flow snippets (`loop_items`, `if_owned`).
+
+In these schemas, attributes define both representations explicitly using clear, unambiguous properties:
 - **`external_name`**: The canonical boundary token used in SQL column expressions, database schemas, CSV export headers, and query builders (e.g. `"catalog_code"`, `"issue_year"`).
 - **`internal_name`**: The canonical Kotlin domain property name used in business logic models and Pebble templates (e.g. `"catalogCode"`, `"issueYear"`).
 

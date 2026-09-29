@@ -61,11 +61,32 @@ data class ReportFieldDefinition(
         private val json = Json { ignoreUnknownKeys = true }
 
         /**
-         * Reads the raw JSON content of the built-in report fields resource.
+         * Reads the raw JSON content of the canonical item attributes resource.
          */
+        fun loadItemAttributesJson(): String =
+            runBlocking {
+                Res.readBytes("files/schema/item_attributes.json").decodeToString()
+            }
+
+        /**
+         * Reads the raw JSON content of the report variables & logic snippets resource.
+         */
+        fun loadReportVariablesJson(): String =
+            runBlocking {
+                Res.readBytes("files/schema/report_variables.json").decodeToString()
+            }
+
+        /**
+         * Reads the raw JSON content of the legacy report fields resource.
+         */
+        @Deprecated("Use loadItemAttributesJson and loadReportVariablesJson instead")
         fun loadReportFieldsJson(): String =
             runBlocking {
-                Res.readBytes("files/reports/report_fields.json").decodeToString()
+                try {
+                    Res.readBytes("files/schema/report_variables.json").decodeToString()
+                } catch (_: Exception) {
+                    ""
+                }
             }
 
         /**
@@ -84,10 +105,17 @@ data class ReportFieldDefinition(
 
         /**
          * Default report field definitions loaded dynamically from composeResources, falling back to static definitions.
+         * Combines canonical item attributes with report variables and control flow snippets.
          */
         val DEFAULT_REPORT_FIELDS: List<ReportFieldDefinition> by lazy {
             try {
-                parseReportFields(loadReportFieldsJson())
+                val itemDefs =
+                    org.edranor.omnix.feature.catalog.domain.ItemAttributeDefinition
+                        .parseItemAttributes(loadItemAttributesJson())
+                        .filter { it.inReports }
+                        .map { it.toReportFieldDefinition() }
+                val reportDefs = parseReportFields(loadReportVariablesJson())
+                (itemDefs + reportDefs).ifEmpty { FALLBACK_REPORT_FIELDS }
             } catch (_: Exception) {
                 FALLBACK_REPORT_FIELDS
             }
