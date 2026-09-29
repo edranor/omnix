@@ -41,10 +41,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import org.edranor.omnix.feature.reports.domain.PageElementAlignment
 import org.edranor.omnix.feature.reports.domain.PageElementModel
 import org.edranor.omnix.feature.reports.domain.PageElementType
 import org.edranor.omnix.feature.reports.presentation.PageEditorViewModel
 import org.edranor.omnix.feature.reports.ui.components.PageEditorDialogOrchestrator
+import org.edranor.omnix.feature.reports.ui.components.PageEditorToolPalette
 import org.edranor.omnix.feature.reports.ui.components.PageEditorTopAppBar
 import org.edranor.omnix.feature.reports.ui.components.PageVisualPreview
 import org.edranor.omnix.theme.Dimens
@@ -243,6 +245,61 @@ fun PageEditorScreen(
         }
     }
 
+    val handleAddCatalogItem = { showAddItemDialog = true }
+    val handleAddTextArea = {
+        editingElementId = null
+        newTextContent = ""
+        newTextAlignment = "CENTER"
+        newFontFamily = "HN"
+        newFontSize = "10.0"
+        showAddTextDialog = true
+    }
+    val handleAddParagraph = {
+        editingElementId = null
+        newParagraphContent = ""
+        newParagraphAlignment = "JUSTIFY"
+        newParagraphFontFamily = "HN"
+        newParagraphFontSize = "10.0"
+        newParagraphPadding = ""
+        newParagraphRightPadding = ""
+        newParagraphVSpace = ""
+        showAddParagraphDialog = true
+    }
+    val handleAddImage = {
+        editingElementId = null
+        newImagePath = ""
+        newImageReferenceItemId = null
+        newImageWidth = "20.0"
+        newImageHeight = "20.0"
+        newImageCaption = ""
+        newImageShowBorder = false
+        showAddImageDialog = true
+    }
+    val handleAddHorizontalSpacer = {
+        viewModel.processIntent(
+            PageEditorViewModel.Action.AddElement(
+                type = PageElementType.SPACER,
+                width = 10.0,
+            ),
+        )
+    }
+    val handleAddVerticalSpacer = {
+        viewModel.processIntent(
+            PageEditorViewModel.Action.AddElement(
+                type = PageElementType.VSPACER,
+                height = 10.0,
+            ),
+        )
+    }
+    val handleAddLineBreak = {
+        viewModel.processIntent(
+            PageEditorViewModel.Action.AddElement(
+                type = PageElementType.LINE_BREAK,
+                textAlignment = PageElementAlignment.FIXED_SPACING,
+            ),
+        )
+    }
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
@@ -258,53 +315,6 @@ fun PageEditorScreen(
                 onOpenInAlbumEasy = { viewModel.processIntent(PageEditorViewModel.Action.OpenInAlbumEasy) },
                 onGeneratePdf = { viewModel.processIntent(PageEditorViewModel.Action.GeneratePagePdf) },
                 onApplyAutoLayout = { viewModel.processIntent(PageEditorViewModel.Action.ApplyAutoLayout(pageSetId)) },
-                onAddCatalogItem = { showAddItemDialog = true },
-                onAddTextArea = {
-                    editingElementId = null
-                    newTextContent = ""
-                    newTextAlignment = "CENTER"
-                    newFontFamily = "HN"
-                    newFontSize = "10.0"
-                    showAddTextDialog = true
-                },
-                onAddParagraph = {
-                    editingElementId = null
-                    newParagraphContent = ""
-                    newParagraphAlignment = "JUSTIFY"
-                    newParagraphFontFamily = "HN"
-                    newParagraphFontSize = "10.0"
-                    newParagraphPadding = ""
-                    newParagraphRightPadding = ""
-                    newParagraphVSpace = ""
-                    showAddParagraphDialog = true
-                },
-                onAddImage = {
-                    editingElementId = null
-                    newImagePath = ""
-                    newImageReferenceItemId = null
-                    newImageWidth = "20.0"
-                    newImageHeight = "20.0"
-                    newImageCaption = ""
-                    newImageShowBorder = false
-                    showAddImageDialog = true
-                },
-                onAddHorizontalSpacer = {
-                    editingElementId = null
-                    newSpacerWidth = "10.0"
-                    showAddSpacerDialog = true
-                },
-                onAddVerticalSpacer = {
-                    editingElementId = null
-                    newVSpacerHeight = "10.0"
-                    showAddVSpacerDialog = true
-                },
-                onAddLineBreak = {
-                    editingElementId = null
-                    newRowAlignment = "FS"
-                    newLineBreakFontFamily = ""
-                    newLineBreakFontSize = ""
-                    showAddLineBreakDialog = true
-                },
                 progressModeEnabled = state.progressModeEnabled,
                 showSpecimenPhotos = state.showSpecimenPhotos,
                 onToggleProgressMode = { viewModel.processIntent(PageEditorViewModel.Action.ToggleProgressMode) },
@@ -325,6 +335,15 @@ fun PageEditorScreen(
 
             if (isWide) {
                 Row(modifier = Modifier.fillMaxSize()) {
+                    PageEditorToolPalette(
+                        onAddCatalogItem = handleAddCatalogItem,
+                        onAddTextArea = handleAddTextArea,
+                        onAddParagraph = handleAddParagraph,
+                        onAddImage = handleAddImage,
+                        onAddHorizontalSpacer = handleAddHorizontalSpacer,
+                        onAddVerticalSpacer = handleAddVerticalSpacer,
+                        onAddLineBreak = handleAddLineBreak,
+                    )
                     Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                         PageElementsList(
                             elements = elements,
@@ -402,15 +421,30 @@ fun PageEditorScreen(
                                 modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium),
                             )
                         } else {
-                            PageElementsList(
-                                elements = elements,
-                                itemDetails = itemDetails,
-                                onViewItemDetail = onViewItemDetail,
-                                onDelete = { viewModel.processIntent(PageEditorViewModel.Action.DeleteElement(it)) },
-                                onReorder = { from, to -> viewModel.processIntent(PageEditorViewModel.Action.ReorderElements(from, to)) },
-                                onEdit = handleEditElement,
-                                onLoadImageBlob = { viewModel.loadImageBlob(it) },
-                            )
+                            Row(modifier = Modifier.fillMaxSize()) {
+                                PageEditorToolPalette(
+                                    onAddCatalogItem = handleAddCatalogItem,
+                                    onAddTextArea = handleAddTextArea,
+                                    onAddParagraph = handleAddParagraph,
+                                    onAddImage = handleAddImage,
+                                    onAddHorizontalSpacer = handleAddHorizontalSpacer,
+                                    onAddVerticalSpacer = handleAddVerticalSpacer,
+                                    onAddLineBreak = handleAddLineBreak,
+                                )
+                                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                                    PageElementsList(
+                                        elements = elements,
+                                        itemDetails = itemDetails,
+                                        onViewItemDetail = onViewItemDetail,
+                                        onDelete = { viewModel.processIntent(PageEditorViewModel.Action.DeleteElement(it)) },
+                                        onReorder = { from, to ->
+                                            viewModel.processIntent(PageEditorViewModel.Action.ReorderElements(from, to))
+                                        },
+                                        onEdit = handleEditElement,
+                                        onLoadImageBlob = { viewModel.loadImageBlob(it) },
+                                    )
+                                }
+                            }
                         }
                     }
                 }
