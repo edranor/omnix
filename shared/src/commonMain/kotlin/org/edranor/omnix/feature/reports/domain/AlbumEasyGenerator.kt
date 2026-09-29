@@ -18,6 +18,7 @@
 package org.edranor.omnix.feature.reports.domain
 
 import kotlinx.coroutines.flow.first
+import org.edranor.omnix.core.utils.withDualCaseAliases
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 
@@ -210,7 +211,7 @@ class AlbumEasyGenerator(
                             "caption" to (element.imageCaption ?: ""),
                             "image_caption" to (element.imageCaption ?: ""),
                             "show_border" to element.showBorder,
-                        )
+                        ).withDualCaseAliases()
                     }
 
                 mapOf(
@@ -233,7 +234,7 @@ class AlbumEasyGenerator(
                     "height" to (page.pageHeight ?: pageSet.pageHeight ?: 279.4),
                     "template_filename" to (page.templateFilename ?: pageSet.templateFilename ?: ""),
                     "elements" to elementModels,
-                )
+                ).withDualCaseAliases()
             }
 
         val rawHeader = pageSet.header ?: ""

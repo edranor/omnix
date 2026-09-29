@@ -67,6 +67,26 @@ class ReportFieldDefinitionTest {
     }
 
     @Test
+    fun testExternalAndInternalNamingConventions() {
+        val fields = ReportFieldDefinition.DEFAULT_REPORT_FIELDS
+        val itemFields = fields.filter { it.group == "item" }
+        assertTrue(itemFields.isNotEmpty(), "Item fields must be present")
+
+        for (field in itemFields) {
+            assertTrue(
+                !field.external_name.isNullOrBlank(),
+                "Item field '${field.name}' must define explicit external_name",
+            )
+            assertTrue(
+                !field.internal_name.isNullOrBlank(),
+                "Item field '${field.name}' must define explicit internal_name",
+            )
+            assertEquals(field.external_name, field.effectiveExternalName)
+            assertEquals(field.internal_name, field.effectiveInternalName)
+        }
+    }
+
+    @Test
     fun testFallbackFieldsIntegrity() {
         val fallback = ReportFieldDefinition.FALLBACK_REPORT_FIELDS
         assertTrue(fallback.isNotEmpty(), "FALLBACK_REPORT_FIELDS should not be empty")

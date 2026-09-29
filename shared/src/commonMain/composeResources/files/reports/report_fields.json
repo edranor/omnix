@@ -2,6 +2,8 @@
   {
     "group": "item",
     "section": "Core Collectible Attributes",
+    "external_name": "acquired_from",
+    "internal_name": "acquiredFrom",
     "name": "acquiredFrom",
     "label": "Acquired From",
     "snippet": "{{ item.acquiredFrom }}",
@@ -12,6 +14,8 @@
   {
     "group": "item",
     "section": "Core Collectible Attributes",
+    "external_name": "acquisition_date",
+    "internal_name": "acquisitionDate",
     "name": "acquisitionDate",
     "label": "Acquisition Date",
     "snippet": "{{ item.acquisitionDate }}",
@@ -22,6 +26,8 @@
   {
     "group": "item",
     "section": "Core Collectible Attributes",
+    "external_name": "catalog_code",
+    "internal_name": "catalogCode",
     "name": "catalogCode",
     "label": "Catalog Code",
     "snippet": "{{ item.catalogCode }}",
@@ -32,6 +38,8 @@
   {
     "group": "item",
     "section": "Core Collectible Attributes",
+    "external_name": "category_name",
+    "internal_name": "categoryName",
     "name": "categoryName",
     "label": "Category Name",
     "snippet": "{{ item.categoryName }}",
@@ -42,6 +50,8 @@
   {
     "group": "item",
     "section": "Core Collectible Attributes",
+    "external_name": "condition_code",
+    "internal_name": "conditionCode",
     "name": "conditionCode",
     "label": "Condition Code",
     "snippet": "{{ item.conditionCode }}",
@@ -52,6 +62,8 @@
   {
     "group": "item",
     "section": "Core Collectible Attributes",
+    "external_name": "condition_name",
+    "internal_name": "conditionName",
     "name": "conditionName",
     "label": "Condition Name",
     "snippet": "{{ item.conditionName }}",
@@ -62,6 +74,8 @@
   {
     "group": "item",
     "section": "Core Collectible Attributes",
+    "external_name": "country_name",
+    "internal_name": "countryName",
     "name": "countryName",
     "label": "Country",
     "snippet": "{{ item.countryName }}",
@@ -72,6 +86,8 @@
   {
     "group": "item",
     "section": "Core Collectible Attributes",
+    "external_name": "display_face_value",
+    "internal_name": "displayFaceValue",
     "name": "display_face_value",
     "label": "Display Face Value",
     "snippet": "{{ item.display_face_value }}",
@@ -82,6 +98,8 @@
   {
     "group": "item",
     "section": "Core Collectible Attributes",
+    "external_name": "face_value",
+    "internal_name": "faceValue",
     "name": "faceValue",
     "label": "Face Value",
     "snippet": "{{ item.faceValue }}",
@@ -92,6 +110,8 @@
   {
     "group": "item",
     "section": "Core Collectible Attributes",
+    "external_name": "raw_face_value",
+    "internal_name": "rawFaceValue",
     "name": "raw_face_value",
     "label": "Raw Face Value",
     "snippet": "{{ item.raw_face_value }}",
@@ -102,6 +122,8 @@
   {
     "group": "item",
     "section": "Core Collectible Attributes",
+    "external_name": "id",
+    "internal_name": "id",
     "name": "id",
     "label": "Inventory Item ID",
     "snippet": "{{ item.id }}",
@@ -111,6 +133,8 @@
   {
     "group": "item",
     "section": "Core Collectible Attributes",
+    "external_name": "issue_year",
+    "internal_name": "issueYear",
     "name": "issueYear",
     "label": "Issue Year",
     "snippet": "{{ item.issueYear }}",
@@ -121,6 +145,8 @@
   {
     "group": "item",
     "section": "Core Collectible Attributes",
+    "external_name": "quantity",
+    "internal_name": "quantity",
     "name": "quantity",
     "label": "Quantity",
     "snippet": "{{ item.quantity }}",
@@ -131,6 +157,8 @@
   {
     "group": "item",
     "section": "Core Collectible Attributes",
+    "external_name": "reference_id",
+    "internal_name": "referenceId",
     "name": "referenceId",
     "label": "Reference Item ID",
     "snippet": "{{ item.referenceId }}",
@@ -140,6 +168,8 @@
   {
     "group": "item",
     "section": "Core Collectible Attributes",
+    "external_name": "status",
+    "internal_name": "status",
     "name": "status",
     "label": "Status (OWNED/WANTED/etc)",
     "snippet": "{{ item.status }}",
@@ -150,6 +180,8 @@
   {
     "group": "item",
     "section": "Core Collectible Attributes",
+    "external_name": "location_name",
+    "internal_name": "locationName",
     "name": "locationName",
     "label": "Storage Location",
     "snippet": "{{ item.locationName }}",
@@ -160,6 +192,8 @@
   {
     "group": "item",
     "section": "Core Collectible Attributes",
+    "external_name": "title",
+    "internal_name": "title",
     "name": "title",
     "label": "Title",
     "snippet": "{{ item.title }}",
@@ -170,6 +204,8 @@
   {
     "group": "item",
     "section": "Core Collectible Attributes",
+    "external_name": "sold_date",
+    "internal_name": "soldDate",
     "name": "soldDate",
     "label": "Sold Date",
     "snippet": "{{ item.soldDate }}",
@@ -180,6 +216,8 @@
   {
     "group": "item",
     "section": "Core Collectible Attributes",
+    "external_name": "sold_to",
+    "internal_name": "soldTo",
     "name": "soldTo",
     "label": "Sold To",
     "snippet": "{{ item.soldTo }}",
@@ -190,16 +228,20 @@
   {
     "group": "item",
     "section": "Core Collectible Attributes",
+    "external_name": "disposition_notes",
+    "internal_name": "dispositionNotes",
     "name": "dispositionNotes",
     "label": "Disposition Notes",
     "snippet": "{{ item.dispositionNotes }}",
     "type": "string",
     "description": "Notes regarding sale, trade, or disposal",
-    "example": "Traded for 1948 Silver Wedding £1"
+    "example": "Traded for 1948 Silver Wedding \u00a31"
   },
   {
     "group": "item",
     "section": "Core Collectible Attributes",
+    "external_name": "details",
+    "internal_name": "details",
     "name": "details",
     "label": "Dynamic Category Details",
     "snippet": "{{ item.details['Watermark'] }}",
@@ -210,6 +252,8 @@
   {
     "group": "item",
     "section": "Financial & Valuation",
+    "external_name": "cost_additional",
+    "internal_name": "costAdditional",
     "name": "costAdditional",
     "label": "Additional Costs",
     "snippet": "{{ item.costAdditional }}",
@@ -220,6 +264,8 @@
   {
     "group": "item",
     "section": "Financial & Valuation",
+    "external_name": "current_value",
+    "internal_name": "currentValue",
     "name": "currentValue",
     "label": "Current Value",
     "snippet": "{{ item.currentValue }}",
@@ -230,6 +276,8 @@
   {
     "group": "item",
     "section": "Financial & Valuation",
+    "external_name": "purchase_price",
+    "internal_name": "purchasePrice",
     "name": "purchasePrice",
     "label": "Purchase Price",
     "snippet": "{{ item.purchasePrice }}",
@@ -240,6 +288,8 @@
   {
     "group": "item",
     "section": "Financial & Valuation",
+    "external_name": "realized_gain_loss",
+    "internal_name": "realizedGainLoss",
     "name": "realizedGainLoss",
     "label": "Realized Gain / Loss",
     "snippet": "{{ item.realizedGainLoss }}",
@@ -250,6 +300,8 @@
   {
     "group": "item",
     "section": "Financial & Valuation",
+    "external_name": "sold_price",
+    "internal_name": "soldPrice",
     "name": "soldPrice",
     "label": "Sold Price",
     "snippet": "{{ item.soldPrice }}",
@@ -260,6 +312,8 @@
   {
     "group": "item",
     "section": "Financial & Valuation",
+    "external_name": "unrealized_gain_loss",
+    "internal_name": "unrealizedGainLoss",
     "name": "unrealizedGainLoss",
     "label": "Unrealized Gain / Loss",
     "snippet": "{{ item.unrealizedGainLoss }}",
@@ -270,6 +324,8 @@
   {
     "group": "item",
     "section": "Grading, Certifications & Media",
+    "external_name": "cert_number",
+    "internal_name": "certNumber",
     "name": "certNumber",
     "label": "Cert Number",
     "snippet": "{{ item.certNumber }}",
@@ -280,6 +336,8 @@
   {
     "group": "item",
     "section": "Grading, Certifications & Media",
+    "external_name": "cert_service",
+    "internal_name": "certService",
     "name": "certService",
     "label": "Certification Service",
     "snippet": "{{ item.certService }}",
@@ -290,6 +348,8 @@
   {
     "group": "item",
     "section": "Grading, Certifications & Media",
+    "external_name": "is_certified",
+    "internal_name": "isCertified",
     "name": "isCertified",
     "label": "Certified (isCertified)",
     "snippet": "{{ item.isCertified }}",
@@ -300,6 +360,8 @@
   {
     "group": "item",
     "section": "Grading, Certifications & Media",
+    "external_name": "cert_grade",
+    "internal_name": "certGrade",
     "name": "certGrade",
     "label": "Certified Grade",
     "snippet": "{{ item.certGrade }}",
@@ -310,6 +372,8 @@
   {
     "group": "item",
     "section": "Grading, Certifications & Media",
+    "external_name": "image_path",
+    "internal_name": "imagePath",
     "name": "imagePath",
     "label": "Exported Image Path",
     "snippet": "{{ item.imagePath }}",
@@ -320,6 +384,8 @@
   {
     "group": "item",
     "section": "Grading, Certifications & Media",
+    "external_name": "image_hash",
+    "internal_name": "imageHash",
     "name": "imageHash",
     "label": "Primary Image Hash",
     "snippet": "{{ item.imageHash }}",
@@ -329,6 +395,8 @@
   {
     "group": "item",
     "section": "Grading, Certifications & Media",
+    "external_name": "cert_url",
+    "internal_name": "certUrl",
     "name": "certUrl",
     "label": "Verification URL",
     "snippet": "{{ item.certUrl }}",
@@ -339,6 +407,8 @@
   {
     "group": "report",
     "section": "Report Metadata & Currency",
+    "external_name": "code",
+    "internal_name": "code",
     "name": "currency.code",
     "label": "Currency Code (e.g. USD)",
     "snippet": "{{ currency.code }}",
@@ -349,6 +419,8 @@
   {
     "group": "report",
     "section": "Report Metadata & Currency",
+    "external_name": "symbol",
+    "internal_name": "symbol",
     "name": "currency.symbol",
     "label": "Currency Symbol (e.g. $)",
     "snippet": "{{ currency.symbol }}",
@@ -359,6 +431,8 @@
   {
     "group": "report",
     "section": "Report Metadata & Currency",
+    "external_name": "description",
+    "internal_name": "description",
     "name": "report.description",
     "label": "Description",
     "snippet": "{{ report.description }}",
@@ -368,6 +442,8 @@
   {
     "group": "report",
     "section": "Report Metadata & Currency",
+    "external_name": "generated_at",
+    "internal_name": "generatedAt",
     "name": "report.generatedAt",
     "label": "Generation Timestamp",
     "snippet": "{{ report.generatedAt }}",
@@ -377,6 +453,8 @@
   {
     "group": "report",
     "section": "Report Metadata & Currency",
+    "external_name": "name",
+    "internal_name": "name",
     "name": "report.name",
     "label": "Report Name",
     "snippet": "{{ report.name }}",
@@ -387,6 +465,8 @@
   {
     "group": "report",
     "section": "Aggregated Summary Totals",
+    "external_name": "owned_count",
+    "internal_name": "ownedCount",
     "name": "summary.ownedCount",
     "label": "Count of Owned Items",
     "snippet": "{{ summary.ownedCount }}",
@@ -397,6 +477,8 @@
   {
     "group": "report",
     "section": "Aggregated Summary Totals",
+    "external_name": "sold_count",
+    "internal_name": "soldCount",
     "name": "summary.soldCount",
     "label": "Count of Sold Items",
     "snippet": "{{ summary.soldCount }}",
@@ -407,6 +489,8 @@
   {
     "group": "report",
     "section": "Aggregated Summary Totals",
+    "external_name": "wanted_count",
+    "internal_name": "wantedCount",
     "name": "summary.wantedCount",
     "label": "Count of Wanted Items",
     "snippet": "{{ summary.wantedCount }}",
@@ -417,6 +501,8 @@
   {
     "group": "report",
     "section": "Aggregated Summary Totals",
+    "external_name": "total_quantity",
+    "internal_name": "totalQuantity",
     "name": "summary.totalQuantity",
     "label": "Total Collectibles Quantity",
     "snippet": "{{ summary.totalQuantity }}",
@@ -427,6 +513,8 @@
   {
     "group": "report",
     "section": "Aggregated Summary Totals",
+    "external_name": "total_items",
+    "internal_name": "totalItems",
     "name": "summary.totalItems",
     "label": "Total Items Count",
     "snippet": "{{ summary.totalItems }}",
@@ -437,6 +525,8 @@
   {
     "group": "report",
     "section": "Aggregated Summary Totals",
+    "external_name": "total_current_value",
+    "internal_name": "totalCurrentValue",
     "name": "summary.totalCurrentValue",
     "label": "Total Portfolio Valuation",
     "snippet": "{{ summary.totalCurrentValue }}",
@@ -447,6 +537,8 @@
   {
     "group": "report",
     "section": "Aggregated Summary Totals",
+    "external_name": "total_purchase_cost",
+    "internal_name": "totalPurchaseCost",
     "name": "summary.totalPurchaseCost",
     "label": "Total Purchase Cost",
     "snippet": "{{ summary.totalPurchaseCost }}",
@@ -457,6 +549,8 @@
   {
     "group": "report",
     "section": "Aggregated Summary Totals",
+    "external_name": "total_realized_gain",
+    "internal_name": "totalRealizedGain",
     "name": "summary.totalRealizedGain",
     "label": "Total Realized Gain",
     "snippet": "{{ summary.totalRealizedGain }}",
@@ -467,6 +561,8 @@
   {
     "group": "report",
     "section": "Aggregated Summary Totals",
+    "external_name": "total_sold_price",
+    "internal_name": "totalSoldPrice",
     "name": "summary.totalSoldPrice",
     "label": "Total Realized Revenue",
     "snippet": "{{ summary.totalSoldPrice }}",
@@ -477,6 +573,8 @@
   {
     "group": "report",
     "section": "Aggregated Summary Totals",
+    "external_name": "total_unrealized_gain",
+    "internal_name": "totalUnrealizedGain",
     "name": "summary.totalUnrealizedGain",
     "label": "Total Unrealized Gain",
     "snippet": "{{ summary.totalUnrealizedGain }}",

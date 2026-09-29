@@ -1239,4 +1239,41 @@ class GenerateReportUseCaseTest {
             assertTrue(execResult.renderedContent.contains("$235.0"))
             execResult.generatedFilePath?.let { File(it).delete() }
         }
+
+    @Test
+    fun testReportTemplateDualCaseResolution() =
+        runTest {
+            seedSampleInventoryItem(
+                invId = "inv_dual_1",
+                refId = "ref_dual_1",
+                title = "Penny Black Dual",
+                catalogCode = "SG 1",
+                status = InventoryStatus.OWNED,
+                purchasePrice = 100.0,
+            )
+
+            val dualTemplate =
+                """
+                CAMEL: {{ summary.totalItems }} | {% for item in items %}{{ item.catalogCode }}:{{ item.countryName }}:{{ item.purchasePrice }}{% endfor %}
+                SNAKE: {{ summary.total_items }} | {% for item in items %}{{ item.catalog_code }}:{{ item.country_name }}:{{ item.purchase_price }}{% endfor %}
+                """.trimIndent()
+
+            val customReport =
+                ReportDefinitionModel(
+                    id = "rep_dual_case",
+                    name = "Dual Case Test",
+                    reportType = ReportType.CUSTOM,
+                    executionMode = ReportExecutionMode.SINGLE_FILE,
+                    outputFormat = ReportOutputFormat.CSV,
+                    templateContent = dualTemplate,
+                )
+
+            val result = useCase(customReport)
+            assertTrue(result.isSuccess)
+            val execResult = result.getOrThrow()
+            val rendered = execResult.renderedContent
+            assertTrue(rendered.contains("CAMEL: 1 | SG 1:Great Britain:100.0"))
+            assertTrue(rendered.contains("SNAKE: 1 | SG 1:Great Britain:100.0"))
+            execResult.generatedFilePath?.let { File(it).delete() }
+        }
 }

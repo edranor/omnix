@@ -197,6 +197,22 @@ class QueryColumnRegistryTest {
     }
 
     @Test
+    fun testCamelCaseAndSnakeCaseDualAliasesResolution() {
+        assertEquals("catalog_code", QueryColumnRegistry.resolveColumn("catalog_code"))
+        assertEquals("catalog_code", QueryColumnRegistry.resolveColumn("catalogCode"))
+        assertEquals("issue_year", QueryColumnRegistry.resolveColumn("issue_year"))
+        assertEquals("issue_year", QueryColumnRegistry.resolveColumn("issueYear"))
+        assertEquals("purchase_price", QueryColumnRegistry.resolveColumn("purchase_price"))
+        assertEquals("purchase_price", QueryColumnRegistry.resolveColumn("purchasePrice"))
+        assertEquals("country_name", QueryColumnRegistry.resolveColumn("country_name"))
+        assertEquals("country_name", QueryColumnRegistry.resolveColumn("countryName"))
+        assertEquals("condition_code", QueryColumnRegistry.resolveColumn("condition_code"))
+        assertEquals("condition_code", QueryColumnRegistry.resolveColumn("conditionCode"))
+        assertEquals("condition_description", QueryColumnRegistry.resolveColumn("condition_name"))
+        assertEquals("condition_description", QueryColumnRegistry.resolveColumn("conditionName"))
+    }
+
+    @Test
     fun testDynamicQueryBuilderFallbackForUnmappedFields() {
         val builder = DynamicQueryBuilder()
         assertEquals(

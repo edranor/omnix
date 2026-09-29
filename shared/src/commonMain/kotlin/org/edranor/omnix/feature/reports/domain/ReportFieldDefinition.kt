@@ -21,6 +21,8 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import omnix.shared.generated.resources.Res
+import org.edranor.omnix.core.utils.camelToSnakeCase
+import org.edranor.omnix.core.utils.snakeToCamelCase
 
 /**
  * Defines a report variable, summary aggregate, or control flow snippet available in report templates.
@@ -33,6 +35,8 @@ import omnix.shared.generated.resources.Res
  * @property type Expected data type: "string", "number", "boolean", "map", or "control_flow".
  * @property description Descriptive explanation of the variable's meaning and origin.
  * @property example Sample value or template expression demonstrating usage.
+ * @property external_name Explicit external boundary token (e.g. snake_case database column / query syntax / export header).
+ * @property internal_name Explicit internal domain model property (e.g. camelCase Kotlin model property).
  */
 @Serializable
 data class ReportFieldDefinition(
@@ -44,7 +48,15 @@ data class ReportFieldDefinition(
     val type: String = "string",
     val description: String? = null,
     val example: String? = null,
+    val external_name: String? = null,
+    val internal_name: String? = null,
 ) {
+    val effectiveInternalName: String
+        get() = internal_name ?: name.takeIf { it.isNotBlank() } ?: external_name?.snakeToCamelCase() ?: ""
+
+    val effectiveExternalName: String
+        get() = external_name ?: name.takeIf { it.isNotBlank() }?.camelToSnakeCase() ?: internal_name?.camelToSnakeCase() ?: ""
+
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
 

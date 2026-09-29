@@ -100,17 +100,32 @@ $$\text{Internal } (\texttt{camelCase} \text{ / } \texttt{aaaBbbCcc}) \longleftr
 | Layer | Environment | Convention | Format | Concrete Examples |
 | :--- | :--- | :--- | :--- | :--- |
 | **Internal** | Kotlin Domain Models (`ReferenceItemModel`, `InventoryItemModel`) | `camelCase` | `aaaBbbCcc` | `catalogCode`, `issueYear`, `faceValue`, `countryName`, `purchasePrice`, `currentValue` |
-| **Internal** | ViewModels, Use Cases & Pebble Report Context | `camelCase` | `aaaBbbCcc` | `{{ item.catalogCode }}`, `{{ item.countryName }}`, `{{ item.purchasePrice }}` |
+| **Internal** | ViewModels & Use Cases | `camelCase` | `aaaBbbCcc` | `items.sumOf { it.purchasePrice }`, `details.conditionCode` |
 | **External** | SQLite Schema & SQLDelight (`.sq` queries & tables) | `snake_case` | `aaa_bbb_ccc` | `catalog_code`, `issue_year`, `face_value`, `country_name`, `purchase_price`, `current_value` |
-| **External** | Search Bar Syntax, Filters & Datasets | `snake_case` | `aaa_bbb_ccc` | `catalog_code = "SG 465"`, `issue_year >= 1937`, `purchase_price > 100` |
-| **External** | Resource Schemas (`search_fields.json`, `inventory_fields.json`, `report_fields.json`) | `snake_case` | `aaa_bbb_ccc` | `"column": "r.catalog_code"`, `"core_mapping": "catalog_code"` |
-| **External** | AlbumEasy Jinja Album Elements | `snake_case` | `aaa_bbb_ccc` | `element.catalog_code`, `element.issue_year`, `element.country_name` |
+| **External** | Search Bar Syntax, Filters & Datasets | `snake_case` (canonical) / `camelCase` (aliased) | `aaa_bbb_ccc` or `aaaBbbCcc` | `catalog_code = "SG 465"`, `catalogCode = "SG 465"`, `issue_year >= 1937`, `purchasePrice > 100` |
+| **External** | Resource Schemas (`report_fields.json`, `search_fields.json`) | Explicit `external_name` & `internal_name` | JSON keys | `"external_name": "catalog_code"`, `"internal_name": "catalogCode"` |
+| **Templates**| Pebble Reports & AlbumEasy Templates | Dual-Case (`camelCase` & `snake_case`) | Both supported | `{{ item.catalogCode }}` or `{{ item.catalog_code }}`, `{{ element.countryName }}` or `{{ element.country_name }}` |
+
+#### Schema Definition & Explicit Nomenclature (`composeResources`)
+
+In metadata resource files such as `shared/src/commonMain/composeResources/files/reports/report_fields.json` and domain model `ReportFieldDefinition.kt`, fields define both representations explicitly using clear, unambiguous properties:
+- **`external_name`**: The canonical boundary token used in SQL column expressions, database schemas, CSV export headers, and query builders (e.g. `"catalog_code"`, `"issue_year"`).
+- **`internal_name`**: The canonical Kotlin domain property name used in business logic models and Pebble templates (e.g. `"catalogCode"`, `"issueYear"`).
+
+This eliminates naming ambiguity with `item.id` (primary keys) and clearly delineates boundary expectations for maintainers.
+
+#### Automated Dual-Case Aliasing (`CaseUtils.kt`)
+
+To prevent cognitive friction for users and template authors, Omnix supports dual-case resolution automatically:
+1. **Search Bar & Query Engine (`QueryColumnRegistry.kt`):** When matching tokens entered in the search bar or query builder, the registry normalizes canonical and alias tokens by stripping underscores (`canon.replace("_", "")`). As a result, entering `catalogCode`, `issueYear`, `purchasePrice`, or `locationName` resolves to the identical SQL expressions as `catalog_code`, `issue_year`, `purchase_price`, and `location_name`.
+2. **Report Engine (`GenerateReportUseCase.kt`):** Item, summary, and report context maps are augmented via `Map.withDualCaseAliases()`. Templates can freely use either `{{ item.catalogCode }}` or `{{ item.catalog_code }}`, and `{{ summary.totalItems }}` or `{{ summary.total_items }}`.
+3. **AlbumEasy Generator (`AlbumEasyGenerator.kt`):** Both `page` maps and `element` model maps are augmented via `Map.withDualCaseAliases()`. Templates can use `{{ element.catalogCode }}` or `{{ element.catalog_code }}`, and `{{ page.pageWidth }}` or `{{ page.page_width }}`.
 
 #### Boundary Translation Points
-Translation between these two conventions is strictly localized to dedicated boundary layers:
+Translation between conventions is strictly localized to dedicated boundary layers:
 1. **Data Mappers (`*Mapper.kt` and Repository queries):** Translate between SQLDelight `snake_case` columns and Kotlin `camelCase` domain properties (e.g. `catalogCode = catalog_code` in `ReferenceItemMapper.kt` and `catalog_code = item.catalogCode` in `ReferenceItemsRepository.kt`).
-2. **Query Engine (`QueryColumnRegistry.kt`):** Maps user-entered `snake_case` search tokens (`catalog_code`, `face_value`) to SQL column expressions (`r.catalog_code`, `r.face_value`).
-3. **Template Engine Mappers (`GenerateReportUseCase.kt` & `AlbumEasyGenerator.kt`):** Expose domain model fields into template evaluation maps, providing aliased access (e.g. `faceValue` and `face_value`) where appropriate to prevent template authoring regressions.
+2. **Query Engine (`QueryColumnRegistry.kt`):** Maps user-entered `snake_case` or `camelCase` search tokens to SQL column expressions (`r.catalog_code`, `r.face_value`).
+3. **Template Engine Mappers (`GenerateReportUseCase.kt` & `AlbumEasyGenerator.kt`):** Expose domain model fields into template evaluation maps with automated dual-case aliasing.
 
 ---
 

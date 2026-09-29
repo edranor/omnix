@@ -58,9 +58,13 @@ object QueryColumnRegistry {
     private val ALIAS_TO_FIELD_MAP: Map<String, SearchFieldDefinition> by lazy {
         buildMap {
             for (field in allFields) {
-                put(field.canonicalField.trim().lowercase(), field)
+                val canon = field.canonicalField.trim().lowercase()
+                put(canon, field)
+                put(canon.replace("_", ""), field)
                 for (alias in field.aliases) {
-                    put(alias.trim().lowercase(), field)
+                    val normalized = alias.trim().lowercase()
+                    put(normalized, field)
+                    put(normalized.replace("_", ""), field)
                 }
             }
         }

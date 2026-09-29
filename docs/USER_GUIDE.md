@@ -228,9 +228,10 @@ Omnix supports powerful querying using both a visual **Advanced Search Dialog** 
   - **`NOT LIKE`**: Excludes items whose field matches a SQL wildcard pattern (e.g., `title NOT LIKE "%Overprint%"`).
 - **Grouping Limitation**: The visual query builder creates a *flat* list of conditions sequentially (`A AND B OR C`). It does **not** currently support nested logic or parentheses grouping.
 - **Declarative Query Engine & Natural Aliases**: Under the hood, Omnix's `DynamicQueryBuilder` uses a declarative column registry (`QueryColumnRegistry`) to map intuitive field names (such as `id`, `uuid`, `country`, `year`, `face_value`, `publisher`, `format`, `series`, `color`, `composition`, `watermark`, `perforation`, `status`, `location`) directly to database columns and dynamic JSON paths, allowing natural queries without memorizing internal database column names.
+- **Dual-Case Support (`snake_case` & `camelCase`)**: You can freely use either external database/SQL format (e.g. `catalog_code`, `issue_year`, `purchase_price`, `condition_code`) or developer/camelCase format (e.g. `catalogCode`, `issueYear`, `purchasePrice`, `conditionCode`) in the search bar and filter datasets. Both styles resolve to the same underlying columns identically.
 - **Power User Text Queries**: If you need complex nested logic, you can type it directly into the main search text bar using parentheses. For example: `face_value IS NULL AND (catalog.code != "GB 504d" OR catalog.code IS NULL)`.
   - *Warning*: If you type a parenthesized query in the text bar and then open the visual query builder, the visual builder will flatten your query and strip the parentheses. Use the text bar exclusively for complex grouped queries.
-- **Inventory Search Too**: The Inventory screen uses the same query engine, so advanced search, natural field aliases, and the Sort Builder all work there as well — including inventory-specific fields like `location`, `quantity`, `status`, and `catalog_code`.
+- **Inventory Search Too**: The Inventory screen uses the same query engine, so advanced search, natural field aliases, and the Sort Builder all work there as well — including inventory-specific fields like `location`, `quantity`, `status`, and `catalog_code` (or `catalogCode`).
 
 [![Advanced Search Query Builder](screenshots/advanced_search_dialog.png)](screenshots/advanced_search_dialog.png)
 *Figure: Visual Query Builder with structured condition rows, operators, dynamic custom fields, and real-time match count.*
@@ -593,20 +594,25 @@ The following variables are exposed to your template:
   - `element.font_family`: Font family (for `TEXT` or row captions on `LINE_BREAK`, defaults to page/page-set default).
   - `element.font_size`: Font size (for `TEXT` or row captions on `LINE_BREAK`, defaults to page/page-set default).
   - `element.item`: The full `ReferenceItemModel` object, allowing access to custom dynamic properties via `{{ element.item.details["FieldName"] }}`.
-  - Convenience item properties (accessible directly on `element` in snake_case):
-    - `element.catalog_code`: The item's primary catalog reference code.
-    - `element.issue_year`: The numerical issue year.
-    - `element.issue_date`: The full issue date string.
-    - `element.face_value`: The face value.
-    - `element.country` / `element.country_name`: The country name.
-    - `element.country_short_name`: Short ISO / country code.
-    - `element.category_name`: The category name.
-    - `element.category_code`: The category code.
-    - `element.default_catalog_name`: Primary catalog identifier name.
-    - `element.default_catalog_full_name`: Full catalog name.
-    - `element.source_code`: The source importer identifier.
-    - `element.source_full_name`: Full source publisher name.
-    - `element.denomination_name`: Denomination name.
+  - Convenience item properties (accessible directly on `element` in both `snake_case` and `camelCase`):
+    - `element.catalog_code` / `element.catalogCode`: The item's primary catalog reference code.
+    - `element.issue_year` / `element.issueYear`: The numerical issue year.
+    - `element.issue_date` / `element.issueDate`: The full issue date string.
+    - `element.face_value` / `element.faceValue`: The formatted face value.
+    - `element.raw_face_value` / `element.rawFaceValue`: The unformatted raw face value.
+    - `element.display_face_value` / `element.displayFaceValue`: The display denomination.
+    - `element.country` / `element.country_name` / `element.countryName`: The country name.
+    - `element.country_short_name` / `element.countryShortName`: Short ISO / country code.
+    - `element.category_name` / `element.categoryName`: The category name.
+    - `element.category_code` / `element.categoryCode`: The category code.
+    - `element.default_catalog_name` / `element.defaultCatalogName`: Primary catalog identifier name.
+    - `element.default_catalog_full_name` / `element.defaultCatalogFullName`: Full catalog name.
+    - `element.source_code` / `element.sourceCode`: The source importer identifier.
+    - `element.source_full_name` / `element.sourceFullName`: Full source publisher name.
+    - `element.denomination_name` / `element.denominationName`: Denomination name.
+    - `element.show_border` / `element.showBorder`: Image/stamp border flag.
+    - `element.image_path` / `element.imagePath`: Path to resolved image asset.
+    - `element.image_caption` / `element.imageCaption`: Optional image caption.
 
 ### Page Dimensions, Presets & Resolution Precedence
 
@@ -847,7 +853,7 @@ From the **Reports Screen**, you can:
   - **Edit Generated File**: Open the rendered report in the built-in internal editor or launch your configured external text editor.
 - **Custom Template Authoring & Editing (`ReportTemplateEditorDialog`)**:
   - **Format-Tailored Boilerplates**: When creating a custom report, the editor offers format-aware starting code tailored to HTML, CSV, JSON, Markdown, or Plain Text via the **"Insert Boilerplate"** button.
-  - **Template Variables Helper**: Click **"Template Variables"** to open an interactive cheat sheet listing all available dataset properties (`dataset.items`, `site`, `filters`, `now`), with one-click insertion into the editor.
+  - **Template Variables Helper**: Click **"Template Variables"** to open an interactive cheat sheet listing all available variables grouped into Core Collectible Attributes, Financials, Grading & Media, Report Metadata, Aggregated Totals, and Control Flow logic, with one-click insertion into the editor. Both `camelCase` (e.g. `{{ item.catalogCode }}`) and `snake_case` (e.g. `{{ item.catalog_code }}`) are supported interchangeably.
   - **Export & Import Templates**: Easily share or backup custom Pebble templates using native file pickers via **"Export Template"** and **"Import Template"** (`.j2` / `.pebble`).
   - **Multiplatform Editor**: Full vertical scrolling support with smooth keyboard and mouse navigation across desktop and touch screens.
 

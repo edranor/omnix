@@ -30,6 +30,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.core.utils.TemplateEngine
+import org.edranor.omnix.core.utils.withDualCaseAliases
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository
@@ -131,7 +132,7 @@ class GenerateReportUseCase(
                         "format" to effectiveReport.outputFormat.name,
                         "executionMode" to effectiveReport.executionMode.name,
                         "generatedAt" to humanTimestamp,
-                    )
+                    ).withDualCaseAliases()
 
                 val currencyContext =
                     mapOf(
@@ -383,7 +384,7 @@ class GenerateReportUseCase(
             "imageHash" to ref.primaryImage,
             "imagePath" to "",
             "details" to ref.details,
-        )
+        ).withDualCaseAliases().toMutableMap()
     }
 
     private fun renderSingleFileReport(
@@ -775,7 +776,7 @@ class GenerateReportUseCase(
 
         result.putAll(extractFinancialDetails(details, redactFinancials))
         result.putAll(extractCertificationDetails(inv, redactCertNumbers))
-        return result
+        return result.withDualCaseAliases().toMutableMap()
     }
 
     private fun extractFinancialDetails(
@@ -926,7 +927,7 @@ class GenerateReportUseCase(
             "totalDuplicateValuation" to totalDuplicateValuation,
             "locationGroups" to computeLocationGroups(items),
             "completionPercentage" to completionPercentage,
-        )
+        ).withDualCaseAliases()
     }
 
     private fun computeCertifiedTotals(

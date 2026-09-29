@@ -21,6 +21,7 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.core.utils.PebbleTemplateEngine
+import org.edranor.omnix.core.utils.camelToSnakeCase
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.ImageRepository
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
@@ -155,6 +156,14 @@ class ReportFieldsContractTest {
                 contextMap.containsKey(key),
                 "GenerateReportUseCase context map is missing documented report field '$key' (snippet: '${field.snippet}')",
             )
+            assertTrue(
+                contextMap.containsKey(field.effectiveInternalName),
+                "GenerateReportUseCase context map is missing internal_name '${field.effectiveInternalName}'",
+            )
+            assertTrue(
+                contextMap.containsKey(field.effectiveExternalName),
+                "GenerateReportUseCase context map is missing external_name '${field.effectiveExternalName}'",
+            )
         }
     }
 
@@ -186,6 +195,16 @@ class ReportFieldsContractTest {
             assertTrue(
                 summaryMap.containsKey(key),
                 "GenerateReportUseCase computeSummary map is missing documented summary field '$key' (snippet: '${field.snippet}')",
+            )
+            val internalName = field.internal_name ?: key
+            val externalName = field.external_name ?: key.camelToSnakeCase()
+            assertTrue(
+                summaryMap.containsKey(internalName),
+                "computeSummary map is missing internal_name '$internalName'",
+            )
+            assertTrue(
+                summaryMap.containsKey(externalName),
+                "computeSummary map is missing external_name '$externalName'",
             )
         }
     }

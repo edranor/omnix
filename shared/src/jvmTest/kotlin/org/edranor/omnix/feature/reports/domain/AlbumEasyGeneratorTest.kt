@@ -1860,4 +1860,36 @@ class AlbumEasyGeneratorTest {
             assertTrue(output.contains("""STAMP_ADD (25.0 30.0 "Bulk Item bulk_ref_1")"""))
             assertTrue(output.contains("""STAMP_ADD (25.0 30.0 "Bulk Item bulk_ref_550")"""))
         }
+
+    @Test
+    fun testDualCaseAliasesInTemplate() =
+        runTest {
+            setupData()
+            val pageSet = PageSetModel(id = "ps1", name = "Test Album", pageWidth = 210.0, pageHeight = 297.0)
+            val page = PageModel(id = "p1", pageSetId = "ps1", sequence = 1L, name = "Page 1")
+            val element =
+                PageElementModel(
+                    id = "el1",
+                    pageId = "p1",
+                    sequence = 1L,
+                    elementType = PageElementType.ITEM,
+                    referenceItemId = "item1",
+                    referenceCountryName = "United Kingdom",
+                    referenceFaceValue = "1.00",
+                )
+            val template =
+                """
+                {% for page in pages %}
+                PAGE_SIZE ({{ page.pageWidth }} {{ page.page_width }} {{ page.pageHeight }} {{ page.page_height }})
+                {% for element in page.elements %}
+                CAMEL: {{ element.countryName }} - {{ element.rawFaceValue }}
+                SNAKE: {{ element.country_name }} - {{ element.raw_face_value }}
+                {% endfor %}
+                {% endfor %}
+                """.trimIndent()
+            val output = generator.generateContent(pageSet, listOf(Pair(page, listOf(element))), template)
+            assertTrue(output.contains("PAGE_SIZE (210.0 210.0 297.0 297.0)"))
+            assertTrue(output.contains("CAMEL: United Kingdom - 1.00"))
+            assertTrue(output.contains("SNAKE: United Kingdom - 1.00"))
+        }
 }
