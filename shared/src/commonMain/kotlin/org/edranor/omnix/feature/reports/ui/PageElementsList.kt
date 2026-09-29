@@ -118,9 +118,9 @@ fun PageElementsList(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 4.dp, vertical = 4.dp)
+                    .padding(horizontal = 6.dp, vertical = 6.dp)
                     .pageUpDownScroll(lazyListState),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             items(list, key = { it.id }) { element ->
                 ReorderableItem(reorderableState, key = element.id) { isDragging ->
@@ -134,7 +134,7 @@ fun PageElementsList(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 6.dp, vertical = 3.dp),
+                                    .padding(horizontal = 8.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
@@ -142,7 +142,7 @@ fun PageElementsList(
                                 contentDescription = "Drag Handle",
                                 modifier =
                                     Modifier
-                                        .size(16.dp)
+                                        .size(18.dp)
                                         .padding(end = 2.dp)
                                         .draggableHandle(),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
@@ -162,7 +162,7 @@ fun PageElementsList(
                             if (catalogItem != null) {
                                 CatalogItemImage(
                                     item = catalogItem,
-                                    modifier = Modifier.size(32.dp).padding(end = 4.dp),
+                                    modifier = Modifier.size(36.dp).padding(end = 6.dp),
                                     onLoadImageBlob = onLoadImageBlob,
                                     enableHoverZoom = false,
                                     enableLightbox = false,
@@ -185,13 +185,13 @@ fun PageElementsList(
                                         androidx.compose.foundation.Image(
                                             bitmap = bmp,
                                             contentDescription = "Image element preview",
-                                            modifier = Modifier.size(32.dp).padding(end = 4.dp),
+                                            modifier = Modifier.size(36.dp).padding(end = 6.dp),
                                         )
                                     } else {
                                         Icon(
                                             imageVector = Icons.Outlined.Image,
                                             contentDescription = null,
-                                            modifier = Modifier.size(20.dp).padding(end = 4.dp),
+                                            modifier = Modifier.size(22.dp).padding(end = 6.dp),
                                             tint = MaterialTheme.colorScheme.primary,
                                         )
                                     }
@@ -199,7 +199,7 @@ fun PageElementsList(
                                     Icon(
                                         imageVector = Icons.Outlined.Image,
                                         contentDescription = null,
-                                        modifier = Modifier.size(20.dp).padding(end = 4.dp),
+                                        modifier = Modifier.size(22.dp).padding(end = 6.dp),
                                         tint = MaterialTheme.colorScheme.primary,
                                     )
                                 }
@@ -207,7 +207,7 @@ fun PageElementsList(
                                 Icon(
                                     imageVector = icon,
                                     contentDescription = null,
-                                    modifier = Modifier.size(20.dp).padding(end = 4.dp),
+                                    modifier = Modifier.size(22.dp).padding(end = 6.dp),
                                     tint = MaterialTheme.colorScheme.primary,
                                 )
                             }
@@ -216,19 +216,19 @@ fun PageElementsList(
                                     when (element.elementType) {
                                         PageElementType.ITEM -> {
                                             val item = itemDetails[element.referenceItemId]
-                                            "${element.sequence}. ${item?.catalogCode ?: "Item"}"
+                                            item?.catalogCode ?: "Item"
                                         }
-                                        PageElementType.TEXT -> "${element.sequence}. Text"
-                                        PageElementType.PARAGRAPH -> "${element.sequence}. Paragraph"
-                                        PageElementType.IMAGE -> "${element.sequence}. Image"
-                                        PageElementType.SPACER -> "${element.sequence}. Spacer"
-                                        PageElementType.VSPACER -> "${element.sequence}. Vertical Spacer"
-                                        PageElementType.LINE_BREAK -> "${element.sequence}. Line Break"
+                                        PageElementType.TEXT -> "Text"
+                                        PageElementType.PARAGRAPH -> "Paragraph"
+                                        PageElementType.IMAGE -> "Image"
+                                        PageElementType.SPACER -> "Spacer"
+                                        PageElementType.VSPACER -> "Vertical Spacer"
+                                        PageElementType.LINE_BREAK -> "Line Break"
                                     }
 
                                 Text(
                                     text = elementTypeName,
-                                    style = MaterialTheme.typography.labelLarge,
+                                    style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
@@ -244,7 +244,7 @@ fun PageElementsList(
                                         if (details.isNotBlank()) {
                                             Text(
                                                 text = details,
-                                                style = MaterialTheme.typography.labelSmall,
+                                                style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
@@ -256,7 +256,7 @@ fun PageElementsList(
                                         if (textContent.isNotBlank()) {
                                             Text(
                                                 text = textContent,
-                                                style = MaterialTheme.typography.labelSmall,
+                                                style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis,
@@ -269,7 +269,7 @@ fun PageElementsList(
                                         val frameText = if (element.showBorder) "Frame" else "No frame"
                                         Text(
                                             text = "${element.width ?: 20.0} × ${element.height ?: 20.0} mm | $frameText$captionText",
-                                            style = MaterialTheme.typography.labelSmall,
+                                            style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
@@ -280,7 +280,7 @@ fun PageElementsList(
                                         val spacerText = if (w < 0) "Auto Center (Fill Space)" else "$w mm"
                                         Text(
                                             text = spacerText,
-                                            style = MaterialTheme.typography.labelSmall,
+                                            style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
@@ -288,7 +288,7 @@ fun PageElementsList(
                                         val h = element.height ?: element.width ?: 10.0
                                         Text(
                                             text = "$h mm",
-                                            style = MaterialTheme.typography.labelSmall,
+                                            style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
@@ -301,15 +301,15 @@ fun PageElementsList(
                                             }
                                         Text(
                                             text = "New line ($style)",
-                                            style = MaterialTheme.typography.labelSmall,
+                                            style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
                                 }
 
                                 Row(
-                                    modifier = Modifier.padding(top = 2.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                    modifier = Modifier.padding(top = 3.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     ElementCompactActionButton(
@@ -364,12 +364,12 @@ private fun ElementCompactActionButton(
         IconButton(
             onClick = onClick,
             enabled = enabled,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(24.dp),
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = text,
-                modifier = Modifier.size(13.dp),
+                modifier = Modifier.size(15.dp),
                 tint = tint,
             )
         }

@@ -57,7 +57,7 @@ class PageElementsListTest {
             )
         }
 
-        composeTestRule.onNodeWithText("1. Text").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Text").assertIsDisplayed()
         composeTestRule.onNodeWithText("Great Britain").assertIsDisplayed()
         composeTestRule.onNodeWithText("Text: Great Britain").assertDoesNotExist()
     }
@@ -91,7 +91,7 @@ class PageElementsListTest {
             )
         }
 
-        composeTestRule.onNodeWithText("1. SG 123").assertIsDisplayed()
+        composeTestRule.onNodeWithText("SG 123").assertIsDisplayed()
         composeTestRule.onNodeWithText("1924 • 1d").assertIsDisplayed()
         composeTestRule.onNodeWithText("Issued: 1924, Denomination: 1d").assertDoesNotExist()
     }

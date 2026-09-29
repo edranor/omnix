@@ -368,7 +368,7 @@ fun PageEditorScreen(
                         resolvePageLayout(pageSet, pageModel, templateMarkup)
                     }
                 val paletteWidth = 53.dp
-                val drawerWidth = 220.dp
+                val drawerWidth = 260.dp
 
                 val availablePreviewWidth = (maxWidth - paletteWidth - 32.dp).value.coerceAtLeast(100f)
                 val availablePreviewHeight = (maxHeight - 32.dp).value.coerceAtLeast(100f)
@@ -450,7 +450,7 @@ fun PageEditorScreen(
                                     modifier =
                                         Modifier
                                             .align(Alignment.CenterEnd)
-                                            .width(32.dp)
+                                            .width(36.dp)
                                             .fillMaxHeight()
                                             .zIndex(10f),
                                 )
@@ -477,7 +477,7 @@ fun PageEditorScreen(
                         } else {
                             CollapsedElementsBar(
                                 onExpand = { showElementsDrawer = true },
-                                modifier = Modifier.width(32.dp).fillMaxHeight(),
+                                modifier = Modifier.width(36.dp).fillMaxHeight(),
                             )
                         }
                     }
@@ -620,10 +620,10 @@ private fun ElementsDrawer(
                         Modifier
                             .fillMaxWidth()
                             .padding(
-                                start = 8.dp,
-                                end = 4.dp,
-                                top = 4.dp,
-                                bottom = 4.dp,
+                                start = 12.dp,
+                                end = 6.dp,
+                                top = 6.dp,
+                                bottom = 6.dp,
                             ),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -647,13 +647,13 @@ private fun ElementsDrawer(
                     ) {
                         IconButton(
                             onClick = onCollapse,
-                            modifier = Modifier.size(28.dp),
+                            modifier = Modifier.size(32.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.ChevronRight,
                                 contentDescription = "Collapse Elements List",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp),
+                                modifier = Modifier.size(20.dp),
                             )
                         }
                     }
@@ -714,7 +714,7 @@ private fun CollapsedElementsBar(
                 ) {
                     IconButton(
                         onClick = onExpand,
-                        modifier = Modifier.size(28.dp),
+                        modifier = Modifier.size(32.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.ChevronLeft,
