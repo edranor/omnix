@@ -557,20 +557,30 @@ class GenerateReportUseCase(
     }
 
     @OptIn(ExperimentalEncodingApi::class)
+    private suspend fun resolveImageDataUrl(rawPath: String?): String {
+        if (rawPath.isNullOrBlank() || imageRepository == null) return ""
+        val cleanHash = rawPath.removePrefix("db://image/")
+        val blob = imageRepository.getImageBlob(cleanHash) ?: imageRepository.getImageBlob(rawPath)
+        if (blob != null && blob.isNotEmpty()) {
+            val mime = detectMimeType(blob)
+            val base64Data = Base64.encode(blob)
+            return "data:$mime;base64,$base64Data"
+        }
+        return if (rawPath.startsWith("http://") || rawPath.startsWith("https://") || rawPath.startsWith("data:")) {
+            rawPath
+        } else {
+            ""
+        }
+    }
+
     private suspend fun resolveSingleFileImages(items: List<MutableMap<String, Any?>>) {
         if (imageRepository == null) return
         for (item in items) {
             val hash = item["imageHash"] as? String
-            if (!hash.isNullOrBlank()) {
-                val cleanHash = hash.removePrefix("db://image/")
-                val blob = imageRepository.getImageBlob(cleanHash) ?: imageRepository.getImageBlob(hash)
-                if (blob != null && blob.isNotEmpty()) {
-                    val mime = detectMimeType(blob)
-                    val base64Data = Base64.encode(blob)
-                    val dataUrl = "data:$mime;base64,$base64Data"
-                    item["imagePath"] = dataUrl
-                    item["image_path"] = dataUrl
-                }
+            val dataUrl = resolveImageDataUrl(hash)
+            if (dataUrl.isNotBlank()) {
+                item["imagePath"] = dataUrl
+                item["image_path"] = dataUrl
             }
         }
     }
@@ -704,27 +714,23 @@ class GenerateReportUseCase(
         val pageSetRepo = pageSetRepository ?: error("PageSetRepository not provided")
         val pageSet = pageSetRepo.getPageSetById(targetPageSetId) ?: error("PageSet not found")
         val rawPages = pageSetRepo.getPagesForPageSet(targetPageSetId)
-        val reportsDir = externalToolsLauncher.getGeneratedReportsDir()
 
         val pagesWithElements =
             rawPages.map { page ->
                 val elements = pageSetRepo.getElementsForPage(page.id)
-                val resolvedElements =
-                    PageImageResolver.resolveImageElements(
-                        elements = elements,
-                        targetDir = reportsDir,
-                        imageRepository = imageRepository,
-                        externalToolsLauncher = externalToolsLauncher,
-                    )
                 mapOf(
                     "id" to page.id,
                     "title" to page.name,
                     "elements" to
-                        resolvedElements.map { elem ->
+                        elements.map { elem ->
+                            val rawImg = elem.imagePath?.takeIf { it.isNotBlank() } ?: elem.referenceImagePath
+                            val resolvedImagePath = resolveImageDataUrl(rawImg)
                             mapOf(
                                 "id" to elem.id,
                                 "type" to elem.elementType.name,
                                 "text" to elem.textContent,
+                                "imagePath" to resolvedImagePath,
+                                "image_path" to resolvedImagePath,
                                 "item" to
                                     if (elem.elementType == PageElementType.ITEM) {
                                         val fv = elem.referenceFaceValue ?: ""
@@ -739,7 +745,8 @@ class GenerateReportUseCase(
                                             "rawFaceValue" to fv,
                                             "raw_face_value" to fv,
                                             "catalogCode" to "",
-                                            "imagePath" to elem.imagePath,
+                                            "imagePath" to resolvedImagePath,
+                                            "image_path" to resolvedImagePath,
                                         )
                                     } else {
                                         null

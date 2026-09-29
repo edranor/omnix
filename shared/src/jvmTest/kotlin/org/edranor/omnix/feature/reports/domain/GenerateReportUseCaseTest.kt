@@ -588,6 +588,83 @@ class GenerateReportUseCaseTest {
             assertTrue(content.contains("Exhibit Stamp"))
             assertTrue(content.contains("Great Britain"))
 
+            // Verify when item has no image, no broken img tag is rendered
+            assertFalse(content.contains("<img src="))
+
+            execResult.generatedFilePath?.let { File(it).delete() }
+        }
+
+    @Test
+    fun testDigitalExhibitWithImagesEmbedsBase64DataUrl() =
+        runTest {
+            val pageSetRepo = org.edranor.omnix.feature.reports.data.PageSetRepository(database)
+            val pageSetId = "ps_exhibit_img"
+            pageSetRepo.insertPageSet(
+                org.edranor.omnix.feature.reports.domain.PageSetModel(
+                    id = pageSetId,
+                    name = "Photo Exhibit",
+                ),
+            )
+
+            val pageId = "pg_exhibit_img"
+            pageSetRepo.insertPage(
+                org.edranor.omnix.feature.reports.domain.PageModel(
+                    id = pageId,
+                    pageSetId = pageSetId,
+                    sequence = 1,
+                    name = "Page 1",
+                ),
+            )
+
+            val sampleJpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46)
+            seedSampleInventoryItem(
+                invId = "inv_photo",
+                refId = "ref_photo",
+                title = "Photo Stamp",
+            )
+            val imgId = imageRepository.insertImage("ref_photo", sampleJpeg, "stamp.jpg", isPrimary = true)
+
+            // Item element with reference image
+            pageSetRepo.insertElement(
+                org.edranor.omnix.feature.reports.domain.PageElementModel(
+                    id = "elem_item_photo",
+                    pageId = pageId,
+                    sequence = 1,
+                    elementType = org.edranor.omnix.feature.reports.domain.PageElementType.ITEM,
+                    referenceItemId = "ref_photo",
+                    referenceTitle = "Photo Stamp",
+                    referenceCountryName = "Great Britain",
+                    referenceYear = 1840,
+                    referenceImagePath = "db://image/$imgId",
+                ),
+            )
+
+            // Standalone IMAGE element
+            pageSetRepo.insertElement(
+                org.edranor.omnix.feature.reports.domain.PageElementModel(
+                    id = "elem_img",
+                    pageId = pageId,
+                    sequence = 2,
+                    elementType = org.edranor.omnix.feature.reports.domain.PageElementType.IMAGE,
+                    imagePath = "db://image/$imgId",
+                    textContent = "Exhibit Photo Caption",
+                ),
+            )
+
+            val result =
+                useCase(
+                    report = BuiltInReports.INTERACTIVE_DIGITAL_EXHIBIT_HTML,
+                    targetPageSetId = pageSetId,
+                )
+            assertTrue(result.isSuccess)
+
+            val execResult = result.getOrThrow()
+            val content = execResult.renderedContent
+            assertTrue(content.contains("Photo Exhibit"))
+            assertTrue(content.contains("Photo Stamp"))
+            assertTrue(content.contains("<img src=\"data:image/jpeg;base64,"))
+            assertTrue(content.contains("Exhibit Photo Caption"))
+
             execResult.generatedFilePath?.let { File(it).delete() }
         }
 

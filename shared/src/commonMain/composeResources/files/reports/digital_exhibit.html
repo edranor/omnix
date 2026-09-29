@@ -35,11 +35,18 @@
                 </div>
                 {% elseif element.type == 'ITEM' and element.item != null %}
                 <div class="item-card">
-                    {% if element.item.imagePath %}
+                    {% if element.item.imagePath is not empty %}
                     <img src="{{ element.item.imagePath }}" class="item-image" alt="{{ element.item.title }}">
                     {% endif %}
                     <div class="item-title">{{ element.item.title }}</div>
                     <div class="item-meta">{{ element.item.countryName }} ({{ element.item.issueYear }}){% if element.item.faceValue %} &bull; {{ element.item.faceValue }}{% endif %}</div>
+                </div>
+                {% elseif element.type == 'IMAGE' and element.imagePath is not empty %}
+                <div class="item-card">
+                    <img src="{{ element.imagePath }}" class="item-image" alt="{{ element.text }}">
+                    {% if element.text %}
+                    <div class="item-meta">{{ element.text }}</div>
+                    {% endif %}
                 </div>
                 {% endif %}
             {% endfor %}
