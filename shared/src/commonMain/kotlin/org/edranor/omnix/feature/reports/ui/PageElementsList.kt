@@ -18,12 +18,15 @@
 package org.edranor.omnix.feature.reports.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -143,10 +146,10 @@ fun PageElementsList(
                                 modifier =
                                     Modifier
                                         .size(18.dp)
-                                        .padding(end = 2.dp)
                                         .draggableHandle(),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                             )
+                            Spacer(modifier = Modifier.width(4.dp))
                             val icon =
                                 when (element.elementType) {
                                     PageElementType.ITEM -> Icons.Outlined.PostAdd
@@ -159,58 +162,64 @@ fun PageElementsList(
                                 }
                             val catalogItem = if (element.elementType == PageElementType.ITEM) itemDetails[element.referenceItemId] else null
                             val isImageElem = element.elementType == PageElementType.IMAGE && !element.imagePath.isNullOrBlank()
-                            if (catalogItem != null) {
-                                CatalogItemImage(
-                                    item = catalogItem,
-                                    modifier = Modifier.size(36.dp).padding(end = 6.dp),
-                                    onLoadImageBlob = onLoadImageBlob,
-                                    enableHoverZoom = false,
-                                    enableLightbox = false,
-                                )
-                            } else if (isImageElem) {
-                                val path = element.imagePath
-                                if (path.startsWith("db://image/")) {
-                                    val blobId = path.removePrefix("db://image/")
-                                    var bytes by remember(path) { mutableStateOf<ByteArray?>(null) }
-                                    LaunchedEffect(path) {
-                                        bytes = onLoadImageBlob?.invoke(blobId)
-                                    }
-                                    val bmp =
-                                        remember(bytes) {
-                                            bytes?.let {
-                                                org.edranor.omnix.core.utils.decodeImageBitmap(it, targetSize = 128)
-                                            }
+                            Box(
+                                modifier = Modifier.size(36.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (catalogItem != null) {
+                                    CatalogItemImage(
+                                        item = catalogItem,
+                                        modifier = Modifier.fillMaxSize(),
+                                        onLoadImageBlob = onLoadImageBlob,
+                                        enableHoverZoom = false,
+                                        enableLightbox = false,
+                                    )
+                                } else if (isImageElem) {
+                                    val path = element.imagePath
+                                    if (path.startsWith("db://image/")) {
+                                        val blobId = path.removePrefix("db://image/")
+                                        var bytes by remember(path) { mutableStateOf<ByteArray?>(null) }
+                                        LaunchedEffect(path) {
+                                            bytes = onLoadImageBlob?.invoke(blobId)
                                         }
-                                    if (bmp != null) {
-                                        androidx.compose.foundation.Image(
-                                            bitmap = bmp,
-                                            contentDescription = "Image element preview",
-                                            modifier = Modifier.size(36.dp).padding(end = 6.dp),
-                                        )
+                                        val bmp =
+                                            remember(bytes) {
+                                                bytes?.let {
+                                                    org.edranor.omnix.core.utils.decodeImageBitmap(it, targetSize = 128)
+                                                }
+                                            }
+                                        if (bmp != null) {
+                                            androidx.compose.foundation.Image(
+                                                bitmap = bmp,
+                                                contentDescription = "Image element preview",
+                                                modifier = Modifier.fillMaxSize(),
+                                            )
+                                        } else {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Image,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(28.dp),
+                                                tint = MaterialTheme.colorScheme.primary,
+                                            )
+                                        }
                                     } else {
                                         Icon(
                                             imageVector = Icons.Outlined.Image,
                                             contentDescription = null,
-                                            modifier = Modifier.size(22.dp).padding(end = 6.dp),
+                                            modifier = Modifier.size(28.dp),
                                             tint = MaterialTheme.colorScheme.primary,
                                         )
                                     }
                                 } else {
                                     Icon(
-                                        imageVector = Icons.Outlined.Image,
+                                        imageVector = icon,
                                         contentDescription = null,
-                                        modifier = Modifier.size(22.dp).padding(end = 6.dp),
+                                        modifier = Modifier.size(28.dp),
                                         tint = MaterialTheme.colorScheme.primary,
                                     )
                                 }
-                            } else {
-                                Icon(
-                                    imageVector = icon,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(22.dp).padding(end = 6.dp),
-                                    tint = MaterialTheme.colorScheme.primary,
-                                )
                             }
+                            Spacer(modifier = Modifier.width(8.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 val elementTypeName =
                                     when (element.elementType) {
