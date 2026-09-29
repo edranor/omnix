@@ -111,7 +111,16 @@ class PageEditorViewModel(
     private val imageRepository: ImageRepository? = imageRepository
     private val savedDatasetsRepository: SavedDatasetsRepository? = savedDatasetsRepository
 
-    private val _state = MutableStateFlow(PageEditorViewState())
+    private val _state =
+        MutableStateFlow(
+            PageEditorViewState(
+                showElementsDrawer =
+                    settingsRepository.getSetting(
+                        SETTING_KEY_ELEMENTS_DRAWER_EXPANDED,
+                        "false",
+                    ).toBooleanStrictOrNull() ?: false,
+            ),
+        )
 
     /**
      * Flow of the page editor view state.
@@ -293,6 +302,30 @@ class PageEditorViewModel(
 
         /** Sets display of visual layout indicators for spacers and line breaks. */
         data class SetShowLayoutIndicators(val enabled: Boolean) : Action
+
+        /** Sets whether the RHS elements drawer is expanded. */
+        data class SetElementsDrawerExpanded(val expanded: Boolean) : Action
+
+        /** Toggles whether the RHS elements drawer is expanded. */
+        object ToggleElementsDrawer : Action
+
+        /** Selects an element by ID, or deselects if null. */
+        data class SelectElement(val id: String?) : Action
+
+        /** Requests deletion of an element by ID, deleting immediately with single undo support. */
+        data class RequestDeleteElement(val id: String) : Action
+
+        /** Confirms deletion of the element currently pending deletion. Deprecated. */
+        object ConfirmDeleteElement : Action
+
+        /** Cancels the pending element deletion dialog. Deprecated. */
+        object CancelDeleteElement : Action
+
+        /** Restores the most recently deleted element onto the page. */
+        object UndoDelete : Action
+
+        /** Sets preview zoom scale factor (null indicates Fit to Window). */
+        data class SetPreviewZoom(val scale: Float?) : Action
     }
 
     private val activeOwnershipJobs = mutableMapOf<String, kotlinx.coroutines.Job>()
@@ -423,6 +456,21 @@ class PageEditorViewModel(
             is Action.UpdatePage -> handleUpdatePage(action.page)
             is Action.UpdatePageSet -> handleUpdatePageSet(action.pageSet)
             is Action.ReloadTemplate -> handleReloadTemplate()
+            is Action.SetElementsDrawerExpanded -> {
+                settingsRepository.upsertSetting(SETTING_KEY_ELEMENTS_DRAWER_EXPANDED, action.expanded.toString())
+                _state.update { it.copy(showElementsDrawer = action.expanded) }
+            }
+            is Action.ToggleElementsDrawer -> {
+                val next = !_state.value.showElementsDrawer
+                settingsRepository.upsertSetting(SETTING_KEY_ELEMENTS_DRAWER_EXPANDED, next.toString())
+                _state.update { it.copy(showElementsDrawer = next) }
+            }
+            is Action.SelectElement -> _state.update { it.copy(selectedElementId = action.id) }
+            is Action.RequestDeleteElement -> handleDeleteElement(Action.DeleteElement(action.id))
+            is Action.ConfirmDeleteElement -> Unit
+            is Action.CancelDeleteElement -> _state.update { it.copy(elementPendingDeletion = null) }
+            is Action.UndoDelete -> handleUndoDelete()
+            is Action.SetPreviewZoom -> _state.update { it.copy(previewZoomScale = action.scale) }
             else -> _state.update { reduce(it, action) }
         }
     }
@@ -562,8 +610,18 @@ class PageEditorViewModel(
     private fun handleAddItems(action: Action.AddItems) {
         val pageId = currentPageId ?: return
         viewModelScope.launch {
-            val elems = pageElementOperationsUseCase.addItems(pageId, action.referenceItemIds)
-            _state.update { reduce(it, Action.SetElements(elems)) }
+            val insertAfterId = _state.value.selectedElementId
+            val previousIds = _state.value.elements.map { it.id }.toSet()
+            val elems = pageElementOperationsUseCase.addItems(pageId, action.referenceItemIds, insertAfterId)
+            val newlyAddedLast = elems.filter { it.id !in previousIds }.lastOrNull()
+            _state.update {
+                val nextState = reduce(it, Action.SetElements(elems))
+                if (newlyAddedLast != null) {
+                    nextState.copy(selectedElementId = newlyAddedLast.id)
+                } else {
+                    nextState
+                }
+            }
             fetchItemDetails(elems)
             val curPage = _state.value.pages.find { it.id == pageId }
             recomputeRenderedMarkup(_state.value.pageSet, curPage, elems, _state.value.templateContent)
@@ -591,7 +649,7 @@ class PageEditorViewModel(
             val pages = pageSetRepository.getPagesForPageSet(action.pageSetId)
             _state.update { reduce(it, Action.SetPages(pages)) }
             val elems = pageSetRepository.getElementsForPage(action.pageId)
-            _state.update { reduce(it, Action.SetElements(elems)) }
+            _state.update { reduce(it, Action.SetElements(elems)).copy(lastDeletedElement = null) }
             fetchItemDetails(elems)
 
             val curPage = pages.find { it.id == action.pageId }
@@ -646,6 +704,8 @@ class PageEditorViewModel(
     private fun handleAddElement(action: Action.AddElement) {
         val pageId = currentPageId ?: return
         viewModelScope.launch {
+            val insertAfterId = _state.value.selectedElementId
+            val previousIds = _state.value.elements.map { it.id }.toSet()
             val elems =
                 pageElementOperationsUseCase.addElement(
                     pageId = pageId,
@@ -665,8 +725,17 @@ class PageEditorViewModel(
                     imagePath = action.imagePath,
                     imageCaption = action.imageCaption,
                     showBorder = action.showBorder,
+                    insertAfterElementId = insertAfterId,
                 )
-            _state.update { reduce(it, Action.SetElements(elems)) }
+            val newlyAdded = elems.find { it.id !in previousIds }
+            _state.update {
+                val nextState = reduce(it, Action.SetElements(elems))
+                if (newlyAdded != null) {
+                    nextState.copy(selectedElementId = newlyAdded.id)
+                } else {
+                    nextState
+                }
+            }
             fetchItemDetails(elems)
             val curPage = _state.value.pages.find { it.id == pageId }
             recomputeRenderedMarkup(_state.value.pageSet, curPage, elems, _state.value.templateContent)
@@ -718,9 +787,37 @@ class PageEditorViewModel(
 
     private fun handleDeleteElement(action: Action.DeleteElement) {
         val pageId = currentPageId ?: return
+        val elementToDelete = _state.value.elements.find { it.id == action.id }
         viewModelScope.launch {
             val elems = pageElementOperationsUseCase.deleteElement(pageId, action.id)
-            _state.update { reduce(it, Action.SetElements(elems)) }
+            _state.update {
+                val nextState = reduce(it, Action.SetElements(elems))
+                val newSelection = if (it.selectedElementId == action.id) null else it.selectedElementId
+                nextState.copy(
+                    selectedElementId = newSelection,
+                    elementPendingDeletion = null,
+                    lastDeletedElement = elementToDelete,
+                )
+            }
+            fetchItemDetails(elems)
+            val curPage = _state.value.pages.find { it.id == pageId }
+            recomputeRenderedMarkup(_state.value.pageSet, curPage, elems, _state.value.templateContent)
+        }
+    }
+
+    private fun handleUndoDelete() {
+        val pageId = currentPageId ?: return
+        val elementToRestore = _state.value.lastDeletedElement ?: return
+        viewModelScope.launch {
+            val elems = pageElementOperationsUseCase.restoreElement(pageId, elementToRestore)
+            _state.update {
+                val nextState = reduce(it, Action.SetElements(elems))
+                nextState.copy(
+                    selectedElementId = elementToRestore.id,
+                    lastDeletedElement = null,
+                    message = "Restored deleted element",
+                )
+            }
             fetchItemDetails(elems)
             val curPage = _state.value.pages.find { it.id == pageId }
             recomputeRenderedMarkup(_state.value.pageSet, curPage, elems, _state.value.templateContent)
@@ -831,6 +928,8 @@ class PageEditorViewModel(
             is Action.SetShowSpecimenPhotos -> state.copy(showSpecimenPhotos = action.show)
             is Action.ToggleShowLayoutIndicators -> state.copy(showLayoutIndicators = !state.showLayoutIndicators)
             is Action.SetShowLayoutIndicators -> state.copy(showLayoutIndicators = action.enabled)
+            is Action.SetElementsDrawerExpanded -> state.copy(showElementsDrawer = action.expanded)
+            is Action.ToggleElementsDrawer -> state.copy(showElementsDrawer = !state.showElementsDrawer)
             else -> state
         }
     }
@@ -839,5 +938,9 @@ class PageEditorViewModel(
         super.onCleared()
         activeOwnershipJobs.values.forEach { it.cancel() }
         activeOwnershipJobs.clear()
+    }
+
+    companion object {
+        private const val SETTING_KEY_ELEMENTS_DRAWER_EXPANDED = "page_editor_elements_drawer_expanded"
     }
 }

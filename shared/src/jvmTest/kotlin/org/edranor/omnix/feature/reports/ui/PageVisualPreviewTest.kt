@@ -19,12 +19,14 @@ package org.edranor.omnix.feature.reports.ui
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -1925,5 +1927,105 @@ class PageVisualPreviewTest {
 
         assertEquals(0, reorderedFrom)
         assertEquals(1, reorderedTo)
+    }
+
+    @Test
+    fun testPageVisualPreview_singleClickElement_triggersOnSelectElement() {
+        var selectedId: String? = null
+        val itemElem =
+            PageElementModel(
+                id = "elem_click_sel",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = org.edranor.omnix.feature.reports.domain.PageElementType.ITEM,
+                referenceItemId = "ref_1",
+                width = 30.0,
+                height = 40.0,
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(itemElem),
+                itemDetails = mapOf("ref_1" to ReferenceItemModel(id = "ref_1", title = "Stamp 1")),
+                selectedElementId = null,
+                onSelectElement = { selectedId = it },
+            )
+        }
+
+        composeTestRule.onNodeWithTag("preview_item_elem_click_sel").performTouchInput { click() }
+        composeTestRule.mainClock.advanceTimeBy(1000)
+        composeTestRule.waitForIdle()
+        assertEquals("elem_click_sel", selectedId)
+    }
+
+    @Test
+    fun testPageVisualPreview_whenZoomIsSet_rendersAndSupportsPanning() {
+        val itemElem =
+            PageElementModel(
+                id = "elem_zoom_pan",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = org.edranor.omnix.feature.reports.domain.PageElementType.ITEM,
+                referenceItemId = "ref_1",
+                width = 30.0,
+                height = 40.0,
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(itemElem),
+                itemDetails = mapOf("ref_1" to ReferenceItemModel(id = "ref_1", title = "Stamp 1")),
+                zoomScale = 1.5f,
+            )
+        }
+
+        composeTestRule.onNodeWithTag("page_visual_preview").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("page_visual_preview").performTouchInput {
+            swipeLeft()
+        }
+        composeTestRule.waitForIdle()
+    }
+
+    @Test
+    fun testPageVisualPreview_singleClickCatalogItemImage_triggersOnSelectElement() {
+        var selectedId: String? = null
+        val itemElem =
+            PageElementModel(
+                id = "elem_img_click_sel",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = org.edranor.omnix.feature.reports.domain.PageElementType.ITEM,
+                referenceItemId = "ref_img_1",
+                width = 30.0,
+                height = 40.0,
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(itemElem),
+                itemDetails =
+                    mapOf(
+                        "ref_img_1" to
+                            ReferenceItemModel(
+                                id = "ref_img_1",
+                                title = "Stamp With Image",
+                                primaryImage = "db://image/stamp_img",
+                            ),
+                    ),
+                onLoadImageBlob = { null },
+                onSelectElement = { selectedId = it },
+            )
+        }
+
+        composeTestRule.onNodeWithTag("preview_item_elem_img_click_sel").performTouchInput { click() }
+        composeTestRule.mainClock.advanceTimeBy(1000)
+        composeTestRule.waitForIdle()
+        assertEquals("elem_img_click_sel", selectedId)
     }
 }

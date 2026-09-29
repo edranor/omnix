@@ -117,6 +117,7 @@ fun AppNavigationDrawer(
 
     ModalNavigationDrawer(
         drawerState = drawerState,
+        gesturesEnabled = currentDestination !is AppDestination.PageEditor,
         modifier = modifier.fillMaxSize(),
         drawerContent = {
             ModalDrawerSheet(

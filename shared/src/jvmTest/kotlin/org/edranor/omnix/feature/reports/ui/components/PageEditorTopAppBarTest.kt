@@ -21,6 +21,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import org.edranor.omnix.feature.reports.domain.PageModel
 import org.junit.Rule
@@ -147,5 +149,91 @@ class PageEditorTopAppBarTest {
 
         composeTestRule.onNodeWithContentDescription("Generate PDF").assertIsDisplayed().performClick()
         assertEquals(1, pdfCount)
+    }
+
+    @Test
+    fun testPageEditorTopAppBar_zoomControls_displayedAndInteractive() {
+        var changedZoom: Float? = -1f
+
+        composeTestRule.setContent {
+            PageEditorTopAppBar(
+                pages = emptyList(),
+                currentPageId = "p1",
+                onBack = {},
+                onOpenPage = {},
+                onEditTemplate = {},
+                onReloadTemplate = {},
+                onOpenPageSetSettings = {},
+                onOpenPageAttributes = {},
+                onOpenInAlbumEasy = {},
+                onGeneratePdf = {},
+                zoomScale = null,
+                onZoomChange = { changedZoom = it },
+            )
+        }
+
+        composeTestRule.onNodeWithTag("top_bar_zoom_controls").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Fit").assertIsDisplayed()
+
+        // Clicking "Fit" button should toggle to 100% (1.0f)
+        composeTestRule.onNodeWithText("Fit").performClick()
+        assertEquals(1.0f, changedZoom)
+    }
+
+    @Test
+    fun testPageEditorTopAppBar_zoomControls_whenZoomIs100Percent_displays100PercentAndTogglesToFit() {
+        var changedZoom: Float? = -1f
+
+        composeTestRule.setContent {
+            PageEditorTopAppBar(
+                pages = emptyList(),
+                currentPageId = "p1",
+                onBack = {},
+                onOpenPage = {},
+                onEditTemplate = {},
+                onReloadTemplate = {},
+                onOpenPageSetSettings = {},
+                onOpenPageAttributes = {},
+                onOpenInAlbumEasy = {},
+                onGeneratePdf = {},
+                zoomScale = 1.0f,
+                onZoomChange = { changedZoom = it },
+            )
+        }
+
+        composeTestRule.onNodeWithTag("top_bar_zoom_controls").assertIsDisplayed()
+        composeTestRule.onNodeWithText("100%").assertIsDisplayed()
+
+        // Clicking "100%" button when not in Fit toggles back to Fit (null)
+        composeTestRule.onNodeWithText("100%").performClick()
+        assertEquals(null, changedZoom)
+    }
+
+    @Test
+    fun testPageEditorTopAppBar_zoomControls_zoomInOut() {
+        var changedZoom: Float? = -1f
+
+        composeTestRule.setContent {
+            PageEditorTopAppBar(
+                pages = emptyList(),
+                currentPageId = "p1",
+                onBack = {},
+                onOpenPage = {},
+                onEditTemplate = {},
+                onReloadTemplate = {},
+                onOpenPageSetSettings = {},
+                onOpenPageAttributes = {},
+                onOpenInAlbumEasy = {},
+                onGeneratePdf = {},
+                zoomScale = 1.0f,
+                onZoomChange = { changedZoom = it },
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("Zoom In").assertIsDisplayed().performClick()
+        assertEquals(1.25f, changedZoom)
+
+        composeTestRule.onNodeWithContentDescription("Zoom Out").assertIsDisplayed().performClick()
+        assertEquals(0.75f, changedZoom)
     }
 }

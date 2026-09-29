@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Search
@@ -64,6 +65,8 @@ import org.edranor.omnix.ui.components.pageUpDownScroll
  * @param onSortQueryChange Callback invoked when sort query changes.
  * @param initialShowSortBar Whether the sort bar starts expanded.
  * @param initialShowSearchBar Whether the search bar starts expanded.
+ * @param title Title displayed in the dialog header.
+ * @param confirmButtonText Optional label text for the confirm action button.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,6 +87,8 @@ fun CatalogPickerDialog(
     onSortQueryChange: (String) -> Unit = {},
     initialShowSortBar: Boolean = false,
     initialShowSearchBar: Boolean = true,
+    title: String = "Select Items to Add",
+    confirmButtonText: String? = null,
 ) {
     val selectedIds = remember { mutableStateListOf<String>() }
     var expanded by remember { mutableStateOf(false) }
@@ -124,7 +129,18 @@ fun CatalogPickerDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Select Items to Add", style = MaterialTheme.typography.titleLarge)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        IconButton(onClick = onDismiss) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = "Close",
+                            )
+                        }
+                        Text(title, style = MaterialTheme.typography.titleLarge)
+                    }
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TooltipBox(
@@ -335,8 +351,9 @@ fun CatalogPickerDialog(
                         Text("Cancel")
                     }
                     Spacer(modifier = Modifier.width(8.dp))
+                    val btnLabel = confirmButtonText ?: "Add"
                     Button(onClick = { onAddSelected(selectedIds) }, enabled = selectedIds.isNotEmpty()) {
-                        Text("Add ${if (selectedIds.isNotEmpty()) "(${selectedIds.size})" else ""}")
+                        Text("$btnLabel ${if (selectedIds.isNotEmpty()) "(${selectedIds.size})" else ""}")
                     }
                 }
             }

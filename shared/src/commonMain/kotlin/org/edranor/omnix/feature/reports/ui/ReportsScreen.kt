@@ -88,6 +88,7 @@ import org.edranor.omnix.feature.reports.domain.ReportExecutionMode
 import org.edranor.omnix.feature.reports.domain.ReportType
 import org.edranor.omnix.feature.reports.presentation.ReportsViewModel
 import org.edranor.omnix.feature.reports.ui.dialogs.TemplateEditorDialog
+import org.edranor.omnix.ui.components.OmnixSnackbar
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -141,7 +142,11 @@ fun ReportsScreen(
                 },
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(snackbarHostState) { data ->
+                OmnixSnackbar(snackbarData = data)
+            }
+        },
         modifier = modifier.fillMaxSize(),
     ) { innerPadding ->
         Column(

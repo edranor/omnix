@@ -138,7 +138,10 @@ fun PageEditorDialogOrchestrator(
     }
 
     if (showAddItemDialog) {
+        val isChangingItem = editingElementId != null
         CatalogPickerDialog(
+            title = if (isChangingItem) "Select Item to Change" else "Select Items to Add",
+            confirmButtonText = if (isChangingItem) "Select" else null,
             savedDatasets = savedDatasets,
             items = pickerItems,
             searchQuery = pickerSearchQuery,
@@ -148,8 +151,20 @@ fun PageEditorDialogOrchestrator(
             onSortQueryChange = { viewModel.processIntent(PageEditorViewModel.Action.SortPickerItems(it)) },
             onDatasetSelected = { viewModel.processIntent(PageEditorViewModel.Action.SetPickerDatasetIntent(it)) },
             onAddSelected = { itemIds ->
-                viewModel.processIntent(PageEditorViewModel.Action.AddItems(itemIds))
+                if (editingElementId != null) {
+                    val element = elements.find { it.id == editingElementId }
+                    if (element != null && itemIds.isNotEmpty()) {
+                        viewModel.processIntent(
+                            PageEditorViewModel.Action.UpdateElement(
+                                element.copy(referenceItemId = itemIds.first()),
+                            ),
+                        )
+                    }
+                } else {
+                    viewModel.processIntent(PageEditorViewModel.Action.AddItems(itemIds))
+                }
                 onShowAddItemDialogChange(false)
+                onEditingElementIdChange(null)
             },
             onLoadImageBlob = { viewModel.loadImageBlob(it) },
             onDismiss = {

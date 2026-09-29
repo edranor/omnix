@@ -18,6 +18,8 @@
 package org.edranor.omnix.feature.reports.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -57,6 +59,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -69,8 +81,8 @@ import org.edranor.omnix.feature.reports.ui.components.PageEditorDialogOrchestra
 import org.edranor.omnix.feature.reports.ui.components.PageEditorToolPalette
 import org.edranor.omnix.feature.reports.ui.components.PageEditorTopAppBar
 import org.edranor.omnix.feature.reports.ui.components.PageVisualPreview
-import org.edranor.omnix.feature.reports.ui.components.resolvePageLayout
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.OmnixSnackbar
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -135,7 +147,7 @@ fun PageEditorScreen(
     var newImageShowBorder by remember { mutableStateOf(false) }
 
     var editingElementId by remember { mutableStateOf<String?>(null) }
-    var showElementsDrawer by remember { mutableStateOf(false) }
+    val showElementsDrawer = state.showElementsDrawer
 
     LaunchedEffect(pageId, pageSetId) {
         viewModel.processIntent(PageEditorViewModel.Action.LoadPageElements(pageId, pageSetId))
@@ -324,6 +336,9 @@ fun PageEditorScreen(
     val handleApplyAutoLayout = {
         viewModel.processIntent(PageEditorViewModel.Action.ApplyAutoLayout(pageSetId))
     }
+    val handleUndo = {
+        viewModel.processIntent(PageEditorViewModel.Action.UndoDelete)
+    }
     val handleToggleProgressMode = {
         viewModel.processIntent(PageEditorViewModel.Action.ToggleProgressMode)
     }
@@ -335,7 +350,6 @@ fun PageEditorScreen(
     }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             PageEditorTopAppBar(
                 pages = pages,
@@ -348,38 +362,66 @@ fun PageEditorScreen(
                 onOpenPageAttributes = { showEditPageAttributesDialog = true },
                 onOpenInAlbumEasy = { viewModel.processIntent(PageEditorViewModel.Action.OpenInAlbumEasy) },
                 onGeneratePdf = { viewModel.processIntent(PageEditorViewModel.Action.GeneratePagePdf) },
+                zoomScale = state.previewZoomScale,
+                onZoomChange = { viewModel.processIntent(PageEditorViewModel.Action.SetPreviewZoom(it)) },
             )
         },
     ) { paddingValues ->
+        val focusRequester = remember { FocusRequester() }
+        LaunchedEffect(Unit) {
+            focusRequester.requestFocus()
+        }
+
         BoxWithConstraints(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .padding(paddingValues),
+                    .padding(paddingValues)
+                    .focusRequester(focusRequester)
+                    .focusable()
+                    .onKeyEvent { keyEvent ->
+                        if (keyEvent.type == KeyEventType.KeyUp) {
+                            when (keyEvent.key) {
+                                Key.Escape -> {
+                                    if (state.selectedElementId != null) {
+                                        viewModel.processIntent(PageEditorViewModel.Action.SelectElement(null))
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                }
+                                Key.Delete, Key.Backspace -> {
+                                    val selId = state.selectedElementId
+                                    if (selId != null && editingElementId == null) {
+                                        viewModel.processIntent(PageEditorViewModel.Action.DeleteElement(selId))
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                }
+                                Key.Z -> {
+                                    if ((keyEvent.isCtrlPressed || keyEvent.isMetaPressed) && state.canUndoDelete) {
+                                        viewModel.processIntent(PageEditorViewModel.Action.UndoDelete)
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                }
+                                else -> false
+                            }
+                        } else {
+                            false
+                        }
+                    },
         ) {
             val isWide = maxWidth > 800.dp
             var showPreview by remember { mutableStateOf(false) }
+            var hoveredElementId by remember { mutableStateOf<String?>(null) }
 
             if (isWide) {
                 val templateMarkup = state.renderedMarkup.ifBlank { state.templateContent }
                 val pageModel = pages.find { it.id == pageId }
-                val pageLayout =
-                    remember(pageSet, pageModel, templateMarkup) {
-                        resolvePageLayout(pageSet, pageModel, templateMarkup)
-                    }
-                val paletteWidth = 53.dp
                 val drawerWidth = 260.dp
-
-                val availablePreviewWidth = (maxWidth - paletteWidth - 32.dp).value.coerceAtLeast(100f)
-                val availablePreviewHeight = (maxHeight - 32.dp).value.coerceAtLeast(100f)
-                val pageWidth = pageLayout.pageWidthMm.toFloat().coerceAtLeast(10f)
-                val pageHeight = pageLayout.pageHeightMm.toFloat().coerceAtLeast(10f)
-                val scaleX = availablePreviewWidth / pageWidth
-                val scaleY = availablePreviewHeight / pageHeight
-                val scale = minOf(scaleX, scaleY) * 0.95f
-                val scaledPageWidthDp = (pageWidth * scale).dp
-                val emptyMarginOnRight = (maxWidth - paletteWidth - scaledPageWidthDp) / 2
-                val canOverlayWithoutOverlap = emptyMarginOnRight >= drawerWidth
 
                 Row(modifier = Modifier.fillMaxSize()) {
                     PageEditorToolPalette(
@@ -391,6 +433,8 @@ fun PageEditorScreen(
                         onAddVerticalSpacer = handleAddVerticalSpacer,
                         onAddLineBreak = handleAddLineBreak,
                         onApplyAutoLayout = handleApplyAutoLayout,
+                        canUndo = state.canUndoDelete,
+                        onUndo = handleUndo,
                         progressModeEnabled = state.progressModeEnabled,
                         onToggleProgressMode = handleToggleProgressMode,
                         showSpecimenPhotos = state.showSpecimenPhotos,
@@ -399,65 +443,52 @@ fun PageEditorScreen(
                         onToggleShowLayoutIndicators = handleToggleShowLayoutIndicators,
                     )
                     Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                        PageVisualPreview(
-                            pageSet = pageSet,
-                            page = pageModel,
-                            elements = elements,
-                            itemDetails = itemDetails,
-                            itemOwnership = state.itemOwnership,
-                            progressModeEnabled = state.progressModeEnabled,
-                            showSpecimenPhotos = state.showSpecimenPhotos,
-                            showLayoutIndicators = state.showLayoutIndicators,
-                            onToggleProgressMode = { viewModel.processIntent(PageEditorViewModel.Action.ToggleProgressMode) },
-                            onToggleShowSpecimenPhotos = { viewModel.processIntent(PageEditorViewModel.Action.ToggleShowSpecimenPhotos) },
-                            onViewItemDetail = onViewItemDetail,
-                            onEdit = handleEditElement,
-                            onReorder = { from, to -> viewModel.processIntent(PageEditorViewModel.Action.ReorderElements(from, to)) },
-                            onMoveToNewRow = { id, targetRow ->
-                                viewModel.processIntent(PageEditorViewModel.Action.MoveElementToNewRow(id, targetRow))
-                            },
-                            onLoadImageBlob = { viewModel.loadImageBlob(it) },
-                            templateContent = templateMarkup,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                        if (canOverlayWithoutOverlap) {
-                            if (showElementsDrawer) {
-                                ElementsDrawer(
-                                    elements = elements,
-                                    itemDetails = itemDetails,
-                                    onViewItemDetail = onViewItemDetail,
-                                    onDeleteElement = {
-                                        viewModel.processIntent(PageEditorViewModel.Action.DeleteElement(it))
-                                    },
-                                    onReorderElements = { from, to ->
-                                        viewModel.processIntent(PageEditorViewModel.Action.ReorderElements(from, to))
-                                    },
-                                    onEditElement = handleEditElement,
-                                    onLoadImageBlob = { viewModel.loadImageBlob(it) },
-                                    onCollapse = { showElementsDrawer = false },
-                                    shadowElevation = 4.dp,
-                                    modifier =
-                                        Modifier
-                                            .align(Alignment.CenterEnd)
-                                            .width(drawerWidth)
-                                            .fillMaxHeight()
-                                            .zIndex(10f),
-                                )
-                            } else {
-                                CollapsedElementsBar(
-                                    onExpand = { showElementsDrawer = true },
-                                    shadowElevation = 2.dp,
-                                    modifier =
-                                        Modifier
-                                            .align(Alignment.CenterEnd)
-                                            .width(36.dp)
-                                            .fillMaxHeight()
-                                            .zIndex(10f),
-                                )
+                        val endPadding = if (showElementsDrawer) drawerWidth else 36.dp
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .padding(end = endPadding),
+                        ) {
+                            PageVisualPreview(
+                                pageSet = pageSet,
+                                page = pageModel,
+                                elements = elements,
+                                itemDetails = itemDetails,
+                                itemOwnership = state.itemOwnership,
+                                progressModeEnabled = state.progressModeEnabled,
+                                showSpecimenPhotos = state.showSpecimenPhotos,
+                                showLayoutIndicators = state.showLayoutIndicators,
+                                onToggleProgressMode = { viewModel.processIntent(PageEditorViewModel.Action.ToggleProgressMode) },
+                                onToggleShowSpecimenPhotos = {
+                                    viewModel.processIntent(
+                                        PageEditorViewModel.Action.ToggleShowSpecimenPhotos,
+                                    )
+                                },
+                                onViewItemDetail = onViewItemDetail,
+                                onEdit = handleEditElement,
+                                onReorder = { from, to -> viewModel.processIntent(PageEditorViewModel.Action.ReorderElements(from, to)) },
+                                onMoveToNewRow = { id, targetRow ->
+                                    viewModel.processIntent(PageEditorViewModel.Action.MoveElementToNewRow(id, targetRow))
+                                },
+                                onLoadImageBlob = { viewModel.loadImageBlob(it) },
+                                templateContent = templateMarkup,
+                                modifier = Modifier.fillMaxSize(),
+                                hoveredElementId = hoveredElementId,
+                                onElementHover = { hoveredElementId = it },
+                                selectedElementId = state.selectedElementId,
+                                onSelectElement = {
+                                    viewModel.processIntent(PageEditorViewModel.Action.SelectElement(it))
+                                },
+                                zoomScale = state.previewZoomScale,
+                            )
+                            SnackbarHost(
+                                hostState = snackbarHostState,
+                                modifier = Modifier.align(Alignment.BottomCenter),
+                            ) { data ->
+                                OmnixSnackbar(snackbarData = data)
                             }
                         }
-                    }
-                    if (!canOverlayWithoutOverlap) {
                         if (showElementsDrawer) {
                             ElementsDrawer(
                                 elements = elements,
@@ -470,14 +501,40 @@ fun PageEditorScreen(
                                     viewModel.processIntent(PageEditorViewModel.Action.ReorderElements(from, to))
                                 },
                                 onEditElement = handleEditElement,
+                                onChangeItemElement = handleEditElement,
                                 onLoadImageBlob = { viewModel.loadImageBlob(it) },
-                                onCollapse = { showElementsDrawer = false },
-                                modifier = Modifier.width(drawerWidth).fillMaxHeight(),
+                                onCollapse = {
+                                    viewModel.processIntent(PageEditorViewModel.Action.SetElementsDrawerExpanded(false))
+                                },
+                                hoveredElementId = hoveredElementId,
+                                onElementHover = { hoveredElementId = it },
+                                selectedElementId = state.selectedElementId,
+                                onSelectElement = {
+                                    viewModel.processIntent(PageEditorViewModel.Action.SelectElement(it))
+                                },
+                                onRequestDelete = {
+                                    viewModel.processIntent(PageEditorViewModel.Action.DeleteElement(it))
+                                },
+                                shadowElevation = 4.dp,
+                                modifier =
+                                    Modifier
+                                        .align(Alignment.CenterEnd)
+                                        .width(drawerWidth)
+                                        .fillMaxHeight()
+                                        .zIndex(10f),
                             )
                         } else {
                             CollapsedElementsBar(
-                                onExpand = { showElementsDrawer = true },
-                                modifier = Modifier.width(36.dp).fillMaxHeight(),
+                                onExpand = {
+                                    viewModel.processIntent(PageEditorViewModel.Action.SetElementsDrawerExpanded(true))
+                                },
+                                shadowElevation = 2.dp,
+                                modifier =
+                                    Modifier
+                                        .align(Alignment.CenterEnd)
+                                        .width(36.dp)
+                                        .fillMaxHeight()
+                                        .zIndex(10f),
                             )
                         }
                     }
@@ -528,6 +585,13 @@ fun PageEditorScreen(
                                     onLoadImageBlob = { viewModel.loadImageBlob(it) },
                                     templateContent = state.renderedMarkup.ifBlank { state.templateContent },
                                     modifier = Modifier.weight(1f).fillMaxHeight(),
+                                    hoveredElementId = hoveredElementId,
+                                    onElementHover = { hoveredElementId = it },
+                                    selectedElementId = state.selectedElementId,
+                                    onSelectElement = {
+                                        viewModel.processIntent(PageEditorViewModel.Action.SelectElement(it))
+                                    },
+                                    zoomScale = state.previewZoomScale,
                                 )
                                 PageEditorToolPalette(
                                     onAddCatalogItem = handleAddCatalogItem,
@@ -538,6 +602,8 @@ fun PageEditorScreen(
                                     onAddVerticalSpacer = handleAddVerticalSpacer,
                                     onAddLineBreak = handleAddLineBreak,
                                     onApplyAutoLayout = handleApplyAutoLayout,
+                                    canUndo = state.canUndoDelete,
+                                    onUndo = handleUndo,
                                     progressModeEnabled = state.progressModeEnabled,
                                     onToggleProgressMode = handleToggleProgressMode,
                                     showSpecimenPhotos = state.showSpecimenPhotos,
@@ -548,7 +614,14 @@ fun PageEditorScreen(
                             }
                         } else {
                             Row(modifier = Modifier.fillMaxSize()) {
-                                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                                val isDark = isSystemInDarkTheme()
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .weight(1f)
+                                            .fillMaxHeight()
+                                            .background(if (isDark) MaterialTheme.colorScheme.surface else Color(0xFFF1F3F5)),
+                                ) {
                                     PageElementsList(
                                         elements = elements,
                                         itemDetails = itemDetails,
@@ -559,6 +632,15 @@ fun PageEditorScreen(
                                         },
                                         onEdit = handleEditElement,
                                         onLoadImageBlob = { viewModel.loadImageBlob(it) },
+                                        hoveredElementId = hoveredElementId,
+                                        onElementHover = { hoveredElementId = it },
+                                        selectedElementId = state.selectedElementId,
+                                        onSelectElement = {
+                                            viewModel.processIntent(PageEditorViewModel.Action.SelectElement(it))
+                                        },
+                                        onRequestDelete = {
+                                            viewModel.processIntent(PageEditorViewModel.Action.DeleteElement(it))
+                                        },
                                     )
                                 }
                                 PageEditorToolPalette(
@@ -570,6 +652,8 @@ fun PageEditorScreen(
                                     onAddVerticalSpacer = handleAddVerticalSpacer,
                                     onAddLineBreak = handleAddLineBreak,
                                     onApplyAutoLayout = handleApplyAutoLayout,
+                                    canUndo = state.canUndoDelete,
+                                    onUndo = handleUndo,
                                     progressModeEnabled = state.progressModeEnabled,
                                     onToggleProgressMode = handleToggleProgressMode,
                                     showSpecimenPhotos = state.showSpecimenPhotos,
@@ -578,6 +662,12 @@ fun PageEditorScreen(
                                     onToggleShowLayoutIndicators = handleToggleShowLayoutIndicators,
                                 )
                             }
+                        }
+                        SnackbarHost(
+                            hostState = snackbarHostState,
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                        ) { data ->
+                            OmnixSnackbar(snackbarData = data)
                         }
                     }
                 }
@@ -595,16 +685,23 @@ private fun ElementsDrawer(
     onDeleteElement: (String) -> Unit,
     onReorderElements: (Int, Int) -> Unit,
     onEditElement: (PageElementModel) -> Unit,
+    onChangeItemElement: (PageElementModel) -> Unit = onEditElement,
     onLoadImageBlob: suspend (String) -> ByteArray?,
     onCollapse: () -> Unit,
     modifier: Modifier = Modifier,
     shadowElevation: Dp = 0.dp,
+    hoveredElementId: String? = null,
+    onElementHover: ((String?) -> Unit)? = null,
+    selectedElementId: String? = null,
+    onSelectElement: ((String?) -> Unit)? = null,
+    onRequestDelete: ((String) -> Unit)? = null,
 ) {
+    val isDark = isSystemInDarkTheme()
     Surface(
         modifier = modifier,
         color = MaterialTheme.colorScheme.surface,
         shadowElevation = shadowElevation,
-        tonalElevation = 1.dp,
+        tonalElevation = 0.dp,
     ) {
         Row(modifier = Modifier.fillMaxSize()) {
             Box(
@@ -619,20 +716,10 @@ private fun ElementsDrawer(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .padding(
-                                start = 12.dp,
-                                end = 6.dp,
-                                top = 6.dp,
-                                bottom = 6.dp,
-                            ),
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.End,
                 ) {
-                    Text(
-                        text = "Page Elements (${elements.size})",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
                     TooltipBox(
                         positionProvider =
                             TooltipDefaults.rememberTooltipPositionProvider(
@@ -659,7 +746,13 @@ private fun ElementsDrawer(
                     }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                Box(
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .background(if (isDark) MaterialTheme.colorScheme.surface else Color(0xFFF1F3F5)),
+                ) {
                     PageElementsList(
                         elements = elements,
                         itemDetails = itemDetails,
@@ -667,7 +760,13 @@ private fun ElementsDrawer(
                         onDelete = onDeleteElement,
                         onReorder = onReorderElements,
                         onEdit = onEditElement,
+                        onChangeItem = onChangeItemElement,
                         onLoadImageBlob = onLoadImageBlob,
+                        hoveredElementId = hoveredElementId,
+                        onElementHover = onElementHover,
+                        selectedElementId = selectedElementId,
+                        onSelectElement = onSelectElement,
+                        onRequestDelete = onRequestDelete,
                     )
                 }
             }
@@ -682,11 +781,12 @@ private fun CollapsedElementsBar(
     modifier: Modifier = Modifier,
     shadowElevation: Dp = 0.dp,
 ) {
+    val isDark = isSystemInDarkTheme()
     Surface(
         modifier = modifier,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+        color = if (isDark) MaterialTheme.colorScheme.surface else Color(0xFFF1F3F5),
         shadowElevation = shadowElevation,
-        tonalElevation = 1.dp,
+        tonalElevation = 0.dp,
     ) {
         Row(modifier = Modifier.fillMaxSize()) {
             Box(

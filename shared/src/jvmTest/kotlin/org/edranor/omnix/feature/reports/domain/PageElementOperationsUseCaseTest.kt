@@ -241,4 +241,83 @@ class PageElementOperationsUseCaseTest {
             assertEquals(PageElementType.LINE_BREAK, step2[1].elementType)
             assertEquals("ref1", step2[2].referenceItemId)
         }
+
+    @Test
+    fun testAddElement_withInsertAfterElementId() =
+        runTest(testDispatcher) {
+            var list =
+                operationsUseCase.addElement(
+                    pageId = "page1",
+                    currentElements = emptyList(),
+                    type = PageElementType.TEXT,
+                    textContent = "A",
+                )
+            val aId = list.last().id
+            list =
+                operationsUseCase.addElement(
+                    pageId = "page1",
+                    currentElements = list,
+                    type = PageElementType.TEXT,
+                    textContent = "B",
+                )
+            list =
+                operationsUseCase.addElement(
+                    pageId = "page1",
+                    currentElements = list,
+                    type = PageElementType.TEXT,
+                    textContent = "C",
+                )
+
+            // Insert D after A -> [A, D, B, C]
+            val updated =
+                operationsUseCase.addElement(
+                    pageId = "page1",
+                    currentElements = list,
+                    type = PageElementType.TEXT,
+                    textContent = "D",
+                    insertAfterElementId = aId,
+                )
+
+            val elements = pageSetRepository.getElementsForPage("page1")
+            assertEquals(4, elements.size)
+            assertEquals("A", elements[0].textContent)
+            assertEquals("D", elements[1].textContent)
+            assertEquals("B", elements[2].textContent)
+            assertEquals("C", elements[3].textContent)
+            assertEquals(1L, elements[0].sequence)
+            assertEquals(2L, elements[1].sequence)
+            assertEquals(3L, elements[2].sequence)
+            assertEquals(4L, elements[3].sequence)
+        }
+
+    @Test
+    fun testAddItems_withInsertAfterElementId() =
+        runTest(testDispatcher) {
+            var list =
+                operationsUseCase.addElement(
+                    pageId = "page1",
+                    currentElements = emptyList(),
+                    type = PageElementType.TEXT,
+                    textContent = "Header",
+                )
+            val headerId = list.first().id
+            list =
+                operationsUseCase.addElement(
+                    pageId = "page1",
+                    currentElements = list,
+                    type = PageElementType.TEXT,
+                    textContent = "Footer",
+                )
+
+            // Insert items [ref1, ref2] after Header -> [Header, ref1, ref2, Footer]
+            val items = operationsUseCase.addItems("page1", listOf("ref1", "ref2"), insertAfterElementId = headerId)
+            assertEquals(4, items.size)
+
+            val elements = pageSetRepository.getElementsForPage("page1")
+            assertEquals(4, elements.size)
+            assertEquals("Header", elements[0].textContent)
+            assertEquals("ref1", elements[1].referenceItemId)
+            assertEquals("ref2", elements[2].referenceItemId)
+            assertEquals("Footer", elements[3].textContent)
+        }
 }

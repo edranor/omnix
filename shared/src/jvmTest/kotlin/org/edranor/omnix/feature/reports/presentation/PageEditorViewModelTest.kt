@@ -809,4 +809,151 @@ class PageEditorViewModelTest {
             advanceUntilIdle()
             assertTrue(viewModel.state.value.showLayoutIndicators)
         }
+
+    @Test
+    fun testElementsDrawerExpanded_persistsToSettings() =
+        runTest {
+            assertFalse(viewModel.state.value.showElementsDrawer)
+
+            viewModel.processIntent(PageEditorViewModel.Action.ToggleElementsDrawer)
+            advanceUntilIdle()
+            assertTrue(viewModel.state.value.showElementsDrawer)
+            assertEquals("true", settingsRepository.getSetting("page_editor_elements_drawer_expanded"))
+
+            viewModel.processIntent(PageEditorViewModel.Action.SetElementsDrawerExpanded(false))
+            advanceUntilIdle()
+            assertFalse(viewModel.state.value.showElementsDrawer)
+            assertEquals("false", settingsRepository.getSetting("page_editor_elements_drawer_expanded"))
+        }
+
+    @Test
+    fun testSelectElement() =
+        runTest {
+            assertNull(viewModel.state.value.selectedElementId)
+
+            viewModel.processIntent(PageEditorViewModel.Action.SelectElement("elem_123"))
+            advanceUntilIdle()
+            assertEquals("elem_123", viewModel.state.value.selectedElementId)
+
+            viewModel.processIntent(PageEditorViewModel.Action.SelectElement(null))
+            advanceUntilIdle()
+            assertNull(viewModel.state.value.selectedElementId)
+        }
+
+    @Test
+    fun testContextualElementAddition_insertsAfterSelectedElement() =
+        runTest(testDispatcher) {
+            viewModel.processIntent(PageEditorViewModel.Action.LoadPageElements("page1", "album1"))
+            advanceUntilIdle()
+
+            // Add element 1
+            viewModel.processIntent(
+                PageEditorViewModel.Action.AddElement(
+                    type = "TEXT",
+                    textContent = "First",
+                ),
+            )
+            advanceUntilIdle()
+            val firstId = viewModel.state.value.elements.first().id
+
+            // Add element 2 (appended at end)
+            viewModel.processIntent(PageEditorViewModel.Action.SelectElement(null))
+            viewModel.processIntent(
+                PageEditorViewModel.Action.AddElement(
+                    type = "TEXT",
+                    textContent = "Third",
+                ),
+            )
+            advanceUntilIdle()
+            assertEquals(2, viewModel.state.value.elements.size)
+
+            // Select First, then add Middle -> should insert after First
+            viewModel.processIntent(PageEditorViewModel.Action.SelectElement(firstId))
+            advanceUntilIdle()
+            assertEquals(firstId, viewModel.state.value.selectedElementId)
+
+            viewModel.processIntent(
+                PageEditorViewModel.Action.AddElement(
+                    type = "TEXT",
+                    textContent = "Middle",
+                ),
+            )
+            advanceUntilIdle()
+
+            val elements = viewModel.state.value.elements
+            assertEquals(3, elements.size)
+            assertEquals("First", elements[0].textContent)
+            assertEquals("Middle", elements[1].textContent)
+            assertEquals("Third", elements[2].textContent)
+            // Newly added element should be selected
+            assertEquals(elements[1].id, viewModel.state.value.selectedElementId)
+        }
+
+    @Test
+    fun testImmediateDeleteAndSingleUndoFlow() =
+        runTest(testDispatcher) {
+            viewModel.processIntent(PageEditorViewModel.Action.LoadPageElements("page1", "album1"))
+            advanceUntilIdle()
+
+            viewModel.processIntent(
+                PageEditorViewModel.Action.AddElement(
+                    type = "TEXT",
+                    textContent = "To Be Deleted",
+                ),
+            )
+            advanceUntilIdle()
+            val element = viewModel.state.value.elements.first()
+            val elementId = element.id
+            viewModel.processIntent(PageEditorViewModel.Action.SelectElement(elementId))
+            advanceUntilIdle()
+            assertEquals(elementId, viewModel.state.value.selectedElementId)
+            assertFalse(viewModel.state.value.canUndoDelete)
+
+            // Delete immediately without confirmation dialog
+            viewModel.processIntent(PageEditorViewModel.Action.DeleteElement(elementId))
+            advanceUntilIdle()
+
+            assertEquals(0, viewModel.state.value.elements.size)
+            assertNull(viewModel.state.value.selectedElementId)
+            assertNull(viewModel.state.value.elementPendingDeletion)
+            assertTrue(viewModel.state.value.canUndoDelete)
+            assertEquals(elementId, viewModel.state.value.lastDeletedElement?.id)
+            assertNull(viewModel.state.value.message)
+
+            // Undo delete: restores element at previous sequence position and selects it
+            viewModel.processIntent(PageEditorViewModel.Action.UndoDelete)
+            advanceUntilIdle()
+
+            assertEquals(1, viewModel.state.value.elements.size)
+            assertEquals(elementId, viewModel.state.value.elements.first().id)
+            assertEquals("To Be Deleted", viewModel.state.value.elements.first().textContent)
+            assertEquals(elementId, viewModel.state.value.selectedElementId)
+            assertFalse(viewModel.state.value.canUndoDelete)
+            assertNull(viewModel.state.value.lastDeletedElement)
+            assertEquals("Restored deleted element", viewModel.state.value.message)
+
+            // Delete again and switch page: verifies lastDeletedElement is cleared on page change
+            viewModel.processIntent(PageEditorViewModel.Action.DeleteElement(elementId))
+            advanceUntilIdle()
+            assertTrue(viewModel.state.value.canUndoDelete)
+
+            viewModel.processIntent(PageEditorViewModel.Action.LoadPageElements("page1", "album1"))
+            advanceUntilIdle()
+            assertFalse(viewModel.state.value.canUndoDelete)
+            assertNull(viewModel.state.value.lastDeletedElement)
+        }
+
+    @Test
+    fun testSetPreviewZoom() =
+        runTest(testDispatcher) {
+            assertNull(viewModel.state.value.previewZoomScale)
+
+            viewModel.processIntent(PageEditorViewModel.Action.SetPreviewZoom(1.25f))
+            advanceUntilIdle()
+            assertEquals(1.25f, viewModel.state.value.previewZoomScale)
+
+            viewModel.processIntent(PageEditorViewModel.Action.SetPreviewZoom(null))
+            advanceUntilIdle()
+            assertNull(viewModel.state.value.previewZoomScale)
+        }
 }

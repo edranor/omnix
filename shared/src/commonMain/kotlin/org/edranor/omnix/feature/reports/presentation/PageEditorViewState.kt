@@ -59,6 +59,11 @@ data class ItemOwnershipInfo(
  * @property renderedMarkup Generated AlbumEasy markup evaluating template directives.
  * @property templates Available template filenames in the templates directory.
  * @property customFonts User-configured AlbumEasy TrueType custom fonts.
+ * @property showElementsDrawer Whether the collapsible RHS elements drawer is expanded.
+ * @property selectedElementId Currently selected element ID for inspection, contextual insertion, or deletion.
+ * @property elementPendingDeletion Element queued for deletion confirmation dialog, or null if no dialog shown.
+ * @property lastDeletedElement Most recently deleted element available for single undo.
+ * @property previewZoomScale Current preview zoom scale factor (null indicates Fit to Window mode).
  */
 data class PageEditorViewState(
     val elements: List<PageElementModel> = emptyList(),
@@ -81,9 +86,17 @@ data class PageEditorViewState(
     val renderedMarkup: String = "",
     val templates: List<String> = emptyList(),
     val customFonts: List<AlbumEasyCustomFont> = emptyList(),
+    val showElementsDrawer: Boolean = false,
+    val selectedElementId: String? = null,
+    val elementPendingDeletion: PageElementModel? = null,
+    val lastDeletedElement: PageElementModel? = null,
+    val previewZoomScale: Float? = null,
 ) {
     /** Deprecated alias for backwards compatibility during migration. */
     val album: PageSetModel? get() = pageSet
+
+    /** Whether single undo is available for the most recently deleted element. */
+    val canUndoDelete: Boolean get() = lastDeletedElement != null
 
     /** Total count of reference items positioned on the page. */
     val totalReferenceItemsCount: Int

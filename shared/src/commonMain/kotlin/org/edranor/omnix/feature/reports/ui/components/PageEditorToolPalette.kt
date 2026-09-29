@@ -33,6 +33,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.Notes
+import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.automirrored.outlined.ViewQuilt
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.Checklist
@@ -74,6 +75,8 @@ fun PageEditorToolPalette(
     onAddVerticalSpacer: () -> Unit,
     onAddLineBreak: () -> Unit,
     onApplyAutoLayout: () -> Unit = {},
+    canUndo: Boolean = false,
+    onUndo: () -> Unit = {},
     progressModeEnabled: Boolean = false,
     onToggleProgressMode: () -> Unit = {},
     showSpecimenPhotos: Boolean = false,
@@ -131,7 +134,7 @@ fun PageEditorToolPalette(
                     color = MaterialTheme.colorScheme.outlineVariant,
                 )
 
-                // Section 2: Layout & Arrangement (Instant Add + Auto-Layout)
+                // Section 2: Layout Spacers & Line Breaks
                 PaletteToolButton(
                     text = "Add Horizontal Spacer (10mm)",
                     onClick = onAddHorizontalSpacer,
@@ -147,6 +150,19 @@ fun PageEditorToolPalette(
                     onClick = onAddLineBreak,
                     icon = Icons.Outlined.ArrowDownward,
                 )
+
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                )
+
+                // Section 3: History & Layout Automation
+                PaletteToolButton(
+                    text = "Undo Delete (Ctrl+Z)",
+                    onClick = onUndo,
+                    icon = Icons.AutoMirrored.Outlined.Undo,
+                    enabled = canUndo,
+                )
                 PaletteToolButton(
                     text = "Auto-Layout (Arrange Rows)",
                     onClick = onApplyAutoLayout,
@@ -158,7 +174,7 @@ fun PageEditorToolPalette(
                     color = MaterialTheme.colorScheme.outlineVariant,
                 )
 
-                // Section 3: Canvas View Modes
+                // Section 4: Canvas View Modes
                 PaletteToolButton(
                     text = if (progressModeEnabled) "Hide Progress Mode" else "Show Progress Mode",
                     onClick = onToggleProgressMode,
@@ -215,7 +231,9 @@ private fun PaletteToolButton(
         }
 
     val iconTint =
-        if (isActive) {
+        if (!enabled) {
+            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+        } else if (isActive) {
             MaterialTheme.colorScheme.onPrimaryContainer
         } else {
             MaterialTheme.colorScheme.primary

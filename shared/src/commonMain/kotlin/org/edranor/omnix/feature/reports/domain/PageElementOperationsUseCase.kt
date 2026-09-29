@@ -31,26 +31,32 @@ class PageElementOperationsUseCase(
     private val autoLayoutEngine: PageSetAutoLayoutEngine,
 ) {
     /**
-     * Appends collectible items as elements to a page set page.
+     * Appends collectible items as elements to a page set page, optionally after a specific element.
      *
      * @param pageId Target page ID.
      * @param referenceItemIds List of reference item IDs to insert.
+     * @param insertAfterElementId Optional element ID after which new items will be inserted.
      * @return Updated list of [PageElementModel] for the page.
      */
     suspend fun addItems(
         pageId: String,
         referenceItemIds: List<String>,
+        insertAfterElementId: String? = null,
     ): List<PageElementModel> {
         val currentList = pageSetRepository.getElementsForPage(pageId)
-        val maxSeq = currentList.maxOfOrNull { it.sequence } ?: 0L
-        var nextSeq = maxSeq + 1
+        val insertIndex =
+            if (insertAfterElementId != null) {
+                currentList.indexOfFirst { it.id == insertAfterElementId }
+            } else {
+                -1
+            }
 
-        for (refId in referenceItemIds) {
-            val newElem =
+        val newElements =
+            referenceItemIds.map { refId ->
                 PageElementModel(
                     id = "el_" + generateUuidString(),
                     pageId = pageId,
-                    sequence = nextSeq++,
+                    sequence = 0L,
                     elementType = PageElementType.ITEM,
                     referenceItemId = refId,
                     width = null,
@@ -59,13 +65,26 @@ class PageElementOperationsUseCase(
                     hPosition = null,
                     vPosition = null,
                 )
-            pageSetRepository.insertElement(newElem)
+            }
+
+        if (insertIndex != -1) {
+            val list = currentList.toMutableList()
+            list.addAll(insertIndex + 1, newElements)
+            val updated = list.mapIndexed { i, elem -> elem.copy(sequence = i + 1L) }
+            pageSetRepository.savePageElements(pageId, updated)
+            return updated
+        } else {
+            val maxSeq = currentList.maxOfOrNull { it.sequence } ?: 0L
+            var nextSeq = maxSeq + 1
+            for (elem in newElements) {
+                pageSetRepository.insertElement(elem.copy(sequence = nextSeq++))
+            }
+            return pageSetRepository.getElementsForPage(pageId)
         }
-        return pageSetRepository.getElementsForPage(pageId)
     }
 
     /**
-     * Adds an arbitrary element (text, header, spacer, item) to a page.
+     * Adds an arbitrary element (text, header, spacer, item) to a page, optionally after a specific element.
      *
      * @param pageId Target page ID.
      * @param currentElements Current element list.
@@ -84,8 +103,10 @@ class PageElementOperationsUseCase(
      * @param imagePath Optional image URI or local file path for image elements.
      * @param imageCaption Optional caption below the image.
      * @param showBorder Whether to draw a frame/border around the image element.
+     * @param insertAfterElementId Optional element ID after which the new element will be inserted.
      * @return Updated list of [PageElementModel] for the page.
      */
+    @Suppress("LongParameterList")
     suspend fun addElement(
         pageId: String,
         currentElements: List<PageElementModel>,
@@ -104,13 +125,20 @@ class PageElementOperationsUseCase(
         imagePath: String? = null,
         imageCaption: String? = null,
         showBorder: Boolean = false,
+        insertAfterElementId: String? = null,
     ): List<PageElementModel> {
-        val currentSeq = currentElements.maxOfOrNull { it.sequence } ?: 0L
+        val insertIndex =
+            if (insertAfterElementId != null) {
+                currentElements.indexOfFirst { it.id == insertAfterElementId }
+            } else {
+                -1
+            }
+
         val newElement =
             PageElementModel(
                 id = "elem_" + generateUuidString(),
                 pageId = pageId,
-                sequence = currentSeq + 1,
+                sequence = 0L,
                 elementType = type,
                 referenceItemId = referenceItemId,
                 width = width,
@@ -128,8 +156,18 @@ class PageElementOperationsUseCase(
                 imageCaption = imageCaption,
                 showBorder = showBorder,
             )
-        pageSetRepository.insertElement(newElement)
-        return pageSetRepository.getElementsForPage(pageId)
+
+        if (insertIndex != -1) {
+            val list = currentElements.toMutableList()
+            list.add(insertIndex + 1, newElement)
+            val updated = list.mapIndexed { i, elem -> elem.copy(sequence = i + 1L) }
+            pageSetRepository.savePageElements(pageId, updated)
+            return updated
+        } else {
+            val currentSeq = currentElements.maxOfOrNull { it.sequence } ?: 0L
+            pageSetRepository.insertElement(newElement.copy(sequence = currentSeq + 1))
+            return pageSetRepository.getElementsForPage(pageId)
+        }
     }
 
     /**
@@ -145,6 +183,30 @@ class PageElementOperationsUseCase(
     ): List<PageElementModel> {
         pageSetRepository.deleteElement(elementId)
         return pageSetRepository.getElementsForPage(pageId)
+    }
+
+    /**
+     * Restores a previously deleted element back onto a page, re-inserting it in its sequence order.
+     *
+     * @param pageId Parent page ID.
+     * @param element The element model to restore.
+     * @return Updated list of [PageElementModel].
+     */
+    suspend fun restoreElement(
+        pageId: String,
+        element: PageElementModel,
+    ): List<PageElementModel> {
+        val currentElements = pageSetRepository.getElementsForPage(pageId)
+        val list = currentElements.toMutableList()
+        val insertIndex = list.indexOfFirst { it.sequence >= element.sequence }
+        if (insertIndex != -1) {
+            list.add(insertIndex, element)
+        } else {
+            list.add(element)
+        }
+        val updated = list.mapIndexed { i, elem -> elem.copy(sequence = i + 1L) }
+        pageSetRepository.savePageElements(pageId, updated)
+        return updated
     }
 
     /**
