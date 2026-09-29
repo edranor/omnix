@@ -21,7 +21,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -41,14 +40,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.SpaceBar
 import androidx.compose.material.icons.outlined.SwapVert
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -546,7 +540,7 @@ internal fun resolvePageLayout(
 /**
  * Composable that displays an interactive or visual layout preview of a printable page.
  */
-@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PageVisualPreview(
     pageSet: PageSetModel?,
@@ -885,7 +879,7 @@ fun PageVisualPreview(
                             if (showLayoutIndicators) {
                                 VerticalLayoutIndicatorBadge(
                                     icon = Icons.Outlined.ArrowDownward,
-                                    tooltipText = "Line Break (${lb.textAlignment?.code ?: "FS"})",
+                                    contentDescription = "Line Break (${lb.textAlignment?.code ?: "FS"})",
                                     yMm = currentY,
                                     scale = scale,
                                     containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f),
@@ -894,7 +888,7 @@ fun PageVisualPreview(
                                     isBeingDragged = draggingElementId == lb.id,
                                     dragOffset = dragOffset,
                                     dragModifier = createRowDragModifier(lb.id),
-                                    onClick = { onEdit?.invoke(lb) },
+                                    onDoubleClick = onEdit?.let { edit -> { edit(lb) } },
                                     testTag = "preview_linebreak_${lb.id}",
                                 )
                             }
@@ -928,7 +922,7 @@ fun PageVisualPreview(
                         if (showLayoutIndicators) {
                             VerticalLayoutIndicatorBadge(
                                 icon = Icons.Outlined.SwapVert,
-                                tooltipText = "Vertical Spacer: ${vSpace.toInt()}mm",
+                                contentDescription = "Vertical Spacer: ${vSpace.toInt()}mm",
                                 yMm = currentY,
                                 scale = scale,
                                 containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.85f),
@@ -937,7 +931,7 @@ fun PageVisualPreview(
                                 isBeingDragged = draggingElementId == elem.id,
                                 dragOffset = dragOffset,
                                 dragModifier = createRowDragModifier(elem.id),
-                                onClick = { onEdit?.invoke(elem) },
+                                onDoubleClick = onEdit?.let { edit -> { edit(elem) } },
                                 testTag = "preview_vspacer_${elem.id}",
                             )
                         }
@@ -1116,7 +1110,7 @@ fun PageVisualPreview(
 
                             VerticalLayoutIndicatorBadge(
                                 icon = Icons.Outlined.ArrowDownward,
-                                tooltipText = "Line Break (${lb.textAlignment?.code ?: "FS"})",
+                                contentDescription = "Line Break (${lb.textAlignment?.code ?: "FS"})",
                                 yMm = currentY,
                                 scale = scale,
                                 containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f),
@@ -1125,7 +1119,7 @@ fun PageVisualPreview(
                                 isBeingDragged = draggingElementId == lb.id,
                                 dragOffset = dragOffset,
                                 dragModifier = createRowDragModifier(lb.id),
-                                onClick = { onEdit?.invoke(lb) },
+                                onDoubleClick = onEdit?.let { edit -> { edit(lb) } },
                                 testTag = "preview_linebreak_${lb.id}",
                             )
                         }
@@ -1803,6 +1797,16 @@ fun PageVisualPreview(
                                             if (configuredW % 1.0 == 0.0) "${configuredW.toInt()}mm" else "${configuredW}mm"
                                         }
 
+                                    val spacerClickModifier =
+                                        if (onEdit != null) {
+                                            Modifier.combinedClickable(
+                                                onDoubleClick = { onEdit(element) },
+                                                onClick = {},
+                                            )
+                                        } else {
+                                            Modifier
+                                        }
+
                                     Box(
                                         modifier =
                                             Modifier
@@ -1818,7 +1822,7 @@ fun PageVisualPreview(
                                                     shape = RoundedCornerShape(4.dp),
                                                 )
                                                 .pointerHoverIcon(PointerIcon.Hand)
-                                                .clickable { onEdit?.invoke(element) }
+                                                .then(spacerClickModifier)
                                                 .testTag("preview_spacer_${element.id}"),
                                         contentAlignment = Alignment.Center,
                                     ) {
@@ -1945,11 +1949,11 @@ fun PageVisualPreview(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun VerticalLayoutIndicatorBadge(
     icon: ImageVector,
-    tooltipText: String,
+    contentDescription: String,
     yMm: Double,
     scale: Double,
     containerColor: Color,
@@ -1958,7 +1962,7 @@ private fun VerticalLayoutIndicatorBadge(
     isBeingDragged: Boolean,
     dragOffset: Offset,
     dragModifier: Modifier,
-    onClick: () -> Unit,
+    onDoubleClick: (() -> Unit)? = null,
     testTag: String,
 ) {
     val dragTransformModifier =
@@ -1978,39 +1982,36 @@ private fun VerticalLayoutIndicatorBadge(
             Modifier.border(1.dp, borderColor, RoundedCornerShape(4.dp))
         }
 
-    TooltipBox(
-        positionProvider =
-            TooltipDefaults.rememberTooltipPositionProvider(
-                positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
-            ),
-        tooltip = {
-            PlainTooltip {
-                Text(tooltipText)
-            }
-        },
-        state = rememberTooltipState(),
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .offset(x = 2.dp, y = (yMm * scale).dp)
-                    .then(dragTransformModifier)
-                    .size(24.dp)
-                    .background(color = containerColor, shape = RoundedCornerShape(4.dp))
-                    .then(highlightModifier)
-                    .pointerHoverIcon(PointerIcon.Hand)
-                    .clickable(onClick = onClick)
-                    .then(dragModifier)
-                    .testTag(testTag),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = tooltipText,
-                modifier = Modifier.size(14.dp),
-                tint = contentColor,
+    val clickModifier =
+        if (onDoubleClick != null) {
+            Modifier.combinedClickable(
+                onDoubleClick = onDoubleClick,
+                onClick = {},
             )
+        } else {
+            Modifier
         }
+
+    Box(
+        modifier =
+            Modifier
+                .offset(x = 2.dp, y = (yMm * scale).dp)
+                .then(dragTransformModifier)
+                .size(24.dp)
+                .background(color = containerColor, shape = RoundedCornerShape(4.dp))
+                .then(highlightModifier)
+                .pointerHoverIcon(PointerIcon.Hand)
+                .then(clickModifier)
+                .then(dragModifier)
+                .testTag(testTag),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            modifier = Modifier.size(14.dp),
+            tint = contentColor,
+        )
     }
 }
 

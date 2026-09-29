@@ -1737,6 +1737,8 @@ class PageVisualPreviewTest {
         }
 
         composeTestRule.onNodeWithTag("preview_spacer_elem_spacer_test").assertIsDisplayed().performClick()
+        assertNull(editedElement)
+        composeTestRule.onNodeWithTag("preview_spacer_elem_spacer_test").performTouchInput { doubleClick() }
         assertEquals("elem_spacer_test", editedElement?.id)
         assertEquals(15.0, editedElement?.width)
     }
@@ -1765,6 +1767,8 @@ class PageVisualPreviewTest {
         }
 
         composeTestRule.onNodeWithTag("preview_vspacer_elem_vspacer_test").assertIsDisplayed().performClick()
+        assertNull(editedElement)
+        composeTestRule.onNodeWithTag("preview_vspacer_elem_vspacer_test").performTouchInput { doubleClick() }
         assertEquals("elem_vspacer_test", editedElement?.id)
         assertEquals(25.0, editedElement?.height)
     }
@@ -1801,6 +1805,8 @@ class PageVisualPreviewTest {
         }
 
         composeTestRule.onNodeWithTag("preview_linebreak_elem_lb_test").assertIsDisplayed().performClick()
+        assertNull(editedElement)
+        composeTestRule.onNodeWithTag("preview_linebreak_elem_lb_test").performTouchInput { doubleClick() }
         assertEquals("elem_lb_test", editedElement?.id)
     }
 
