@@ -23,6 +23,7 @@ import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontFamily
@@ -1660,5 +1661,146 @@ class PageVisualPreviewTest {
         composeTestRule.onNodeWithText("Clickable Caption").assertIsDisplayed()
         composeTestRule.onNodeWithText("Clickable Caption").performTouchInput { doubleClick() }
         assertEquals("elem_img_caption", editedElement?.id)
+    }
+
+    @Test
+    fun testPageVisualPreview_layoutIndicators_hiddenWhenDisabled() {
+        val spacerElem =
+            PageElementModel(
+                id = "elem_spacer_1",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "SPACER",
+                width = 15.0,
+            )
+        val vspacerElem =
+            PageElementModel(
+                id = "elem_vspacer_1",
+                pageId = "page_1",
+                sequence = 2L,
+                elementType = "VSPACER",
+                height = 20.0,
+            )
+        val lbElem =
+            PageElementModel(
+                id = "elem_lb_1",
+                pageId = "page_1",
+                sequence = 3L,
+                elementType = "LINE_BREAK",
+            )
+        val itemElem =
+            PageElementModel(
+                id = "elem_item_1",
+                pageId = "page_1",
+                sequence = 4L,
+                elementType = "ITEM",
+                width = 25.0,
+                height = 25.0,
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(spacerElem, vspacerElem, lbElem, itemElem),
+                itemDetails = emptyMap(),
+                showLayoutIndicators = false,
+            )
+        }
+
+        composeTestRule.onNodeWithTag("preview_spacer_elem_spacer_1").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("preview_vspacer_elem_vspacer_1").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("preview_linebreak_elem_lb_1").assertDoesNotExist()
+    }
+
+    @Test
+    fun testPageVisualPreview_spacerIndicator_displayedAndClickableWhenEnabled() {
+        var editedElement: PageElementModel? = null
+        val spacerElem =
+            PageElementModel(
+                id = "elem_spacer_test",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "SPACER",
+                width = 15.0,
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(spacerElem),
+                itemDetails = emptyMap(),
+                showLayoutIndicators = true,
+                onEdit = { editedElement = it },
+            )
+        }
+
+        composeTestRule.onNodeWithTag("preview_spacer_elem_spacer_test").assertIsDisplayed().performClick()
+        assertEquals("elem_spacer_test", editedElement?.id)
+        assertEquals(15.0, editedElement?.width)
+    }
+
+    @Test
+    fun testPageVisualPreview_vspacerIndicator_displayedAndClickableWhenEnabled() {
+        var editedElement: PageElementModel? = null
+        val vspacerElem =
+            PageElementModel(
+                id = "elem_vspacer_test",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "VSPACER",
+                height = 25.0,
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(vspacerElem),
+                itemDetails = emptyMap(),
+                showLayoutIndicators = true,
+                onEdit = { editedElement = it },
+            )
+        }
+
+        composeTestRule.onNodeWithTag("preview_vspacer_elem_vspacer_test").assertIsDisplayed().performClick()
+        assertEquals("elem_vspacer_test", editedElement?.id)
+        assertEquals(25.0, editedElement?.height)
+    }
+
+    @Test
+    fun testPageVisualPreview_lineBreakIndicator_displayedAndClickableWhenEnabled() {
+        var editedElement: PageElementModel? = null
+        val lbElem =
+            PageElementModel(
+                id = "elem_lb_test",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "LINE_BREAK",
+            )
+        val itemElem =
+            PageElementModel(
+                id = "elem_item_test",
+                pageId = "page_1",
+                sequence = 2L,
+                elementType = "ITEM",
+                width = 30.0,
+                height = 30.0,
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(lbElem, itemElem),
+                itemDetails = emptyMap(),
+                showLayoutIndicators = true,
+                onEdit = { editedElement = it },
+            )
+        }
+
+        composeTestRule.onNodeWithTag("preview_linebreak_elem_lb_test").assertIsDisplayed().performClick()
+        assertEquals("elem_lb_test", editedElement?.id)
     }
 }

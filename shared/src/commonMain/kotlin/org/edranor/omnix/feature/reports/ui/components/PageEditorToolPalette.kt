@@ -39,6 +39,7 @@ import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PostAdd
+import androidx.compose.material.icons.outlined.SpaceBar
 import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.TextFormat
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -77,6 +78,8 @@ fun PageEditorToolPalette(
     onToggleProgressMode: () -> Unit = {},
     showSpecimenPhotos: Boolean = false,
     onToggleShowSpecimenPhotos: (() -> Unit)? = null,
+    showLayoutIndicators: Boolean = false,
+    onToggleShowLayoutIndicators: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Row(modifier = modifier.fillMaxHeight()) {
@@ -171,6 +174,13 @@ fun PageEditorToolPalette(
                         isActive = showSpecimenPhotos,
                     )
                 }
+
+                PaletteToolButton(
+                    text = if (showLayoutIndicators) "Hide Layout Indicators" else "Show Layout Indicators",
+                    onClick = onToggleShowLayoutIndicators,
+                    icon = Icons.Outlined.SpaceBar,
+                    isActive = showLayoutIndicators,
+                )
             }
         }
         Box(

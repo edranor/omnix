@@ -21,10 +21,13 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,6 +37,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.material.icons.outlined.SpaceBar
+import androidx.compose.material.icons.outlined.SwapVert
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -120,6 +128,7 @@ private data class VisualPreviewRow(
     val elements: List<PageElementModel>,
     val fontFamily: String,
     val fontSizePt: Double,
+    val lineBreakElement: PageElementModel? = null,
 )
 
 /**
@@ -541,6 +550,7 @@ fun PageVisualPreview(
     itemOwnership: Map<String, ItemOwnershipInfo> = emptyMap(),
     progressModeEnabled: Boolean = false,
     showSpecimenPhotos: Boolean = true,
+    showLayoutIndicators: Boolean = false,
     onToggleProgressMode: (() -> Unit)? = null,
     onToggleShowSpecimenPhotos: (() -> Unit)? = null,
     onViewItemDetail: ((String) -> Unit)? = null,
@@ -699,22 +709,41 @@ fun PageVisualPreview(
                 var currentAlignment = "FS"
                 var currentRowFontFamily = defaultRowFontFamily
                 var currentRowFontSize = defaultRowFontSize
+                var currentLineBreak: PageElementModel? = null
 
                 for (element in elements) {
                     when (element.elementType) {
                         PageElementType.LINE_BREAK -> {
-                            if (currentRow.isNotEmpty()) {
-                                rows.add(VisualPreviewRow(currentAlignment, currentRow, currentRowFontFamily, currentRowFontSize))
+                            if (currentRow.isNotEmpty() || currentLineBreak != null) {
+                                rows.add(
+                                    VisualPreviewRow(
+                                        alignment = currentAlignment,
+                                        elements = currentRow,
+                                        fontFamily = currentRowFontFamily,
+                                        fontSizePt = currentRowFontSize,
+                                        lineBreakElement = currentLineBreak,
+                                    ),
+                                )
                                 currentRow = mutableListOf()
                             }
                             currentAlignment = element.textAlignment?.code ?: "FS"
                             currentRowFontFamily = element.fontFamily ?: defaultRowFontFamily
                             currentRowFontSize = element.fontSize ?: defaultRowFontSize
+                            currentLineBreak = element
                         }
                         PageElementType.TEXT, PageElementType.PARAGRAPH -> {
-                            if (currentRow.isNotEmpty()) {
-                                rows.add(VisualPreviewRow(currentAlignment, currentRow, currentRowFontFamily, currentRowFontSize))
+                            if (currentRow.isNotEmpty() || currentLineBreak != null) {
+                                rows.add(
+                                    VisualPreviewRow(
+                                        alignment = currentAlignment,
+                                        elements = currentRow,
+                                        fontFamily = currentRowFontFamily,
+                                        fontSizePt = currentRowFontSize,
+                                        lineBreakElement = currentLineBreak,
+                                    ),
+                                )
                                 currentRow = mutableListOf()
+                                currentLineBreak = null
                             }
                             rows.add(
                                 VisualPreviewRow(
@@ -726,9 +755,18 @@ fun PageVisualPreview(
                             )
                         }
                         PageElementType.VSPACER -> {
-                            if (currentRow.isNotEmpty()) {
-                                rows.add(VisualPreviewRow(currentAlignment, currentRow, currentRowFontFamily, currentRowFontSize))
+                            if (currentRow.isNotEmpty() || currentLineBreak != null) {
+                                rows.add(
+                                    VisualPreviewRow(
+                                        alignment = currentAlignment,
+                                        elements = currentRow,
+                                        fontFamily = currentRowFontFamily,
+                                        fontSizePt = currentRowFontSize,
+                                        lineBreakElement = currentLineBreak,
+                                    ),
+                                )
                                 currentRow = mutableListOf()
+                                currentLineBreak = null
                             }
                             rows.add(
                                 VisualPreviewRow(
@@ -744,8 +782,16 @@ fun PageVisualPreview(
                         }
                     }
                 }
-                if (currentRow.isNotEmpty()) {
-                    rows.add(VisualPreviewRow(currentAlignment, currentRow, currentRowFontFamily, currentRowFontSize))
+                if (currentRow.isNotEmpty() || currentLineBreak != null) {
+                    rows.add(
+                        VisualPreviewRow(
+                            alignment = currentAlignment,
+                            elements = currentRow,
+                            fontFamily = currentRowFontFamily,
+                            fontSizePt = currentRowFontSize,
+                            lineBreakElement = currentLineBreak,
+                        ),
+                    )
                 }
 
                 var lastRowWasText = false
@@ -753,7 +799,52 @@ fun PageVisualPreview(
                 for (previewRow in rows) {
                     val row = previewRow.elements
                     if (row.isEmpty()) {
-                        currentY += 10.0 + vSpacing
+                        val emptyRowHeight = 10.0
+                        if (showLayoutIndicators && previewRow.lineBreakElement != null) {
+                            val lb = previewRow.lineBreakElement
+                            val lbWidthMm = 36.0
+                            val lbHeightMm = 8.0
+                            val lbX = (usableWidth - lbWidthMm) / 2.0
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .offset(x = (lbX * scale).dp, y = (currentY * scale).dp)
+                                        .width((lbWidthMm * scale).dp)
+                                        .height((lbHeightMm * scale).dp)
+                                        .background(
+                                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
+                                            shape = RoundedCornerShape(4.dp),
+                                        )
+                                        .border(
+                                            width = 1.dp,
+                                            color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.7f),
+                                            shape = RoundedCornerShape(4.dp),
+                                        )
+                                        .pointerHoverIcon(PointerIcon.Hand)
+                                        .clickable { onEdit?.invoke(lb) }
+                                        .testTag("preview_linebreak_${lb.id}"),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.ArrowDownward,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(12.dp),
+                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    )
+                                    Text(
+                                        text = "Break (${lb.textAlignment?.code ?: "FS"})",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
+                        currentY += emptyRowHeight + vSpacing
                         continue
                     }
 
@@ -770,6 +861,49 @@ fun PageVisualPreview(
                                 lastElementIndexInElements = elemIdx,
                             ),
                         )
+                        if (showLayoutIndicators) {
+                            val indicatorHeightMm = maxOf(vSpace, 7.0)
+                            val indicatorWidthMm = minOf(usableWidth, 140.0)
+                            val indicatorLeftMm = (usableWidth - indicatorWidthMm) / 2.0
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .offset(x = (indicatorLeftMm * scale).dp, y = (currentY * scale).dp)
+                                        .width((indicatorWidthMm * scale).dp)
+                                        .height((indicatorHeightMm * scale).dp)
+                                        .background(
+                                            color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f),
+                                            shape = RoundedCornerShape(4.dp),
+                                        )
+                                        .border(
+                                            width = 1.dp,
+                                            color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.7f),
+                                            shape = RoundedCornerShape(4.dp),
+                                        )
+                                        .pointerHoverIcon(PointerIcon.Hand)
+                                        .clickable { onEdit?.invoke(elem) }
+                                        .testTag("preview_vspacer_${elem.id}"),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.SwapVert,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(14.dp),
+                                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    )
+                                    Text(
+                                        text = "VSpacer: ${vSpace.toInt()}mm",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
                         currentY = (currentY + vSpace).coerceAtLeast(0.0)
                         continue
                     }
@@ -983,6 +1117,51 @@ fun PageVisualPreview(
                             currentY += vSpacing
                             lastRowWasText = false
                         }
+                        if (showLayoutIndicators && previewRow.lineBreakElement != null) {
+                            val lb = previewRow.lineBreakElement
+                            val lbWidthMm = 36.0
+                            val lbHeightMm = 7.0
+                            val lbX = (usableWidth - lbWidthMm) / 2.0
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .offset(x = (lbX * scale).dp, y = (currentY * scale).dp)
+                                        .width((lbWidthMm * scale).dp)
+                                        .height((lbHeightMm * scale).dp)
+                                        .background(
+                                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
+                                            shape = RoundedCornerShape(4.dp),
+                                        )
+                                        .border(
+                                            width = 1.dp,
+                                            color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.7f),
+                                            shape = RoundedCornerShape(4.dp),
+                                        )
+                                        .pointerHoverIcon(PointerIcon.Hand)
+                                        .clickable { onEdit?.invoke(lb) }
+                                        .testTag("preview_linebreak_${lb.id}"),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.ArrowDownward,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(12.dp),
+                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    )
+                                    Text(
+                                        text = "Break (${lb.textAlignment?.code ?: "FS"})",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                            currentY += lbHeightMm + 2.0
+                        }
                         val alignment = previewRow.alignment
                         val rowFontFamily = previewRow.fontFamily
                         val rowFontSizePt = previewRow.fontSizePt
@@ -1032,8 +1211,16 @@ fun PageVisualPreview(
                                         hasTextBelow = !element.imageCaption.isNullOrBlank()
                                     }
                                     PageElementType.SPACER -> {
-                                        w = element.width ?: 10.0
-                                        if (w < 0) w = 0.0 // Auto spacer acts as a 0-width item
+                                        val configuredW = element.width ?: 10.0
+                                        w =
+                                            if (configuredW < 0) {
+                                                if (showLayoutIndicators) 12.0 else 0.0
+                                            } else {
+                                                configuredW
+                                            }
+                                        if (showLayoutIndicators) {
+                                            h = 10.0
+                                        }
                                     }
                                     PageElementType.TEXT, PageElementType.PARAGRAPH, PageElementType.VSPACER, PageElementType.LINE_BREAK -> {
                                         // Handled in separate rows
@@ -1634,6 +1821,60 @@ fun PageVisualPreview(
                                             maxLines = 1,
                                             softWrap = false,
                                         )
+                                    }
+                                }
+                            } else if (element.elementType == PageElementType.SPACER) {
+                                if (showLayoutIndicators) {
+                                    val spacerWidth = (w * scale).dp
+                                    val spacerHeightMm = if (rowMaxHeight > 0.0) minOf(rowMaxHeight, 20.0) else 10.0
+                                    val spacerYMm = currentY + (rowMaxHeight - spacerHeightMm) / 2.0
+                                    val configuredW = element.width ?: 10.0
+                                    val spacerLabel =
+                                        if (configuredW < 0) {
+                                            "Auto"
+                                        } else {
+                                            if (configuredW % 1.0 == 0.0) "${configuredW.toInt()}mm" else "${configuredW}mm"
+                                        }
+
+                                    Box(
+                                        modifier =
+                                            Modifier
+                                                .offset(x = (currentX * scale).dp, y = (spacerYMm * scale).dp)
+                                                .size(width = spacerWidth, height = (spacerHeightMm * scale).dp)
+                                                .background(
+                                                    color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f),
+                                                    shape = RoundedCornerShape(4.dp),
+                                                )
+                                                .border(
+                                                    width = 1.dp,
+                                                    color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.7f),
+                                                    shape = RoundedCornerShape(4.dp),
+                                                )
+                                                .pointerHoverIcon(PointerIcon.Hand)
+                                                .clickable { onEdit?.invoke(element) }
+                                                .testTag("preview_spacer_${element.id}"),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                            modifier = Modifier.padding(horizontal = 2.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.SpaceBar,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(12.dp),
+                                                tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                                            )
+                                            if (spacerWidth >= 28.dp) {
+                                                Text(
+                                                    text = spacerLabel,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                                    maxLines = 1,
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }

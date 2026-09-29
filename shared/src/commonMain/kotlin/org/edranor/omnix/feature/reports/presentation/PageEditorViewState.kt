@@ -44,6 +44,7 @@ data class ItemOwnershipInfo(
  * @property itemOwnership Map of reference item IDs to ownership and specimen photo info.
  * @property progressModeEnabled Whether visual progress mode (color owned, grayscale missing) is active.
  * @property showSpecimenPhotos Whether to show personal specimen photos instead of catalog photos for owned items.
+ * @property showLayoutIndicators Whether visual layout indicators for spacers and line breaks are displayed.
  * @property pageSet The parent page set model.
  * @property pages All pages in the parent page set.
  * @property message Transient status or notification message.
@@ -65,6 +66,7 @@ data class PageEditorViewState(
     val itemOwnership: Map<String, ItemOwnershipInfo> = emptyMap(),
     val progressModeEnabled: Boolean = false,
     val showSpecimenPhotos: Boolean = true,
+    val showLayoutIndicators: Boolean = false,
     val pageSet: PageSetModel? = null,
     val pages: List<PageModel> = emptyList(),
     val message: String? = null,

@@ -281,4 +281,48 @@ class PageEditorToolPaletteTest {
         composeTestRule.onNodeWithContentDescription("Display Reference Images").assertIsDisplayed().performClick()
         assertEquals(1, count)
     }
+
+    @Test
+    fun testShowLayoutIndicatorsToggleClickDisabled() {
+        var count = 0
+        composeTestRule.setContent {
+            androidx.compose.foundation.layout.Box(modifier = androidx.compose.ui.Modifier.size(width = 80.dp, height = 600.dp)) {
+                PageEditorToolPalette(
+                    onAddCatalogItem = {},
+                    onAddTextArea = {},
+                    onAddParagraph = {},
+                    onAddImage = {},
+                    onAddHorizontalSpacer = {},
+                    onAddVerticalSpacer = {},
+                    onAddLineBreak = {},
+                    showLayoutIndicators = false,
+                    onToggleShowLayoutIndicators = { count++ },
+                )
+            }
+        }
+        composeTestRule.onNodeWithContentDescription("Show Layout Indicators").assertIsDisplayed().performClick()
+        assertEquals(1, count)
+    }
+
+    @Test
+    fun testShowLayoutIndicatorsToggleClickEnabled() {
+        var count = 0
+        composeTestRule.setContent {
+            androidx.compose.foundation.layout.Box(modifier = androidx.compose.ui.Modifier.size(width = 80.dp, height = 600.dp)) {
+                PageEditorToolPalette(
+                    onAddCatalogItem = {},
+                    onAddTextArea = {},
+                    onAddParagraph = {},
+                    onAddImage = {},
+                    onAddHorizontalSpacer = {},
+                    onAddVerticalSpacer = {},
+                    onAddLineBreak = {},
+                    showLayoutIndicators = true,
+                    onToggleShowLayoutIndicators = { count++ },
+                )
+            }
+        }
+        composeTestRule.onNodeWithContentDescription("Hide Layout Indicators").assertIsDisplayed().performClick()
+        assertEquals(1, count)
+    }
 }

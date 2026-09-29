@@ -287,6 +287,12 @@ class PageEditorViewModel(
 
         /** Sets display of collector specimen photos in progress mode. */
         data class SetShowSpecimenPhotos(val show: Boolean) : Action
+
+        /** Toggles display of visual layout indicators for spacers and line breaks. */
+        object ToggleShowLayoutIndicators : Action
+
+        /** Sets display of visual layout indicators for spacers and line breaks. */
+        data class SetShowLayoutIndicators(val enabled: Boolean) : Action
     }
 
     private val activeOwnershipJobs = mutableMapOf<String, kotlinx.coroutines.Job>()
@@ -823,6 +829,8 @@ class PageEditorViewModel(
             is Action.SetProgressMode -> state.copy(progressModeEnabled = action.enabled)
             is Action.ToggleShowSpecimenPhotos -> state.copy(showSpecimenPhotos = !state.showSpecimenPhotos)
             is Action.SetShowSpecimenPhotos -> state.copy(showSpecimenPhotos = action.show)
+            is Action.ToggleShowLayoutIndicators -> state.copy(showLayoutIndicators = !state.showLayoutIndicators)
+            is Action.SetShowLayoutIndicators -> state.copy(showLayoutIndicators = action.enabled)
             else -> state
         }
     }

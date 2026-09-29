@@ -791,4 +791,22 @@ class PageEditorViewModelTest {
             assertFalse(viewModel.state.value.itemOwnership["ref_dual"]?.isOwned == true)
             assertEquals(0, viewModel.state.value.ownedReferenceItemsCount)
         }
+
+    @Test
+    fun testToggleShowLayoutIndicators() =
+        runTest {
+            assertFalse(viewModel.state.value.showLayoutIndicators)
+
+            viewModel.processIntent(PageEditorViewModel.Action.ToggleShowLayoutIndicators)
+            advanceUntilIdle()
+            assertTrue(viewModel.state.value.showLayoutIndicators)
+
+            viewModel.processIntent(PageEditorViewModel.Action.ToggleShowLayoutIndicators)
+            advanceUntilIdle()
+            assertFalse(viewModel.state.value.showLayoutIndicators)
+
+            viewModel.processIntent(PageEditorViewModel.Action.SetShowLayoutIndicators(true))
+            advanceUntilIdle()
+            assertTrue(viewModel.state.value.showLayoutIndicators)
+        }
 }

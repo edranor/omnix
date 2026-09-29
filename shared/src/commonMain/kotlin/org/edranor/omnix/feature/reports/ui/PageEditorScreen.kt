@@ -307,6 +307,9 @@ fun PageEditorScreen(
     val handleToggleShowSpecimenPhotos = {
         viewModel.processIntent(PageEditorViewModel.Action.ToggleShowSpecimenPhotos)
     }
+    val handleToggleShowLayoutIndicators = {
+        viewModel.processIntent(PageEditorViewModel.Action.ToggleShowLayoutIndicators)
+    }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -362,6 +365,8 @@ fun PageEditorScreen(
                         onToggleProgressMode = handleToggleProgressMode,
                         showSpecimenPhotos = state.showSpecimenPhotos,
                         onToggleShowSpecimenPhotos = handleToggleShowSpecimenPhotos,
+                        showLayoutIndicators = state.showLayoutIndicators,
+                        onToggleShowLayoutIndicators = handleToggleShowLayoutIndicators,
                     )
                     PageVisualPreview(
                         pageSet = pageSet,
@@ -371,6 +376,7 @@ fun PageEditorScreen(
                         itemOwnership = state.itemOwnership,
                         progressModeEnabled = state.progressModeEnabled,
                         showSpecimenPhotos = state.showSpecimenPhotos,
+                        showLayoutIndicators = state.showLayoutIndicators,
                         onToggleProgressMode = { viewModel.processIntent(PageEditorViewModel.Action.ToggleProgressMode) },
                         onToggleShowSpecimenPhotos = { viewModel.processIntent(PageEditorViewModel.Action.ToggleShowSpecimenPhotos) },
                         onViewItemDetail = onViewItemDetail,
@@ -412,6 +418,7 @@ fun PageEditorScreen(
                                     itemOwnership = state.itemOwnership,
                                     progressModeEnabled = state.progressModeEnabled,
                                     showSpecimenPhotos = state.showSpecimenPhotos,
+                                    showLayoutIndicators = state.showLayoutIndicators,
                                     onToggleProgressMode = { viewModel.processIntent(PageEditorViewModel.Action.ToggleProgressMode) },
                                     onToggleShowSpecimenPhotos = {
                                         viewModel.processIntent(
@@ -446,6 +453,8 @@ fun PageEditorScreen(
                                     onToggleProgressMode = handleToggleProgressMode,
                                     showSpecimenPhotos = state.showSpecimenPhotos,
                                     onToggleShowSpecimenPhotos = handleToggleShowSpecimenPhotos,
+                                    showLayoutIndicators = state.showLayoutIndicators,
+                                    onToggleShowLayoutIndicators = handleToggleShowLayoutIndicators,
                                 )
                             }
                         } else {
@@ -476,6 +485,8 @@ fun PageEditorScreen(
                                     onToggleProgressMode = handleToggleProgressMode,
                                     showSpecimenPhotos = state.showSpecimenPhotos,
                                     onToggleShowSpecimenPhotos = handleToggleShowSpecimenPhotos,
+                                    showLayoutIndicators = state.showLayoutIndicators,
+                                    onToggleShowLayoutIndicators = handleToggleShowLayoutIndicators,
                                 )
                             }
                         }
