@@ -108,8 +108,11 @@ $$\text{Internal } (\texttt{camelCase} \text{ / } \texttt{aaaBbbCcc}) \longleftr
 
 #### Schema Definition & Explicit Nomenclature (`composeResources/files/schema`)
 
-Omnix maintains a single source of truth for collectible item attributes and report metadata under `shared/src/commonMain/composeResources/files/schema/`, completely separated from report templates in `files/reports/`:
-- **`files/schema/item_attributes.json`**: The single source of truth defining all collectible item attributes across database queries, search syntax, and report templates. Loaded via `ItemAttributeDefinition.kt` and consumed by both `QueryColumnRegistry.kt` (for search parsing) and `ReportFieldDefinition.kt` (filtered by `in_reports: true` for report templates).
+Omnix maintains a single source of truth for collectible item attributes, screen layout fields, and report metadata under `shared/src/commonMain/composeResources/files/schema/`, completely separated from report templates in `files/reports/`:
+- **`files/schema/item_attributes.json`**: The single source of truth defining all collectible item attributes across database queries, search syntax, screen layouts (inventory table columns and field definitions), and report templates. Loaded via `ItemAttributeDefinition.kt` and consumed by:
+  - `QueryColumnRegistry.kt` (for search syntax and SQL parsing)
+  - `ReportFieldDefinition.kt` (filtered by `in_reports: true` for report templates)
+  - `InventoryFieldDefinition.kt` (filtered by `in_inventory_layout: true` and ordered by `inventory_layout_order` for inventory table columns and custom field definitions)
 - **`files/schema/report_variables.json`**: Dedicated metadata file for non-item report variables: report metadata (`report.name`, `report.generatedAt`), currency context (`currency.code`, `currency.symbol`), aggregated summary totals (`summary.totalItems`, `summary.totalPurchaseCost`), and Pebble/Jinja control flow snippets (`loop_items`, `if_owned`).
 
 In these schemas, attributes define both representations explicitly using clear, unambiguous properties:

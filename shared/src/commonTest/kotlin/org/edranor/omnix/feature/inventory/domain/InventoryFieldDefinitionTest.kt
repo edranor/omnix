@@ -29,11 +29,14 @@ class InventoryFieldDefinitionTest {
 
     @Test
     fun testRawJsonLoadsAndContainsExpectedFields() {
-        val rawJson = InventoryFieldDefinition.loadInventoryFieldsJson()
-        assertTrue(rawJson.isNotBlank(), "Raw inventory fields JSON should not be blank")
+        val rawJson = InventoryFieldDefinition.loadItemAttributesJson()
+        assertTrue(rawJson.isNotBlank(), "Raw item attributes JSON should not be blank")
 
-        val parsedFields = json.decodeFromString<List<InventoryFieldDefinition>>(rawJson)
-        assertEquals(16, parsedFields.size, "Expected exactly 16 default inventory fields in JSON")
+        val parsedAttributes =
+            org.edranor.omnix.feature.catalog.domain.ItemAttributeDefinition.parseItemAttributes(rawJson)
+        val inventoryFields = parsedAttributes.filter { it.inInventoryLayout }
+        assertEquals(16, inventoryFields.size, "Expected exactly 16 default inventory fields in item attributes JSON")
+        assertEquals(rawJson, InventoryFieldDefinition.loadInventoryFieldsJson())
     }
 
     @Test

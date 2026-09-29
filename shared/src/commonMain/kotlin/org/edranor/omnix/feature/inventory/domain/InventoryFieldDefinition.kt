@@ -29,12 +29,18 @@ data class InventoryFieldDefinition(
         private val json = Json { ignoreUnknownKeys = true }
 
         /**
-         * Reads the raw JSON content of the built-in default inventory fields resource.
+         * Reads the raw JSON content of the canonical item attributes resource.
          */
-        fun loadInventoryFieldsJson(): String =
+        fun loadItemAttributesJson(): String =
             runBlocking {
-                Res.readBytes("files/inventory/inventory_fields.json").decodeToString()
+                Res.readBytes("files/schema/item_attributes.json").decodeToString()
             }
+
+        /**
+         * Reads the raw JSON content of the built-in default inventory fields resource (legacy alias).
+         */
+        @Deprecated("Use loadItemAttributesJson instead", ReplaceWith("loadItemAttributesJson()"))
+        fun loadInventoryFieldsJson(): String = loadItemAttributesJson()
 
         /**
          * Parses a JSON string containing a list of [InventoryFieldDefinition] instances.
@@ -55,7 +61,14 @@ data class InventoryFieldDefinition(
          */
         val DEFAULT_INVENTORY_FIELDS: List<InventoryFieldDefinition> by lazy {
             try {
-                parseInventoryFields(loadInventoryFieldsJson())
+                val jsonStr = loadItemAttributesJson()
+                val attrs =
+                    org.edranor.omnix.feature.catalog.domain.ItemAttributeDefinition
+                        .parseItemAttributes(jsonStr)
+                        .filter { it.inInventoryLayout }
+                        .sortedBy { it.inventoryLayoutOrder ?: Int.MAX_VALUE }
+                        .map { it.toInventoryFieldDefinition() }
+                attrs.ifEmpty { FALLBACK_INVENTORY_FIELDS }
             } catch (_: Exception) {
                 FALLBACK_INVENTORY_FIELDS
             }

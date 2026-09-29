@@ -19,7 +19,12 @@
     "in_reports": true,
     "description": "Dealer, auction house, collector, or acquisition source",
     "example": "Stanley Gibbons Auction",
-    "snippet": "{{ item.acquiredFrom }}"
+    "snippet": "{{ item.acquiredFrom }}",
+    "in_inventory_layout": true,
+    "inventory_layout_order": 6,
+    "inventory_field_name": "Acquired From",
+    "inventory_field_label": "Acquired From",
+    "core_mapping": "acquired_from"
   },
   {
     "external_name": "acquisition_date",
@@ -41,7 +46,12 @@
     "in_reports": true,
     "description": "Date item was acquired (YYYY-MM-DD)",
     "example": "2024-05-12",
-    "snippet": "{{ item.acquisitionDate }}"
+    "snippet": "{{ item.acquisitionDate }}",
+    "in_inventory_layout": true,
+    "inventory_layout_order": 12,
+    "inventory_field_name": "Acquisition Date",
+    "inventory_field_label": "Acquisition Date",
+    "core_mapping": "acquisition_date"
   },
   {
     "external_name": "catalog_code",
@@ -113,7 +123,12 @@
     "in_reports": true,
     "description": "Condition abbreviation code",
     "example": "MNH",
-    "snippet": "{{ item.conditionCode }}"
+    "snippet": "{{ item.conditionCode }}",
+    "in_inventory_layout": true,
+    "inventory_layout_order": 14,
+    "inventory_field_name": "Condition Code",
+    "inventory_field_label": "Condition Code",
+    "core_mapping": "condition_code"
   },
   {
     "external_name": "condition_name",
@@ -139,7 +154,12 @@
     "in_reports": true,
     "description": "Full name of the condition grade",
     "example": "Mint Never Hinged",
-    "snippet": "{{ item.conditionName }}"
+    "snippet": "{{ item.conditionName }}",
+    "in_inventory_layout": true,
+    "inventory_layout_order": 15,
+    "inventory_field_name": "Condition Name",
+    "inventory_field_label": "Condition Name",
+    "core_mapping": "condition_name"
   },
   {
     "external_name": "country_name",
@@ -293,7 +313,12 @@
     "in_reports": true,
     "description": "Physical quantity or specimen count",
     "example": "1",
-    "snippet": "{{ item.quantity }}"
+    "snippet": "{{ item.quantity }}",
+    "in_inventory_layout": true,
+    "inventory_layout_order": 2,
+    "inventory_field_name": "Quantity",
+    "inventory_field_label": "Quantity",
+    "core_mapping": "quantity"
   },
   {
     "external_name": "reference_id",
@@ -341,7 +366,12 @@
     "label": "Status (OWNED/WANTED/etc)",
     "description": "Inventory status: OWNED, WANTED, IN_TRANSIT, SOLD, TRADED, FOR_SALE",
     "example": "OWNED",
-    "snippet": "{{ item.status }}"
+    "snippet": "{{ item.status }}",
+    "in_inventory_layout": true,
+    "inventory_layout_order": 3,
+    "inventory_field_name": "Inventory Status",
+    "inventory_field_label": "Status",
+    "core_mapping": "inventory_status"
   },
   {
     "external_name": "location_name",
@@ -364,7 +394,12 @@
     "label": "Storage Location",
     "description": "Physical storage container, album, or vault location",
     "example": "Red Binder #1",
-    "snippet": "{{ item.locationName }}"
+    "snippet": "{{ item.locationName }}",
+    "in_inventory_layout": true,
+    "inventory_layout_order": 1,
+    "inventory_field_name": "Location",
+    "inventory_field_label": "Location",
+    "core_mapping": "location"
   },
   {
     "external_name": "title",
@@ -406,7 +441,12 @@
     "in_reports": true,
     "description": "Date item was sold or disposed (YYYY-MM-DD)",
     "example": "2026-01-15",
-    "snippet": "{{ item.soldDate }}"
+    "snippet": "{{ item.soldDate }}",
+    "in_inventory_layout": true,
+    "inventory_layout_order": 8,
+    "inventory_field_name": "Sold Date",
+    "inventory_field_label": "Sold Date",
+    "core_mapping": "sold_date"
   },
   {
     "external_name": "sold_to",
@@ -449,7 +489,12 @@
     "in_reports": true,
     "description": "Notes regarding sale, trade, or disposal",
     "example": "Traded for 1948 Silver Wedding \u00a31",
-    "snippet": "{{ item.dispositionNotes }}"
+    "snippet": "{{ item.dispositionNotes }}",
+    "in_inventory_layout": true,
+    "inventory_layout_order": 9,
+    "inventory_field_name": "Disposition Notes",
+    "inventory_field_label": "Disposition Notes",
+    "core_mapping": "disposition_notes"
   },
   {
     "external_name": "details",
@@ -514,7 +559,12 @@
     "in_reports": true,
     "description": "Current market or catalog replacement value",
     "example": "28.50",
-    "snippet": "{{ item.currentValue }}"
+    "snippet": "{{ item.currentValue }}",
+    "in_inventory_layout": true,
+    "inventory_layout_order": 5,
+    "inventory_field_name": "Current Value",
+    "inventory_field_label": "Current Value",
+    "core_mapping": "current_value"
   },
   {
     "external_name": "purchase_price",
@@ -536,7 +586,12 @@
     "in_reports": true,
     "description": "Cost paid when acquiring the item",
     "example": "15.00",
-    "snippet": "{{ item.purchasePrice }}"
+    "snippet": "{{ item.purchasePrice }}",
+    "in_inventory_layout": true,
+    "inventory_layout_order": 4,
+    "inventory_field_name": "Purchase Price",
+    "inventory_field_label": "Purchase Price",
+    "core_mapping": "purchase_price"
   },
   {
     "external_name": "realized_gain_loss",
@@ -558,7 +613,12 @@
     "in_reports": true,
     "description": "Net profit or loss realized upon disposal",
     "example": "16.50",
-    "snippet": "{{ item.realizedGainLoss }}"
+    "snippet": "{{ item.realizedGainLoss }}",
+    "in_inventory_layout": true,
+    "inventory_layout_order": 10,
+    "inventory_field_name": "Gain / Loss",
+    "inventory_field_label": "Gain / Loss",
+    "core_mapping": "realized_gain_loss"
   },
   {
     "external_name": "sold_price",
@@ -579,7 +639,12 @@
     "in_reports": true,
     "description": "Realized sale proceeds",
     "example": "35.00",
-    "snippet": "{{ item.soldPrice }}"
+    "snippet": "{{ item.soldPrice }}",
+    "in_inventory_layout": true,
+    "inventory_layout_order": 7,
+    "inventory_field_name": "Sold Price",
+    "inventory_field_label": "Sold Price",
+    "core_mapping": "sold_price"
   },
   {
     "external_name": "unrealized_gain_loss",
@@ -601,7 +666,12 @@
     "in_reports": true,
     "description": "Current value minus total acquisition cost",
     "example": "10.00",
-    "snippet": "{{ item.unrealizedGainLoss }}"
+    "snippet": "{{ item.unrealizedGainLoss }}",
+    "in_inventory_layout": true,
+    "inventory_layout_order": 11,
+    "inventory_field_name": "Unrealized Gain / Loss",
+    "inventory_field_label": "Unrealized Gain / Loss",
+    "core_mapping": "unrealized_gain_loss"
   },
   {
     "external_name": "cert_number",
@@ -1510,6 +1580,40 @@
       "grade"
     ],
     "user_facing": true,
-    "in_reports": false
+    "in_reports": false,
+    "in_inventory_layout": true,
+    "inventory_layout_order": 13,
+    "inventory_field_name": "Condition",
+    "inventory_field_label": "Condition",
+    "core_mapping": "condition"
+  },
+  {
+    "external_name": "notes",
+    "internal_name": "notes",
+    "display_label": "Notes",
+    "canonical_field": "notes",
+    "type": "string",
+    "scope": "INVENTORY",
+    "entity_group": "Inventory",
+    "section": "Core Collectible Attributes",
+    "sql_expression": "notes",
+    "table_name": "inventory_item_view",
+    "aliases": [
+      "notes",
+      "note",
+      "remarks",
+      "remark",
+      "comment",
+      "comments",
+      "inventory_notes",
+      "inventory notes"
+    ],
+    "user_facing": true,
+    "in_reports": false,
+    "in_inventory_layout": true,
+    "inventory_layout_order": 16,
+    "inventory_field_name": "Notes",
+    "inventory_field_label": "Notes",
+    "core_mapping": "notes"
   }
 ]
