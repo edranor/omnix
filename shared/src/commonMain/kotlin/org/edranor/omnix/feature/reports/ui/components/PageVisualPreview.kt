@@ -41,9 +41,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.SpaceBar
 import androidx.compose.material.icons.outlined.SwapVert
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -60,6 +65,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
@@ -540,7 +546,7 @@ internal fun resolvePageLayout(
 /**
  * Composable that displays an interactive or visual layout preview of a printable page.
  */
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun PageVisualPreview(
     pageSet: PageSetModel?,
@@ -796,52 +802,101 @@ fun PageVisualPreview(
 
                 var lastRowWasText = false
 
+                val createRowDragModifier: (String) -> Modifier = { elemId ->
+                    if (onReorder != null) {
+                        Modifier.pointerInput(elemId) {
+                            detectDragGestures(
+                                onDragStart = { startOffset ->
+                                    dragStartPointer = startOffset
+                                    draggingElementId = elemId
+                                    dragOffset = Offset.Zero
+                                    activeRowInsertionSlot = null
+                                    activeInsertionSlot = null
+                                },
+                                onDrag = { change, dragAmount ->
+                                    change.consume()
+                                    dragOffset += dragAmount
+                                    val startBounds = itemBoundsMap[elemId]
+                                    if (startBounds != null && pxPerMm > 0f) {
+                                        val pointerYPx = startBounds.top + dragStartPointer.y + dragOffset.y
+                                        val pointerYMm = pointerYPx / pxPerMm
+                                        activeRowInsertionSlot =
+                                            findRowInsertionSlot(
+                                                pointerYMm.toDouble(),
+                                                pageRowSlots,
+                                                pageRowCentersY,
+                                            )
+                                    }
+                                },
+                                onDragEnd = {
+                                    val fromId = draggingElementId
+                                    val slot = activeRowInsertionSlot
+                                    if (fromId != null && slot != null) {
+                                        val fromIndex = elements.indexOfFirst { it.id == fromId }
+                                        val desiredIndex = slot.desiredInsertIndexInElements
+                                        val toIndex =
+                                            if (desiredIndex > fromIndex) desiredIndex - 1 else desiredIndex
+                                        if (fromIndex != -1 && toIndex != -1 && fromIndex != toIndex) {
+                                            onReorder(fromIndex, toIndex)
+                                        }
+                                    }
+                                    draggingElementId = null
+                                    dragOffset = Offset.Zero
+                                    activeRowInsertionSlot = null
+                                },
+                                onDragCancel = {
+                                    draggingElementId = null
+                                    dragOffset = Offset.Zero
+                                    activeRowInsertionSlot = null
+                                },
+                            )
+                        }
+                    } else {
+                        Modifier
+                    }
+                }
+
                 for (previewRow in rows) {
                     val row = previewRow.elements
                     if (row.isEmpty()) {
                         val emptyRowHeight = 10.0
-                        if (showLayoutIndicators && previewRow.lineBreakElement != null) {
-                            val lb = previewRow.lineBreakElement
-                            val lbWidthMm = 36.0
-                            val lbHeightMm = 8.0
-                            val lbX = (usableWidth - lbWidthMm) / 2.0
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .offset(x = (lbX * scale).dp, y = (currentY * scale).dp)
-                                        .width((lbWidthMm * scale).dp)
-                                        .height((lbHeightMm * scale).dp)
-                                        .background(
-                                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
-                                            shape = RoundedCornerShape(4.dp),
-                                        )
-                                        .border(
-                                            width = 1.dp,
-                                            color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.7f),
-                                            shape = RoundedCornerShape(4.dp),
-                                        )
-                                        .pointerHoverIcon(PointerIcon.Hand)
-                                        .clickable { onEdit?.invoke(lb) }
-                                        .testTag("preview_linebreak_${lb.id}"),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.ArrowDownward,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(12.dp),
-                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    )
-                                    Text(
-                                        text = "Break (${lb.textAlignment?.code ?: "FS"})",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        maxLines = 1,
-                                    )
-                                }
+                        val lb = previewRow.lineBreakElement
+                        if (lb != null) {
+                            val elemIdx = elements.indexOfFirst { it.id == lb.id }
+                            if (elemIdx != -1) {
+                                allRowLayoutInfos.add(
+                                    VisualPreviewRowLayoutInfo(
+                                        yMm = currentY,
+                                        heightMm = emptyRowHeight,
+                                        firstElementIndexInElements = elemIdx,
+                                        lastElementIndexInElements = elemIdx,
+                                    ),
+                                )
+                            }
+                            val lbBounds =
+                                Rect(
+                                    left = with(density) { 2.dp.toPx() },
+                                    top = with(density) { (currentY * scale).dp.toPx() },
+                                    right = with(density) { 26.dp.toPx() },
+                                    bottom = with(density) { (currentY * scale).dp.toPx() + 24.dp.toPx() },
+                                )
+                            itemBoundsMap[lb.id] = lbBounds
+
+                            if (showLayoutIndicators) {
+                                VerticalLayoutIndicatorBadge(
+                                    icon = Icons.Outlined.ArrowDownward,
+                                    tooltipText = "Line Break (${lb.textAlignment?.code ?: "FS"})",
+                                    yMm = currentY,
+                                    scale = scale,
+                                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f),
+                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    borderColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.8f),
+                                    isBeingDragged = draggingElementId == lb.id,
+                                    dragOffset = dragOffset,
+                                    dragModifier = createRowDragModifier(lb.id),
+                                    onClick = { onEdit?.invoke(lb) },
+                                    testTag = "preview_linebreak_${lb.id}",
+                                )
                             }
                         }
                         currentY += emptyRowHeight + vSpacing
@@ -861,48 +916,30 @@ fun PageVisualPreview(
                                 lastElementIndexInElements = elemIdx,
                             ),
                         )
+                        val vSpacerBounds =
+                            Rect(
+                                left = with(density) { 2.dp.toPx() },
+                                top = with(density) { (currentY * scale).dp.toPx() },
+                                right = with(density) { 26.dp.toPx() },
+                                bottom = with(density) { ((currentY + vSpace) * scale).dp.toPx() },
+                            )
+                        itemBoundsMap[elem.id] = vSpacerBounds
+
                         if (showLayoutIndicators) {
-                            val indicatorHeightMm = maxOf(vSpace, 7.0)
-                            val indicatorWidthMm = minOf(usableWidth, 140.0)
-                            val indicatorLeftMm = (usableWidth - indicatorWidthMm) / 2.0
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .offset(x = (indicatorLeftMm * scale).dp, y = (currentY * scale).dp)
-                                        .width((indicatorWidthMm * scale).dp)
-                                        .height((indicatorHeightMm * scale).dp)
-                                        .background(
-                                            color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f),
-                                            shape = RoundedCornerShape(4.dp),
-                                        )
-                                        .border(
-                                            width = 1.dp,
-                                            color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.7f),
-                                            shape = RoundedCornerShape(4.dp),
-                                        )
-                                        .pointerHoverIcon(PointerIcon.Hand)
-                                        .clickable { onEdit?.invoke(elem) }
-                                        .testTag("preview_vspacer_${elem.id}"),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.SwapVert,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(14.dp),
-                                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    )
-                                    Text(
-                                        text = "VSpacer: ${vSpace.toInt()}mm",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                        maxLines = 1,
-                                    )
-                                }
-                            }
+                            VerticalLayoutIndicatorBadge(
+                                icon = Icons.Outlined.SwapVert,
+                                tooltipText = "Vertical Spacer: ${vSpace.toInt()}mm",
+                                yMm = currentY,
+                                scale = scale,
+                                containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.85f),
+                                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                borderColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.8f),
+                                isBeingDragged = draggingElementId == elem.id,
+                                dragOffset = dragOffset,
+                                dragModifier = createRowDragModifier(elem.id),
+                                onClick = { onEdit?.invoke(elem) },
+                                testTag = "preview_vspacer_${elem.id}",
+                            )
                         }
                         currentY = (currentY + vSpace).coerceAtLeast(0.0)
                         continue
@@ -998,58 +1035,7 @@ fun PageVisualPreview(
                                 Modifier
                             }
 
-                        val rowDragModifier =
-                            if (onReorder != null) {
-                                Modifier.pointerInput(element.id) {
-                                    detectDragGestures(
-                                        onDragStart = { startOffset ->
-                                            dragStartPointer = startOffset
-                                            draggingElementId = element.id
-                                            dragOffset = Offset.Zero
-                                            activeRowInsertionSlot = null
-                                            activeInsertionSlot = null
-                                        },
-                                        onDrag = { change, dragAmount ->
-                                            change.consume()
-                                            dragOffset += dragAmount
-                                            val startBounds = itemBoundsMap[element.id]
-                                            if (startBounds != null && pxPerMm > 0f) {
-                                                val pointerYPx = startBounds.top + dragStartPointer.y + dragOffset.y
-                                                val pointerYMm = pointerYPx / pxPerMm
-                                                activeRowInsertionSlot =
-                                                    findRowInsertionSlot(
-                                                        pointerYMm.toDouble(),
-                                                        pageRowSlots,
-                                                        pageRowCentersY,
-                                                    )
-                                            }
-                                        },
-                                        onDragEnd = {
-                                            val fromId = draggingElementId
-                                            val slot = activeRowInsertionSlot
-                                            if (fromId != null && slot != null) {
-                                                val fromIndex = elements.indexOfFirst { it.id == fromId }
-                                                val desiredIndex = slot.desiredInsertIndexInElements
-                                                val toIndex =
-                                                    if (desiredIndex > fromIndex) desiredIndex - 1 else desiredIndex
-                                                if (fromIndex != -1 && toIndex != -1 && fromIndex != toIndex) {
-                                                    onReorder(fromIndex, toIndex)
-                                                }
-                                            }
-                                            draggingElementId = null
-                                            dragOffset = Offset.Zero
-                                            activeRowInsertionSlot = null
-                                        },
-                                        onDragCancel = {
-                                            draggingElementId = null
-                                            dragOffset = Offset.Zero
-                                            activeRowInsertionSlot = null
-                                        },
-                                    )
-                                }
-                            } else {
-                                Modifier
-                            }
+                        val rowDragModifier = createRowDragModifier(element.id)
 
                         val rowHoverModifier =
                             if (onReorder != null || onEdit != null) {
@@ -1119,48 +1105,29 @@ fun PageVisualPreview(
                         }
                         if (showLayoutIndicators && previewRow.lineBreakElement != null) {
                             val lb = previewRow.lineBreakElement
-                            val lbWidthMm = 36.0
-                            val lbHeightMm = 7.0
-                            val lbX = (usableWidth - lbWidthMm) / 2.0
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .offset(x = (lbX * scale).dp, y = (currentY * scale).dp)
-                                        .width((lbWidthMm * scale).dp)
-                                        .height((lbHeightMm * scale).dp)
-                                        .background(
-                                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
-                                            shape = RoundedCornerShape(4.dp),
-                                        )
-                                        .border(
-                                            width = 1.dp,
-                                            color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.7f),
-                                            shape = RoundedCornerShape(4.dp),
-                                        )
-                                        .pointerHoverIcon(PointerIcon.Hand)
-                                        .clickable { onEdit?.invoke(lb) }
-                                        .testTag("preview_linebreak_${lb.id}"),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.ArrowDownward,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(12.dp),
-                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    )
-                                    Text(
-                                        text = "Break (${lb.textAlignment?.code ?: "FS"})",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        maxLines = 1,
-                                    )
-                                }
-                            }
-                            currentY += lbHeightMm + 2.0
+                            val lbBounds =
+                                Rect(
+                                    left = with(density) { 2.dp.toPx() },
+                                    top = with(density) { (currentY * scale).dp.toPx() },
+                                    right = with(density) { 26.dp.toPx() },
+                                    bottom = with(density) { (currentY * scale).dp.toPx() + 24.dp.toPx() },
+                                )
+                            itemBoundsMap[lb.id] = lbBounds
+
+                            VerticalLayoutIndicatorBadge(
+                                icon = Icons.Outlined.ArrowDownward,
+                                tooltipText = "Line Break (${lb.textAlignment?.code ?: "FS"})",
+                                yMm = currentY,
+                                scale = scale,
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f),
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                borderColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.8f),
+                                isBeingDragged = draggingElementId == lb.id,
+                                dragOffset = dragOffset,
+                                dragModifier = createRowDragModifier(lb.id),
+                                onClick = { onEdit?.invoke(lb) },
+                                testTag = "preview_linebreak_${lb.id}",
+                            )
                         }
                         val alignment = previewRow.alignment
                         val rowFontFamily = previewRow.fontFamily
@@ -1974,6 +1941,75 @@ fun PageVisualPreview(
                     )
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun VerticalLayoutIndicatorBadge(
+    icon: ImageVector,
+    tooltipText: String,
+    yMm: Double,
+    scale: Double,
+    containerColor: Color,
+    contentColor: Color,
+    borderColor: Color,
+    isBeingDragged: Boolean,
+    dragOffset: Offset,
+    dragModifier: Modifier,
+    onClick: () -> Unit,
+    testTag: String,
+) {
+    val dragTransformModifier =
+        if (isBeingDragged) {
+            Modifier
+                .offset { IntOffset(dragOffset.x.roundToInt(), dragOffset.y.roundToInt()) }
+                .zIndex(100f)
+                .alpha(0.85f)
+        } else {
+            Modifier.zIndex(10f)
+        }
+
+    val highlightModifier =
+        if (isBeingDragged) {
+            Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp))
+        } else {
+            Modifier.border(1.dp, borderColor, RoundedCornerShape(4.dp))
+        }
+
+    TooltipBox(
+        positionProvider =
+            TooltipDefaults.rememberTooltipPositionProvider(
+                positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+            ),
+        tooltip = {
+            PlainTooltip {
+                Text(tooltipText)
+            }
+        },
+        state = rememberTooltipState(),
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .offset(x = 2.dp, y = (yMm * scale).dp)
+                    .then(dragTransformModifier)
+                    .size(24.dp)
+                    .background(color = containerColor, shape = RoundedCornerShape(4.dp))
+                    .then(highlightModifier)
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .clickable(onClick = onClick)
+                    .then(dragModifier)
+                    .testTag(testTag),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = tooltipText,
+                modifier = Modifier.size(14.dp),
+                tint = contentColor,
+            )
         }
     }
 }

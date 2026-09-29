@@ -204,6 +204,18 @@ fun PageEditorDialogOrchestrator(
                 onShowAddTextDialogChange(false)
                 onEditingElementIdChange(null)
             },
+            onDelete =
+                if (editingElementId != null) {
+                    {
+                        val idToDelete = editingElementId
+                        viewModel.processIntent(PageEditorViewModel.Action.DeleteElement(idToDelete))
+                        onNewTextContentChange("")
+                        onShowAddTextDialogChange(false)
+                        onEditingElementIdChange(null)
+                    }
+                } else {
+                    null
+                },
         )
     }
 
@@ -262,6 +274,21 @@ fun PageEditorDialogOrchestrator(
                 onShowAddParagraphDialogChange(false)
                 onEditingElementIdChange(null)
             },
+            onDelete =
+                if (editingElementId != null) {
+                    {
+                        val idToDelete = editingElementId
+                        viewModel.processIntent(PageEditorViewModel.Action.DeleteElement(idToDelete))
+                        onNewParagraphContentChange("")
+                        onNewParagraphPaddingChange("")
+                        onNewParagraphRightPaddingChange("")
+                        onNewParagraphVSpaceChange("")
+                        onShowAddParagraphDialogChange(false)
+                        onEditingElementIdChange(null)
+                    }
+                } else {
+                    null
+                },
         )
     }
 
@@ -325,6 +352,23 @@ fun PageEditorDialogOrchestrator(
                 onShowAddImageDialogChange(false)
                 onEditingElementIdChange(null)
             },
+            onDelete =
+                if (editingElementId != null) {
+                    {
+                        val idToDelete = editingElementId
+                        viewModel.processIntent(PageEditorViewModel.Action.DeleteElement(idToDelete))
+                        onNewImagePathChange("")
+                        onNewImageReferenceItemIdChange(null)
+                        onNewImageWidthChange("")
+                        onNewImageHeightChange("")
+                        onNewImageCaptionChange("")
+                        onNewImageShowBorderChange(false)
+                        onShowAddImageDialogChange(false)
+                        onEditingElementIdChange(null)
+                    }
+                } else {
+                    null
+                },
         )
     }
 
@@ -354,6 +398,18 @@ fun PageEditorDialogOrchestrator(
                 onShowAddSpacerDialogChange(false)
                 onEditingElementIdChange(null)
             },
+            onDelete =
+                if (editingElementId != null) {
+                    {
+                        val idToDelete = editingElementId
+                        viewModel.processIntent(PageEditorViewModel.Action.DeleteElement(idToDelete))
+                        onNewSpacerWidthChange("10.0")
+                        onShowAddSpacerDialogChange(false)
+                        onEditingElementIdChange(null)
+                    }
+                } else {
+                    null
+                },
         )
     }
 
@@ -383,6 +439,18 @@ fun PageEditorDialogOrchestrator(
                 onShowAddVSpacerDialogChange(false)
                 onEditingElementIdChange(null)
             },
+            onDelete =
+                if (editingElementId != null) {
+                    {
+                        val idToDelete = editingElementId
+                        viewModel.processIntent(PageEditorViewModel.Action.DeleteElement(idToDelete))
+                        onNewVSpacerHeightChange("10.0")
+                        onShowAddVSpacerDialogChange(false)
+                        onEditingElementIdChange(null)
+                    }
+                } else {
+                    null
+                },
         )
     }
 
@@ -433,6 +501,20 @@ fun PageEditorDialogOrchestrator(
                 onShowAddLineBreakDialogChange(false)
                 onEditingElementIdChange(null)
             },
+            onDelete =
+                if (editingElementId != null) {
+                    {
+                        val idToDelete = editingElementId
+                        viewModel.processIntent(PageEditorViewModel.Action.DeleteElement(idToDelete))
+                        onNewRowAlignmentChange("FS")
+                        onNewLineBreakFontFamilyChange("")
+                        onNewLineBreakFontSizeChange("")
+                        onShowAddLineBreakDialogChange(false)
+                        onEditingElementIdChange(null)
+                    }
+                } else {
+                    null
+                },
         )
     }
 

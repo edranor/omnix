@@ -17,6 +17,8 @@
 
 package org.edranor.omnix.feature.reports.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -25,11 +27,19 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,6 +49,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.reports.domain.PageElementAlignment
@@ -49,6 +60,7 @@ import org.edranor.omnix.feature.reports.ui.components.PageEditorDialogOrchestra
 import org.edranor.omnix.feature.reports.ui.components.PageEditorToolPalette
 import org.edranor.omnix.feature.reports.ui.components.PageEditorTopAppBar
 import org.edranor.omnix.feature.reports.ui.components.PageVisualPreview
+import org.edranor.omnix.theme.Dimens
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -113,6 +125,7 @@ fun PageEditorScreen(
     var newImageShowBorder by remember { mutableStateOf(false) }
 
     var editingElementId by remember { mutableStateOf<String?>(null) }
+    var showElementsDrawer by remember { mutableStateOf(false) }
 
     LaunchedEffect(pageId, pageSetId) {
         viewModel.processIntent(PageEditorViewModel.Action.LoadPageElements(pageId, pageSetId))
@@ -325,6 +338,8 @@ fun PageEditorScreen(
                 onOpenPageAttributes = { showEditPageAttributesDialog = true },
                 onOpenInAlbumEasy = { viewModel.processIntent(PageEditorViewModel.Action.OpenInAlbumEasy) },
                 onGeneratePdf = { viewModel.processIntent(PageEditorViewModel.Action.GeneratePagePdf) },
+                onToggleElementsDrawer = { showElementsDrawer = !showElementsDrawer },
+                isElementsDrawerOpen = showElementsDrawer,
             )
         },
     ) { paddingValues ->
@@ -339,19 +354,6 @@ fun PageEditorScreen(
 
             if (isWide) {
                 Row(modifier = Modifier.fillMaxSize()) {
-                    Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                        PageElementsList(
-                            elements = elements,
-                            itemDetails = itemDetails,
-                            onViewItemDetail = onViewItemDetail,
-                            onDelete = { viewModel.processIntent(PageEditorViewModel.Action.DeleteElement(it)) },
-                            onReorder = { from, to ->
-                                viewModel.processIntent(PageEditorViewModel.Action.ReorderElements(from, to))
-                            },
-                            onEdit = handleEditElement,
-                            onLoadImageBlob = { viewModel.loadImageBlob(it) },
-                        )
-                    }
                     PageEditorToolPalette(
                         onAddCatalogItem = handleAddCatalogItem,
                         onAddTextArea = handleAddTextArea,
@@ -367,31 +369,94 @@ fun PageEditorScreen(
                         onToggleShowSpecimenPhotos = handleToggleShowSpecimenPhotos,
                         showLayoutIndicators = state.showLayoutIndicators,
                         onToggleShowLayoutIndicators = handleToggleShowLayoutIndicators,
+                        showElementsDrawer = showElementsDrawer,
+                        onToggleShowElementsDrawer = { showElementsDrawer = !showElementsDrawer },
                     )
-                    PageVisualPreview(
-                        pageSet = pageSet,
-                        page = pages.find { it.id == pageId },
-                        elements = elements,
-                        itemDetails = itemDetails,
-                        itemOwnership = state.itemOwnership,
-                        progressModeEnabled = state.progressModeEnabled,
-                        showSpecimenPhotos = state.showSpecimenPhotos,
-                        showLayoutIndicators = state.showLayoutIndicators,
-                        onToggleProgressMode = { viewModel.processIntent(PageEditorViewModel.Action.ToggleProgressMode) },
-                        onToggleShowSpecimenPhotos = { viewModel.processIntent(PageEditorViewModel.Action.ToggleShowSpecimenPhotos) },
-                        onViewItemDetail = onViewItemDetail,
-                        onEdit = handleEditElement,
-                        onReorder = { from, to -> viewModel.processIntent(PageEditorViewModel.Action.ReorderElements(from, to)) },
-                        onMoveToNewRow = {
-                                id,
-                                targetRow,
-                            ->
-                            viewModel.processIntent(PageEditorViewModel.Action.MoveElementToNewRow(id, targetRow))
-                        },
-                        onLoadImageBlob = { viewModel.loadImageBlob(it) },
-                        templateContent = state.renderedMarkup.ifBlank { state.templateContent },
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                    )
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                        PageVisualPreview(
+                            pageSet = pageSet,
+                            page = pages.find { it.id == pageId },
+                            elements = elements,
+                            itemDetails = itemDetails,
+                            itemOwnership = state.itemOwnership,
+                            progressModeEnabled = state.progressModeEnabled,
+                            showSpecimenPhotos = state.showSpecimenPhotos,
+                            showLayoutIndicators = state.showLayoutIndicators,
+                            onToggleProgressMode = { viewModel.processIntent(PageEditorViewModel.Action.ToggleProgressMode) },
+                            onToggleShowSpecimenPhotos = { viewModel.processIntent(PageEditorViewModel.Action.ToggleShowSpecimenPhotos) },
+                            onViewItemDetail = onViewItemDetail,
+                            onEdit = handleEditElement,
+                            onReorder = { from, to -> viewModel.processIntent(PageEditorViewModel.Action.ReorderElements(from, to)) },
+                            onMoveToNewRow = {
+                                    id,
+                                    targetRow,
+                                ->
+                                viewModel.processIntent(PageEditorViewModel.Action.MoveElementToNewRow(id, targetRow))
+                            },
+                            onLoadImageBlob = { viewModel.loadImageBlob(it) },
+                            templateContent = state.renderedMarkup.ifBlank { state.templateContent },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    if (showElementsDrawer) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .width(1.dp)
+                                    .fillMaxHeight()
+                                    .background(MaterialTheme.colorScheme.outlineVariant),
+                        )
+                        Surface(
+                            modifier = Modifier.width(360.dp).fillMaxHeight(),
+                            color = MaterialTheme.colorScheme.surface,
+                            tonalElevation = 1.dp,
+                        ) {
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                Row(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .padding(
+                                                horizontal = Dimens.paddingMedium,
+                                                vertical = Dimens.paddingSmall,
+                                            ),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        text = "Page Elements (${elements.size})",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    IconButton(onClick = { showElementsDrawer = false }) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Close,
+                                            contentDescription = "Close Elements List",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                    PageElementsList(
+                                        elements = elements,
+                                        itemDetails = itemDetails,
+                                        onViewItemDetail = onViewItemDetail,
+                                        onDelete = {
+                                            viewModel.processIntent(PageEditorViewModel.Action.DeleteElement(it))
+                                        },
+                                        onReorder = { from, to ->
+                                            viewModel.processIntent(
+                                                PageEditorViewModel.Action.ReorderElements(from, to),
+                                            )
+                                        },
+                                        onEdit = handleEditElement,
+                                        onLoadImageBlob = { viewModel.loadImageBlob(it) },
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             } else {
                 Column(modifier = Modifier.fillMaxSize()) {

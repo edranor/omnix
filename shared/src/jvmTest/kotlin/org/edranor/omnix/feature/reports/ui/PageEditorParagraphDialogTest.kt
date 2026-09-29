@@ -161,4 +161,37 @@ class PageEditorParagraphDialogTest {
         composeTestRule.onNodeWithText("Cancel").performClick()
         assertTrue(dismissed)
     }
+
+    @Test
+    fun testPageEditorParagraphDialog_deleteOptionInEditMode() {
+        var deleted = false
+
+        composeTestRule.setContent {
+            PageEditorParagraphDialog(
+                isEditing = true,
+                initialContent = "Paragraph to delete",
+                onConfirm = { _, _, _, _, _, _, _ -> },
+                onDismiss = {},
+                onDelete = { deleted = true },
+            )
+        }
+
+        composeTestRule.onNodeWithText("Delete").assertIsDisplayed().performClick()
+        assertTrue(deleted)
+    }
+
+    @Test
+    fun testPageEditorParagraphDialog_noDeleteOptionInAddMode() {
+        composeTestRule.setContent {
+            PageEditorParagraphDialog(
+                isEditing = false,
+                initialContent = "New paragraph",
+                onConfirm = { _, _, _, _, _, _, _ -> },
+                onDismiss = {},
+                onDelete = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("Delete").assertDoesNotExist()
+    }
 }

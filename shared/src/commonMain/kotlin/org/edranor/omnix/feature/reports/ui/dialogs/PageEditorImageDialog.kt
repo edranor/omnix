@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -88,6 +89,7 @@ import org.edranor.omnix.feature.catalog.ui.rememberImagePathPickerLauncher
  * @param onLoadImageBlob Callback to fetch image blobs for database-resident images.
  * @param onConfirm Callback invoked with the configured image attributes.
  * @param onDismiss Callback invoked when dialog is dismissed without saving.
+ * @param onDelete Optional callback invoked when the element is deleted in edit mode.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Suppress("LongParameterList", "LongMethod", "CyclomaticComplexMethod")
@@ -111,6 +113,7 @@ fun PageEditorImageDialog(
         showBorder: Boolean,
     ) -> Unit,
     onDismiss: () -> Unit,
+    onDelete: (() -> Unit)? = null,
 ) {
     var selectedTab by remember {
         mutableIntStateOf(if (pageItems.isNotEmpty() && (initialImagePath.startsWith("db://") || initialImagePath.isBlank())) 0 else 1)
@@ -469,8 +472,18 @@ fun PageEditorImageDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (isEditing && onDelete != null) {
+                    TextButton(
+                        onClick = onDelete,
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    ) {
+                        Text("Delete")
+                    }
+                }
+                TextButton(onClick = onDismiss) {
+                    Text("Cancel")
+                }
             }
         },
     )

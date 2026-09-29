@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.automirrored.outlined.ViewQuilt
 import androidx.compose.material.icons.outlined.ArrowDownward
@@ -80,6 +81,8 @@ fun PageEditorToolPalette(
     onToggleShowSpecimenPhotos: (() -> Unit)? = null,
     showLayoutIndicators: Boolean = false,
     onToggleShowLayoutIndicators: () -> Unit = {},
+    showElementsDrawer: Boolean = false,
+    onToggleShowElementsDrawer: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     Row(modifier = modifier.fillMaxHeight()) {
@@ -181,6 +184,15 @@ fun PageEditorToolPalette(
                     icon = Icons.Outlined.SpaceBar,
                     isActive = showLayoutIndicators,
                 )
+
+                if (onToggleShowElementsDrawer != null) {
+                    PaletteToolButton(
+                        text = if (showElementsDrawer) "Hide Elements List" else "Show Elements List",
+                        onClick = onToggleShowElementsDrawer,
+                        icon = Icons.AutoMirrored.Outlined.List,
+                        isActive = showElementsDrawer,
+                    )
+                }
             }
         }
         Box(

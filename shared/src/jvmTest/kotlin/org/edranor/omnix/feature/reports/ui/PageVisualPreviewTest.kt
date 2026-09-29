@@ -1803,4 +1803,121 @@ class PageVisualPreviewTest {
         composeTestRule.onNodeWithTag("preview_linebreak_elem_lb_test").assertIsDisplayed().performClick()
         assertEquals("elem_lb_test", editedElement?.id)
     }
+
+    @Test
+    fun testPageVisualPreview_dragVSpacerIndicator_showsRowInsertionIndicatorAndReorders() {
+        var reorderedFrom: Int? = null
+        var reorderedTo: Int? = null
+
+        val vspacerElem =
+            PageElementModel(
+                id = "elem_vspacer_1",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "VSPACER",
+                height = 20.0,
+            )
+        val itemElem =
+            PageElementModel(
+                id = "elem_item_1",
+                pageId = "page_1",
+                sequence = 2L,
+                elementType = "ITEM",
+                referenceItemId = "ref_1",
+                width = 25.0,
+                height = 30.0,
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(vspacerElem, itemElem),
+                itemDetails = mapOf("ref_1" to ReferenceItemModel(id = "ref_1", title = "Stamp 1")),
+                showLayoutIndicators = true,
+                onReorder = { from, to ->
+                    reorderedFrom = from
+                    reorderedTo = to
+                },
+            )
+        }
+
+        val vspacerNode = composeTestRule.onNodeWithTag("preview_vspacer_elem_vspacer_1")
+        val itemNode = composeTestRule.onNodeWithTag("preview_item_elem_item_1")
+        val boundsVSpacer = vspacerNode.fetchSemanticsNode().boundsInRoot
+        val boundsItem = itemNode.fetchSemanticsNode().boundsInRoot
+        val delta = boundsItem.center - boundsVSpacer.center
+
+        vspacerNode.performTouchInput {
+            down(center)
+            moveTo(center + delta)
+        }
+
+        composeTestRule.onNodeWithTag("preview_row_insertion_indicator").assertIsDisplayed()
+
+        vspacerNode.performTouchInput {
+            up()
+        }
+
+        assertEquals(0, reorderedFrom)
+        assertEquals(1, reorderedTo)
+    }
+
+    @Test
+    fun testPageVisualPreview_dragLineBreakIndicator_showsRowInsertionIndicatorAndReorders() {
+        var reorderedFrom: Int? = null
+        var reorderedTo: Int? = null
+
+        val lbElem =
+            PageElementModel(
+                id = "elem_lb_1",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "LINE_BREAK",
+            )
+        val itemElem =
+            PageElementModel(
+                id = "elem_item_1",
+                pageId = "page_1",
+                sequence = 2L,
+                elementType = "ITEM",
+                referenceItemId = "ref_1",
+                width = 25.0,
+                height = 30.0,
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(lbElem, itemElem),
+                itemDetails = mapOf("ref_1" to ReferenceItemModel(id = "ref_1", title = "Stamp 1")),
+                showLayoutIndicators = true,
+                onReorder = { from, to ->
+                    reorderedFrom = from
+                    reorderedTo = to
+                },
+            )
+        }
+
+        val lbNode = composeTestRule.onNodeWithTag("preview_linebreak_elem_lb_1")
+        val itemNode = composeTestRule.onNodeWithTag("preview_item_elem_item_1")
+        val boundsLb = lbNode.fetchSemanticsNode().boundsInRoot
+        val boundsItem = itemNode.fetchSemanticsNode().boundsInRoot
+        val delta = boundsItem.center - boundsLb.center
+
+        lbNode.performTouchInput {
+            down(center)
+            moveTo(center + delta)
+        }
+
+        composeTestRule.onNodeWithTag("preview_row_insertion_indicator").assertIsDisplayed()
+
+        lbNode.performTouchInput {
+            up()
+        }
+
+        assertEquals(0, reorderedFrom)
+        assertEquals(1, reorderedTo)
+    }
 }

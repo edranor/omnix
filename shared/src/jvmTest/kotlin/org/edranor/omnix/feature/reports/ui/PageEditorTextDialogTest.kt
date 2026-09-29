@@ -134,4 +134,37 @@ class PageEditorTextDialogTest {
         composeTestRule.onNodeWithText("Cancel").performClick()
         assertTrue(dismissed)
     }
+
+    @Test
+    fun testPageEditorTextDialog_deleteOptionInEditMode() {
+        var deleted = false
+
+        composeTestRule.setContent {
+            PageEditorTextDialog(
+                isEditing = true,
+                initialContent = "Text to delete",
+                onConfirm = { _, _, _, _ -> },
+                onDismiss = {},
+                onDelete = { deleted = true },
+            )
+        }
+
+        composeTestRule.onNodeWithText("Delete").assertIsDisplayed().performClick()
+        assertTrue(deleted)
+    }
+
+    @Test
+    fun testPageEditorTextDialog_noDeleteOptionInAddMode() {
+        composeTestRule.setContent {
+            PageEditorTextDialog(
+                isEditing = false,
+                initialContent = "New text",
+                onConfirm = { _, _, _, _ -> },
+                onDismiss = {},
+                onDelete = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("Delete").assertDoesNotExist()
+    }
 }

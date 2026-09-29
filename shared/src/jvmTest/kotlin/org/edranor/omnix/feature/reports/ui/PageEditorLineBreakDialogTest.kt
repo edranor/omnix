@@ -31,6 +31,7 @@ import org.junit.Rule
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class PageEditorLineBreakDialogTest {
@@ -231,5 +232,36 @@ class PageEditorLineBreakDialogTest {
         composeTestRule.onNodeWithText("Add").performClick()
 
         assertEquals("ES", confirmedAlignment)
+    }
+
+    @Test
+    fun testPageEditorLineBreakDialog_deleteOptionInEditMode() {
+        var deleted = false
+
+        composeTestRule.setContent {
+            PageEditorLineBreakDialog(
+                isEditing = true,
+                onConfirm = { _, _, _ -> },
+                onDismiss = {},
+                onDelete = { deleted = true },
+            )
+        }
+
+        composeTestRule.onNodeWithText("Delete").assertIsDisplayed().performClick()
+        assertTrue(deleted)
+    }
+
+    @Test
+    fun testPageEditorLineBreakDialog_noDeleteOptionInAddMode() {
+        composeTestRule.setContent {
+            PageEditorLineBreakDialog(
+                isEditing = false,
+                onConfirm = { _, _, _ -> },
+                onDismiss = {},
+                onDelete = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("Delete").assertDoesNotExist()
     }
 }

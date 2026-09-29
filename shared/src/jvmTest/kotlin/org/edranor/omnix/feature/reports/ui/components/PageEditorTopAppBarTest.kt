@@ -148,4 +148,54 @@ class PageEditorTopAppBarTest {
         composeTestRule.onNodeWithContentDescription("Generate PDF").assertIsDisplayed().performClick()
         assertEquals(1, pdfCount)
     }
+
+    @Test
+    fun testPageEditorTopAppBar_elementsDrawerToggleButton() {
+        var toggleCount = 0
+
+        composeTestRule.setContent {
+            PageEditorTopAppBar(
+                pages = emptyList(),
+                currentPageId = "p1",
+                onBack = {},
+                onOpenPage = {},
+                onEditTemplate = {},
+                onReloadTemplate = {},
+                onOpenPageSetSettings = {},
+                onOpenPageAttributes = {},
+                onOpenInAlbumEasy = {},
+                onGeneratePdf = {},
+                onToggleElementsDrawer = { toggleCount++ },
+                isElementsDrawerOpen = false,
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("Show Elements List").assertIsDisplayed().performClick()
+        assertEquals(1, toggleCount)
+    }
+
+    @Test
+    fun testPageEditorTopAppBar_elementsDrawerToggleButton_openState() {
+        var toggleCount = 0
+
+        composeTestRule.setContent {
+            PageEditorTopAppBar(
+                pages = emptyList(),
+                currentPageId = "p1",
+                onBack = {},
+                onOpenPage = {},
+                onEditTemplate = {},
+                onReloadTemplate = {},
+                onOpenPageSetSettings = {},
+                onOpenPageAttributes = {},
+                onOpenInAlbumEasy = {},
+                onGeneratePdf = {},
+                onToggleElementsDrawer = { toggleCount++ },
+                isElementsDrawerOpen = true,
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("Hide Elements List").assertIsDisplayed().performClick()
+        assertEquals(1, toggleCount)
+    }
 }
