@@ -172,4 +172,113 @@ class PageEditorToolPaletteTest {
         composeTestRule.onNodeWithContentDescription("Add Line Break (New Row)").assertIsDisplayed().performClick()
         assertEquals(1, count)
     }
+
+    @Test
+    fun testAutoLayoutClick() {
+        var count = 0
+        composeTestRule.setContent {
+            androidx.compose.foundation.layout.Box(modifier = androidx.compose.ui.Modifier.size(width = 80.dp, height = 600.dp)) {
+                PageEditorToolPalette(
+                    onAddCatalogItem = {},
+                    onAddTextArea = {},
+                    onAddParagraph = {},
+                    onAddImage = {},
+                    onAddHorizontalSpacer = {},
+                    onAddVerticalSpacer = {},
+                    onAddLineBreak = {},
+                    onApplyAutoLayout = { count++ },
+                )
+            }
+        }
+        composeTestRule.onNodeWithContentDescription("Auto-Layout (Arrange Rows)").assertIsDisplayed().performClick()
+        assertEquals(1, count)
+    }
+
+    @Test
+    fun testProgressModeToggleClickDisabled() {
+        var count = 0
+        composeTestRule.setContent {
+            androidx.compose.foundation.layout.Box(modifier = androidx.compose.ui.Modifier.size(width = 80.dp, height = 600.dp)) {
+                PageEditorToolPalette(
+                    onAddCatalogItem = {},
+                    onAddTextArea = {},
+                    onAddParagraph = {},
+                    onAddImage = {},
+                    onAddHorizontalSpacer = {},
+                    onAddVerticalSpacer = {},
+                    onAddLineBreak = {},
+                    progressModeEnabled = false,
+                    onToggleProgressMode = { count++ },
+                )
+            }
+        }
+        composeTestRule.onNodeWithContentDescription("Show Progress Mode").assertIsDisplayed().performClick()
+        assertEquals(1, count)
+    }
+
+    @Test
+    fun testProgressModeToggleClickEnabled() {
+        var count = 0
+        composeTestRule.setContent {
+            androidx.compose.foundation.layout.Box(modifier = androidx.compose.ui.Modifier.size(width = 80.dp, height = 600.dp)) {
+                PageEditorToolPalette(
+                    onAddCatalogItem = {},
+                    onAddTextArea = {},
+                    onAddParagraph = {},
+                    onAddImage = {},
+                    onAddHorizontalSpacer = {},
+                    onAddVerticalSpacer = {},
+                    onAddLineBreak = {},
+                    progressModeEnabled = true,
+                    onToggleProgressMode = { count++ },
+                )
+            }
+        }
+        composeTestRule.onNodeWithContentDescription("Hide Progress Mode").assertIsDisplayed().performClick()
+        assertEquals(1, count)
+    }
+
+    @Test
+    fun testSpecimenPhotosToggleClickDisabled() {
+        var count = 0
+        composeTestRule.setContent {
+            androidx.compose.foundation.layout.Box(modifier = androidx.compose.ui.Modifier.size(width = 80.dp, height = 600.dp)) {
+                PageEditorToolPalette(
+                    onAddCatalogItem = {},
+                    onAddTextArea = {},
+                    onAddParagraph = {},
+                    onAddImage = {},
+                    onAddHorizontalSpacer = {},
+                    onAddVerticalSpacer = {},
+                    onAddLineBreak = {},
+                    showSpecimenPhotos = false,
+                    onToggleShowSpecimenPhotos = { count++ },
+                )
+            }
+        }
+        composeTestRule.onNodeWithContentDescription("Display Specimen Photos").assertIsDisplayed().performClick()
+        assertEquals(1, count)
+    }
+
+    @Test
+    fun testSpecimenPhotosToggleClickEnabled() {
+        var count = 0
+        composeTestRule.setContent {
+            androidx.compose.foundation.layout.Box(modifier = androidx.compose.ui.Modifier.size(width = 80.dp, height = 600.dp)) {
+                PageEditorToolPalette(
+                    onAddCatalogItem = {},
+                    onAddTextArea = {},
+                    onAddParagraph = {},
+                    onAddImage = {},
+                    onAddHorizontalSpacer = {},
+                    onAddVerticalSpacer = {},
+                    onAddLineBreak = {},
+                    showSpecimenPhotos = true,
+                    onToggleShowSpecimenPhotos = { count++ },
+                )
+            }
+        }
+        composeTestRule.onNodeWithContentDescription("Display Reference Images").assertIsDisplayed().performClick()
+        assertEquals(1, count)
+    }
 }

@@ -28,12 +28,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.Notes
+import androidx.compose.material.icons.automirrored.outlined.ViewQuilt
 import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PostAdd
 import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.TextFormat
@@ -57,7 +61,7 @@ import org.edranor.omnix.theme.Dimens
 
 /**
  * Vertical tool palette for the page editor providing 1-click access to insert catalog items,
- * text, paragraphs, images, and instant layout spacers/breaks.
+ * text, paragraphs, images, instant layout spacers/breaks, auto-layout, and canvas view toggles.
  */
 @Composable
 fun PageEditorToolPalette(
@@ -68,9 +72,21 @@ fun PageEditorToolPalette(
     onAddHorizontalSpacer: () -> Unit,
     onAddVerticalSpacer: () -> Unit,
     onAddLineBreak: () -> Unit,
+    onApplyAutoLayout: () -> Unit = {},
+    progressModeEnabled: Boolean = false,
+    onToggleProgressMode: () -> Unit = {},
+    showSpecimenPhotos: Boolean = false,
+    onToggleShowSpecimenPhotos: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     Row(modifier = modifier.fillMaxHeight()) {
+        Box(
+            modifier =
+                Modifier
+                    .width(1.dp)
+                    .fillMaxHeight()
+                    .background(MaterialTheme.colorScheme.outlineVariant),
+        )
         Surface(
             modifier = Modifier.width(52.dp).fillMaxHeight(),
             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
@@ -85,7 +101,7 @@ fun PageEditorToolPalette(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                // Content Elements
+                // Section 1: Content Elements
                 PaletteToolButton(
                     text = "Add Catalog Item",
                     onClick = onAddCatalogItem,
@@ -112,7 +128,7 @@ fun PageEditorToolPalette(
                     color = MaterialTheme.colorScheme.outlineVariant,
                 )
 
-                // Layout / Structure Elements (Instant Add)
+                // Section 2: Layout & Arrangement (Instant Add + Auto-Layout)
                 PaletteToolButton(
                     text = "Add Horizontal Spacer (10mm)",
                     onClick = onAddHorizontalSpacer,
@@ -128,6 +144,33 @@ fun PageEditorToolPalette(
                     onClick = onAddLineBreak,
                     icon = Icons.Outlined.ArrowDownward,
                 )
+                PaletteToolButton(
+                    text = "Auto-Layout (Arrange Rows)",
+                    onClick = onApplyAutoLayout,
+                    icon = Icons.AutoMirrored.Outlined.ViewQuilt,
+                )
+
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                )
+
+                // Section 3: Canvas View Modes
+                PaletteToolButton(
+                    text = if (progressModeEnabled) "Hide Progress Mode" else "Show Progress Mode",
+                    onClick = onToggleProgressMode,
+                    icon = Icons.Outlined.Checklist,
+                    isActive = progressModeEnabled,
+                )
+
+                if (onToggleShowSpecimenPhotos != null) {
+                    PaletteToolButton(
+                        text = if (showSpecimenPhotos) "Display Reference Images" else "Display Specimen Photos",
+                        onClick = onToggleShowSpecimenPhotos,
+                        icon = Icons.Outlined.PhotoCamera,
+                        isActive = showSpecimenPhotos,
+                    )
+                }
             }
         }
         Box(
@@ -147,7 +190,27 @@ private fun PaletteToolButton(
     onClick: () -> Unit,
     icon: ImageVector,
     enabled: Boolean = true,
+    isActive: Boolean = false,
 ) {
+    val buttonModifier =
+        if (isActive) {
+            Modifier
+                .size(40.dp)
+                .background(
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    shape = RoundedCornerShape(8.dp),
+                )
+        } else {
+            Modifier.size(40.dp)
+        }
+
+    val iconTint =
+        if (isActive) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.primary
+        }
+
     TooltipBox(
         positionProvider =
             TooltipDefaults.rememberTooltipPositionProvider(
@@ -163,12 +226,12 @@ private fun PaletteToolButton(
         IconButton(
             onClick = onClick,
             enabled = enabled,
-            modifier = Modifier.size(40.dp),
+            modifier = buttonModifier,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = text,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = iconTint,
                 modifier = Modifier.size(22.dp),
             )
         }

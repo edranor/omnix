@@ -20,14 +20,11 @@ package org.edranor.omnix.feature.reports.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.ViewQuilt
 import androidx.compose.material.icons.outlined.AutoStories
-import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.EditNote
-import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Tune
@@ -66,18 +63,6 @@ fun PageEditorTopAppBar(
     onOpenPageAttributes: () -> Unit,
     onOpenInAlbumEasy: () -> Unit,
     onGeneratePdf: () -> Unit,
-    onApplyAutoLayout: () -> Unit,
-    onAddCatalogItem: () -> Unit = {},
-    onAddTextArea: () -> Unit = {},
-    onAddParagraph: () -> Unit = {},
-    onAddImage: () -> Unit = {},
-    onAddHorizontalSpacer: () -> Unit = {},
-    onAddVerticalSpacer: () -> Unit = {},
-    onAddLineBreak: () -> Unit = {},
-    progressModeEnabled: Boolean = false,
-    showSpecimenPhotos: Boolean = false,
-    onToggleProgressMode: () -> Unit = {},
-    onToggleShowSpecimenPhotos: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     TopAppBar(
@@ -134,25 +119,6 @@ fun PageEditorTopAppBar(
                 text = "Generate PDF",
                 onClick = onGeneratePdf,
                 icon = Icons.Outlined.PictureAsPdf,
-            )
-            EditorTooltipIconButton(
-                text = if (progressModeEnabled) "Hide Progress Mode" else "Show Progress Mode",
-                onClick = onToggleProgressMode,
-                icon = Icons.Outlined.Checklist,
-                tint = if (progressModeEnabled) MaterialTheme.colorScheme.primary else LocalContentColor.current,
-            )
-            if (onToggleShowSpecimenPhotos != null) {
-                EditorTooltipIconButton(
-                    text = if (showSpecimenPhotos) "Display Reference Images" else "Display Specimen Photos",
-                    onClick = onToggleShowSpecimenPhotos,
-                    icon = Icons.Outlined.PhotoCamera,
-                    tint = if (showSpecimenPhotos) MaterialTheme.colorScheme.primary else LocalContentColor.current,
-                )
-            }
-            EditorTooltipIconButton(
-                text = "Auto-Layout",
-                onClick = onApplyAutoLayout,
-                icon = Icons.AutoMirrored.Outlined.ViewQuilt,
             )
         },
         modifier =

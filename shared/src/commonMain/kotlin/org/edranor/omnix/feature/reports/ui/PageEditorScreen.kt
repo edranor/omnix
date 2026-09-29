@@ -49,7 +49,6 @@ import org.edranor.omnix.feature.reports.ui.components.PageEditorDialogOrchestra
 import org.edranor.omnix.feature.reports.ui.components.PageEditorToolPalette
 import org.edranor.omnix.feature.reports.ui.components.PageEditorTopAppBar
 import org.edranor.omnix.feature.reports.ui.components.PageVisualPreview
-import org.edranor.omnix.theme.Dimens
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -299,6 +298,15 @@ fun PageEditorScreen(
             ),
         )
     }
+    val handleApplyAutoLayout = {
+        viewModel.processIntent(PageEditorViewModel.Action.ApplyAutoLayout(pageSetId))
+    }
+    val handleToggleProgressMode = {
+        viewModel.processIntent(PageEditorViewModel.Action.ToggleProgressMode)
+    }
+    val handleToggleShowSpecimenPhotos = {
+        viewModel.processIntent(PageEditorViewModel.Action.ToggleShowSpecimenPhotos)
+    }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -314,13 +322,6 @@ fun PageEditorScreen(
                 onOpenPageAttributes = { showEditPageAttributesDialog = true },
                 onOpenInAlbumEasy = { viewModel.processIntent(PageEditorViewModel.Action.OpenInAlbumEasy) },
                 onGeneratePdf = { viewModel.processIntent(PageEditorViewModel.Action.GeneratePagePdf) },
-                onApplyAutoLayout = { viewModel.processIntent(PageEditorViewModel.Action.ApplyAutoLayout(pageSetId)) },
-                progressModeEnabled = state.progressModeEnabled,
-                showSpecimenPhotos = state.showSpecimenPhotos,
-                onToggleProgressMode = { viewModel.processIntent(PageEditorViewModel.Action.ToggleProgressMode) },
-                onToggleShowSpecimenPhotos = {
-                    viewModel.processIntent(PageEditorViewModel.Action.ToggleShowSpecimenPhotos)
-                },
             )
         },
     ) { paddingValues ->
@@ -335,6 +336,19 @@ fun PageEditorScreen(
 
             if (isWide) {
                 Row(modifier = Modifier.fillMaxSize()) {
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                        PageElementsList(
+                            elements = elements,
+                            itemDetails = itemDetails,
+                            onViewItemDetail = onViewItemDetail,
+                            onDelete = { viewModel.processIntent(PageEditorViewModel.Action.DeleteElement(it)) },
+                            onReorder = { from, to ->
+                                viewModel.processIntent(PageEditorViewModel.Action.ReorderElements(from, to))
+                            },
+                            onEdit = handleEditElement,
+                            onLoadImageBlob = { viewModel.loadImageBlob(it) },
+                        )
+                    }
                     PageEditorToolPalette(
                         onAddCatalogItem = handleAddCatalogItem,
                         onAddTextArea = handleAddTextArea,
@@ -343,18 +357,12 @@ fun PageEditorScreen(
                         onAddHorizontalSpacer = handleAddHorizontalSpacer,
                         onAddVerticalSpacer = handleAddVerticalSpacer,
                         onAddLineBreak = handleAddLineBreak,
+                        onApplyAutoLayout = handleApplyAutoLayout,
+                        progressModeEnabled = state.progressModeEnabled,
+                        onToggleProgressMode = handleToggleProgressMode,
+                        showSpecimenPhotos = state.showSpecimenPhotos,
+                        onToggleShowSpecimenPhotos = handleToggleShowSpecimenPhotos,
                     )
-                    Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                        PageElementsList(
-                            elements = elements,
-                            itemDetails = itemDetails,
-                            onViewItemDetail = onViewItemDetail,
-                            onDelete = { viewModel.processIntent(PageEditorViewModel.Action.DeleteElement(it)) },
-                            onReorder = { from, to -> viewModel.processIntent(PageEditorViewModel.Action.ReorderElements(from, to)) },
-                            onEdit = handleEditElement,
-                            onLoadImageBlob = { viewModel.loadImageBlob(it) },
-                        )
-                    }
                     PageVisualPreview(
                         pageSet = pageSet,
                         page = pages.find { it.id == pageId },
@@ -394,34 +402,35 @@ fun PageEditorScreen(
                     }
                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         if (showPreview) {
-                            PageVisualPreview(
-                                pageSet = pageSet,
-                                page = pages.find { it.id == pageId },
-                                elements = elements,
-                                itemDetails = itemDetails,
-                                itemOwnership = state.itemOwnership,
-                                progressModeEnabled = state.progressModeEnabled,
-                                showSpecimenPhotos = state.showSpecimenPhotos,
-                                onToggleProgressMode = { viewModel.processIntent(PageEditorViewModel.Action.ToggleProgressMode) },
-                                onToggleShowSpecimenPhotos = {
-                                    viewModel.processIntent(
-                                        PageEditorViewModel.Action.ToggleShowSpecimenPhotos,
-                                    )
-                                },
-                                onViewItemDetail = onViewItemDetail,
-                                onReorder = { from, to -> viewModel.processIntent(PageEditorViewModel.Action.ReorderElements(from, to)) },
-                                onMoveToNewRow = {
-                                        id,
-                                        targetRow,
-                                    ->
-                                    viewModel.processIntent(PageEditorViewModel.Action.MoveElementToNewRow(id, targetRow))
-                                },
-                                onLoadImageBlob = { viewModel.loadImageBlob(it) },
-                                templateContent = state.renderedMarkup.ifBlank { state.templateContent },
-                                modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium),
-                            )
-                        } else {
                             Row(modifier = Modifier.fillMaxSize()) {
+                                PageVisualPreview(
+                                    pageSet = pageSet,
+                                    page = pages.find { it.id == pageId },
+                                    elements = elements,
+                                    itemDetails = itemDetails,
+                                    itemOwnership = state.itemOwnership,
+                                    progressModeEnabled = state.progressModeEnabled,
+                                    showSpecimenPhotos = state.showSpecimenPhotos,
+                                    onToggleProgressMode = { viewModel.processIntent(PageEditorViewModel.Action.ToggleProgressMode) },
+                                    onToggleShowSpecimenPhotos = {
+                                        viewModel.processIntent(
+                                            PageEditorViewModel.Action.ToggleShowSpecimenPhotos,
+                                        )
+                                    },
+                                    onViewItemDetail = onViewItemDetail,
+                                    onReorder = { from, to ->
+                                        viewModel.processIntent(PageEditorViewModel.Action.ReorderElements(from, to))
+                                    },
+                                    onMoveToNewRow = {
+                                            id,
+                                            targetRow,
+                                        ->
+                                        viewModel.processIntent(PageEditorViewModel.Action.MoveElementToNewRow(id, targetRow))
+                                    },
+                                    onLoadImageBlob = { viewModel.loadImageBlob(it) },
+                                    templateContent = state.renderedMarkup.ifBlank { state.templateContent },
+                                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                                )
                                 PageEditorToolPalette(
                                     onAddCatalogItem = handleAddCatalogItem,
                                     onAddTextArea = handleAddTextArea,
@@ -430,7 +439,15 @@ fun PageEditorScreen(
                                     onAddHorizontalSpacer = handleAddHorizontalSpacer,
                                     onAddVerticalSpacer = handleAddVerticalSpacer,
                                     onAddLineBreak = handleAddLineBreak,
+                                    onApplyAutoLayout = handleApplyAutoLayout,
+                                    progressModeEnabled = state.progressModeEnabled,
+                                    onToggleProgressMode = handleToggleProgressMode,
+                                    showSpecimenPhotos = state.showSpecimenPhotos,
+                                    onToggleShowSpecimenPhotos = handleToggleShowSpecimenPhotos,
                                 )
+                            }
+                        } else {
+                            Row(modifier = Modifier.fillMaxSize()) {
                                 Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                                     PageElementsList(
                                         elements = elements,
@@ -444,6 +461,20 @@ fun PageEditorScreen(
                                         onLoadImageBlob = { viewModel.loadImageBlob(it) },
                                     )
                                 }
+                                PageEditorToolPalette(
+                                    onAddCatalogItem = handleAddCatalogItem,
+                                    onAddTextArea = handleAddTextArea,
+                                    onAddParagraph = handleAddParagraph,
+                                    onAddImage = handleAddImage,
+                                    onAddHorizontalSpacer = handleAddHorizontalSpacer,
+                                    onAddVerticalSpacer = handleAddVerticalSpacer,
+                                    onAddLineBreak = handleAddLineBreak,
+                                    onApplyAutoLayout = handleApplyAutoLayout,
+                                    progressModeEnabled = state.progressModeEnabled,
+                                    onToggleProgressMode = handleToggleProgressMode,
+                                    showSpecimenPhotos = state.showSpecimenPhotos,
+                                    onToggleShowSpecimenPhotos = handleToggleShowSpecimenPhotos,
+                                )
                             }
                         }
                     }

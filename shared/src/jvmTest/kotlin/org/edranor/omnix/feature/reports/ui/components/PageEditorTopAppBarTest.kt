@@ -22,6 +22,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import org.edranor.omnix.feature.reports.domain.PageModel
 import org.junit.Rule
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -32,14 +33,14 @@ class PageEditorTopAppBarTest {
     val composeTestRule = createComposeRule()
 
     @Test
-    fun testPageEditorTopAppBar_progressModeToggleTriggersCallback() {
-        var toggleCount = 0
+    fun testPageEditorTopAppBar_backButtonClick() {
+        var backCount = 0
 
         composeTestRule.setContent {
             PageEditorTopAppBar(
                 pages = emptyList(),
                 currentPageId = "p1",
-                onBack = {},
+                onBack = { backCount++ },
                 onOpenPage = {},
                 onEditTemplate = {},
                 onReloadTemplate = {},
@@ -47,118 +48,43 @@ class PageEditorTopAppBarTest {
                 onOpenPageAttributes = {},
                 onOpenInAlbumEasy = {},
                 onGeneratePdf = {},
-                onApplyAutoLayout = {},
-                onAddCatalogItem = {},
-                onAddTextArea = {},
-                onAddHorizontalSpacer = {},
-                onAddVerticalSpacer = {},
-                onAddLineBreak = {},
-                progressModeEnabled = false,
-                onToggleProgressMode = { toggleCount++ },
             )
         }
 
-        // When disabled, button tooltip/content description is "Show Progress Mode"
-        composeTestRule.onNodeWithContentDescription("Show Progress Mode").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("Show Progress Mode").performClick()
-        assertEquals(1, toggleCount)
+        composeTestRule.onNodeWithContentDescription("Back to Page Set").assertIsDisplayed().performClick()
+        assertEquals(1, backCount)
     }
 
     @Test
-    fun testPageEditorTopAppBar_progressModeEnabledLabel() {
-        var toggleCount = 0
+    fun testPageEditorTopAppBar_pageNavigationButtons() {
+        var openedPageId: String? = null
+        val pages =
+            listOf(
+                PageModel(id = "p1", pageSetId = "ps1", sequence = 1, name = "Page 1"),
+                PageModel(id = "p2", pageSetId = "ps1", sequence = 2, name = "Page 2"),
+                PageModel(id = "p3", pageSetId = "ps1", sequence = 3, name = "Page 3"),
+            )
 
         composeTestRule.setContent {
             PageEditorTopAppBar(
-                pages = emptyList(),
-                currentPageId = "p1",
+                pages = pages,
+                currentPageId = "p2",
                 onBack = {},
-                onOpenPage = {},
+                onOpenPage = { openedPageId = it },
                 onEditTemplate = {},
                 onReloadTemplate = {},
                 onOpenPageSetSettings = {},
                 onOpenPageAttributes = {},
                 onOpenInAlbumEasy = {},
                 onGeneratePdf = {},
-                onApplyAutoLayout = {},
-                onAddCatalogItem = {},
-                onAddTextArea = {},
-                onAddHorizontalSpacer = {},
-                onAddVerticalSpacer = {},
-                onAddLineBreak = {},
-                progressModeEnabled = true,
-                onToggleProgressMode = { toggleCount++ },
             )
         }
 
-        // When enabled, button tooltip/content description is "Hide Progress Mode"
-        composeTestRule.onNodeWithContentDescription("Hide Progress Mode").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("Hide Progress Mode").performClick()
-        assertEquals(1, toggleCount)
-    }
+        composeTestRule.onNodeWithContentDescription("Previous Page").assertIsDisplayed().performClick()
+        assertEquals("p1", openedPageId)
 
-    @Test
-    fun testPageEditorTopAppBar_specimenPhotosToggle() {
-        var specimenToggleCount = 0
-
-        composeTestRule.setContent {
-            PageEditorTopAppBar(
-                pages = emptyList(),
-                currentPageId = "p1",
-                onBack = {},
-                onOpenPage = {},
-                onEditTemplate = {},
-                onReloadTemplate = {},
-                onOpenPageSetSettings = {},
-                onOpenPageAttributes = {},
-                onOpenInAlbumEasy = {},
-                onGeneratePdf = {},
-                onApplyAutoLayout = {},
-                onAddCatalogItem = {},
-                onAddTextArea = {},
-                onAddHorizontalSpacer = {},
-                onAddVerticalSpacer = {},
-                onAddLineBreak = {},
-                progressModeEnabled = false,
-                showSpecimenPhotos = false,
-                onToggleProgressMode = {},
-                onToggleShowSpecimenPhotos = { specimenToggleCount++ },
-            )
-        }
-
-        composeTestRule.onNodeWithContentDescription("Display Specimen Photos").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("Display Specimen Photos").performClick()
-        assertEquals(1, specimenToggleCount)
-    }
-
-    @Test
-    fun testPageEditorTopAppBar_autoLayoutButtonClick() {
-        var autoLayoutCount = 0
-
-        composeTestRule.setContent {
-            PageEditorTopAppBar(
-                pages = emptyList(),
-                currentPageId = "p1",
-                onBack = {},
-                onOpenPage = {},
-                onEditTemplate = {},
-                onReloadTemplate = {},
-                onOpenPageSetSettings = {},
-                onOpenPageAttributes = {},
-                onOpenInAlbumEasy = {},
-                onGeneratePdf = {},
-                onApplyAutoLayout = { autoLayoutCount++ },
-                onAddCatalogItem = {},
-                onAddTextArea = {},
-                onAddHorizontalSpacer = {},
-                onAddVerticalSpacer = {},
-                onAddLineBreak = {},
-            )
-        }
-
-        composeTestRule.onNodeWithContentDescription("Auto-Layout").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("Auto-Layout").performClick()
-        assertEquals(1, autoLayoutCount)
+        composeTestRule.onNodeWithContentDescription("Next Page").assertIsDisplayed().performClick()
+        assertEquals("p3", openedPageId)
     }
 
     @Test
@@ -177,20 +103,49 @@ class PageEditorTopAppBarTest {
                 onOpenPageAttributes = {},
                 onOpenInAlbumEasy = {},
                 onGeneratePdf = {},
-                onApplyAutoLayout = {},
-                onAddCatalogItem = {},
-                onAddTextArea = {},
-                onAddHorizontalSpacer = {},
-                onAddVerticalSpacer = {},
-                onAddLineBreak = {},
             )
         }
 
-        composeTestRule.onNodeWithContentDescription("Edit Template").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("Edit Template").performClick()
+        composeTestRule.onNodeWithContentDescription("Edit Template").assertIsDisplayed().performClick()
         assertEquals(1, editTemplateCount)
+    }
 
-        composeTestRule.onNodeWithContentDescription("Edit Template (External)").assertDoesNotExist()
-        composeTestRule.onNodeWithContentDescription("Edit Template (Internal)").assertDoesNotExist()
+    @Test
+    fun testPageEditorTopAppBar_actionButtons() {
+        var reloadCount = 0
+        var settingsCount = 0
+        var attributesCount = 0
+        var albumEasyCount = 0
+        var pdfCount = 0
+
+        composeTestRule.setContent {
+            PageEditorTopAppBar(
+                pages = emptyList(),
+                currentPageId = "p1",
+                onBack = {},
+                onOpenPage = {},
+                onEditTemplate = {},
+                onReloadTemplate = { reloadCount++ },
+                onOpenPageSetSettings = { settingsCount++ },
+                onOpenPageAttributes = { attributesCount++ },
+                onOpenInAlbumEasy = { albumEasyCount++ },
+                onGeneratePdf = { pdfCount++ },
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("Reload Template").assertIsDisplayed().performClick()
+        assertEquals(1, reloadCount)
+
+        composeTestRule.onNodeWithContentDescription("Page Set Settings").assertIsDisplayed().performClick()
+        assertEquals(1, settingsCount)
+
+        composeTestRule.onNodeWithContentDescription("Page Attributes").assertIsDisplayed().performClick()
+        assertEquals(1, attributesCount)
+
+        composeTestRule.onNodeWithContentDescription("Open in AlbumEasy").assertIsDisplayed().performClick()
+        assertEquals(1, albumEasyCount)
+
+        composeTestRule.onNodeWithContentDescription("Generate PDF").assertIsDisplayed().performClick()
+        assertEquals(1, pdfCount)
     }
 }
