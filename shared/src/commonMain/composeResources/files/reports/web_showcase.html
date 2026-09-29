@@ -216,13 +216,11 @@
     <div class="grid" id="itemsGrid">
         {% for item in items %}
         <div class="card" data-title="{{ item.title | lower }}" data-code="{{ item.catalogCode | lower }}" data-country="{{ item.countryName | lower }}" data-year="{{ item.issueYear }}" data-display-title="{{ item.title | escape }}" data-display-code="{{ item.catalogCode | escape }}" data-display-country="{{ item.countryName | escape }}" data-display-year="{{ item.issueYear }}" data-face-value="{{ item.faceValue | escape }}" data-condition="{{ item.conditionName | escape }}" data-status="{{ item.status }}" data-image="{{ item.imagePath }}" onclick="openModalFromCard(this)">
+            {% if item.imagePath is not empty %}
             <div class="card-img-wrap">
-                {% if item.imagePath %}
                 <img src="{{ item.imagePath }}" alt="{{ item.title }}" class="card-img" loading="lazy">
-                {% else %}
-                <div style="color: var(--text-secondary); font-size: 0.85rem;">No Image</div>
-                {% endif %}
             </div>
+            {% endif %}
             <div class="card-body">
                 <h3 class="card-title">{{ item.title }}</h3>
                 <div class="card-meta">{{ item.countryName }}{% if item.issueYear %} ({{ item.issueYear }}){% endif %}{% if item.faceValue %} &bull; {{ item.faceValue }}{% endif %}</div>
@@ -275,6 +273,7 @@
             imgElem.src = img;
             imgElem.style.display = 'block';
         } else {
+            imgElem.removeAttribute('src');
             imgElem.style.display = 'none';
         }
 

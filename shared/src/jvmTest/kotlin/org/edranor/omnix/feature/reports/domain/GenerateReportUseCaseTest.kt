@@ -223,6 +223,36 @@ class GenerateReportUseCaseTest {
             assertTrue(content.contains("filterItems()"))
             assertTrue(content.contains("itemModal"))
 
+            // Verify placeholder is collapsed when item has no image
+            assertFalse(content.contains("No Image"))
+            assertFalse(content.contains("<div class=\"card-img-wrap\">"))
+            assertFalse(content.contains("<img src="))
+
+            file.delete()
+        }
+
+    @Test
+    fun testWebShowcaseWithImageEmbedsBase64DataUrlAndRendersImageTag() =
+        runTest {
+            seedSampleInventoryItem()
+            val sampleJpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46)
+            imageRepository.insertImage("ref_1", sampleJpeg, "penny_black.jpg", isPrimary = true)
+
+            val result = useCase(BuiltInReports.WEB_SHOWCASE_HTML)
+            assertTrue(result.isSuccess)
+
+            val execResult = result.getOrThrow()
+            val filePath = assertNotNull(execResult.generatedFilePath)
+            val file = File(filePath)
+            assertTrue(file.exists())
+            val content = file.readText()
+
+            // Verify embedded base64 data URL and image wrapper
+            assertTrue(content.contains("card-img-wrap"))
+            assertTrue(content.contains("data:image/jpeg;base64,"))
+            assertTrue(content.contains("<img src=\"data:image/jpeg;base64,"))
+            assertTrue(content.contains("data-image=\"data:image/jpeg;base64,"))
+
             file.delete()
         }
 

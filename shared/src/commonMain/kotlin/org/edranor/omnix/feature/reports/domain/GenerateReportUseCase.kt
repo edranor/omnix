@@ -38,6 +38,8 @@ import org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepository
 import org.edranor.omnix.feature.reports.data.BuiltInReports
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
 
 private val parametersJson = Json { ignoreUnknownKeys = true }
 
@@ -110,6 +112,10 @@ class GenerateReportUseCase(
                         redactCertNumbers = redactCertNumbers,
                         redactPrivateNotes = redactPrivateNotes,
                     )
+
+                if (effectiveReport.executionMode == ReportExecutionMode.SINGLE_FILE && effectiveReport.outputFormat == ReportOutputFormat.HTML) {
+                    resolveSingleFileImages(items)
+                }
 
                 val (currencyCode, currencySymbol) = resolveCurrency()
                 val summary = computeSummary(items, redactFinancials)
@@ -550,6 +556,77 @@ class GenerateReportUseCase(
         )
     }
 
+    @OptIn(ExperimentalEncodingApi::class)
+    private suspend fun resolveSingleFileImages(items: List<MutableMap<String, Any?>>) {
+        if (imageRepository == null) return
+        for (item in items) {
+            val hash = item["imageHash"] as? String
+            if (!hash.isNullOrBlank()) {
+                val cleanHash = hash.removePrefix("db://image/")
+                val blob = imageRepository.getImageBlob(cleanHash) ?: imageRepository.getImageBlob(hash)
+                if (blob != null && blob.isNotEmpty()) {
+                    val mime = detectMimeType(blob)
+                    val base64Data = Base64.encode(blob)
+                    val dataUrl = "data:$mime;base64,$base64Data"
+                    item["imagePath"] = dataUrl
+                    item["image_path"] = dataUrl
+                }
+            }
+        }
+    }
+
+    private fun detectMimeType(bytes: ByteArray): String =
+        when {
+            isJpeg(bytes) -> "image/jpeg"
+            isPng(bytes) -> "image/png"
+            isGif(bytes) -> "image/gif"
+            isWebp(bytes) -> "image/webp"
+            else -> "image/jpeg"
+        }
+
+    private fun isJpeg(bytes: ByteArray): Boolean {
+        if (bytes.size < 3) return false
+        return bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte() && bytes[2] == 0xFF.toByte()
+    }
+
+    private fun isPng(bytes: ByteArray): Boolean {
+        val pngMagic =
+            byteArrayOf(
+                0x89.toByte(),
+                0x50.toByte(),
+                0x4E.toByte(),
+                0x47.toByte(),
+                0x0D.toByte(),
+                0x0A.toByte(),
+                0x1A.toByte(),
+                0x0A.toByte(),
+            )
+        return hasBytePrefix(bytes, pngMagic)
+    }
+
+    private fun isGif(bytes: ByteArray): Boolean {
+        if (bytes.size < 3) return false
+        return bytes[0] == 'G'.code.toByte() && bytes[1] == 'I'.code.toByte() && bytes[2] == 'F'.code.toByte()
+    }
+
+    private fun isWebp(bytes: ByteArray): Boolean {
+        if (bytes.size < 12) return false
+        val riff = bytes[0] == 'R'.code.toByte() && bytes[1] == 'I'.code.toByte() && bytes[2] == 'F'.code.toByte() && bytes[3] == 'F'.code.toByte()
+        val webp = bytes[8] == 'W'.code.toByte() && bytes[9] == 'E'.code.toByte() && bytes[10] == 'B'.code.toByte() && bytes[11] == 'P'.code.toByte()
+        return riff && webp
+    }
+
+    private fun hasBytePrefix(
+        source: ByteArray,
+        prefix: ByteArray,
+    ): Boolean {
+        if (source.size < prefix.size) return false
+        for (i in prefix.indices) {
+            if (source[i] != prefix[i]) return false
+        }
+        return true
+    }
+
     private suspend fun exportBundleImages(
         items: List<MutableMap<String, Any?>>,
         bundleDirPath: String,
@@ -558,15 +635,18 @@ class GenerateReportUseCase(
         for (item in items) {
             val hash = item["imageHash"] as? String
             if (!hash.isNullOrBlank() && imageRepository != null) {
-                val blob = imageRepository.getImageBlob(hash)
+                val cleanHash = hash.removePrefix("db://image/")
+                val blob = imageRepository.getImageBlob(cleanHash) ?: imageRepository.getImageBlob(hash)
                 if (blob != null) {
-                    val imgFilename = "$hash.jpg"
+                    val safeFilename = cleanHash.replace(Regex("[^a-zA-Z0-9_-]"), "_")
+                    val imgFilename = "$safeFilename.jpg"
                     externalToolsLauncher.writeBinaryFile(
                         directoryPath = "$bundleDirPath/public/images/items",
                         filename = imgFilename,
                         content = blob,
                     )
                     item["imagePath"] = "/images/items/$imgFilename"
+                    item["image_path"] = "/images/items/$imgFilename"
                     count++
                 }
             }
