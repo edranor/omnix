@@ -1542,4 +1542,123 @@ class PageVisualPreviewTest {
         assertEquals("elem_2", movedElementId)
         assertEquals(1, movedTargetRow)
     }
+
+    @Test
+    fun testPageVisualPreview_doubleClickText_triggersOnEdit() {
+        var editedElement: PageElementModel? = null
+        val textElem =
+            PageElementModel(
+                id = "elem_text_1",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "TEXT",
+                textContent = "Sample Title Text",
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(textElem),
+                itemDetails = emptyMap(),
+                onEdit = { editedElement = it },
+            )
+        }
+
+        composeTestRule.onNodeWithTag("preview_text_elem_text_1").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("preview_text_elem_text_1").performTouchInput { doubleClick() }
+        assertEquals("elem_text_1", editedElement?.id)
+        assertEquals("Sample Title Text", editedElement?.textContent)
+    }
+
+    @Test
+    fun testPageVisualPreview_doubleClickParagraph_triggersOnEdit() {
+        var editedElement: PageElementModel? = null
+        val paraElem =
+            PageElementModel(
+                id = "elem_para_1",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "PARAGRAPH",
+                textContent = "Sample paragraph content describing items.",
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(paraElem),
+                itemDetails = emptyMap(),
+                onEdit = { editedElement = it },
+            )
+        }
+
+        composeTestRule.onNodeWithTag("preview_paragraph_elem_para_1").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("preview_paragraph_elem_para_1").performTouchInput { doubleClick() }
+        assertEquals("elem_para_1", editedElement?.id)
+        assertEquals("Sample paragraph content describing items.", editedElement?.textContent)
+    }
+
+    @Test
+    fun testPageVisualPreview_doubleClickImage_triggersOnEdit() {
+        var editedElement: PageElementModel? = null
+        val imgElem =
+            PageElementModel(
+                id = "elem_img_1",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "IMAGE",
+                imagePath = "db://image/stamp_1",
+                imageCaption = "Stamp Caption",
+                width = 30.0,
+                height = 30.0,
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(imgElem),
+                itemDetails = emptyMap(),
+                onLoadImageBlob = { null },
+                onEdit = { editedElement = it },
+            )
+        }
+
+        composeTestRule.onNodeWithTag("preview_image_elem_img_1").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("preview_image_elem_img_1").performTouchInput { doubleClick() }
+        assertEquals("elem_img_1", editedElement?.id)
+        assertEquals("Stamp Caption", editedElement?.imageCaption)
+    }
+
+    @Test
+    fun testPageVisualPreview_doubleClickImageCaption_triggersOnEdit() {
+        var editedElement: PageElementModel? = null
+        val imgElem =
+            PageElementModel(
+                id = "elem_img_caption",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = "IMAGE",
+                imagePath = "db://image/stamp_2",
+                imageCaption = "Clickable Caption",
+                width = 30.0,
+                height = 30.0,
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(imgElem),
+                itemDetails = emptyMap(),
+                onLoadImageBlob = { null },
+                onEdit = { editedElement = it },
+            )
+        }
+
+        composeTestRule.onNodeWithText("Clickable Caption").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Clickable Caption").performTouchInput { doubleClick() }
+        assertEquals("elem_img_caption", editedElement?.id)
+    }
 }

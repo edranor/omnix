@@ -544,6 +544,7 @@ fun PageVisualPreview(
     onToggleProgressMode: (() -> Unit)? = null,
     onToggleShowSpecimenPhotos: (() -> Unit)? = null,
     onViewItemDetail: ((String) -> Unit)? = null,
+    onEdit: ((PageElementModel) -> Unit)? = null,
     onReorder: ((fromIndex: Int, toIndex: Int) -> Unit)? = null,
     onMoveToNewRow: ((elementId: String, targetRowIndex: Int) -> Unit)? = null,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
@@ -917,8 +918,18 @@ fun PageVisualPreview(
                             }
 
                         val rowHoverModifier =
-                            if (onReorder != null) {
+                            if (onReorder != null || onEdit != null) {
                                 Modifier.pointerHoverIcon(PointerIcon.Hand)
+                            } else {
+                                Modifier
+                            }
+
+                        val rowClickModifier =
+                            if (onEdit != null) {
+                                Modifier.combinedClickable(
+                                    onDoubleClick = { onEdit(element) },
+                                    onClick = {},
+                                )
                             } else {
                                 Modifier
                             }
@@ -947,6 +958,7 @@ fun PageVisualPreview(
                                     .heightIn(min = (textHeightMm * scale).dp)
                                     .then(highlightModifier)
                                     .then(rowHoverModifier)
+                                    .then(rowClickModifier)
                                     .then(rowDragModifier)
                                     .testTag("$tagPrefix${element.id}"),
                         ) {
@@ -1538,8 +1550,18 @@ fun PageVisualPreview(
                                     }
 
                                 val imageHoverModifier =
-                                    if (onReorder != null) {
+                                    if (onReorder != null || onEdit != null) {
                                         Modifier.pointerHoverIcon(PointerIcon.Hand)
+                                    } else {
+                                        Modifier
+                                    }
+
+                                val imageClickModifier =
+                                    if (onEdit != null) {
+                                        Modifier.combinedClickable(
+                                            onDoubleClick = { onEdit(element) },
+                                            onClick = {},
+                                        )
                                     } else {
                                         Modifier
                                     }
@@ -1553,6 +1575,7 @@ fun PageVisualPreview(
                                             .then(borderModifier)
                                             .then(highlightModifier)
                                             .then(imageHoverModifier)
+                                            .then(imageClickModifier)
                                             .then(imageDragModifier)
                                             .testTag("preview_image_${element.id}"),
                                 ) {
@@ -1596,7 +1619,8 @@ fun PageVisualPreview(
                                                     x = (captionX * scale).dp,
                                                     y = ((currentY + h + captionGapMm) * scale).dp,
                                                 )
-                                                .width((captionWidth * scale).dp),
+                                                .width((captionWidth * scale).dp)
+                                                .then(imageClickModifier),
                                     ) {
                                         Text(
                                             text = element.imageCaption,

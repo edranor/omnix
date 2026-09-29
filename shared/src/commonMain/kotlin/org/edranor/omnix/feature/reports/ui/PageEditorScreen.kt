@@ -374,6 +374,7 @@ fun PageEditorScreen(
                         onToggleProgressMode = { viewModel.processIntent(PageEditorViewModel.Action.ToggleProgressMode) },
                         onToggleShowSpecimenPhotos = { viewModel.processIntent(PageEditorViewModel.Action.ToggleShowSpecimenPhotos) },
                         onViewItemDetail = onViewItemDetail,
+                        onEdit = handleEditElement,
                         onReorder = { from, to -> viewModel.processIntent(PageEditorViewModel.Action.ReorderElements(from, to)) },
                         onMoveToNewRow = {
                                 id,
@@ -418,6 +419,7 @@ fun PageEditorScreen(
                                         )
                                     },
                                     onViewItemDetail = onViewItemDetail,
+                                    onEdit = handleEditElement,
                                     onReorder = { from, to ->
                                         viewModel.processIntent(PageEditorViewModel.Action.ReorderElements(from, to))
                                     },
