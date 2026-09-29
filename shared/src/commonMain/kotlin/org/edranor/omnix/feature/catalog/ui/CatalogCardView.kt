@@ -19,7 +19,9 @@
 
 package org.edranor.omnix.feature.catalog.ui
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyColumn
@@ -33,8 +35,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.ui.components.OmnixVerticalScrollbar
 import org.edranor.omnix.ui.components.pageUpDownScroll
 import org.edranor.omnix.ui.components.table.TableColumn
 
@@ -123,55 +127,69 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> CatalogCardView(
                 }
         }
         var lightboxItemIndex by remember { mutableStateOf<Int?>(null) }
-        LazyColumn(
-            state = listState,
+        Box(
             modifier =
                 Modifier
                     .weight(1f)
-                    .fillMaxWidth()
-                    .pageUpDownScroll(listState, autoFocus = autoFocus),
+                    .fillMaxWidth(),
         ) {
-            itemsIndexed(
-                items = items,
-                key = { _, item -> item.id },
-            ) { index, item ->
-                ReferenceItemCard(
-                    item = item,
-                    visibleColumns = visibleColumns,
-                    columnAbbreviations = columnAbbreviations,
-                    fieldWraps = cardFieldWraps,
-                    fieldReserveSpaces = cardFieldReserveSpaces,
-                    variantCache = variantCache,
-                    onLoadMajorVariants = onLoadMajorVariants,
-                    onLoadMinorVariants = onLoadMinorVariants,
-                    onLoadOverprintVariants = onLoadOverprintVariants,
-                    columnSpacing = cardColumnSpacing,
-                    imageSpacing = cardImageSpacing,
-                    imageSize = cardImageSize,
-                    maxHeight = cardMaxHeight,
-                    titleFieldCount = cardTitleFieldCount,
-                    titleFontSize = cardTitleFontSize,
-                    titleSpacing = cardTitleSpacing,
-                    repeatedTitleColumnIds = cardRepeatedTitleColumnIds,
-                    cardShowImages = cardShowImages,
-                    imageBackground = imageBackground,
-                    labelWidth = cardLabelColumnWidth ?: cardLabelWidth,
-                    columnWidth = cardColumnWidth,
-                    onImageDropped = onImageDropped?.let { callback -> { bytes -> callback(item.id, bytes) } },
-                    onLoadImageBlob = onLoadImageBlob,
-                    onDelete = onDeleteReferenceItem?.let { { it(item.id) } },
-                    onView = onViewReferenceItem?.let { { it(item.id) } },
-                    onAddToInventory = onAddToInventory?.let { { it(item.id) } },
-                    onAddToWishlist = onAddToWishlist?.let { { it(item.id) } },
-                    onAddToAlbum = onAddToAlbum?.let { { it(item.id) } },
-                    onAddToSet = onAddToSet?.let { { it(item.id) } },
-                    onExcludeFromView = onExcludeFromView?.let { { it(item.id) } },
-                    tools = tools,
-                    onExecuteTool = { tool -> item.referenceItem?.let { ref -> onExecuteTool?.invoke(tool, ref) } },
-                    onImageClick = { lightboxItemIndex = index },
-                    modifier = Modifier.animateItem(),
-                )
+            LazyColumn(
+                state = listState,
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .pageUpDownScroll(listState, autoFocus = autoFocus),
+            ) {
+                itemsIndexed(
+                    items = items,
+                    key = { _, item -> item.id },
+                ) { index, item ->
+                    ReferenceItemCard(
+                        item = item,
+                        visibleColumns = visibleColumns,
+                        columnAbbreviations = columnAbbreviations,
+                        fieldWraps = cardFieldWraps,
+                        fieldReserveSpaces = cardFieldReserveSpaces,
+                        variantCache = variantCache,
+                        onLoadMajorVariants = onLoadMajorVariants,
+                        onLoadMinorVariants = onLoadMinorVariants,
+                        onLoadOverprintVariants = onLoadOverprintVariants,
+                        columnSpacing = cardColumnSpacing,
+                        imageSpacing = cardImageSpacing,
+                        imageSize = cardImageSize,
+                        maxHeight = cardMaxHeight,
+                        titleFieldCount = cardTitleFieldCount,
+                        titleFontSize = cardTitleFontSize,
+                        titleSpacing = cardTitleSpacing,
+                        repeatedTitleColumnIds = cardRepeatedTitleColumnIds,
+                        cardShowImages = cardShowImages,
+                        imageBackground = imageBackground,
+                        labelWidth = cardLabelColumnWidth ?: cardLabelWidth,
+                        columnWidth = cardColumnWidth,
+                        onImageDropped = onImageDropped?.let { callback -> { bytes -> callback(item.id, bytes) } },
+                        onLoadImageBlob = onLoadImageBlob,
+                        onDelete = onDeleteReferenceItem?.let { { it(item.id) } },
+                        onView = onViewReferenceItem?.let { { it(item.id) } },
+                        onAddToInventory = onAddToInventory?.let { { it(item.id) } },
+                        onAddToWishlist = onAddToWishlist?.let { { it(item.id) } },
+                        onAddToAlbum = onAddToAlbum?.let { { it(item.id) } },
+                        onAddToSet = onAddToSet?.let { { it(item.id) } },
+                        onExcludeFromView = onExcludeFromView?.let { { it(item.id) } },
+                        tools = tools,
+                        onExecuteTool = { tool -> item.referenceItem?.let { ref -> onExecuteTool?.invoke(tool, ref) } },
+                        onImageClick = { lightboxItemIndex = index },
+                        modifier = Modifier.animateItem(),
+                    )
+                }
             }
+
+            OmnixVerticalScrollbar(
+                listState = listState,
+                modifier =
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .fillMaxHeight(),
+            )
         }
 
         if (lightboxItemIndex != null) {

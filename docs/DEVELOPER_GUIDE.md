@@ -122,12 +122,19 @@ When registering ViewModels in `AppModule.kt`, do not use the shorthand `factory
 
 ## 5. Platform-Specific Implementations (`expect` / `actual`)
 
-While 95% of Omnix is shared code, occasionally we need to access platform-specific APIs (e.g., interacting with the File System to save images or launch external processes).
+While 95% of Omnix is shared code, occasionally we need to access platform-specific APIs (e.g., interacting with the File System to save images, launching external processes, or rendering desktop-native scrollbars).
 
 We use Kotlin's `expect` / `actual` mechanism for this:
 
-1. Define the `expect` function or class in `commonMain` (e.g., `PlatformDirectories.kt`).
+1. Define the `expect` function or class in `commonMain` (e.g., `PlatformDirectories.kt`, `OmnixScrollbar.kt`).
 2. Provide the `actual` implementation in `androidMain`, `iosMain`, and `jvmMain` (Desktop).
+
+Key multiplatform bridges include:
+- **`OmnixVerticalScrollbar.kt`** (`org.edranor.omnix.ui.components`): Provides native desktop vertical scrollbars (`VerticalScrollbar` with `rememberScrollbarAdapter` for `LazyListState`, `LazyGridState`, and `ScrollState`) on JVM/Desktop, while resolving to a clean no-op on touch platforms (Android, iOS) where touch drag and fling gestures are native. Integrated directly into `DataTableView` (table/list view), `CatalogCardView` (card view), and `CatalogGalleryView` (gallery view).
+- **`ReportEditorScrollbar.kt`**: Multiplatform scrollbar helper for the report template editor text field.
+- **`ReportTemplateFilePicker.kt`**: Native `FileDialog` on Desktop JVM with mobile fallback dialogs.
+- **`PlatformDirectories.kt`**: Resolves OS-specific workspace paths, database files, and export directories.
+- **`ExternalToolsLauncher.kt`**: Launches external system applications (e.g., AlbumEasy runner, default browser, text editors) on desktop hosts.
 
 ---
 

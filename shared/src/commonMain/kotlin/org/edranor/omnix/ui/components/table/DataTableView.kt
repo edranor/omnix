@@ -19,7 +19,9 @@
 
 package org.edranor.omnix.ui.components.table
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -36,9 +38,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.OmnixVerticalScrollbar
 import org.edranor.omnix.ui.components.pageUpDownScroll
 
 /**
@@ -231,67 +235,82 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> DataTableView(
                 )
                 HorizontalDivider(modifier = Modifier.padding(top = Dimens.paddingSmall))
 
-                LazyColumn(
-                    state = listState,
+                Box(
                     modifier =
                         Modifier
                             .weight(1f)
-                            .fillMaxWidth()
-                            .padding(top = Dimens.paddingSmall)
-                            .pageUpDownScroll(listState, autoFocus = autoFocus),
+                            .fillMaxWidth(),
                 ) {
-                    groupedItems.forEachIndexed { groupIndex, (titleText, groupItems) ->
-                        if (titleText != null) {
-                            item(key = "title_${titleText}_$groupIndex") {
-                                androidx.compose.material3.Text(
-                                    text = titleText,
-                                    style = MaterialTheme.typography.titleLarge,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier =
-                                        Modifier.padding(
-                                            start = Dimens.paddingSmall,
-                                            top = Dimens.paddingMedium,
-                                            bottom = Dimens.paddingSmall,
-                                        ),
-                                )
+                    LazyColumn(
+                        state = listState,
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .padding(top = Dimens.paddingSmall)
+                                .pageUpDownScroll(listState, autoFocus = autoFocus),
+                    ) {
+                        groupedItems.forEachIndexed { groupIndex, (titleText, groupItems) ->
+                            if (titleText != null) {
+                                item(key = "title_${titleText}_$groupIndex") {
+                                    androidx.compose.material3.Text(
+                                        text = titleText,
+                                        style = MaterialTheme.typography.titleLarge,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier =
+                                            Modifier.padding(
+                                                start = Dimens.paddingSmall,
+                                                top = Dimens.paddingMedium,
+                                                bottom = Dimens.paddingSmall,
+                                            ),
+                                    )
+                                }
                             }
-                        }
 
-                        itemsIndexed(
-                            items = groupItems,
-                            key = { _, item -> item.id },
-                        ) { index, item ->
-                            DataTableRow(
-                                isHeader = false,
-                                isMixedCatalog = isMixed,
-                                isMixedSource = isMixedSource,
-                                item = item,
-                                resolvedColumns = resolvedColumns,
-                                columnSpacing = tableColumnSpacing,
-                                variantCache = variantCache,
-                                onLoadMajorVariants = onLoadMajorVariants,
-                                onLoadMinorVariants = onLoadMinorVariants,
-                                onLoadOverprintVariants = onLoadOverprintVariants,
-                                onImageDropped = onImageDropped?.let { callback -> { bytes -> callback(item.id, bytes) } },
-                                onLoadImageBlob = onLoadImageBlob,
-                                imageBackground = imageBackground,
-                                onDelete = onDeleteReferenceItem?.let { callback -> { callback(item.id) } },
-                                onView = onViewReferenceItem?.let { callback -> { callback(item.id) } },
-                                onAddToInventory = onAddToInventory?.let { { it(item.id) } },
-                                onAddToWishlist = onAddToWishlist?.let { { it(item.id) } },
-                                onAddToAlbum = onAddToAlbum?.let { { it(item.id) } },
-                                onAddToSet = onAddToSet?.let { { it(item.id) } },
-                                onExcludeFromView = onExcludeFromView?.let { callback -> { callback(item.id) } },
-                                tools = tools,
-                                onExecuteTool = { tool -> item.referenceItem?.let { ref -> onExecuteTool?.invoke(tool, ref) } },
-                                onImageClick = { lightboxItemIndex = items.indexOf(item) },
-                                modifier = Modifier.animateItem(),
-                            )
-                            if (index < groupItems.lastIndex || groupIndex < groupedItems.lastIndex) {
-                                HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+                            itemsIndexed(
+                                items = groupItems,
+                                key = { _, item -> item.id },
+                            ) { index, item ->
+                                DataTableRow(
+                                    isHeader = false,
+                                    isMixedCatalog = isMixed,
+                                    isMixedSource = isMixedSource,
+                                    item = item,
+                                    resolvedColumns = resolvedColumns,
+                                    columnSpacing = tableColumnSpacing,
+                                    variantCache = variantCache,
+                                    onLoadMajorVariants = onLoadMajorVariants,
+                                    onLoadMinorVariants = onLoadMinorVariants,
+                                    onLoadOverprintVariants = onLoadOverprintVariants,
+                                    onImageDropped = onImageDropped?.let { callback -> { bytes -> callback(item.id, bytes) } },
+                                    onLoadImageBlob = onLoadImageBlob,
+                                    imageBackground = imageBackground,
+                                    onDelete = onDeleteReferenceItem?.let { callback -> { callback(item.id) } },
+                                    onView = onViewReferenceItem?.let { callback -> { callback(item.id) } },
+                                    onAddToInventory = onAddToInventory?.let { { it(item.id) } },
+                                    onAddToWishlist = onAddToWishlist?.let { { it(item.id) } },
+                                    onAddToAlbum = onAddToAlbum?.let { { it(item.id) } },
+                                    onAddToSet = onAddToSet?.let { { it(item.id) } },
+                                    onExcludeFromView = onExcludeFromView?.let { callback -> { callback(item.id) } },
+                                    tools = tools,
+                                    onExecuteTool = { tool -> item.referenceItem?.let { ref -> onExecuteTool?.invoke(tool, ref) } },
+                                    onImageClick = { lightboxItemIndex = items.indexOf(item) },
+                                    modifier = Modifier.animateItem(),
+                                )
+                                if (index < groupItems.lastIndex || groupIndex < groupedItems.lastIndex) {
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+                                }
                             }
                         }
                     }
+
+                    OmnixVerticalScrollbar(
+                        listState = listState,
+                        modifier =
+                            Modifier
+                                .align(Alignment.CenterEnd)
+                                .fillMaxHeight()
+                                .padding(top = Dimens.paddingSmall),
+                    )
                 }
             }
         }

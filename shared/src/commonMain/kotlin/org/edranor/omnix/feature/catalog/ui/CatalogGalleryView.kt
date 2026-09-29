@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -63,6 +64,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import org.edranor.omnix.feature.catalog.domain.TableRowData
+import org.edranor.omnix.ui.components.OmnixVerticalScrollbar
 import org.edranor.omnix.ui.components.pageUpDownScroll
 import org.edranor.omnix.ui.components.table.TableColumn
 
@@ -388,39 +390,49 @@ fun <T : TableRowData> CatalogGalleryView(
     var lightboxItemIndex by remember { mutableStateOf<Int?>(null) }
 
     if (!breakRowOnShapeChange) {
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = itemSize.dp),
-            state = gridState,
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .pageUpDownScroll(gridState, autoFocus = autoFocus),
-            contentPadding = PaddingValues(horizontal = columnSpacing.dp, vertical = rowSpacing.dp),
-            horizontalArrangement = Arrangement.spacedBy(columnSpacing.dp),
-            verticalArrangement = Arrangement.spacedBy(rowSpacing.dp),
-        ) {
-            itemsIndexed(
-                items = items,
-                key = { _, item -> item.id },
-            ) { index, item ->
-                ReferenceItemGalleryCard(
-                    item = item,
-                    captionFieldId = captionFieldId,
-                    captionFieldId2 = captionFieldId2,
-                    captionFieldId3 = captionFieldId3,
-                    allColumns = allColumns,
-                    forceSquareAspect = forceSquareAspect,
-                    showImages = showImages,
-                    imageBackground = imageBackground,
-                    onImageDropped = onImageDropped,
-                    onLoadImageBlob = onLoadImageBlob,
-                    onView = onViewReferenceItem,
-                    tools = tools,
-                    onExecuteTool = { tool -> item.referenceItem?.let { ref -> onExecuteTool?.invoke(tool, ref) } },
-                    onImageClick = { lightboxItemIndex = index },
-                    onAspectRatioDetected = { ratio -> imageAspectRatios[item.id] = ratio },
-                )
+        Box(modifier = Modifier.fillMaxSize()) {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = itemSize.dp),
+                state = gridState,
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .pageUpDownScroll(gridState, autoFocus = autoFocus),
+                contentPadding = PaddingValues(horizontal = columnSpacing.dp, vertical = rowSpacing.dp),
+                horizontalArrangement = Arrangement.spacedBy(columnSpacing.dp),
+                verticalArrangement = Arrangement.spacedBy(rowSpacing.dp),
+            ) {
+                itemsIndexed(
+                    items = items,
+                    key = { _, item -> item.id },
+                ) { index, item ->
+                    ReferenceItemGalleryCard(
+                        item = item,
+                        captionFieldId = captionFieldId,
+                        captionFieldId2 = captionFieldId2,
+                        captionFieldId3 = captionFieldId3,
+                        allColumns = allColumns,
+                        forceSquareAspect = forceSquareAspect,
+                        showImages = showImages,
+                        imageBackground = imageBackground,
+                        onImageDropped = onImageDropped,
+                        onLoadImageBlob = onLoadImageBlob,
+                        onView = onViewReferenceItem,
+                        tools = tools,
+                        onExecuteTool = { tool -> item.referenceItem?.let { ref -> onExecuteTool?.invoke(tool, ref) } },
+                        onImageClick = { lightboxItemIndex = index },
+                        onAspectRatioDetected = { ratio -> imageAspectRatios[item.id] = ratio },
+                    )
+                }
             }
+
+            OmnixVerticalScrollbar(
+                gridState = gridState,
+                modifier =
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .fillMaxHeight(),
+            )
         }
     } else {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -538,6 +550,14 @@ fun <T : TableRowData> CatalogGalleryView(
                     }
                 }
             }
+
+            OmnixVerticalScrollbar(
+                listState = listState,
+                modifier =
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .fillMaxHeight(),
+            )
         }
     }
 

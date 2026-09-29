@@ -227,7 +227,7 @@ Run this comprehensive audit prior to tagging releases (`v1.0.0`) or publishing 
 
 ### 3. Catalog, Navigation & Bulk Operations
 - [ ] **View Modes**: Switch between **Table**, **Card**, and **Gallery** views under large collections ($1,000+$ items).
-- [ ] **Infinite Scrolling & Pagination**: Scroll through large datasets; verify smooth rendering with no UI stutter or unbounded memory growth.
+- [ ] **Infinite Scrolling & Pagination**: Scroll through large datasets; verify smooth rendering with no UI stutter or unbounded memory growth. Verify desktop vertical scrollbar appears in Table, Card, and Gallery views and supports dragging and position tracking.
 - [ ] **Advanced Query Parser**: Test boolean queries with mixed operators:
   - `country: "United Kingdom" AND year >= 1940 AND year <= 1952`
   - `(emission: Definitive OR emission: Commemorative) AND denomination: "2'6"`

@@ -235,7 +235,7 @@ Omnix supports powerful querying using both a visual **Advanced Search Dialog** 
 [![Advanced Search Query Builder](screenshots/advanced_search_dialog.png)](screenshots/advanced_search_dialog.png)
 *Figure: Visual Query Builder with structured condition rows, operators, dynamic custom fields, and real-time match count.*
 
-A sticky status bar at the bottom of the screen keeps you oriented by displaying your active database, category, and dataset context, along with current item counts. Navigating through large catalogs is effortless with continuous scrolling—just scroll down, and more items will automatically load.
+A sticky status bar at the bottom of the screen keeps you oriented by displaying your active database, category, and dataset context, along with current item counts. Navigating through large catalogs is effortless with continuous scrolling—just scroll down, and more items will automatically load. On desktop platforms, a dedicated vertical scrollbar provides immediate position feedback, mouse-wheel scrolling, and thumb dragging to rapidly jump through loaded items across Table, Card, and Gallery views.
 
 ### View-Specific Layout Editors (Catalog vs Inventory)
 Omnix allows you to completely customize how your items are displayed by dragging and dropping UI elements. Layouts in Omnix have a **fine-grained scope**: your settings for the Catalog grid are completely separate from your settings for the Inventory grid.
