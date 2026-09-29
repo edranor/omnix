@@ -27,14 +27,17 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -42,6 +45,9 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -338,8 +344,6 @@ fun PageEditorScreen(
                 onOpenPageAttributes = { showEditPageAttributesDialog = true },
                 onOpenInAlbumEasy = { viewModel.processIntent(PageEditorViewModel.Action.OpenInAlbumEasy) },
                 onGeneratePdf = { viewModel.processIntent(PageEditorViewModel.Action.GeneratePagePdf) },
-                onToggleElementsDrawer = { showElementsDrawer = !showElementsDrawer },
-                isElementsDrawerOpen = showElementsDrawer,
             )
         },
     ) { paddingValues ->
@@ -369,8 +373,6 @@ fun PageEditorScreen(
                         onToggleShowSpecimenPhotos = handleToggleShowSpecimenPhotos,
                         showLayoutIndicators = state.showLayoutIndicators,
                         onToggleShowLayoutIndicators = handleToggleShowLayoutIndicators,
-                        showElementsDrawer = showElementsDrawer,
-                        onToggleShowElementsDrawer = { showElementsDrawer = !showElementsDrawer },
                     )
                     Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                         PageVisualPreview(
@@ -407,7 +409,7 @@ fun PageEditorScreen(
                                     .background(MaterialTheme.colorScheme.outlineVariant),
                         )
                         Surface(
-                            modifier = Modifier.width(360.dp).fillMaxHeight(),
+                            modifier = Modifier.width(300.dp).fillMaxHeight(),
                             color = MaterialTheme.colorScheme.surface,
                             tonalElevation = 1.dp,
                         ) {
@@ -428,12 +430,25 @@ fun PageEditorScreen(
                                         style = MaterialTheme.typography.titleSmall,
                                         color = MaterialTheme.colorScheme.onSurface,
                                     )
-                                    IconButton(onClick = { showElementsDrawer = false }) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Close,
-                                            contentDescription = "Close Elements List",
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
+                                    TooltipBox(
+                                        positionProvider =
+                                            TooltipDefaults.rememberTooltipPositionProvider(
+                                                positioning = androidx.compose.material3.TooltipAnchorPosition.Start,
+                                            ),
+                                        tooltip = {
+                                            PlainTooltip {
+                                                Text("Collapse Elements List")
+                                            }
+                                        },
+                                        state = rememberTooltipState(),
+                                    ) {
+                                        IconButton(onClick = { showElementsDrawer = false }) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.ChevronRight,
+                                                contentDescription = "Collapse Elements List",
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
                                     }
                                 }
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -453,6 +468,48 @@ fun PageEditorScreen(
                                         onEdit = handleEditElement,
                                         onLoadImageBlob = { viewModel.loadImageBlob(it) },
                                     )
+                                }
+                            }
+                        }
+                    } else {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .width(1.dp)
+                                    .fillMaxHeight()
+                                    .background(MaterialTheme.colorScheme.outlineVariant),
+                        )
+                        Surface(
+                            modifier = Modifier.width(36.dp).fillMaxHeight(),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                            tonalElevation = 1.dp,
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxSize().padding(top = Dimens.paddingSmall),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                TooltipBox(
+                                    positionProvider =
+                                        TooltipDefaults.rememberTooltipPositionProvider(
+                                            positioning = androidx.compose.material3.TooltipAnchorPosition.Start,
+                                        ),
+                                    tooltip = {
+                                        PlainTooltip {
+                                            Text("Show Elements List")
+                                        }
+                                    },
+                                    state = rememberTooltipState(),
+                                ) {
+                                    IconButton(
+                                        onClick = { showElementsDrawer = true },
+                                        modifier = Modifier.size(32.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.ChevronLeft,
+                                            contentDescription = "Show Elements List",
+                                            tint = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
                                 }
                             }
                         }

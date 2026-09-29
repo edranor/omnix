@@ -20,7 +20,6 @@ package org.edranor.omnix.feature.reports.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
@@ -64,8 +63,6 @@ fun PageEditorTopAppBar(
     onOpenPageAttributes: () -> Unit,
     onOpenInAlbumEasy: () -> Unit,
     onGeneratePdf: () -> Unit,
-    onToggleElementsDrawer: (() -> Unit)? = null,
-    isElementsDrawerOpen: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     TopAppBar(
@@ -123,13 +120,6 @@ fun PageEditorTopAppBar(
                 onClick = onGeneratePdf,
                 icon = Icons.Outlined.PictureAsPdf,
             )
-            if (onToggleElementsDrawer != null) {
-                EditorTooltipIconButton(
-                    text = if (isElementsDrawerOpen) "Hide Elements List" else "Show Elements List",
-                    onClick = onToggleElementsDrawer,
-                    icon = Icons.AutoMirrored.Outlined.List,
-                )
-            }
         },
         modifier =
             modifier.background(

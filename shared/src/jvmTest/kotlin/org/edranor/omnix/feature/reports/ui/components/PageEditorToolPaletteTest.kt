@@ -325,48 +325,4 @@ class PageEditorToolPaletteTest {
         composeTestRule.onNodeWithContentDescription("Hide Layout Indicators").assertIsDisplayed().performClick()
         assertEquals(1, count)
     }
-
-    @Test
-    fun testShowElementsDrawerToggleClickDisabled() {
-        var count = 0
-        composeTestRule.setContent {
-            androidx.compose.foundation.layout.Box(modifier = androidx.compose.ui.Modifier.size(width = 80.dp, height = 600.dp)) {
-                PageEditorToolPalette(
-                    onAddCatalogItem = {},
-                    onAddTextArea = {},
-                    onAddParagraph = {},
-                    onAddImage = {},
-                    onAddHorizontalSpacer = {},
-                    onAddVerticalSpacer = {},
-                    onAddLineBreak = {},
-                    showElementsDrawer = false,
-                    onToggleShowElementsDrawer = { count++ },
-                )
-            }
-        }
-        composeTestRule.onNodeWithContentDescription("Show Elements List").assertIsDisplayed().performClick()
-        assertEquals(1, count)
-    }
-
-    @Test
-    fun testShowElementsDrawerToggleClickEnabled() {
-        var count = 0
-        composeTestRule.setContent {
-            androidx.compose.foundation.layout.Box(modifier = androidx.compose.ui.Modifier.size(width = 80.dp, height = 600.dp)) {
-                PageEditorToolPalette(
-                    onAddCatalogItem = {},
-                    onAddTextArea = {},
-                    onAddParagraph = {},
-                    onAddImage = {},
-                    onAddHorizontalSpacer = {},
-                    onAddVerticalSpacer = {},
-                    onAddLineBreak = {},
-                    showElementsDrawer = true,
-                    onToggleShowElementsDrawer = { count++ },
-                )
-            }
-        }
-        composeTestRule.onNodeWithContentDescription("Hide Elements List").assertIsDisplayed().performClick()
-        assertEquals(1, count)
-    }
 }
