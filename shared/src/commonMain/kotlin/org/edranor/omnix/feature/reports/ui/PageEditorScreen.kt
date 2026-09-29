@@ -57,7 +57,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.reports.domain.PageElementAlignment
 import org.edranor.omnix.feature.reports.domain.PageElementModel
 import org.edranor.omnix.feature.reports.domain.PageElementType
@@ -66,6 +69,7 @@ import org.edranor.omnix.feature.reports.ui.components.PageEditorDialogOrchestra
 import org.edranor.omnix.feature.reports.ui.components.PageEditorToolPalette
 import org.edranor.omnix.feature.reports.ui.components.PageEditorTopAppBar
 import org.edranor.omnix.feature.reports.ui.components.PageVisualPreview
+import org.edranor.omnix.feature.reports.ui.components.resolvePageLayout
 import org.edranor.omnix.theme.Dimens
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -357,6 +361,26 @@ fun PageEditorScreen(
             var showPreview by remember { mutableStateOf(false) }
 
             if (isWide) {
+                val templateMarkup = state.renderedMarkup.ifBlank { state.templateContent }
+                val pageModel = pages.find { it.id == pageId }
+                val pageLayout =
+                    remember(pageSet, pageModel, templateMarkup) {
+                        resolvePageLayout(pageSet, pageModel, templateMarkup)
+                    }
+                val paletteWidth = 53.dp
+                val drawerWidth = 220.dp
+
+                val availablePreviewWidth = (maxWidth - paletteWidth - 32.dp).value.coerceAtLeast(100f)
+                val availablePreviewHeight = (maxHeight - 32.dp).value.coerceAtLeast(100f)
+                val pageWidth = pageLayout.pageWidthMm.toFloat().coerceAtLeast(10f)
+                val pageHeight = pageLayout.pageHeightMm.toFloat().coerceAtLeast(10f)
+                val scaleX = availablePreviewWidth / pageWidth
+                val scaleY = availablePreviewHeight / pageHeight
+                val scale = minOf(scaleX, scaleY) * 0.95f
+                val scaledPageWidthDp = (pageWidth * scale).dp
+                val emptyMarginOnRight = (maxWidth - paletteWidth - scaledPageWidthDp) / 2
+                val canOverlayWithoutOverlap = emptyMarginOnRight >= drawerWidth
+
                 Row(modifier = Modifier.fillMaxSize()) {
                     PageEditorToolPalette(
                         onAddCatalogItem = handleAddCatalogItem,
@@ -377,7 +401,7 @@ fun PageEditorScreen(
                     Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                         PageVisualPreview(
                             pageSet = pageSet,
-                            page = pages.find { it.id == pageId },
+                            page = pageModel,
                             elements = elements,
                             itemDetails = itemDetails,
                             itemOwnership = state.itemOwnership,
@@ -389,129 +413,72 @@ fun PageEditorScreen(
                             onViewItemDetail = onViewItemDetail,
                             onEdit = handleEditElement,
                             onReorder = { from, to -> viewModel.processIntent(PageEditorViewModel.Action.ReorderElements(from, to)) },
-                            onMoveToNewRow = {
-                                    id,
-                                    targetRow,
-                                ->
+                            onMoveToNewRow = { id, targetRow ->
                                 viewModel.processIntent(PageEditorViewModel.Action.MoveElementToNewRow(id, targetRow))
                             },
                             onLoadImageBlob = { viewModel.loadImageBlob(it) },
-                            templateContent = state.renderedMarkup.ifBlank { state.templateContent },
+                            templateContent = templateMarkup,
                             modifier = Modifier.fillMaxSize(),
                         )
-                    }
-                    if (showElementsDrawer) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .width(1.dp)
-                                    .fillMaxHeight()
-                                    .background(MaterialTheme.colorScheme.outlineVariant),
-                        )
-                        Surface(
-                            modifier = Modifier.width(300.dp).fillMaxHeight(),
-                            color = MaterialTheme.colorScheme.surface,
-                            tonalElevation = 1.dp,
-                        ) {
-                            Column(modifier = Modifier.fillMaxSize()) {
-                                Row(
+                        if (canOverlayWithoutOverlap) {
+                            if (showElementsDrawer) {
+                                ElementsDrawer(
+                                    elements = elements,
+                                    itemDetails = itemDetails,
+                                    onViewItemDetail = onViewItemDetail,
+                                    onDeleteElement = {
+                                        viewModel.processIntent(PageEditorViewModel.Action.DeleteElement(it))
+                                    },
+                                    onReorderElements = { from, to ->
+                                        viewModel.processIntent(PageEditorViewModel.Action.ReorderElements(from, to))
+                                    },
+                                    onEditElement = handleEditElement,
+                                    onLoadImageBlob = { viewModel.loadImageBlob(it) },
+                                    onCollapse = { showElementsDrawer = false },
+                                    shadowElevation = 4.dp,
                                     modifier =
                                         Modifier
-                                            .fillMaxWidth()
-                                            .padding(
-                                                horizontal = Dimens.paddingMedium,
-                                                vertical = Dimens.paddingSmall,
-                                            ),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Text(
-                                        text = "Page Elements (${elements.size})",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                    TooltipBox(
-                                        positionProvider =
-                                            TooltipDefaults.rememberTooltipPositionProvider(
-                                                positioning = androidx.compose.material3.TooltipAnchorPosition.Start,
-                                            ),
-                                        tooltip = {
-                                            PlainTooltip {
-                                                Text("Collapse Elements List")
-                                            }
-                                        },
-                                        state = rememberTooltipState(),
-                                    ) {
-                                        IconButton(onClick = { showElementsDrawer = false }) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.ChevronRight,
-                                                contentDescription = "Collapse Elements List",
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
-                                    }
-                                }
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                                    PageElementsList(
-                                        elements = elements,
-                                        itemDetails = itemDetails,
-                                        onViewItemDetail = onViewItemDetail,
-                                        onDelete = {
-                                            viewModel.processIntent(PageEditorViewModel.Action.DeleteElement(it))
-                                        },
-                                        onReorder = { from, to ->
-                                            viewModel.processIntent(
-                                                PageEditorViewModel.Action.ReorderElements(from, to),
-                                            )
-                                        },
-                                        onEdit = handleEditElement,
-                                        onLoadImageBlob = { viewModel.loadImageBlob(it) },
-                                    )
-                                }
+                                            .align(Alignment.CenterEnd)
+                                            .width(drawerWidth)
+                                            .fillMaxHeight()
+                                            .zIndex(10f),
+                                )
+                            } else {
+                                CollapsedElementsBar(
+                                    onExpand = { showElementsDrawer = true },
+                                    shadowElevation = 2.dp,
+                                    modifier =
+                                        Modifier
+                                            .align(Alignment.CenterEnd)
+                                            .width(32.dp)
+                                            .fillMaxHeight()
+                                            .zIndex(10f),
+                                )
                             }
                         }
-                    } else {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .width(1.dp)
-                                    .fillMaxHeight()
-                                    .background(MaterialTheme.colorScheme.outlineVariant),
-                        )
-                        Surface(
-                            modifier = Modifier.width(36.dp).fillMaxHeight(),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                            tonalElevation = 1.dp,
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxSize().padding(top = Dimens.paddingSmall),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                TooltipBox(
-                                    positionProvider =
-                                        TooltipDefaults.rememberTooltipPositionProvider(
-                                            positioning = androidx.compose.material3.TooltipAnchorPosition.Start,
-                                        ),
-                                    tooltip = {
-                                        PlainTooltip {
-                                            Text("Show Elements List")
-                                        }
-                                    },
-                                    state = rememberTooltipState(),
-                                ) {
-                                    IconButton(
-                                        onClick = { showElementsDrawer = true },
-                                        modifier = Modifier.size(32.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.ChevronLeft,
-                                            contentDescription = "Show Elements List",
-                                            tint = MaterialTheme.colorScheme.primary,
-                                        )
-                                    }
-                                }
-                            }
+                    }
+                    if (!canOverlayWithoutOverlap) {
+                        if (showElementsDrawer) {
+                            ElementsDrawer(
+                                elements = elements,
+                                itemDetails = itemDetails,
+                                onViewItemDetail = onViewItemDetail,
+                                onDeleteElement = {
+                                    viewModel.processIntent(PageEditorViewModel.Action.DeleteElement(it))
+                                },
+                                onReorderElements = { from, to ->
+                                    viewModel.processIntent(PageEditorViewModel.Action.ReorderElements(from, to))
+                                },
+                                onEditElement = handleEditElement,
+                                onLoadImageBlob = { viewModel.loadImageBlob(it) },
+                                onCollapse = { showElementsDrawer = false },
+                                modifier = Modifier.width(drawerWidth).fillMaxHeight(),
+                            )
+                        } else {
+                            CollapsedElementsBar(
+                                onExpand = { showElementsDrawer = true },
+                                modifier = Modifier.width(32.dp).fillMaxHeight(),
+                            )
                         }
                     }
                 }
@@ -612,6 +579,149 @@ fun PageEditorScreen(
                                 )
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ElementsDrawer(
+    elements: List<PageElementModel>,
+    itemDetails: Map<String, ReferenceItemModel>,
+    onViewItemDetail: (String) -> Unit,
+    onDeleteElement: (String) -> Unit,
+    onReorderElements: (Int, Int) -> Unit,
+    onEditElement: (PageElementModel) -> Unit,
+    onLoadImageBlob: suspend (String) -> ByteArray?,
+    onCollapse: () -> Unit,
+    modifier: Modifier = Modifier,
+    shadowElevation: Dp = 0.dp,
+) {
+    Surface(
+        modifier = modifier,
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = shadowElevation,
+        tonalElevation = 1.dp,
+    ) {
+        Row(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier =
+                    Modifier
+                        .width(1.dp)
+                        .fillMaxHeight()
+                        .background(MaterialTheme.colorScheme.outlineVariant),
+            )
+            Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                start = 8.dp,
+                                end = 4.dp,
+                                top = 4.dp,
+                                bottom = 4.dp,
+                            ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = "Page Elements (${elements.size})",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    TooltipBox(
+                        positionProvider =
+                            TooltipDefaults.rememberTooltipPositionProvider(
+                                positioning = androidx.compose.material3.TooltipAnchorPosition.Start,
+                            ),
+                        tooltip = {
+                            PlainTooltip {
+                                Text("Collapse Elements List")
+                            }
+                        },
+                        state = rememberTooltipState(),
+                    ) {
+                        IconButton(
+                            onClick = onCollapse,
+                            modifier = Modifier.size(28.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.ChevronRight,
+                                contentDescription = "Collapse Elements List",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    PageElementsList(
+                        elements = elements,
+                        itemDetails = itemDetails,
+                        onViewItemDetail = onViewItemDetail,
+                        onDelete = onDeleteElement,
+                        onReorder = onReorderElements,
+                        onEdit = onEditElement,
+                        onLoadImageBlob = onLoadImageBlob,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CollapsedElementsBar(
+    onExpand: () -> Unit,
+    modifier: Modifier = Modifier,
+    shadowElevation: Dp = 0.dp,
+) {
+    Surface(
+        modifier = modifier,
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+        shadowElevation = shadowElevation,
+        tonalElevation = 1.dp,
+    ) {
+        Row(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier =
+                    Modifier
+                        .width(1.dp)
+                        .fillMaxHeight()
+                        .background(MaterialTheme.colorScheme.outlineVariant),
+            )
+            Column(
+                modifier = Modifier.weight(1f).fillMaxHeight().padding(top = Dimens.paddingSmall),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                TooltipBox(
+                    positionProvider =
+                        TooltipDefaults.rememberTooltipPositionProvider(
+                            positioning = androidx.compose.material3.TooltipAnchorPosition.Start,
+                        ),
+                    tooltip = {
+                        PlainTooltip {
+                            Text("Show Elements List")
+                        }
+                    },
+                    state = rememberTooltipState(),
+                ) {
+                    IconButton(
+                        onClick = onExpand,
+                        modifier = Modifier.size(28.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.ChevronLeft,
+                            contentDescription = "Show Elements List",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                 }
             }
