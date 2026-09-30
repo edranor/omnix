@@ -1,0 +1,38 @@
+[
+  {
+    "id": "MANUAL",
+    "name": "Manual (UI Menu / Toolbar)",
+    "description": "Triggered explicitly by the user via row context menu or toolbar action.",
+    "event": null
+  },
+  {
+    "id": "ON_IMAGE_CHANGED",
+    "name": "On Image Changed",
+    "description": "Automatically invoked in the background when catalog reference images change. Active database path is appended to arguments.",
+    "event": "ImageChanged"
+  },
+  {
+    "id": "ON_ITEM_IMPORTED",
+    "name": "On Item Imported",
+    "description": "Automatically invoked when a new catalog reference item is created or imported. Item ID and database path are appended.",
+    "event": "ItemImported"
+  },
+  {
+    "id": "ON_ITEM_UPDATED",
+    "name": "On Item Updated",
+    "description": "Automatically invoked when a catalog reference item is modified. Item ID and database path are appended.",
+    "event": "ItemUpdated"
+  },
+  {
+    "id": "ON_REPORT_COMPLETED",
+    "name": "On Report Completed",
+    "description": "Automatically invoked when a report or SSG website bundle completes generation. Output file/bundle path is appended.",
+    "event": "ReportCompleted"
+  },
+  {
+    "id": "ON_BACKUP_COMPLETED",
+    "name": "On Backup Completed",
+    "description": "Automatically invoked when a database backup snapshot is created. Backup file path is appended.",
+    "event": "DatabaseBackupCompleted"
+  }
+]

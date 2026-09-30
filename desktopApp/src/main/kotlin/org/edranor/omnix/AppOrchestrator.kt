@@ -236,6 +236,13 @@ class AppOrchestrator(
         if (sourceFile.exists()) {
             sourceFile.copyTo(destFile, overwrite = true)
             println("Database backed up to ${destFile.absolutePath}")
+            val eventBus = org.koin.core.context.GlobalContext.getOrNull()?.getOrNull<org.edranor.omnix.core.events.OmnixEventBus>()
+            eventBus?.emit(
+                org.edranor.omnix.core.events.OmnixEvent.DatabaseBackupCompleted(
+                    backupFilePath = destFile.absolutePath,
+                    fileSizeBytes = destFile.length(),
+                ),
+            )
             return destFile.absolutePath
         }
 

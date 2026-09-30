@@ -22,7 +22,9 @@ import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.russhwolf.settings.MapSettings
 import com.russhwolf.settings.Settings
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.runBlocking
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.domain.usecase.BulkInventoryOperationsUseCase
 import org.edranor.omnix.feature.catalog.domain.usecase.CustomToolActionCoordinator
@@ -136,14 +138,20 @@ class AppModuleTest {
         val generateReportUseCase = koin.get<org.edranor.omnix.feature.reports.domain.GenerateReportUseCase>()
         assertNotNull(generateReportUseCase)
 
-        catalogVm.viewModelScope.cancel()
-        itemDetailsVm.viewModelScope.cancel()
-        inventoryListVm.viewModelScope.cancel()
-        catalogLayoutVm.viewModelScope.cancel()
-        inventoryLayoutVm.viewModelScope.cancel()
-        reportsVm.viewModelScope.cancel()
-        savedDatasetsVm.viewModelScope.cancel()
-        setsVm.viewModelScope.cancel()
-        addToSetVm.viewModelScope.cancel()
+        val vms =
+            listOf(
+                catalogVm,
+                itemDetailsVm,
+                inventoryListVm,
+                catalogLayoutVm,
+                inventoryLayoutVm,
+                reportsVm,
+                savedDatasetsVm,
+                setsVm,
+                addToSetVm,
+            )
+        runBlocking {
+            vms.forEach { it.viewModelScope.coroutineContext[Job]?.cancelAndJoin() }
+        }
     }
 }

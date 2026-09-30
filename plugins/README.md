@@ -37,10 +37,11 @@ Your plugin must output a JSON response containing the updates. The recommended 
 *Note: Any fields you return in the updates dictionary that match native core fields (like `face_value_num` or `face_value`) will update the native database columns. Any unrecognized fields will automatically be merged into the item's dynamic JSON `details` map.*
 
 ## Included Samples
-Inside the `samples/` directory, you will find three ready-to-run boilerplate scripts demonstrating how to write plugins that correctly parse the bulk payload and return the expected `UPDATE_ITEMS` map:
-- `sample_plugin.py` (Python 3)
-- `sample_plugin.js` (Node.js)
-- `sample_plugin.sh` (Bash & jq)
+Inside the `samples/` directory and `plugins/` root, you will find ready-to-run boilerplate scripts demonstrating how to write plugins:
+- `event_hook_tester.py` (Python 3): Tests reactive, event-driven plugins invoked via `ToolHook` triggers (e.g. `ON_IMAGE_CHANGED`), inspecting the active SQLite database and logging event metrics.
+- `samples/sample_plugin.py` (Python 3): Standard two-way JSON stdio plugin.
+- `samples/sample_plugin.js` (Node.js): JavaScript two-way plugin.
+- `samples/sample_plugin.sh` (Bash & jq): Shell two-way plugin.
 
 ---
 

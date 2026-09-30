@@ -23,6 +23,7 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -1459,5 +1460,84 @@ class InventoryRepositoryTest {
 
             val baseCurrency = repository.getBaseCurrency().first()
             assertEquals("GBP", baseCurrency)
+        }
+
+    @Test
+    fun testInventoryEventsEmitted() =
+        runTest {
+            val testDispatcher = UnconfinedTestDispatcher()
+            val eventBus = org.edranor.omnix.core.events.DefaultOmnixEventBus(this)
+            val repoWithEvents = InventoryRepository(database, testDispatcher, driver, eventBus)
+
+            val emitted = mutableListOf<org.edranor.omnix.core.events.OmnixEvent>()
+            val job =
+                launch(UnconfinedTestDispatcher(testScheduler)) {
+                    eventBus.events.collect { emitted.add(it) }
+                }
+            testScheduler.runCurrent()
+
+            database.collectiblesQueries.insertCategory("cat1", "coins", "Coins", "[]", "[]", null)
+            database.collectiblesQueries.insertReferenceItem(
+                id = "ref1",
+                data_source_id = "src1",
+                data_source_item_id = "d1",
+                category_id = "cat1",
+                country_id = null,
+                title = "Ref Title",
+                issue_year = 2020,
+                issue_date = null,
+                issue_date_num = null,
+                face_value = null,
+                face_value_num = null,
+                denomination_id = null,
+                details = "{}",
+            )
+
+            val item =
+                InventoryItemModel(
+                    id = "inv_evt_1",
+                    referenceItemId = "ref1",
+                    conditionId = null,
+                    status = InventoryStatus.OWNED,
+                    customAttributes = "{}",
+                    financialDetails = FinancialDetails(purchasePrice = 100.0, soldPrice = 150.0),
+                    locationQuantities = listOf(InventoryItemLocationQuantityModel("loc1", "Box 1", 1)),
+                )
+
+            repoWithEvents.insertInventoryItem(item)
+
+            val updatedSold = item.copy(status = InventoryStatus.SOLD, soldDate = "2026-09-30")
+            repoWithEvents.updateInventoryItem(updatedSold)
+
+            repoWithEvents.updateInventoryItemsStatus(listOf("inv_evt_1"), InventoryStatus.TRADED)
+
+            repoWithEvents.updateInventoryItemsLocation(listOf("inv_evt_1"), "loc2")
+            testScheduler.runCurrent()
+
+            assertTrue(
+                emitted.any { it is org.edranor.omnix.core.events.OmnixEvent.InventoryItemAcquired && it.inventoryId == "inv_evt_1" },
+            )
+            assertTrue(
+                emitted.any {
+                    it is org.edranor.omnix.core.events.OmnixEvent.InventoryStatusChanged && it.inventoryId == "inv_evt_1" && it.newStatus == "SOLD"
+                },
+            )
+            assertTrue(
+                emitted.any {
+                    it is org.edranor.omnix.core.events.OmnixEvent.InventoryItemDisposed && it.inventoryId == "inv_evt_1" && it.salePrice == 150.0
+                },
+            )
+            assertTrue(
+                emitted.any {
+                    it is org.edranor.omnix.core.events.OmnixEvent.InventoryStatusChanged && it.inventoryId == "inv_evt_1" && it.newStatus == "TRADED"
+                },
+            )
+            assertTrue(
+                emitted.any {
+                    it is org.edranor.omnix.core.events.OmnixEvent.ItemLocationChanged && it.inventoryId == "inv_evt_1" && it.newLocationId == "loc2"
+                },
+            )
+
+            job.cancel()
         }
 }

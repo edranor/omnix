@@ -60,33 +60,97 @@ class PluginHookCoordinator(
 
         collectionJob =
             scope.launch {
-                eventBus.events
-                    .filterIsInstance<OmnixEvent.ImageChanged>()
-                    .debounce(debounceMs)
-                    .collect {
-                        dispatchImageChangedHook()
-                    }
+                launch {
+                    eventBus.events
+                        .filterIsInstance<OmnixEvent.ImageChanged>()
+                        .debounce(debounceMs)
+                        .collect { dispatchImageChangedHook() }
+                }
+
+                launch {
+                    eventBus.events
+                        .filterIsInstance<OmnixEvent.ItemImported>()
+                        .debounce(debounceMs)
+                        .collect { dispatchItemImportedHook(it) }
+                }
+
+                launch {
+                    eventBus.events
+                        .filterIsInstance<OmnixEvent.ItemUpdated>()
+                        .debounce(debounceMs)
+                        .collect { dispatchItemUpdatedHook(it) }
+                }
+
+                launch {
+                    eventBus.events
+                        .filterIsInstance<OmnixEvent.ReportCompleted>()
+                        .collect { dispatchReportCompletedHook(it) }
+                }
+
+                launch {
+                    eventBus.events
+                        .filterIsInstance<OmnixEvent.DatabaseBackupCompleted>()
+                        .collect { dispatchBackupCompletedHook(it) }
+                }
             }
+    }
+
+    private fun dispatchToolsForHook(
+        hook: ToolHook,
+        extraArgs: List<String> = emptyList(),
+    ) {
+        val hookedTools =
+            toolsManager.getTools().filter {
+                it.type == CustomToolType.LOCAL_PLUGIN && it.hook == hook
+            }
+
+        val dbPath = databasePathProvider()
+        for (tool in hookedTools) {
+            val args = mutableListOf<String>()
+            if (tool.arguments.isNotBlank()) {
+                args.addAll(tool.arguments.trim().split("\\s+".toRegex()))
+            }
+            args.addAll(extraArgs)
+            if (dbPath != null && !args.contains(dbPath)) {
+                args.add(dbPath)
+            }
+            processLauncher.launchCommand(tool.path, args)
+        }
     }
 
     /**
      * Dispatches any tools configured with the [ToolHook.ON_IMAGE_CHANGED] hook.
      */
     fun dispatchImageChangedHook() {
-        val hookedTools =
-            toolsManager.getTools().filter {
-                it.type == CustomToolType.LOCAL_PLUGIN && it.hook == ToolHook.ON_IMAGE_CHANGED
-            }
+        dispatchToolsForHook(ToolHook.ON_IMAGE_CHANGED)
+    }
 
-        val dbPath = databasePathProvider() ?: return
-        for (tool in hookedTools) {
-            val args = mutableListOf<String>()
-            if (tool.arguments.isNotBlank()) {
-                args.addAll(tool.arguments.trim().split("\\s+".toRegex()))
-            }
-            args.add(dbPath)
-            processLauncher.launchCommand(tool.path, args)
-        }
+    /**
+     * Dispatches any tools configured with the [ToolHook.ON_ITEM_IMPORTED] hook.
+     */
+    fun dispatchItemImportedHook(event: OmnixEvent.ItemImported) {
+        dispatchToolsForHook(ToolHook.ON_ITEM_IMPORTED, listOf(event.itemId))
+    }
+
+    /**
+     * Dispatches any tools configured with the [ToolHook.ON_ITEM_UPDATED] hook.
+     */
+    fun dispatchItemUpdatedHook(event: OmnixEvent.ItemUpdated) {
+        dispatchToolsForHook(ToolHook.ON_ITEM_UPDATED, listOf(event.itemId))
+    }
+
+    /**
+     * Dispatches any tools configured with the [ToolHook.ON_REPORT_COMPLETED] hook.
+     */
+    fun dispatchReportCompletedHook(event: OmnixEvent.ReportCompleted) {
+        dispatchToolsForHook(ToolHook.ON_REPORT_COMPLETED, listOf(event.reportId, event.outputPath))
+    }
+
+    /**
+     * Dispatches any tools configured with the [ToolHook.ON_BACKUP_COMPLETED] hook.
+     */
+    fun dispatchBackupCompletedHook(event: OmnixEvent.DatabaseBackupCompleted) {
+        dispatchToolsForHook(ToolHook.ON_BACKUP_COMPLETED, listOf(event.backupFilePath))
     }
 
     /**

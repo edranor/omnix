@@ -28,6 +28,8 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
+import org.edranor.omnix.core.events.OmnixEvent
+import org.edranor.omnix.core.events.OmnixEventBus
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.core.utils.TemplateEngine
 import org.edranor.omnix.core.utils.withDualCaseAliases
@@ -59,6 +61,7 @@ class GenerateReportUseCase(
     private val pageSetRepository: org.edranor.omnix.feature.reports.domain.repository.PageSetRepository? = null,
     private val templateEngine: TemplateEngine,
     private val externalToolsLauncher: ExternalToolsLauncher = ExternalToolsLauncher(),
+    private val eventBus: OmnixEventBus? = null,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     /**
@@ -69,14 +72,17 @@ class GenerateReportUseCase(
      * @param targetPageSetId Optional target Page Set ID for PAGE_SET reports.
      * @param customParameters Optional parameter overrides.
      * @param datasetIdOverride Optional dataset ID override to use instead of template dataset.
+     * @param triggerCompletionHooksOverride Optional boolean override to enable or disable completion lifecycle hooks.
      * @return [Result] containing [ReportExecutionResult] on success.
      */
+    @Suppress("LongMethod")
     suspend operator fun invoke(
         report: ReportDefinitionModel,
         categoryId: String? = null,
         targetPageSetId: String? = null,
         customParameters: Map<String, Any?> = emptyMap(),
         datasetIdOverride: String? = null,
+        triggerCompletionHooksOverride: Boolean? = null,
     ): Result<ReportExecutionResult> =
         withContext(dispatcher) {
             runCatching {
@@ -179,6 +185,29 @@ class GenerateReportUseCase(
                             timestampStr = timestampStr,
                             humanTimestamp = humanTimestamp,
                         )
+                }
+            }.also { result ->
+                val shouldTriggerHooks = triggerCompletionHooksOverride ?: report.triggerCompletionHooks
+                if (shouldTriggerHooks) {
+                    result.onSuccess { execResult ->
+                        val outputPath = execResult.generatedFilePath ?: execResult.generatedDirectoryPath ?: ""
+                        eventBus?.emit(
+                            OmnixEvent.ReportCompleted(
+                                reportId = report.id,
+                                outputPath = outputPath,
+                                success = true,
+                            ),
+                        )
+                    }.onFailure { ex ->
+                        eventBus?.emit(
+                            OmnixEvent.ReportCompleted(
+                                reportId = report.id,
+                                outputPath = "",
+                                success = false,
+                                errorMessage = ex.message,
+                            ),
+                        )
+                    }
                 }
             }
         }

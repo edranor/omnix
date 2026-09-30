@@ -77,6 +77,7 @@ enum class ReportOutputFormat(val extension: String, val mimeType: String) {
  * @property isSystem True if this report is a pre-seeded built-in system template.
  * @property isFavorite True if flagged as a user favorite.
  * @property sortOrder Sorting precedence in listings.
+ * @property triggerCompletionHooks True if completion lifecycle hooks should fire on execution.
  * @property createdAt Timestamp when the report was created.
  * @property updatedAt Timestamp when the report was last updated.
  */
@@ -98,6 +99,7 @@ data class ReportDefinitionModel(
     val isSystem: Boolean = false,
     val isFavorite: Boolean = false,
     val sortOrder: Long = 0L,
+    val triggerCompletionHooks: Boolean = false,
     val createdAt: String? = null,
     val updatedAt: String? = null,
 )

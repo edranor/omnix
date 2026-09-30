@@ -426,6 +426,7 @@ class ReportingAndPriceHistorySchemaTest {
             parameters_schema = "{}",
             is_system = 0L,
             is_favorite = 1L,
+            trigger_completion_hooks = 1L,
             sort_order = 10L,
         )
 
@@ -438,6 +439,7 @@ class ReportingAndPriceHistorySchemaTest {
         assertEquals("Report Cat", rep.category_name)
         assertEquals("SINGLE_FILE", rep.execution_mode)
         assertEquals(1L, rep.is_favorite)
+        assertEquals(1L, rep.trigger_completion_hooks)
 
         // Query by category
         val byCat = queries.getReportDefinitionsByCategory("cat_rep").executeAsList()
@@ -460,12 +462,14 @@ class ReportingAndPriceHistorySchemaTest {
             parameters_schema = "{}",
             is_system = 1L,
             is_favorite = 1L,
+            trigger_completion_hooks = 0L,
             sort_order = 1L,
         )
 
         val astroRep = queries.getReportDefinitionById("rep_astro_1").executeAsOne()
         assertEquals("DIRECTORY_BUNDLE", astroRep.execution_mode)
         assertEquals("MARKDOWN", astroRep.output_format)
+        assertEquals(0L, astroRep.trigger_completion_hooks)
 
         // Invalid execution mode should violate check constraint
         assertFails {
@@ -483,6 +487,7 @@ class ReportingAndPriceHistorySchemaTest {
                 parameters_schema = "{}",
                 is_system = 0L,
                 is_favorite = 0L,
+                trigger_completion_hooks = 1L,
                 sort_order = 0L,
             )
         }

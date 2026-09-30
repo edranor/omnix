@@ -280,6 +280,13 @@ fun BulkImportPreviewDialog(
                                             }
                                         }
                                     }.awaitAll()
+                                    val eventBus = org.koin.core.context.GlobalContext.getOrNull()?.getOrNull<org.edranor.omnix.core.events.OmnixEventBus>()
+                                    eventBus?.emit(
+                                        org.edranor.omnix.core.events.OmnixEvent.BulkImagesImported(
+                                            totalImagesCount = importFiles.size,
+                                            matchedItemsCount = importFiles.count { it.status == ImportStatus.SUCCESS },
+                                        ),
+                                    )
                                     isProcessing = false
                                     isFinished = true
                                     hasProcessedAny = true

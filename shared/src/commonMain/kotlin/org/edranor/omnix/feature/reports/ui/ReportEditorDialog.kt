@@ -17,6 +17,7 @@
 
 package org.edranor.omnix.feature.reports.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -88,6 +90,7 @@ fun ReportEditorDialog(
     var outputFormat by remember { mutableStateOf(report.outputFormat) }
     var selectedCategoryId by remember { mutableStateOf(report.categoryId) }
     var selectedDatasetId by remember { mutableStateOf(report.datasetId) }
+    var triggerCompletionHooks by remember { mutableStateOf(report.triggerCompletionHooks) }
     var templateContent by remember { mutableStateOf(report.templateContent) }
     var showTemplateEditor by remember { mutableStateOf(false) }
 
@@ -328,6 +331,30 @@ fun ReportEditorDialog(
                     }
                 }
 
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().clickable { triggerCompletionHooks = !triggerCompletionHooks },
+                ) {
+                    Checkbox(
+                        checked = triggerCompletionHooks,
+                        onCheckedChange = { triggerCompletionHooks = it },
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column {
+                        Text(
+                            text = "Trigger completion hooks",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            text = "Fires the \"On Report Completed\" lifecycle hook event for custom tools and plugins",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(24.dp))
 
                 // Bottom Action Buttons: Edit Template on left, Cancel and Save on right
@@ -351,6 +378,7 @@ fun ReportEditorDialog(
                             outputFormat != report.outputFormat ||
                             selectedCategoryId != report.categoryId ||
                             selectedDatasetId != report.datasetId ||
+                            triggerCompletionHooks != report.triggerCompletionHooks ||
                             templateContent != report.templateContent
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -373,6 +401,7 @@ fun ReportEditorDialog(
                                             outputFormat = outputFormat,
                                             categoryId = selectedCategoryId,
                                             datasetId = selectedDatasetId,
+                                            triggerCompletionHooks = triggerCompletionHooks,
                                             templateContent = finalContent,
                                         ),
                                     )

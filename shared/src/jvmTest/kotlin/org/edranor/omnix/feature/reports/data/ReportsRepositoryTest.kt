@@ -77,6 +77,7 @@ class ReportsRepositoryTest {
             assertTrue(webShowcase.isSystem)
             assertEquals(ReportExecutionMode.SINGLE_FILE, webShowcase.executionMode)
             assertEquals(ReportOutputFormat.HTML, webShowcase.outputFormat)
+            assertFalse(webShowcase.triggerCompletionHooks)
 
             val astroBundle = seeded.find { it.id == "sys_rep_astro_bundle" }
             assertNotNull(astroBundle)
@@ -140,6 +141,7 @@ class ReportsRepositoryTest {
                     templateContent = "<h1>Valuation</h1>",
                     isSystem = false,
                     isFavorite = true,
+                    triggerCompletionHooks = false,
                     sortOrder = 5L,
                 )
 
@@ -153,15 +155,17 @@ class ReportsRepositoryTest {
             assertEquals(ReportType.VALUATION, fetched.reportType)
             assertTrue(fetched.isFavorite)
             assertFalse(fetched.isSystem)
+            assertFalse(fetched.triggerCompletionHooks)
 
             // Update existing report
-            val updated = fetched.copy(name = "Updated Custom Valuation", isFavorite = false)
+            val updated = fetched.copy(name = "Updated Custom Valuation", isFavorite = false, triggerCompletionHooks = true)
             repository.saveReportDefinition(updated)
 
             val fetchedUpdated = repository.getReportDefinitionById("custom_val_1")
             assertNotNull(fetchedUpdated)
             assertEquals("Updated Custom Valuation", fetchedUpdated.name)
             assertFalse(fetchedUpdated.isFavorite)
+            assertTrue(fetchedUpdated.triggerCompletionHooks)
         }
 
     @Test

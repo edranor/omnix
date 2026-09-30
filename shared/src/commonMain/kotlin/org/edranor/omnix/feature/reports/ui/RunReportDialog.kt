@@ -17,6 +17,7 @@
 
 package org.edranor.omnix.feature.reports.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -91,7 +93,7 @@ fun RunReportDialog(
     onSelectPageSet: ((String) -> Unit)? = null,
     executedDatasetOverrideId: String? = null,
     executedPageSetId: String? = null,
-    onRun: (datasetIdOverride: String?, pageSetId: String?) -> Unit,
+    onRun: (datasetIdOverride: String?, pageSetId: String?, triggerCompletionHooks: Boolean) -> Unit,
     onEditFile: ((ReportExecutionResult) -> Unit)? = null,
     onOpenInBrowser: (ReportExecutionResult) -> Unit,
     onOpenFolder: (ReportExecutionResult) -> Unit,
@@ -101,6 +103,7 @@ fun RunReportDialog(
     var datasetMenuExpanded by remember { mutableStateOf(false) }
     var pageSetMenuExpanded by remember { mutableStateOf(false) }
     var activePageSetId by remember { mutableStateOf(selectedPageSetId ?: pageSets.firstOrNull()?.id) }
+    var triggerCompletionHooks by remember(report) { mutableStateOf(report.triggerCompletionHooks) }
 
     // Resolve template default dataset label
     val templateDatasetName =
@@ -119,7 +122,8 @@ fun RunReportDialog(
 
     val hasDatasetChanged = selectedDatasetOverrideId != executedDatasetOverrideId
     val hasPageSetChanged = (report.reportType == ReportType.PAGE_SET) && (activePageSetId != executedPageSetId)
-    val hasParametersChanged = hasDatasetChanged || hasPageSetChanged
+    val hasHooksChanged = triggerCompletionHooks != report.triggerCompletionHooks
+    val hasParametersChanged = hasDatasetChanged || hasPageSetChanged || hasHooksChanged
     val canRun = executionResult == null || hasParametersChanged
     val isOutputCurrent = executionResult != null && !hasParametersChanged && !isRunning
 
@@ -282,6 +286,28 @@ fun RunReportDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().clickable { triggerCompletionHooks = !triggerCompletionHooks },
+                ) {
+                    Checkbox(
+                        checked = triggerCompletionHooks,
+                        onCheckedChange = { triggerCompletionHooks = it },
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column {
+                        Text(
+                            text = "Trigger completion hooks",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            text = "Fires 'On Report Completed' lifecycle hooks for custom tools and plugins",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
                 // Short Output Preview section (when execution result is available)
                 if (executionResult != null) {
                     Spacer(modifier = Modifier.height(18.dp))
@@ -413,7 +439,7 @@ fun RunReportDialog(
                         }
 
                         Button(
-                            onClick = { onRun(selectedDatasetOverrideId, activePageSetId) },
+                            onClick = { onRun(selectedDatasetOverrideId, activePageSetId, triggerCompletionHooks) },
                             enabled = !isRunning && canRun,
                         ) {
                             if (isRunning) {

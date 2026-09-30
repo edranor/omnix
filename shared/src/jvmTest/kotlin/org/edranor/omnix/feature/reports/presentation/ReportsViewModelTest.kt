@@ -17,9 +17,12 @@
 
 package org.edranor.omnix.feature.reports.presentation
 
+import androidx.lifecycle.viewModelScope
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -111,6 +114,8 @@ class ReportsViewModelTest {
 
     @After
     fun tearDown() {
+        viewModel.viewModelScope.coroutineContext[Job]?.cancelChildren()
+        testDispatcher.scheduler.advanceUntilIdle()
         Dispatchers.resetMain()
         driver.close()
     }

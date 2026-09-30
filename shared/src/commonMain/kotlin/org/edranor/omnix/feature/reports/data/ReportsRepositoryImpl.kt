@@ -80,6 +80,7 @@ class ReportsRepositoryImpl(
                 is_system = if (report.isSystem) 1L else 0L,
                 is_favorite = if (report.isFavorite) 1L else 0L,
                 sort_order = report.sortOrder,
+                trigger_completion_hooks = if (report.triggerCompletionHooks) 1L else 0L,
             )
         }
     }
@@ -108,6 +109,7 @@ class ReportsRepositoryImpl(
                 is_system = existing.is_system,
                 is_favorite = if (existing.is_favorite == 1L) 0L else 1L,
                 sort_order = existing.sort_order,
+                trigger_completion_hooks = existing.trigger_completion_hooks,
             )
         }
     }
@@ -132,6 +134,7 @@ class ReportsRepositoryImpl(
                         parameters_schema = report.parametersSchema.ifBlank { "{}" },
                         is_system = 1L,
                         is_favorite = if (report.isFavorite) 1L else 0L,
+                        trigger_completion_hooks = if (report.triggerCompletionHooks) 1L else 0L,
                         sort_order = report.sortOrder,
                     )
                 } else if (existing.is_system == 1L) {
@@ -162,6 +165,7 @@ class ReportsRepositoryImpl(
                             parameters_schema = report.parametersSchema.ifBlank { "{}" },
                             is_system = 1L,
                             is_favorite = existing.is_favorite,
+                            trigger_completion_hooks = existing.trigger_completion_hooks,
                             sort_order = report.sortOrder,
                         )
                     }
@@ -211,6 +215,7 @@ fun Report_definition_view.toDomainModel(): ReportDefinitionModel {
         parametersSchema = parameters_schema ?: "{}",
         isSystem = is_system == 1L,
         isFavorite = is_favorite == 1L,
+        triggerCompletionHooks = trigger_completion_hooks == 1L,
         sortOrder = sort_order,
         createdAt = created_at,
         updatedAt = updated_at,

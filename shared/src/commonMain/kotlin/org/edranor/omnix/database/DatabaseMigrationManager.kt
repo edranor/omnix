@@ -44,6 +44,48 @@ class DatabaseMigrationManager {
         if (currentVer == 0L) {
             OmnixDatabase.Schema.create(driver).value
             driver.execute(null, "PRAGMA user_version = $schemaVer;", 0)
+        } else {
+            try {
+                driver.execute(null, "ALTER TABLE report_definition ADD COLUMN trigger_completion_hooks INTEGER NOT NULL DEFAULT 0;", 0)
+            } catch (_: Exception) {
+                // Column already exists
+            }
+            try {
+                driver.execute(null, "DROP VIEW IF EXISTS report_definition_view;", 0)
+                driver.execute(
+                    null,
+                    """
+                    CREATE VIEW IF NOT EXISTS report_definition_view AS
+                    SELECT 
+                        rd.id,
+                        rd.category_id,
+                        cs.name AS category_name,
+                        cs.code AS category_code,
+                        rd.name,
+                        rd.description,
+                        rd.report_type,
+                        rd.execution_mode,
+                        rd.dataset_id,
+                        sd.name AS dataset_name,
+                        rd.query_override,
+                        rd.output_format,
+                        rd.template_content,
+                        rd.parameters_schema,
+                        rd.is_system,
+                        rd.is_favorite,
+                        rd.sort_order,
+                        rd.trigger_completion_hooks,
+                        rd.created_at,
+                        rd.updated_at
+                    FROM report_definition rd
+                    LEFT JOIN category_schema cs ON rd.category_id = cs.id
+                    LEFT JOIN saved_dataset sd ON rd.dataset_id = sd.id;
+                    """.trimIndent(),
+                    0,
+                )
+            } catch (_: Exception) {
+                // Ignore view recreate error
+            }
         }
 
         ensureSystemReportsSeeded(driver)
@@ -82,6 +124,7 @@ class DatabaseMigrationManager {
                     is_system = 1L,
                     is_favorite = if (report.isFavorite) 1L else 0L,
                     sort_order = report.sortOrder,
+                    trigger_completion_hooks = if (report.triggerCompletionHooks) 1L else 0L,
                 )
             }
         }

@@ -29,6 +29,18 @@ enum class ToolHook {
 
     /** Automatically triggered when an image is added, updated, or bulk imported. */
     ON_IMAGE_CHANGED,
+
+    /** Automatically triggered when a new catalog reference item is created or imported. */
+    ON_ITEM_IMPORTED,
+
+    /** Automatically triggered when a catalog reference item is modified. */
+    ON_ITEM_UPDATED,
+
+    /** Automatically triggered when a report or SSG website bundle completes generation. */
+    ON_REPORT_COMPLETED,
+
+    /** Automatically triggered when a database backup snapshot is created. */
+    ON_BACKUP_COMPLETED,
 }
 
 /**

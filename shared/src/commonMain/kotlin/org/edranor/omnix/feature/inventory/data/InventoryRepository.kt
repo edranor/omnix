@@ -26,6 +26,8 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import org.edranor.omnix.core.events.OmnixEvent
+import org.edranor.omnix.core.events.OmnixEventBus
 import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.domain.query.QueryExpr
@@ -44,6 +46,7 @@ class InventoryRepositoryImpl(
     private val database: OmnixDatabase,
     private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val driver: app.cash.sqldelight.db.SqlDriver? = null,
+    private val eventBus: OmnixEventBus? = null,
 ) : InventoryRepository {
     private val queries = database.collectiblesQueries
 
@@ -152,6 +155,16 @@ class InventoryRepositoryImpl(
                 }
             }
         }
+        items.forEach { item ->
+            eventBus?.emit(
+                OmnixEvent.InventoryItemAcquired(
+                    inventoryId = item.id,
+                    referenceItemId = item.referenceItemId,
+                    purchasePrice = item.financialDetails?.purchasePrice,
+                    locationId = item.locationQuantities.firstOrNull()?.locationId,
+                ),
+            )
+        }
     }
 
     override suspend fun updateInventoryItem(item: InventoryItemModel) {
@@ -211,6 +224,25 @@ class InventoryRepositoryImpl(
                 }
             }
         }
+        eventBus?.emit(
+            OmnixEvent.InventoryStatusChanged(
+                inventoryId = item.id,
+                newStatus = item.status.name,
+            ),
+        )
+        if (item.status == org.edranor.omnix.feature.inventory.domain.InventoryStatus.SOLD) {
+            val purchasePrice = item.financialDetails?.purchasePrice
+            val soldPrice = item.financialDetails?.soldPrice
+            val gainLoss = if (soldPrice != null && purchasePrice != null) soldPrice - purchasePrice else null
+            eventBus?.emit(
+                OmnixEvent.InventoryItemDisposed(
+                    inventoryId = item.id,
+                    salePrice = soldPrice,
+                    saleDate = item.soldDate,
+                    realizedGainLoss = gainLoss,
+                ),
+            )
+        }
     }
 
     override suspend fun deleteInventoryItem(id: String) {
@@ -246,6 +278,14 @@ class InventoryRepositoryImpl(
                 }
             }
         }
+        ids.forEach { id ->
+            eventBus?.emit(
+                OmnixEvent.InventoryStatusChanged(
+                    inventoryId = id,
+                    newStatus = status.name,
+                ),
+            )
+        }
     }
 
     override suspend fun updateInventoryItemsLocation(
@@ -279,6 +319,14 @@ class InventoryRepositoryImpl(
                     )
                 }
             }
+        }
+        ids.forEach { id ->
+            eventBus?.emit(
+                OmnixEvent.ItemLocationChanged(
+                    inventoryId = id,
+                    newLocationId = locationId,
+                ),
+            )
         }
     }
 
@@ -701,10 +749,12 @@ class InventoryRepositoryImpl(
  * @param database The [OmnixDatabase] instance.
  * @param dispatcher Coroutine dispatcher used for repository operations.
  * @param driver Optional SQL driver connection.
+ * @param eventBus Optional event bus for emitting domain events.
  * @return A new [InventoryRepository] implementation.
  */
 fun InventoryRepository(
     database: OmnixDatabase,
     dispatcher: CoroutineDispatcher = Dispatchers.IO,
     driver: app.cash.sqldelight.db.SqlDriver? = null,
-): InventoryRepository = InventoryRepositoryImpl(database, dispatcher, driver)
+    eventBus: OmnixEventBus? = null,
+): InventoryRepository = InventoryRepositoryImpl(database, dispatcher, driver, eventBus)

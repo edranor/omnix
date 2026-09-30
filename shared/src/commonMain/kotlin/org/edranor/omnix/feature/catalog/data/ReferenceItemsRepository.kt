@@ -35,6 +35,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
+import org.edranor.omnix.core.events.OmnixEvent
+import org.edranor.omnix.core.events.OmnixEventBus
 import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.domain.query.QueryExpr
@@ -75,6 +77,7 @@ class ReferenceItemsRepositoryImpl(
             org.edranor.omnix.data.repository.DatabaseSettingsRepository(database, dispatcher),
             dispatcher,
         ),
+    private val eventBus: OmnixEventBus? = null,
 ) : ReferenceItemsRepository {
     internal val queries = database.collectiblesQueries
     internal val dbDispatcher = dispatcher
@@ -520,6 +523,7 @@ class ReferenceItemsRepositoryImpl(
                 }
             }
         }
+        eventBus?.emit(OmnixEvent.ItemUpdated(itemId = id))
     }
 
     override fun insertReferenceItem(item: ReferenceItemModel) {
@@ -565,6 +569,7 @@ class ReferenceItemsRepositoryImpl(
                 )
             }
         }
+        eventBus?.emit(OmnixEvent.ItemImported(itemId = item.id, categoryId = item.categoryId?.value))
     }
 
     override fun getDynamicKeysForCategory(categoryId: String): Set<String> {
@@ -833,6 +838,7 @@ class ReferenceItemsRepositoryImpl(
  * @param variantsRepository Repository for managing variants.
  * @param publishersRepository Repository for managing publishers.
  * @param transformationRulesRepository Repository for managing transformation rules.
+ * @param eventBus Optional event bus for emitting domain events.
  * @return Fully configured [ReferenceItemsRepository].
  */
 @Suppress("FunctionNaming", "ktlint:standard:function-naming")
@@ -848,6 +854,7 @@ fun ReferenceItemsRepository(
             org.edranor.omnix.data.repository.DatabaseSettingsRepository(database, dispatcher),
             dispatcher,
         ),
+    eventBus: OmnixEventBus? = null,
 ): ReferenceItemsRepositoryImpl =
     ReferenceItemsRepositoryImpl(
         database = database,
@@ -856,4 +863,5 @@ fun ReferenceItemsRepository(
         variantsRepository = variantsRepository,
         publishersRepository = publishersRepository,
         transformationRulesRepository = transformationRulesRepository,
+        eventBus = eventBus,
     )

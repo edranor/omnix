@@ -4,6 +4,78 @@ This document outlines the architectural patterns, technologies, and structural 
 
 ---
 
+## Table of Contents
+
+1. [Core Technologies](#1-core-technologies)
+2. [Clean Architecture & Modularization](#2-clean-architecture--modularization)
+   - [The Layers (Dependency Rule)](#the-layers-dependency-rule)
+   - [Repository Interface Abstraction](#repository-interface-abstraction)
+   - [Domain Use Case Layer](#domain-use-case-layer)
+3. [State Management (MVI / MVVM)](#3-state-management-mvi--mvvm)
+4. [Dependency Injection (Koin)](#4-dependency-injection-koin)
+5. [Platform-Specific Implementations (`expect` / `actual`)](#5-platform-specific-implementations-expect--actual)
+6. [Database Design Philosophy](#6-database-design-philosophy)
+   - [Separation of Concerns](#separation-of-concerns)
+   - [Handling Dynamic Attributes](#handling-dynamic-attributes)
+   - [Hybrid Settings Architecture](#hybrid-settings-architecture)
+   - [Database Views in SQLDelight](#database-views-in-sqldelight)
+   - [Schema Initialization & System Reports Seeding (`DatabaseMigrationManager`)](#schema-initialization--system-reports-seeding-databasemigrationmanager)
+6a. [Reference Data Seeding & Import Overrides](#6a-reference-data-seeding--import-overrides)
+6b. [Per-Category Inventory Schemas](#6b-per-category-inventory-schemas)
+   - [Inventory Dynamic Querying](#inventory-dynamic-querying)
+   - [Catalog & Inventory Bulk Operations Architecture](#catalog--inventory-bulk-operations-architecture)
+6c. [Add to Page Set Flow](#6c-add-to-page-set-flow)
+6d. [Gallery Caption Fields](#6d-gallery-caption-fields)
+6e. [Dual-Layer Image Architecture & Gallery System](#6e-dual-layer-image-architecture--gallery-system)
+   - [Schema & Data Models](#schema--data-models)
+   - [Unified Presentation Layer (`ImagesTab.kt`)](#unified-presentation-layer-imagestabkt)
+   - [Specimen-to-Standard Comparison (`InventoryAllocationDialog`)](#specimen-to-standard-comparison-inventoryallocationdialog)
+   - [Copy List Thumbnail Previews (`InventoryTab.kt`)](#copy-list-thumbnail-previews-inventorytabkt)
+6f. [Collector Lifecycle & Financial Tracking Engine](#6f-collector-lifecycle--financial-tracking-engine)
+   - [Lifecycle Statuses (`InventoryStatus`)](#lifecycle-statuses-inventorystatus)
+   - [Data Layer & Relational Financial Fields](#data-layer--relational-financial-fields)
+   - [Realized & Unrealized Calculations](#realized--unrealized-calculations)
+   - [Storage Location Validation Logic](#storage-location-validation-logic)
+6g. [QuickJS Embedded Importer Architecture](#6g-quickjs-embedded-importer-architecture)
+   - [Component Structure](#component-structure)
+   - [The JavaScript Importer Contract](#the-javascript-importer-contract)
+   - [Critical Synchronization Requirement](#critical-synchronization-requirement)
+   - [Concurrency & Lifecycle](#concurrency--lifecycle)
+   - [Reference Data Setup for Colnect Imports](#reference-data-setup-for-colnect-imports)
+   - [Pre-Decimal Currency Converter Plugin (`pre_decimal_converter.py`)](#pre-decimal-currency-converter-plugin-pre_decimal_converterpy)
+7. [UI Best Practices & "God Files"](#7-ui-best-practices--god-files)
+8. [External Tools & Decoupled Tool Interfaces](#8-external-tools--decoupled-tool-interfaces)
+   - [Interface Segregation (`FileSystemManager`, `PlatformProcessLauncher`, `TemplateManager`)](#interface-segregation-filesystemmanager-platformprocesslauncher-templatemanager)
+   - [The Pipeline Flow](#the-pipeline-flow)
+   - [Plugin Input Schema](#plugin-input-schema)
+   - [Plugin Output Schema (`PluginResponse`)](#plugin-output-schema-pluginresponse)
+   - [Example Plugin (Python)](#example-plugin-python)
+   - [Subprocess Lifecycle & ProcessRegistry](#subprocess-lifecycle--processregistry)
+   - [Multi-Process SQLite Concurrency](#multi-process-sqlite-concurrency)
+   - [Event-Driven Plugin Hooks (`OmnixEventBus` & `PluginHookCoordinator`)](#event-driven-plugin-hooks-omnixeventbus--pluginhookcoordinator)
+     - [Generated Domain Lifecycle Events (`OmnixEvent`)](#generated-domain-lifecycle-events-omnixevent)
+     - [Event Chaining & Automation Examples](#event-chaining--automation-examples)
+9. [Modern Query Building & Search Infrastructure (`DynamicQueryBuilder`)](#9-modern-query-building--search-infrastructure-dynamicquerybuilder)
+   - [Declarative Column Registry (`QueryColumnRegistry`)](#declarative-column-registry-querycolumnregistry)
+   - [Query Parsing & Dynamic SQL Generation](#query-parsing--dynamic-sql-generation)
+   - [Ad-Hoc Exclusions & Search Builder Integration](#ad-hoc-exclusions--search-builder-integration)
+   - [Strongly-Typed Domain Enums](#strongly-typed-domain-enums)
+10. [Code Quality, Testing & CI/CD](#10-code-quality-testing--cicd)
+11. [Layouts and Blueprints Architecture](#11-layouts-and-blueprints-architecture)
+    - [The 3-Tier Fallback Hierarchy](#the-3-tier-fallback-hierarchy)
+    - [Smart Fallback Merging (`LayoutDefaultsManager`)](#smart-fallback-merging-layoutdefaultsmanager)
+    - [Default Schemas and Columns](#default-schemas-and-columns)
+    - [View-Driven Layout Elements](#view-driven-layout-elements)
+12. [Catalog & Item Card Layout Customization](#12-catalog--item-card-layout-customization)
+13. [Templated Reporting Engine & Static Website Creator (`feature/reports`)](#13-templated-reporting-engine--static-website-creator-featurereports)
+    - [Domain Models (`ReportModels.kt`)](#domain-models-reportmodelskt)
+    - [Pre-Seeded Built-In Templates (`BuiltInReports.kt`)](#pre-seeded-built-in-templates-builtinreportskt)
+    - [Starter Boilerplates (`StarterReportTemplates.kt`)](#starter-boilerplates-starterreporttemplateskt)
+    - [Domain Use Case (`GenerateReportUseCase.kt`)](#domain-use-case-generatereportusecasekt)
+    - [Presentation & UI Layer](#presentation--ui-layer)
+
+---
+
 ## 1. Core Technologies
 
 Omnix is a modern, cross-platform application built using the latest Kotlin ecosystem technologies:
@@ -504,18 +576,52 @@ Omnix databases are configured for concurrent multi-process access to enable ext
 
 ### Event-Driven Plugin Hooks (`OmnixEventBus` & `PluginHookCoordinator`)
 
-Omnix supports reactive, lifecycle-driven execution of external plugins and background tools:
-* **`OmnixEventBus`** (`org.edranor.omnix.core.events.OmnixEventBus`): Central reactive in-memory event bus providing a `SharedFlow<OmnixEvent>`. Domain events include:
-  - `OmnixEvent.ImageChanged(hash, referenceItemId)`: Emitted whenever reference images are added, updated, or imported in `ImageRepository`.
-  - `OmnixEvent.ItemImported(itemId, categoryId)`: Emitted on item ingestion.
+Omnix supports reactive, lifecycle-driven execution of internal actions and external plugins/tools via a centralized event bus:
+
+* **`OmnixEventBus`** (`org.edranor.omnix.core.events.OmnixEventBus`): Central reactive in-memory event bus providing a `SharedFlow<OmnixEvent>`.
 * **`ToolHook`** (`org.edranor.omnix.core.domain.tools.ToolHook`): Configured per `CustomTool`:
   - `MANUAL`: Default behavior, triggered explicitly by user action via toolbar or context menu.
   - `ON_IMAGE_CHANGED`: Registered to execute automatically in the background when catalog images change.
+  - `ON_ITEM_IMPORTED`: Registered to execute when new catalog reference items are created or ingested.
+  - `ON_ITEM_UPDATED`: Registered to execute when catalog reference items are modified.
+  - `ON_REPORT_COMPLETED`: Registered to execute when reports or static website bundles finish generating.
+  - `ON_BACKUP_COMPLETED`: Registered to execute when database backups are written.
+* **Data-Driven Hook Registry (`composeResources/files/tools/lifecycle_hooks.json`)**:
+  - The available lifecycle hooks, human-readable labels, and explanatory descriptions are loaded dynamically via `LifecycleHookRegistry` (`Res.readBytes("files/tools/lifecycle_hooks.json")`), allowing hook metadata and documentation to remain completely data-driven.
 * **`PluginHookCoordinator`** (`org.edranor.omnix.core.domain.tools.PluginHookCoordinator`):
   - Listens to `OmnixEventBus` and filters for relevant events.
   - **Debouncing**: Coalesces rapid event bursts (such as bulk imports or multi-image drops) with a configurable debounce window (default: 1,500 ms) so external indexers/plugins are invoked once per batch rather than per item.
-  - Passes the active database file path to the invoked plugin.
+  - Passes the active database file path (and contextual IDs like item IDs or report paths) to the invoked plugin.
   - Lifecycle is bound to the application window (`DisposableEffect` in `App.kt`).
+
+#### Generated Domain Lifecycle Events (`OmnixEvent`)
+
+All domain events implement the `OmnixEvent` sealed interface (`shared/src/commonMain/kotlin/org/edranor/omnix/core/events/OmnixEvent.kt`). The following events are fired across the application:
+
+| Event Signature | Emitted By | Trigger Description |
+| :--- | :--- | :--- |
+| `ImageChanged(hash, refItemId?, invItemId?)` | `ImageRepository` | Reference or specimen image added, replaced, or imported |
+| `ItemImported(itemId, categoryId?)` | `ReferenceItemsRepository` | New catalog reference item created or imported |
+| `ItemUpdated(itemId, categoryId?)` | `ReferenceItemsRepository` | Catalog reference item details or metadata modified |
+| `InventoryItemAcquired(invId, refItemId?, price?, locationId?)` | `InventoryRepository` | Specimen added to inventory or converted to `OWNED` |
+| `InventoryStatusChanged(invId, prevStatus?, newStatus)` | `InventoryRepository` | Status changed (`OWNED`, `WANTED`, `IN_TRANSIT`, `SOLD`, `TRADED`) |
+| `InventoryItemDisposed(invId, salePrice?, saleDate?, gainLoss?)` | `InventoryRepository` | Inventory item sold or traded with realized gain/loss |
+| `ItemLocationChanged(invId, oldLocationId?, newLocationId)` | `InventoryRepository` | Specimen moved to a different storage location or binder |
+| `ReportCompleted(reportId, outputPath, success, error?)` | `GenerateReportUseCase` | Single report or SSG directory bundle completed |
+| `ImportBatchCompleted(dataSource, count, hasErrors)` | `OmnixJsonImporter` | Batch ingestion completed (Colnect CSV, JSON, spreadsheet) |
+| `BulkImagesImported(totalImagesCount, matchedItemsCount)` | `BulkImportPreviewDialog` | Bulk image discovery and matching completed |
+| `DatabaseBackupCompleted(backupFilePath, fileSizeBytes)` | `AppOrchestrator` | 1:1 SQLite database backup snapshot written |
+
+#### Event Chaining & Automation Examples
+
+Domain events enable declarative chaining of internal use cases and external tools:
+- **Catalog Update &rarr; SSG Build &rarr; Remote Publish**:
+  1. A collector updates reference items &rarr; `ItemUpdated` fires.
+  2. Automation triggers `GenerateReportUseCase` for an Astro/Hugo web bundle &rarr; `ReportCompleted(outputPath)` fires.
+  3. External plugin hooked to `ReportCompleted` executes `rsync` or AWS S3 upload script to publish the rendered static website.
+- **Bulk Image Import &rarr; Background Visual Feature Indexing**:
+  1. User runs Bulk Image Import &rarr; `BulkImagesImported` / `ImageChanged` fires.
+  2. `PluginHookCoordinator` debounces image bursts and invokes a local Python / OpenCV visual similarity indexing plugin with the database path.
 
 
 ## 9. Modern Query Building & Search Infrastructure (`DynamicQueryBuilder`)

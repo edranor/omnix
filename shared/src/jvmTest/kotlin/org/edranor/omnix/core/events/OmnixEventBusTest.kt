@@ -82,4 +82,49 @@ class OmnixEventBusTest {
             job1.cancel()
             job2.cancel()
         }
+
+    @Test
+    fun testAllDomainEventTypesCanBeDispatched() =
+        runTest {
+            val testDispatcher = StandardTestDispatcher(testScheduler)
+            val testScope = TestScope(testDispatcher)
+            val eventBus = DefaultOmnixEventBus(testScope)
+
+            val received = mutableListOf<OmnixEvent>()
+            val job = launch(testDispatcher) { eventBus.events.collect { received.add(it) } }
+            testScheduler.runCurrent()
+
+            val events =
+                listOf(
+                    OmnixEvent.ImageChanged(hash = "sha256_hash", referenceItemId = "ref_1", inventoryItemId = "inv_1"),
+                    OmnixEvent.ItemImported(itemId = "item_1", categoryId = "cat_1"),
+                    OmnixEvent.ItemUpdated(itemId = "item_1", categoryId = "cat_1"),
+                    OmnixEvent.InventoryItemAcquired(
+                        inventoryId = "inv_1",
+                        referenceItemId = "ref_1",
+                        purchasePrice = 12.50,
+                        locationId = "loc_1",
+                    ),
+                    OmnixEvent.InventoryStatusChanged(inventoryId = "inv_1", previousStatus = "WANTED", newStatus = "OWNED"),
+                    OmnixEvent.InventoryItemDisposed(
+                        inventoryId = "inv_1",
+                        salePrice = 25.00,
+                        saleDate = "2026-09-30",
+                        realizedGainLoss = 12.50,
+                    ),
+                    OmnixEvent.ItemLocationChanged(inventoryId = "inv_1", oldLocationId = "loc_1", newLocationId = "loc_2"),
+                    OmnixEvent.ReportCompleted(reportId = "web_showcase", outputPath = "/tmp/out.html", success = true),
+                    OmnixEvent.ImportBatchCompleted(dataSource = "Colnect", itemsImportedCount = 42, hasErrors = false),
+                    OmnixEvent.BulkImagesImported(totalImagesCount = 10, matchedItemsCount = 8),
+                    OmnixEvent.DatabaseBackupCompleted(backupFilePath = "/tmp/backup.db", fileSizeBytes = 1024L),
+                )
+
+            events.forEach { eventBus.emit(it) }
+            testScheduler.advanceUntilIdle()
+
+            assertEquals(events.size, received.size)
+            assertEquals(events, received)
+
+            job.cancel()
+        }
 }

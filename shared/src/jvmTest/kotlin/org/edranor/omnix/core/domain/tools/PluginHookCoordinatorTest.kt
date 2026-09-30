@@ -206,4 +206,101 @@ class PluginHookCoordinatorTest {
 
             coordinator.stop()
         }
+
+    @Test
+    fun testReportCompletedTriggersHookedPlugin() =
+        runTest {
+            val testDispatcher = StandardTestDispatcher(testScheduler)
+            val testScope = TestScope(testDispatcher)
+            val eventBus = DefaultOmnixEventBus(testScope)
+
+            val settingsRepo = org.edranor.omnix.data.repository.SettingsRepository(com.russhwolf.settings.MapSettings())
+            val toolsManager = CustomToolsManager(settingsRepo)
+            val launcher = FakeProcessLauncher()
+
+            val publishTool =
+                CustomTool(
+                    id = "publish-tool",
+                    name = "Publisher",
+                    type = CustomToolType.LOCAL_PLUGIN,
+                    path = "python3",
+                    arguments = "publish.py",
+                    hook = ToolHook.ON_REPORT_COMPLETED,
+                )
+            toolsManager.saveTools(listOf(publishTool))
+
+            val coordinator =
+                PluginHookCoordinator(
+                    eventBus = eventBus,
+                    toolsManager = toolsManager,
+                    processLauncher = launcher,
+                    databasePathProvider = { "/path/to/test.db" },
+                    dispatcher = testDispatcher,
+                )
+
+            coordinator.start()
+            testScheduler.runCurrent()
+
+            eventBus.emit(
+                OmnixEvent.ReportCompleted(
+                    reportId = "web_showcase",
+                    outputPath = "/generated/showcase.html",
+                    success = true,
+                ),
+            )
+            testScheduler.runCurrent()
+
+            assertEquals(1, launcher.launchedCommands.size)
+            assertEquals("python3", launcher.launchedCommands[0].first)
+            assertTrue(launcher.launchedCommands[0].second.contains("/generated/showcase.html"))
+            assertTrue(launcher.launchedCommands[0].second.contains("/path/to/test.db"))
+
+            coordinator.stop()
+        }
+
+    @Test
+    fun testItemUpdatedTriggersHookedPlugin() =
+        runTest {
+            val testDispatcher = StandardTestDispatcher(testScheduler)
+            val testScope = TestScope(testDispatcher)
+            val eventBus = DefaultOmnixEventBus(testScope)
+
+            val settingsRepo = org.edranor.omnix.data.repository.SettingsRepository(com.russhwolf.settings.MapSettings())
+            val toolsManager = CustomToolsManager(settingsRepo)
+            val launcher = FakeProcessLauncher()
+
+            val syncTool =
+                CustomTool(
+                    id = "sync-tool",
+                    name = "Sync Item",
+                    type = CustomToolType.LOCAL_PLUGIN,
+                    path = "node",
+                    arguments = "sync.js",
+                    hook = ToolHook.ON_ITEM_UPDATED,
+                )
+            toolsManager.saveTools(listOf(syncTool))
+
+            val coordinator =
+                PluginHookCoordinator(
+                    eventBus = eventBus,
+                    toolsManager = toolsManager,
+                    processLauncher = launcher,
+                    databasePathProvider = { "/path/to/test.db" },
+                    debounceMs = 50L,
+                    dispatcher = testDispatcher,
+                )
+
+            coordinator.start()
+            testScheduler.runCurrent()
+
+            eventBus.emit(OmnixEvent.ItemUpdated(itemId = "item_456"))
+            testScheduler.advanceTimeBy(100L)
+            testScheduler.runCurrent()
+
+            assertEquals(1, launcher.launchedCommands.size)
+            assertEquals("node", launcher.launchedCommands[0].first)
+            assertTrue(launcher.launchedCommands[0].second.contains("item_456"))
+
+            coordinator.stop()
+        }
 }

@@ -310,11 +310,11 @@ fun ReportsScreen(
             executedPageSetId = state.executedPageSetId,
             pageSets = state.pageSets,
             onSelectDatasetOverride = { viewModel.selectDatasetOverride(it) },
-            onRun = { overrideId, pageSetId ->
+            onRun = { overrideId, pageSetId, triggerHooks ->
                 if (activeReport.reportType == ReportType.PAGE_SET && pageSetId != null) {
-                    viewModel.executePageSetReport(activeReport, pageSetId)
+                    viewModel.executePageSetReport(activeReport, pageSetId, triggerHooks)
                 } else {
-                    viewModel.runReport(activeReport, overrideId)
+                    viewModel.runReport(activeReport, overrideId, triggerCompletionHooksOverride = triggerHooks)
                 }
             },
             onEditFile = { result -> viewModel.openFileInEditor(result) },
@@ -539,12 +539,10 @@ fun ReportCard(
                         }
                     }
 
-                    if (!report.isSystem) {
-                        OutlinedButton(onClick = onEdit) {
-                            Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Edit Report")
-                        }
+                    OutlinedButton(onClick = onEdit) {
+                        Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(if (report.isSystem) "Configure" else "Edit Report")
                     }
                 }
 

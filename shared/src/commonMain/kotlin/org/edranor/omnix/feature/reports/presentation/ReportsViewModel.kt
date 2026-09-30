@@ -217,6 +217,7 @@ class ReportsViewModel(
         report: ReportDefinitionModel,
         datasetIdOverride: String? = _state.value.selectedDatasetOverrideId,
         targetPageSetId: String? = null,
+        triggerCompletionHooksOverride: Boolean? = null,
     ) {
         _state.update {
             it.copy(
@@ -224,7 +225,7 @@ class ReportsViewModel(
                 selectedDatasetOverrideId = datasetIdOverride,
             )
         }
-        executeReport(report, targetPageSetId, datasetIdOverride)
+        executeReport(report, targetPageSetId, datasetIdOverride, triggerCompletionHooksOverride)
     }
 
     /** Closes the Run Report dialog and clears the active execution result. */
@@ -249,15 +250,17 @@ class ReportsViewModel(
     fun executePageSetReport(
         report: ReportDefinitionModel,
         pageSetId: String,
+        triggerCompletionHooksOverride: Boolean? = null,
     ) {
         _state.update { it.copy(showSelectPageSetDialogForReport = null) }
-        executeReport(report, pageSetId, _state.value.selectedDatasetOverrideId)
+        executeReport(report, pageSetId, _state.value.selectedDatasetOverrideId, triggerCompletionHooksOverride)
     }
 
     private fun executeReport(
         report: ReportDefinitionModel,
         targetPageSetId: String?,
         datasetIdOverride: String? = null,
+        triggerCompletionHooksOverride: Boolean? = null,
     ) {
         viewModelScope.launch {
             _state.update { it.copy(isRunningReport = true, runningReportName = report.name, errorMessage = null) }
@@ -267,6 +270,7 @@ class ReportsViewModel(
                     categoryId = _state.value.selectedCategoryId,
                     targetPageSetId = targetPageSetId,
                     datasetIdOverride = datasetIdOverride,
+                    triggerCompletionHooksOverride = triggerCompletionHooksOverride,
                 )
             result.fold(
                 onSuccess = { execResult ->

@@ -19,6 +19,7 @@ package org.edranor.omnix.feature.reports.domain
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -1382,5 +1383,144 @@ class GenerateReportUseCaseTest {
             assertTrue(rendered.contains("CAMEL: 1 | SG 1:Great Britain:100.0"))
             assertTrue(rendered.contains("SNAKE: 1 | SG 1:Great Britain:100.0"))
             execResult.generatedFilePath?.let { File(it).delete() }
+        }
+
+    @Test
+    fun testReportCompletedEventEmitted() =
+        runTest {
+            val eventBus = org.edranor.omnix.core.events.DefaultOmnixEventBus(this)
+            val useCaseWithEvents =
+                GenerateReportUseCase(
+                    inventoryRepository = inventoryRepository,
+                    referenceItemsRepository = referenceItemsRepository,
+                    templateEngine = templateEngine,
+                    eventBus = eventBus,
+                )
+
+            val emitted = mutableListOf<org.edranor.omnix.core.events.OmnixEvent>()
+            val job =
+                backgroundScope.launch {
+                    eventBus.events.collect { emitted.add(it) }
+                }
+
+            val report =
+                ReportDefinitionModel(
+                    id = "rep_event_test",
+                    name = "Event Test Report",
+                    reportType = ReportType.CUSTOM,
+                    executionMode = ReportExecutionMode.SINGLE_FILE,
+                    outputFormat = ReportOutputFormat.CSV,
+                    templateContent = "Header\nData",
+                    triggerCompletionHooks = true,
+                )
+
+            val result = useCaseWithEvents(report)
+            assertTrue(result.isSuccess)
+            val execResult = result.getOrThrow()
+            execResult.generatedFilePath?.let { File(it).delete() }
+
+            assertTrue(
+                emitted.any { it is org.edranor.omnix.core.events.OmnixEvent.ReportCompleted && it.reportId == "rep_event_test" && it.success },
+            )
+
+            job.cancel()
+        }
+
+    @Test
+    fun testReportCompletedEventNotEmittedWhenDisabledByDefault() =
+        runTest {
+            val eventBus = org.edranor.omnix.core.events.DefaultOmnixEventBus(this)
+            val useCaseWithEvents =
+                GenerateReportUseCase(
+                    inventoryRepository = inventoryRepository,
+                    referenceItemsRepository = referenceItemsRepository,
+                    templateEngine = templateEngine,
+                    eventBus = eventBus,
+                )
+
+            val emitted = mutableListOf<org.edranor.omnix.core.events.OmnixEvent>()
+            val job =
+                backgroundScope.launch {
+                    eventBus.events.collect { emitted.add(it) }
+                }
+
+            // Defaults to triggerCompletionHooks = false
+            val report =
+                ReportDefinitionModel(
+                    id = "rep_event_test_disabled",
+                    name = "Event Disabled Report",
+                    reportType = ReportType.CUSTOM,
+                    executionMode = ReportExecutionMode.SINGLE_FILE,
+                    outputFormat = ReportOutputFormat.CSV,
+                    templateContent = "Header\nData",
+                )
+
+            val result = useCaseWithEvents(report)
+            assertTrue(result.isSuccess)
+            val execResult = result.getOrThrow()
+            execResult.generatedFilePath?.let { File(it).delete() }
+
+            assertTrue(emitted.none { it is org.edranor.omnix.core.events.OmnixEvent.ReportCompleted })
+
+            job.cancel()
+        }
+
+    @Test
+    fun testReportCompletedEventRuntimeOverride() =
+        runTest {
+            val eventBus = org.edranor.omnix.core.events.DefaultOmnixEventBus(this)
+            val useCaseWithEvents =
+                GenerateReportUseCase(
+                    inventoryRepository = inventoryRepository,
+                    referenceItemsRepository = referenceItemsRepository,
+                    templateEngine = templateEngine,
+                    eventBus = eventBus,
+                )
+
+            val emitted = mutableListOf<org.edranor.omnix.core.events.OmnixEvent>()
+            val job =
+                backgroundScope.launch {
+                    eventBus.events.collect { emitted.add(it) }
+                }
+
+            // Report default is false, but overridden to true at runtime
+            val reportDisabled =
+                ReportDefinitionModel(
+                    id = "rep_override_enabled",
+                    name = "Override Enabled",
+                    reportType = ReportType.CUSTOM,
+                    executionMode = ReportExecutionMode.SINGLE_FILE,
+                    outputFormat = ReportOutputFormat.CSV,
+                    templateContent = "Header\nData",
+                    triggerCompletionHooks = false,
+                )
+
+            val result1 = useCaseWithEvents(reportDisabled, triggerCompletionHooksOverride = true)
+            assertTrue(result1.isSuccess)
+            result1.getOrThrow().generatedFilePath?.let { File(it).delete() }
+            assertTrue(
+                emitted.any { it is org.edranor.omnix.core.events.OmnixEvent.ReportCompleted && it.reportId == "rep_override_enabled" },
+            )
+
+            emitted.clear()
+
+            // Report default is true, but overridden to false at runtime
+            val reportEnabled =
+                ReportDefinitionModel(
+                    id = "rep_override_disabled",
+                    name = "Override Disabled",
+                    reportType = ReportType.CUSTOM,
+                    executionMode = ReportExecutionMode.SINGLE_FILE,
+                    outputFormat = ReportOutputFormat.CSV,
+                    templateContent = "Header\nData",
+                    triggerCompletionHooks = true,
+                )
+
+            val result2 = useCaseWithEvents(reportEnabled, triggerCompletionHooksOverride = false)
+            assertTrue(result2.isSuccess)
+            result2.getOrThrow().generatedFilePath?.let { File(it).delete() }
+            assertTrue(emitted.none { it is org.edranor.omnix.core.events.OmnixEvent.ReportCompleted })
+
+            job.cancel()
         }
 }

@@ -50,6 +50,7 @@ class OmnixJsonImporter(
     private val currenciesRepository: CurrenciesRepository? = null,
     private val certificationServicesRepository: CertificationServicesRepository? = null,
     savedDatasetsRepository: org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository? = null,
+    private val eventBus: org.edranor.omnix.core.events.OmnixEventBus? = null,
 ) {
     private val variantsRepository: VariantsRepository? = variantsRepository
     private val imageRepository: ImageRepository? = imageRepository
@@ -382,6 +383,13 @@ class OmnixJsonImporter(
         }
 
         val finalImportedCount = if (importedCount > 0) importedCount else importedDatasetsCount
+        eventBus?.emit(
+            org.edranor.omnix.core.events.OmnixEvent.ImportBatchCompleted(
+                dataSource = exportData.source,
+                itemsImportedCount = finalImportedCount,
+                hasErrors = errors.isNotEmpty(),
+            ),
+        )
         return ImportResult(finalImportedCount, errors, exportData.systemSettings)
     }
 

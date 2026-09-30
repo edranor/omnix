@@ -297,14 +297,27 @@ actual class ExternalToolsLauncher {
         }
     }
 
+    private fun resolveCommandArg(arg: String): String {
+        val f = File(arg)
+        if (f.isAbsolute || f.exists()) return arg
+        val inPlugins = File("plugins", arg)
+        if (inPlugins.exists()) return inPlugins.absolutePath
+        val inDefaultPlugins = File(getDefaultPluginsDir(), arg)
+        if (inDefaultPlugins.exists()) return inDefaultPlugins.absolutePath
+        return arg
+    }
+
     actual fun launchCommand(
         executable: String,
         args: List<String>,
     ): Boolean {
         return try {
-            val commandList = mutableListOf(executable)
-            commandList.addAll(args)
-            val process = ProcessBuilder(commandList).start()
+            val commandList =
+                buildList {
+                    add(executable)
+                    addAll(args.map { resolveCommandArg(it) })
+                }
+            val process = ProcessBuilder(commandList).inheritIO().start()
             ProcessRegistry.register(process)
             true
         } catch (e: Exception) {

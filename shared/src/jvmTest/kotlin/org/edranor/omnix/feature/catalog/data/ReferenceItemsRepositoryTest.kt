@@ -22,6 +22,7 @@ package org.edranor.omnix.feature.catalog.data
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.edranor.omnix.database.OmnixDatabase
@@ -1038,5 +1039,61 @@ class ReferenceItemsRepositoryTest {
                 ).first()
 
             assertEquals(listOf("dyn_a", "dyn_c"), mintIds)
+        }
+
+    @Test
+    fun testEventsEmittedOnInsertAndUpdate() =
+        runTest {
+            val testDispatcher = UnconfinedTestDispatcher()
+            val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            OmnixDatabase.Schema.create(driver)
+            val db = OmnixDatabase(driver)
+            val eventBus = org.edranor.omnix.core.events.DefaultOmnixEventBus(this)
+            val repo = ReferenceItemsRepository(db, driver, testDispatcher, eventBus = eventBus)
+
+            val emittedEvents = mutableListOf<org.edranor.omnix.core.events.OmnixEvent>()
+            val job =
+                launch(UnconfinedTestDispatcher(testScheduler)) {
+                    eventBus.events.collect { emittedEvents.add(it) }
+                }
+            testScheduler.runCurrent()
+
+            val item =
+                ReferenceItemModel(
+                    id = "ref_event_test",
+                    categoryId = CategoryId("cat_test"),
+                    title = "Event Test Item",
+                )
+            repo.insertReferenceItem(item)
+
+            repo.updateReferenceItem(
+                id = "ref_event_test",
+                title = "Updated Title",
+                issueYear = 2026,
+                issueDate = null,
+                issueDateNum = null,
+                faceValue = null,
+                faceValueNum = null,
+                denominationId = null,
+                detailsJson = "{}",
+                majorVariantRootSourceId = null,
+                majorVariantRootSourceRef = null,
+                minorVariantRootSourceId = null,
+                minorVariantRootSourceRef = null,
+                overprintRootSourceId = null,
+                overprintRootSourceRef = null,
+                catalogs = null,
+                countryId = null,
+                updateVariants = false,
+            )
+            testScheduler.runCurrent()
+
+            assertEquals(2, emittedEvents.size)
+            assertTrue(emittedEvents[0] is org.edranor.omnix.core.events.OmnixEvent.ItemImported)
+            assertEquals("ref_event_test", (emittedEvents[0] as org.edranor.omnix.core.events.OmnixEvent.ItemImported).itemId)
+            assertTrue(emittedEvents[1] is org.edranor.omnix.core.events.OmnixEvent.ItemUpdated)
+            assertEquals("ref_event_test", (emittedEvents[1] as org.edranor.omnix.core.events.OmnixEvent.ItemUpdated).itemId)
+
+            job.cancel()
         }
 }

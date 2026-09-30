@@ -324,6 +324,7 @@ val appModule =
                 pageSetRepository = getOrNull(),
                 templateEngine = get(),
                 externalToolsLauncher = get(),
+                eventBus = getOrNull<org.edranor.omnix.core.events.OmnixEventBus>(),
             )
         }
         factory {
@@ -352,7 +353,12 @@ val repositoryModule =
         factory<org.edranor.omnix.feature.reports.domain.repository.PageSetRepository> {
             org.edranor.omnix.feature.reports.data.PageSetRepository(get())
         }
-        factory<ImageRepository> { org.edranor.omnix.feature.catalog.data.ImageRepository(get(), eventBus = getOrNull()) }
+        factory<ImageRepository> {
+            org.edranor.omnix.feature.catalog.data.ImageRepository(
+                get(),
+                eventBus = getOrNull<org.edranor.omnix.core.events.OmnixEventBus>(),
+            )
+        }
         factory<TagRepository> { org.edranor.omnix.feature.catalog.data.TagRepository(get()) }
         factory<org.edranor.omnix.feature.catalog.domain.VariantNormalizer> { org.edranor.omnix.importer.ColnectVariantNormalizer() }
         factory<VariantsRepository> {
@@ -374,9 +380,16 @@ val repositoryModule =
                 variantsRepository = get(),
                 publishersRepository = get(),
                 transformationRulesRepository = get(),
+                eventBus = getOrNull<org.edranor.omnix.core.events.OmnixEventBus>(),
             )
         }
-        factory<InventoryRepository> { org.edranor.omnix.feature.inventory.data.InventoryRepository(get(), driver = get()) }
+        factory<InventoryRepository> {
+            org.edranor.omnix.feature.inventory.data.InventoryRepository(
+                get(),
+                driver = get(),
+                eventBus = getOrNull<org.edranor.omnix.core.events.OmnixEventBus>(),
+            )
+        }
         single { org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(get()) }
         factory<CategoriesRepository> {
             org.edranor.omnix.feature.referencedata.data.CategoriesRepository(

@@ -15,6 +15,8 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.core.domain.tools.CustomToolType
+import org.edranor.omnix.core.domain.tools.LifecycleHookRegistry
+import org.edranor.omnix.core.domain.tools.ToolHook
 import org.edranor.omnix.feature.settings.presentation.CustomToolsIntent
 import org.edranor.omnix.feature.settings.presentation.CustomToolsViewModel
 import org.koin.compose.viewmodel.koinViewModel
@@ -80,7 +82,7 @@ fun CustomToolsSettingsPanel(viewModel: CustomToolsViewModel = koinViewModel()) 
                         Column(modifier = Modifier.weight(1f)) {
                             Text(text = tool.name, style = MaterialTheme.typography.titleSmall)
                             Text(
-                                text = "${tool.type}: ${tool.path}",
+                                text = "${tool.type}: ${tool.path} • Hook: ${LifecycleHookRegistry.getDisplayName(tool.hook)}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -128,11 +130,13 @@ fun CustomToolEditorDialog(
 ) {
     var name by remember { mutableStateOf(tool.name) }
     var type by remember { mutableStateOf(tool.type) }
+    var hook by remember { mutableStateOf(tool.hook) }
     var path by remember { mutableStateOf(tool.path) }
     var arguments by remember { mutableStateOf(TextFieldValue(tool.arguments)) }
     var showInRowMenu by remember { mutableStateOf(tool.showInRowMenu) }
 
     var expanded by remember { mutableStateOf(false) }
+    var hookExpanded by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -175,6 +179,43 @@ fun CustomToolEditorDialog(
                             )
                         }
                     }
+                }
+
+                ExposedDropdownMenuBox(
+                    expanded = hookExpanded,
+                    onExpandedChange = { hookExpanded = !hookExpanded },
+                ) {
+                    OutlinedTextField(
+                        value = LifecycleHookRegistry.getDisplayName(hook),
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Lifecycle Hook") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = hookExpanded) },
+                        modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                    )
+                    ExposedDropdownMenu(
+                        expanded = hookExpanded,
+                        onDismissRequest = { hookExpanded = false },
+                    ) {
+                        ToolHook.entries.forEach { h ->
+                            DropdownMenuItem(
+                                text = { Text(LifecycleHookRegistry.getDisplayName(h)) },
+                                onClick = {
+                                    hook = h
+                                    hookExpanded = false
+                                },
+                            )
+                        }
+                    }
+                }
+                val hookDesc = LifecycleHookRegistry.getDescription(hook)
+                if (!hookDesc.isNullOrBlank() && hook != ToolHook.MANUAL) {
+                    Text(
+                        hookDesc,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 16.dp, top = 2.dp, bottom = 4.dp),
+                    )
                 }
 
                 OutlinedTextField(
@@ -282,7 +323,16 @@ fun CustomToolEditorDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    onSave(tool.copy(name = name, type = type, path = path, arguments = arguments.text, showInRowMenu = showInRowMenu))
+                    onSave(
+                        tool.copy(
+                            name = name,
+                            type = type,
+                            path = path,
+                            arguments = arguments.text,
+                            showInRowMenu = showInRowMenu,
+                            hook = hook,
+                        ),
+                    )
                 },
                 enabled = name.isNotBlank() && path.isNotBlank(),
             ) {
