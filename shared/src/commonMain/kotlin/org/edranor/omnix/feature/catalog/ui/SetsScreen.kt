@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CollectionsBookmark
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Inventory
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material3.AlertDialog
@@ -65,6 +66,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SuggestionChip
@@ -73,7 +75,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -595,6 +600,7 @@ private fun DiscoveryQueueDialog(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CandidateReviewCard(
     candidate: SuggestedSetCandidate,
@@ -616,9 +622,30 @@ private fun CandidateReviewCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
-            Text(candidate.name, style = MaterialTheme.typography.titleMedium)
-            candidate.description?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(candidate.name, style = MaterialTheme.typography.titleMedium)
+                candidate.description?.takeIf { it.isNotBlank() }?.let { desc ->
+                    Spacer(Modifier.width(6.dp))
+                    TooltipBox(
+                        positionProvider =
+                            TooltipDefaults.rememberTooltipPositionProvider(
+                                positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                            ),
+                        tooltip = {
+                            PlainTooltip {
+                                Text(desc)
+                            }
+                        },
+                        state = rememberTooltipState(),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Info,
+                            contentDescription = desc,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
             }
             Spacer(Modifier.height(8.dp))
 
@@ -702,6 +729,7 @@ private fun CandidateReviewCard(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Suppress("LongParameterList")
 @Composable
 private fun SetDetailsDialog(
@@ -739,7 +767,31 @@ private fun SetDetailsDialog(
                 Column(
                     modifier = Modifier.weight(1f).padding(end = 8.dp),
                 ) {
-                    Text(set.name, style = MaterialTheme.typography.titleLarge)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(set.name, style = MaterialTheme.typography.titleLarge)
+                        set.description?.takeIf { it.isNotBlank() }?.let { desc ->
+                            Spacer(Modifier.width(6.dp))
+                            TooltipBox(
+                                positionProvider =
+                                    TooltipDefaults.rememberTooltipPositionProvider(
+                                        positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                                    ),
+                                tooltip = {
+                                    PlainTooltip {
+                                        Text(desc)
+                                    }
+                                },
+                                state = rememberTooltipState(),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Info,
+                                    contentDescription = desc,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
                     val categoryPrefix =
                         set.categoryName
                             ?.takeIf { it.isNotBlank() && !it.equals("Catalog", ignoreCase = true) }
@@ -790,11 +842,6 @@ private fun SetDetailsDialog(
             Column(
                 modifier = Modifier.fillMaxWidth().height(480.dp),
             ) {
-                set.description?.let { desc ->
-                    Text(desc, style = MaterialTheme.typography.bodyMedium)
-                    Spacer(Modifier.height(8.dp))
-                }
-
                 var selectedTabIndex by remember { mutableStateOf(0) }
 
                 PrimaryTabRow(
