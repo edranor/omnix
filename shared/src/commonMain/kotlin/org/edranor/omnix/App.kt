@@ -102,6 +102,12 @@ fun App(
             onDispose { hookCoordinator.stop() }
         }
 
+        val reportsCoordinator = org.koin.compose.koinInject<org.edranor.omnix.feature.reports.domain.ReportsAutomationCoordinator>()
+        androidx.compose.runtime.DisposableEffect(reportsCoordinator) {
+            reportsCoordinator.start()
+            onDispose { reportsCoordinator.stop() }
+        }
+
         val catalogViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.catalog.presentation.CatalogViewModel>()
         val settingsViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.settings.presentation.SettingsViewModel>()
 

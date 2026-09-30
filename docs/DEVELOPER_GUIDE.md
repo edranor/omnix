@@ -536,8 +536,34 @@ The plugin must output valid JSON matching this structure:
 - **`bulkUpdates`**: Dictionary of `{ "<itemId>": { "<field>": "<value>" } }` when `action` is `"UPDATE_ITEMS"`.
 - **`displayMessage`**: User-facing notification or status message.
 - **`errorMessage`**: Error diagnostics if the plugin failed or experienced partial errors.
-- **`trigger_reports`** (or camelCase **`triggerReports`**): Optional array of Report references. Can specify the report's programmatic **`code`** (e.g. `"WEB_SHOWCASE"`, `"INVENTORY_JSON"`), user-facing **`name`** (e.g. `"Self-Contained Web Showcase"`), or internal **`id`**. Omnix dynamically resolves each reference (matching code &rarr; name &rarr; id) and invokes `GenerateReportUseCase` in the background immediately upon plugin completion, enabling end-to-end automated pipelines.
+- **`trigger_reports`** (or camelCase **`triggerReports`**): Optional array of Report references. Can specify the report's programmatic **`code`** (e.g. `"WEB_SHOWCASE"`, `"INVENTORY_JSON"`), user-facing **`name`** (e.g. `"Self-Contained Web Showcase"`), internal **`id`**, or an object specifying custom parameters: `{"report": "WEB_SHOWCASE", "parameters": {"redact_financials": false}}`. Reports must have **Allow execution from plugins** enabled in their Trigger settings.
+- **`report_parameters`** (or camelCase **`reportParameters`**): Optional dictionary of parameters applied globally to all triggered reports in `trigger_reports`.
 
+#### Lifecycle Hook Environment Variables & Tokens:
+When Omnix executes a plugin triggered by an application domain event (e.g. `ON_ITEM_UPDATED`, `ON_IMAGE_CHANGED`, `ON_BACKUP_COMPLETED`), Omnix provides the following environment variables to the child process:
+- `OMNIX_EVENT_NAME`: The canonical event identifier (e.g. `ITEM_UPDATED`, `ITEM_IMPORTED`, `IMAGE_CHANGED`, `REPORT_COMPLETED`, `BACKUP_COMPLETED`).
+- `OMNIX_HOOK_NAME`: The lifecycle hook identifier (e.g. `ON_ITEM_UPDATED`).
+- `OMNIX_ITEM_ID`: Target item ID (for `ITEM_UPDATED`, `ITEM_IMPORTED`).
+- `OMNIX_CATEGORY_ID`: Optional category ID (for `ITEM_UPDATED`, `ITEM_IMPORTED`).
+- `OMNIX_REPORT_ID`, `OMNIX_OUTPUT_PATH`, `OMNIX_REPORT_SUCCESS`: Report run details.
+- `OMNIX_BACKUP_PATH`, `OMNIX_BACKUP_SIZE`: Database snapshot details.
+
+Additionally, tool argument strings support `{event}`, `{event_name}`, `{hook}`, `{hook_name}`, and `{item_id}` token substitution (e.g. `script.py --event {event} --item {item_id}`).
+
+### Bundled Core Plugins (`composeResources/files/plugins/`)
+To eliminate manual setup friction, core plugins are bundled directly inside the application binary in `shared/src/commonMain/composeResources/files/plugins/` along with a declarative `manifest.json`.
+
+1. **Auto-Extraction:**
+   On application startup, `BundledPluginsManager` checks `Documents/Omnix/Config/Plugins/` and extracts any missing plugin files (including nested packages like `mobile_bridge/`).
+   If a user customizes their scripts, `BundledPluginsManager` will not overwrite them unless explicitly requested via "Restore Plugin Files".
+2. **1-Click UI Installation:**
+   In **Settings -> Custom Tools**, users can click **"Install Built-in Plugin"** to instantly register any bundled plugin (e.g. Mobile Camera Bridge, Event Hook Tester, British Penny Fixer) with executable, arguments, and lifecycle hooks pre-configured.
+3. **Bundled Core Suite:**
+   - **`mobile_bridge`**: Smartphone photo capture bridge with QR code tunnel, rule of thirds grid, spirit level, and OpenCV contour deskew/crop. (Prerequisites: Python 3 and dependencies listed in `mobile_bridge/requirements.txt`).
+   - **`event_hook_tester.py`**: Real-time diagnostic tool for reactive event hooks and metadata verification.
+   - **`british_penny_fix.py`**: Batch normalization for British Victorian pennies.
+   - **`pre_decimal_converter.py`**: Converter for historical British pre-decimal currency (£ s. d. &rarr; pence).
+   - **`sample_plugin.py`**: Starter template for custom Python plugin development.
 
 ### Example Plugin (Python)
 

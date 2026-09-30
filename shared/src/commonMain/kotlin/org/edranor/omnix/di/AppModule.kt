@@ -158,7 +158,12 @@ val appModule =
         factory { DenominationsViewModel(get(), get(), get()) }
         factory { SettingsViewModel(get(), get(), get()) }
 
-        factory { org.edranor.omnix.feature.settings.presentation.CustomToolsViewModel(get()) }
+        factory {
+            org.edranor.omnix.feature.settings.presentation.CustomToolsViewModel(
+                manager = get(),
+                bundledPluginsManager = getOrNull(),
+            )
+        }
         factory { org.edranor.omnix.feature.settings.presentation.CustomScriptsViewModel(get()) }
         factory { org.edranor.omnix.feature.catalog.domain.ToolExecutor(get(), get()) }
         factory { org.edranor.omnix.feature.settings.presentation.DefaultGradingViewModel(get()) }
@@ -425,6 +430,7 @@ val repositoryModule =
             org.edranor.omnix.feature.catalog.data.ReferenceItemPriceRepositoryImpl(get())
         }
         single { org.edranor.omnix.core.domain.tools.CustomToolsManager(get()) }
+        single { org.edranor.omnix.core.domain.tools.BundledPluginsManager(get()) }
         single { org.edranor.omnix.core.utils.ExternalToolsLauncher() }
         single<org.edranor.omnix.core.utils.FileSystemManager> { org.edranor.omnix.core.utils.DefaultFileSystemManager(get()) }
         single<org.edranor.omnix.core.utils.TemplateManager> { org.edranor.omnix.core.utils.DefaultTemplateManager(get()) }
@@ -442,13 +448,10 @@ val repositoryModule =
             )
         }
         single {
-            val coordinator =
-                org.edranor.omnix.feature.reports.domain.ReportsAutomationCoordinator(
-                    eventBus = get(),
-                    reportsRepository = get(),
-                    generateReportUseCase = get(),
-                )
-            coordinator.start()
-            coordinator
+            org.edranor.omnix.feature.reports.domain.ReportsAutomationCoordinator(
+                eventBus = get(),
+                reportsRepository = get(),
+                generateReportUseCase = get(),
+            )
         }
     }

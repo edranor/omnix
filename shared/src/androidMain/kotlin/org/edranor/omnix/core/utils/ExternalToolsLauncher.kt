@@ -63,6 +63,18 @@ actual class ExternalToolsLauncher {
     }
 
     /**
+     * Checks if a file exists in the specified directory on Android.
+     *
+     * @param directoryPath Target directory.
+     * @param filename Target file name.
+     * @return true if the file exists, false otherwise.
+     */
+    actual fun fileExists(
+        directoryPath: String,
+        filename: String,
+    ): Boolean = java.io.File(directoryPath, filename).exists()
+
+    /**
      * Writes binary content to a file on Android.
      *
      * @param directoryPath Target directory.
@@ -156,9 +168,11 @@ actual class ExternalToolsLauncher {
         return false
     }
 
+    /** Launches an external command/executable with arguments and optional environment. */
     actual fun launchCommand(
         executable: String,
         args: List<String>,
+        environment: Map<String, String>,
     ): Boolean {
         return false
     }

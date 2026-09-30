@@ -43,6 +43,11 @@ class DefaultFileSystemManager(
         content: String,
     ): Boolean = launcher.writeTextFile(directoryPath, filename, content)
 
+    override fun fileExists(
+        directoryPath: String,
+        filename: String,
+    ): Boolean = launcher.fileExists(directoryPath, filename)
+
     override fun getImportDir(): String = launcher.getImportDir()
 
     override fun getExportDir(): String = launcher.getExportDir()

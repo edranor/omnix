@@ -40,6 +40,7 @@ interface PlatformProcessLauncher {
     fun launchCommand(
         executable: String,
         args: List<String>,
+        environment: Map<String, String> = emptyMap(),
     ): Boolean
 
     /**

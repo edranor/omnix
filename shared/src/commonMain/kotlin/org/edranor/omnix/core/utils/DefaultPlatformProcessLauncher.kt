@@ -33,7 +33,8 @@ class DefaultPlatformProcessLauncher(
     override fun launchCommand(
         executable: String,
         args: List<String>,
-    ): Boolean = launcher.launchCommand(executable, args)
+        environment: Map<String, String>,
+    ): Boolean = launcher.launchCommand(executable, args, environment)
 
     override fun executePlugin(
         executable: String,

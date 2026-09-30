@@ -36,6 +36,7 @@ fun CustomToolsSettingsPanel(viewModel: CustomToolsViewModel = koinViewModel()) 
     val tools = state.value.tools
     var editingTool by remember { mutableStateOf<CustomTool?>(null) }
     var isEditing by remember { mutableStateOf(false) }
+    var showBuiltInDialog by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -51,15 +52,47 @@ fun CustomToolsSettingsPanel(viewModel: CustomToolsViewModel = koinViewModel()) 
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
-            Button(
-                onClick = {
-                    editingTool = CustomTool.createNew()
-                    isEditing = true
-                },
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (state.value.availableBuiltInPlugins.isNotEmpty()) {
+                    OutlinedButton(
+                        onClick = { showBuiltInDialog = true },
+                    ) {
+                        Text("Install Built-in Plugin")
+                    }
+                }
+                Button(
+                    onClick = {
+                        editingTool = CustomTool.createNew()
+                        isEditing = true
+                    },
+                ) {
+                    Icon(Icons.Outlined.Add, contentDescription = "Add", tint = Color.Black)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Add Tool")
+                }
+            }
+        }
+
+        state.value.extractionMessage?.let { msg ->
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Icon(Icons.Outlined.Add, contentDescription = "Add", tint = Color.Black)
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Add Tool")
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = msg,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = { viewModel.processIntent(CustomToolsIntent.ClearExtractionMessage) }) {
+                        Icon(Icons.Outlined.Close, contentDescription = "Dismiss")
+                    }
+                }
             }
         }
 
@@ -128,6 +161,20 @@ fun CustomToolsSettingsPanel(viewModel: CustomToolsViewModel = koinViewModel()) 
                 }
                 isEditing = false
             },
+        )
+    }
+
+    if (showBuiltInDialog) {
+        BuiltInPluginsDialog(
+            availablePlugins = state.value.availableBuiltInPlugins,
+            configuredTools = state.value.tools,
+            onInstall = { plugin ->
+                viewModel.processIntent(CustomToolsIntent.InstallBuiltInPlugin(plugin))
+            },
+            onRestoreFiles = {
+                viewModel.processIntent(CustomToolsIntent.ExtractPlugins(overwrite = true))
+            },
+            onDismiss = { showBuiltInDialog = false },
         )
     }
 }
@@ -512,4 +559,98 @@ fun AutomatedReportTriggersSection(reportsRepository: ReportsRepository = koinIn
             },
         )
     }
+}
+
+@Composable
+private fun BuiltInPluginsDialog(
+    availablePlugins: List<org.edranor.omnix.core.domain.tools.BuiltInPluginDefinition>,
+    configuredTools: List<CustomTool>,
+    onInstall: (org.edranor.omnix.core.domain.tools.BuiltInPluginDefinition) -> Unit,
+    onRestoreFiles: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Install Built-in Plugins") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = "The following core plugins are bundled directly with Omnix. Click Install to activate them.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                availablePlugins.forEach { plugin ->
+                    val isInstalled =
+                        configuredTools.any {
+                            it.id == plugin.id || (it.name == plugin.name && it.arguments == plugin.arguments)
+                        }
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors =
+                            CardDefaults.cardColors(
+                                containerColor =
+                                    if (isInstalled) {
+                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                    } else {
+                                        MaterialTheme.colorScheme.surface
+                                    },
+                            ),
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = plugin.name,
+                                    style = MaterialTheme.typography.titleSmall,
+                                )
+                                if (isInstalled) {
+                                    Text(
+                                        text = "Installed",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                } else {
+                                    Button(
+                                        onClick = { onInstall(plugin) },
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                    ) {
+                                        Text("Install")
+                                    }
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = plugin.description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "Hook: ${LifecycleHookRegistry.getDisplayName(plugin.hook)} • Script: ${plugin.arguments}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.outline,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Close")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onRestoreFiles) {
+                Text("Restore Plugin Files")
+            }
+        },
+    )
 }

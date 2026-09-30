@@ -46,6 +46,12 @@ interface FileSystemManager {
         content: String,
     ): Boolean
 
+    /** Checks whether the specified file exists. */
+    fun fileExists(
+        directoryPath: String,
+        filename: String,
+    ): Boolean
+
     /** Directory for importing data. */
     fun getImportDir(): String
 

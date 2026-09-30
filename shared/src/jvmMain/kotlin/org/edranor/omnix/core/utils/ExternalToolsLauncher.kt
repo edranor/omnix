@@ -136,6 +136,18 @@ actual class ExternalToolsLauncher {
     }
 
     /**
+     * Checks if a file exists in the specified directory on JVM.
+     *
+     * @param directoryPath Target directory.
+     * @param filename Target file name.
+     * @return true if the file exists, false otherwise.
+     */
+    actual fun fileExists(
+        directoryPath: String,
+        filename: String,
+    ): Boolean = File(directoryPath, filename).exists()
+
+    /**
      * Writes binary content to a file on JVM.
      *
      * @param directoryPath Target directory.
@@ -307,9 +319,11 @@ actual class ExternalToolsLauncher {
         return arg
     }
 
+    /** Launches an external command/executable with arguments and optional environment. */
     actual fun launchCommand(
         executable: String,
         args: List<String>,
+        environment: Map<String, String>,
     ): Boolean {
         return try {
             val commandList =
@@ -317,7 +331,11 @@ actual class ExternalToolsLauncher {
                     add(executable)
                     addAll(args.map { resolveCommandArg(it) })
                 }
-            val process = ProcessBuilder(commandList).inheritIO().start()
+            val pb = ProcessBuilder(commandList)
+            if (environment.isNotEmpty()) {
+                pb.environment().putAll(environment)
+            }
+            val process = pb.inheritIO().start()
             ProcessRegistry.register(process)
             true
         } catch (e: Exception) {

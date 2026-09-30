@@ -94,6 +94,15 @@ expect class ExternalToolsLauncher() {
     ): Boolean
 
     /**
+     * Checks whether a file exists in the directory.
+     * @return true if the file exists, false otherwise.
+     */
+    fun fileExists(
+        directoryPath: String,
+        filename: String,
+    ): Boolean
+
+    /**
      * Writes binary content to a file.
      * @return true if successful, false otherwise.
      */
@@ -182,6 +191,7 @@ expect class ExternalToolsLauncher() {
     fun launchCommand(
         executable: String,
         args: List<String>,
+        environment: Map<String, String> = emptyMap(),
     ): Boolean
 
     /**

@@ -2,6 +2,7 @@ package org.edranor.omnix.core.domain.tools
 
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNames
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
@@ -96,6 +97,7 @@ data class CustomTool(
  * @property displayMessage User-facing notification or summary message.
  * @property errorMessage Error diagnostics if the plugin failed.
  * @property triggerReports Optional report IDs to trigger and run upon completion of the plugin.
+ * @property reportParameters Optional parameters applied globally to triggered reports.
  */
 @Serializable
 data class PluginResponse(
@@ -107,5 +109,8 @@ data class PluginResponse(
     val errorMessage: String? = null,
     @OptIn(ExperimentalSerializationApi::class)
     @JsonNames("trigger_reports", "triggerReports")
-    val triggerReports: List<String>? = null,
+    val triggerReports: List<JsonElement>? = null,
+    @OptIn(ExperimentalSerializationApi::class)
+    @JsonNames("report_parameters", "reportParameters")
+    val reportParameters: Map<String, JsonElement>? = null,
 )
