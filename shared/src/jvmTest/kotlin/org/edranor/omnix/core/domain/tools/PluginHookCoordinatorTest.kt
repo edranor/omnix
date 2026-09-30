@@ -421,4 +421,50 @@ class PluginHookCoordinatorTest {
 
             coordinator.stop()
         }
+
+    @Test
+    fun testPluginHookArgumentsRespectQuotes() =
+        runTest {
+            val testDispatcher = StandardTestDispatcher(testScheduler)
+            val testScope = TestScope(testDispatcher)
+            val eventBus = DefaultOmnixEventBus(testScope)
+
+            val settingsRepo = org.edranor.omnix.data.repository.SettingsRepository(com.russhwolf.settings.MapSettings())
+            val toolsManager = CustomToolsManager(settingsRepo)
+            val launcher = FakeProcessLauncher()
+
+            val tool =
+                CustomTool(
+                    id = "quoted-tool",
+                    name = "Quoted Arguments Tool",
+                    type = CustomToolType.LOCAL_PLUGIN,
+                    path = "python3",
+                    arguments = "plugin.py --dir \"My Collection\" --filter 'rare coins'",
+                    hook = ToolHook.ON_ITEM_UPDATED,
+                )
+            toolsManager.saveTools(listOf(tool))
+
+            val coordinator =
+                PluginHookCoordinator(
+                    eventBus = eventBus,
+                    toolsManager = toolsManager,
+                    processLauncher = launcher,
+                    databasePathProvider = { null },
+                    debounceMs = 50L,
+                    dispatcher = testDispatcher,
+                )
+
+            coordinator.start()
+            testScheduler.runCurrent()
+
+            eventBus.emit(OmnixEvent.ItemUpdated(itemId = "item_123"))
+            testScheduler.advanceTimeBy(100L)
+            testScheduler.runCurrent()
+
+            assertEquals(1, launcher.launchedCommands.size)
+            val args = launcher.launchedCommands[0].second
+            assertEquals(listOf("plugin.py", "--dir", "My Collection", "--filter", "rare coins", "item_123"), args)
+
+            coordinator.stop()
+        }
 }

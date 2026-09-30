@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
 import org.edranor.omnix.core.events.OmnixEvent
 import org.edranor.omnix.core.events.OmnixEventBus
 import org.edranor.omnix.core.utils.PlatformProcessLauncher
+import org.edranor.omnix.core.utils.tokenizeCommandLine
 
 /**
  * Coordinates event-driven invocation of external plugins registered with specific [ToolHook] triggers.
@@ -128,7 +129,7 @@ class PluginHookCoordinator(
                     val token = "{" + key.removePrefix("OMNIX_").lowercase() + "}"
                     replacedArgs = replacedArgs.replace(token, value)
                 }
-                args.addAll(replacedArgs.split("\\s+".toRegex()))
+                args.addAll(tokenizeCommandLine(replacedArgs))
             }
             args.addAll(extraArgs)
             if (dbPath != null && !args.contains(dbPath)) {
