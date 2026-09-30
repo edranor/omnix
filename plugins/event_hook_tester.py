@@ -122,14 +122,28 @@ def query_item_details(db_path: str, item_id: str):
         conn = sqlite3.connect(uri_path, uri=True, timeout=5.0)
         cursor = conn.cursor()
 
-        cursor.execute("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='reference_item'")
+        cursor.execute("SELECT count(*) FROM sqlite_master WHERE type='view' AND name='reference_item_view'")
         if cursor.fetchone()[0] > 0:
-            cursor.execute("SELECT id, title, catalog_code FROM reference_item WHERE id = ?", (item_id,))
+            cursor.execute("SELECT id, title, catalog_code FROM reference_item_view WHERE id = ?", (item_id,))
             row = cursor.fetchone()
             if row:
                 log_event(f"  • Trigger Item Record -> Title: '{row[1]}', Catalog Code: '{row[2] or 'N/A'}' (ID: {row[0]})")
             else:
-                log_event(f"  • Trigger Item Record -> Item ID '{item_id}' not found in reference_item table")
+                log_event(f"  • Trigger Item Record -> Item ID '{item_id}' not found in reference_item_view")
+        else:
+            cursor.execute("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='reference_item'")
+            if cursor.fetchone()[0] > 0:
+                cursor.execute("PRAGMA table_info(reference_item)")
+                cols = [c[1] for c in cursor.fetchall()]
+                if "catalog_code" in cols:
+                    cursor.execute("SELECT id, title, catalog_code FROM reference_item WHERE id = ?", (item_id,))
+                else:
+                    cursor.execute("SELECT id, title, NULL as catalog_code FROM reference_item WHERE id = ?", (item_id,))
+                row = cursor.fetchone()
+                if row:
+                    log_event(f"  • Trigger Item Record -> Title: '{row[1]}', Catalog Code: '{row[2] or 'N/A'}' (ID: {row[0]})")
+                else:
+                    log_event(f"  • Trigger Item Record -> Item ID '{item_id}' not found in reference_item table")
         conn.close()
     except Exception as e:
         log_event(f"  • Warning: Failed to query item details for '{item_id}': {e}")

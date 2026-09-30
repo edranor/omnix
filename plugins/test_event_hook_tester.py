@@ -96,6 +96,49 @@ class TestEventHookTester(unittest.TestCase):
             if os.path.exists(temp_db):
                 os.remove(temp_db)
 
+    def test_event_details_with_reference_item_view(self):
+        """Validates querying item details against a database schema matching real Omnix (reference_item_view)."""
+        with tempfile.NamedTemporaryFile(suffix='.db', delete=False) as f:
+            temp_db = f.name
+
+        try:
+            conn = sqlite3.connect(temp_db)
+            conn.execute('CREATE TABLE reference_item (id TEXT, title TEXT, country_id TEXT, issue_year INTEGER)')
+            conn.execute("INSERT INTO reference_item VALUES ('stamp_1', 'Penny Black', 'gb', 1840)")
+            conn.execute('CREATE TABLE publisher (id TEXT, code TEXT, name TEXT)')
+            conn.execute("INSERT INTO publisher VALUES ('pub_sg', 'SG', 'Stanley Gibbons')")
+            conn.execute('CREATE TABLE reference_item_publisher_code (reference_item_id TEXT, publisher_id TEXT, code_value TEXT)')
+            conn.execute("INSERT INTO reference_item_publisher_code VALUES ('stamp_1', 'pub_sg', 'SG 1')")
+            conn.execute('''
+                CREATE VIEW reference_item_view AS
+                SELECT r.id, r.title, r.country_id, r.issue_year, p.code_value AS catalog_code
+                FROM reference_item r
+                LEFT JOIN reference_item_publisher_code p ON p.reference_item_id = r.id
+            ''')
+            conn.commit()
+            conn.close()
+
+            custom_env = os.environ.copy()
+            custom_env['OMNIX_EVENT_NAME'] = 'ITEM_UPDATED'
+            custom_env['OMNIX_ITEM_ID'] = 'stamp_1'
+
+            p = subprocess.Popen(
+                ['python3', self.plugin_path, temp_db],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                env=custom_env
+            )
+            out, err = p.communicate()
+            self.assertEqual(p.returncode, 0, f"Failed: {err.decode('utf-8')}")
+            output_str = out.decode('utf-8')
+
+            self.assertIn("Penny Black", output_str)
+            self.assertIn("SG 1", output_str)
+            self.assertNotIn("no such column: catalog_code", output_str)
+        finally:
+            if os.path.exists(temp_db):
+                os.remove(temp_db)
+
     def test_event_details_from_cli_arguments(self):
         p = subprocess.Popen(
             ['python3', self.plugin_path, '--event', 'REPORT_COMPLETED', '--report', 'showcase_html'],
