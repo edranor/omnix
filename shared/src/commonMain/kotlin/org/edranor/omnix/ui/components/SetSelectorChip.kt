@@ -25,13 +25,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.AutoAwesomeMosaic
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -80,21 +80,21 @@ fun SetSelectorChip(
         if (isSetActive) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+            MaterialTheme.colorScheme.surface
         }
 
     val contentColor =
         if (isSetActive) {
             MaterialTheme.colorScheme.onPrimaryContainer
         } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
+            MaterialTheme.colorScheme.onSurface
         }
 
     val border =
-        if (!isSetActive) {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+        if (isSetActive) {
+            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
         } else {
-            null
+            BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
         }
 
     val labelText =
@@ -142,9 +142,10 @@ fun SetSelectorChip(
             }
         }
 
-        DropdownMenu(
+        OmnixDropdownMenu(
             expanded = showMenu,
             onDismissRequest = { showMenu = false },
+            modifier = Modifier.widthIn(min = 280.dp, max = 400.dp),
         ) {
             DropdownMenuItem(
                 text = {

@@ -107,6 +107,7 @@ class SetDiscoveryEngine(
                                 denominationSymbol = it.denomination_symbol,
                                 denominationIsSymbolPrefix = it.denomination_is_symbol_prefix,
                                 primaryImage = it.primary_image_path,
+                                images = it.all_images_string.split("|||").filter { img -> img.isNotBlank() },
                             )
                         }.sortedWith(ReferenceItemCandidateComparator),
                 ),
@@ -155,6 +156,7 @@ class SetDiscoveryEngine(
                                 denominationSymbol = it.denomination_symbol,
                                 denominationIsSymbolPrefix = it.denomination_is_symbol_prefix,
                                 primaryImage = it.primary_image_path,
+                                images = it.all_images_string.split("|||").filter { img -> img.isNotBlank() },
                             )
                         }.sortedWith(ReferenceItemCandidateComparator),
                 ),
@@ -217,6 +219,7 @@ class SetDiscoveryEngine(
                                 denominationSymbol = item.denominationSymbol,
                                 denominationIsSymbolPrefix = if (item.denominationIsSymbolPrefix) 1L else 0L,
                                 primaryImage = item.primaryImage,
+                                images = item.images,
                             )
                         }.sortedWith(ReferenceItemCandidateComparator),
                 ),

@@ -34,7 +34,6 @@ import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.DisplaySettings
 import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material.icons.outlined.FilterAltOff
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -90,21 +89,21 @@ fun DatasetSelectorChip(
         when {
             currentDataset != null -> MaterialTheme.colorScheme.secondaryContainer
             isFilterActive -> MaterialTheme.colorScheme.tertiaryContainer
-            else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+            else -> MaterialTheme.colorScheme.surface
         }
 
     val contentColor =
         when {
             currentDataset != null -> MaterialTheme.colorScheme.onSecondaryContainer
             isFilterActive -> MaterialTheme.colorScheme.onTertiaryContainer
-            else -> MaterialTheme.colorScheme.onSurfaceVariant
+            else -> MaterialTheme.colorScheme.onSurface
         }
 
     val border =
-        if (!isFilterActive && currentDataset == null) {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
-        } else {
-            null
+        when {
+            currentDataset != null -> BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f))
+            isFilterActive -> BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f))
+            else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
         }
 
     val labelText =
@@ -159,7 +158,7 @@ fun DatasetSelectorChip(
             }
         }
 
-        DropdownMenu(
+        OmnixDropdownMenu(
             expanded = showMenu,
             onDismissRequest = { showMenu = false },
         ) {

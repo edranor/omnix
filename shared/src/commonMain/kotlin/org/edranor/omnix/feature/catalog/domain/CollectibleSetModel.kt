@@ -92,6 +92,7 @@ data class CollectibleSetModel(
  * @property catalogCurrency Currency code for the catalog price.
  * @property ownedQuantity Count of owned inventory instances matching this reference item.
  * @property primaryImage Primary image URI or path for thumbnails.
+ * @property images List of image paths or URIs for gallery and lightbox display.
  */
 @Serializable
 data class CollectibleSetItemModel(
@@ -112,6 +113,7 @@ data class CollectibleSetItemModel(
     val catalogCurrency: String? = null,
     val ownedQuantity: Long = 0,
     val primaryImage: String? = null,
+    val images: List<String> = emptyList(),
 ) {
     /**
      * Converts this member model into a [ReferenceItemModel] for thumbnail and gallery rendering.
@@ -129,7 +131,7 @@ data class CollectibleSetItemModel(
             denominationSymbol = denominationSymbol,
             denominationIsSymbolPrefix = denominationIsSymbolPrefix == 1L,
             primaryImage = primaryImage,
-            images = listOfNotNull(primaryImage),
+            images = (listOfNotNull(primaryImage) + images).distinct(),
         )
 
     /**
@@ -201,6 +203,7 @@ data class CollectibleSetValuationModel(
  * @property denominationSymbol Optional denomination symbol.
  * @property denominationIsSymbolPrefix Optional prefix indicator (1 if prefix, 0 if suffix).
  * @property primaryImage Primary image URI or path for thumbnails.
+ * @property images List of image paths or URIs for gallery and lightbox display.
  */
 @Serializable
 data class ReferenceItemCandidate(
@@ -214,6 +217,7 @@ data class ReferenceItemCandidate(
     val denominationSymbol: String? = null,
     val denominationIsSymbolPrefix: Long? = null,
     val primaryImage: String? = null,
+    val images: List<String> = emptyList(),
 ) {
     /**
      * Converts this candidate into a [ReferenceItemModel] for thumbnail rendering.
@@ -230,7 +234,7 @@ data class ReferenceItemCandidate(
             denominationSymbol = denominationSymbol,
             denominationIsSymbolPrefix = denominationIsSymbolPrefix == 1L,
             primaryImage = primaryImage,
-            images = listOfNotNull(primaryImage),
+            images = (listOfNotNull(primaryImage) + images).distinct(),
         )
 
     /**

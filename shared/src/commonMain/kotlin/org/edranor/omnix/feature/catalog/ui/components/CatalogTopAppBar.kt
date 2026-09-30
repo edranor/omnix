@@ -17,7 +17,6 @@ import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material.icons.outlined.ViewModule
 import androidx.compose.material.icons.outlined.ViewQuilt
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -51,6 +50,7 @@ import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.catalog.ui.WishlistAddIcon
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 import org.edranor.omnix.ui.components.DatasetSelectorChip
+import org.edranor.omnix.ui.components.OmnixDropdownMenu
 import org.edranor.omnix.ui.components.SetSelectorChip
 import org.edranor.omnix.ui.components.table.LayoutMode
 import org.jetbrains.compose.resources.stringResource
@@ -111,7 +111,7 @@ fun CatalogTopAppBar(
                     Text(stringResource(Res.string.str), color = MaterialTheme.colorScheme.onPrimaryContainer)
                 }
 
-                DropdownMenu(
+                OmnixDropdownMenu(
                     expanded = showCategoryDropdown,
                     onDismissRequest = { showCategoryDropdown = false },
                 ) {
@@ -260,7 +260,7 @@ fun CatalogTopAppBar(
                                 },
                         )
                     }
-                    DropdownMenu(
+                    OmnixDropdownMenu(
                         expanded = layoutDropdownExpanded,
                         onDismissRequest = { layoutDropdownExpanded = false },
                     ) {
@@ -323,7 +323,7 @@ fun CatalogTopAppBar(
                         contentDescription = "More options",
                     )
                 }
-                DropdownMenu(
+                OmnixDropdownMenu(
                     expanded = showMoreActionsMenu,
                     onDismissRequest = { showMoreActionsMenu = false },
                 ) {

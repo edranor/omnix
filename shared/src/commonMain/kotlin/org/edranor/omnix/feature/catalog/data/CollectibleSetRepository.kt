@@ -341,6 +341,7 @@ private fun GetCollectibleSetItems.toDomainModel() =
         catalogCurrency = catalog_currency,
         ownedQuantity = owned_quantity,
         primaryImage = primary_image_path,
+        images = all_images_string.split("|||").filter { it.isNotBlank() },
     )
 
 private fun GetValuationsForSet.toDomainModel() =

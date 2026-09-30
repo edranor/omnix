@@ -66,6 +66,12 @@ val LightColors =
         background = Color.White,
         surface = Color.White,
         surfaceVariant = Color(0xFFFAFAFA),
+        surfaceContainer = Color.White,
+        surfaceContainerLow = Color(0xFFFAFAFA),
+        surfaceContainerHigh = Color(0xFFF2F2F2),
+        surfaceContainerHighest = Color(0xFFE8E8E8),
+        outline = Color(0xFF79747E),
+        outlineVariant = Color(0xFFCAC4D0),
     )
 
 /**
@@ -81,4 +87,11 @@ val DarkColors =
         onSecondary = Color(0xFF003730),
         secondaryContainer = SecondaryTeal,
         onSecondaryContainer = Color(0xFFCCE8E4),
+        surface = Color(0xFF1E1F22),
+        surfaceContainer = Color(0xFF2B2D30),
+        surfaceContainerLow = Color(0xFF1E1F22),
+        surfaceContainerHigh = Color(0xFF323438),
+        surfaceContainerHighest = Color(0xFF3C3E42),
+        outline = Color(0xFF8E9192),
+        outlineVariant = Color(0xFF4E5157),
     )

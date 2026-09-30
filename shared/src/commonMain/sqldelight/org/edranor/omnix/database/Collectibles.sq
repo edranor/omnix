@@ -2025,7 +2025,8 @@ SELECT
     latest_price.price AS catalog_price,
     latest_price.currency AS catalog_currency,
     (SELECT COUNT(*) FROM inventory_item WHERE reference_item_id = ri.id AND status = 'OWNED') AS owned_quantity,
-    ri.primary_image_path
+    ri.primary_image_path,
+    ri.all_images_string
 FROM collectible_set_item csi
 JOIN reference_item_view ri ON csi.reference_item_id = ri.id
 LEFT JOIN (
@@ -2113,7 +2114,8 @@ SELECT
     catalog_code,
     denomination_symbol,
     denomination_is_symbol_prefix,
-    primary_image_path
+    primary_image_path,
+    all_images_string
 FROM reference_item_view
 WHERE details IS NOT NULL
   AND (:categoryId IS NULL OR category_id = :categoryId)
@@ -2156,7 +2158,8 @@ SELECT
     catalog_code,
     denomination_symbol,
     denomination_is_symbol_prefix,
-    primary_image_path
+    primary_image_path,
+    all_images_string
 FROM reference_item_view
 WHERE issue_date = :issueDate
   AND details IS NOT NULL

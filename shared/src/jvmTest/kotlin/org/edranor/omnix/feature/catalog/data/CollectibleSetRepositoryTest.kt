@@ -482,19 +482,31 @@ class CollectibleSetRepositoryTest {
                 is_alt_image = 0L,
                 sort_order = 0L,
             )
+            database.collectiblesQueries.insertImageBlob("hash_thumb_2", byteArrayOf(40, 50, 60))
+            database.collectiblesQueries.insertReferenceItemImage(
+                id = "img_thumb_2",
+                reference_item_id = "item_1",
+                image_hash = "hash_thumb_2",
+                original_filename = "thumb_2.jpg",
+                caption = "Back",
+                is_primary = 0L,
+                is_alt_image = 0L,
+                sort_order = 1L,
+            )
 
             val items = repository.getSetItems("set_thumb_test").first()
             assertEquals(1, items.size)
             val memberItem = items[0]
             assertEquals("item_1", memberItem.referenceItemId)
             assertEquals("db://image/img_thumb_1", memberItem.primaryImage)
+            assertEquals(listOf("db://image/img_thumb_1", "db://image/img_thumb_2"), memberItem.images)
 
-            // Verify conversion to ReferenceItemModel for UI thumbnail display
+            // Verify conversion to ReferenceItemModel for UI thumbnail display and lightbox navigation
             val refModel = memberItem.toReferenceItemModel()
             assertEquals("item_1", refModel.id)
             assertEquals("1/2d Wilding", refModel.title)
             assertEquals("db://image/img_thumb_1", refModel.primaryImage)
-            assertEquals(listOf("db://image/img_thumb_1"), refModel.images)
+            assertEquals(listOf("db://image/img_thumb_1", "db://image/img_thumb_2"), refModel.images)
         }
 
     @Test

@@ -101,4 +101,35 @@ class CollectibleSetItemModelTest {
             )
         assertEquals("1d", candidate.displayFaceValue)
     }
+
+    @Test
+    fun testMemberItemToReferenceItemModelWithMultipleImages() {
+        val item =
+            CollectibleSetItemModel(
+                setId = "set_1",
+                referenceItemId = "ref_1",
+                title = "6d Postal Union",
+                primaryImage = "db://image/front",
+                images = listOf("db://image/front", "db://image/back"),
+            )
+        val refModel = item.toReferenceItemModel()
+        assertEquals("ref_1", refModel.id)
+        assertEquals("6d Postal Union", refModel.title)
+        assertEquals("db://image/front", refModel.primaryImage)
+        assertEquals(listOf("db://image/front", "db://image/back"), refModel.images)
+    }
+
+    @Test
+    fun testCandidateToReferenceItemModelWithMultipleImages() {
+        val candidate =
+            ReferenceItemCandidate(
+                id = "ref_2",
+                title = "2 1/2d Postal Union",
+                primaryImage = "db://image/img1",
+                images = listOf("db://image/img1", "db://image/img2", "db://image/img3"),
+            )
+        val refModel = candidate.toReferenceItemModel()
+        assertEquals("ref_2", refModel.id)
+        assertEquals(listOf("db://image/img1", "db://image/img2", "db://image/img3"), refModel.images)
+    }
 }
