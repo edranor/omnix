@@ -83,6 +83,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetItemModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
@@ -556,7 +559,10 @@ private fun DiscoveryQueueDialog(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Discovered Candidate Sets (${queue.size})")
+                Text(
+                    text = "Discovered Candidate Sets (${queue.size})",
+                    modifier = Modifier.weight(1f),
+                )
                 IconButton(onClick = onClose) {
                     Icon(Icons.Default.Close, contentDescription = "Close")
                 }
@@ -602,6 +608,8 @@ private fun CandidateReviewCard(
                 candidate.items.forEach { put(it.id, true) }
             }
         }
+    var lightboxItemIndex by remember { mutableStateOf<Int?>(null) }
+    val candidateReferenceItems = remember(candidate.items) { candidate.items.map { it.toReferenceItemModel() } }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -615,7 +623,7 @@ private fun CandidateReviewCard(
             Spacer(Modifier.height(8.dp))
 
             Text("Members (${candidate.items.size} items):", style = MaterialTheme.typography.labelMedium)
-            candidate.items.forEach { item ->
+            candidate.items.forEachIndexed { index, item ->
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -627,14 +635,15 @@ private fun CandidateReviewCard(
                         },
                     )
                     Spacer(Modifier.width(4.dp))
-                    val candidateRefItem = remember(item) { item.toReferenceItemModel() }
+                    val candidateRefItem = candidateReferenceItems[index]
                     CatalogItemImage(
                         item = candidateRefItem,
                         imagePath = item.primaryImage,
                         onLoadImageBlob = onLoadImageBlob,
                         modifier = Modifier.size(36.dp),
                         enableHoverZoom = true,
-                        enableLightbox = true,
+                        enableLightbox = false,
+                        onImageClick = { lightboxItemIndex = index },
                     )
                     Spacer(Modifier.width(8.dp))
                     if (!item.catalogCode.isNullOrBlank()) {
@@ -681,6 +690,16 @@ private fun CandidateReviewCard(
             }
         }
     }
+
+    if (lightboxItemIndex != null) {
+        CatalogLightbox(
+            items = candidateReferenceItems,
+            initialItemIndex = lightboxItemIndex!!,
+            onDismissRequest = { lightboxItemIndex = null },
+            onNextPage = {},
+            onLoadImageBlob = onLoadImageBlob,
+        )
+    }
 }
 
 @Suppress("LongParameterList")
@@ -701,6 +720,13 @@ private fun SetDetailsDialog(
     onViewInCatalog: ((CollectibleSetModel) -> Unit)? = null,
     onViewInInventory: ((CollectibleSetModel) -> Unit)? = null,
 ) {
+    var lightboxItemIndex by remember { mutableStateOf<Int?>(null) }
+    val memberReferenceItems = remember(items) { items.map { it.toReferenceItemModel() } }
+    val completeness =
+        remember(set, items) {
+            SetCompletenessEvaluator.evaluate(set, items)
+        }
+
     AlertDialog(
         onDismissRequest = onClose,
         modifier = Modifier.width(720.dp),
@@ -710,15 +736,44 @@ private fun SetDetailsDialog(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column {
+                Column(
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                ) {
                     Text(set.name, style = MaterialTheme.typography.titleLarge)
+                    val categoryPrefix =
+                        set.categoryName
+                            ?.takeIf { it.isNotBlank() && !it.equals("Catalog", ignoreCase = true) }
+                            ?.let { "$it • " } ?: ""
+                    val itemWord = if (completeness.totalItemsCount == 1) "item" else "items"
+                    val statsText =
+                        "${categoryPrefix}${completeness.totalItemsCount} $itemWord • " +
+                            "${completeness.ownedItemsCount} owned (${completeness.completenessPercentage}%)"
+                    val valText =
+                        completeness.effectiveValuation?.let { effectiveVal ->
+                            val isFull = completeness.isComplete && completeness.setValuation != null
+                            if (isFull) {
+                                "Set Value: ${formatPrice(effectiveVal, completeness.currency)}"
+                            } else {
+                                "Effective: ${formatPrice(effectiveVal, completeness.currency)}"
+                            }
+                        }
+
                     Text(
-                        "${set.categoryName ?: "Catalog"} • ${items.size} items",
+                        text =
+                            buildAnnotatedString {
+                                append(statsText)
+                                if (valText != null) {
+                                    append(" • ")
+                                    withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) {
+                                        append(valText)
+                                    }
+                                }
+                            },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Row {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onEdit) {
                         Icon(Icons.Default.Edit, contentDescription = "Edit Set")
                     }
@@ -738,43 +793,6 @@ private fun SetDetailsDialog(
                 set.description?.let { desc ->
                     Text(desc, style = MaterialTheme.typography.bodyMedium)
                     Spacer(Modifier.height(8.dp))
-                }
-
-                val completeness =
-                    remember(set, items) {
-                        SetCompletenessEvaluator.evaluate(set, items)
-                    }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = "${completeness.ownedItemsCount} of ${completeness.totalItemsCount} items owned",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        CompletenessBadge(completeness)
-                    }
-
-                    completeness.effectiveValuation?.let { effectiveVal ->
-                        val isFull = completeness.isComplete && completeness.setValuation != null
-                        val valLabel =
-                            if (isFull) {
-                                "Set Value: ${formatPrice(effectiveVal, completeness.currency)}"
-                            } else {
-                                "Effective: ${formatPrice(effectiveVal, completeness.currency)}"
-                            }
-                        Text(
-                            text = valLabel,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
                 }
 
                 var selectedTabIndex by remember { mutableStateOf(0) }
@@ -825,7 +843,7 @@ private fun SetDetailsDialog(
                                     modifier = Modifier.padding(vertical = 8.dp),
                                 )
                             } else {
-                                items.forEach { item ->
+                                items.forEachIndexed { index, item ->
                                     val isOwned = item.ownedQuantity > 0
                                     val allocated = allocatedValues[item.referenceItemId]
 
@@ -833,13 +851,14 @@ private fun SetDetailsDialog(
                                         modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        val refItem = remember(item) { item.toReferenceItemModel() }
+                                        val refItem = memberReferenceItems[index]
                                         CatalogItemImage(
                                             item = refItem,
                                             imagePath = item.primaryImage,
                                             onLoadImageBlob = onLoadImageBlob,
                                             enableHoverZoom = true,
-                                            enableLightbox = true,
+                                            enableLightbox = false,
+                                            onImageClick = { lightboxItemIndex = index },
                                             modifier = Modifier.size(48.dp),
                                         )
                                         Spacer(Modifier.width(12.dp))
@@ -997,6 +1016,16 @@ private fun SetDetailsDialog(
             }
         },
     )
+
+    if (lightboxItemIndex != null) {
+        CatalogLightbox(
+            items = memberReferenceItems,
+            initialItemIndex = lightboxItemIndex!!,
+            onDismissRequest = { lightboxItemIndex = null },
+            onNextPage = {},
+            onLoadImageBlob = onLoadImageBlob,
+        )
+    }
 }
 
 @Composable
