@@ -81,6 +81,16 @@ class SettingsViewModelTest {
         }
 
     @org.junit.Test
+    fun testUpdateBackupOnExit() =
+        kotlinx.coroutines.test.runTest {
+            kotlin.test.assertFalse(viewModel.state.value.backupOnExit)
+            viewModel.processIntent(SettingsViewModel.Intent.UpdateBackupOnExit(true))
+            advanceUntilIdle()
+            kotlin.test.assertTrue(viewModel.state.value.backupOnExit)
+            kotlin.test.assertTrue(settingsRepository.backupOnExit.value)
+        }
+
+    @org.junit.Test
     fun testUpdateDefaultImportLocation() =
         kotlinx.coroutines.test.runTest {
             viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultImportLocation("/import"))

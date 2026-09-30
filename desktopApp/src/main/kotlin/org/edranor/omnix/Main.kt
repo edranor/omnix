@@ -84,6 +84,7 @@ fun main() {
     Runtime.getRuntime().addShutdownHook(
         Thread(
             {
+                orchestratorRef?.handleBackupOnExit()
                 org.edranor.omnix.core.utils.ProcessRegistry.terminateAll()
                 orchestratorRef?.closeDatabase()
             },
@@ -101,6 +102,7 @@ fun main() {
             }
 
         fun handleShutdown() {
+            appOrchestrator.handleBackupOnExit()
             org.edranor.omnix.core.utils.ProcessRegistry.terminateAll()
             appOrchestrator.closeDatabase()
         }

@@ -7,6 +7,8 @@ import org.edranor.omnix.feature.catalog.domain.ToolExecutor
 import org.edranor.omnix.feature.catalog.domain.ToolUpdateHelper
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
+import org.edranor.omnix.feature.reports.data.ReportsRepository
+import org.edranor.omnix.feature.reports.domain.GenerateReportUseCase
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
@@ -16,11 +18,15 @@ import kotlin.io.encoding.ExperimentalEncodingApi
  * @property toolExecutor Service for invoking external tools.
  * @property repository Repository for updating modified catalog items.
  * @property imageRepository Optional repository for storing images created by tools.
+ * @property reportsRepository Optional repository for loading reports requested by plugins.
+ * @property generateReportUseCase Optional use case for generating reports requested by plugins.
  */
 class ExecuteToolUseCase(
     private val toolExecutor: ToolExecutor,
     private val repository: ReferenceItemsRepository,
     private val imageRepository: ImageRepository? = null,
+    private val reportsRepository: ReportsRepository? = null,
+    private val generateReportUseCase: GenerateReportUseCase? = null,
 ) {
     /**
      * Executes a tool against an individual reference item and updates the item if instructed.
@@ -56,7 +62,8 @@ class ExecuteToolUseCase(
             updatedItem = repository.getReferenceItemById(item.id).firstOrNull()
         }
 
-        return ExecuteToolResult(errorMessage, displayMessage, updatedItem)
+        val triggeredReports = triggerRequestedReports(response.triggerReports)
+        return ExecuteToolResult(errorMessage, displayMessage, updatedItem, triggeredReports)
     }
 
     /**
@@ -81,7 +88,8 @@ class ExecuteToolUseCase(
                 }
             }
         }
-        return ExecuteBulkResult(response.errorMessage, response.displayMessage, updatedCount)
+        val triggeredReports = triggerRequestedReports(response.triggerReports)
+        return ExecuteBulkResult(response.errorMessage, response.displayMessage, updatedCount, triggeredReports)
     }
 
     private suspend fun applyUpdateToRepository(
@@ -156,6 +164,25 @@ class ExecuteToolUseCase(
                 ?: "Failed to process returned image: ${e.message}"
         }
     }
+
+    private suspend fun triggerRequestedReports(reportIds: List<String>?): List<String> {
+        val repo = reportsRepository
+        val generator = generateReportUseCase
+        if (reportIds.isNullOrEmpty() || repo == null || generator == null) {
+            return emptyList()
+        }
+        val triggered = mutableListOf<String>()
+        for (reportId in reportIds) {
+            runCatching {
+                val report = repo.getReportDefinitionById(reportId)
+                if (report != null) {
+                    generator.invoke(report)
+                    triggered.add(report.name)
+                }
+            }
+        }
+        return triggered
+    }
 }
 
 /**
@@ -164,11 +191,13 @@ class ExecuteToolUseCase(
  * @property errorMessage Error message if execution failed.
  * @property displayMessage User-facing message to display.
  * @property updatedItem The updated reference item if modifications were made.
+ * @property triggeredReports Names of reports triggered and executed by the plugin.
  */
 data class ExecuteToolResult(
     val errorMessage: String?,
     val displayMessage: String?,
     val updatedItem: ReferenceItemModel?,
+    val triggeredReports: List<String> = emptyList(),
 )
 
 /**
@@ -177,9 +206,11 @@ data class ExecuteToolResult(
  * @property errorMessage Error message if execution failed.
  * @property displayMessage User-facing message to display.
  * @property updatedCount Count of items updated by the tool.
+ * @property triggeredReports Names of reports triggered and executed by the plugin.
  */
 data class ExecuteBulkResult(
     val errorMessage: String?,
     val displayMessage: String?,
     val updatedCount: Int,
+    val triggeredReports: List<String> = emptyList(),
 )

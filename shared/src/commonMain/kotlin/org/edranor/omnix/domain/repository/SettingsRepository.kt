@@ -41,6 +41,12 @@ interface SettingsRepository {
     /** Updates the default backup directory path. */
     fun updateDefaultBackupLocation(path: String)
 
+    /** Observable state indicating whether a database backup should be automatically created on application close. */
+    val backupOnExit: StateFlow<Boolean>
+
+    /** Updates the setting determining whether to backup the database on application close. */
+    fun updateBackupOnExit(enabled: Boolean)
+
     /** Observable state of the default directory for layout files. */
     val defaultLayoutsLocation: StateFlow<String>
 

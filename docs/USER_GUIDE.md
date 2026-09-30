@@ -132,26 +132,28 @@ If you have unique items, unlisted varieties, or prefer typing your own descript
    - **Catalog Code**: Your preferred reference code (e.g. `SG 457`, `Scott 230`, `KM #12`).
 4. Click **Save**.
 
-### Importing from Colnect
-Omnix includes native integration with the Colnect collector database, allowing you to import thousands of pre-cataloged items in seconds without manual typing.
+### Importing Data (Colnect, Omnix Backups & Spreadsheets)
 
-1. On [Colnect](https://colnect.com), navigate to your chosen category and export your list (or want list) as a CSV file.
-2. In Omnix, open the navigation drawer and click **Database > Import Data...**.
-3. Select your downloaded CSV file.
-4. Choose the **Colnect CSV** format.
-5. Review the import preview and click **Import Items**. Omnix will automatically populate titles, issue years, colors, dimensions, catalog numbers, and reference details.
+Omnix provides several pathways to bring collection data into your catalog:
 
-### Importing Spreadsheets (CSV / JSON)
-If you already keep your collection in Microsoft Excel, Google Sheets, or another cataloging program:
-1. Export your spreadsheet as a standard `.csv` file.
-2. In Omnix, open **Database > Import Data...**.
-3. Select your file and choose the matching category.
-4. Omnix will map standard columns (Title, Year, Country, Catalog Code) directly into your database.
+1. **Colnect Imports**:
+   - On [Colnect](https://colnect.com), navigate to your category and export your list (or want list) as a CSV file.
+   - In Omnix, place the CSV in your Imports folder (`~/Documents/Omnix/Data/Imports/`) or open **Database > Import Data...**.
+   - Omnix automatically parses Colnect headers, creating reference items, countries, categories, and catalog codes with full metadata.
+   - **Multi-Selection**: When selecting files from the import list, you can click individual files to toggle them, **Shift+Click** to select a contiguous range of years or batches (e.g. *GB 1937* through *GB 1952*), or **Ctrl/Cmd+Click** to toggle specific items.
+
+2. **Omnix Data Exports (JSON / CSV)**:
+   - CSV or JSON files previously exported from Omnix (`Source:Omnix`) can be imported directly back into any Omnix database, fully preserving custom attributes, references, and system settings.
+
+3. **Custom Spreadsheets (Excel / Google Sheets / Auction Catalogs)**:
+   - Because spreadsheets from Excel or external clubs use widely different column layouts and field names, Omnix uses lightweight **Custom JavaScript Importers** powered by an embedded QuickJS engine.
+   - If your spreadsheet does not match the Colnect or Omnix export format, you can register a parsing script under **Settings > Importers** (or select one from the **Custom JS Importer** dropdown in the import dialog) to map your spreadsheet's unique columns into Omnix catalog fields.
 
 ### Adding Photos & Images
 High-resolution photos can be attached to any item:
+- **Drag and Drop (Desktop)**: Drag image files directly from your computer file manager and drop them onto any item card in Gallery view, row in Table view, or the image area in Item Details.
 - **Single Item**: Open the item's detail view, click the photo placeholder or **Add Photo**, and select an image file from your computer.
-- **Bulk Image Import**: If you have a folder of scanned stamps or coin photos named by catalog code (e.g. `SG457.jpg`, `KM12.png`), open **Database > Bulk Import Images...**. Omnix will scan the folder and automatically link each photo to its corresponding item.
+- **Bulk Image Import**: If you have a folder of downloaded or scanned specimen photos named following the data source pattern `<source_name>-<source_ref>-<original_filename>.<ext>` (e.g. `colnect-12345678-front.jpg`), open **Database > Bulk Import Images...**. Omnix will scan the folder and automatically match and link each photo to its corresponding item in your database.
 
 ---
 
@@ -282,6 +284,9 @@ Because Omnix stores your data locally on your device rather than in a cloud sub
 
 > [!IMPORTANT]
 > Always create a backup before performing large batch imports, bulk deletions, or major category restructuring.
+
+### Automatic Backup on Application Exit
+Under **Settings > Locations**, enable the **Backup on Exit** toggle. Whenever you close Omnix, a timestamped snapshot copy (`<database>_backup_YYYYMMDD.HHmmssSSS.db`) will be automatically created in your backups folder.
 
 ### Restoring from a Backup
 If you move to a new computer or wish to roll back changes:

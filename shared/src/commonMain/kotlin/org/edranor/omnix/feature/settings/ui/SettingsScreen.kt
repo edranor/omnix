@@ -203,6 +203,9 @@ fun SettingsScreen(
                                 onUpdateDefaultBackupLocation = {
                                     viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultBackupLocation(it))
                                 },
+                                onUpdateBackupOnExit = {
+                                    viewModel.processIntent(SettingsViewModel.Intent.UpdateBackupOnExit(it))
+                                },
                                 onUpdateDefaultImportLocation = {
                                     viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultImportLocation(it))
                                 },

@@ -1,6 +1,8 @@
 package org.edranor.omnix.core.domain.tools
 
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNames
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -93,6 +95,7 @@ data class CustomTool(
  * @property bulkUpdates Mapping of item IDs to their corresponding field update dictionaries.
  * @property displayMessage User-facing notification or summary message.
  * @property errorMessage Error diagnostics if the plugin failed.
+ * @property triggerReports Optional report IDs to trigger and run upon completion of the plugin.
  */
 @Serializable
 data class PluginResponse(
@@ -102,4 +105,7 @@ data class PluginResponse(
     val bulkUpdates: Map<String, Map<String, String>>? = null,
     val displayMessage: String? = null,
     val errorMessage: String? = null,
+    @OptIn(ExperimentalSerializationApi::class)
+    @JsonNames("trigger_reports", "triggerReports")
+    val triggerReports: List<String>? = null,
 )

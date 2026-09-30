@@ -39,6 +39,7 @@ data class SettingsViewState(
     val migrationProgress: Float = 0f,
     val showMigrationCompleteDialog: Boolean = false,
     val defaultBackupLocation: String = "",
+    val backupOnExit: Boolean = false,
     val defaultLayoutsLocation: String = "",
     val defaultImportLocation: String = "",
     val defaultExportLocation: String = "",
@@ -76,6 +77,9 @@ class SettingsViewModel(
         data class UpdateFontScaleMultiplier(val scale: Float) : Intent
 
         data class UpdateDefaultBackupLocation(val path: String) : Intent
+
+        /** Updates whether database backup is automatically performed on application exit. */
+        data class UpdateBackupOnExit(val enabled: Boolean) : Intent
 
         data class UpdateDefaultLayoutsLocation(val path: String) : Intent
 
@@ -138,9 +142,13 @@ class SettingsViewModel(
             }
         }
         viewModelScope.launch(dispatcher) {
-            settingsRepository.defaultBackupLocation.collect {
-                    v ->
+            settingsRepository.defaultBackupLocation.collect { v ->
                 _state.update { it.copy(defaultBackupLocation = v) }
+            }
+        }
+        viewModelScope.launch(dispatcher) {
+            settingsRepository.backupOnExit.collect { v ->
+                _state.update { it.copy(backupOnExit = v) }
             }
         }
         viewModelScope.launch(dispatcher) {
@@ -227,6 +235,7 @@ class SettingsViewModel(
         when (intent) {
             is Intent.UpdateFontScaleMultiplier -> settingsRepository.updateFontScaleMultiplier(intent.scale)
             is Intent.UpdateDefaultBackupLocation -> settingsRepository.updateDefaultBackupLocation(intent.path)
+            is Intent.UpdateBackupOnExit -> settingsRepository.updateBackupOnExit(intent.enabled)
             is Intent.UpdateDefaultLayoutsLocation -> settingsRepository.updateDefaultLayoutsLocation(intent.path)
             is Intent.UpdateDefaultImportLocation -> settingsRepository.updateDefaultImportLocation(intent.path)
             is Intent.UpdateDefaultExportLocation -> settingsRepository.updateDefaultExportLocation(intent.path)

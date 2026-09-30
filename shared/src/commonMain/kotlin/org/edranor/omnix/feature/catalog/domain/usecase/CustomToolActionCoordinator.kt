@@ -49,6 +49,9 @@ class CustomToolActionCoordinator(
             val result = executeToolUseCase.execute(tool, item)
             result.errorMessage?.let { onMessage("Error: $it") }
             result.displayMessage?.let { onMessage(it) }
+            if (result.triggeredReports.isNotEmpty()) {
+                onMessage("Triggered reports: ${result.triggeredReports.joinToString(", ")}")
+            }
             return result.updatedItem != null
         } finally {
             onStatusChange(null)
@@ -75,6 +78,9 @@ class CustomToolActionCoordinator(
             val result = executeToolUseCase.executeBulk(tool, items)
             result.errorMessage?.let { onMessage("Error: $it") }
             result.displayMessage?.let { onMessage(it) }
+            if (result.triggeredReports.isNotEmpty()) {
+                onMessage("Triggered reports: ${result.triggeredReports.joinToString(", ")}")
+            }
             if (result.updatedCount > 0) {
                 onMessage("Updated ${result.updatedCount} items")
                 return true

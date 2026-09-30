@@ -66,6 +66,14 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
         _defaultBackupLocation.value = path
     }
 
+    private val _backupOnExit = MutableStateFlow(getSetting("backup_on_exit", "false").toBoolean())
+    override val backupOnExit: StateFlow<Boolean> = _backupOnExit.asStateFlow()
+
+    override fun updateBackupOnExit(enabled: Boolean) {
+        upsertSetting("backup_on_exit", enabled.toString())
+        _backupOnExit.value = enabled
+    }
+
     private val _defaultLayoutsLocation = MutableStateFlow(getSetting("default_layouts_location", ""))
     override val defaultLayoutsLocation: StateFlow<String> = _defaultLayoutsLocation.asStateFlow()
 

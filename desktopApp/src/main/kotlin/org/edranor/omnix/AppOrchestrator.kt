@@ -249,6 +249,30 @@ class AppOrchestrator(
         return null
     }
 
+    private var hasBackedUpOnExit = false
+
+    /**
+     * Checks if backup on exit is enabled in preferences.
+     *
+     * @return `true` if automatic backup on close is configured; `false` otherwise.
+     */
+    fun isBackupOnExitEnabled(): Boolean {
+        return prefs.get("backup_on_exit", "false").toBoolean()
+    }
+
+    /**
+     * Executes a backup on exit if enabled and not already performed during this shutdown sequence.
+     *
+     * @return The absolute path of the backup if created, or `null`.
+     */
+    fun handleBackupOnExit(): String? {
+        if (!hasBackedUpOnExit && isBackupOnExitEnabled()) {
+            hasBackedUpOnExit = true
+            return handleBackup()
+        }
+        return null
+    }
+
     /**
      * Prompts the user via a native file dialog to select a database backup file and restores it.
      *

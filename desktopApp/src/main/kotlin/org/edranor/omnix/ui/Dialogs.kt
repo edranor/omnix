@@ -19,7 +19,11 @@
 
 package org.edranor.omnix.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,6 +35,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.AlertDialog
 import androidx.compose.material.Button
 import androidx.compose.material.Card
@@ -53,10 +58,19 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.isCtrlPressed
+import androidx.compose.ui.input.pointer.isMetaPressed
+import androidx.compose.ui.input.pointer.isShiftPressed
+import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindow
 import org.edranor.omnix.DEFAULT_DATABASE_NAME
+import org.edranor.omnix.core.utils.RangeSelectionHelper
+import org.edranor.omnix.core.utils.RangeSelectionState
 import org.edranor.omnix.ui.components.pageUpDownScroll
 
 /**
@@ -174,6 +188,27 @@ fun SwitchDatabaseDialog(
 }
 
 /**
+ * Pointer modifier detecting primary clicks while recording keyboard modifier keys (Shift, Ctrl, Meta).
+ */
+private fun Modifier.onSelectionClick(onClick: (Boolean, Boolean) -> Unit): Modifier =
+    pointerInput(onClick) {
+        awaitEachGesture {
+            val down = awaitFirstDown(pass = PointerEventPass.Main)
+            val downModifiers = currentEvent.keyboardModifiers
+            val up = waitForUpOrCancellation(pass = PointerEventPass.Main)
+            if (up != null) {
+                up.consume()
+                val upModifiers = currentEvent.keyboardModifiers
+                val isShift = downModifiers.isShiftPressed || upModifiers.isShiftPressed
+                val isCtrlOrCmd =
+                    downModifiers.isCtrlPressed || downModifiers.isMetaPressed ||
+                        upModifiers.isCtrlPressed || upModifiers.isMetaPressed
+                onClick(isShift, isCtrlOrCmd)
+            }
+        }
+    }
+
+/**
  * Dialog enabling multi-selection of data files for import, with filtering by file type
  * and optional assignment of a custom JavaScript import script.
  *
@@ -195,12 +230,17 @@ fun SelectFileDialog(
     onFileSelected: (List<String>, Long?) -> Unit,
 ) {
     var selectedFiles by remember { mutableStateOf(setOf<String>()) }
+    var anchorIndex by remember { mutableStateOf<Int?>(null) }
     var filterType by remember { mutableStateOf("All") }
     var selectedScriptId by remember { mutableStateOf<Long?>(null) }
     val sortedAvailableFiles =
         remember(availableFiles) {
             availableFiles.sortedWith(compareBy<String, String>(String.CASE_INSENSITIVE_ORDER) { it }.thenBy { it })
         }
+
+    LaunchedEffect(filterType) {
+        anchorIndex = null
+    }
 
     AlertDialog(
         modifier = Modifier.width(600.dp),
@@ -266,22 +306,45 @@ fun SelectFileDialog(
                             }
                         }
 
-                        TextButton(onClick = {
-                            val filteredSet = filteredFiles.toSet()
-                            if (selectedFiles.containsAll(filteredSet)) {
-                                selectedFiles = selectedFiles - filteredSet
-                            } else {
-                                selectedFiles = selectedFiles + filteredSet
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (selectedFiles.isNotEmpty()) {
+                                Text(
+                                    "${selectedFiles.size} selected",
+                                    style = MaterialTheme.typography.caption,
+                                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(end = 8.dp),
+                                )
                             }
-                        }) {
-                            val filteredSet = filteredFiles.toSet()
-                            Text(if (filteredSet.isNotEmpty() && selectedFiles.containsAll(filteredSet)) "Deselect All" else "Select All")
+                            TextButton(onClick = {
+                                val filteredSet = filteredFiles.toSet()
+                                if (selectedFiles.containsAll(filteredSet)) {
+                                    selectedFiles = selectedFiles - filteredSet
+                                } else {
+                                    selectedFiles = selectedFiles + filteredSet
+                                }
+                                anchorIndex = null
+                            }) {
+                                val filteredSet = filteredFiles.toSet()
+                                Text(
+                                    if (filteredSet.isNotEmpty() && selectedFiles.containsAll(filteredSet)) {
+                                        "Deselect All"
+                                    } else {
+                                        "Select All"
+                                    },
+                                )
+                            }
                         }
                     }
 
                     if (filteredFiles.isEmpty()) {
                         Text("No files match the filter.", modifier = Modifier.padding(16.dp))
                     } else {
+                        Text(
+                            "Tip: Click to toggle. Use Shift+Click to select a range, and Ctrl/Cmd+Click to toggle individual files.",
+                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                        )
                         val listState = rememberLazyListState()
                         LazyColumn(
                             state = listState,
@@ -289,29 +352,40 @@ fun SelectFileDialog(
                         ) {
                             items(filteredFiles.size) { index ->
                                 val file = filteredFiles[index]
+                                val isSelected = selectedFiles.contains(file)
                                 Row(
                                     modifier =
                                         Modifier
                                             .fillMaxWidth()
-                                            .clickable {
-                                                if (selectedFiles.contains(file)) {
-                                                    selectedFiles = selectedFiles - file
+                                            .pointerHoverIcon(PointerIcon.Hand)
+                                            .background(
+                                                if (isSelected) {
+                                                    androidx.compose.material3.MaterialTheme.colorScheme.primaryContainer.copy(
+                                                        alpha = 0.4f,
+                                                    )
                                                 } else {
-                                                    selectedFiles = selectedFiles + file
-                                                }
+                                                    androidx.compose.ui.graphics.Color.Transparent
+                                                },
+                                                shape = RoundedCornerShape(4.dp),
+                                            )
+                                            .onSelectionClick { isShift, isCtrlOrCmd ->
+                                                val result =
+                                                    RangeSelectionHelper.handleItemClick(
+                                                        items = filteredFiles,
+                                                        clickedIndex = index,
+                                                        currentState = RangeSelectionState(selectedFiles, anchorIndex),
+                                                        isShift = isShift,
+                                                        isCtrlOrCmd = isCtrlOrCmd,
+                                                    )
+                                                selectedFiles = result.selected
+                                                anchorIndex = result.anchorIndex
                                             }
                                             .padding(vertical = 4.dp, horizontal = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     androidx.compose.material.Checkbox(
-                                        checked = selectedFiles.contains(file),
-                                        onCheckedChange = { checked ->
-                                            if (checked) {
-                                                selectedFiles = selectedFiles + file
-                                            } else {
-                                                selectedFiles = selectedFiles - file
-                                            }
-                                        },
+                                        checked = isSelected,
+                                        onCheckedChange = null,
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(file)

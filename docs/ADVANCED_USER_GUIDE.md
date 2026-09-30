@@ -461,7 +461,7 @@ Under the hood, Omnix embeds the ultra-fast QuickJS JavaScript runtime directly 
 
 ### Bulk Image Import
 Omnix features a powerful, multi-threaded Bulk Image Importer to help you quickly associate local image files with your catalog items. 
-- **Naming Convention:** Images must be named following the pattern `<source_name>-<source_ref>-<original_filename>.<ext>` (e.g., `Colnect-12345-front.jpg`). The importer uses this to match the image to the exact item in your database.
+- **Naming Convention:** Images must be named following the pattern `<source_name>-<source_ref>-<original_filename>.<ext>` (e.g., `colnect-12345678-front.jpg` or `Colnect-12345-front.jpg`). The importer matches `<source_name>` (case-insensitively, e.g. `colnect`) to your registered data source, `<source_ref>` to the item's external reference identifier, and `<original_filename>` as the photo's descriptive label.
 - **Workflow:** Navigate to the main menu and select the Bulk Image Import option. When the native file dialog opens, simply **select any single image** within your target folder—Omnix will automatically detect this and instantly import every valid image residing in that entire folder. (If you prefer to selectively import just a few files, you can `Ctrl+click` to select multiple specific images instead).
 - **Updates:** If an image with the same original filename already exists for a matching item, the bulk importer will automatically update the existing image binary rather than creating duplicates.
 
@@ -978,6 +978,7 @@ Configure default filesystem directories for all data and configuration operatio
 - **Data Locations**:
   - **Database Directory**: Root filesystem location where collection SQLite `.db` files are stored (default: `~/Documents/Omnix/Data/Databases/`).
   - **Backup Directory**: Folder for creating and restoring full SQLite snapshot backups (default: `~/Documents/Omnix/Data/Backups/`).
+  - **Backup on Exit**: Toggle option to automatically create a timestamped SQLite snapshot backup (`<db>_backup_YYYYMMDD.HHmmssSSS.db`) whenever the application window is closed or exited.
   - **Import Directory**: Staging folder for incoming CSV/JSON data files (default: `~/Documents/Omnix/Data/Imports/`).
   - **Export Directory**: Destination folder for exported CSV and JSON files (default: `~/Documents/Omnix/Data/Exports/`).
   - **Generated Files Directory**: Output directory where compiled AlbumEasy album pages and generated reports are saved (default: `~/Documents/Omnix/Data/Generated/`).
@@ -1007,6 +1008,23 @@ You can configure tools via **Settings > Tools**:
 1. **Web URL Tools**: Launch a web search using placeholders. Example: `https://ebay.com/search?q={title}`. (Supported on both Desktop and Mobile).
 2. **Local App Tools**: Execute local binaries. Example: Launching an external image editor or a PDF generator, passing the `{id}` or `{image_path}` as a command-line argument. (Desktop only).
 3. **Local Plugins (Two-Way JSON Pipeline)**: Omnix can spawn a background script (e.g., a Python script using OpenCV for Stamp Identification) and pipe the item's complete metadata to it as JSON over standard input (`stdin`). If the script outputs a formatted `PluginResponse` to standard output (`stdout`), Omnix will intercept it and update the item in the database (Desktop only).
+    - **Plugin Response JSON Schema**:
+      ```json
+      {
+        "success": true,
+        "action": "UPDATE_ITEM",
+        "updates": {
+          "face_value": "2/6d",
+          "details.total_pence": "30"
+        },
+        "displayMessage": "Normalized face value to pre-decimal format",
+        "trigger_reports": [
+          "sys_rep_inventory_json",
+          "custom_exhibit_catalog"
+        ]
+      }
+      ```
+    - **Triggering Reports from Plugins**: External plugins can declare a list of report IDs in `"trigger_reports"` (or camelCase `"triggerReports"`). Omnix will automatically execute the requested reports in the background immediately upon plugin completion, enabling end-to-end automated pipelines (e.g. data normalization plugin triggering automated manifest or website regeneration).
     - See the [Mobile Capture Plugin](plugins/mobile_bridge/README.md), which uses this architecture to capture and auto-crop items directly with a phone camera.
     - **Pre-Decimal Currency Converter (`pre_decimal_converter.py`)**: Included at `<project_root>/plugins/pre_decimal_converter.py`. Copy it into your local `Omnix/Config/Plugins` folder (`~/Documents/Omnix/Config/Plugins/pre_decimal_converter.py`) and configure it under **Settings > Tools** as a Local Plugin (`python3` with argument `pre_decimal_converter.py`). The primary point of this plugin is to fix face values like `2'6s` &rarr; `2/6d` and pre-decimal `6p` &rarr; `6d`. It normalizes apostrophes and compound notation, calculates total numeric pence for accurate collection sorting, and sets currency symbol prefix/suffix overrides so items display properly (`2/6d`, `10s`, `6d`, `£1`) in cards, tables, the page editor, and AlbumEasy exports. Can be executed on single items or in batch via **Bulk Run Custom Tool / Plugin**.
 

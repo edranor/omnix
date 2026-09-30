@@ -52,7 +52,7 @@ private val parametersJson = Json { ignoreUnknownKeys = true }
  * [ReportExecutionMode.DIRECTORY_BUNDLE] (Astro/Hugo static website generation).
  */
 @Suppress("LongParameterList", "LargeClass")
-class GenerateReportUseCase(
+open class GenerateReportUseCase(
     private val inventoryRepository: InventoryRepository,
     private val referenceItemsRepository: ReferenceItemsRepository,
     private val savedDatasetsRepository: SavedDatasetsRepository? = null,
@@ -76,7 +76,7 @@ class GenerateReportUseCase(
      * @return [Result] containing [ReportExecutionResult] on success.
      */
     @Suppress("LongMethod")
-    suspend operator fun invoke(
+    open suspend operator fun invoke(
         report: ReportDefinitionModel,
         categoryId: String? = null,
         targetPageSetId: String? = null,

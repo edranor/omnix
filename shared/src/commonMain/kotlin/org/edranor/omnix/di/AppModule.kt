@@ -79,6 +79,8 @@ val appModule =
                 toolExecutor = get(),
                 repository = get(),
                 imageRepository = getOrNull(),
+                reportsRepository = getOrNull(),
+                generateReportUseCase = getOrNull(),
             )
         }
         factory {
