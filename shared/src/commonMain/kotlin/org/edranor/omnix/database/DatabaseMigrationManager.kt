@@ -56,6 +56,17 @@ class DatabaseMigrationManager {
                 // Column already exists
             }
             try {
+                driver.execute(null, "ALTER TABLE report_definition ADD COLUMN code TEXT;", 0)
+                driver.execute(
+                    null,
+                    "UPDATE report_definition SET code = upper(replace(name, ' ', '_')) WHERE code IS NULL OR code = '';",
+                    0,
+                )
+                driver.execute(null, "CREATE UNIQUE INDEX IF NOT EXISTS idx_report_def_code ON report_definition(code);", 0)
+            } catch (_: Exception) {
+                // Column already exists
+            }
+            try {
                 driver.execute(
                     null,
                     """
@@ -81,6 +92,7 @@ class DatabaseMigrationManager {
                     CREATE VIEW IF NOT EXISTS report_definition_view AS
                     SELECT 
                         rd.id,
+                        rd.code,
                         rd.category_id,
                         cs.name AS category_name,
                         cs.code AS category_code,
@@ -135,6 +147,7 @@ class DatabaseMigrationManager {
             if (existing == null) {
                 database.collectiblesQueries.insertReportDefinition(
                     id = report.id,
+                    code = report.code,
                     category_id = report.categoryId,
                     name = report.name,
                     description = report.description,

@@ -48,6 +48,30 @@ interface ReportsRepository {
     suspend fun getReportDefinitionById(id: String): ReportDefinitionModel?
 
     /**
+     * Looks up a single report definition by its programmatic code.
+     *
+     * @param code The report code.
+     * @return The matching [ReportDefinitionModel], or null if not found.
+     */
+    suspend fun getReportDefinitionByCode(code: String): ReportDefinitionModel?
+
+    /**
+     * Looks up a single report definition by its user-facing display name.
+     *
+     * @param name The report display name.
+     * @return The matching [ReportDefinitionModel], or null if not found.
+     */
+    suspend fun getReportDefinitionByName(name: String): ReportDefinitionModel?
+
+    /**
+     * Looks up a single report definition by reference (matching code, name, or ID).
+     *
+     * @param ref The report reference string.
+     * @return The matching [ReportDefinitionModel], or null if not found.
+     */
+    suspend fun getReportDefinitionByRef(ref: String): ReportDefinitionModel?
+
+    /**
      * Persists a report definition (insert or update).
      *
      * @param report The report model to save.

@@ -415,6 +415,7 @@ class ReportingAndPriceHistorySchemaTest {
 
         queries.insertReportDefinition(
             id = "rep_val_1",
+            code = "VALUATION_INSURANCE_REP",
             category_id = "cat_rep",
             name = "Insurance Valuation Report",
             description = "Detailed insurance appraisal for all owned items",
@@ -437,6 +438,7 @@ class ReportingAndPriceHistorySchemaTest {
         assertEquals(1, allReports.size)
         val rep = allReports[0]
         assertEquals("rep_val_1", rep.id)
+        assertEquals("VALUATION_INSURANCE_REP", rep.code)
         assertEquals("Insurance Valuation Report", rep.name)
         assertEquals("Report Cat", rep.category_name)
         assertEquals("SINGLE_FILE", rep.execution_mode)
@@ -453,6 +455,7 @@ class ReportingAndPriceHistorySchemaTest {
         // Insert another report with DIRECTORY_BUNDLE
         queries.insertReportDefinition(
             id = "rep_astro_1",
+            code = "ASTRO_WEB_SHOWCASE",
             category_id = "cat_rep",
             name = "Astro Web Showcase",
             description = "Static site directory bundle with Markdown & images",
@@ -480,6 +483,7 @@ class ReportingAndPriceHistorySchemaTest {
         assertFails {
             queries.insertReportDefinition(
                 id = "rep_invalid",
+                code = "INVALID_MODE_REP",
                 category_id = "cat_rep",
                 name = "Invalid Mode Report",
                 description = null,
@@ -509,6 +513,7 @@ class ReportingAndPriceHistorySchemaTest {
         queries.insertCategory("cat_rep2", "stamps", "Stamps", "[]", "[]", null)
         queries.insertReportDefinition(
             id = "rep_trigger_test",
+            code = "TRIGGER_TEST_REP",
             category_id = "cat_rep2",
             name = "Trigger Test Report",
             description = null,

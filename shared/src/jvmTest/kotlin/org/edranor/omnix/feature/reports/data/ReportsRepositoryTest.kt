@@ -331,4 +331,64 @@ class ReportsRepositoryTest {
             repository.deleteReportDefinition("custom_trigger_report_1")
             assertTrue(repository.getReportIdsForTriggerEvent("IMAGES_CHANGED").isEmpty())
         }
+
+    @Test
+    fun testReportCodeLookupAndAutoSlugification() =
+        runTest {
+            val report1 =
+                ReportDefinitionModel(
+                    id = "rep_code_test_1",
+                    code = "CUSTOM_VALUATION_STAMPS",
+                    name = "Custom Valuation for Stamps",
+                    templateContent = "<h1>Valuation</h1>",
+                )
+            repository.saveReportDefinition(report1)
+
+            // Test lookup by code
+            val byCode = repository.getReportDefinitionByCode("CUSTOM_VALUATION_STAMPS")
+            assertNotNull(byCode)
+            assertEquals("rep_code_test_1", byCode.id)
+            assertEquals("CUSTOM_VALUATION_STAMPS", byCode.code)
+
+            // Test case-insensitive code lookup
+            val byCodeLower = repository.getReportDefinitionByCode("custom_valuation_stamps")
+            assertNotNull(byCodeLower)
+            assertEquals("rep_code_test_1", byCodeLower.id)
+
+            // Test lookup by name
+            val byName = repository.getReportDefinitionByName("Custom Valuation for Stamps")
+            assertNotNull(byName)
+            assertEquals("rep_code_test_1", byName.id)
+
+            // Test lookup by ref (code, name, id)
+            val byRefCode = repository.getReportDefinitionByRef("CUSTOM_VALUATION_STAMPS")
+            assertNotNull(byRefCode)
+            assertEquals("rep_code_test_1", byRefCode.id)
+
+            val byRefName = repository.getReportDefinitionByRef("Custom Valuation for Stamps")
+            assertNotNull(byRefName)
+            assertEquals("rep_code_test_1", byRefName.id)
+
+            val byRefId = repository.getReportDefinitionByRef("rep_code_test_1")
+            assertNotNull(byRefId)
+            assertEquals("rep_code_test_1", byRefId.id)
+
+            // Test auto-generation of code when code is blank
+            val reportAuto =
+                ReportDefinitionModel(
+                    id = "rep_code_auto",
+                    code = "",
+                    name = "My Awesome Checklist",
+                    templateContent = "<h1>Checklist</h1>",
+                )
+            repository.saveReportDefinition(reportAuto)
+
+            val fetchedAuto = repository.getReportDefinitionById("rep_code_auto")
+            assertNotNull(fetchedAuto)
+            assertEquals("MY_AWESOME_CHECKLIST", fetchedAuto.code)
+
+            val fetchedByAutoRef = repository.getReportDefinitionByRef("MY_AWESOME_CHECKLIST")
+            assertNotNull(fetchedByAutoRef)
+            assertEquals("rep_code_auto", fetchedByAutoRef.id)
+        }
 }

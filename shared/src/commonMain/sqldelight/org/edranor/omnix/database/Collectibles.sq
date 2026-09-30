@@ -656,6 +656,7 @@ CREATE INDEX idx_inv_item_cert ON inventory_item_certification(cert_service, cer
 
 CREATE TABLE report_definition (
     id TEXT PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE CHECK (length(trim(code)) > 0),
     category_id TEXT REFERENCES category_schema(id) ON DELETE CASCADE,
     name TEXT NOT NULL CHECK (length(trim(name)) > 0),
     description TEXT,
@@ -677,6 +678,7 @@ CREATE TABLE report_definition (
 );
 
 CREATE INDEX idx_report_def_category ON report_definition(category_id);
+CREATE INDEX idx_report_def_code ON report_definition(code);
 CREATE INDEX idx_report_def_type ON report_definition(report_type);
 CREATE INDEX idx_report_def_fav ON report_definition(is_favorite);
 
@@ -693,6 +695,7 @@ CREATE INDEX idx_report_trigger_event_event ON report_trigger_event(event_id);
 CREATE VIEW report_definition_view AS
 SELECT 
     rd.id,
+    rd.code,
     rd.category_id,
     cs.name AS category_name,
     cs.code AS category_code,
@@ -1828,12 +1831,30 @@ getReportDefinitionById:
 SELECT * FROM report_definition_view
 WHERE id = ?;
 
+getReportDefinitionByCode:
+SELECT * FROM report_definition_view
+WHERE code = ? COLLATE NOCASE;
+
+getReportDefinitionByName:
+SELECT * FROM report_definition_view
+WHERE name = ? COLLATE NOCASE LIMIT 1;
+
+getReportDefinitionByRef:
+SELECT * FROM report_definition_view
+WHERE code = :ref COLLATE NOCASE OR name = :ref COLLATE NOCASE OR id = :ref
+ORDER BY CASE 
+    WHEN code = :ref COLLATE NOCASE THEN 1 
+    WHEN name = :ref COLLATE NOCASE THEN 2 
+    ELSE 3 
+END
+LIMIT 1;
+
 insertReportDefinition:
 INSERT OR REPLACE INTO report_definition (
-    id, category_id, name, description, report_type, execution_mode, dataset_id,
+    id, code, category_id, name, description, report_type, execution_mode, dataset_id,
     query_override, output_format, template_content, parameters_schema,
     is_system, is_favorite, sort_order, trigger_completion_hooks, trigger_delay_seconds
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 deleteReportDefinition:
 DELETE FROM report_definition WHERE id = ?;

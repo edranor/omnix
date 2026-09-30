@@ -514,14 +514,30 @@ The plugin must output valid JSON matching this structure:
 
 ```json
 {
+  "success": true,
   "action": "UPDATE_ITEM",
   "updates": {
     "reference_item.details.color": "Intense Black",
     "catalogCode": "SG3"
   },
-  "message": "Successfully identified via OpenCV"
+  "displayMessage": "Successfully identified via OpenCV",
+  "errorMessage": null,
+  "trigger_reports": [
+    "WEB_SHOWCASE",
+    "Self-Contained Web Showcase",
+    "sys_rep_inventory_json"
+  ]
 }
 ```
+
+#### Plugin Response Properties:
+- **`action`**: Optional action instruction (`"UPDATE_ITEM"` for single item, or `"UPDATE_ITEMS"` with `bulkUpdates` dictionary).
+- **`updates`**: Key-value map of catalog fields to update.
+- **`bulkUpdates`**: Dictionary of `{ "<itemId>": { "<field>": "<value>" } }` when `action` is `"UPDATE_ITEMS"`.
+- **`displayMessage`**: User-facing notification or status message.
+- **`errorMessage`**: Error diagnostics if the plugin failed or experienced partial errors.
+- **`trigger_reports`** (or camelCase **`triggerReports`**): Optional array of Report references. Can specify the report's programmatic **`code`** (e.g. `"WEB_SHOWCASE"`, `"INVENTORY_JSON"`), user-facing **`name`** (e.g. `"Self-Contained Web Showcase"`), or internal **`id`**. Omnix dynamically resolves each reference (matching code &rarr; name &rarr; id) and invokes `GenerateReportUseCase` in the background immediately upon plugin completion, enabling end-to-end automated pipelines.
+
 
 ### Example Plugin (Python)
 

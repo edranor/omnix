@@ -355,6 +355,7 @@ fun ReportsScreen(
             isNew = state.isCreatingReport,
             categories = state.categories,
             savedDatasets = state.savedDatasets,
+            existingReports = state.allReports,
             onSave = { updated -> viewModel.saveReport(updated) },
             onDismiss = { viewModel.dismissEdit() },
             externalEditorPath = state.externalEditorPath,
@@ -476,6 +477,14 @@ fun ReportCard(
                             MaterialTheme.colorScheme.onSecondaryContainer
                         },
                 )
+
+                if (report.code.isNotBlank()) {
+                    BadgeChip(
+                        text = report.code,
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        textColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
 
                 BadgeChip(
                     text = report.reportType.displayName,

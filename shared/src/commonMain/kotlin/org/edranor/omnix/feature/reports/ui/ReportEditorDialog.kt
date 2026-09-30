@@ -82,12 +82,20 @@ fun ReportEditorDialog(
     savedDatasets: List<SavedDatasetModel>,
     onSave: (ReportDefinitionModel) -> Unit,
     onDismiss: () -> Unit,
+    existingReports: List<ReportDefinitionModel> = emptyList(),
     externalEditorPath: String? = null,
     onOpenExternalEditor: ((String) -> String?)? = null,
     onReloadExternalEditor: ((String) -> String?)? = null,
     modifier: Modifier = Modifier,
 ) {
     var name by remember { mutableStateOf(report.name) }
+    var code by remember { mutableStateOf(report.code) }
+    var userModifiedCode by remember { mutableStateOf(!isNew && report.code.isNotBlank()) }
+    val isDuplicateCode =
+        remember(code, existingReports, report.id) {
+            val trimmed = code.trim()
+            trimmed.isNotEmpty() && existingReports.any { it.id != report.id && it.code.equals(trimmed, ignoreCase = true) }
+        }
     var description by remember { mutableStateOf(report.description ?: "") }
     var reportType by remember { mutableStateOf(report.reportType) }
     var executionMode by remember { mutableStateOf(report.executionMode) }
@@ -179,8 +187,35 @@ fun ReportEditorDialog(
                         // Name & Description
                         OutlinedTextField(
                             value = name,
-                            onValueChange = { name = it },
+                            onValueChange = { newName ->
+                                name = newName
+                                if (isNew && !userModifiedCode) {
+                                    code = newName.uppercase().replace(Regex("[^A-Z0-9]+"), "_").trim('_')
+                                }
+                            },
                             label = { Text("Report Name") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        OutlinedTextField(
+                            value = code,
+                            onValueChange = {
+                                userModifiedCode = true
+                                code = it.uppercase().replace(Regex("[^A-Z0-9_]"), "")
+                            },
+                            label = { Text("Report Code (Identifier)") },
+                            supportingText = {
+                                if (isDuplicateCode) {
+                                    Text("This report code is already in use.", color = MaterialTheme.colorScheme.error)
+                                } else {
+                                    Text("Unique programmatic code for trigger_reports in plugins and scripts")
+                                }
+                            },
+                            isError = isDuplicateCode,
+                            readOnly = report.isSystem,
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -600,6 +635,7 @@ fun ReportEditorDialog(
                     val hasChanges =
                         isNew ||
                             name.trim() != report.name ||
+                            code.trim() != report.code ||
                             (description.trim().ifBlank { null }) != report.description ||
                             reportType != report.reportType ||
                             executionMode != report.executionMode ||
@@ -617,14 +653,19 @@ fun ReportEditorDialog(
                         }
                         Button(
                             onClick = {
-                                if (name.isNotBlank()) {
+                                if (name.isNotBlank() && code.isNotBlank() && !isDuplicateCode) {
                                     val finalContent =
                                         templateContent.ifBlank {
                                             StarterReportTemplates.getStarterTemplate(outputFormat)
                                         }
+                                    val finalCode =
+                                        code.trim().ifBlank {
+                                            name.trim().uppercase().replace(Regex("[^A-Z0-9]+"), "_").trim('_').ifBlank { report.id }
+                                        }
                                     onSave(
                                         report.copy(
                                             name = name.trim(),
+                                            code = finalCode,
                                             description = description.trim().ifBlank { null },
                                             reportType = reportType,
                                             executionMode = executionMode,
@@ -639,7 +680,7 @@ fun ReportEditorDialog(
                                     )
                                 }
                             },
-                            enabled = name.isNotBlank() && hasChanges,
+                            enabled = name.isNotBlank() && code.isNotBlank() && !isDuplicateCode && hasChanges,
                         ) {
                             Text(if (isNew) "Create Report" else "Save Changes")
                         }

@@ -165,16 +165,16 @@ class ExecuteToolUseCase(
         }
     }
 
-    private suspend fun triggerRequestedReports(reportIds: List<String>?): List<String> {
+    private suspend fun triggerRequestedReports(reportRefs: List<String>?): List<String> {
         val repo = reportsRepository
         val generator = generateReportUseCase
-        if (reportIds.isNullOrEmpty() || repo == null || generator == null) {
+        if (reportRefs.isNullOrEmpty() || repo == null || generator == null) {
             return emptyList()
         }
         val triggered = mutableListOf<String>()
-        for (reportId in reportIds) {
+        for (reportRef in reportRefs) {
             runCatching {
-                val report = repo.getReportDefinitionById(reportId)
+                val report = repo.getReportDefinitionByRef(reportRef)
                 if (report != null) {
                     generator.invoke(report)
                     triggered.add(report.name)

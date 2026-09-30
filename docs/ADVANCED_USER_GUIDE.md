@@ -1019,12 +1019,13 @@ You can configure tools via **Settings > Tools**:
         },
         "displayMessage": "Normalized face value to pre-decimal format",
         "trigger_reports": [
-          "sys_rep_inventory_json",
-          "custom_exhibit_catalog"
+          "INVENTORY_JSON",
+          "Self-Contained Web Showcase",
+          "sys_rep_inventory_json"
         ]
       }
       ```
-    - **Triggering Reports from Plugins**: External plugins can declare a list of report IDs in `"trigger_reports"` (or camelCase `"triggerReports"`). Omnix will automatically execute the requested reports in the background immediately upon plugin completion, enabling end-to-end automated pipelines (e.g. data normalization plugin triggering automated manifest or website regeneration).
+    - **Triggering Reports from Plugins**: External plugins can declare a list of report references in `"trigger_reports"` (or camelCase `"triggerReports"`). Omnix supports referencing reports by their programmatic **`code`** (e.g. `"INVENTORY_JSON"`), display **`name`** (e.g. `"Self-Contained Web Showcase"`), or internal **`id`**. Omnix will automatically execute the requested reports in the background immediately upon plugin completion, enabling end-to-end automated pipelines (e.g. data normalization plugin triggering automated manifest or website regeneration).
     - See the [Mobile Capture Plugin](plugins/mobile_bridge/README.md), which uses this architecture to capture and auto-crop items directly with a phone camera.
     - **Pre-Decimal Currency Converter (`pre_decimal_converter.py`)**: Included at `<project_root>/plugins/pre_decimal_converter.py`. Copy it into your local `Omnix/Config/Plugins` folder (`~/Documents/Omnix/Config/Plugins/pre_decimal_converter.py`) and configure it under **Settings > Tools** as a Local Plugin (`python3` with argument `pre_decimal_converter.py`). The primary point of this plugin is to fix face values like `2'6s` &rarr; `2/6d` and pre-decimal `6p` &rarr; `6d`. It normalizes apostrophes and compound notation, calculates total numeric pence for accurate collection sorting, and sets currency symbol prefix/suffix overrides so items display properly (`2/6d`, `10s`, `6d`, `£1`) in cards, tables, the page editor, and AlbumEasy exports. Can be executed on single items or in batch via **Bulk Run Custom Tool / Plugin**.
 

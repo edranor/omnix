@@ -93,6 +93,7 @@ object BuiltInReports {
         get() =
             ReportDefinitionModel(
                 id = "sys_rep_web_showcase",
+                code = "WEB_SHOWCASE",
                 name = "Self-Contained Web Showcase",
                 description = "Instant zero-dependency standalone static website with responsive gallery, client-side live search, and lightbox modal.",
                 reportType = ReportType.CATALOG,
@@ -111,6 +112,7 @@ object BuiltInReports {
         get() =
             ReportDefinitionModel(
                 id = "sys_rep_astro_bundle",
+                code = "ASTRO_WEB_BUNDLE",
                 name = "Astro / Hugo Static Site Bundle",
                 description = "Directory bundle exporting Markdown files with YAML frontmatter and image assets for modern static site generators.",
                 reportType = ReportType.CATALOG,
@@ -129,6 +131,7 @@ object BuiltInReports {
         get() =
             ReportDefinitionModel(
                 id = "sys_rep_valuation_insurance",
+                code = "VALUATION_INSURANCE",
                 name = "Portfolio Valuation & Insurance Schedule",
                 description = "Comprehensive valuation schedule formatted for insurance appraisal, print-ready with totals and replacement values.",
                 reportType = ReportType.VALUATION,
@@ -146,6 +149,7 @@ object BuiltInReports {
         get() =
             ReportDefinitionModel(
                 id = "sys_rep_location_audit",
+                code = "LOCATION_AUDIT",
                 name = "Location & Inventory Audit Checklist",
                 description = "Physical inventory audit checklist grouped by storage box, binder, and tray with verification checkboxes.",
                 reportType = ReportType.INVENTORY,
@@ -163,6 +167,7 @@ object BuiltInReports {
         get() =
             ReportDefinitionModel(
                 id = "sys_rep_wantlist",
+                code = "WANTLIST",
                 name = "Want List / Acquisition Targets",
                 description = "Missing items and acquisition wishlist with target conditions and reference catalog codes.",
                 reportType = ReportType.WANTLIST,
@@ -181,6 +186,7 @@ object BuiltInReports {
         get() =
             ReportDefinitionModel(
                 id = "sys_rep_financial_performance",
+                code = "FINANCIAL_PERFORMANCE",
                 name = "Financial Performance & Gain/Loss Summary",
                 description = "Detailed ROI analysis showing cost basis, current valuations, realized profits, and unrealized gains.",
                 reportType = ReportType.FINANCIAL,
@@ -198,6 +204,7 @@ object BuiltInReports {
         get() =
             ReportDefinitionModel(
                 id = "sys_rep_inventory_csv",
+                code = "INVENTORY_CSV",
                 name = "Complete Inventory Spreadsheet (CSV)",
                 description = "Standard RFC 4180 CSV export containing all inventory attributes, costs, and locations.",
                 reportType = ReportType.INVENTORY,
@@ -215,6 +222,7 @@ object BuiltInReports {
         get() =
             ReportDefinitionModel(
                 id = "sys_rep_digital_exhibit",
+                code = "DIGITAL_EXHIBIT",
                 name = "Interactive Digital Exhibit",
                 description = "Compiles an AlbumEasy PageSet into a responsive, interactive digital exhibit website.",
                 reportType = ReportType.PAGE_SET,
@@ -232,6 +240,7 @@ object BuiltInReports {
         get() =
             ReportDefinitionModel(
                 id = "sys_rep_certified_registry",
+                code = "CERTIFIED_REGISTRY",
                 name = "Graded & Certified Census Schedule",
                 description = "Specialized census and appraisal registry of third-party graded collectibles (PCGS, NGC, PSE, etc.) with certification numbers, grades, valuations, and provenance.",
                 reportType = ReportType.VALUATION,
@@ -249,6 +258,7 @@ object BuiltInReports {
         get() =
             ReportDefinitionModel(
                 id = "sys_rep_duplicates_traders",
+                code = "DUPLICATES_TRADERS",
                 name = "Duplicates, Traders & Disposal Sheet",
                 description = "Surplus, duplicate, and trade inventory sheet with quantities, condition grades, physical locations, and market asking prices for bourses and swaps.",
                 reportType = ReportType.INVENTORY,
@@ -266,6 +276,7 @@ object BuiltInReports {
         get() =
             ReportDefinitionModel(
                 id = "sys_rep_collection_dashboard",
+                code = "COLLECTION_DASHBOARD",
                 name = "Executive Collection KPI Dashboard",
                 description = "High-level executive overview with top-line KPI cards, crown jewel top-10 leaderboard, country breakdown, and condition grade distribution.",
                 reportType = ReportType.VALUATION,
@@ -284,6 +295,7 @@ object BuiltInReports {
         get() =
             ReportDefinitionModel(
                 id = "sys_rep_location_index_sheet",
+                code = "LOCATION_INDEX_SHEET",
                 name = "Album & Stockbook Index Sheet",
                 description = "Compact physical binder insert sheet grouped by storage location hierarchy with catalog codes, years, face values, and condition grades.",
                 reportType = ReportType.INVENTORY,
@@ -301,6 +313,7 @@ object BuiltInReports {
         get() =
             ReportDefinitionModel(
                 id = "sys_rep_completion_checklist",
+                code = "COMPLETION_CHECKLIST",
                 name = "Catalog Completion & Gap Checklist",
                 description = "Chronological completion checklist showing owned vs missing catalog gaps with status badges and completion progress bar.",
                 reportType = ReportType.CATALOG,
@@ -318,6 +331,7 @@ object BuiltInReports {
         get() =
             ReportDefinitionModel(
                 id = "sys_rep_inventory_json",
+                code = "INVENTORY_JSON",
                 name = "Complete Inventory Manifest (JSON)",
                 description = "Standard RFC 8259 machine-readable JSON export containing inventory attributes, financial valuations, storage locations, condition, and certification.",
                 reportType = ReportType.INVENTORY,
@@ -335,6 +349,7 @@ object BuiltInReports {
         get() =
             ReportDefinitionModel(
                 id = "sys_rep_tax_disposition",
+                code = "TAX_DISPOSITION",
                 name = "Sales & Tax Disposition Schedule",
                 description = "Itemized schedule of sold collectibles showing acquisition dates, disposal dates, cost basis, proceeds, and realized capital gains/losses for tax accounting.",
                 reportType = ReportType.FINANCIAL,

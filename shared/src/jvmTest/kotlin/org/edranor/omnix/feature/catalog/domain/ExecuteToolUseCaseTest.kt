@@ -179,6 +179,7 @@ class ExecuteToolUseCaseTest {
             val report =
                 org.edranor.omnix.feature.reports.domain.ReportDefinitionModel(
                     id = "rep_plugin_target",
+                    code = "PLUGIN_TARGET_CODE",
                     categoryId = "cat_general",
                     name = "Plugin Triggered Report",
                     description = "Description",
@@ -228,25 +229,72 @@ class ExecuteToolUseCaseTest {
                     generateReportUseCase = fakeGenerateReportUseCase,
                 )
 
-            val tempFile = java.io.File.createTempFile("test_plugin_rep", ".py")
-            tempFile.writeText(
-                "import json\nprint(json.dumps({'action':'UPDATE_ITEM','updates':{'title':'Updated Title'},'trigger_reports':['rep_plugin_target']}))",
+            // 1. Trigger by code
+            val tempFileByCode = java.io.File.createTempFile("test_plugin_rep_code", ".py")
+            tempFileByCode.writeText(
+                "import json\nprint(json.dumps({'action':'UPDATE_ITEM','updates':{'title':'Title by Code'},'trigger_reports':['PLUGIN_TARGET_CODE']}))",
             )
-            tempFile.deleteOnExit()
+            tempFileByCode.deleteOnExit()
 
-            val tool =
+            val toolByCode =
                 CustomTool(
-                    id = "tool_report",
-                    name = "Report Trigger Plugin",
+                    id = "tool_report_code",
+                    name = "Report Trigger by Code",
                     type = CustomToolType.LOCAL_PLUGIN,
                     path = "python3",
-                    arguments = tempFile.absolutePath,
+                    arguments = tempFileByCode.absolutePath,
                 )
 
-            val result = useCaseWithReports.execute(tool, item)
-            assertNull(result.errorMessage)
-            assertEquals("Updated Title", result.updatedItem?.title)
-            assertEquals(listOf("Plugin Triggered Report"), result.triggeredReports)
+            val resultByCode = useCaseWithReports.execute(toolByCode, item)
+            assertNull(resultByCode.errorMessage)
+            assertEquals("Title by Code", resultByCode.updatedItem?.title)
+            assertEquals(listOf("Plugin Triggered Report"), resultByCode.triggeredReports)
+            assertEquals(listOf("rep_plugin_target"), triggeredReportIds)
+
+            // 2. Trigger by name
+            triggeredReportIds.clear()
+            val tempFileByName = java.io.File.createTempFile("test_plugin_rep_name", ".py")
+            tempFileByName.writeText(
+                "import json\nprint(json.dumps({'action':'UPDATE_ITEM','updates':{'title':'Title by Name'},'trigger_reports':['Plugin Triggered Report']}))",
+            )
+            tempFileByName.deleteOnExit()
+
+            val toolByName =
+                CustomTool(
+                    id = "tool_report_name",
+                    name = "Report Trigger by Name",
+                    type = CustomToolType.LOCAL_PLUGIN,
+                    path = "python3",
+                    arguments = tempFileByName.absolutePath,
+                )
+
+            val resultByName = useCaseWithReports.execute(toolByName, item)
+            assertNull(resultByName.errorMessage)
+            assertEquals("Title by Name", resultByName.updatedItem?.title)
+            assertEquals(listOf("Plugin Triggered Report"), resultByName.triggeredReports)
+            assertEquals(listOf("rep_plugin_target"), triggeredReportIds)
+
+            // 3. Trigger by id (backward compatibility)
+            triggeredReportIds.clear()
+            val tempFileById = java.io.File.createTempFile("test_plugin_rep_id", ".py")
+            tempFileById.writeText(
+                "import json\nprint(json.dumps({'action':'UPDATE_ITEM','updates':{'title':'Title by ID'},'trigger_reports':['rep_plugin_target']}))",
+            )
+            tempFileById.deleteOnExit()
+
+            val toolById =
+                CustomTool(
+                    id = "tool_report_id",
+                    name = "Report Trigger by ID",
+                    type = CustomToolType.LOCAL_PLUGIN,
+                    path = "python3",
+                    arguments = tempFileById.absolutePath,
+                )
+
+            val resultById = useCaseWithReports.execute(toolById, item)
+            assertNull(resultById.errorMessage)
+            assertEquals("Title by ID", resultById.updatedItem?.title)
+            assertEquals(listOf("Plugin Triggered Report"), resultById.triggeredReports)
             assertEquals(listOf("rep_plugin_target"), triggeredReportIds)
         }
 }

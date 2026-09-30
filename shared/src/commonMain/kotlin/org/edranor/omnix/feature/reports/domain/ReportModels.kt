@@ -67,6 +67,7 @@ enum class ReportOutputFormat(val extension: String, val mimeType: String) {
  * Domain model representing a report definition and template.
  *
  * @property id Unique identifier of the report definition.
+ * @property code Unique programmatic identifier for scripting, external plugins, and triggers.
  * @property categoryId Optional category ID the report is scoped to.
  * @property categoryName Display name of the associated category.
  * @property categoryCode Code of the associated category.
@@ -91,6 +92,7 @@ enum class ReportOutputFormat(val extension: String, val mimeType: String) {
  */
 data class ReportDefinitionModel(
     val id: String,
+    val code: String = "",
     val categoryId: String? = null,
     val categoryName: String? = null,
     val categoryCode: String? = null,

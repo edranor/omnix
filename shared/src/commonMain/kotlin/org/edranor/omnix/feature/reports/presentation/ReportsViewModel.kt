@@ -331,6 +331,7 @@ class ReportsViewModel(
         val newReport =
             ReportDefinitionModel(
                 id = generateUuidString(),
+                code = "NEW_CUSTOM_REPORT",
                 categoryId = _state.value.selectedCategoryId,
                 name = "New Custom Report",
                 description = "",

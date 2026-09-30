@@ -73,11 +73,37 @@ class ReportsRepositoryImpl(
             report.toDomainModel(triggers)
         }
 
+    override suspend fun getReportDefinitionByCode(code: String): ReportDefinitionModel? =
+        withContext(dispatcher) {
+            val report = queries.getReportDefinitionByCode(code).executeAsOneOrNull() ?: return@withContext null
+            val triggers = queries.getReportTriggerEventsByReportId(report.id).executeAsList()
+            report.toDomainModel(triggers)
+        }
+
+    override suspend fun getReportDefinitionByName(name: String): ReportDefinitionModel? =
+        withContext(dispatcher) {
+            val report = queries.getReportDefinitionByName(name).executeAsOneOrNull() ?: return@withContext null
+            val triggers = queries.getReportTriggerEventsByReportId(report.id).executeAsList()
+            report.toDomainModel(triggers)
+        }
+
+    override suspend fun getReportDefinitionByRef(ref: String): ReportDefinitionModel? =
+        withContext(dispatcher) {
+            val report = queries.getReportDefinitionByRef(ref).executeAsOneOrNull() ?: return@withContext null
+            val triggers = queries.getReportTriggerEventsByReportId(report.id).executeAsList()
+            report.toDomainModel(triggers)
+        }
+
     override suspend fun saveReportDefinition(report: ReportDefinitionModel) {
         withContext(dispatcher) {
             queries.transaction {
+                val effectiveCode =
+                    report.code.ifBlank {
+                        report.name.uppercase().replace(Regex("[^A-Z0-9]+"), "_").trim('_').ifBlank { report.id }
+                    }
                 queries.insertReportDefinition(
                     id = report.id,
+                    code = effectiveCode,
                     category_id = report.categoryId,
                     name = report.name,
                     description = report.description,
@@ -145,6 +171,7 @@ class ReportsRepositoryImpl(
             val existing = queries.getReportDefinitionById(id).executeAsOneOrNull() ?: return@withContext
             queries.insertReportDefinition(
                 id = existing.id,
+                code = existing.code,
                 category_id = existing.category_id,
                 name = existing.name,
                 description = existing.description,
@@ -172,6 +199,7 @@ class ReportsRepositoryImpl(
                 if (existing == null) {
                     queries.insertReportDefinition(
                         id = report.id,
+                        code = report.code,
                         category_id = report.categoryId,
                         name = report.name,
                         description = report.description,
@@ -190,7 +218,8 @@ class ReportsRepositoryImpl(
                     )
                 } else if (existing.is_system == 1L) {
                     val changed =
-                        existing.name != report.name ||
+                        existing.code != report.code ||
+                            existing.name != report.name ||
                             existing.description != report.description ||
                             existing.report_type != report.reportType.name ||
                             existing.execution_mode != report.executionMode.name ||
@@ -204,6 +233,7 @@ class ReportsRepositoryImpl(
                     if (changed) {
                         queries.insertReportDefinition(
                             id = report.id,
+                            code = report.code,
                             category_id = existing.category_id,
                             name = report.name,
                             description = report.description,
@@ -254,6 +284,7 @@ fun Report_definition_view.toDomainModel(triggerEvents: List<String> = emptyList
 
     return ReportDefinitionModel(
         id = id,
+        code = code,
         categoryId = category_id,
         categoryName = category_name,
         categoryCode = category_code,
