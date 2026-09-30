@@ -9,6 +9,7 @@ import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.core.domain.tools.CustomToolType
 import org.edranor.omnix.core.domain.tools.PluginResponse
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
+import org.edranor.omnix.core.utils.tokenizeCommandLine
 import org.edranor.omnix.core.utils.urlEncode
 
 /**
@@ -201,6 +202,6 @@ open class ToolExecutor(
     }
 
     private fun parseArguments(argsString: String): List<String> {
-        return argsString.split(" ").filter { it.isNotBlank() }
+        return tokenizeCommandLine(argsString)
     }
 }

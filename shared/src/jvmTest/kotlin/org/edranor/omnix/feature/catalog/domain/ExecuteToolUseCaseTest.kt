@@ -34,6 +34,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -359,5 +360,42 @@ class ExecuteToolUseCaseTest {
             // Blocked report must NOT be executed
             assertTrue(resultBlocked.triggeredReports.isEmpty())
             assertTrue(triggeredReportIds.isEmpty())
+        }
+
+    @Test
+    fun testExecuteTool_localPlugin_preservesQuotedArguments() =
+        runTest(testDispatcher) {
+            val item =
+                ReferenceItemModel(
+                    id = "item_quoted_args",
+                    title = "Initial Title",
+                    issueYear = 2026,
+                    faceValueNum = null,
+                    denominationId = null,
+                    details = emptyMap(),
+                )
+            repository.insertReferenceItem(item)
+
+            val tempFile = java.io.File.createTempFile("test_plugin_args", ".py")
+            tempFile.writeText(
+                "import sys, json\n" +
+                    "arg = sys.argv[1] if len(sys.argv) > 1 else ''\n" +
+                    "print(json.dumps({'action':'UPDATE_ITEM','updates':{'title': arg}}))\n",
+            )
+            tempFile.deleteOnExit()
+
+            val tool =
+                CustomTool(
+                    id = "tool_quoted_args",
+                    name = "Quoted Arguments Runner",
+                    type = CustomToolType.LOCAL_PLUGIN,
+                    path = "python3",
+                    arguments = "${tempFile.absolutePath} \"Preserved Argument With Spaces\"",
+                )
+
+            val result = useCase.execute(tool, item)
+            assertNull(result.errorMessage)
+            assertNotNull(result.updatedItem)
+            assertEquals("Preserved Argument With Spaces", result.updatedItem.title)
         }
 }

@@ -103,4 +103,36 @@ class CommandLineUtilsTest {
             tokenizeCommandLine("--path=\"/home/user/my folder/test\""),
         )
     }
+
+    @Test
+    fun testQuotedSpaces() {
+        assertEquals(
+            listOf("--dir", "   "),
+            tokenizeCommandLine("--dir \"   \""),
+        )
+    }
+
+    @Test
+    fun testMultipleEmptyQuotes() {
+        assertEquals(
+            listOf("", ""),
+            tokenizeCommandLine("\"\" \"\""),
+        )
+    }
+
+    @Test
+    fun testUnclosedQuotesGracefulHandling() {
+        assertEquals(
+            listOf("cmd", "unclosed"),
+            tokenizeCommandLine("cmd \"unclosed"),
+        )
+    }
+
+    @Test
+    fun testWindowsPathInDoubleQuotes() {
+        assertEquals(
+            listOf("plugin.py", "--path", "C:\\Users\\Omnix\\Data"),
+            tokenizeCommandLine("plugin.py --path \"C:\\Users\\Omnix\\Data\""),
+        )
+    }
 }
