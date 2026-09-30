@@ -13,7 +13,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -66,7 +65,7 @@ fun CustomToolsSettingsPanel(viewModel: CustomToolsViewModel = koinViewModel()) 
                         isEditing = true
                     },
                 ) {
-                    Icon(Icons.Outlined.Add, contentDescription = "Add", tint = Color.Black)
+                    Icon(Icons.Outlined.Add, contentDescription = "Add")
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Add Tool")
                 }
@@ -132,10 +131,10 @@ fun CustomToolsSettingsPanel(viewModel: CustomToolsViewModel = koinViewModel()) 
                                 editingTool = tool
                                 isEditing = true
                             }) {
-                                Icon(Icons.Outlined.Edit, contentDescription = "Edit", tint = Color.Black)
+                                Icon(Icons.Outlined.Edit, contentDescription = "Edit")
                             }
                             IconButton(onClick = { viewModel.processIntent(CustomToolsIntent.RemoveTool(tool.id)) }) {
-                                Icon(Icons.Outlined.Delete, contentDescription = "Delete", tint = Color.Black)
+                                Icon(Icons.Outlined.Delete, contentDescription = "Delete")
                             }
                         }
                     }
@@ -350,7 +349,6 @@ fun CustomToolEditorDialog(
                                 Icons.Outlined.Add,
                                 contentDescription = "Placeholders",
                                 modifier = Modifier.size(20.dp),
-                                tint = Color.Black,
                             )
                         }
                     }
@@ -504,7 +502,6 @@ fun AutomatedReportTriggersSection(reportsRepository: ReportsRepository = koinIn
                                     Icon(
                                         Icons.Outlined.Close,
                                         contentDescription = "Remove from event",
-                                        tint = Color.Black,
                                         modifier = Modifier.size(16.dp),
                                     )
                                 }
