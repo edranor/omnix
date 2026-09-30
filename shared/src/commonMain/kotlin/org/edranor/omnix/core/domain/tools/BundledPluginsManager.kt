@@ -88,8 +88,8 @@ class BundledPluginsManager(
             return false
         }
         return try {
-            val content = Res.readBytes("files/plugins/$relPath").decodeToString()
-            fileSystemManager.writeTextFile(targetDir, relPath, content)
+            val bytes = Res.readBytes("files/plugins/$relPath")
+            fileSystemManager.writeBinaryFile(targetDir, relPath, bytes)
         } catch (e: Exception) {
             println("BundledPluginsManager: Failed to extract $relPath: ${e.message}")
             false

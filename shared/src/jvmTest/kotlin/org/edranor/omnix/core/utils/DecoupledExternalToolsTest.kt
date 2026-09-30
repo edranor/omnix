@@ -64,6 +64,23 @@ class DecoupledExternalToolsTest {
     }
 
     @Test
+    fun testFileSystemManager_writeBinaryFile() {
+        val filename = "test.bin"
+        val bytes = byteArrayOf(0x00, 0x01, 0x02, 0xFF.toByte(), 0xFE.toByte())
+
+        val writeSuccess = fileSystemManager.writeBinaryFile(tempDir.absolutePath, filename, bytes)
+        assertTrue(writeSuccess)
+
+        val writtenFile = File(tempDir, filename)
+        assertTrue(writtenFile.exists())
+        val readBytes = writtenFile.readBytes()
+        assertTrue(bytes.contentEquals(readBytes))
+
+        val deleteSuccess = fileSystemManager.deleteFile(tempDir.absolutePath, filename)
+        assertTrue(deleteSuccess)
+    }
+
+    @Test
     fun testFileSystemManager_directories() {
         assertNotNull(fileSystemManager.getImportDir())
         assertNotNull(fileSystemManager.getExportDir())

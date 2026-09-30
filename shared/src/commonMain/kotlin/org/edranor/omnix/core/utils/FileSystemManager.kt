@@ -46,6 +46,13 @@ interface FileSystemManager {
         content: String,
     ): Boolean
 
+    /** Writes binary content to file. */
+    fun writeBinaryFile(
+        directoryPath: String,
+        filename: String,
+        content: ByteArray,
+    ): Boolean
+
     /** Checks whether the specified file exists. */
     fun fileExists(
         directoryPath: String,

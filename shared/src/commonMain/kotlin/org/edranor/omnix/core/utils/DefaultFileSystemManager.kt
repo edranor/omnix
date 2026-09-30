@@ -43,6 +43,12 @@ class DefaultFileSystemManager(
         content: String,
     ): Boolean = launcher.writeTextFile(directoryPath, filename, content)
 
+    override fun writeBinaryFile(
+        directoryPath: String,
+        filename: String,
+        content: ByteArray,
+    ): Boolean = launcher.writeBinaryFile(directoryPath, filename, content)
+
     override fun fileExists(
         directoryPath: String,
         filename: String,

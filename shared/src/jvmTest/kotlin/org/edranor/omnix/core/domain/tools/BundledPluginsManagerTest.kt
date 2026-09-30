@@ -71,6 +71,21 @@ class BundledPluginsManagerTest {
                     }
                 }
 
+                override fun writeBinaryFile(
+                    directoryPath: String,
+                    filename: String,
+                    content: ByteArray,
+                ): Boolean {
+                    return try {
+                        val file = File(directoryPath, filename)
+                        file.parentFile?.mkdirs()
+                        file.writeBytes(content)
+                        true
+                    } catch (e: Exception) {
+                        false
+                    }
+                }
+
                 override fun fileExists(
                     directoryPath: String,
                     filename: String,

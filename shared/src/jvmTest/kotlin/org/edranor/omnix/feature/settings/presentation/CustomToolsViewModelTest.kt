@@ -83,6 +83,17 @@ class CustomToolsViewModelTest {
                     return true
                 }
 
+                override fun writeBinaryFile(
+                    directoryPath: String,
+                    filename: String,
+                    content: ByteArray,
+                ): Boolean {
+                    val file = File(directoryPath, filename)
+                    file.parentFile?.mkdirs()
+                    file.writeBytes(content)
+                    return true
+                }
+
                 override fun fileExists(
                     directoryPath: String,
                     filename: String,
