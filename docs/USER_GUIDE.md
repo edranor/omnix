@@ -307,6 +307,9 @@ Customize Omnix to match your collecting habits by visiting **Settings** in the 
 ### Configuring Physical Locations
 Under **Settings > Locations**, you can build a customized tree of your storage spaces (e.g. *Safe*, *Bookshelf A*, *Lighthouse Binder 1*). These locations become instantly selectable when adding items to your inventory.
 
+### External Tools & Built-in Plugins
+Under **Settings > Tools**, you can configure external applications, web searches, and Python plugins. Omnix includes bundled built-in plugins—including the **Mobile Camera Bridge** for smartphone photo capture and OpenCV deskewing—ready for 1-click activation via the **Install Built-in Plugin** button.
+
 ---
 
 ## Next Steps & Advanced Features

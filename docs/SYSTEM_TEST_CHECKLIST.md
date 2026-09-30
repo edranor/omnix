@@ -267,6 +267,17 @@ Run this comprehensive audit prior to tagging releases (`v1.0.0`) or publishing 
 - [ ] **Pebble Template Customization**: Edit an existing report template or create a custom one; preview variable substitutions.
 - [ ] **AlbumEasy Integration**: Open an item with an album layout configuration; click `Compile AlbumEasy` and verify the external AlbumEasy executable launches and produces a `.pdf` page.
 - [ ] **External Image Viewer**: If an external image tool (e.g. ImageMagick or system viewer) is configured in Preferences, verify opening external viewer succeeds.
+- [ ] **Built-in Plugins & Auto-Extraction**:
+  - Verify bundled scripts (`mobile_bridge/`, `event_hook_tester.py`, etc.) are auto-extracted to `Documents/Omnix/Config/Plugins/` on launch.
+  - Open **Settings > Tools > Install Built-in Plugin**; verify available plugins list, badges ("Installed"), and install a plugin with 1 click.
+  - Click **Restore Plugin Files**; verify confirmation banner and factory restore behavior.
+- [ ] **Automated Report Triggers & Event Automation**:
+  - In **Reports > Edit Report**, enable an event trigger (e.g., `ITEM_UPDATED`) and set trigger delay.
+  - Modify an item in the Catalog; verify report generates automatically in background after the debounce window.
+  - In **Settings > Tools**, verify matrix view reflects the trigger association.
+- [ ] **Plugin Report Triggers & Parameters**:
+  - Execute a plugin returning `trigger_reports` (e.g. `"WEB_SHOWCASE"`).
+  - Verify report execution succeeds if **Allow execution from plugins** is enabled, or is blocked if disabled.
 
 ---
 

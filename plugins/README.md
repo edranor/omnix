@@ -30,44 +30,95 @@ Your plugin must output a JSON response containing the updates. The recommended 
     "item-uuid-2": {
       "face_value": "1/2"
     }
-  }
+  },
+  "trigger_reports": [
+    "WEB_SHOWCASE",
+    "Self-Contained Web Showcase",
+    {
+      "report": "INVENTORY_JSON",
+      "parameters": {
+        "redact_financials": false
+      }
+    }
+  ]
 }
 ```
 
 *Note: Any fields you return in the updates dictionary that match native core fields (like `face_value_num` or `face_value`) will update the native database columns. Any unrecognized fields will automatically be merged into the item's dynamic JSON `details` map.*
 
+### Triggering Reports from Plugins
+Plugins can request reports to be generated automatically upon completion by declaring `trigger_reports` (or `triggerReports`).
+- Target reports can be specified by programmatic `code` (e.g. `"WEB_SHOWCASE"`), display `name`, or internal `id`.
+- Reports can be parameterized individually via an object: `{"report": "CODE", "parameters": {...}}`.
+- Target reports must have **Allow execution from plugins and scripts** enabled in their trigger configuration.
+
+---
+
+## Bundled Built-in Plugins (1-Click Install)
+
+Omnix comes bundled with core plugins stored in application resources. On application startup, Omnix automatically extracts them to your local `Documents/Omnix/Config/Plugins/` directory without overwriting local modifications.
+
+To activate any of these plugins:
+1. Open **Settings > Tools**.
+2. Click **Install Built-in Plugin**.
+3. Click **Install** next to the desired tool:
+   - **Mobile Camera Bridge (`mobile_bridge/capture_image.py`)**: Smartphone photo capture bridge with QR code pairing, Rule of Thirds grid, and OpenCV contour deskew & crop. (Install Python packages from `mobile_bridge/requirements.txt`).
+   - **Event Hook Tester (`event_hook_tester.py`)**: Tests reactive event triggers and inspects event metadata and database item records.
+   - **British Penny Fixer (`british_penny_fix.py`)**: Automatically standardizes British Victorian penny denominations and catalog designations.
+   - **Pre-Decimal Currency Converter (`pre_decimal_converter.py`)**: Normalizes historical British notation (`2'6s` &rarr; `2/6d`, `6p` &rarr; `6d`) and calculates numeric pence (`face_value_num`).
+   - **Sample Python Plugin (`sample_plugin.py`)**: Clean boilerplate demonstrating stdin/stdout JSON IPC.
+
+If you ever wish to revert any bundled scripts to factory defaults, click **Restore Plugin Files** in the same dialog.
+
+---
+
+## Reactive Event Hooks & Environment Variables
+
+When a plugin is assigned a lifecycle hook (`ON_ITEM_UPDATED`, `ON_IMAGE_CHANGED`, `ON_ITEM_IMPORTED`, `ON_REPORT_COMPLETED`, `ON_BACKUP_COMPLETED`), Omnix executes the plugin in the background when the corresponding domain event occurs.
+
+### Environment Variables
+Omnix sets the following environment variables for child processes:
+- `OMNIX_EVENT_NAME`: Name of the triggering domain event (e.g. `ITEM_UPDATED`, `IMAGE_CHANGED`).
+- `OMNIX_HOOK_NAME`: Name of the registered hook (e.g. `ON_ITEM_UPDATED`).
+- `OMNIX_ITEM_ID`: Target item identifier (if applicable).
+- `OMNIX_CATEGORY_ID`: Category identifier of the target item.
+- `OMNIX_DB_PATH`: Path to the active SQLite database file.
+
+### Argument Placeholders & Quoting
+Command arguments support placeholder replacement:
+- `--event {event}` &rarr; substituted with `OMNIX_EVENT_NAME`
+- `--item {item_id}` &rarr; substituted with `OMNIX_ITEM_ID`
+- `--hook {hook}` &rarr; substituted with `OMNIX_HOOK_NAME`
+
+Omnix's argument tokenizer preserves single and double quotes, allowing arguments like `--dir "My Collection/Images"` to be passed safely without breaking on spaces.
+
+---
+
 ## Included Samples
-Inside the `samples/` directory and `plugins/` root, you will find ready-to-run boilerplate scripts demonstrating how to write plugins:
-- `event_hook_tester.py` (Python 3): Tests reactive, event-driven plugins invoked via `ToolHook` triggers (e.g. `ON_IMAGE_CHANGED`), inspecting the active SQLite database and logging event metrics.
+Inside the `samples/` directory and `plugins/` root:
+- `event_hook_tester.py` (Python 3): Tests reactive event-driven hooks.
 - `samples/sample_plugin.py` (Python 3): Standard two-way JSON stdio plugin.
 - `samples/sample_plugin.js` (Node.js): JavaScript two-way plugin.
 - `samples/sample_plugin.sh` (Bash & jq): Shell two-way plugin.
 
 ---
 
-## How to Configure a Plugin in Omnix
+## How to Configure a Custom Plugin Manually
 
-To register a plugin (such as the Node.js sample) so that it appears in your item menus, follow these steps:
+To register your own custom plugin (such as the Node.js sample) manually:
 
-1. **Open Omnix Settings**: Launch the Omnix desktop application and navigate to the **Settings** menu.
-2. **Go to Custom Tools**: Select the **Custom Tools** tab.
-3. **Add a New Tool**: Click the **Add Tool** (or `+`) button.
-4. **Configure the Tool**:
+1. **Open Omnix Settings**: Navigate to **Settings > Tools**.
+2. **Add a New Tool**: Click the **Add Tool** button.
+3. **Configure the Tool**:
    - **Name**: Enter a human-readable name for your tool (e.g., `Node.js Sample Plugin`).
-   - **Type**: Select **Local Plugin** from the dropdown menu. *(Note: "Local App" is for simply launching an app, while "Local Plugin" specifically uses the stdin/stdout data pipeline).*
-   - **Executable Path**: Enter the absolute path to your interpreter or executable.
-     - *For Node.js on Mac/Linux:* `/usr/local/bin/node` or `/usr/bin/node` (Run `which node` in your terminal to find your exact path).
-     - *For Python on Mac/Linux:* `/usr/bin/python3` or your virtual environment path.
-     - *For Windows:* `C:\Program Files\nodejs\node.exe` or similar.
-   - **Arguments**: Enter the path to the script you want to run. 
-     - *Example:* `sample_plugin.py`
-     - *Note:* Relative paths will automatically look inside your `Documents/Omnix/Config/Plugins/` directory.
-
-5. **Save**: Click **Save** to apply your changes.
+   - **Type**: Select **Local Plugin** from the dropdown menu.
+   - **Executable Path**: Enter the path to your interpreter or executable (`/usr/bin/python3`, `/usr/bin/node`, etc.).
+   - **Arguments**: Enter the script name or relative path inside `Documents/Omnix/Config/Plugins/` (e.g. `my_script.py`).
+4. **Save**: Click **Save** to apply your changes.
 
 ## Testing Your Plugin
 1. Navigate to the **Catalog** screen.
-2. You can test it on a single item by clicking an item and selecting the tool from the Details view toolbar.
-3. You can test it in bulk by checking multiple boxes in the Table view, clicking the **Bulk Actions** menu, and selecting your plugin.
+2. For single-item execution: Click an item and select the tool from the Details view toolbar (or row context menu).
+3. For bulk execution: Check multiple items in the Table view, click the **Bulk Actions** menu, and select your plugin.
 
-The Omnix UI will temporarily show a loading state while the script runs in the background. Once the script finishes, a snackbar notification will pop up displaying the `displayMessage` generated by your script, and the table/details view will automatically refresh to show the new data.
+The Omnix UI displays a loading indicator while the script runs in the background. Once the script finishes, a notification appears with `displayMessage`, and the catalog/details view refreshes automatically.
