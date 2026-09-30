@@ -72,4 +72,30 @@ interface ReportsRepository {
      * Ensures all built-in system reports and showcases are seeded into the database.
      */
     suspend fun ensureSystemReportsSeeded()
+
+    /**
+     * Gets all report IDs configured to trigger on the specified event ID.
+     *
+     * @param eventId The canonical trigger event identifier.
+     * @return List of matching report definition IDs.
+     */
+    suspend fun getReportIdsForTriggerEvent(eventId: String): List<String>
+
+    /**
+     * Observes all trigger events configured across all reports.
+     *
+     * @return Flow emitting a map of eventId -> list of reportIds.
+     */
+    fun getAllTriggerEventsMap(): Flow<Map<String, List<String>>>
+
+    /**
+     * Sets or updates the trigger events configured for a given report.
+     *
+     * @param reportId The report definition ID.
+     * @param eventIds List of trigger event IDs to attach to the report.
+     */
+    suspend fun setTriggerEventsForReport(
+        reportId: String,
+        eventIds: List<String>,
+    )
 }

@@ -439,4 +439,14 @@ val repositoryModule =
                 databasePathProvider = dbPathProvider,
             )
         }
+        single {
+            val coordinator =
+                org.edranor.omnix.feature.reports.domain.ReportsAutomationCoordinator(
+                    eventBus = get(),
+                    reportsRepository = get(),
+                    generateReportUseCase = get(),
+                )
+            coordinator.start()
+            coordinator
+        }
     }

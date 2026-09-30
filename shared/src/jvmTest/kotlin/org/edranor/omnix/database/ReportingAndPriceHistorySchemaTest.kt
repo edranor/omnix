@@ -24,6 +24,7 @@ import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ReportingAndPriceHistorySchemaTest {
     private lateinit var driver: JdbcSqliteDriver
@@ -496,5 +497,49 @@ class ReportingAndPriceHistorySchemaTest {
         queries.deleteReportDefinition("rep_val_1")
         val afterDelete = queries.getReportDefinitionById("rep_val_1").executeAsOneOrNull()
         assertNull(afterDelete)
+    }
+
+    @Test
+    fun testReportTriggerEventSchemaAndCascade() {
+        queries.insertCategory("cat_rep2", "stamps", "Stamps", "[]", "[]", null)
+        queries.insertReportDefinition(
+            id = "rep_trigger_test",
+            category_id = "cat_rep2",
+            name = "Trigger Test Report",
+            description = null,
+            report_type = "CUSTOM",
+            execution_mode = "SINGLE_FILE",
+            dataset_id = null,
+            query_override = null,
+            output_format = "HTML",
+            template_content = "<h1>Test</h1>",
+            parameters_schema = "{}",
+            is_system = 0L,
+            is_favorite = 0L,
+            trigger_completion_hooks = 0L,
+            sort_order = 0L,
+        )
+
+        // Insert trigger events
+        queries.insertReportTriggerEvent("rep_trigger_test", "CATALOG_CHANGED", 1L)
+        queries.insertReportTriggerEvent("rep_trigger_test", "INVENTORY_CHANGED", 1L)
+
+        val events = queries.getReportTriggerEventsByReportId("rep_trigger_test").executeAsList()
+        assertEquals(2, events.size)
+        assertTrue(events.contains("CATALOG_CHANGED"))
+        assertTrue(events.contains("INVENTORY_CHANGED"))
+
+        val reportIds = queries.getReportIdsForTriggerEvent("CATALOG_CHANGED").executeAsList()
+        assertEquals(listOf("rep_trigger_test"), reportIds)
+
+        // Disabling trigger excludes from getReportIdsForTriggerEvent
+        queries.setReportTriggerEventEnabled(0L, "rep_trigger_test", "CATALOG_CHANGED")
+        val activeReportIds = queries.getReportIdsForTriggerEvent("CATALOG_CHANGED").executeAsList()
+        assertTrue(activeReportIds.isEmpty())
+
+        // Deleting report cascades to report_trigger_event
+        queries.deleteReportDefinition("rep_trigger_test")
+        val remainingEvents = queries.getReportTriggerEventsByReportId("rep_trigger_test").executeAsList()
+        assertTrue(remainingEvents.isEmpty())
     }
 }

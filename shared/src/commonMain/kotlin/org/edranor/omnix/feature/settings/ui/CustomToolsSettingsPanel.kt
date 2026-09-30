@@ -2,8 +2,11 @@ package org.edranor.omnix.feature.settings.ui
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.*
@@ -13,12 +16,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.core.domain.tools.CustomToolType
 import org.edranor.omnix.core.domain.tools.LifecycleHookRegistry
 import org.edranor.omnix.core.domain.tools.ToolHook
+import org.edranor.omnix.feature.reports.data.ReportsRepository
+import org.edranor.omnix.feature.reports.domain.ReportTriggerEvents
 import org.edranor.omnix.feature.settings.presentation.CustomToolsIntent
 import org.edranor.omnix.feature.settings.presentation.CustomToolsViewModel
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.uuid.ExperimentalUuidApi
 
@@ -102,6 +109,10 @@ fun CustomToolsSettingsPanel(viewModel: CustomToolsViewModel = koinViewModel()) 
                 }
             }
         }
+
+        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+        AutomatedReportTriggersSection()
     }
 
     if (isEditing && editingTool != null) {
@@ -345,4 +356,160 @@ fun CustomToolEditorDialog(
             }
         },
     )
+}
+
+/**
+ * Settings section for managing automated report triggers mapped to application lifecycle events.
+ *
+ * @param reportsRepository Injected repository for querying and associating report triggers.
+ */
+@Composable
+fun AutomatedReportTriggersSection(reportsRepository: ReportsRepository = koinInject()) {
+    val allReports by reportsRepository.getAllReportDefinitions().collectAsState(initial = emptyList())
+    val scope = rememberCoroutineScope()
+    var attachingEventId by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(
+            text = "Automated Report Triggers",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Text(
+            text = "Configure reports to automatically run when domain events occur. Each event can trigger multiple reports.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        ReportTriggerEvents.ALL.forEach { eventDef ->
+            val matchingReports = allReports.filter { it.triggerEvents.contains(eventDef.id) }
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(text = eventDef.name, style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                text = eventDef.description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Button(
+                            onClick = { attachingEventId = eventDef.id },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        ) {
+                            Icon(Icons.Outlined.Add, contentDescription = "Add Report", modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Add Report", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    if (matchingReports.isEmpty()) {
+                        Text(
+                            text = "No reports configured for this event.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 4.dp),
+                        )
+                    } else {
+                        matchingReports.forEach { report ->
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = "▶",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = report.name,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        scope.launch {
+                                            val newEvents = report.triggerEvents - eventDef.id
+                                            reportsRepository.setTriggerEventsForReport(report.id, newEvents)
+                                        }
+                                    },
+                                    modifier = Modifier.size(28.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Close,
+                                        contentDescription = "Remove from event",
+                                        tint = Color.Black,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (attachingEventId != null) {
+        val targetEventId = attachingEventId!!
+        val availableReports = allReports.filter { !it.triggerEvents.contains(targetEventId) }
+        AlertDialog(
+            onDismissRequest = { attachingEventId = null },
+            title = { Text("Select Report to Trigger") },
+            text = {
+                if (availableReports.isEmpty()) {
+                    Text("All reports are already configured for this event.")
+                } else {
+                    Column(
+                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        availableReports.forEach { report ->
+                            TextButton(
+                                onClick = {
+                                    scope.launch {
+                                        val newEvents = report.triggerEvents + targetEventId
+                                        reportsRepository.setTriggerEventsForReport(report.id, newEvents)
+                                        attachingEventId = null
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    report.name,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Start,
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { attachingEventId = null }) {
+                    Text("Close")
+                }
+            },
+        )
+    }
 }

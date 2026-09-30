@@ -63,6 +63,7 @@ import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 import org.edranor.omnix.feature.reports.domain.ReportDefinitionModel
 import org.edranor.omnix.feature.reports.domain.ReportExecutionMode
 import org.edranor.omnix.feature.reports.domain.ReportOutputFormat
+import org.edranor.omnix.feature.reports.domain.ReportTriggerEvents
 import org.edranor.omnix.feature.reports.domain.ReportType
 import org.edranor.omnix.feature.reports.domain.StarterReportTemplates
 
@@ -91,6 +92,7 @@ fun ReportEditorDialog(
     var selectedCategoryId by remember { mutableStateOf(report.categoryId) }
     var selectedDatasetId by remember { mutableStateOf(report.datasetId) }
     var triggerCompletionHooks by remember { mutableStateOf(report.triggerCompletionHooks) }
+    var selectedTriggerEvents by remember { mutableStateOf(report.triggerEvents.toSet()) }
     var templateContent by remember { mutableStateOf(report.templateContent) }
     var showTemplateEditor by remember { mutableStateOf(false) }
 
@@ -355,6 +357,63 @@ fun ReportEditorDialog(
                     }
                 }
 
+                Spacer(modifier = Modifier.height(18.dp))
+
+                Text(
+                    text = "Automated Triggers (Run on Events)",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    text = "Automatically execute this report in the background when collection events occur.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+
+                ReportTriggerEvents.ALL.forEach { eventDef ->
+                    val isChecked = selectedTriggerEvents.contains(eventDef.id)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    selectedTriggerEvents =
+                                        if (isChecked) {
+                                            selectedTriggerEvents - eventDef.id
+                                        } else {
+                                            selectedTriggerEvents + eventDef.id
+                                        }
+                                }
+                                .padding(vertical = 4.dp),
+                    ) {
+                        Checkbox(
+                            checked = isChecked,
+                            onCheckedChange = { checked ->
+                                selectedTriggerEvents =
+                                    if (checked) {
+                                        selectedTriggerEvents + eventDef.id
+                                    } else {
+                                        selectedTriggerEvents - eventDef.id
+                                    }
+                            },
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column {
+                            Text(
+                                text = eventDef.name,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Text(
+                                text = eventDef.description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(24.dp))
 
                 // Bottom Action Buttons: Edit Template on left, Cancel and Save on right
@@ -379,6 +438,7 @@ fun ReportEditorDialog(
                             selectedCategoryId != report.categoryId ||
                             selectedDatasetId != report.datasetId ||
                             triggerCompletionHooks != report.triggerCompletionHooks ||
+                            selectedTriggerEvents != report.triggerEvents.toSet() ||
                             templateContent != report.templateContent
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -402,6 +462,7 @@ fun ReportEditorDialog(
                                             categoryId = selectedCategoryId,
                                             datasetId = selectedDatasetId,
                                             triggerCompletionHooks = triggerCompletionHooks,
+                                            triggerEvents = selectedTriggerEvents.toList(),
                                             templateContent = finalContent,
                                         ),
                                     )

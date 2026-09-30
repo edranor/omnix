@@ -679,6 +679,16 @@ CREATE INDEX idx_report_def_category ON report_definition(category_id);
 CREATE INDEX idx_report_def_type ON report_definition(report_type);
 CREATE INDEX idx_report_def_fav ON report_definition(is_favorite);
 
+CREATE TABLE report_trigger_event (
+    report_id TEXT NOT NULL REFERENCES report_definition(id) ON DELETE CASCADE,
+    event_id TEXT NOT NULL CHECK (length(trim(event_id)) > 0),
+    is_enabled INTEGER NOT NULL DEFAULT 1 CHECK (is_enabled IN (0, 1)),
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (report_id, event_id)
+);
+
+CREATE INDEX idx_report_trigger_event_event ON report_trigger_event(event_id);
+
 CREATE VIEW report_definition_view AS
 SELECT 
     rd.id,
@@ -1825,6 +1835,37 @@ INSERT OR REPLACE INTO report_definition (
 
 deleteReportDefinition:
 DELETE FROM report_definition WHERE id = ?;
+
+getReportTriggerEventsByReportId:
+SELECT event_id
+FROM report_trigger_event
+WHERE report_id = ? AND is_enabled = 1;
+
+getAllReportTriggerEvents:
+SELECT report_id, event_id, is_enabled
+FROM report_trigger_event;
+
+getReportIdsForTriggerEvent:
+SELECT report_id
+FROM report_trigger_event
+WHERE event_id = ? AND is_enabled = 1;
+
+insertReportTriggerEvent:
+INSERT OR REPLACE INTO report_trigger_event (report_id, event_id, is_enabled)
+VALUES (?, ?, ?);
+
+deleteReportTriggerEventsForReport:
+DELETE FROM report_trigger_event
+WHERE report_id = ?;
+
+deleteReportTriggerEvent:
+DELETE FROM report_trigger_event
+WHERE report_id = ? AND event_id = ?;
+
+setReportTriggerEventEnabled:
+UPDATE report_trigger_event
+SET is_enabled = ?
+WHERE report_id = ? AND event_id = ?;
 
 -- ==============================================================================
 -- 8. SETS & GROUP VALUATION LAYER

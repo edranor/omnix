@@ -51,6 +51,24 @@ class DatabaseMigrationManager {
                 // Column already exists
             }
             try {
+                driver.execute(
+                    null,
+                    """
+                    CREATE TABLE IF NOT EXISTS report_trigger_event (
+                        report_id TEXT NOT NULL REFERENCES report_definition(id) ON DELETE CASCADE,
+                        event_id TEXT NOT NULL CHECK (length(trim(event_id)) > 0),
+                        is_enabled INTEGER NOT NULL DEFAULT 1 CHECK (is_enabled IN (0, 1)),
+                        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                        PRIMARY KEY (report_id, event_id)
+                    );
+                    """.trimIndent(),
+                    0,
+                )
+                driver.execute(null, "CREATE INDEX IF NOT EXISTS idx_report_trigger_event_event ON report_trigger_event(event_id);", 0)
+            } catch (_: Exception) {
+                // Table already exists
+            }
+            try {
                 driver.execute(null, "DROP VIEW IF EXISTS report_definition_view;", 0)
                 driver.execute(
                     null,

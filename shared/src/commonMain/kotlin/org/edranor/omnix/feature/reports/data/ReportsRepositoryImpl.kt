@@ -22,6 +22,7 @@ import app.cash.sqldelight.coroutines.mapToList
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import org.edranor.omnix.database.OmnixDatabase
@@ -44,50 +45,97 @@ class ReportsRepositoryImpl(
         return queries.getAllReportDefinitions()
             .asFlow()
             .mapToList(dispatcher)
-            .map { list -> list.map { it.toDomainModel() } }
+            .combine(queries.getAllReportTriggerEvents().asFlow().mapToList(dispatcher)) { reports, triggers ->
+                val triggersByReport = triggers.filter { it.is_enabled == 1L }.groupBy({ it.report_id }, { it.event_id })
+                reports.map { it.toDomainModel(triggersByReport[it.id] ?: emptyList()) }
+            }
     }
 
     override fun getReportDefinitionsByCategory(categoryId: String?): Flow<List<ReportDefinitionModel>> {
-        return if (categoryId == null) {
-            getAllReportDefinitions()
-        } else {
-            queries.getReportDefinitionsByCategory(categoryId)
-                .asFlow()
-                .mapToList(dispatcher)
-                .map { list -> list.map { it.toDomainModel() } }
-        }
+        val query =
+            if (categoryId == null) {
+                queries.getAllReportDefinitions()
+            } else {
+                queries.getReportDefinitionsByCategory(categoryId)
+            }
+        return query.asFlow()
+            .mapToList(dispatcher)
+            .combine(queries.getAllReportTriggerEvents().asFlow().mapToList(dispatcher)) { reports, triggers ->
+                val triggersByReport = triggers.filter { it.is_enabled == 1L }.groupBy({ it.report_id }, { it.event_id })
+                reports.map { it.toDomainModel(triggersByReport[it.id] ?: emptyList()) }
+            }
     }
 
     override suspend fun getReportDefinitionById(id: String): ReportDefinitionModel? =
         withContext(dispatcher) {
-            queries.getReportDefinitionById(id).executeAsOneOrNull()?.toDomainModel()
+            val report = queries.getReportDefinitionById(id).executeAsOneOrNull() ?: return@withContext null
+            val triggers = queries.getReportTriggerEventsByReportId(id).executeAsList()
+            report.toDomainModel(triggers)
         }
 
     override suspend fun saveReportDefinition(report: ReportDefinitionModel) {
         withContext(dispatcher) {
-            queries.insertReportDefinition(
-                id = report.id,
-                category_id = report.categoryId,
-                name = report.name,
-                description = report.description,
-                report_type = report.reportType.name,
-                execution_mode = report.executionMode.name,
-                dataset_id = report.datasetId,
-                query_override = report.queryOverride,
-                output_format = report.outputFormat.name,
-                template_content = report.templateContent,
-                parameters_schema = report.parametersSchema.ifBlank { "{}" },
-                is_system = if (report.isSystem) 1L else 0L,
-                is_favorite = if (report.isFavorite) 1L else 0L,
-                sort_order = report.sortOrder,
-                trigger_completion_hooks = if (report.triggerCompletionHooks) 1L else 0L,
-            )
+            queries.transaction {
+                queries.insertReportDefinition(
+                    id = report.id,
+                    category_id = report.categoryId,
+                    name = report.name,
+                    description = report.description,
+                    report_type = report.reportType.name,
+                    execution_mode = report.executionMode.name,
+                    dataset_id = report.datasetId,
+                    query_override = report.queryOverride,
+                    output_format = report.outputFormat.name,
+                    template_content = report.templateContent,
+                    parameters_schema = report.parametersSchema.ifBlank { "{}" },
+                    is_system = if (report.isSystem) 1L else 0L,
+                    is_favorite = if (report.isFavorite) 1L else 0L,
+                    sort_order = report.sortOrder,
+                    trigger_completion_hooks = if (report.triggerCompletionHooks) 1L else 0L,
+                )
+                queries.deleteReportTriggerEventsForReport(report.id)
+                for (eventId in report.triggerEvents) {
+                    queries.insertReportTriggerEvent(report.id, eventId, 1L)
+                }
+            }
         }
     }
 
     override suspend fun deleteReportDefinition(id: String) {
         withContext(dispatcher) {
-            queries.deleteReportDefinition(id)
+            queries.transaction {
+                queries.deleteReportTriggerEventsForReport(id)
+                queries.deleteReportDefinition(id)
+            }
+        }
+    }
+
+    override suspend fun getReportIdsForTriggerEvent(eventId: String): List<String> =
+        withContext(dispatcher) {
+            queries.getReportIdsForTriggerEvent(eventId).executeAsList()
+        }
+
+    override fun getAllTriggerEventsMap(): Flow<Map<String, List<String>>> {
+        return queries.getAllReportTriggerEvents()
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list ->
+                list.filter { it.is_enabled == 1L }
+                    .groupBy({ it.event_id }, { it.report_id })
+            }
+    }
+
+    override suspend fun setTriggerEventsForReport(
+        reportId: String,
+        eventIds: List<String>,
+    ) {
+        withContext(dispatcher) {
+            queries.transaction {
+                queries.deleteReportTriggerEventsForReport(reportId)
+                for (eventId in eventIds) {
+                    queries.insertReportTriggerEvent(reportId, eventId, 1L)
+                }
+            }
         }
     }
 
@@ -177,8 +225,10 @@ class ReportsRepositoryImpl(
 
 /**
  * Maps a SQLDelight [Report_definition_view] database record to a [ReportDefinitionModel].
+ *
+ * @param triggerEvents Canonical event IDs that automatically trigger execution of this report.
  */
-fun Report_definition_view.toDomainModel(): ReportDefinitionModel {
+fun Report_definition_view.toDomainModel(triggerEvents: List<String> = emptyList()): ReportDefinitionModel {
     val type =
         try {
             ReportType.valueOf(report_type)
@@ -216,6 +266,7 @@ fun Report_definition_view.toDomainModel(): ReportDefinitionModel {
         isSystem = is_system == 1L,
         isFavorite = is_favorite == 1L,
         triggerCompletionHooks = trigger_completion_hooks == 1L,
+        triggerEvents = triggerEvents,
         sortOrder = sort_order,
         createdAt = created_at,
         updatedAt = updated_at,

@@ -291,4 +291,44 @@ class ReportsRepositoryTest {
             // Web showcase property now returns cached content
             assertTrue(BuiltInReports.WEB_SHOWCASE_HTML.templateContent != BuiltInReports.PLACEHOLDER_TEMPLATE)
         }
+
+    @Test
+    fun testSaveAndRetrieveReportTriggerEvents() =
+        runTest {
+            val report =
+                ReportDefinitionModel(
+                    id = "custom_trigger_report_1",
+                    name = "Auto Website Showcase",
+                    description = "Description",
+                    reportType = ReportType.CATALOG,
+                    executionMode = ReportExecutionMode.SINGLE_FILE,
+                    outputFormat = ReportOutputFormat.HTML,
+                    templateContent = "<h1>Web Showcase</h1>",
+                    triggerEvents = listOf("CATALOG_CHANGED", "INVENTORY_CHANGED"),
+                )
+
+            repository.saveReportDefinition(report)
+
+            val retrieved = repository.getReportDefinitionById("custom_trigger_report_1")
+            assertNotNull(retrieved)
+            assertEquals(2, retrieved.triggerEvents.size)
+            assertTrue(retrieved.triggerEvents.contains("CATALOG_CHANGED"))
+            assertTrue(retrieved.triggerEvents.contains("INVENTORY_CHANGED"))
+
+            val reportIdsForCatalog = repository.getReportIdsForTriggerEvent("CATALOG_CHANGED")
+            assertEquals(listOf("custom_trigger_report_1"), reportIdsForCatalog)
+
+            val reportIdsForImages = repository.getReportIdsForTriggerEvent("IMAGES_CHANGED")
+            assertTrue(reportIdsForImages.isEmpty())
+
+            // Update triggers using setTriggerEventsForReport
+            repository.setTriggerEventsForReport("custom_trigger_report_1", listOf("IMAGES_CHANGED"))
+            val updated = repository.getReportDefinitionById("custom_trigger_report_1")
+            assertNotNull(updated)
+            assertEquals(listOf("IMAGES_CHANGED"), updated.triggerEvents)
+
+            // Deleting report removes triggers
+            repository.deleteReportDefinition("custom_trigger_report_1")
+            assertTrue(repository.getReportIdsForTriggerEvent("IMAGES_CHANGED").isEmpty())
+        }
 }
