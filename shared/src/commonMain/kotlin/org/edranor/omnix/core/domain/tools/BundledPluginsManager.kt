@@ -33,11 +33,13 @@ import org.edranor.omnix.core.utils.FileSystemManager
  * @param fileSystemManager Manages application directory paths and filesystem read/write.
  * @param json JSON serializer for parsing manifest metadata.
  * @param dispatcher Coroutine dispatcher for background I/O operations.
+ * @param manifestResourcePath Resource path to the built-in plugins manifest JSON.
  */
 class BundledPluginsManager(
     private val fileSystemManager: FileSystemManager,
     private val json: Json = Json { ignoreUnknownKeys = true },
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val manifestResourcePath: String = "files/plugins/manifest.json",
 ) {
     private var cachedDefinitions: List<BuiltInPluginDefinition>? = null
     private val mutex = Mutex()
@@ -54,9 +56,10 @@ class BundledPluginsManager(
                 cachedDefinitions?.let { return@withLock it }
                 val definitions =
                     try {
-                        val raw = Res.readBytes("files/plugins/manifest.json").decodeToString()
+                        val raw = Res.readBytes(manifestResourcePath).decodeToString()
                         json.decodeFromString<List<BuiltInPluginDefinition>>(raw)
                     } catch (e: Exception) {
+                        println("BundledPluginsManager: Failed to load or parse plugins manifest: ${e.message}")
                         emptyList()
                     }
                 cachedDefinitions = definitions

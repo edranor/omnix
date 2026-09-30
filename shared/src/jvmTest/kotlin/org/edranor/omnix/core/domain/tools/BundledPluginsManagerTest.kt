@@ -204,4 +204,16 @@ class BundledPluginsManagerTest {
             assertFalse(manager.isPluginInstalled(eventHook, emptyList()))
             assertTrue(manager.isPluginInstalled(eventHook, listOf(customTool)))
         }
+
+    @Test
+    fun testGetAvailablePlugins_handlesErrorGracefully() =
+        runTest {
+            val brokenManager =
+                BundledPluginsManager(
+                    fileSystemManager = testFileSystemManager,
+                    manifestResourcePath = "files/plugins/non_existent.json",
+                )
+            val result = brokenManager.getAvailablePlugins()
+            assertTrue(result.isEmpty(), "Should return empty list on resource error")
+        }
 }
