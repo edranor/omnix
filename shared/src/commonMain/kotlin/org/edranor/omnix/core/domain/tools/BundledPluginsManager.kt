@@ -17,8 +17,11 @@
 
 package org.edranor.omnix.core.domain.tools
 
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import omnix.shared.generated.resources.Res
 import org.edranor.omnix.core.utils.FileSystemManager
@@ -29,10 +32,12 @@ import org.edranor.omnix.core.utils.FileSystemManager
  *
  * @param fileSystemManager Manages application directory paths and filesystem read/write.
  * @param json JSON serializer for parsing manifest metadata.
+ * @param dispatcher Coroutine dispatcher for background I/O operations.
  */
 class BundledPluginsManager(
     private val fileSystemManager: FileSystemManager,
     private val json: Json = Json { ignoreUnknownKeys = true },
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     private var cachedDefinitions: List<BuiltInPluginDefinition>? = null
     private val mutex = Mutex()
@@ -42,21 +47,22 @@ class BundledPluginsManager(
      *
      * @return List of available [BuiltInPluginDefinition] entries.
      */
-    suspend fun getAvailablePlugins(): List<BuiltInPluginDefinition> {
-        cachedDefinitions?.let { return it }
-        return mutex.withLock {
-            cachedDefinitions?.let { return it }
-            val definitions =
-                try {
-                    val raw = Res.readBytes("files/plugins/manifest.json").decodeToString()
-                    json.decodeFromString<List<BuiltInPluginDefinition>>(raw)
-                } catch (e: Exception) {
-                    emptyList()
-                }
-            cachedDefinitions = definitions
-            definitions
+    suspend fun getAvailablePlugins(): List<BuiltInPluginDefinition> =
+        withContext(dispatcher) {
+            cachedDefinitions?.let { return@withContext it }
+            mutex.withLock {
+                cachedDefinitions?.let { return@withLock it }
+                val definitions =
+                    try {
+                        val raw = Res.readBytes("files/plugins/manifest.json").decodeToString()
+                        json.decodeFromString<List<BuiltInPluginDefinition>>(raw)
+                    } catch (e: Exception) {
+                        emptyList()
+                    }
+                cachedDefinitions = definitions
+                definitions
+            }
         }
-    }
 
     /**
      * Unpacks bundled plugin files from Compose resources to the user's plugins directory.
@@ -64,37 +70,39 @@ class BundledPluginsManager(
      * @param overwrite If false, skips files that already exist on disk to preserve user changes.
      * @return Number of files successfully extracted or updated.
      */
-    suspend fun extractPlugins(overwrite: Boolean = false): Int {
-        val plugins = getAvailablePlugins()
-        val targetDir = fileSystemManager.getDefaultPluginsDir()
-        var extractedCount = 0
+    suspend fun extractPlugins(overwrite: Boolean = false): Int =
+        withContext(dispatcher) {
+            val plugins = getAvailablePlugins()
+            val targetDir = fileSystemManager.getDefaultPluginsDir()
+            var extractedCount = 0
 
-        for (plugin in plugins) {
-            for (relPath in plugin.files) {
-                if (extractFile(targetDir, relPath, overwrite)) {
-                    extractedCount++
+            for (plugin in plugins) {
+                for (relPath in plugin.files) {
+                    if (extractFile(targetDir, relPath, overwrite)) {
+                        extractedCount++
+                    }
                 }
             }
+            extractedCount
         }
-        return extractedCount
-    }
 
     private suspend fun extractFile(
         targetDir: String,
         relPath: String,
         overwrite: Boolean,
-    ): Boolean {
-        if (!overwrite && fileSystemManager.fileExists(targetDir, relPath)) {
-            return false
+    ): Boolean =
+        withContext(dispatcher) {
+            if (!overwrite && fileSystemManager.fileExists(targetDir, relPath)) {
+                return@withContext false
+            }
+            try {
+                val bytes = Res.readBytes("files/plugins/$relPath")
+                fileSystemManager.writeBinaryFile(targetDir, relPath, bytes)
+            } catch (e: Exception) {
+                println("BundledPluginsManager: Failed to extract $relPath: ${e.message}")
+                false
+            }
         }
-        return try {
-            val bytes = Res.readBytes("files/plugins/$relPath")
-            fileSystemManager.writeBinaryFile(targetDir, relPath, bytes)
-        } catch (e: Exception) {
-            println("BundledPluginsManager: Failed to extract $relPath: ${e.message}")
-            false
-        }
-    }
 
     /**
      * Creates a [CustomTool] domain model pre-configured from a built-in plugin definition.

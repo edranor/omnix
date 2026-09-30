@@ -118,7 +118,7 @@ class CustomToolsViewModelTest {
 
         val settingsRepo = SettingsRepository(MapSettings())
         toolsManager = CustomToolsManager(settingsRepo)
-        bundledPluginsManager = BundledPluginsManager(testFileSystemManager)
+        bundledPluginsManager = BundledPluginsManager(testFileSystemManager, dispatcher = testDispatcher)
         viewModel = CustomToolsViewModel(toolsManager, bundledPluginsManager)
     }
 
