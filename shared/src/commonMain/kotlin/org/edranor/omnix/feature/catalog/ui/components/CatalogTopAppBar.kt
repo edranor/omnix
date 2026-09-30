@@ -46,10 +46,12 @@ import androidx.compose.ui.unit.dp
 import omnix.shared.generated.resources.Res
 import omnix.shared.generated.resources.str
 import omnix.shared.generated.resources.str_1
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.catalog.ui.WishlistAddIcon
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 import org.edranor.omnix.ui.components.DatasetSelectorChip
+import org.edranor.omnix.ui.components.SetSelectorChip
 import org.edranor.omnix.ui.components.table.LayoutMode
 import org.jetbrains.compose.resources.stringResource
 
@@ -87,6 +89,8 @@ fun CatalogTopAppBar(
     onExportCsvClick: () -> Unit,
     tools: List<org.edranor.omnix.core.domain.tools.CustomTool> = emptyList(),
     onExecuteBulkTool: (org.edranor.omnix.core.domain.tools.CustomTool) -> Unit = {},
+    collectibleSets: List<CollectibleSetModel> = emptyList(),
+    onNavigateToSets: (() -> Unit)? = null,
 ) {
     var showCategoryDropdown by remember { mutableStateOf(false) }
 
@@ -147,6 +151,13 @@ fun CatalogTopAppBar(
                 onSetSortQuery = onSetSortQuery,
                 onShowSaveDataset = onShowSaveDatasetDialog,
                 onShowManageDatasets = onShowManageDatasetsDialog,
+                modifier = Modifier.padding(end = 4.dp),
+            )
+            SetSelectorChip(
+                collectibleSets = collectibleSets,
+                searchQuery = searchQuery,
+                onSetSearchQuery = onSetSearchQuery,
+                onNavigateToSets = onNavigateToSets,
                 modifier = Modifier.padding(end = 4.dp),
             )
 

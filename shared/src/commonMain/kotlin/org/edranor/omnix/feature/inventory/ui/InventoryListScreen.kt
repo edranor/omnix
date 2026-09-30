@@ -68,6 +68,7 @@ import org.koin.compose.viewmodel.koinViewModel
  * @param onExportRequested Callback invoked to export current inventory data.
  * @param onQuickSwitch Callback invoked to quick switch databases.
  * @param onBack Optional callback to navigate back to the previous screen when navigated as a sub-flow.
+ * @param onNavigateToSets Optional callback to navigate to the collectible sets screen.
  * @param initialSearchQuery Optional search query to filter inventory upon navigation.
  * @param initialCategoryId Optional category identifier to switch to upon navigation.
  * @param viewModel ViewModel providing inventory list state and actions.
@@ -83,6 +84,7 @@ fun InventoryListScreen(
     onExportRequested: (content: String, defaultFileName: String) -> Unit = { _, _ -> },
     onQuickSwitch: () -> Unit = {},
     onBack: (() -> Unit)? = null,
+    onNavigateToSets: (() -> Unit)? = null,
     initialSearchQuery: String? = null,
     initialCategoryId: String? = null,
     viewModel: InventoryListViewModel = koinViewModel(),
@@ -100,6 +102,7 @@ fun InventoryListScreen(
     val items by viewModel.items.collectAsState(initial = null)
     val totalCount by viewModel.totalItems.collectAsState()
     val databaseTotalItems by viewModel.databaseTotalItems.collectAsState()
+    val collectibleSets by viewModel.collectibleSets.collectAsState()
 
     var showAdvancedSearch by remember { mutableStateOf(false) }
     var showAdvancedSort by remember { mutableStateOf(false) }
@@ -308,6 +311,8 @@ fun InventoryListScreen(
                 },
                 onShowBulkDelete = { showBulkDeleteDialog = true },
                 onBack = onBack,
+                collectibleSets = collectibleSets,
+                onNavigateToSets = onNavigateToSets,
             )
         },
     ) { paddingValues ->

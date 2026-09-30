@@ -8,6 +8,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.catalog.ui.dialogs.BulkAddToInventoryDialog
 import org.edranor.omnix.feature.catalog.ui.dialogs.BulkAddToWishlistDialog
@@ -246,5 +247,60 @@ class CatalogTopAppBarTest {
         composeTestRule.onNodeWithText("All items").performClick()
         composeTestRule.waitForIdle()
         assertTrue(queryCleared)
+    }
+
+    @Test
+    fun testCatalogTopAppBar_displaysSetSelectorChip_andFiltersBySet() {
+        var querySet = ""
+        val sampleSet =
+            CollectibleSetModel(
+                id = "set-1",
+                categoryId = "cat-1",
+                name = "1935 Jubilee",
+                memberItemsCount = 4,
+            )
+
+        composeTestRule.setContent {
+            CatalogTopAppBar(
+                categories =
+                    listOf(
+                        CategoryModel(id = "cat-1", name = "Coins", code = "coins", schemaDefinition = "[]", defaultCatalogId = null),
+                    ),
+                activeCategoryId = "cat-1",
+                savedDatasets = emptyList(),
+                searchQuery = "",
+                sortQuery = "",
+                layoutMode = LayoutMode.TABLE,
+                totalCount = 42L,
+                showSettingsPanel = false,
+                showSearchBar = false,
+                showSortBar = false,
+                onOpenDrawer = {},
+                onQuickSwitch = {},
+                onSetActiveCategory = {},
+                onSetSearchQuery = { querySet = it },
+                onSetSortQuery = {},
+                onSetLayoutMode = {},
+                onShowManageDatasetsDialog = {},
+                onShowSaveDatasetDialog = {},
+                onShowBulkDeleteDialog = {},
+                onSetShowSettingsPanel = {},
+                onSetShowSearchBar = {},
+                onSetShowSortBar = {},
+                onExportCsvClick = {},
+                collectibleSets = listOf(sampleSet),
+            )
+        }
+
+        // Chip shows All Sets
+        composeTestRule.onNodeWithText("All Sets").assertIsDisplayed()
+
+        // Open menu and select 1935 Jubilee
+        composeTestRule.onNodeWithText("All Sets").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("1935 Jubilee").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("set:\"1935 Jubilee\"", querySet)
     }
 }

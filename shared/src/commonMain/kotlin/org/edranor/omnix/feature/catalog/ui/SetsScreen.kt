@@ -23,6 +23,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,6 +47,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CollectionsBookmark
+import androidx.compose.material.icons.outlined.Inventory
+import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -98,6 +101,8 @@ import org.koin.compose.viewmodel.koinViewModel
  *
  * @param onBack Callback invoked to navigate back to the previous screen.
  * @param initialCategoryId Optional initial category ID to filter sets by.
+ * @param onViewInCatalog Optional callback to view set items in Catalog.
+ * @param onViewInInventory Optional callback to view set items in Inventory.
  * @param viewModel Injected [SetsViewModel].
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -105,6 +110,8 @@ import org.koin.compose.viewmodel.koinViewModel
 fun SetsScreen(
     onBack: () -> Unit,
     initialCategoryId: String? = null,
+    onViewInCatalog: ((CollectibleSetModel) -> Unit)? = null,
+    onViewInInventory: ((CollectibleSetModel) -> Unit)? = null,
     viewModel: SetsViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
@@ -207,6 +214,8 @@ fun SetsScreen(
                         SetCard(
                             result = completenessResult,
                             onClick = { viewModel.onIntent(SetsViewModel.Intent.SelectSet(completenessResult.set.id)) },
+                            onViewInCatalog = onViewInCatalog,
+                            onViewInInventory = onViewInInventory,
                         )
                     }
                 }
@@ -258,6 +267,8 @@ fun SetsScreen(
                         viewModel.onIntent(SetsViewModel.Intent.SetAddingFromDataset(true))
                     },
                     onLoadImageBlob = onLoadImageBlob,
+                    onViewInCatalog = onViewInCatalog,
+                    onViewInInventory = onViewInInventory,
                 )
             }
 
@@ -322,6 +333,8 @@ fun SetsScreen(
 private fun SetCard(
     result: SetCompletenessResult,
     onClick: () -> Unit,
+    onViewInCatalog: ((CollectibleSetModel) -> Unit)? = null,
+    onViewInInventory: ((CollectibleSetModel) -> Unit)? = null,
 ) {
     val set = result.set
     Card(
@@ -387,6 +400,36 @@ private fun SetCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            }
+
+            if (onViewInCatalog != null || onViewInInventory != null) {
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (onViewInCatalog != null) {
+                        TextButton(
+                            onClick = { onViewInCatalog(set) },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                        ) {
+                            Icon(Icons.Outlined.MenuBook, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Catalog", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                    if (onViewInInventory != null) {
+                        TextButton(
+                            onClick = { onViewInInventory(set) },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                        ) {
+                            Icon(Icons.Outlined.Inventory, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Inventory", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
                 }
             }
         }
@@ -655,6 +698,8 @@ private fun SetDetailsDialog(
     onRemoveItem: (String) -> Unit,
     onOpenAddFromDataset: () -> Unit,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
+    onViewInCatalog: ((CollectibleSetModel) -> Unit)? = null,
+    onViewInInventory: ((CollectibleSetModel) -> Unit)? = null,
 ) {
     AlertDialog(
         onDismissRequest = onClose,
@@ -925,8 +970,30 @@ private fun SetDetailsDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onClose) {
-                Text("Close")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (onViewInCatalog != null) {
+                    OutlinedButton(onClick = {
+                        onViewInCatalog(set)
+                        onClose()
+                    }) {
+                        Icon(Icons.Outlined.MenuBook, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("View in Catalog")
+                    }
+                }
+                if (onViewInInventory != null) {
+                    OutlinedButton(onClick = {
+                        onViewInInventory(set)
+                        onClose()
+                    }) {
+                        Icon(Icons.Outlined.Inventory, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("View in Inventory")
+                    }
+                }
+                TextButton(onClick = onClose) {
+                    Text("Close")
+                }
             }
         },
     )

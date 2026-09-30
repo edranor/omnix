@@ -67,9 +67,11 @@ import omnix.shared.generated.resources.Res
 import omnix.shared.generated.resources.str
 import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.core.domain.tools.CustomToolType
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 import org.edranor.omnix.ui.components.DatasetSelectorChip
+import org.edranor.omnix.ui.components.SetSelectorChip
 import org.edranor.omnix.ui.components.table.LayoutMode
 
 /**
@@ -102,6 +104,8 @@ fun InventoryTopAppBar(
     onExecuteBulkTool: (CustomTool) -> Unit,
     onShowBulkDelete: () -> Unit,
     onBack: (() -> Unit)? = null,
+    collectibleSets: List<CollectibleSetModel> = emptyList(),
+    onNavigateToSets: (() -> Unit)? = null,
 ) {
     var showCategoryDropdown by remember { mutableStateOf(false) }
 
@@ -197,6 +201,13 @@ fun InventoryTopAppBar(
                 onSetSortQuery = onSetSortQuery,
                 onShowSaveDataset = onShowSaveDataset,
                 onShowManageDatasets = onShowManageDatasets,
+                modifier = Modifier.padding(end = 4.dp),
+            )
+            SetSelectorChip(
+                collectibleSets = collectibleSets,
+                searchQuery = searchQuery,
+                onSetSearchQuery = onSetSearchQuery,
+                onNavigateToSets = onNavigateToSets,
                 modifier = Modifier.padding(end = 4.dp),
             )
 

@@ -54,8 +54,33 @@ enum class ItemDetailsTab(val tabName: String) {
  * Represents the main navigation destinations within the application.
  */
 sealed class AppDestination {
-    /** Destination for the collectible items catalog screen. */
-    data object Catalog : AppDestination()
+    /**
+     * Destination for the collectible items catalog screen.
+     *
+     * @property initialSearchQuery Optional search query to filter catalog upon navigation.
+     * @property initialCategoryId Optional category identifier to switch to upon navigation.
+     */
+    open class Catalog(
+        open val initialSearchQuery: String? = null,
+        open val initialCategoryId: String? = null,
+    ) : AppDestination() {
+        companion object : Catalog(null, null)
+
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is Catalog) return false
+            return initialSearchQuery == other.initialSearchQuery &&
+                initialCategoryId == other.initialCategoryId
+        }
+
+        override fun hashCode(): Int {
+            var result = initialSearchQuery?.hashCode() ?: 0
+            result = 31 * result + (initialCategoryId?.hashCode() ?: 0)
+            return result
+        }
+
+        override fun toString(): String = "Catalog(initialSearchQuery=$initialSearchQuery, initialCategoryId=$initialCategoryId)"
+    }
 
     /**
      * Destination for collectible sets, series, completeness tracking, and set valuation.

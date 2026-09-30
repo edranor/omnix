@@ -200,6 +200,8 @@ object QueryColumnRegistry {
                 listOf("IS NULL", "IS NOT NULL", "LIKE", "NOT LIKE", "INCLUDES"),
             ),
             SearchFieldDefinition("Item", "Dataset ID", "dataset_id", "dataset_id", listOf("dataset_id"), QueryFieldScope.ITEM, false),
+            SearchFieldDefinition("Item", "Set", "set", "set", listOf("set", "set_name", "collectible_set"), QueryFieldScope.ITEM, true),
+            SearchFieldDefinition("Item", "Set ID", "set_id", "set_id", listOf("set_id"), QueryFieldScope.ITEM, false),
             SearchFieldDefinition("Item", "Details", "details", "details", listOf("details"), QueryFieldScope.ITEM, false),
             SearchFieldDefinition(
                 "Country",

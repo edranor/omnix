@@ -1,0 +1,303 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowDropDown
+import androidx.compose.material.icons.outlined.AutoAwesomeMosaic
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
+
+/**
+ * Visual pill and dropdown selector for filtering items by collectible sets in the top app bar.
+ *
+ * When a set filter is active, displays a colored pill with set name and a 1-click clear button.
+ * When no set filter is active, displays an "All Sets" selector for choosing from available sets.
+ *
+ * @param collectibleSets List of collectible sets available for the active category.
+ * @param searchQuery Current search query filter string.
+ * @param onSetSearchQuery Callback to update or clear the search query filter.
+ * @param modifier Optional modifier for the component.
+ * @param onNavigateToSets Optional callback to navigate to the Sets management screen.
+ */
+@Composable
+fun SetSelectorChip(
+    collectibleSets: List<CollectibleSetModel>,
+    searchQuery: String,
+    onSetSearchQuery: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    onNavigateToSets: (() -> Unit)? = null,
+) {
+    val currentSet = findActiveSet(collectibleSets, searchQuery)
+    val isSetActive = currentSet != null
+
+    var showMenu by remember { mutableStateOf(false) }
+
+    val containerColor =
+        if (isSetActive) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+        }
+
+    val contentColor =
+        if (isSetActive) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        }
+
+    val border =
+        if (!isSetActive) {
+            BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+        } else {
+            null
+        }
+
+    val labelText =
+        if (currentSet != null) {
+            "Set: ${currentSet.name} (${currentSet.memberItemsCount})"
+        } else {
+            "All Sets"
+        }
+
+    Box(modifier = modifier) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = containerColor,
+            contentColor = contentColor,
+            border = border,
+            modifier = Modifier.height(32.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier =
+                    Modifier
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { showMenu = true }
+                        .padding(start = 10.dp, end = if (isSetActive) 4.dp else 8.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Folder,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = labelText,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (isSetActive) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (isSetActive) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier =
+                            Modifier
+                                .size(24.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    clearSetFilter(searchQuery, currentSet, onSetSearchQuery)
+                                },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "Clear set filter",
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                } else {
+                    Icon(
+                        imageVector = Icons.Outlined.ArrowDropDown,
+                        contentDescription = "Select set",
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
+
+        DropdownMenu(
+            expanded = showMenu,
+            onDismissRequest = { showMenu = false },
+        ) {
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        text = "All sets",
+                        fontWeight = if (!isSetActive) FontWeight.Bold else FontWeight.Normal,
+                    )
+                },
+                leadingIcon = {
+                    if (!isSetActive) {
+                        Icon(imageVector = Icons.Outlined.Check, contentDescription = null)
+                    } else {
+                        Icon(imageVector = Icons.Outlined.Folder, contentDescription = null)
+                    }
+                },
+                onClick = {
+                    showMenu = false
+                    clearSetFilter(searchQuery, currentSet, onSetSearchQuery)
+                },
+            )
+
+            if (collectibleSets.isNotEmpty()) {
+                HorizontalDivider()
+            }
+
+            collectibleSets.forEach { set ->
+                val isSelected = set.id == currentSet?.id
+                DropdownMenuItem(
+                    text = {
+                        Row(
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = set.name,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            Text(
+                                text = " (${set.memberItemsCount})",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    },
+                    leadingIcon = {
+                        if (isSelected) {
+                            Icon(imageVector = Icons.Outlined.Check, contentDescription = null)
+                        } else {
+                            Icon(imageVector = Icons.Outlined.Folder, contentDescription = null)
+                        }
+                    },
+                    onClick = {
+                        showMenu = false
+                        applySetFilter(searchQuery, set.name, onSetSearchQuery)
+                    },
+                )
+            }
+
+            if (onNavigateToSets != null) {
+                HorizontalDivider()
+                DropdownMenuItem(
+                    text = { Text("Manage Sets...") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.AutoAwesomeMosaic,
+                            contentDescription = null,
+                        )
+                    },
+                    onClick = {
+                        showMenu = false
+                        onNavigateToSets()
+                    },
+                )
+            }
+        }
+    }
+}
+
+private fun findActiveSet(
+    collectibleSets: List<CollectibleSetModel>,
+    searchQuery: String,
+): CollectibleSetModel? {
+    if (searchQuery.isBlank()) return null
+    return collectibleSets.find { set ->
+        searchQuery.equals("set:\"${set.name}\"", ignoreCase = true) ||
+            searchQuery.equals("set:${set.name}", ignoreCase = true) ||
+            searchQuery.equals("set_id:\"${set.id}\"", ignoreCase = true) ||
+            searchQuery.equals("set_id:${set.id}", ignoreCase = true) ||
+            searchQuery.contains("set:\"${set.name}\"", ignoreCase = true) ||
+            searchQuery.contains("set:${set.name}", ignoreCase = true)
+    }
+}
+
+private fun applySetFilter(
+    currentQuery: String,
+    setName: String,
+    onSetSearchQuery: (String) -> Unit,
+) {
+    val setToken = "set:\"$setName\""
+    val clean = currentQuery.trim()
+    if (clean.isBlank()) {
+        onSetSearchQuery(setToken)
+        return
+    }
+
+    // Replace any existing set:"..." or set:... token if present
+    val setRegex = Regex("set:\\s*(\"[^\"]*\"|\\S+)", RegexOption.IGNORE_CASE)
+    if (setRegex.containsMatchIn(clean)) {
+        val replaced = clean.replace(setRegex, setToken).trim()
+        onSetSearchQuery(replaced)
+    } else {
+        onSetSearchQuery("$clean AND $setToken")
+    }
+}
+
+private fun clearSetFilter(
+    currentQuery: String,
+    activeSet: CollectibleSetModel?,
+    onSetSearchQuery: (String) -> Unit,
+) {
+    if (activeSet == null || currentQuery.isBlank()) {
+        onSetSearchQuery("")
+        return
+    }
+
+    val setRegex = Regex("set:\\s*(\"[^\"]*\"|\\S+)", RegexOption.IGNORE_CASE)
+    var updated = currentQuery.replace(setRegex, "").trim()
+    // Clean up dangling AND / OR operators
+    updated = updated.replace(Regex("^\\s*(AND|OR)\\s+", RegexOption.IGNORE_CASE), "")
+    updated = updated.replace(Regex("\\s+(AND|OR)\\s*$", RegexOption.IGNORE_CASE), "")
+    updated = updated.replace(Regex("\\s+(AND|OR)\\s+(AND|OR)\\s+", RegexOption.IGNORE_CASE), " AND ")
+    onSetSearchQuery(updated.trim())
+}

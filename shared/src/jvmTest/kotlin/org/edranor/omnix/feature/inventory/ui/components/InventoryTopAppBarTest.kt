@@ -22,10 +22,12 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 import org.junit.Rule
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
@@ -89,5 +91,60 @@ class InventoryTopAppBarTest {
         composeTestRule.onNodeWithText("All items").performClick()
         composeTestRule.waitForIdle()
         assertTrue(queryCleared)
+    }
+
+    @Test
+    fun testInventoryTopAppBar_displaysSetSelectorChip_andFiltersBySet() {
+        var querySet = ""
+        val sampleSet =
+            CollectibleSetModel(
+                id = "set-1",
+                categoryId = "cat-1",
+                name = "Wilding Definitives",
+                memberItemsCount = 18,
+            )
+
+        composeTestRule.setContent {
+            InventoryTopAppBar(
+                categories =
+                    listOf(
+                        CategoryModel(id = "cat-1", name = "Stamps", code = "stamps", schemaDefinition = "[]", defaultCatalogId = null),
+                    ),
+                activeCategoryId = "cat-1",
+                savedDatasets = emptyList(),
+                searchQuery = "",
+                sortQuery = "",
+                totalCount = 18L,
+                customTools = emptyList(),
+                onOpenDrawer = {},
+                onQuickSwitch = {},
+                onSetActiveCategory = {},
+                onSetSearchQuery = { querySet = it },
+                onSetSortQuery = {},
+                onShowManageDatasets = {},
+                onShowSaveDataset = {},
+                onToggleSearchBar = {},
+                onToggleSortBar = {},
+                onToggleSettingsPanel = {},
+                onSetLayoutMode = {},
+                onShowBulkStatus = {},
+                onShowBulkTransferLocation = {},
+                onBulkAddToPageSet = {},
+                onExecuteBulkTool = {},
+                onShowBulkDelete = {},
+                collectibleSets = listOf(sampleSet),
+            )
+        }
+
+        // Chip shows All Sets
+        composeTestRule.onNodeWithText("All Sets").assertIsDisplayed()
+
+        // Open menu and select Wilding Definitives
+        composeTestRule.onNodeWithText("All Sets").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithText("Wilding Definitives").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("set:\"Wilding Definitives\"", querySet)
     }
 }

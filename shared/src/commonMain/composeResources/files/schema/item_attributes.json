@@ -956,6 +956,54 @@
     "in_reports": false
   },
   {
+    "external_name": "set",
+    "internal_name": "set",
+    "display_label": "Set",
+    "canonical_field": "set",
+    "type": "string",
+    "scope": "ITEM",
+    "entity_group": "Item",
+    "section": "Core Collectible Attributes",
+    "sql_expression": "set",
+    "table_name": "reference_item_view",
+    "aliases": [
+      "set",
+      "set_name",
+      "collectible_set"
+    ],
+    "user_facing": true,
+    "in_reports": false,
+    "description": "Name of the collectible set or series",
+    "operators": [
+      "=",
+      "!=",
+      "IN",
+      "NOT IN",
+      "IS NULL",
+      "IS NOT NULL",
+      "LIKE",
+      "NOT LIKE",
+      "INCLUDES"
+    ]
+  },
+  {
+    "external_name": "set_id",
+    "internal_name": "setId",
+    "display_label": "Set ID",
+    "canonical_field": "set_id",
+    "type": "string",
+    "scope": "ITEM",
+    "entity_group": "Item",
+    "section": "Core Collectible Attributes",
+    "sql_expression": "set_id",
+    "table_name": "reference_item_view",
+    "aliases": [
+      "set_id"
+    ],
+    "user_facing": false,
+    "in_reports": false
+  },
+  {
     "external_name": "country_display_name",
     "internal_name": "countryDisplayName",
     "display_label": "Display Name",

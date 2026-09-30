@@ -319,4 +319,80 @@ class DynamicQueryBuilderTest {
         assertEquals("Stamp", builder.binds[3])
         assertEquals("Definitive", builder.binds[4])
     }
+
+    @Test
+    fun testBuildWhereClauseSetInCatalog() {
+        val builder = DynamicQueryBuilder(isInventoryQuery = false)
+        val ast = org.edranor.omnix.domain.query.QueryParser("set:\"Wilding Definitives\"").parse()
+        val sql = builder.buildWhereClause(ast, null)
+
+        val expectedSubquery =
+            "id IN (SELECT csi.reference_item_id FROM collectible_set_item csi " +
+                "JOIN collectible_set cs ON csi.set_id = cs.id WHERE cs.name = ?)"
+        assertTrue(sql.contains(expectedSubquery))
+        assertEquals("Wilding Definitives", builder.binds[0])
+    }
+
+    @Test
+    fun testBuildWhereClauseSetInInventory() {
+        val builder = DynamicQueryBuilder(isInventoryQuery = true)
+        val ast = org.edranor.omnix.domain.query.QueryParser("set:\"Wilding Definitives\"").parse()
+        val sql = builder.buildWhereClause(ast, null)
+
+        val expectedSubquery =
+            "reference_item_id IN (SELECT csi.reference_item_id FROM collectible_set_item csi " +
+                "JOIN collectible_set cs ON csi.set_id = cs.id WHERE cs.name = ?)"
+        assertTrue(sql.contains(expectedSubquery))
+        assertEquals("Wilding Definitives", builder.binds[0])
+    }
+
+    @Test
+    fun testBuildWhereClauseSetPatternLike() {
+        val builder = DynamicQueryBuilder()
+        val ast = org.edranor.omnix.domain.query.QueryParser("set LIKE \"Wilding%\"").parse()
+        val sql = builder.buildWhereClause(ast, null)
+
+        val expectedSubquery =
+            "id IN (SELECT csi.reference_item_id FROM collectible_set_item csi " +
+                "JOIN collectible_set cs ON csi.set_id = cs.id WHERE cs.name LIKE ?)"
+        assertTrue(sql.contains(expectedSubquery))
+        assertEquals("Wilding%", builder.binds[0])
+    }
+
+    @Test
+    fun testBuildWhereClauseSetInList() {
+        val builder = DynamicQueryBuilder()
+        val ast = org.edranor.omnix.domain.query.QueryParser("set IN (\"Set A\", \"Set B\")").parse()
+        val sql = builder.buildWhereClause(ast, null)
+
+        val expectedSubquery =
+            "id IN (SELECT csi.reference_item_id FROM collectible_set_item csi " +
+                "JOIN collectible_set cs ON csi.set_id = cs.id WHERE cs.name IN (?, ?))"
+        assertTrue(sql.contains(expectedSubquery))
+        assertEquals("Set A", builder.binds[0])
+        assertEquals("Set B", builder.binds[1])
+    }
+
+    @Test
+    fun testBuildWhereClauseSetId() {
+        val builder = DynamicQueryBuilder(isInventoryQuery = false)
+        val ast = org.edranor.omnix.domain.query.QueryParser("set_id = \"set_123\"").parse()
+        val sql = builder.buildWhereClause(ast, null)
+
+        val expectedSubquery =
+            "id IN (SELECT reference_item_id FROM collectible_set_item WHERE set_id = ?)"
+        assertTrue(sql.contains(expectedSubquery))
+        assertEquals("set_123", builder.binds[0])
+    }
+
+    @Test
+    fun testBuildWhereClauseSetNullCheck() {
+        val builder = DynamicQueryBuilder()
+        val ast = org.edranor.omnix.domain.query.QueryParser("set IS NULL").parse()
+        val sql = builder.buildWhereClause(ast, null)
+
+        val expectedSubquery =
+            "id NOT IN (SELECT reference_item_id FROM collectible_set_item)"
+        assertTrue(sql.contains(expectedSubquery))
+    }
 }

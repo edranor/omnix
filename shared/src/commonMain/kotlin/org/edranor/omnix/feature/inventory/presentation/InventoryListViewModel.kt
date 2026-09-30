@@ -27,9 +27,11 @@ import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.core.domain.tools.CustomToolsManager
 import org.edranor.omnix.domain.query.SortExpr
 import org.edranor.omnix.domain.repository.SettingsRepository
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.CoreSchemaManager
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository
@@ -90,6 +92,7 @@ data class InventoryListViewState(
  * @param queryFilterCoordinator Coordinator managing search, sort, and category filtering.
  * @param customToolActionCoordinator Coordinator managing custom tool execution workflows.
  * @param savedDatasetsRepository Optional repository for managing saved datasets.
+ * @param setRepository Optional repository for querying collectible sets.
  */
 class InventoryListViewModel(
     private val repository: InventoryRepository,
@@ -106,9 +109,11 @@ class InventoryListViewModel(
         QueryFilterCoordinator(settingsRepository),
     private val customToolActionCoordinator: CustomToolActionCoordinator? = null,
     savedDatasetsRepository: SavedDatasetsRepository? = null,
+    setRepository: CollectibleSetRepository? = null,
 ) : ViewModel() {
     private val imageRepository: ImageRepository? = imageRepository
     private val savedDatasetsRepository: SavedDatasetsRepository? = savedDatasetsRepository
+    private val setRepository: CollectibleSetRepository? = setRepository
 
     private val _uiEvents = MutableSharedFlow<String>()
     val uiEvents: SharedFlow<String> = _uiEvents.asSharedFlow()
@@ -119,6 +124,19 @@ class InventoryListViewModel(
      * Observable state flow representing current inventory list UI state.
      */
     val state: StateFlow<InventoryListViewState> = _state.asStateFlow()
+
+    val collectibleSets: StateFlow<List<CollectibleSetModel>> =
+        _state
+            .map { it.activeCategoryId }
+            .distinctUntilChanged()
+            .flatMapLatest { catId ->
+                if (catId != null) {
+                    setRepository?.getSetsByCategory(catId) ?: flowOf(emptyList())
+                } else {
+                    setRepository?.getAllSets() ?: flowOf(emptyList())
+                }
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val locations: StateFlow<List<LocationModel>> =

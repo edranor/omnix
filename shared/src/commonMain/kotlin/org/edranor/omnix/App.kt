@@ -210,6 +210,16 @@ fun App(
                                 },
                                 onExportCsvRequested = onExportRequested,
                                 onQuickSwitch = { navigationStack.replaceCurrent(AppDestination.Inventory()) },
+                                onNavigateToSets = {
+                                    navigationStack.navigateTo(
+                                        AppDestination.Sets(
+                                            initialCategoryId = dest.initialCategoryId,
+                                            returnDestination = dest,
+                                        ),
+                                    )
+                                },
+                                initialSearchQuery = dest.initialSearchQuery,
+                                initialCategoryId = dest.initialCategoryId,
                             )
 
                         is AppDestination.Inventory ->
@@ -232,6 +242,14 @@ fun App(
                                         ),
                                     )
                                 },
+                                onNavigateToSets = {
+                                    navigationStack.navigateTo(
+                                        AppDestination.Sets(
+                                            initialCategoryId = dest.initialCategoryId,
+                                            returnDestination = dest,
+                                        ),
+                                    )
+                                },
                                 initialSearchQuery = dest.initialSearchQuery,
                                 initialCategoryId = dest.initialCategoryId,
                                 onExportRequested = onExportRequested,
@@ -243,6 +261,23 @@ fun App(
                                     navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
                                 },
                                 initialCategoryId = dest.initialCategoryId,
+                                onViewInCatalog = { set ->
+                                    navigationStack.navigateTo(
+                                        AppDestination.Catalog(
+                                            initialSearchQuery = "set:\"${set.name}\"",
+                                            initialCategoryId = set.categoryId,
+                                        ),
+                                    )
+                                },
+                                onViewInInventory = { set ->
+                                    navigationStack.navigateTo(
+                                        AppDestination.Inventory(
+                                            initialSearchQuery = "set:\"${set.name}\"",
+                                            initialCategoryId = set.categoryId,
+                                            returnDestination = dest,
+                                        ),
+                                    )
+                                },
                             )
                         is AppDestination.ReferenceData ->
                             ReferenceDataScreen(

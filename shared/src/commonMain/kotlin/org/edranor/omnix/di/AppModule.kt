@@ -131,6 +131,7 @@ val appModule =
                 queryFilterCoordinator = get(),
                 bulkInventoryOperationsUseCase = get(),
                 customToolActionCoordinator = get(),
+                setRepository = getOrNull(),
             )
         }
         factory {
@@ -226,6 +227,7 @@ val appModule =
                 queryFilterCoordinator = get(),
                 customToolActionCoordinator = get(),
                 savedDatasetsRepository = get(),
+                setRepository = getOrNull(),
             )
         }
         factory {

@@ -83,6 +83,15 @@ class DynamicQueryBuilder(
                 sql.append(")")
             }
             is QueryExpr.Condition -> {
+                if (isSetField(expr.field)) {
+                    buildSetCondition(expr.operator, expr.value)
+                    return
+                }
+                if (isSetIdField(expr.field)) {
+                    buildSetIdCondition(expr.operator, expr.value)
+                    return
+                }
+
                 val column = mapFieldToColumn(expr.field)
                 if (column == null) {
                     // Unknown field, always false
@@ -329,6 +338,121 @@ class DynamicQueryBuilder(
         }
     }
 
+    private fun isSetField(field: String): Boolean {
+        val clean = field.trim().removeSurrounding("`").removeSurrounding("\"").trim().lowercase()
+        return clean == "set" || clean == "set_name" || clean == "setname" || clean == "collectible_set"
+    }
+
+    private fun isSetIdField(field: String): Boolean {
+        val clean = field.trim().removeSurrounding("`").removeSurrounding("\"").trim().lowercase()
+        return clean == "set_id" || clean == "setid"
+    }
+
+    private fun buildSetCondition(
+        operator: String,
+        value: Any,
+    ) {
+        val targetRefId = if (isInventoryQuery) "reference_item_id" else "id"
+        val upperOp = operator.uppercase()
+
+        when {
+            upperOp == "IS NULL" -> {
+                sql.append("$targetRefId NOT IN (SELECT reference_item_id FROM collectible_set_item)")
+            }
+            upperOp == "IS NOT NULL" -> {
+                sql.append("$targetRefId IN (SELECT reference_item_id FROM collectible_set_item)")
+            }
+            upperOp == "IN" && value is List<*> -> {
+                if (value.isEmpty()) {
+                    sql.append("0")
+                } else {
+                    sql.append(
+                        "$targetRefId IN (SELECT csi.reference_item_id FROM collectible_set_item csi JOIN collectible_set cs ON csi.set_id = cs.id WHERE cs.name IN (",
+                    )
+                    sql.append(value.joinToString(", ") { "?" })
+                    binds.addAll(value.filterNotNull())
+                    sql.append("))")
+                }
+            }
+            upperOp == "NOT IN" && value is List<*> -> {
+                if (value.isEmpty()) {
+                    sql.append("1=1")
+                } else {
+                    sql.append(
+                        "($targetRefId NOT IN (SELECT csi.reference_item_id FROM collectible_set_item csi JOIN collectible_set cs ON csi.set_id = cs.id WHERE cs.name IN (",
+                    )
+                    sql.append(value.joinToString(", ") { "?" })
+                    binds.addAll(value.filterNotNull())
+                    sql.append(")))")
+                }
+            }
+            upperOp in PATTERN_OPERATORS -> {
+                sql.append(
+                    "$targetRefId IN (SELECT csi.reference_item_id FROM collectible_set_item csi JOIN collectible_set cs ON csi.set_id = cs.id WHERE ",
+                )
+                appendPatternCondition("cs.name", upperOp, value)
+                sql.append(")")
+            }
+            operator == "!=" || operator == "<>" -> {
+                sql.append(
+                    "($targetRefId NOT IN (SELECT csi.reference_item_id FROM collectible_set_item csi JOIN collectible_set cs ON csi.set_id = cs.id WHERE cs.name = ?))",
+                )
+                binds.add(value)
+            }
+            else -> {
+                sql.append(
+                    "$targetRefId IN (SELECT csi.reference_item_id FROM collectible_set_item csi JOIN collectible_set cs ON csi.set_id = cs.id WHERE cs.name = ?)",
+                )
+                binds.add(value)
+            }
+        }
+    }
+
+    private fun buildSetIdCondition(
+        operator: String,
+        value: Any,
+    ) {
+        val targetRefId = if (isInventoryQuery) "reference_item_id" else "id"
+        val upperOp = operator.uppercase()
+
+        when {
+            upperOp == "IS NULL" -> {
+                sql.append("$targetRefId NOT IN (SELECT reference_item_id FROM collectible_set_item)")
+            }
+            upperOp == "IS NOT NULL" -> {
+                sql.append("$targetRefId IN (SELECT reference_item_id FROM collectible_set_item)")
+            }
+            upperOp == "IN" && value is List<*> -> {
+                if (value.isEmpty()) {
+                    sql.append("0")
+                } else {
+                    sql.append("$targetRefId IN (SELECT reference_item_id FROM collectible_set_item WHERE set_id IN (")
+                    sql.append(value.joinToString(", ") { "?" })
+                    binds.addAll(value.filterNotNull())
+                    sql.append("))")
+                }
+            }
+            upperOp == "NOT IN" && value is List<*> -> {
+                if (value.isEmpty()) {
+                    sql.append("1=1")
+                } else {
+                    sql.append("($targetRefId NOT IN (SELECT reference_item_id FROM collectible_set_item WHERE set_id IN (")
+                    sql.append(value.joinToString(", ") { "?" })
+                    binds.addAll(value.filterNotNull())
+                    sql.append(")))")
+                }
+            }
+            operator == "!=" || operator == "<>" -> {
+                sql.append("($targetRefId NOT IN (SELECT reference_item_id FROM collectible_set_item WHERE set_id = ?))")
+                binds.add(value)
+            }
+            else -> {
+                sql.append("$targetRefId IN (SELECT reference_item_id FROM collectible_set_item WHERE set_id = ?)")
+                binds.add(value)
+            }
+        }
+    }
+
     private fun appendStandardCondition(
         column: String,
         operator: String,
@@ -352,6 +476,14 @@ class DynamicQueryBuilder(
     fun mapFieldToColumn(field: String): String? {
         val cleanField = field.trim().removeSurrounding("`").removeSurrounding("\"").trim()
         if (cleanField.isBlank()) return null
+        if (isSetField(cleanField)) {
+            val targetRefId = if (isInventoryQuery) "reference_item_id" else "id"
+            return "(SELECT cs.name FROM collectible_set_item csi JOIN collectible_set cs ON csi.set_id = cs.id WHERE csi.reference_item_id = $targetRefId LIMIT 1)"
+        }
+        if (isSetIdField(cleanField)) {
+            val targetRefId = if (isInventoryQuery) "reference_item_id" else "id"
+            return "(SELECT set_id FROM collectible_set_item WHERE reference_item_id = $targetRefId LIMIT 1)"
+        }
         val coreMapping =
             org.edranor.omnix.feature.catalog.domain.CoreSchemaManager.DEFAULT_SCHEMA.find {
                 it.name.equals(cleanField, ignoreCase = true) ||

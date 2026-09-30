@@ -60,7 +60,13 @@ import org.koin.compose.viewmodel.koinViewModel
  * @param onViewItem Callback invoked to view an item's details, optionally starting in edit mode.
  * @param onImportRequested Callback invoked when the user requests to import data.
  * @param onExportCsvRequested Callback invoked to export data to CSV.
+ * @param onCloseRequest Callback invoked to request closing or exiting.
+ * @param onQuickSwitch Callback invoked to quick switch databases.
+ * @param onNavigateToSets Optional callback to navigate to sets screen.
+ * @param initialSearchQuery Optional search query to filter catalog upon navigation.
+ * @param initialCategoryId Optional category identifier to switch to upon navigation.
  * @param viewModel The view model managing catalog data and state.
+ * @param datasetsViewModel The view model managing saved datasets.
  * @param layoutViewModel The view model managing UI layout preferences.
  */
 @Suppress("ktlint:standard:function-naming", "FunctionName")
@@ -73,6 +79,9 @@ fun CatalogScreen(
     onExportCsvRequested: (String, String) -> Unit,
     onCloseRequest: () -> Unit = {},
     onQuickSwitch: () -> Unit = {},
+    onNavigateToSets: (() -> Unit)? = null,
+    initialSearchQuery: String? = null,
+    initialCategoryId: String? = null,
     viewModel: CatalogViewModel = koinViewModel(),
     datasetsViewModel: org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel = koinViewModel(),
     layoutViewModel: CatalogLayoutViewModel = koinViewModel(),
@@ -85,6 +94,7 @@ fun CatalogScreen(
     val databaseTotalItems = state.databaseTotalItems
     val activeDatabaseName = state.activeDatabaseName
     val savedDatasets by datasetsViewModel.savedDatasets.collectAsState()
+    val collectibleSets by viewModel.collectibleSets.collectAsState()
 
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -108,6 +118,19 @@ fun CatalogScreen(
     LaunchedEffect(Unit) {
         viewModel.uiEvents.collect { message ->
             snackbarHostState.showSnackbar(message)
+        }
+    }
+
+    LaunchedEffect(initialSearchQuery, initialCategoryId) {
+        if (!initialCategoryId.isNullOrBlank()) {
+            viewModel.processIntent(
+                org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetActiveCategory(initialCategoryId),
+            )
+        }
+        if (initialSearchQuery != null) {
+            viewModel.processIntent(
+                org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSearchQuery(initialSearchQuery),
+            )
         }
     }
     val layoutMode = layoutState.layoutMode
@@ -296,6 +319,8 @@ fun CatalogScreen(
                         viewModel.executeToolOnMultiple(tool, currentItems)
                     }
                 },
+                collectibleSets = collectibleSets,
+                onNavigateToSets = onNavigateToSets,
             )
         },
     ) { padding ->

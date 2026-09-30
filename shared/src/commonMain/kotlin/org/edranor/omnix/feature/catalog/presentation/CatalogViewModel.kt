@@ -24,6 +24,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,6 +35,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.scan
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.domain.tools.CustomTool
@@ -41,10 +43,12 @@ import org.edranor.omnix.core.domain.tools.CustomToolsManager
 import org.edranor.omnix.data.repository.DatabaseSettingsEventBus
 import org.edranor.omnix.domain.query.SortQueryState
 import org.edranor.omnix.domain.repository.SettingsRepository
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.CoreSchemaManager
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.VariantType
+import org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.VariantsRepository
@@ -82,6 +86,7 @@ import org.edranor.omnix.ui.components.table.LayoutMode
  * @param queryFilterCoordinator Coordinator managing search, sort, and category filtering.
  * @param bulkInventoryOperationsUseCase Use case managing bulk addition to inventory or wishlist.
  * @param customToolActionCoordinator Coordinator managing custom tool execution workflows.
+ * @param setRepository Optional repository for loading collectible sets.
  */
 @Suppress("TooManyFunctions")
 class CatalogViewModel(
@@ -105,11 +110,25 @@ class CatalogViewModel(
         QueryFilterCoordinator(settingsRepository),
     private val bulkInventoryOperationsUseCase: BulkInventoryOperationsUseCase? = null,
     private val customToolActionCoordinator: CustomToolActionCoordinator? = null,
+    private val setRepository: CollectibleSetRepository? = null,
 ) : ViewModel() {
     private val variantsRepository: VariantsRepository? = variantsRepository
     private val imageRepository: ImageRepository? = imageRepository
     private val _state = MutableStateFlow(CatalogViewState())
     val state: StateFlow<CatalogViewState> = _state.asStateFlow()
+
+    val collectibleSets: StateFlow<List<CollectibleSetModel>> =
+        _state
+            .map { it.activeCategoryId }
+            .distinctUntilChanged()
+            .flatMapLatest { catId ->
+                if (catId != null) {
+                    setRepository?.getSetsByCategory(catId) ?: flowOf(emptyList())
+                } else {
+                    setRepository?.getAllSets() ?: flowOf(emptyList())
+                }
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val locations: Flow<List<LocationModel>> =
         _state
