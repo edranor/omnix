@@ -148,7 +148,7 @@ object ReportTriggerRegistry {
         return try {
             val content =
                 runBlocking {
-                    Res.readBytes("files/reports/report_trigger_events.json").decodeToString()
+                    Res.readBytes("files/automation/report_trigger_events.json").decodeToString()
                 }
             val parsed = json.decodeFromString<List<TriggerEventDefinition>>(content)
             cachedDefinitions = parsed
