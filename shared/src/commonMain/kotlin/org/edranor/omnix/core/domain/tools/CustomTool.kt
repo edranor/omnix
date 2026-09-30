@@ -18,7 +18,7 @@ enum class CustomToolType {
     /** Open an external web browser URL with encoded template parameters. */
     WEB_URL,
 
-    /** Execute a local JavaScript plugin script within the engine. */
+    /** Execute an external command-line plugin via JSON IPC. */
     LOCAL_PLUGIN,
 }
 
