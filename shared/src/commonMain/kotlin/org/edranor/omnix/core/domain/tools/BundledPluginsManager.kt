@@ -41,6 +41,7 @@ class BundledPluginsManager(
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val manifestResourcePath: String = "files/plugins/manifest.json",
 ) {
+    @kotlin.concurrent.Volatile
     private var cachedDefinitions: List<BuiltInPluginDefinition>? = null
     private val mutex = Mutex()
 
@@ -57,12 +58,14 @@ class BundledPluginsManager(
                 val definitions =
                     try {
                         val raw = Res.readBytes(manifestResourcePath).decodeToString()
-                        json.decodeFromString<List<BuiltInPluginDefinition>>(raw)
+                        val parsed = json.decodeFromString<List<BuiltInPluginDefinition>>(raw)
+                        cachedDefinitions = parsed
+                        parsed
                     } catch (e: Exception) {
                         println("BundledPluginsManager: Failed to load or parse plugins manifest: ${e.message}")
+                        e.printStackTrace()
                         emptyList()
                     }
-                cachedDefinitions = definitions
                 definitions
             }
         }
@@ -77,13 +80,12 @@ class BundledPluginsManager(
         withContext(dispatcher) {
             val plugins = getAvailablePlugins()
             val targetDir = fileSystemManager.getDefaultPluginsDir()
+            val allFiles = plugins.flatMap { it.files }.distinct()
             var extractedCount = 0
 
-            for (plugin in plugins) {
-                for (relPath in plugin.files) {
-                    if (extractFile(targetDir, relPath, overwrite)) {
-                        extractedCount++
-                    }
+            for (relPath in allFiles) {
+                if (extractFile(targetDir, relPath, overwrite)) {
+                    extractedCount++
                 }
             }
             extractedCount
@@ -100,9 +102,14 @@ class BundledPluginsManager(
             }
             try {
                 val bytes = Res.readBytes("files/plugins/$relPath")
-                fileSystemManager.writeBinaryFile(targetDir, relPath, bytes)
+                val success = fileSystemManager.writeBinaryFile(targetDir, relPath, bytes)
+                if (!success) {
+                    println("BundledPluginsManager: Failed to write $relPath to $targetDir")
+                }
+                success
             } catch (e: Exception) {
                 println("BundledPluginsManager: Failed to extract $relPath: ${e.message}")
+                e.printStackTrace()
                 false
             }
         }
