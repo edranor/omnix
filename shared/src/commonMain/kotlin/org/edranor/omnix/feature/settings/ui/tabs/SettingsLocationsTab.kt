@@ -19,7 +19,6 @@ package org.edranor.omnix.feature.settings.ui.tabs
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -30,10 +29,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.settings.presentation.SettingsViewState
@@ -49,7 +46,6 @@ fun SettingsLocationsTab(
     onSelectDirectory: (title: String, current: String, onSelected: (String) -> Unit) -> Unit,
     onUpdateDefaultDatabaseLocation: (String) -> Unit,
     onUpdateDefaultBackupLocation: (String) -> Unit,
-    onUpdateBackupOnExit: (Boolean) -> Unit,
     onUpdateDefaultImportLocation: (String) -> Unit,
     onUpdateDefaultExportLocation: (String) -> Unit,
     onUpdateEditorDocumentsLocation: (String) -> Unit,
@@ -134,28 +130,6 @@ fun SettingsLocationsTab(
                         }
                     },
                 )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = Dimens.paddingSmall),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = Dimens.paddingMedium)) {
-                        Text(
-                            text = "Backup on Exit",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Text(
-                            text = "Automatically create a timestamped backup copy whenever the application closes.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(
-                        checked = state.backupOnExit,
-                        onCheckedChange = onUpdateBackupOnExit,
-                    )
-                }
 
                 Text(
                     text = "Import Location (Incoming Files)",

@@ -298,4 +298,28 @@ class ReferenceDataOverridesManagerTest {
         assertEquals("Stanley Gibbons Custom", sg.name)
         assertTrue(sg.isPricingCatalog)
     }
+
+    @Test
+    fun testExternalOverrideFallsBackToDefaultCurrenciesWhenEmpty() {
+        val tempDir = kotlin.io.path.createTempDirectory("refdata_fallback_test").toFile()
+        try {
+            val legacyJson =
+                """
+                {
+                  "publishers": [
+                    { "code": "Col", "name": "Colnect", "isPricingCatalog": false }
+                  ]
+                }
+                """.trimIndent()
+            java.io.File(tempDir, "colnect_reference_data.json").writeText(legacyJson)
+
+            val loadedColnect = manager.getOverrides("colnect_reference_data.json", tempDir.absolutePath)
+            assertEquals(1, loadedColnect.publishers.size)
+            assertEquals("Col", loadedColnect.publishers.first().code)
+            assertTrue(loadedColnect.currencies.isNotEmpty(), "Currencies should fall back to default blueprint")
+            kotlin.test.assertNotNull(loadedColnect.currencies.find { it.code == "GBP" })
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
 }

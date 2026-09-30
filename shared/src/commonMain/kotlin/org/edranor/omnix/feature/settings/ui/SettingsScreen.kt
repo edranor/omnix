@@ -190,6 +190,9 @@ fun SettingsScreen(
                             onUpdateTextEditorPath = {
                                 viewModel.processIntent(SettingsViewModel.Intent.UpdateTextEditorPath(it))
                             },
+                            onUpdateBackupOnExit = {
+                                viewModel.processIntent(SettingsViewModel.Intent.UpdateBackupOnExit(it))
+                            },
                         )
                     }
                     "Locations" -> {
@@ -202,9 +205,6 @@ fun SettingsScreen(
                                 },
                                 onUpdateDefaultBackupLocation = {
                                     viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultBackupLocation(it))
-                                },
-                                onUpdateBackupOnExit = {
-                                    viewModel.processIntent(SettingsViewModel.Intent.UpdateBackupOnExit(it))
                                 },
                                 onUpdateDefaultImportLocation = {
                                     viewModel.processIntent(SettingsViewModel.Intent.UpdateDefaultImportLocation(it))

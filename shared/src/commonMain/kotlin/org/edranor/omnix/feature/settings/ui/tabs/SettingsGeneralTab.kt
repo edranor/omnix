@@ -36,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -47,7 +48,7 @@ import kotlin.math.roundToInt
 
 /**
  * Settings tab for general application configuration including font scaling,
- * retroactive data formatting migrations, and external text editor path.
+ * retroactive data formatting migrations, backup on exit, and external text editor path.
  */
 @Composable
 fun SettingsGeneralTab(
@@ -57,6 +58,7 @@ fun SettingsGeneralTab(
     onUpdateFontScale: (Float) -> Unit,
     onReapplyFormattingRules: () -> Unit,
     onUpdateTextEditorPath: (String) -> Unit,
+    onUpdateBackupOnExit: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -155,6 +157,45 @@ fun SettingsGeneralTab(
                         modifier = Modifier.padding(end = Dimens.paddingSmall),
                     )
                     Text("Re-apply Formatting Rules")
+                }
+            }
+        }
+
+        // Backup & Data Safety Card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            shape = MaterialTheme.shapes.medium,
+        ) {
+            Column(
+                modifier = Modifier.padding(Dimens.paddingMedium),
+                verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+            ) {
+                Text(
+                    text = "Backup & Data Safety",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = Dimens.paddingSmall),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = Dimens.paddingMedium)) {
+                        Text(
+                            text = "Backup on Exit",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            text = "Automatically create a timestamped backup copy whenever the application closes.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = state.backupOnExit,
+                        onCheckedChange = onUpdateBackupOnExit,
+                    )
                 }
             }
         }

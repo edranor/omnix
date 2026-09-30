@@ -68,11 +68,17 @@ class ReferenceDataOverridesManager(
             try {
                 val parsed = jsonParser.decodeFromString<ReferenceDataOverrides>(externalJson)
                 val defaultFallback = SysReferenceDataDefaults.getDefaultOverrides(filename)
-                return if (parsed.locations.isEmpty() && defaultFallback != null && defaultFallback.locations.isNotEmpty()) {
-                    parsed.copy(locations = defaultFallback.locations)
-                } else {
-                    parsed
+                var result = parsed
+                if (result.locations.isEmpty() && defaultFallback != null && defaultFallback.locations.isNotEmpty()) {
+                    result = result.copy(locations = defaultFallback.locations)
                 }
+                if (result.currencies.isEmpty() && defaultFallback != null && defaultFallback.currencies.isNotEmpty()) {
+                    result = result.copy(currencies = defaultFallback.currencies)
+                }
+                if (result.certificationServices.isEmpty() && defaultFallback != null && defaultFallback.certificationServices.isNotEmpty()) {
+                    result = result.copy(certificationServices = defaultFallback.certificationServices)
+                }
+                return result
             } catch (e: Exception) {
                 e.printStackTrace()
             }

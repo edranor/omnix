@@ -286,7 +286,7 @@ Because Omnix stores your data locally on your device rather than in a cloud sub
 > Always create a backup before performing large batch imports, bulk deletions, or major category restructuring.
 
 ### Automatic Backup on Application Exit
-Under **Settings > Locations**, enable the **Backup on Exit** toggle. Whenever you close Omnix, a timestamped snapshot copy (`<database>_backup_YYYYMMDD.HHmmssSSS.db`) will be automatically created in your backups folder.
+Under **Settings > General**, enable the **Backup on Exit** toggle. Whenever you close Omnix, a timestamped snapshot copy (`<database>_backup_YYYYMMDD.HHmmssSSS.db`) will be automatically created in your backups folder.
 
 ### Restoring from a Backup
 If you move to a new computer or wish to roll back changes:

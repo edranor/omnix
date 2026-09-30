@@ -971,6 +971,7 @@ The **Settings** screen (accessible via the navigation drawer or top menu) lets 
 - **Auto-Save Interval**: Configure how frequently Omnix automatically saves workspace states and layout preferences.
 - **UI Font Scaling**: Adjust the global font scale multiplier to increase or decrease text sizing across all screens.
 - **Default Formatting Rules**: Reapply system formatting rules to normalize strings, dates, and currency representations.
+- **Backup on Exit**: Toggle option to automatically create a timestamped SQLite snapshot backup (`<db>_backup_YYYYMMDD.HHmmssSSS.db`) whenever the application window is closed or exited.
 
 #### 2. Locations Settings
 Configure default filesystem directories for all data and configuration operations, organized into two dedicated sections:
@@ -978,7 +979,6 @@ Configure default filesystem directories for all data and configuration operatio
 - **Data Locations**:
   - **Database Directory**: Root filesystem location where collection SQLite `.db` files are stored (default: `~/Documents/Omnix/Data/Databases/`).
   - **Backup Directory**: Folder for creating and restoring full SQLite snapshot backups (default: `~/Documents/Omnix/Data/Backups/`).
-  - **Backup on Exit**: Toggle option to automatically create a timestamped SQLite snapshot backup (`<db>_backup_YYYYMMDD.HHmmssSSS.db`) whenever the application window is closed or exited.
   - **Import Directory**: Staging folder for incoming CSV/JSON data files (default: `~/Documents/Omnix/Data/Imports/`).
   - **Export Directory**: Destination folder for exported CSV and JSON files (default: `~/Documents/Omnix/Data/Exports/`).
   - **Generated Files Directory**: Output directory where compiled AlbumEasy album pages and generated reports are saved (default: `~/Documents/Omnix/Data/Generated/`).
