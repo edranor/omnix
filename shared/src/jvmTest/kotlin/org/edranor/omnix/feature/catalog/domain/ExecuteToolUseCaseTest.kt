@@ -398,4 +398,40 @@ class ExecuteToolUseCaseTest {
             assertNotNull(result.updatedItem)
             assertEquals("Preserved Argument With Spaces", result.updatedItem.title)
         }
+
+    @Test
+    fun testExecuteBulk_noOpUpdatesDoNotCountAsUpdated() =
+        runTest(testDispatcher) {
+            val item =
+                ReferenceItemModel(
+                    id = "item_noop",
+                    title = "Existing Title",
+                    issueYear = 1937,
+                    faceValue = "2/6",
+                    faceValueNum = 30.0,
+                    denominationId = null,
+                    details = mapOf("_override_currency_prefix" to "£"),
+                )
+            repository.insertReferenceItem(item)
+
+            val tempFile = java.io.File.createTempFile("test_noop_plugin", ".py")
+            tempFile.writeText(
+                "import json\n" +
+                    "print(json.dumps({'action':'UPDATE_ITEMS','bulkUpdates':{'item_noop':{'title':'Existing Title','face_value':'2/6','face_value_num':'30.0','_override_currency_prefix':'£'}}}))\n",
+            )
+            tempFile.deleteOnExit()
+
+            val tool =
+                CustomTool(
+                    id = "tool_noop",
+                    name = "NoOp Plugin",
+                    type = CustomToolType.LOCAL_PLUGIN,
+                    path = "python3",
+                    arguments = tempFile.absolutePath,
+                )
+
+            val bulkResult = useCase.executeBulk(tool, listOf(item))
+            assertNull(bulkResult.errorMessage)
+            assertEquals(0, bulkResult.updatedCount, "Expected 0 updated items for no-op changes")
+        }
 }

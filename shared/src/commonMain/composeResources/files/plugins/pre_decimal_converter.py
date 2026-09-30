@@ -41,7 +41,7 @@ def convert_pre_decimal_to_pence(face_value):
     m = re.match(rf'^£(\d+)/(\d+)/({number_pattern})[sd]?$', normalized.replace(' ', ''))
     if m: return (float(m.group(1)) * 240.0) + (float(m.group(2)) * 12.0) + float(m.group(3)), True
 
-    m = re.match(r'^£(\d+)/(\d+)s?$', normalized.replace(' ', ''))
+    m = re.match(r'^£(\d+)/(\d+)(?:s|/-)?$', normalized.replace(' ', ''))
     if m: return (float(m.group(1)) * 240.0) + (float(m.group(2)) * 12.0), True
 
     return None, False
@@ -65,10 +65,11 @@ def main():
 
     bulk_updates = {}
     converted_count = 0
+    found_pre_decimal_items = False
 
     for item in items:
         item_id = item.get("id")
-        face_value = item.get("faceValue")
+        face_value = item.get("faceValue") if item.get("faceValue") is not None else item.get("face_value")
         
         if not item_id or not face_value:
             continue
@@ -76,6 +77,7 @@ def main():
         calculated_pence, has_pound = convert_pre_decimal_to_pence(face_value)
         
         if calculated_pence is not None:
+            found_pre_decimal_items = True
             updates = {
                 "face_value_num": str(calculated_pence)
             }
@@ -105,14 +107,45 @@ def main():
                     updates["face_value"] = clean_value
                     updates["_override_currency_suffix"] = "d"
 
-            bulk_updates[item_id] = updates
-            converted_count += 1
+            # Check if this item is already up to date
+            current_face_value = item.get("faceValue") if item.get("faceValue") is not None else item.get("face_value")
+            current_face_value_num = item.get("faceValueNum") if item.get("faceValueNum") is not None else item.get("face_value_num")
+            details = item.get("details") or {}
+            if not isinstance(details, dict):
+                details = {}
+
+            current_prefix = details.get("_override_currency_prefix", "")
+            current_suffix = details.get("_override_currency_suffix", "")
+
+            already_converted = True
+            if updates.get("face_value") != current_face_value:
+                already_converted = False
+            try:
+                if current_face_value_num is None or abs(float(current_face_value_num) - calculated_pence) > 1e-4:
+                    already_converted = False
+            except (ValueError, TypeError):
+                already_converted = False
+            if updates.get("_override_currency_prefix", "") != current_prefix:
+                already_converted = False
+            if updates.get("_override_currency_suffix", "") != current_suffix:
+                already_converted = False
+
+            if not already_converted:
+                bulk_updates[item_id] = updates
+                converted_count += 1
+
+    if converted_count > 0:
+        display_msg = f"Successfully converted and formatted {converted_count} pre-decimal items!"
+    elif found_pre_decimal_items:
+        display_msg = "All pre-decimal items are already up to date."
+    else:
+        display_msg = "No pre-decimal items found to convert."
 
     response = {
         "success": True,
         "action": "UPDATE_ITEMS",
         "bulkUpdates": bulk_updates,
-        "displayMessage": f"Successfully converted and formatted {converted_count} pre-decimal items!"
+        "displayMessage": display_msg
     }
     
     print(json.dumps(response))

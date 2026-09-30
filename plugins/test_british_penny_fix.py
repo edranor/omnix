@@ -109,5 +109,28 @@ class TestBritishNewPenny(unittest.TestCase):
             self.assertEqual(result['bulkUpdates'][item_id]['denomination_name'], 'British new pence')
             self.assertEqual(result['bulkUpdates'][item_id]['denomination_symbol'], 'p')
 
+    def test_idempotent_when_already_fixed(self):
+        input_data = [
+            {
+                "id": "fixed_1",
+                "issueYear": 1937,
+                "denominationName": "British penny",
+                "denominationSymbol": "d",
+                "countryName": "United Kingdom"
+            },
+            {
+                "id": "fixed_2",
+                "issueYear": 1975,
+                "denominationName": "British new pence",
+                "denominationSymbol": "p",
+                "countryName": "United Kingdom"
+            }
+        ]
+        result = self.run_plugin(input_data)
+        self.assertTrue(result.get('success'))
+        bulk = result.get('bulkUpdates', {})
+        self.assertEqual(len(bulk), 0, f"Expected 0 updates, got: {bulk}")
+        self.assertEqual(result.get('displayMessage'), "All British penny denominations are already up to date.")
+
 if __name__ == '__main__':
     unittest.main()

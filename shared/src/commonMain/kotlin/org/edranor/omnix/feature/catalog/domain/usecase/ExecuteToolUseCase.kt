@@ -78,18 +78,33 @@ class ExecuteToolUseCase(
         items: List<ReferenceItemModel>,
     ): ExecuteBulkResult {
         val response = toolExecutor.executeBulk(tool, items) ?: return ExecuteBulkResult(null, null, 0)
-        var updatedCount = 0
-        if (response.action == "UPDATE_ITEMS" && response.bulkUpdates != null) {
-            response.bulkUpdates.forEach { (itemId, updates) ->
-                val item = items.find { it.id == itemId }
-                if (item != null) {
-                    applyUpdateToRepository(item, updates)
-                    updatedCount++
-                }
+        val updatedCount =
+            if (response.action == "UPDATE_ITEMS" && response.bulkUpdates != null) {
+                applyBulkUpdates(items, response.bulkUpdates)
+            } else {
+                0
             }
-        }
         val triggeredReports = triggerRequestedReports(response.triggerReports, response.reportParameters)
         return ExecuteBulkResult(response.errorMessage, response.displayMessage, updatedCount, triggeredReports)
+    }
+
+    private suspend fun applyBulkUpdates(
+        items: List<ReferenceItemModel>,
+        bulkUpdates: Map<String, Map<String, String>>,
+    ): Int {
+        var updatedCount = 0
+        val itemMap = items.associateBy { it.id }
+        for ((itemId, updates) in bulkUpdates) {
+            val item = itemMap[itemId] ?: continue
+            val intermediateItem = ToolUpdateHelper.applyUpdates(item, updates)
+            val newDenomName = updates["denomination_name"]
+            val isDenomChanged = newDenomName != null && newDenomName != item.denominationName
+            if (intermediateItem != item || isDenomChanged) {
+                applyUpdateToRepository(item, updates)
+                updatedCount++
+            }
+        }
+        return updatedCount
     }
 
     private suspend fun applyUpdateToRepository(

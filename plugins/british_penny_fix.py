@@ -81,24 +81,27 @@ def main():
                 is_new_decimal = True
 
             if is_penny and is_uk and year_val is not None:
-                if year_val >= 1971 or is_new_decimal:
+                target_name = "British new pence" if (year_val >= 1971 or is_new_decimal) else "British penny"
+                target_symbol = "p" if (year_val >= 1971 or is_new_decimal) else "d"
+                current_symbol = item.get("denominationSymbol") or ""
+
+                if denom_name != target_name or (current_symbol and current_symbol != target_symbol):
                     bulk_updates[item_id] = {
-                        "denomination_name": "British new pence",
-                        "denomination_symbol": "p"
+                        "denomination_name": target_name,
+                        "denomination_symbol": target_symbol
                     }
                     converted_count += 1
-                else:
-                    bulk_updates[item_id] = {
-                        "denomination_name": "British penny",
-                        "denomination_symbol": "d"
-                    }
-                    converted_count += 1
+
+        if converted_count > 0:
+            msg = f"Successfully mapped {converted_count} pennies to pre/post decimal denominations!"
+        else:
+            msg = "All British penny denominations are already up to date."
 
         response = {
             "success": True,
             "action": "UPDATE_ITEMS",
             "bulkUpdates": bulk_updates,
-            "displayMessage": f"Successfully mapped {converted_count} pennies to pre/post decimal denominations!"
+            "displayMessage": msg
         }
         
         print(json.dumps(response))
