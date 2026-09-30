@@ -76,7 +76,8 @@ Omnix stands out by offering a powerful, unified experience tailored to the need
 
 ## Documentation
 
-- [**User Guide**](docs/USER_GUIDE.md): Complete guide to cataloging, custom layouts, image workflows, digital album generation, and collection management.
+- [**User Guide**](docs/USER_GUIDE.md): Essential guide to cataloging, inventory tracking, sets, digital album creation, and everyday collection workflows.
+- [**Advanced User Manual**](docs/ADVANCED_USER_GUIDE.md): In-depth reference for custom Jinja/Pebble templates, static website generator bundles, automated triggers, formula engines, QuickJS plugins, and database architecture.
 - [**Developer & Architecture Guide**](docs/DEVELOPER_GUIDE.md): In-depth guide to Clean Architecture, KMP structure, SQLDelight database views, and coding conventions.
 - [**Pre-Release System Test Checklist**](docs/SYSTEM_TEST_CHECKLIST.md): Standardized 12-step smoke test and comprehensive pre-release verification audit.
 
