@@ -472,6 +472,32 @@ fun CatalogItemImage(
                     ) { closeLightbox() },
                 contentAlignment = Alignment.Center,
             ) {
+                // Top-Right close button for the zoom overlay
+                IconButton(
+                    onClick = closeLightbox,
+                    modifier =
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(20.dp),
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = Color.Black.copy(alpha = 0.65f),
+                        contentColor = Color.White,
+                    ) {
+                        Box(
+                            modifier = Modifier.size(40.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.Outlined.Close,
+                                contentDescription = "Close zoom",
+                                modifier = Modifier.size(24.dp),
+                            )
+                        }
+                    }
+                }
+
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = actualLightboxColor,
