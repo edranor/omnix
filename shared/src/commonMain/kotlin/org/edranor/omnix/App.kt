@@ -108,6 +108,11 @@ fun App(
             onDispose { reportsCoordinator.stop() }
         }
 
+        val bundledPluginsManager = org.koin.compose.koinInject<org.edranor.omnix.core.domain.tools.BundledPluginsManager>()
+        androidx.compose.runtime.LaunchedEffect(bundledPluginsManager) {
+            bundledPluginsManager.extractPlugins(overwrite = false)
+        }
+
         val catalogViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.catalog.presentation.CatalogViewModel>()
         val settingsViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.settings.presentation.SettingsViewModel>()
 
