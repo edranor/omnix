@@ -92,6 +92,7 @@ class ReportsRepositoryImpl(
                     is_favorite = if (report.isFavorite) 1L else 0L,
                     sort_order = report.sortOrder,
                     trigger_completion_hooks = if (report.triggerCompletionHooks) 1L else 0L,
+                    trigger_delay_seconds = report.triggerDelaySeconds.toLong(),
                 )
                 queries.deleteReportTriggerEventsForReport(report.id)
                 for (eventId in report.triggerEvents) {
@@ -158,6 +159,7 @@ class ReportsRepositoryImpl(
                 is_favorite = if (existing.is_favorite == 1L) 0L else 1L,
                 sort_order = existing.sort_order,
                 trigger_completion_hooks = existing.trigger_completion_hooks,
+                trigger_delay_seconds = existing.trigger_delay_seconds,
             )
         }
     }
@@ -184,6 +186,7 @@ class ReportsRepositoryImpl(
                         is_favorite = if (report.isFavorite) 1L else 0L,
                         trigger_completion_hooks = if (report.triggerCompletionHooks) 1L else 0L,
                         sort_order = report.sortOrder,
+                        trigger_delay_seconds = report.triggerDelaySeconds.toLong(),
                     )
                 } else if (existing.is_system == 1L) {
                     val changed =
@@ -215,6 +218,7 @@ class ReportsRepositoryImpl(
                             is_favorite = existing.is_favorite,
                             trigger_completion_hooks = existing.trigger_completion_hooks,
                             sort_order = report.sortOrder,
+                            trigger_delay_seconds = existing.trigger_delay_seconds,
                         )
                     }
                 }
@@ -267,6 +271,7 @@ fun Report_definition_view.toDomainModel(triggerEvents: List<String> = emptyList
         isFavorite = is_favorite == 1L,
         triggerCompletionHooks = trigger_completion_hooks == 1L,
         triggerEvents = triggerEvents,
+        triggerDelaySeconds = trigger_delay_seconds.toInt(),
         sortOrder = sort_order,
         createdAt = created_at,
         updatedAt = updated_at,

@@ -44,12 +44,11 @@ class ReportsAutomationCoordinator(
     private val reportsRepository: ReportsRepository,
     private val generateReportUseCase: GenerateReportUseCase,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
-    private val debounceMs: Long = 2000L,
+    private val debounceMs: Long? = null,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
-    private val pendingReportIds = mutableSetOf<String>()
+    private val debounceJobs = mutableMapOf<String, Job>()
     private val mutex = Mutex()
-    private var debounceJob: Job? = null
     private var listeningJob: Job? = null
 
     /**
@@ -70,8 +69,8 @@ class ReportsAutomationCoordinator(
     fun stop() {
         listeningJob?.cancel()
         listeningJob = null
-        debounceJob?.cancel()
-        debounceJob = null
+        debounceJobs.values.forEach { it.cancel() }
+        debounceJobs.clear()
         scope.cancel()
     }
 
@@ -91,27 +90,25 @@ class ReportsAutomationCoordinator(
         if (reportIds.isEmpty()) return
 
         mutex.withLock {
-            pendingReportIds.addAll(reportIds)
-            debounceJob?.cancel()
-            debounceJob =
-                scope.launch {
-                    delay(debounceMs)
-                    val toExecute =
-                        mutex.withLock {
-                            val list = pendingReportIds.toList()
-                            pendingReportIds.clear()
-                            list
+            for (reportId in reportIds) {
+                debounceJobs[reportId]?.cancel()
+                debounceJobs[reportId] =
+                    scope.launch {
+                        val report = reportsRepository.getReportDefinitionById(reportId)
+                        val delayDuration = debounceMs ?: ((report?.triggerDelaySeconds ?: 2).toLong() * 1000L)
+                        if (delayDuration > 0L) {
+                            delay(delayDuration)
                         }
-
-                    for (reportId in toExecute) {
-                        runCatching {
-                            val report = reportsRepository.getReportDefinitionById(reportId)
-                            if (report != null) {
+                        if (report != null) {
+                            runCatching {
                                 generateReportUseCase(report)
                             }
                         }
+                        mutex.withLock {
+                            debounceJobs.remove(reportId)
+                        }
                     }
-                }
+            }
         }
     }
 }

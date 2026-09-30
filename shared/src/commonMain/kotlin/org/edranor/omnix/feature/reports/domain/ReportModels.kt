@@ -85,6 +85,7 @@ enum class ReportOutputFormat(val extension: String, val mimeType: String) {
  * @property sortOrder Sorting precedence in listings.
  * @property triggerCompletionHooks True if completion lifecycle hooks should fire on execution.
  * @property triggerEvents Canonical event IDs that automatically trigger execution of this report.
+ * @property triggerDelaySeconds Quiet period in seconds to wait after changes pause before executing.
  * @property createdAt Timestamp when the report was created.
  * @property updatedAt Timestamp when the report was last updated.
  */
@@ -108,9 +109,12 @@ data class ReportDefinitionModel(
     val sortOrder: Long = 0L,
     val triggerCompletionHooks: Boolean = false,
     val triggerEvents: List<String> = emptyList(),
+    val triggerDelaySeconds: Int = DEFAULT_TRIGGER_DELAY_SECONDS,
     val createdAt: String? = null,
     val updatedAt: String? = null,
 )
+
+const val DEFAULT_TRIGGER_DELAY_SECONDS = 2
 
 /**
  * Definition of an event trigger that can automatically execute reports.

@@ -752,4 +752,41 @@ class ReportsScreenTest {
         val result = assertNotNull(savedReport)
         assertTrue(result.triggerEvents.contains("CATALOG_CHANGED"))
     }
+
+    @Test
+    fun testReportEditorDialogTriggerDelayCustomOption() {
+        var savedReport: org.edranor.omnix.feature.reports.domain.ReportDefinitionModel? = null
+
+        composeTestRule.setContent {
+            ReportEditorDialog(
+                report =
+                    BuiltInReports.WEB_SHOWCASE_HTML.copy(
+                        triggerEvents = listOf("CATALOG_CHANGED"),
+                        triggerDelaySeconds = 2,
+                    ),
+                isNew = false,
+                categories = emptyList(),
+                savedDatasets = emptyList(),
+                onSave = { savedReport = it },
+                onDismiss = {},
+            )
+        }
+
+        // Switch to Triggers tab
+        composeTestRule.onNodeWithText("Triggers (1)").performClick()
+        composeTestRule.onNodeWithText("2 seconds (Default)").performScrollTo().assertIsDisplayed().performClick()
+
+        // Click dropdown and pick Custom...
+        composeTestRule.onNodeWithText("Custom...").performClick()
+
+        // Seconds field appears, input 12 seconds
+        composeTestRule.onNodeWithText("Seconds").performScrollTo().assertIsDisplayed().performTextReplacement("12")
+
+        // Switch to Basic tab and save changes
+        composeTestRule.onNodeWithText("Basic").performClick()
+        composeTestRule.onNodeWithText("Save Changes").performScrollTo().assertIsEnabled().performClick()
+
+        val result = assertNotNull(savedReport)
+        assertEquals(12, result.triggerDelaySeconds)
+    }
 }

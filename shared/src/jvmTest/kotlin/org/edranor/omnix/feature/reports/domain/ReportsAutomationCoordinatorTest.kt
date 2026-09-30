@@ -48,6 +48,7 @@ class ReportsAutomationCoordinatorTest {
     private lateinit var database: OmnixDatabase
     private lateinit var eventBus: DefaultOmnixEventBus
     private lateinit var reportsRepository: ReportsRepositoryImpl
+    private lateinit var generateReportUseCase: GenerateReportUseCase
     private lateinit var coordinator: ReportsAutomationCoordinator
     private val generatedFiles = mutableListOf<File>()
 
@@ -64,7 +65,7 @@ class ReportsAutomationCoordinatorTest {
         val inventoryRepo = InventoryRepositoryImpl(database, testDispatcher, driver)
         val refItemsRepo = ReferenceItemsRepository(database, driver, testDispatcher)
 
-        val generateReportUseCase =
+        generateReportUseCase =
             GenerateReportUseCase(
                 inventoryRepository = inventoryRepo,
                 referenceItemsRepository = refItemsRepo,
@@ -242,5 +243,75 @@ class ReportsAutomationCoordinatorTest {
             assertTrue(completedReports.isEmpty(), "Report should not execute for unrelated events")
 
             job.cancel()
+        }
+
+    @Test
+    fun testPerReportTriggerDelayExecution() =
+        runTest(testDispatcher) {
+            coordinator.stop()
+            val customCoordinator =
+                ReportsAutomationCoordinator(
+                    eventBus = eventBus,
+                    reportsRepository = reportsRepository,
+                    generateReportUseCase = generateReportUseCase,
+                    dispatcher = testDispatcher,
+                )
+            customCoordinator.start()
+
+            val completedReports = mutableListOf<OmnixEvent.ReportCompleted>()
+            val job =
+                eventBus.events
+                    .onEach { event ->
+                        if (event is OmnixEvent.ReportCompleted) {
+                            completedReports.add(event)
+                            if (event.outputPath.isNotBlank()) {
+                                generatedFiles.add(File(event.outputPath))
+                            }
+                        }
+                    }
+                    .launchIn(this)
+
+            val fastReport =
+                ReportDefinitionModel(
+                    id = "fast_report",
+                    categoryId = "cat_stamps",
+                    name = "Fast Report",
+                    reportType = ReportType.CUSTOM,
+                    templateContent = "<p>Fast</p>",
+                    triggerCompletionHooks = true,
+                    triggerEvents = listOf(ReportTriggerEvents.CATALOG_CHANGED.id),
+                    triggerDelaySeconds = 1,
+                )
+            val slowReport =
+                ReportDefinitionModel(
+                    id = "slow_report",
+                    categoryId = "cat_stamps",
+                    name = "Slow Report",
+                    reportType = ReportType.CUSTOM,
+                    templateContent = "<p>Slow</p>",
+                    triggerCompletionHooks = true,
+                    triggerEvents = listOf(ReportTriggerEvents.CATALOG_CHANGED.id),
+                    triggerDelaySeconds = 4,
+                )
+            reportsRepository.saveReportDefinition(fastReport)
+            reportsRepository.saveReportDefinition(slowReport)
+            advanceUntilIdle()
+
+            eventBus.emit(OmnixEvent.ItemUpdated("item_test"))
+
+            // Advance 1.5s: fast report (1s delay) has executed, slow report (4s delay) has not
+            advanceTimeBy(1500L)
+            runCurrent()
+            assertEquals(1, completedReports.size)
+            assertEquals("fast_report", completedReports[0].reportId)
+
+            // Advance another 3s (total 4.5s): slow report now executes
+            advanceTimeBy(3000L)
+            advanceUntilIdle()
+            assertEquals(2, completedReports.size)
+            assertEquals("slow_report", completedReports[1].reportId)
+
+            job.cancel()
+            customCoordinator.stop()
         }
 }

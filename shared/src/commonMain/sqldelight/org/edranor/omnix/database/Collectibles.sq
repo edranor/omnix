@@ -670,6 +670,7 @@ CREATE TABLE report_definition (
     is_favorite INTEGER NOT NULL DEFAULT 0 CHECK (is_favorite IN (0, 1)),
     sort_order INTEGER NOT NULL DEFAULT 0,
     trigger_completion_hooks INTEGER NOT NULL DEFAULT 0 CHECK (trigger_completion_hooks IN (0, 1)),
+    trigger_delay_seconds INTEGER NOT NULL DEFAULT 2 CHECK (trigger_delay_seconds >= 0),
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
     updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
     UNIQUE (category_id, name)
@@ -709,6 +710,7 @@ SELECT
     rd.is_favorite,
     rd.sort_order,
     rd.trigger_completion_hooks,
+    rd.trigger_delay_seconds,
     rd.created_at,
     rd.updated_at
 FROM report_definition rd
@@ -1830,8 +1832,8 @@ insertReportDefinition:
 INSERT OR REPLACE INTO report_definition (
     id, category_id, name, description, report_type, execution_mode, dataset_id,
     query_override, output_format, template_content, parameters_schema,
-    is_system, is_favorite, sort_order, trigger_completion_hooks
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    is_system, is_favorite, sort_order, trigger_completion_hooks, trigger_delay_seconds
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 deleteReportDefinition:
 DELETE FROM report_definition WHERE id = ?;

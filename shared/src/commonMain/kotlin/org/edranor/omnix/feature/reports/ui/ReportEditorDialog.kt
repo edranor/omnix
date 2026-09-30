@@ -99,6 +99,19 @@ fun ReportEditorDialog(
     var templateContent by remember { mutableStateOf(report.templateContent) }
     var showTemplateEditor by remember { mutableStateOf(false) }
     var selectedTabIndex by remember { mutableIntStateOf(0) }
+    var triggerDelaySeconds by remember { mutableIntStateOf(report.triggerDelaySeconds) }
+    val standardDelays = remember { listOf(0, 2, 5, 10, 30, 60) }
+    var isCustomDelay by remember { mutableStateOf(!standardDelays.contains(report.triggerDelaySeconds)) }
+    var customDelayText by remember {
+        mutableStateOf(
+            if (!standardDelays.contains(report.triggerDelaySeconds)) {
+                report.triggerDelaySeconds.toString()
+            } else {
+                "15"
+            },
+        )
+    }
+    var delayMenuExpanded by remember { mutableStateOf(false) }
 
     var typeMenuExpanded by remember { mutableStateOf(false) }
     var modeMenuExpanded by remember { mutableStateOf(false) }
@@ -444,6 +457,129 @@ fun ReportEditorDialog(
                                 }
                             }
                         }
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        Text(
+                            text = "Trigger Delay",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            text = "Wait period after collection changes pause before automatically executing.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            val selectedOptionLabel =
+                                when {
+                                    isCustomDelay -> "Custom..."
+                                    triggerDelaySeconds == 0 -> "Immediate (0s)"
+                                    triggerDelaySeconds == 2 -> "2 seconds (Default)"
+                                    triggerDelaySeconds == 5 -> "5 seconds"
+                                    triggerDelaySeconds == 10 -> "10 seconds"
+                                    triggerDelaySeconds == 30 -> "30 seconds"
+                                    triggerDelaySeconds == 60 -> "60 seconds (1 min)"
+                                    else -> "Custom ($triggerDelaySeconds s)"
+                                }
+
+                            ExposedDropdownMenuBox(
+                                expanded = delayMenuExpanded,
+                                onExpandedChange = { delayMenuExpanded = it },
+                                modifier = Modifier.weight(if (isCustomDelay) 1.2f else 2f),
+                            ) {
+                                OutlinedTextField(
+                                    value = selectedOptionLabel,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("Trigger Delay") },
+                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = delayMenuExpanded) },
+                                    modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = delayMenuExpanded,
+                                    onDismissRequest = { delayMenuExpanded = false },
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("Immediate (0s)") },
+                                        onClick = {
+                                            triggerDelaySeconds = 0
+                                            isCustomDelay = false
+                                            delayMenuExpanded = false
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("2 seconds (Default)") },
+                                        onClick = {
+                                            triggerDelaySeconds = 2
+                                            isCustomDelay = false
+                                            delayMenuExpanded = false
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("5 seconds") },
+                                        onClick = {
+                                            triggerDelaySeconds = 5
+                                            isCustomDelay = false
+                                            delayMenuExpanded = false
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("10 seconds") },
+                                        onClick = {
+                                            triggerDelaySeconds = 10
+                                            isCustomDelay = false
+                                            delayMenuExpanded = false
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("30 seconds") },
+                                        onClick = {
+                                            triggerDelaySeconds = 30
+                                            isCustomDelay = false
+                                            delayMenuExpanded = false
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("60 seconds (1 min)") },
+                                        onClick = {
+                                            triggerDelaySeconds = 60
+                                            isCustomDelay = false
+                                            delayMenuExpanded = false
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Custom...") },
+                                        onClick = {
+                                            isCustomDelay = true
+                                            customDelayText.toIntOrNull()?.let { triggerDelaySeconds = it }
+                                            delayMenuExpanded = false
+                                        },
+                                    )
+                                }
+                            }
+
+                            if (isCustomDelay) {
+                                OutlinedTextField(
+                                    value = customDelayText,
+                                    onValueChange = { input ->
+                                        if (input.all { it.isDigit() } && input.length <= 5) {
+                                            customDelayText = input
+                                            input.toIntOrNull()?.let { triggerDelaySeconds = it }
+                                        }
+                                    },
+                                    label = { Text("Seconds") },
+                                    singleLine = true,
+                                    modifier = Modifier.weight(0.8f),
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -472,6 +608,7 @@ fun ReportEditorDialog(
                             selectedDatasetId != report.datasetId ||
                             triggerCompletionHooks != report.triggerCompletionHooks ||
                             selectedTriggerEvents != report.triggerEvents.toSet() ||
+                            triggerDelaySeconds != report.triggerDelaySeconds ||
                             templateContent != report.templateContent
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -496,6 +633,7 @@ fun ReportEditorDialog(
                                             datasetId = selectedDatasetId,
                                             triggerCompletionHooks = triggerCompletionHooks,
                                             triggerEvents = selectedTriggerEvents.toList(),
+                                            triggerDelaySeconds = triggerDelaySeconds,
                                             templateContent = finalContent,
                                         ),
                                     )

@@ -51,6 +51,11 @@ class DatabaseMigrationManager {
                 // Column already exists
             }
             try {
+                driver.execute(null, "ALTER TABLE report_definition ADD COLUMN trigger_delay_seconds INTEGER NOT NULL DEFAULT 2;", 0)
+            } catch (_: Exception) {
+                // Column already exists
+            }
+            try {
                 driver.execute(
                     null,
                     """
@@ -93,6 +98,7 @@ class DatabaseMigrationManager {
                         rd.is_favorite,
                         rd.sort_order,
                         rd.trigger_completion_hooks,
+                        rd.trigger_delay_seconds,
                         rd.created_at,
                         rd.updated_at
                     FROM report_definition rd
@@ -143,6 +149,7 @@ class DatabaseMigrationManager {
                     is_favorite = if (report.isFavorite) 1L else 0L,
                     sort_order = report.sortOrder,
                     trigger_completion_hooks = if (report.triggerCompletionHooks) 1L else 0L,
+                    trigger_delay_seconds = report.triggerDelaySeconds.toLong(),
                 )
             }
         }
