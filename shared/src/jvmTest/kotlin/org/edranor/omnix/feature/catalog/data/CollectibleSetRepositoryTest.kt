@@ -24,7 +24,8 @@ import kotlinx.coroutines.test.runTest
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetValuationModel
-import org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
+import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository
 import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
@@ -34,16 +35,28 @@ import kotlin.test.assertTrue
 
 @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class CollectibleSetRepositoryTest {
+    private lateinit var driver: JdbcSqliteDriver
     private lateinit var database: OmnixDatabase
+    private lateinit var savedDatasetsRepository: SavedDatasetsRepository
+    private lateinit var referenceItemsRepository: ReferenceItemsRepository
     private lateinit var repository: CollectibleSetRepository
 
     @Before
     fun setup() {
-        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        val testDispatcher = UnconfinedTestDispatcher()
+        driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
         OmnixDatabase.Schema.create(driver)
         driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
         database = OmnixDatabase(driver)
-        repository = CollectibleSetRepository(database, UnconfinedTestDispatcher())
+        savedDatasetsRepository = SavedDatasetsRepository(database, testDispatcher)
+        referenceItemsRepository = ReferenceItemsRepository(database, driver, testDispatcher)
+        repository =
+            CollectibleSetRepository(
+                database = database,
+                dispatcher = testDispatcher,
+                savedDatasetsRepository = savedDatasetsRepository,
+                referenceItemsRepository = referenceItemsRepository,
+            )
 
         database.collectiblesQueries.insertCategory("cat1", "stamps", "Stamps", "[]", "[]", null)
         database.collectiblesQueries.insertCategory("cat2", "coins", "Coins", "[]", "[]", null)
@@ -482,5 +495,161 @@ class CollectibleSetRepositoryTest {
             assertEquals("1/2d Wilding", refModel.title)
             assertEquals("db://image/img_thumb_1", refModel.primaryImage)
             assertEquals(listOf("db://image/img_thumb_1"), refModel.images)
+        }
+
+    @Test
+    fun testDiscoverCandidatesFromSavedDatasets() =
+        runTest {
+            // Seed reference items without series/emission so they are only found by dataset
+            database.collectiblesQueries.insertReferenceItem(
+                id = "item_ds_1",
+                category_id = "cat1",
+                country_id = "co_gb",
+                title = "Penny Black Plate 1",
+                issue_year = 1840,
+                issue_date = "1840-05-06",
+                issue_date_num = 18400506,
+                face_value = "1d",
+                face_value_num = 1.0,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = "{}",
+            )
+            database.collectiblesQueries.insertReferenceItem(
+                id = "item_ds_2",
+                category_id = "cat1",
+                country_id = "co_gb",
+                title = "Penny Black Plate 2",
+                issue_year = 1840,
+                issue_date = "1840-05-06",
+                issue_date_num = 18400506,
+                face_value = "1d",
+                face_value_num = 1.0,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = "{}",
+            )
+
+            savedDatasetsRepository.saveDataset(
+                categoryId = "cat1",
+                name = "Penny Black Plates",
+                queryString = "Penny Black",
+                sortQuery = null,
+            )
+
+            val candidates = repository.discoverCandidates("cat1")
+            val datasetCandidate = candidates.find { it.name == "Penny Black Plates" }
+            assertNotNull(datasetCandidate)
+            assertEquals("CUSTOM", datasetCandidate.setType)
+            assertEquals("cat1", datasetCandidate.categoryId)
+            assertEquals("co_gb", datasetCandidate.countryId)
+            assertEquals(1840L, datasetCandidate.startYear)
+            assertEquals(1840L, datasetCandidate.endYear)
+            assertEquals(2, datasetCandidate.items.size)
+            assertTrue(datasetCandidate.description?.contains("Discovered from saved dataset 'Penny Black Plates'") == true)
+        }
+
+    @Test
+    fun testDiscoverCandidatesFromSavedDatasetsIgnoresInventoryTarget() =
+        runTest {
+            // Seed reference items
+            database.collectiblesQueries.insertReferenceItem(
+                id = "item_inv_1",
+                category_id = "cat1",
+                country_id = "co_gb",
+                title = "Two Pence Blue Plate 1",
+                issue_year = 1840,
+                issue_date = "1840-05-08",
+                issue_date_num = 18400508,
+                face_value = "2d",
+                face_value_num = 2.0,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = "{}",
+            )
+            database.collectiblesQueries.insertReferenceItem(
+                id = "item_inv_2",
+                category_id = "cat1",
+                country_id = "co_gb",
+                title = "Two Pence Blue Plate 2",
+                issue_year = 1840,
+                issue_date = "1840-05-08",
+                issue_date_num = 18400508,
+                face_value = "2d",
+                face_value_num = 2.0,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = "{}",
+            )
+
+            // Save dataset with target = "INVENTORY"
+            savedDatasetsRepository.upsertDataset(
+                id = "ds_inv_only",
+                categoryId = "cat1",
+                name = "Two Pence Plates (Inventory)",
+                queryString = "Two Pence Blue",
+                sortQuery = null,
+                target = "INVENTORY",
+            )
+
+            val candidates = repository.discoverCandidates("cat1")
+            val datasetCandidate = candidates.find { it.name == "Two Pence Plates (Inventory)" }
+            assertNull(datasetCandidate, "Datasets scoped to INVENTORY should not be proposed as catalog set candidates")
+        }
+
+    @Test
+    fun testDiscoverCandidatesFromSavedDatasetsDeduplicatesExistingConfirmedSet() =
+        runTest {
+            database.collectiblesQueries.insertReferenceItem(
+                id = "item_dup_1",
+                category_id = "cat1",
+                country_id = "co_gb",
+                title = "Seahorse 2s 6d",
+                issue_year = 1913,
+                issue_date = "1913-08-01",
+                issue_date_num = 19130801,
+                face_value = "2s 6d",
+                face_value_num = 2.5,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = "{}",
+            )
+            database.collectiblesQueries.insertReferenceItem(
+                id = "item_dup_2",
+                category_id = "cat1",
+                country_id = "co_gb",
+                title = "Seahorse 5s",
+                issue_year = 1913,
+                issue_date = "1913-08-01",
+                issue_date_num = 19130801,
+                face_value = "5s",
+                face_value_num = 5.0,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = "{}",
+            )
+
+            // Confirm an existing set covering these items
+            val existingSet = CollectibleSetModel(id = "set_seahorses", categoryId = "cat1", name = "KGV Seahorses")
+            repository.saveSet(existingSet)
+            repository.setItems("set_seahorses", listOf("item_dup_1", "item_dup_2"))
+
+            // Save dataset matching the exact same items
+            savedDatasetsRepository.saveDataset(
+                categoryId = "cat1",
+                name = "Seahorse High Values",
+                queryString = "Seahorse",
+                sortQuery = null,
+            )
+
+            val candidates = repository.discoverCandidates("cat1")
+            val datasetCandidate = candidates.find { it.name == "Seahorse High Values" }
+            assertNull(datasetCandidate, "Dataset whose items are already fully covered by a confirmed set should be filtered")
         }
 }

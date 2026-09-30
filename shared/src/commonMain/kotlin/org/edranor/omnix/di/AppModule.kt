@@ -376,7 +376,13 @@ val repositoryModule =
             )
         }
         factory<SavedDatasetsRepository> { org.edranor.omnix.feature.catalog.data.SavedDatasetsRepository(get()) }
-        factory<CollectibleSetRepository> { org.edranor.omnix.feature.catalog.data.CollectibleSetRepository(get()) }
+        factory<CollectibleSetRepository> {
+            org.edranor.omnix.feature.catalog.data.CollectibleSetRepository(
+                database = get(),
+                savedDatasetsRepository = getOrNull(),
+                referenceItemsRepository = getOrNull(),
+            )
+        }
         factory<TransformationRulesRepository> {
             org.edranor.omnix.feature.catalog.data.TransformationRulesRepository(get(), get())
         }

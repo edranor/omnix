@@ -37,6 +37,8 @@ import org.edranor.omnix.feature.catalog.domain.CollectibleSetValuationModel
 import org.edranor.omnix.feature.catalog.domain.SetDiscoveryEngine
 import org.edranor.omnix.feature.catalog.domain.SuggestedSetCandidate
 import org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
+import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository
 
 typealias CollectibleSetRepository = org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
 
@@ -45,13 +47,22 @@ typealias CollectibleSetRepository = org.edranor.omnix.feature.catalog.domain.re
  *
  * @param database Omnix database instance.
  * @param dispatcher Coroutine dispatcher for database queries.
+ * @param savedDatasetsRepository Optional repository for loading saved dataset filters.
+ * @param referenceItemsRepository Optional repository for querying reference items matching dataset queries.
  */
 class CollectibleSetRepositoryImpl(
     private val database: OmnixDatabase,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val savedDatasetsRepository: SavedDatasetsRepository? = null,
+    private val referenceItemsRepository: ReferenceItemsRepository? = null,
 ) : CollectibleSetRepository {
     private val queries = database.collectiblesQueries
-    private val discoveryEngine = SetDiscoveryEngine(database)
+    private val discoveryEngine =
+        SetDiscoveryEngine(
+            database = database,
+            savedDatasetsRepository = savedDatasetsRepository,
+            referenceItemsRepository = referenceItemsRepository,
+        )
 
     override fun getAllSets(): Flow<List<CollectibleSetModel>> =
         queries.getAllCollectibleSets()
@@ -353,8 +364,21 @@ private fun GetValuationsForSet.toDomainModel() =
 
 /**
  * Factory function creating a [CollectibleSetRepository] instance.
+ *
+ * @param database Omnix database instance.
+ * @param dispatcher Coroutine dispatcher for database queries.
+ * @param savedDatasetsRepository Optional repository for loading saved dataset filters.
+ * @param referenceItemsRepository Optional repository for querying reference items matching dataset queries.
  */
 fun CollectibleSetRepository(
     database: OmnixDatabase,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
-): CollectibleSetRepository = CollectibleSetRepositoryImpl(database, dispatcher)
+    savedDatasetsRepository: SavedDatasetsRepository? = null,
+    referenceItemsRepository: ReferenceItemsRepository? = null,
+): CollectibleSetRepository =
+    CollectibleSetRepositoryImpl(
+        database = database,
+        dispatcher = dispatcher,
+        savedDatasetsRepository = savedDatasetsRepository,
+        referenceItemsRepository = referenceItemsRepository,
+    )

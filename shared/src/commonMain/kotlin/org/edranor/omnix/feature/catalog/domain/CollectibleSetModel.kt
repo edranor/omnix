@@ -290,7 +290,7 @@ val ReferenceItemCandidateComparator =
  * @property name Proposed set name.
  * @property categoryId Category identifier.
  * @property countryId Optional country identifier.
- * @property setType Type classification (SERIES or COMMEMORATIVE).
+ * @property setType Type classification (SERIES, COMMEMORATIVE, or CUSTOM).
  * @property description Descriptive explanation of discovery heuristic.
  * @property startYear Earliest issue year in candidate items.
  * @property endYear Latest issue year in candidate items.

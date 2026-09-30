@@ -162,4 +162,45 @@ class SetDiscoveryEngineTest {
         assertEquals("i1", sorted[2].id)
         assertEquals("SG 10", sorted[2].catalogCode)
     }
+
+    @Test
+    fun testFilterDuplicatesRetainsDatasetCustomCandidate() {
+        val candidate =
+            SuggestedSetCandidate(
+                name = "Penny Black Plates",
+                categoryId = "stamps",
+                countryId = "co_gb",
+                setType = "CUSTOM",
+                items = listOf(ReferenceItemCandidate("p1", "Plate 1"), ReferenceItemCandidate("p2", "Plate 2")),
+            )
+
+        val filtered = SetDiscoveryEngine.filterDuplicates(listOf(candidate), emptySet(), emptyList())
+        assertEquals(1, filtered.size)
+        assertEquals("CUSTOM", filtered[0].setType)
+        assertEquals("Penny Black Plates", filtered[0].name)
+    }
+
+    @Test
+    fun testFilterDuplicatesDeduplicatesDatasetCandidateAgainstIdenticalSeriesItems() {
+        val seriesCandidate =
+            SuggestedSetCandidate(
+                name = "Wilding Definitives",
+                categoryId = "stamps",
+                countryId = "co_gb",
+                setType = "SERIES",
+                items = listOf(ReferenceItemCandidate("w1", "1/2d"), ReferenceItemCandidate("w2", "1d")),
+            )
+        val datasetCandidate =
+            SuggestedSetCandidate(
+                name = "Wildings Query",
+                categoryId = "stamps",
+                countryId = "co_gb",
+                setType = "CUSTOM",
+                items = listOf(ReferenceItemCandidate("w1", "1/2d"), ReferenceItemCandidate("w2", "1d")),
+            )
+
+        val filtered = SetDiscoveryEngine.filterDuplicates(listOf(seriesCandidate, datasetCandidate), emptySet(), emptyList())
+        assertEquals(1, filtered.size)
+        assertEquals("Wilding Definitives", filtered[0].name)
+    }
 }

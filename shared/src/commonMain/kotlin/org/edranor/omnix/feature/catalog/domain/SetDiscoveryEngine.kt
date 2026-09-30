@@ -17,15 +17,25 @@
 
 package org.edranor.omnix.feature.catalog.domain
 
+import kotlinx.coroutines.flow.firstOrNull
 import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository
 
 /**
  * Engine for discovering candidate collectible sets using deterministic heuristics:
  * 1. Series heuristic: groups items sharing `details.Series` with count >= 2.
  * 2. Commemorative release heuristic: groups items with `Emission == 'Commemorative'` released on the same date with count >= 2.
+ * 3. Saved Datasets heuristic: groups items matching saved catalog query datasets with count >= 2.
+ *
+ * @param database Omnix database instance.
+ * @param savedDatasetsRepository Optional repository for loading saved dataset filters.
+ * @param referenceItemsRepository Optional repository for querying reference items matching dataset queries.
  */
 class SetDiscoveryEngine(
     private val database: OmnixDatabase,
+    private val savedDatasetsRepository: SavedDatasetsRepository? = null,
+    private val referenceItemsRepository: ReferenceItemsRepository? = null,
 ) {
     private val queries = database.collectiblesQueries
 
@@ -35,7 +45,7 @@ class SetDiscoveryEngine(
      * @param categoryId Optional category ID to restrict discovery to.
      * @return List of discovered [SuggestedSetCandidate] objects ready for user review.
      */
-    fun discoverCandidates(categoryId: String? = null): List<SuggestedSetCandidate> {
+    suspend fun discoverCandidates(categoryId: String? = null): List<SuggestedSetCandidate> {
         val existingSets =
             if (categoryId != null) {
                 queries.getCollectibleSetsByCategory(categoryId).executeAsList()
@@ -51,8 +61,15 @@ class SetDiscoveryEngine(
         }
 
         val candidates = mutableListOf<SuggestedSetCandidate>()
+        candidates.addAll(discoverSeriesCandidates(categoryId))
+        candidates.addAll(discoverCommemorativeCandidates(categoryId))
+        candidates.addAll(discoverDatasetCandidates(categoryId))
 
-        // 1. Series heuristic
+        return filterDuplicates(candidates, existingSetNames, existingSetItemIds.values.toList())
+    }
+
+    private fun discoverSeriesCandidates(categoryId: String?): List<SuggestedSetCandidate> {
+        val candidates = mutableListOf<SuggestedSetCandidate>()
         val seriesRows = queries.getCandidatesBySeries(categoryId).executeAsList()
         for (row in seriesRows) {
             val seriesName = row.series_name ?: continue
@@ -68,7 +85,7 @@ class SetDiscoveryEngine(
 
             if (items.size < 2) continue
 
-            val candidate =
+            candidates.add(
                 SuggestedSetCandidate(
                     name = trimmedName,
                     categoryId = row.category_id ?: "",
@@ -92,11 +109,14 @@ class SetDiscoveryEngine(
                                 primaryImage = it.primary_image_path,
                             )
                         }.sortedWith(ReferenceItemCandidateComparator),
-                )
-            candidates.add(candidate)
+                ),
+            )
         }
+        return candidates
+    }
 
-        // 2. Commemorative same-day release heuristic
+    private fun discoverCommemorativeCandidates(categoryId: String?): List<SuggestedSetCandidate> {
+        val candidates = mutableListOf<SuggestedSetCandidate>()
         val commemRows = queries.getCandidatesByCommemorativeDate(categoryId).executeAsList()
         for (row in commemRows) {
             val dateStr = row.issue_date ?: continue
@@ -113,7 +133,7 @@ class SetDiscoveryEngine(
             if (items.size < 2) continue
 
             val candidateName = "Commemorative Issue - $trimmedDate"
-            val candidate =
+            candidates.add(
                 SuggestedSetCandidate(
                     name = candidateName,
                     categoryId = row.category_id ?: "",
@@ -137,11 +157,72 @@ class SetDiscoveryEngine(
                                 primaryImage = it.primary_image_path,
                             )
                         }.sortedWith(ReferenceItemCandidateComparator),
-                )
-            candidates.add(candidate)
+                ),
+            )
         }
+        return candidates
+    }
 
-        return filterDuplicates(candidates, existingSetNames, existingSetItemIds.values.toList())
+    private suspend fun discoverDatasetCandidates(categoryId: String?): List<SuggestedSetCandidate> {
+        val savedRepo = savedDatasetsRepository ?: return emptyList()
+        val refRepo = referenceItemsRepository ?: return emptyList()
+        val candidates = mutableListOf<SuggestedSetCandidate>()
+
+        val datasets =
+            if (categoryId != null) {
+                savedRepo.getDatasetsByCategory(categoryId)
+            } else {
+                savedRepo.getAllDatasets()
+            }
+
+        for (dataset in datasets) {
+            if (dataset.target.equals("INVENTORY", ignoreCase = true)) continue
+            val trimmedName = dataset.name.trim()
+            if (trimmedName.isEmpty()) continue
+
+            val matchingItems =
+                refRepo.searchReferenceItemsPaged(
+                    query = dataset.queryString,
+                    limit = 10000L,
+                    offset = 0L,
+                    categoryId = dataset.categoryId.ifBlank { categoryId },
+                    sortQuery = dataset.sortQuery,
+                ).firstOrNull() ?: emptyList()
+
+            if (matchingItems.size < 2) continue
+
+            val years = matchingItems.mapNotNull { it.issueYear }
+            val countryIds = matchingItems.mapNotNull { it.countryId?.value }.distinct()
+            val candidateCountryId = if (countryIds.size == 1) countryIds.first() else null
+
+            candidates.add(
+                SuggestedSetCandidate(
+                    name = trimmedName,
+                    categoryId = dataset.categoryId.ifBlank { categoryId ?: "" },
+                    countryId = candidateCountryId,
+                    setType = "CUSTOM",
+                    description = "Discovered from saved dataset '$trimmedName' (${matchingItems.size} items)",
+                    startYear = years.minOrNull(),
+                    endYear = years.maxOrNull(),
+                    items =
+                        matchingItems.map { item ->
+                            ReferenceItemCandidate(
+                                id = item.id,
+                                title = item.title,
+                                issueYear = item.issueYear,
+                                issueDate = item.issueDate,
+                                faceValue = item.faceValue,
+                                faceValueNum = item.faceValueNum,
+                                catalogCode = item.catalogCode,
+                                denominationSymbol = item.denominationSymbol,
+                                denominationIsSymbolPrefix = if (item.denominationIsSymbolPrefix) 1L else 0L,
+                                primaryImage = item.primaryImage,
+                            )
+                        }.sortedWith(ReferenceItemCandidateComparator),
+                ),
+            )
+        }
+        return candidates
     }
 
     companion object {
