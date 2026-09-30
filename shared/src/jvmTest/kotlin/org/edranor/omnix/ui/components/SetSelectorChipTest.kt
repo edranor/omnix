@@ -87,7 +87,7 @@ class SetSelectorChipTest {
     }
 
     @Test
-    fun testSetSelectorChip_setActive_displaysPillAndClearsViaCloseIcon() {
+    fun testSetSelectorChip_setActive_displaysPillAndDropdownArrow() {
         var queryResult = "set:\"1935 Silver Jubilee\""
 
         composeTestRule.setContent {
@@ -98,12 +98,16 @@ class SetSelectorChipTest {
             )
         }
 
-        // Pill should show set name with count
+        // Pill should show set name with count and dropdown arrow (no X icon)
         composeTestRule.onNodeWithText("Set: 1935 Silver Jubilee (4)").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("Clear set filter").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Clear set filter").assertDoesNotExist()
+        composeTestRule.onNodeWithContentDescription("Select set").assertIsDisplayed()
 
-        // Clicking the clear close icon
-        composeTestRule.onNodeWithContentDescription("Clear set filter").performClick()
+        // Opening dropdown and selecting "All sets" clears the filter
+        composeTestRule.onNodeWithText("Set: 1935 Silver Jubilee (4)").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("All sets").performClick()
         composeTestRule.waitForIdle()
 
         assertEquals("", queryResult)

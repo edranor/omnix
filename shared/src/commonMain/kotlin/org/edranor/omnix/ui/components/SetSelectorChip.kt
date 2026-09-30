@@ -30,7 +30,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.AutoAwesomeMosaic
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -55,7 +54,7 @@ import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 /**
  * Visual pill and dropdown selector for filtering items by collectible sets in the top app bar.
  *
- * When a set filter is active, displays a colored pill with set name and a 1-click clear button.
+ * When a set filter is active, displays a colored pill with set name and dropdown indicator.
  * When no set filter is active, displays an "All Sets" selector for choosing from available sets.
  *
  * @param collectibleSets List of collectible sets available for the active category.
@@ -120,7 +119,7 @@ fun SetSelectorChip(
                     Modifier
                         .clip(RoundedCornerShape(16.dp))
                         .clickable { showMenu = true }
-                        .padding(start = 10.dp, end = if (isSetActive) 4.dp else 8.dp),
+                        .padding(start = 10.dp, end = 8.dp),
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Folder,
@@ -135,30 +134,11 @@ fun SetSelectorChip(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                if (isSetActive) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier =
-                            Modifier
-                                .size(24.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable {
-                                    clearSetFilter(searchQuery, currentSet, onSetSearchQuery)
-                                },
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Close,
-                            contentDescription = "Clear set filter",
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
-                } else {
-                    Icon(
-                        imageVector = Icons.Outlined.ArrowDropDown,
-                        contentDescription = "Select set",
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Outlined.ArrowDropDown,
+                    contentDescription = "Select set",
+                    modifier = Modifier.size(18.dp),
+                )
             }
         }
 
