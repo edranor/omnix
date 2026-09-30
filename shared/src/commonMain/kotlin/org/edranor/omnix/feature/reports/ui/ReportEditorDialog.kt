@@ -46,10 +46,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -95,6 +98,7 @@ fun ReportEditorDialog(
     var selectedTriggerEvents by remember { mutableStateOf(report.triggerEvents.toSet()) }
     var templateContent by remember { mutableStateOf(report.templateContent) }
     var showTemplateEditor by remember { mutableStateOf(false) }
+    var selectedTabIndex by remember { mutableIntStateOf(0) }
 
     var typeMenuExpanded by remember { mutableStateOf(false) }
     var modeMenuExpanded by remember { mutableStateOf(false) }
@@ -132,284 +136,313 @@ fun ReportEditorDialog(
 
                 Spacer(modifier = Modifier.height(18.dp))
 
-                // Name & Description
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Report Name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                OutlinedTextField(
-                    value = description,
-                    onValueChange = { description = it },
-                    label = { Text("Description") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Report Type (own row)
-                ExposedDropdownMenuBox(
-                    expanded = typeMenuExpanded,
-                    onExpandedChange = { typeMenuExpanded = it },
+                // Tabs: Basic & Triggers
+                PrimaryTabRow(
+                    selectedTabIndex = selectedTabIndex,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    OutlinedTextField(
-                        value = reportType.displayName,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Report Type") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = typeMenuExpanded) },
-                        modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                    Tab(
+                        selected = selectedTabIndex == 0,
+                        onClick = { selectedTabIndex = 0 },
+                        text = { Text("Basic") },
                     )
-                    ExposedDropdownMenu(
-                        expanded = typeMenuExpanded,
-                        onDismissRequest = { typeMenuExpanded = false },
-                    ) {
-                        ReportType.entries.forEach { type ->
-                            DropdownMenuItem(
-                                text = { Text(type.displayName, softWrap = false) },
-                                onClick = {
-                                    reportType = type
-                                    typeMenuExpanded = false
-                                },
-                            )
+                    val triggersTitle =
+                        if (selectedTriggerEvents.isNotEmpty()) {
+                            "Triggers (${selectedTriggerEvents.size})"
+                        } else {
+                            "Triggers"
                         }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Execution Mode & Output Format (shared row)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    // Execution Mode
-                    ExposedDropdownMenuBox(
-                        expanded = modeMenuExpanded,
-                        onExpandedChange = { modeMenuExpanded = it },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        OutlinedTextField(
-                            value = executionMode.displayName,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Mode") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = modeMenuExpanded) },
-                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
-                        )
-                        ExposedDropdownMenu(
-                            expanded = modeMenuExpanded,
-                            onDismissRequest = { modeMenuExpanded = false },
-                            modifier = Modifier.widthIn(min = 260.dp),
-                        ) {
-                            ReportExecutionMode.entries.forEach { mode ->
-                                DropdownMenuItem(
-                                    text = { Text(mode.displayName, softWrap = false) },
-                                    onClick = {
-                                        executionMode = mode
-                                        modeMenuExpanded = false
-                                    },
-                                )
-                            }
-                        }
-                    }
-
-                    // Output Format
-                    ExposedDropdownMenuBox(
-                        expanded = formatMenuExpanded,
-                        onExpandedChange = { formatMenuExpanded = it },
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        OutlinedTextField(
-                            value = outputFormat.name,
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Format") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = formatMenuExpanded) },
-                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
-                        )
-                        ExposedDropdownMenu(
-                            expanded = formatMenuExpanded,
-                            onDismissRequest = { formatMenuExpanded = false },
-                            modifier = Modifier.widthIn(min = 260.dp),
-                        ) {
-                            ReportOutputFormat.entries.forEach { format ->
-                                DropdownMenuItem(
-                                    text = { Text("${format.name} (${format.extension})", softWrap = false) },
-                                    onClick = {
-                                        outputFormat = format
-                                        formatMenuExpanded = false
-                                    },
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Category Scope (own row)
-                val currentCatName = categories.find { it.id == selectedCategoryId }?.name ?: "All Categories (Global)"
-                ExposedDropdownMenuBox(
-                    expanded = categoryMenuExpanded,
-                    onExpandedChange = { categoryMenuExpanded = it },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    OutlinedTextField(
-                        value = currentCatName,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Category Scope") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryMenuExpanded) },
-                        modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                    Tab(
+                        selected = selectedTabIndex == 1,
+                        onClick = { selectedTabIndex = 1 },
+                        text = { Text(triggersTitle) },
                     )
-                    ExposedDropdownMenu(
-                        expanded = categoryMenuExpanded,
-                        onDismissRequest = { categoryMenuExpanded = false },
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("All Categories (Global)") },
-                            onClick = {
-                                selectedCategoryId = null
-                                categoryMenuExpanded = false
-                            },
-                        )
-                        categories.forEach { cat ->
-                            DropdownMenuItem(
-                                text = { Text(cat.name) },
-                                onClick = {
-                                    selectedCategoryId = cat.id
-                                    categoryMenuExpanded = false
-                                },
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Saved Dataset (own row)
-                val currentDatasetName = savedDatasets.find { it.id == selectedDatasetId }?.name ?: "None (All Items)"
-                ExposedDropdownMenuBox(
-                    expanded = datasetMenuExpanded,
-                    onExpandedChange = { datasetMenuExpanded = it },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    OutlinedTextField(
-                        value = currentDatasetName,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Saved Dataset Query") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = datasetMenuExpanded) },
-                        modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
-                    )
-                    ExposedDropdownMenu(
-                        expanded = datasetMenuExpanded,
-                        onDismissRequest = { datasetMenuExpanded = false },
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("None (All Items)") },
-                            onClick = {
-                                selectedDatasetId = null
-                                datasetMenuExpanded = false
-                            },
-                        )
-                        savedDatasets.forEach { ds ->
-                            DropdownMenuItem(
-                                text = { Text(ds.name) },
-                                onClick = {
-                                    selectedDatasetId = ds.id
-                                    datasetMenuExpanded = false
-                                },
-                            )
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().clickable { triggerCompletionHooks = !triggerCompletionHooks },
-                ) {
-                    Checkbox(
-                        checked = triggerCompletionHooks,
-                        onCheckedChange = { triggerCompletionHooks = it },
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Column {
-                        Text(
-                            text = "Trigger completion hooks",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Text(
-                            text = "Fires the \"On Report Completed\" lifecycle hook event for custom tools and plugins",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
                 }
 
                 Spacer(modifier = Modifier.height(18.dp))
 
-                Text(
-                    text = "Automated Triggers (Run on Events)",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    text = "Automatically execute this report in the background when collection events occur.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-
-                ReportTriggerEvents.ALL.forEach { eventDef ->
-                    val isChecked = selectedTriggerEvents.contains(eventDef.id)
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    selectedTriggerEvents =
-                                        if (isChecked) {
-                                            selectedTriggerEvents - eventDef.id
-                                        } else {
-                                            selectedTriggerEvents + eventDef.id
-                                        }
-                                }
-                                .padding(vertical = 4.dp),
-                    ) {
-                        Checkbox(
-                            checked = isChecked,
-                            onCheckedChange = { checked ->
-                                selectedTriggerEvents =
-                                    if (checked) {
-                                        selectedTriggerEvents + eventDef.id
-                                    } else {
-                                        selectedTriggerEvents - eventDef.id
-                                    }
-                            },
+                when (selectedTabIndex) {
+                    0 -> {
+                        // Name & Description
+                        OutlinedTextField(
+                            value = name,
+                            onValueChange = { name = it },
+                            label = { Text("Report Name") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column {
-                            Text(
-                                text = eventDef.name,
-                                style = MaterialTheme.typography.bodyMedium,
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        OutlinedTextField(
+                            value = description,
+                            onValueChange = { description = it },
+                            label = { Text("Description") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        // Report Type (own row)
+                        ExposedDropdownMenuBox(
+                            expanded = typeMenuExpanded,
+                            onExpandedChange = { typeMenuExpanded = it },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            OutlinedTextField(
+                                value = reportType.displayName,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Report Type") },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = typeMenuExpanded) },
+                                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
                             )
-                            Text(
-                                text = eventDef.description,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            ExposedDropdownMenu(
+                                expanded = typeMenuExpanded,
+                                onDismissRequest = { typeMenuExpanded = false },
+                            ) {
+                                ReportType.entries.forEach { type ->
+                                    DropdownMenuItem(
+                                        text = { Text(type.displayName, softWrap = false) },
+                                        onClick = {
+                                            reportType = type
+                                            typeMenuExpanded = false
+                                        },
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        // Execution Mode & Output Format (shared row)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            // Execution Mode
+                            ExposedDropdownMenuBox(
+                                expanded = modeMenuExpanded,
+                                onExpandedChange = { modeMenuExpanded = it },
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                OutlinedTextField(
+                                    value = executionMode.displayName,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("Mode") },
+                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = modeMenuExpanded) },
+                                    modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = modeMenuExpanded,
+                                    onDismissRequest = { modeMenuExpanded = false },
+                                    modifier = Modifier.widthIn(min = 260.dp),
+                                ) {
+                                    ReportExecutionMode.entries.forEach { mode ->
+                                        DropdownMenuItem(
+                                            text = { Text(mode.displayName, softWrap = false) },
+                                            onClick = {
+                                                executionMode = mode
+                                                modeMenuExpanded = false
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+
+                            // Output Format
+                            ExposedDropdownMenuBox(
+                                expanded = formatMenuExpanded,
+                                onExpandedChange = { formatMenuExpanded = it },
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                OutlinedTextField(
+                                    value = outputFormat.name,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("Format") },
+                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = formatMenuExpanded) },
+                                    modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = formatMenuExpanded,
+                                    onDismissRequest = { formatMenuExpanded = false },
+                                    modifier = Modifier.widthIn(min = 260.dp),
+                                ) {
+                                    ReportOutputFormat.entries.forEach { format ->
+                                        DropdownMenuItem(
+                                            text = { Text("${format.name} (${format.extension})", softWrap = false) },
+                                            onClick = {
+                                                outputFormat = format
+                                                formatMenuExpanded = false
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        // Category Scope (own row)
+                        val currentCatName = categories.find { it.id == selectedCategoryId }?.name ?: "All Categories (Global)"
+                        ExposedDropdownMenuBox(
+                            expanded = categoryMenuExpanded,
+                            onExpandedChange = { categoryMenuExpanded = it },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            OutlinedTextField(
+                                value = currentCatName,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Category Scope") },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryMenuExpanded) },
+                                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
                             )
+                            ExposedDropdownMenu(
+                                expanded = categoryMenuExpanded,
+                                onDismissRequest = { categoryMenuExpanded = false },
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("All Categories (Global)") },
+                                    onClick = {
+                                        selectedCategoryId = null
+                                        categoryMenuExpanded = false
+                                    },
+                                )
+                                categories.forEach { cat ->
+                                    DropdownMenuItem(
+                                        text = { Text(cat.name) },
+                                        onClick = {
+                                            selectedCategoryId = cat.id
+                                            categoryMenuExpanded = false
+                                        },
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        // Saved Dataset (own row)
+                        val currentDatasetName = savedDatasets.find { it.id == selectedDatasetId }?.name ?: "None (All Items)"
+                        ExposedDropdownMenuBox(
+                            expanded = datasetMenuExpanded,
+                            onExpandedChange = { datasetMenuExpanded = it },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            OutlinedTextField(
+                                value = currentDatasetName,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Saved Dataset Query") },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = datasetMenuExpanded) },
+                                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                            )
+                            ExposedDropdownMenu(
+                                expanded = datasetMenuExpanded,
+                                onDismissRequest = { datasetMenuExpanded = false },
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("None (All Items)") },
+                                    onClick = {
+                                        selectedDatasetId = null
+                                        datasetMenuExpanded = false
+                                    },
+                                )
+                                savedDatasets.forEach { ds ->
+                                    DropdownMenuItem(
+                                        text = { Text(ds.name) },
+                                        onClick = {
+                                            selectedDatasetId = ds.id
+                                            datasetMenuExpanded = false
+                                        },
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth().clickable { triggerCompletionHooks = !triggerCompletionHooks },
+                        ) {
+                            Checkbox(
+                                checked = triggerCompletionHooks,
+                                onCheckedChange = { triggerCompletionHooks = it },
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column {
+                                Text(
+                                    text = "Trigger completion hooks",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                Text(
+                                    text = "Fires the \"On Report Completed\" lifecycle hook event for custom tools and plugins",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+
+                    1 -> {
+                        Text(
+                            text = "Automated Triggers (Run on Events)",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            text = "Automatically execute this report in the background when collection events occur.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        ReportTriggerEvents.ALL.forEach { eventDef ->
+                            val isChecked = selectedTriggerEvents.contains(eventDef.id)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            selectedTriggerEvents =
+                                                if (isChecked) {
+                                                    selectedTriggerEvents - eventDef.id
+                                                } else {
+                                                    selectedTriggerEvents + eventDef.id
+                                                }
+                                        }
+                                        .padding(vertical = 4.dp),
+                            ) {
+                                Checkbox(
+                                    checked = isChecked,
+                                    onCheckedChange = { checked ->
+                                        selectedTriggerEvents =
+                                            if (checked) {
+                                                selectedTriggerEvents + eventDef.id
+                                            } else {
+                                                selectedTriggerEvents - eventDef.id
+                                            }
+                                    },
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Column {
+                                    Text(
+                                        text = eventDef.name,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
+                                    Text(
+                                        text = eventDef.description,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
                         }
                     }
                 }

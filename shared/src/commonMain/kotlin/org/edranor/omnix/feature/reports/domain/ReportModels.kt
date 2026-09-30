@@ -17,6 +17,12 @@
 
 package org.edranor.omnix.feature.reports.domain
 
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import omnix.shared.generated.resources.Res
+import org.edranor.omnix.core.events.OmnixEvent
+
 /**
  * Functional category and purpose of a report definition.
  *
@@ -112,75 +118,137 @@ data class ReportDefinitionModel(
  * @property id Canonical identifier for the trigger event.
  * @property name User-facing display title.
  * @property description Descriptive explanation of when this event fires.
+ * @property events List of underlying domain event simple class names matching this trigger.
  */
+@Serializable
 data class TriggerEventDefinition(
     val id: String,
     val name: String,
     val description: String,
+    val events: List<String> = emptyList(),
 )
+
+/**
+ * Registry providing data-driven report trigger event definitions loaded dynamically from composeResources.
+ */
+object ReportTriggerRegistry {
+    private val json = Json { ignoreUnknownKeys = true }
+    private var cachedDefinitions: List<TriggerEventDefinition>? = null
+
+    /**
+     * Loads and returns all available report trigger event definitions from composeResources.
+     */
+    fun getAvailableTriggerEvents(): List<TriggerEventDefinition> {
+        cachedDefinitions?.let { return it }
+
+        return try {
+            val content =
+                runBlocking {
+                    Res.readBytes("files/reports/report_trigger_events.json").decodeToString()
+                }
+            val parsed = json.decodeFromString<List<TriggerEventDefinition>>(content)
+            cachedDefinitions = parsed
+            parsed
+        } catch (_: Exception) {
+            fallbackDefinitions()
+        }
+    }
+
+    /**
+     * Resolves the definition matching a given trigger event ID, or null if not found.
+     */
+    fun findById(id: String): TriggerEventDefinition? {
+        return getAvailableTriggerEvents().firstOrNull { it.id.equals(id, ignoreCase = true) }
+    }
+
+    /**
+     * Returns all trigger event IDs matching the specified lifecycle event.
+     */
+    fun getMatchingEventIds(event: OmnixEvent): List<String> {
+        val eventClassName = event::class.simpleName ?: return emptyList()
+        return getAvailableTriggerEvents().filter { def ->
+            def.events.any { it.equals(eventClassName, ignoreCase = true) }
+        }.map { it.id }
+    }
+
+    private fun fallbackDefinitions(): List<TriggerEventDefinition> =
+        listOf(
+            TriggerEventDefinition(
+                id = "CATALOG_CHANGED",
+                name = "Catalog Item Created / Updated",
+                description = "Fires when catalog reference items are created, imported, or edited.",
+                events = listOf("ItemImported", "ItemUpdated"),
+            ),
+            TriggerEventDefinition(
+                id = "INVENTORY_CHANGED",
+                name = "Inventory Item Added / Changed / Removed",
+                description = "Fires when items are acquired, disposed of, location moved, or status changed.",
+                events =
+                    listOf(
+                        "InventoryItemAcquired",
+                        "InventoryStatusChanged",
+                        "InventoryItemDisposed",
+                        "ItemLocationChanged",
+                    ),
+            ),
+            TriggerEventDefinition(
+                id = "IMPORT_COMPLETED",
+                name = "Bulk Import Completed",
+                description = "Fires when a batch import of items or catalog data finishes.",
+                events = listOf("ImportBatchCompleted"),
+            ),
+            TriggerEventDefinition(
+                id = "IMAGES_CHANGED",
+                name = "Images Added / Changed",
+                description = "Fires when item images are added, replaced, or bulk matched.",
+                events = listOf("ImageChanged", "BulkImagesImported"),
+            ),
+            TriggerEventDefinition(
+                id = "BACKUP_COMPLETED",
+                name = "Database Backup Completed",
+                description = "Fires when a database backup snapshot is created.",
+                events = listOf("DatabaseBackupCompleted"),
+            ),
+        )
+}
 
 /**
  * Standard triggerable lifecycle events for automated report generation.
  */
 object ReportTriggerEvents {
-    val CATALOG_CHANGED =
-        TriggerEventDefinition(
-            id = "CATALOG_CHANGED",
-            name = "Catalog Item Created / Updated",
-            description = "Fires when catalog reference items are created, imported, or edited.",
-        )
-    val INVENTORY_CHANGED =
-        TriggerEventDefinition(
-            id = "INVENTORY_CHANGED",
-            name = "Inventory Item Added / Changed / Removed",
-            description = "Fires when items are acquired, disposed of, location moved, or status changed.",
-        )
-    val IMPORT_COMPLETED =
-        TriggerEventDefinition(
-            id = "IMPORT_COMPLETED",
-            name = "Bulk Import Completed",
-            description = "Fires when a batch import of items or catalog data finishes.",
-        )
-    val IMAGES_CHANGED =
-        TriggerEventDefinition(
-            id = "IMAGES_CHANGED",
-            name = "Images Added / Changed",
-            description = "Fires when item images are added, replaced, or bulk matched.",
-        )
+    val CATALOG_CHANGED: TriggerEventDefinition
+        get() =
+            ReportTriggerRegistry.findById("CATALOG_CHANGED")
+                ?: TriggerEventDefinition("CATALOG_CHANGED", "Catalog Item Created / Updated", "")
 
-    val ALL: List<TriggerEventDefinition> =
-        listOf(
-            CATALOG_CHANGED,
-            INVENTORY_CHANGED,
-            IMPORT_COMPLETED,
-            IMAGES_CHANGED,
-        )
+    val INVENTORY_CHANGED: TriggerEventDefinition
+        get() =
+            ReportTriggerRegistry.findById("INVENTORY_CHANGED")
+                ?: TriggerEventDefinition("INVENTORY_CHANGED", "Inventory Item Added / Changed / Removed", "")
+
+    val IMPORT_COMPLETED: TriggerEventDefinition
+        get() =
+            ReportTriggerRegistry.findById("IMPORT_COMPLETED")
+                ?: TriggerEventDefinition("IMPORT_COMPLETED", "Bulk Import Completed", "")
+
+    val IMAGES_CHANGED: TriggerEventDefinition
+        get() =
+            ReportTriggerRegistry.findById("IMAGES_CHANGED")
+                ?: TriggerEventDefinition("IMAGES_CHANGED", "Images Added / Changed", "")
+
+    val BACKUP_COMPLETED: TriggerEventDefinition
+        get() =
+            ReportTriggerRegistry.findById("BACKUP_COMPLETED")
+                ?: TriggerEventDefinition("BACKUP_COMPLETED", "Database Backup Completed", "")
+
+    val ALL: List<TriggerEventDefinition>
+        get() = ReportTriggerRegistry.getAvailableTriggerEvents()
 
     /** Finds a trigger event definition by its unique identifier. */
-    fun findById(id: String): TriggerEventDefinition? = ALL.find { it.id == id }
+    fun findById(id: String): TriggerEventDefinition? = ReportTriggerRegistry.findById(id)
 
     /** Returns all trigger event IDs matching the specified lifecycle event. */
-    fun getMatchingEventIds(event: org.edranor.omnix.core.events.OmnixEvent): List<String> {
-        return when (event) {
-            is org.edranor.omnix.core.events.OmnixEvent.ItemImported,
-            is org.edranor.omnix.core.events.OmnixEvent.ItemUpdated,
-            -> listOf(CATALOG_CHANGED.id)
-
-            is org.edranor.omnix.core.events.OmnixEvent.InventoryItemAcquired,
-            is org.edranor.omnix.core.events.OmnixEvent.InventoryStatusChanged,
-            is org.edranor.omnix.core.events.OmnixEvent.InventoryItemDisposed,
-            is org.edranor.omnix.core.events.OmnixEvent.ItemLocationChanged,
-            -> listOf(INVENTORY_CHANGED.id)
-
-            is org.edranor.omnix.core.events.OmnixEvent.ImportBatchCompleted -> listOf(IMPORT_COMPLETED.id)
-
-            is org.edranor.omnix.core.events.OmnixEvent.ImageChanged,
-            is org.edranor.omnix.core.events.OmnixEvent.BulkImagesImported,
-            -> listOf(IMAGES_CHANGED.id)
-
-            else -> emptyList()
-        }
-    }
+    fun getMatchingEventIds(event: OmnixEvent): List<String> = ReportTriggerRegistry.getMatchingEventIds(event)
 }
 
 /**

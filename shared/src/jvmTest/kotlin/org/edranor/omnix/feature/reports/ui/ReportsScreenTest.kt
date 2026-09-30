@@ -710,4 +710,46 @@ class ReportsScreenTest {
         assertTrue(result.templateContent.contains("# {{ report.name }}"))
         assertTrue(result.templateContent.contains("for item in items"))
     }
+
+    @Test
+    fun testReportEditorDialogTabSwitchingAndTriggerSelection() {
+        var savedReport: org.edranor.omnix.feature.reports.domain.ReportDefinitionModel? = null
+
+        composeTestRule.setContent {
+            ReportEditorDialog(
+                report = BuiltInReports.WEB_SHOWCASE_HTML.copy(triggerEvents = emptyList()),
+                isNew = false,
+                categories = emptyList(),
+                savedDatasets = emptyList(),
+                onSave = { savedReport = it },
+                onDismiss = {},
+            )
+        }
+
+        // Initially on Basic tab
+        composeTestRule.onNodeWithText("Basic").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Triggers").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Report Name").assertIsDisplayed()
+
+        // Switch to Triggers tab
+        composeTestRule.onNodeWithText("Triggers").performClick()
+        composeTestRule.onNodeWithText("Automated Triggers (Run on Events)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Report Name").assertDoesNotExist()
+
+        // Toggle a trigger checkbox (e.g. Catalog Item Created / Updated)
+        composeTestRule.onNodeWithText("Catalog Item Created / Updated").performScrollTo().performClick()
+
+        // Tab header should now reflect the badge count "Triggers (1)"
+        composeTestRule.onNodeWithText("Triggers (1)").assertIsDisplayed()
+
+        // Switch back to Basic tab
+        composeTestRule.onNodeWithText("Basic").performClick()
+        composeTestRule.onNodeWithText("Report Name").assertIsDisplayed()
+
+        // Save Changes
+        composeTestRule.onNodeWithText("Save Changes").performScrollTo().assertIsEnabled().performClick()
+
+        val result = assertNotNull(savedReport)
+        assertTrue(result.triggerEvents.contains("CATALOG_CHANGED"))
+    }
 }

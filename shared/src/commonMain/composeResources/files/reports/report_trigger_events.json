@@ -1,0 +1,47 @@
+[
+  {
+    "id": "CATALOG_CHANGED",
+    "name": "Catalog Item Created / Updated",
+    "description": "Fires when catalog reference items are created, imported, or edited.",
+    "events": [
+      "ItemImported",
+      "ItemUpdated"
+    ]
+  },
+  {
+    "id": "INVENTORY_CHANGED",
+    "name": "Inventory Item Added / Changed / Removed",
+    "description": "Fires when items are acquired, disposed of, relocated, or change status.",
+    "events": [
+      "InventoryItemAcquired",
+      "InventoryStatusChanged",
+      "InventoryItemDisposed",
+      "ItemLocationChanged"
+    ]
+  },
+  {
+    "id": "IMPORT_COMPLETED",
+    "name": "Bulk Import Completed",
+    "description": "Fires when a batch import of items or catalog data finishes.",
+    "events": [
+      "ImportBatchCompleted"
+    ]
+  },
+  {
+    "id": "IMAGES_CHANGED",
+    "name": "Images Added / Changed",
+    "description": "Fires when item images are added, replaced, or bulk matched.",
+    "events": [
+      "ImageChanged",
+      "BulkImagesImported"
+    ]
+  },
+  {
+    "id": "BACKUP_COMPLETED",
+    "name": "Database Backup Completed",
+    "description": "Fires when a database backup snapshot is created.",
+    "events": [
+      "DatabaseBackupCompleted"
+    ]
+  }
+]

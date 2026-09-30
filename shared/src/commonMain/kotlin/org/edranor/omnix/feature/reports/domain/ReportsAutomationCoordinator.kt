@@ -76,8 +76,8 @@ class ReportsAutomationCoordinator(
     }
 
     private suspend fun handleEvent(event: OmnixEvent) {
-        // Prevent recursive loops from report completion or backup events
-        if (event is OmnixEvent.ReportCompleted || event is OmnixEvent.DatabaseBackupCompleted) {
+        // Prevent recursive loops from report completion events
+        if (event is OmnixEvent.ReportCompleted) {
             return
         }
 
