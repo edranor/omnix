@@ -329,6 +329,7 @@ private fun GetCollectibleSetItems.toDomainModel() =
         catalogPrice = catalog_price,
         catalogCurrency = catalog_currency,
         ownedQuantity = owned_quantity,
+        primaryImage = primary_image_path,
     )
 
 private fun GetValuationsForSet.toDomainModel() =

@@ -89,6 +89,7 @@ class SetDiscoveryEngine(
                                 catalogCode = it.catalog_code,
                                 denominationSymbol = it.denomination_symbol,
                                 denominationIsSymbolPrefix = it.denomination_is_symbol_prefix,
+                                primaryImage = it.primary_image_path,
                             )
                         }.sortedWith(ReferenceItemCandidateComparator),
                 )
@@ -133,6 +134,7 @@ class SetDiscoveryEngine(
                                 catalogCode = it.catalog_code,
                                 denominationSymbol = it.denomination_symbol,
                                 denominationIsSymbolPrefix = it.denomination_is_symbol_prefix,
+                                primaryImage = it.primary_image_path,
                             )
                         }.sortedWith(ReferenceItemCandidateComparator),
                 )

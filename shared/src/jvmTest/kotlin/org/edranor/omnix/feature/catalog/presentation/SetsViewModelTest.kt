@@ -433,4 +433,31 @@ class SetsViewModelTest {
             assertNotNull(statusMsg)
             assertTrue(statusMsg.contains("Saved valuation and published 2 allocated valuation(s)"))
         }
+
+    @Test
+    fun testLoadImageBlob() =
+        runTest {
+            val imageRepo = org.edranor.omnix.feature.catalog.data.ImageRepository(database, testDispatcher)
+            val vmWithImages =
+                SetsViewModel(
+                    setRepository = setRepository,
+                    categoriesRepository = categoriesRepository,
+                    countriesRepository = countriesRepository,
+                    savedDatasetsRepository = savedDatasetsRepository,
+                    referenceItemsRepository = referenceItemsRepository,
+                    currenciesRepository = currenciesRepository,
+                    imageRepository = imageRepo,
+                    defaultDispatcher = testDispatcher,
+                )
+
+            val rawBytes = byteArrayOf(11, 22, 33, 44)
+            val imgId = imageRepo.insertImage("item_1", rawBytes, "sample.png")
+
+            val loaded = vmWithImages.loadImageBlob(imgId)
+            assertNotNull(loaded)
+            assertTrue(rawBytes.contentEquals(loaded))
+
+            val missing = vmWithImages.loadImageBlob("non_existent_id")
+            assertNull(missing)
+        }
 }

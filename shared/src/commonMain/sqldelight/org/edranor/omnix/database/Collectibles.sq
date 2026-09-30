@@ -2024,7 +2024,8 @@ SELECT
     ri.denomination_is_symbol_prefix,
     latest_price.price AS catalog_price,
     latest_price.currency AS catalog_currency,
-    (SELECT COUNT(*) FROM inventory_item WHERE reference_item_id = ri.id AND status = 'OWNED') AS owned_quantity
+    (SELECT COUNT(*) FROM inventory_item WHERE reference_item_id = ri.id AND status = 'OWNED') AS owned_quantity,
+    ri.primary_image_path
 FROM collectible_set_item csi
 JOIN reference_item_view ri ON csi.reference_item_id = ri.id
 LEFT JOIN (
@@ -2073,7 +2074,8 @@ insertCollectibleSetValuation:
 INSERT OR REPLACE INTO collectible_set_valuation (
     id, set_id, condition_id, publisher_id, valuation_date, valuation_date_num,
     price, currency, valuation_type, distribution_mode, notes
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 deleteCollectibleSetValuation:
 DELETE FROM collectible_set_valuation WHERE id = ?;
@@ -2110,7 +2112,8 @@ SELECT
     details,
     catalog_code,
     denomination_symbol,
-    denomination_is_symbol_prefix
+    denomination_is_symbol_prefix,
+    primary_image_path
 FROM reference_item_view
 WHERE details IS NOT NULL
   AND (:categoryId IS NULL OR category_id = :categoryId)
@@ -2152,7 +2155,8 @@ SELECT
     details,
     catalog_code,
     denomination_symbol,
-    denomination_is_symbol_prefix
+    denomination_is_symbol_prefix,
+    primary_image_path
 FROM reference_item_view
 WHERE issue_date = :issueDate
   AND details IS NOT NULL

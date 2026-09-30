@@ -449,4 +449,38 @@ class CollectibleSetRepositoryTest {
             assertNotNull(retrieved)
             assertEquals(2L, retrieved.ownedItemsCount)
         }
+
+    @Test
+    fun testSetItemsIncludePrimaryThumbnailAndModelConversion() =
+        runTest {
+            val setModel = CollectibleSetModel(id = "set_thumb_test", categoryId = "cat1", name = "Thumbnail Test Set")
+            repository.saveSet(setModel)
+            repository.setItems("set_thumb_test", listOf("item_1"))
+
+            // Associate an image with item_1
+            database.collectiblesQueries.insertImageBlob("hash_thumb_1", byteArrayOf(10, 20, 30))
+            database.collectiblesQueries.insertReferenceItemImage(
+                id = "img_thumb_1",
+                reference_item_id = "item_1",
+                image_hash = "hash_thumb_1",
+                original_filename = "thumb_1.jpg",
+                caption = "Front",
+                is_primary = 1L,
+                is_alt_image = 0L,
+                sort_order = 0L,
+            )
+
+            val items = repository.getSetItems("set_thumb_test").first()
+            assertEquals(1, items.size)
+            val memberItem = items[0]
+            assertEquals("item_1", memberItem.referenceItemId)
+            assertEquals("db://image/img_thumb_1", memberItem.primaryImage)
+
+            // Verify conversion to ReferenceItemModel for UI thumbnail display
+            val refModel = memberItem.toReferenceItemModel()
+            assertEquals("item_1", refModel.id)
+            assertEquals("1/2d Wilding", refModel.title)
+            assertEquals("db://image/img_thumb_1", refModel.primaryImage)
+            assertEquals(listOf("db://image/img_thumb_1"), refModel.images)
+        }
 }

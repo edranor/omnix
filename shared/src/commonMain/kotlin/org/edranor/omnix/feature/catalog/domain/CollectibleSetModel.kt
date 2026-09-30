@@ -91,6 +91,7 @@ data class CollectibleSetModel(
  * @property catalogPrice Latest catalog price for this reference item.
  * @property catalogCurrency Currency code for the catalog price.
  * @property ownedQuantity Count of owned inventory instances matching this reference item.
+ * @property primaryImage Primary image URI or path for thumbnails.
  */
 @Serializable
 data class CollectibleSetItemModel(
@@ -110,7 +111,27 @@ data class CollectibleSetItemModel(
     val catalogPrice: Double? = null,
     val catalogCurrency: String? = null,
     val ownedQuantity: Long = 0,
+    val primaryImage: String? = null,
 ) {
+    /**
+     * Converts this member model into a [ReferenceItemModel] for thumbnail and gallery rendering.
+     */
+    fun toReferenceItemModel(): ReferenceItemModel =
+        ReferenceItemModel(
+            id = referenceItemId,
+            title = title,
+            issueYear = issueYear,
+            issueDate = issueDate,
+            issueDateNum = issueDateNum,
+            faceValue = faceValue,
+            faceValueNum = faceValueNum,
+            catalogCode = catalogCode,
+            denominationSymbol = denominationSymbol,
+            denominationIsSymbolPrefix = denominationIsSymbolPrefix == 1L,
+            primaryImage = primaryImage,
+            images = listOfNotNull(primaryImage),
+        )
+
     /**
      * Formats face value incorporating country denomination symbol and placement rules.
      */
@@ -179,6 +200,7 @@ data class CollectibleSetValuationModel(
  * @property catalogCode Optional catalog reference code.
  * @property denominationSymbol Optional denomination symbol.
  * @property denominationIsSymbolPrefix Optional prefix indicator (1 if prefix, 0 if suffix).
+ * @property primaryImage Primary image URI or path for thumbnails.
  */
 @Serializable
 data class ReferenceItemCandidate(
@@ -191,7 +213,26 @@ data class ReferenceItemCandidate(
     val catalogCode: String? = null,
     val denominationSymbol: String? = null,
     val denominationIsSymbolPrefix: Long? = null,
+    val primaryImage: String? = null,
 ) {
+    /**
+     * Converts this candidate into a [ReferenceItemModel] for thumbnail rendering.
+     */
+    fun toReferenceItemModel(): ReferenceItemModel =
+        ReferenceItemModel(
+            id = id,
+            title = title,
+            issueYear = issueYear,
+            issueDate = issueDate,
+            faceValue = faceValue,
+            faceValueNum = faceValueNum,
+            catalogCode = catalogCode,
+            denominationSymbol = denominationSymbol,
+            denominationIsSymbolPrefix = denominationIsSymbolPrefix == 1L,
+            primaryImage = primaryImage,
+            images = listOfNotNull(primaryImage),
+        )
+
     /**
      * Formats face value incorporating country denomination symbol and placement rules.
      */

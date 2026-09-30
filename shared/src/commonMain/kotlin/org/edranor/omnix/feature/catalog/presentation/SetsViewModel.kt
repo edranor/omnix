@@ -38,6 +38,7 @@ import org.edranor.omnix.feature.catalog.domain.SetCompletenessResult
 import org.edranor.omnix.feature.catalog.domain.SetValuationEngine
 import org.edranor.omnix.feature.catalog.domain.SuggestedSetCandidate
 import org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
+import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
@@ -85,6 +86,7 @@ class SetsViewModel(
     private val savedDatasetsRepository: SavedDatasetsRepository? = null,
     private val referenceItemsRepository: ReferenceItemsRepository? = null,
     private val currenciesRepository: CurrenciesRepository? = null,
+    private val imageRepository: ImageRepository? = null,
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     /**
@@ -691,4 +693,12 @@ class SetsViewModel(
             }
         }
     }
+
+    /**
+     * Loads binary image bytes from the local database or storage repository for thumbnail display.
+     *
+     * @param id The image ID.
+     * @return Decoded raw image byte array, or null if not available.
+     */
+    suspend fun loadImageBlob(id: String): ByteArray? = imageRepository?.getImageBlob(id)
 }

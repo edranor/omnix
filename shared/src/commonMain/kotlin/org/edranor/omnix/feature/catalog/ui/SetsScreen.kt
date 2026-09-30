@@ -81,6 +81,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetItemModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetValuationModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
@@ -107,6 +108,10 @@ fun SetsScreen(
     viewModel: SetsViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
+    val onLoadImageBlob: suspend (String) -> ByteArray? =
+        remember(viewModel) {
+            { id -> viewModel.loadImageBlob(id) }
+        }
 
     androidx.compose.runtime.LaunchedEffect(Unit) {
         viewModel.onIntent(SetsViewModel.Intent.Refresh)
@@ -232,6 +237,7 @@ fun SetsScreen(
                         viewModel.onIntent(SetsViewModel.Intent.DismissCandidate(candidate))
                     },
                     onClose = { viewModel.onIntent(SetsViewModel.Intent.CloseDiscoveryQueue) },
+                    onLoadImageBlob = onLoadImageBlob,
                 )
             }
 
@@ -251,6 +257,7 @@ fun SetsScreen(
                     onOpenAddFromDataset = {
                         viewModel.onIntent(SetsViewModel.Intent.SetAddingFromDataset(true))
                     },
+                    onLoadImageBlob = onLoadImageBlob,
                 )
             }
 
@@ -496,6 +503,7 @@ private fun DiscoveryQueueDialog(
     onConfirm: (SuggestedSetCandidate, List<String>) -> Unit,
     onDismissCandidate: (SuggestedSetCandidate) -> Unit,
     onClose: () -> Unit,
+    onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
 ) {
     AlertDialog(
         onDismissRequest = onClose,
@@ -524,6 +532,7 @@ private fun DiscoveryQueueDialog(
                             candidate = candidate,
                             onConfirm = { items -> onConfirm(candidate, items) },
                             onDismiss = { onDismissCandidate(candidate) },
+                            onLoadImageBlob = onLoadImageBlob,
                         )
                     }
                 }
@@ -542,6 +551,7 @@ private fun CandidateReviewCard(
     candidate: SuggestedSetCandidate,
     onConfirm: (List<String>) -> Unit,
     onDismiss: () -> Unit,
+    onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
 ) {
     val selectedItemIds =
         remember(candidate) {
@@ -564,7 +574,7 @@ private fun CandidateReviewCard(
             Text("Members (${candidate.items.size} items):", style = MaterialTheme.typography.labelMedium)
             candidate.items.forEach { item ->
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     androidx.compose.material3.Checkbox(
@@ -573,6 +583,17 @@ private fun CandidateReviewCard(
                             selectedItemIds[item.id] = isChecked
                         },
                     )
+                    Spacer(Modifier.width(4.dp))
+                    val candidateRefItem = remember(item) { item.toReferenceItemModel() }
+                    CatalogItemImage(
+                        item = candidateRefItem,
+                        imagePath = item.primaryImage,
+                        onLoadImageBlob = onLoadImageBlob,
+                        modifier = Modifier.size(36.dp),
+                        enableHoverZoom = true,
+                        enableLightbox = true,
+                    )
+                    Spacer(Modifier.width(8.dp))
                     if (!item.catalogCode.isNullOrBlank()) {
                         Surface(
                             color = MaterialTheme.colorScheme.primaryContainer,
@@ -619,10 +640,11 @@ private fun CandidateReviewCard(
     }
 }
 
+@Suppress("LongParameterList")
 @Composable
 private fun SetDetailsDialog(
     set: CollectibleSetModel,
-    items: List<org.edranor.omnix.feature.catalog.domain.CollectibleSetItemModel>,
+    items: List<CollectibleSetItemModel>,
     valuations: List<CollectibleSetValuationModel>,
     allocatedValues: Map<String, Double>,
     onClose: () -> Unit,
@@ -632,6 +654,7 @@ private fun SetDetailsDialog(
     onDeleteValuation: (String) -> Unit,
     onRemoveItem: (String) -> Unit,
     onOpenAddFromDataset: () -> Unit,
+    onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
 ) {
     AlertDialog(
         onDismissRequest = onClose,
@@ -763,9 +786,18 @@ private fun SetDetailsDialog(
 
                                     Row(
                                         modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
+                                        val refItem = remember(item) { item.toReferenceItemModel() }
+                                        CatalogItemImage(
+                                            item = refItem,
+                                            imagePath = item.primaryImage,
+                                            onLoadImageBlob = onLoadImageBlob,
+                                            enableHoverZoom = true,
+                                            enableLightbox = true,
+                                            modifier = Modifier.size(48.dp),
+                                        )
+                                        Spacer(Modifier.width(12.dp))
                                         Column(modifier = Modifier.weight(1f)) {
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                 if (isOwned) {
