@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
@@ -79,8 +80,8 @@ fun CatalogLightbox(
         onDismissRequest = closeLightbox,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        val actualLightboxColor = lightboxBackgroundColor ?: MaterialTheme.colorScheme.surfaceVariant
-        val isLight = actualLightboxColor == Color.White || actualLightboxColor == Color.Transparent
+        val actualLightboxColor = lightboxBackgroundColor ?: Color.White
+        val isLight = actualLightboxColor == Color.White || actualLightboxColor == Color.Transparent || actualLightboxColor.luminance() > 0.5f
         val textColor = if (isLight) Color.Black else Color.White
         val fittedDimensions = remember { mutableStateMapOf<String, Pair<androidx.compose.ui.unit.Dp, androidx.compose.ui.unit.Dp>>() }
 
@@ -389,8 +390,8 @@ fun CatalogLightbox(
         onDismissRequest = closeLightbox,
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
-        val actualLightboxColor = lightboxBackgroundColor ?: MaterialTheme.colorScheme.surfaceVariant
-        val isLight = actualLightboxColor == Color.White || actualLightboxColor == Color.Transparent
+        val actualLightboxColor = lightboxBackgroundColor ?: Color.White
+        val isLight = actualLightboxColor == Color.White || actualLightboxColor == Color.Transparent || actualLightboxColor.luminance() > 0.5f
         val textColor = if (isLight) Color.Black else Color.White
         val fittedDimensions = remember { mutableStateMapOf<String, Pair<androidx.compose.ui.unit.Dp, androidx.compose.ui.unit.Dp>>() }
 
