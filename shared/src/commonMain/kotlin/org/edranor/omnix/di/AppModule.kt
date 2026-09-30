@@ -352,7 +352,7 @@ val repositoryModule =
         factory<org.edranor.omnix.feature.reports.domain.repository.PageSetRepository> {
             org.edranor.omnix.feature.reports.data.PageSetRepository(get())
         }
-        factory<ImageRepository> { org.edranor.omnix.feature.catalog.data.ImageRepository(get()) }
+        factory<ImageRepository> { org.edranor.omnix.feature.catalog.data.ImageRepository(get(), eventBus = getOrNull()) }
         factory<TagRepository> { org.edranor.omnix.feature.catalog.data.TagRepository(get()) }
         factory<org.edranor.omnix.feature.catalog.domain.VariantNormalizer> { org.edranor.omnix.importer.ColnectVariantNormalizer() }
         factory<VariantsRepository> {
@@ -415,4 +415,15 @@ val repositoryModule =
         single<org.edranor.omnix.core.utils.TemplateManager> { org.edranor.omnix.core.utils.DefaultTemplateManager(get()) }
         single<org.edranor.omnix.core.utils.PlatformProcessLauncher> { org.edranor.omnix.core.utils.DefaultPlatformProcessLauncher(get()) }
         single { org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(get(), get()) }
+        single<org.edranor.omnix.core.events.OmnixEventBus> { org.edranor.omnix.core.events.DefaultOmnixEventBus() }
+        single {
+            val dbPathProvider: () -> String? =
+                getOrNull(org.koin.core.qualifier.named("activeDatabasePathProvider")) ?: { null }
+            org.edranor.omnix.core.domain.tools.PluginHookCoordinator(
+                eventBus = get(),
+                toolsManager = get(),
+                processLauncher = get(),
+                databasePathProvider = dbPathProvider,
+            )
+        }
     }

@@ -502,6 +502,21 @@ Omnix databases are configured for concurrent multi-process access to enable ext
 * **Busy Timeout (`PRAGMA busy_timeout = 5000;`)**: Configured on initialization so that if two processes write at the same millisecond, SQLite automatically waits and retries for up to 5,000 ms rather than failing with `SQLITE_BUSY`.
 * **Clean Driver Teardown**: The active SQLite driver connection (`appOrchestrator.closeDatabase()`) is explicitly closed upon application exit and JVM shutdown to release file handles cleanly.
 
+### Event-Driven Plugin Hooks (`OmnixEventBus` & `PluginHookCoordinator`)
+
+Omnix supports reactive, lifecycle-driven execution of external plugins and background tools:
+* **`OmnixEventBus`** (`org.edranor.omnix.core.events.OmnixEventBus`): Central reactive in-memory event bus providing a `SharedFlow<OmnixEvent>`. Domain events include:
+  - `OmnixEvent.ImageChanged(hash, referenceItemId)`: Emitted whenever reference images are added, updated, or imported in `ImageRepository`.
+  - `OmnixEvent.ItemImported(itemId, categoryId)`: Emitted on item ingestion.
+* **`ToolHook`** (`org.edranor.omnix.core.domain.tools.ToolHook`): Configured per `CustomTool`:
+  - `MANUAL`: Default behavior, triggered explicitly by user action via toolbar or context menu.
+  - `ON_IMAGE_CHANGED`: Registered to execute automatically in the background when catalog images change.
+* **`PluginHookCoordinator`** (`org.edranor.omnix.core.domain.tools.PluginHookCoordinator`):
+  - Listens to `OmnixEventBus` and filters for relevant events.
+  - **Debouncing**: Coalesces rapid event bursts (such as bulk imports or multi-image drops) with a configurable debounce window (default: 1,500 ms) so external indexers/plugins are invoked once per batch rather than per item.
+  - Passes the active database file path to the invoked plugin.
+  - Lifecycle is bound to the application window (`DisposableEffect` in `App.kt`).
+
 
 ## 9. Modern Query Building & Search Infrastructure (`DynamicQueryBuilder`)
 

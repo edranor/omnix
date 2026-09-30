@@ -20,6 +20,18 @@ enum class CustomToolType {
 }
 
 /**
+ * Defines the lifecycle hook or trigger point that invokes a [CustomTool].
+ */
+@Serializable
+enum class ToolHook {
+    /** Manually triggered by the user via context menu or toolbar action. */
+    MANUAL,
+
+    /** Automatically triggered when an image is added, updated, or bulk imported. */
+    ON_IMAGE_CHANGED,
+}
+
+/**
  * Data model representing a user-defined custom tool or integration action.
  *
  * @property id Unique identifier for the custom tool.
@@ -28,6 +40,7 @@ enum class CustomToolType {
  * @property path Path to the executable binary or base URL.
  * @property arguments Command-line argument template or URL query parameters with placeholders.
  * @property showInRowMenu Whether this tool appears in the context menu of catalog data rows.
+ * @property hook The lifecycle trigger hook associated with this tool.
  */
 @Serializable
 data class CustomTool(
@@ -37,6 +50,7 @@ data class CustomTool(
     val path: String,
     val arguments: String,
     val showInRowMenu: Boolean = true,
+    val hook: ToolHook = ToolHook.MANUAL,
 ) {
     companion object {
         /**

@@ -24,6 +24,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import org.edranor.omnix.core.events.OmnixEvent
+import org.edranor.omnix.core.events.OmnixEventBus
 import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel
@@ -38,6 +40,7 @@ typealias ImageRepository = org.edranor.omnix.feature.catalog.domain.repository.
 class ImageRepositoryImpl(
     private val database: OmnixDatabase,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val eventBus: OmnixEventBus? = null,
 ) : ImageRepository {
     private val queries = database.collectiblesQueries
 
@@ -121,6 +124,7 @@ class ImageRepositoryImpl(
                 sort_order = sortOrder,
             )
         }
+        eventBus?.emit(OmnixEvent.ImageChanged(hash = hash, referenceItemId = itemId))
         return newId
     }
 
@@ -138,6 +142,7 @@ class ImageRepositoryImpl(
                 original_filename = originalFilename,
                 id = id,
             )
+            eventBus?.emit(OmnixEvent.ImageChanged(hash = hash, referenceItemId = id))
         }
     }
 
@@ -179,4 +184,5 @@ class ImageRepositoryImpl(
 fun ImageRepository(
     database: OmnixDatabase,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
-): ImageRepository = ImageRepositoryImpl(database, dispatcher)
+    eventBus: OmnixEventBus? = null,
+): ImageRepository = ImageRepositoryImpl(database, dispatcher, eventBus)

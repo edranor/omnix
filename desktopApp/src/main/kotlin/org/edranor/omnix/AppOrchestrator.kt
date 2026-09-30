@@ -374,6 +374,17 @@ class AppOrchestrator(
     }
 
     /**
+     * Resolves the absolute file path to the currently active SQLite database file.
+     *
+     * @return Absolute file path string to the database.
+     */
+    fun getActiveDatabasePath(): String {
+        val dbDir = getDatabaseWorkspaceDir()
+        val dbName = prefs.get("active_database_name", defaultDatabaseName)
+        return File(dbDir, dbName).absolutePath
+    }
+
+    /**
      * Creates a Koin DI module providing desktop platform-specific dependencies.
      *
      * @param database The initialized [OmnixDatabase] instance.
@@ -387,5 +398,8 @@ class AppOrchestrator(
                 com.russhwolf.settings.PreferencesSettings(prefs)
             }
             single<org.edranor.omnix.core.utils.TemplateEngine> { org.edranor.omnix.core.utils.PebbleTemplateEngine() }
+            single<() -> String?>(org.koin.core.qualifier.named("activeDatabasePathProvider")) {
+                { getActiveDatabasePath() }
+            }
         }
 }

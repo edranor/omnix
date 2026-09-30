@@ -96,6 +96,12 @@ fun App(
         }
 
     val koinContent: @Composable () -> Unit = {
+        val hookCoordinator = org.koin.compose.koinInject<org.edranor.omnix.core.domain.tools.PluginHookCoordinator>()
+        androidx.compose.runtime.DisposableEffect(hookCoordinator) {
+            hookCoordinator.start()
+            onDispose { hookCoordinator.stop() }
+        }
+
         val catalogViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.catalog.presentation.CatalogViewModel>()
         val settingsViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.settings.presentation.SettingsViewModel>()
 
