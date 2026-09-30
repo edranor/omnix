@@ -2,7 +2,7 @@
 
 ## Active / Prospective Roadmap (Ranked by Priority)
 
-- [ ] **Investigate Visual Image Search**: Use OpenCV (JavaCV) feature matching (ORB/SIFT) to allow users to search the database using a phone photo of an item. Pre-calculate and store image feature descriptors in the SQLite database during import for fast matching.
+- [ ] **Investigate Visual Image Search**: Use OpenCV/PyTorch feature matching (ORB/SIFT or vector embeddings) to allow users to search the database using a phone photo of an item. Indexer plugin pre-calculates and stores image feature descriptors/vectors directly in the SQLite database (`image_feature_index`) using direct read-only CAS image lookups and short-batch commits.
 - [ ] **Mobile Sync Engine**: Evaluate lightweight peer-to-peer / local network sync between desktop workspace databases and mobile clients (see `MOBILE_SYNC_PROPOSAL.md`).
 
 ## Completed Milestones

@@ -77,11 +77,33 @@ fun main() {
     } catch (e: Exception) {
         // Ignore
     }
+
+    var orchestratorRef: AppOrchestrator? = null
+
+    // Register JVM shutdown hook for terminal SIGINT / SIGTERM signals
+    Runtime.getRuntime().addShutdownHook(
+        Thread(
+            {
+                org.edranor.omnix.core.utils.ProcessRegistry.terminateAll()
+                orchestratorRef?.closeDatabase()
+            },
+            "Omnix-Shutdown-Hook",
+        ),
+    )
+
     application {
         val appSettingsPrefs = Preferences.userRoot().node("omnix_settings")
         val prefs = Preferences.userRoot().node("omnix_window")
 
-        val appOrchestrator = remember { AppOrchestrator(appSettingsPrefs) }
+        val appOrchestrator =
+            remember {
+                AppOrchestrator(appSettingsPrefs).also { orchestratorRef = it }
+            }
+
+        fun handleShutdown() {
+            org.edranor.omnix.core.utils.ProcessRegistry.terminateAll()
+            appOrchestrator.closeDatabase()
+        }
 
         val savedWidth = prefs.getFloat("width", DEFAULT_WINDOW_WIDTH)
         val savedHeight = prefs.getFloat("height", DEFAULT_WINDOW_HEIGHT)
@@ -105,6 +127,7 @@ fun main() {
         Window(
             onCloseRequest = {
                 saveWindowState(prefs, windowState)
+                handleShutdown()
                 exitApplication()
             },
             state = windowState,
@@ -116,6 +139,7 @@ fun main() {
                 appSettingsPrefs = appSettingsPrefs,
                 onExitRequested = {
                     saveWindowState(prefs, windowState)
+                    handleShutdown()
                     exitApplication()
                 },
             )

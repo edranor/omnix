@@ -304,7 +304,8 @@ actual class ExternalToolsLauncher {
         return try {
             val commandList = mutableListOf(executable)
             commandList.addAll(args)
-            ProcessBuilder(commandList).start()
+            val process = ProcessBuilder(commandList).start()
+            ProcessRegistry.register(process)
             true
         } catch (e: Exception) {
             e.printStackTrace()
@@ -328,18 +329,78 @@ actual class ExternalToolsLauncher {
                     .directory(dir)
                     .redirectErrorStream(true) // merge stderr into stdout for simple reading, or keep separate?
                     .start()
+            ProcessRegistry.register(process)
 
-            process.outputStream.bufferedWriter().use { writer ->
-                writer.write(stdin)
-                writer.flush()
+            try {
+                process.outputStream.bufferedWriter().use { writer ->
+                    writer.write(stdin)
+                    writer.flush()
+                }
+
+                val output = process.inputStream.bufferedReader().use { it.readText() }
+                process.waitFor()
+                output
+            } finally {
+                ProcessRegistry.unregister(process)
             }
-
-            val output = process.inputStream.bufferedReader().use { it.readText() }
-            process.waitFor()
-            output
         } catch (e: Exception) {
             e.printStackTrace()
             null
+        }
+    }
+}
+
+/**
+ * Thread-safe registry for external OS processes spawned by Omnix.
+ * Enables clean termination of all child processes upon application shutdown or window close.
+ */
+object ProcessRegistry {
+    private val activeProcesses = java.util.Collections.synchronizedSet(mutableSetOf<Process>())
+
+    /** Registers a newly spawned [Process] to be tracked. */
+    fun register(process: Process) {
+        activeProcesses.add(process)
+        process.onExit().thenAccept {
+            activeProcesses.remove(process)
+        }
+    }
+
+    /** Unregisters a [Process] that has completed its execution. */
+    fun unregister(process: Process) {
+        activeProcesses.remove(process)
+    }
+
+    /** Returns a snapshot of currently active and tracked [Process] handles. */
+    fun getActiveProcesses(): Set<Process> = synchronized(activeProcesses) { activeProcesses.toSet() }
+
+    /**
+     * Gracefully terminates all active registered processes, escalating to force-kill
+     * if a process does not terminate within [gracePeriodMs].
+     */
+    fun terminateAll(gracePeriodMs: Long = 1000L) {
+        val targets =
+            synchronized(activeProcesses) {
+                val list = activeProcesses.toList()
+                activeProcesses.clear()
+                list
+            }
+        for (process in targets) {
+            terminateProcess(process, gracePeriodMs)
+        }
+    }
+
+    private fun terminateProcess(
+        process: Process,
+        gracePeriodMs: Long,
+    ) {
+        if (!process.isAlive) return
+        try {
+            process.destroy()
+            if (!process.waitFor(gracePeriodMs, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                process.destroyForcibly()
+            }
+        } catch (_: Exception) {
+            process.destroyForcibly()
         }
     }
 }

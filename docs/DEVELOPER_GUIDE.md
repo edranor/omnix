@@ -482,6 +482,27 @@ if __name__ == "__main__":
     process_item()
 ```
 
+### Subprocess Lifecycle & ProcessRegistry
+
+To prevent external tools, background daemons (such as `plugins/mobile_bridge`), or custom plugins from becoming orphaned zombie processes when Omnix exits:
+* **`ProcessRegistry`** (`org.edranor.omnix.core.utils.ProcessRegistry`): A thread-safe process registry that tracks all active child OS processes spawned via `launchCommand` and `executePlugin`.
+* **Auto-Deregistration**: Whenever a child process exits naturally, `ProcessHandle.onExit()` automatically removes it from the active registry.
+* **Graceful & Forceful Termination (`terminateAll`)**:
+  - Sends a graceful `SIGTERM` (`process.destroy()`).
+  - Waits up to a configurable grace period (default: 1,000 ms).
+  - Automatically escalates to `destroyForcibly()` if the subprocess fails to shut down.
+* **Shutdown Hooks**: Wired directly into both:
+  1. Window close and application exit events (`onCloseRequest`, `onExitRequested` in Compose Desktop `Main.kt`).
+  2. The JVM shutdown hook (`Runtime.getRuntime().addShutdownHook`), ensuring child processes are terminated even if the parent process receives terminal `SIGINT` (Ctrl+C) or `SIGTERM`.
+
+### Multi-Process SQLite Concurrency
+
+Omnix databases are configured for concurrent multi-process access to enable external scripts, background indexers, and companion plugins to interact with `omnix.db` simultaneously:
+* **Write-Ahead Logging (`PRAGMA journal_mode = WAL;`)**: Ensures readers never block writers and writers never block readers. Background plugins can stream image blobs or write feature vectors without causing UI stuttering or freezes.
+* **Busy Timeout (`PRAGMA busy_timeout = 5000;`)**: Configured on initialization so that if two processes write at the same millisecond, SQLite automatically waits and retries for up to 5,000 ms rather than failing with `SQLITE_BUSY`.
+* **Clean Driver Teardown**: The active SQLite driver connection (`appOrchestrator.closeDatabase()`) is explicitly closed upon application exit and JVM shutdown to release file handles cleanly.
+
+
 ## 9. Modern Query Building & Search Infrastructure (`DynamicQueryBuilder`)
 
 The catalog querying system provides type-safe, dynamic SQL generation without brittle string concatenation:
