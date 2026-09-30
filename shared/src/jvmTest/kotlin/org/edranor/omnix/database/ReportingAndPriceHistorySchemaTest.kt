@@ -431,6 +431,7 @@ class ReportingAndPriceHistorySchemaTest {
             trigger_completion_hooks = 1L,
             sort_order = 10L,
             trigger_delay_seconds = 2L,
+            allow_plugin_trigger = 1L,
         )
 
         // View includes category name and execution mode
@@ -443,6 +444,7 @@ class ReportingAndPriceHistorySchemaTest {
         assertEquals("Report Cat", rep.category_name)
         assertEquals("SINGLE_FILE", rep.execution_mode)
         assertEquals(1L, rep.is_favorite)
+        assertEquals(1L, rep.allow_plugin_trigger)
         assertEquals(1L, rep.trigger_completion_hooks)
         assertEquals(2L, rep.trigger_delay_seconds)
 
@@ -471,6 +473,7 @@ class ReportingAndPriceHistorySchemaTest {
             trigger_completion_hooks = 0L,
             sort_order = 1L,
             trigger_delay_seconds = 5L,
+            allow_plugin_trigger = 0L,
         )
 
         val astroRep = queries.getReportDefinitionById("rep_astro_1").executeAsOne()
@@ -478,6 +481,7 @@ class ReportingAndPriceHistorySchemaTest {
         assertEquals("MARKDOWN", astroRep.output_format)
         assertEquals(0L, astroRep.trigger_completion_hooks)
         assertEquals(5L, astroRep.trigger_delay_seconds)
+        assertEquals(0L, astroRep.allow_plugin_trigger)
 
         // Invalid execution mode should violate check constraint
         assertFails {
@@ -499,6 +503,7 @@ class ReportingAndPriceHistorySchemaTest {
                 trigger_completion_hooks = 1L,
                 sort_order = 0L,
                 trigger_delay_seconds = 2L,
+                allow_plugin_trigger = 1L,
             )
         }
 
@@ -529,6 +534,7 @@ class ReportingAndPriceHistorySchemaTest {
             trigger_completion_hooks = 0L,
             sort_order = 0L,
             trigger_delay_seconds = 2L,
+            allow_plugin_trigger = 1L,
         )
 
         // Insert trigger events

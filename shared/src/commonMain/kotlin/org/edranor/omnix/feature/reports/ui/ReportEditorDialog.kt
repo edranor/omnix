@@ -108,6 +108,7 @@ fun ReportEditorDialog(
     var showTemplateEditor by remember { mutableStateOf(false) }
     var selectedTabIndex by remember { mutableIntStateOf(0) }
     var triggerDelaySeconds by remember { mutableIntStateOf(report.triggerDelaySeconds) }
+    var allowPluginTrigger by remember { mutableStateOf(report.allowPluginTrigger) }
     val standardDelays = remember { listOf(0, 2, 5, 10, 30, 60) }
     var isCustomDelay by remember { mutableStateOf(!standardDelays.contains(report.triggerDelaySeconds)) }
     var customDelayText by remember {
@@ -615,6 +616,30 @@ fun ReportEditorDialog(
                                 )
                             }
                         }
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth().clickable { allowPluginTrigger = !allowPluginTrigger },
+                        ) {
+                            Checkbox(
+                                checked = allowPluginTrigger,
+                                onCheckedChange = { allowPluginTrigger = it },
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column {
+                                Text(
+                                    text = "Allow execution from plugins and scripts",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                Text(
+                                    text = "Permits external plugins and lifecycle hooks to run this report via trigger_reports.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -645,6 +670,7 @@ fun ReportEditorDialog(
                             triggerCompletionHooks != report.triggerCompletionHooks ||
                             selectedTriggerEvents != report.triggerEvents.toSet() ||
                             triggerDelaySeconds != report.triggerDelaySeconds ||
+                            allowPluginTrigger != report.allowPluginTrigger ||
                             templateContent != report.templateContent
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -675,6 +701,7 @@ fun ReportEditorDialog(
                                             triggerCompletionHooks = triggerCompletionHooks,
                                             triggerEvents = selectedTriggerEvents.toList(),
                                             triggerDelaySeconds = triggerDelaySeconds,
+                                            allowPluginTrigger = allowPluginTrigger,
                                             templateContent = finalContent,
                                         ),
                                     )

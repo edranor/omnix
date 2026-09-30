@@ -56,6 +56,11 @@ class DatabaseMigrationManager {
                 // Column already exists
             }
             try {
+                driver.execute(null, "ALTER TABLE report_definition ADD COLUMN allow_plugin_trigger INTEGER NOT NULL DEFAULT 1;", 0)
+            } catch (_: Exception) {
+                // Column already exists
+            }
+            try {
                 driver.execute(null, "ALTER TABLE report_definition ADD COLUMN code TEXT;", 0)
                 driver.execute(
                     null,
@@ -111,6 +116,7 @@ class DatabaseMigrationManager {
                         rd.sort_order,
                         rd.trigger_completion_hooks,
                         rd.trigger_delay_seconds,
+                        rd.allow_plugin_trigger,
                         rd.created_at,
                         rd.updated_at
                     FROM report_definition rd
@@ -163,7 +169,11 @@ class DatabaseMigrationManager {
                     sort_order = report.sortOrder,
                     trigger_completion_hooks = if (report.triggerCompletionHooks) 1L else 0L,
                     trigger_delay_seconds = report.triggerDelaySeconds.toLong(),
+                    allow_plugin_trigger = if (report.allowPluginTrigger) 1L else 0L,
                 )
+                for (eventId in report.triggerEvents) {
+                    database.collectiblesQueries.insertReportTriggerEvent(report.id, eventId, 1L)
+                }
             }
         }
     }

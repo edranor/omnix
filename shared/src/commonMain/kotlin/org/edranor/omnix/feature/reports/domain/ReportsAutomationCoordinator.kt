@@ -26,6 +26,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -46,7 +47,7 @@ class ReportsAutomationCoordinator(
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val debounceMs: Long? = null,
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + dispatcher)
+    private var scope = CoroutineScope(SupervisorJob() + dispatcher)
     private val debounceJobs = mutableMapOf<String, Job>()
     private val mutex = Mutex()
     private var listeningJob: Job? = null
@@ -56,6 +57,10 @@ class ReportsAutomationCoordinator(
      */
     fun start() {
         if (listeningJob != null) return
+
+        if (!scope.isActive) {
+            scope = CoroutineScope(SupervisorJob() + dispatcher)
+        }
 
         listeningJob =
             eventBus.events
@@ -71,7 +76,6 @@ class ReportsAutomationCoordinator(
         listeningJob = null
         debounceJobs.values.forEach { it.cancel() }
         debounceJobs.clear()
-        scope.cancel()
     }
 
     private suspend fun handleEvent(event: OmnixEvent) {
@@ -89,6 +93,8 @@ class ReportsAutomationCoordinator(
                 .distinct()
         if (reportIds.isEmpty()) return
 
+        val eventParams = buildEventParameters(event)
+
         mutex.withLock {
             for (reportId in reportIds) {
                 debounceJobs[reportId]?.cancel()
@@ -100,8 +106,12 @@ class ReportsAutomationCoordinator(
                             delay(delayDuration)
                         }
                         if (report != null) {
-                            runCatching {
-                                generateReportUseCase(report)
+                            val result = generateReportUseCase(report, customParameters = eventParams)
+                            result.onSuccess { execResult ->
+                                val path = execResult.generatedFilePath ?: execResult.generatedDirectoryPath
+                                println("ReportsAutomationCoordinator: Automatically generated report '${report.name}' -> $path")
+                            }.onFailure { ex ->
+                                println("ReportsAutomationCoordinator: Failed to generate report '${report.name}': ${ex.message}")
                             }
                         }
                         mutex.withLock {
@@ -110,5 +120,58 @@ class ReportsAutomationCoordinator(
                     }
             }
         }
+    }
+
+    private fun buildEventParameters(event: OmnixEvent): Map<String, Any?> {
+        val eventType = event::class.simpleName ?: "Event"
+        val params =
+            mutableMapOf<String, Any?>(
+                "trigger_event_type" to eventType,
+                "triggerEventType" to eventType,
+            )
+        when (event) {
+            is OmnixEvent.ItemUpdated -> {
+                params["trigger_item_id"] = event.itemId
+                params["triggerItemId"] = event.itemId
+                if (event.categoryId != null) {
+                    params["trigger_category_id"] = event.categoryId
+                    params["triggerCategoryId"] = event.categoryId
+                }
+            }
+            is OmnixEvent.ItemImported -> {
+                params["trigger_item_id"] = event.itemId
+                params["triggerItemId"] = event.itemId
+                if (event.categoryId != null) {
+                    params["trigger_category_id"] = event.categoryId
+                    params["triggerCategoryId"] = event.categoryId
+                }
+            }
+            is OmnixEvent.ImageChanged -> {
+                params["trigger_image_hash"] = event.hash
+                params["triggerImageHash"] = event.hash
+                if (event.referenceItemId != null) {
+                    params["trigger_item_id"] = event.referenceItemId
+                    params["triggerItemId"] = event.referenceItemId
+                }
+            }
+            is OmnixEvent.DatabaseBackupCompleted -> {
+                params["trigger_backup_path"] = event.backupFilePath
+                params["triggerBackupPath"] = event.backupFilePath
+            }
+            is OmnixEvent.ImportBatchCompleted -> {
+                params["trigger_import_count"] = event.itemsImportedCount
+                params["triggerImportCount"] = event.itemsImportedCount
+                params["trigger_data_source"] = event.dataSource
+                params["triggerDataSource"] = event.dataSource
+            }
+            is OmnixEvent.BulkImagesImported -> {
+                params["trigger_matched_count"] = event.matchedItemsCount
+                params["triggerMatchedCount"] = event.matchedItemsCount
+                params["trigger_total_images_count"] = event.totalImagesCount
+                params["triggerTotalImagesCount"] = event.totalImagesCount
+            }
+            else -> {}
+        }
+        return params
     }
 }

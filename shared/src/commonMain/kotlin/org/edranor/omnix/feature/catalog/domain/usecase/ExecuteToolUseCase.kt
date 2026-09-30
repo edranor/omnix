@@ -62,7 +62,7 @@ class ExecuteToolUseCase(
             updatedItem = repository.getReferenceItemById(item.id).firstOrNull()
         }
 
-        val triggeredReports = triggerRequestedReports(response.triggerReports)
+        val triggeredReports = triggerRequestedReports(response.triggerReports, response.reportParameters)
         return ExecuteToolResult(errorMessage, displayMessage, updatedItem, triggeredReports)
     }
 
@@ -88,7 +88,7 @@ class ExecuteToolUseCase(
                 }
             }
         }
-        val triggeredReports = triggerRequestedReports(response.triggerReports)
+        val triggeredReports = triggerRequestedReports(response.triggerReports, response.reportParameters)
         return ExecuteBulkResult(response.errorMessage, response.displayMessage, updatedCount, triggeredReports)
     }
 
@@ -165,25 +165,71 @@ class ExecuteToolUseCase(
         }
     }
 
-    private suspend fun triggerRequestedReports(reportRefs: List<String>?): List<String> {
+    private suspend fun triggerRequestedReports(
+        reportRequests: List<kotlinx.serialization.json.JsonElement>?,
+        globalParameters: Map<String, kotlinx.serialization.json.JsonElement>? = null,
+    ): List<String> {
         val repo = reportsRepository
         val generator = generateReportUseCase
-        if (reportRefs.isNullOrEmpty() || repo == null || generator == null) {
+        if (reportRequests.isNullOrEmpty() || repo == null || generator == null) {
             return emptyList()
         }
+        val baseParams = globalParameters?.mapValues { it.value.toAny() } ?: emptyMap()
         val triggered = mutableListOf<String>()
-        for (reportRef in reportRefs) {
+
+        for (elem in reportRequests) {
             runCatching {
-                val report = repo.getReportDefinitionByRef(reportRef)
-                if (report != null) {
-                    generator.invoke(report)
-                    triggered.add(report.name)
+                val (ref, itemParams) =
+                    when (elem) {
+                        is kotlinx.serialization.json.JsonPrimitive -> elem.content to emptyMap()
+                        is kotlinx.serialization.json.JsonObject -> {
+                            val r =
+                                elem["report"]?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
+                                    ?: elem["code"]?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
+                                    ?: elem["name"]?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
+                                    ?: elem["id"]?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
+                                    ?: ""
+                            val rawParams =
+                                elem["parameters"] as? kotlinx.serialization.json.JsonObject
+                                    ?: elem["params"] as? kotlinx.serialization.json.JsonObject
+                            val p = rawParams?.mapValues { it.value.toAny() } ?: emptyMap()
+                            r to p
+                        }
+                        else -> "" to emptyMap()
+                    }
+
+                if (ref.isNotBlank()) {
+                    val report = repo.getReportDefinitionByRef(ref)
+                    if (report != null && report.allowPluginTrigger) {
+                        val effectiveParams = baseParams + itemParams
+                        generator.invoke(report, customParameters = effectiveParams)
+                        triggered.add(report.name)
+                    } else if (report != null) {
+                        println("ExecuteToolUseCase: Report '${report.name}' has plugin triggers disabled (allowPluginTrigger = false)")
+                    }
                 }
             }
         }
         return triggered
     }
 }
+
+private fun kotlinx.serialization.json.JsonElement.toAny(): Any? =
+    when (this) {
+        is kotlinx.serialization.json.JsonPrimitive -> {
+            if (isString) {
+                content
+            } else {
+                content.toBooleanStrictOrNull()
+                    ?: content.toLongOrNull()
+                    ?: content.toDoubleOrNull()
+                    ?: content
+            }
+        }
+        is kotlinx.serialization.json.JsonArray -> map { it.toAny() }
+        is kotlinx.serialization.json.JsonObject -> mapValues { it.value.toAny() }
+        is kotlinx.serialization.json.JsonNull -> null
+    }
 
 /**
  * Result of executing a custom tool on an individual item.

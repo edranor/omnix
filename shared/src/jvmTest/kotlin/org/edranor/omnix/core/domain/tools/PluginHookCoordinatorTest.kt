@@ -33,6 +33,7 @@ import kotlin.test.assertTrue
 class PluginHookCoordinatorTest {
     private class FakeProcessLauncher : PlatformProcessLauncher {
         val launchedCommands = mutableListOf<Pair<String, List<String>>>()
+        val launchedEnvironments = mutableListOf<Map<String, String>>()
 
         override fun launchTextEditor(
             editorPath: String,
@@ -44,8 +45,10 @@ class PluginHookCoordinatorTest {
         override fun launchCommand(
             executable: String,
             args: List<String>,
+            environment: Map<String, String>,
         ): Boolean {
             launchedCommands.add(executable to args)
+            launchedEnvironments.add(environment)
             return true
         }
 
@@ -300,6 +303,121 @@ class PluginHookCoordinatorTest {
             assertEquals(1, launcher.launchedCommands.size)
             assertEquals("node", launcher.launchedCommands[0].first)
             assertTrue(launcher.launchedCommands[0].second.contains("item_456"))
+
+            coordinator.stop()
+        }
+
+    @Test
+    fun testEventNamePassedInEnvironmentAndArguments() =
+        runTest {
+            val testDispatcher = StandardTestDispatcher(testScheduler)
+            val testScope = TestScope(testDispatcher)
+            val eventBus = DefaultOmnixEventBus(testScope)
+
+            val settingsRepo = org.edranor.omnix.data.repository.SettingsRepository(com.russhwolf.settings.MapSettings())
+            val toolsManager = CustomToolsManager(settingsRepo)
+            val launcher = FakeProcessLauncher()
+
+            val toolWithTokens =
+                CustomTool(
+                    id = "token-tool",
+                    name = "Token Plugin",
+                    type = CustomToolType.LOCAL_PLUGIN,
+                    path = "python3",
+                    arguments = "script.py --event {event}",
+                    hook = ToolHook.ON_BACKUP_COMPLETED,
+                )
+            toolsManager.saveTools(listOf(toolWithTokens))
+
+            val coordinator =
+                PluginHookCoordinator(
+                    eventBus = eventBus,
+                    toolsManager = toolsManager,
+                    processLauncher = launcher,
+                    databasePathProvider = { "/path/to/test.db" },
+                    debounceMs = 50L,
+                    dispatcher = testDispatcher,
+                )
+
+            coordinator.start()
+            testScheduler.runCurrent()
+
+            eventBus.emit(
+                OmnixEvent.DatabaseBackupCompleted(
+                    backupFilePath = "/backups/backup_1.sqlite",
+                    fileSizeBytes = 1024L,
+                ),
+            )
+            testScheduler.advanceTimeBy(100L)
+            testScheduler.runCurrent()
+
+            assertEquals(1, launcher.launchedCommands.size)
+            val args = launcher.launchedCommands[0].second
+            // Verified that {event} was replaced with BACKUP_COMPLETED
+            assertTrue(args.contains("--event"))
+            assertTrue(args.contains("BACKUP_COMPLETED"))
+
+            // Verified environment contains OMNIX_EVENT_NAME and OMNIX_HOOK_NAME and backup metadata
+            assertEquals(1, launcher.launchedEnvironments.size)
+            val env = launcher.launchedEnvironments[0]
+            assertEquals("BACKUP_COMPLETED", env["OMNIX_EVENT_NAME"])
+            assertEquals("ON_BACKUP_COMPLETED", env["OMNIX_HOOK_NAME"])
+            assertEquals("/backups/backup_1.sqlite", env["OMNIX_BACKUP_PATH"])
+            assertEquals("1024", env["OMNIX_BACKUP_SIZE"])
+
+            coordinator.stop()
+        }
+
+    @Test
+    fun testItemUpdatedPassesEventMetadataInEnvironment() =
+        runTest {
+            val testDispatcher = StandardTestDispatcher(testScheduler)
+            val testScope = TestScope(testDispatcher)
+            val eventBus = DefaultOmnixEventBus(testScope)
+
+            val settingsRepo = org.edranor.omnix.data.repository.SettingsRepository(com.russhwolf.settings.MapSettings())
+            val toolsManager = CustomToolsManager(settingsRepo)
+            val launcher = FakeProcessLauncher()
+
+            val tool =
+                CustomTool(
+                    id = "item-tool",
+                    name = "Item Plugin",
+                    type = CustomToolType.LOCAL_PLUGIN,
+                    path = "python3",
+                    arguments = "event_hook_tester.py --item {item_id}",
+                    hook = ToolHook.ON_ITEM_UPDATED,
+                )
+            toolsManager.saveTools(listOf(tool))
+
+            val coordinator =
+                PluginHookCoordinator(
+                    eventBus = eventBus,
+                    toolsManager = toolsManager,
+                    processLauncher = launcher,
+                    databasePathProvider = { "/path/to/test.db" },
+                    debounceMs = 50L,
+                    dispatcher = testDispatcher,
+                )
+
+            coordinator.start()
+            testScheduler.runCurrent()
+
+            eventBus.emit(OmnixEvent.ItemUpdated(itemId = "item_123", categoryId = "cat_456"))
+            testScheduler.advanceTimeBy(100L)
+            testScheduler.runCurrent()
+
+            assertEquals(1, launcher.launchedCommands.size)
+            val args = launcher.launchedCommands[0].second
+            assertTrue(args.contains("--item"))
+            assertTrue(args.contains("item_123"))
+
+            assertEquals(1, launcher.launchedEnvironments.size)
+            val env = launcher.launchedEnvironments[0]
+            assertEquals("ITEM_UPDATED", env["OMNIX_EVENT_NAME"])
+            assertEquals("ON_ITEM_UPDATED", env["OMNIX_HOOK_NAME"])
+            assertEquals("item_123", env["OMNIX_ITEM_ID"])
+            assertEquals("cat_456", env["OMNIX_CATEGORY_ID"])
 
             coordinator.stop()
         }

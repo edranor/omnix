@@ -314,4 +314,108 @@ class ReportsAutomationCoordinatorTest {
             job.cancel()
             customCoordinator.stop()
         }
+
+    @Test
+    fun testStopAndRestartCoordinatorResumesListening() =
+        runTest(testDispatcher) {
+            val completedReports = mutableListOf<OmnixEvent.ReportCompleted>()
+            val job =
+                eventBus.events
+                    .onEach { event ->
+                        if (event is OmnixEvent.ReportCompleted) {
+                            completedReports.add(event)
+                            if (event.outputPath.isNotBlank()) {
+                                generatedFiles.add(File(event.outputPath))
+                            }
+                        }
+                    }
+                    .launchIn(this)
+
+            val report =
+                ReportDefinitionModel(
+                    id = "auto_report_restart_test",
+                    categoryId = "cat_stamps",
+                    name = "Restart Test Report",
+                    reportType = ReportType.CUSTOM,
+                    templateContent = "<p>Restart</p>",
+                    triggerCompletionHooks = true,
+                    triggerEvents = listOf(ReportTriggerEvents.CATALOG_CHANGED.id),
+                    triggerDelaySeconds = 1,
+                )
+            reportsRepository.saveReportDefinition(report)
+            advanceUntilIdle()
+
+            // Stop the coordinator (simulating dispose in Compose lifecycle)
+            coordinator.stop()
+            advanceUntilIdle()
+
+            // Events emitted while stopped should not trigger reports
+            eventBus.emit(OmnixEvent.ItemUpdated("item_stopped"))
+            advanceTimeBy(2000L)
+            advanceUntilIdle()
+            assertEquals(0, completedReports.size)
+
+            // Restart the coordinator (simulating re-entry in Compose lifecycle)
+            coordinator.start()
+            advanceUntilIdle()
+
+            // New events should trigger report successfully
+            eventBus.emit(OmnixEvent.ItemUpdated("item_restarted"))
+            advanceTimeBy(1500L)
+            advanceUntilIdle()
+
+            assertEquals(1, completedReports.size)
+            assertEquals("auto_report_restart_test", completedReports[0].reportId)
+            assertTrue(completedReports[0].success)
+
+            job.cancel()
+        }
+
+    @Test
+    fun testEventContextParametersPassedToAutomatedReport() =
+        runTest(testDispatcher) {
+            val completedReports = mutableListOf<OmnixEvent.ReportCompleted>()
+            val job =
+                eventBus.events
+                    .onEach { event ->
+                        if (event is OmnixEvent.ReportCompleted) {
+                            completedReports.add(event)
+                            if (event.outputPath.isNotBlank()) {
+                                generatedFiles.add(File(event.outputPath))
+                            }
+                        }
+                    }
+                    .launchIn(this)
+
+            val report =
+                ReportDefinitionModel(
+                    id = "auto_report_params_test",
+                    categoryId = "cat_stamps",
+                    name = "Params Test Report",
+                    reportType = ReportType.CUSTOM,
+                    templateContent = "<p>Event: {{ parameters.trigger_event_type }}, Item: {{ parameters.trigger_item_id }}</p>",
+                    triggerCompletionHooks = true,
+                    triggerEvents = listOf(ReportTriggerEvents.CATALOG_CHANGED.id),
+                    triggerDelaySeconds = 1,
+                )
+            reportsRepository.saveReportDefinition(report)
+            advanceUntilIdle()
+
+            // Emit matching domain event with itemId
+            eventBus.emit(OmnixEvent.ItemUpdated("item_param_123"))
+            advanceTimeBy(1500L)
+            advanceUntilIdle()
+
+            assertEquals(1, completedReports.size)
+            assertEquals("auto_report_params_test", completedReports[0].reportId)
+            assertTrue(completedReports[0].success)
+
+            val generatedFile = File(completedReports[0].outputPath)
+            assertTrue(generatedFile.exists())
+            val fileContent = generatedFile.readText()
+            assertTrue(fileContent.contains("Event: ItemUpdated"))
+            assertTrue(fileContent.contains("Item: item_param_123"))
+
+            job.cancel()
+        }
 }

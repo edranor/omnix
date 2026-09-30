@@ -87,6 +87,7 @@ enum class ReportOutputFormat(val extension: String, val mimeType: String) {
  * @property triggerCompletionHooks True if completion lifecycle hooks should fire on execution.
  * @property triggerEvents Canonical event IDs that automatically trigger execution of this report.
  * @property triggerDelaySeconds Quiet period in seconds to wait after changes pause before executing.
+ * @property allowPluginTrigger Whether external plugins and scripts are permitted to execute this report.
  * @property createdAt Timestamp when the report was created.
  * @property updatedAt Timestamp when the report was last updated.
  */
@@ -112,6 +113,7 @@ data class ReportDefinitionModel(
     val triggerCompletionHooks: Boolean = false,
     val triggerEvents: List<String> = emptyList(),
     val triggerDelaySeconds: Int = DEFAULT_TRIGGER_DELAY_SECONDS,
+    val allowPluginTrigger: Boolean = true,
     val createdAt: String? = null,
     val updatedAt: String? = null,
 )

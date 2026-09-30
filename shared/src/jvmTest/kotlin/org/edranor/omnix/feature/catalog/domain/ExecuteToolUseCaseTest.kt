@@ -35,6 +35,7 @@ import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ExecuteToolUseCaseTest {
@@ -191,6 +192,7 @@ class ExecuteToolUseCaseTest {
             reportsRepo.saveReportDefinition(report)
 
             val triggeredReportIds = mutableListOf<String>()
+            val capturedCustomParameters = mutableListOf<Map<String, Any?>>()
             val fakeGenerateReportUseCase =
                 object : org.edranor.omnix.feature.reports.domain.GenerateReportUseCase(
                     inventoryRepository = inventoryRepo,
@@ -206,6 +208,7 @@ class ExecuteToolUseCaseTest {
                         triggerCompletionHooksOverride: Boolean?,
                     ): Result<org.edranor.omnix.feature.reports.domain.ReportExecutionResult> {
                         triggeredReportIds.add(report.id)
+                        capturedCustomParameters.add(customParameters)
                         return Result.success(
                             org.edranor.omnix.feature.reports.domain.ReportExecutionResult(
                                 report = report,
@@ -296,5 +299,65 @@ class ExecuteToolUseCaseTest {
             assertEquals("Title by ID", resultById.updatedItem?.title)
             assertEquals(listOf("Plugin Triggered Report"), resultById.triggeredReports)
             assertEquals(listOf("rep_plugin_target"), triggeredReportIds)
+
+            // 4. Trigger with custom parameters
+            triggeredReportIds.clear()
+            capturedCustomParameters.clear()
+            val tempFileWithParams = java.io.File.createTempFile("test_plugin_rep_params", ".py")
+            tempFileWithParams.writeText(
+                "import json\nprint(json.dumps({'action':'UPDATE_ITEM','updates':{'title':'With Params'},'trigger_reports':[{'report':'PLUGIN_TARGET_CODE','parameters':{'redact_financials':False,'custom_flag':'yes'}}] ,'report_parameters':{'global_key':'global_val'}}))",
+            )
+            tempFileWithParams.deleteOnExit()
+
+            val toolWithParams =
+                CustomTool(
+                    id = "tool_report_params",
+                    name = "Report Trigger with Params",
+                    type = CustomToolType.LOCAL_PLUGIN,
+                    path = "python3",
+                    arguments = tempFileWithParams.absolutePath,
+                )
+
+            val resultWithParams = useCaseWithReports.execute(toolWithParams, item)
+            assertNull(resultWithParams.errorMessage)
+            assertEquals(listOf("Plugin Triggered Report"), resultWithParams.triggeredReports)
+            assertEquals(1, capturedCustomParameters.size)
+            assertEquals(false, capturedCustomParameters[0]["redact_financials"])
+            assertEquals("yes", capturedCustomParameters[0]["custom_flag"])
+            assertEquals("global_val", capturedCustomParameters[0]["global_key"])
+
+            // 5. Report with allowPluginTrigger = false is blocked
+            triggeredReportIds.clear()
+            capturedCustomParameters.clear()
+            val blockedReport =
+                org.edranor.omnix.feature.reports.domain.ReportDefinitionModel(
+                    id = "rep_blocked",
+                    code = "BLOCKED_REP",
+                    name = "Blocked Report",
+                    templateContent = "<h1>Blocked</h1>",
+                    allowPluginTrigger = false,
+                )
+            reportsRepo.saveReportDefinition(blockedReport)
+
+            val tempFileBlocked = java.io.File.createTempFile("test_plugin_rep_blocked", ".py")
+            tempFileBlocked.writeText(
+                "import json\nprint(json.dumps({'action':'UPDATE_ITEM','updates':{'title':'Blocked'},'trigger_reports':['BLOCKED_REP']}))",
+            )
+            tempFileBlocked.deleteOnExit()
+
+            val toolBlocked =
+                CustomTool(
+                    id = "tool_report_blocked",
+                    name = "Report Trigger Blocked",
+                    type = CustomToolType.LOCAL_PLUGIN,
+                    path = "python3",
+                    arguments = tempFileBlocked.absolutePath,
+                )
+
+            val resultBlocked = useCaseWithReports.execute(toolBlocked, item)
+            assertNull(resultBlocked.errorMessage)
+            // Blocked report must NOT be executed
+            assertTrue(resultBlocked.triggeredReports.isEmpty())
+            assertTrue(triggeredReportIds.isEmpty())
         }
 }
