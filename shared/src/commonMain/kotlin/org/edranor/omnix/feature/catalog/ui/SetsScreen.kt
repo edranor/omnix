@@ -20,6 +20,7 @@
 package org.edranor.omnix.feature.catalog.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -39,6 +40,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -56,6 +58,7 @@ import androidx.compose.material.icons.outlined.Inventory
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -72,8 +75,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SuggestionChip
-import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -213,6 +214,8 @@ fun SetsScreen(
         Box(
             modifier = Modifier.fillMaxSize().padding(paddingValues),
         ) {
+            var setToDelete by remember { mutableStateOf<CollectibleSetModel?>(null) }
+
             if (state.isLoading) {
                 CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
             } else if (state.sets.isEmpty()) {
@@ -231,6 +234,8 @@ fun SetsScreen(
                             onClick = { viewModel.onIntent(SetsViewModel.Intent.SelectSet(completenessResult.set.id)) },
                             onViewInCatalog = onViewInCatalog,
                             onViewInInventory = onViewInInventory,
+                            onEdit = { viewModel.onIntent(SetsViewModel.Intent.SetEditingSet(completenessResult.set)) },
+                            onDelete = { setToDelete = completenessResult.set },
                         )
                     }
                 }
@@ -274,7 +279,7 @@ fun SetsScreen(
                     allocatedValues = state.allocatedValues,
                     onClose = { viewModel.onIntent(SetsViewModel.Intent.SelectSet(null)) },
                     onEdit = { viewModel.onIntent(SetsViewModel.Intent.SetEditingSet(selSet)) },
-                    onDelete = { viewModel.onIntent(SetsViewModel.Intent.DeleteSet(selSet.id)) },
+                    onDelete = { setToDelete = selSet },
                     onAddValuation = { viewModel.onIntent(SetsViewModel.Intent.SetAddingValuation(true)) },
                     onDeleteValuation = { viewModel.onIntent(SetsViewModel.Intent.DeleteValuation(it)) },
                     onRemoveItem = { viewModel.onIntent(SetsViewModel.Intent.RemoveItemFromSet(selSet.id, it)) },
@@ -284,6 +289,39 @@ fun SetsScreen(
                     onLoadImageBlob = onLoadImageBlob,
                     onViewInCatalog = onViewInCatalog,
                     onViewInInventory = onViewInInventory,
+                )
+            }
+
+            // Delete Set Confirmation Dialog
+            setToDelete?.let { set ->
+                AlertDialog(
+                    onDismissRequest = { setToDelete = null },
+                    title = { Text("Delete Set") },
+                    text = {
+                        Text(
+                            "Are you sure you want to delete \"${set.name}\"? " +
+                                "This removes the set definition, but will not delete any items from your catalog.",
+                        )
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                viewModel.onIntent(SetsViewModel.Intent.DeleteSet(set.id))
+                                if (state.selectedSet?.id == set.id) {
+                                    viewModel.onIntent(SetsViewModel.Intent.SelectSet(null))
+                                }
+                                setToDelete = null
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                        ) {
+                            Text("Delete")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { setToDelete = null }) {
+                            Text("Cancel")
+                        }
+                    },
                 )
             }
 
@@ -350,13 +388,15 @@ private fun SetCard(
     onClick: () -> Unit,
     onViewInCatalog: ((CollectibleSetModel) -> Unit)? = null,
     onViewInInventory: ((CollectibleSetModel) -> Unit)? = null,
+    onEdit: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
 ) {
     val set = result.set
     Card(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -375,79 +415,93 @@ private fun SetCard(
                             }
                         }.joinToString(" • ")
                     if (subtitle.isNotEmpty()) {
-                        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                Spacer(Modifier.width(8.dp))
-                CompletenessBadge(result)
-            }
-
-            Spacer(Modifier.height(4.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.weight(1f, fill = false),
-                ) {
-                    Text(
-                        text = "${result.ownedItemsCount} of ${result.totalItemsCount} items owned",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Text("•", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    result.effectiveValuation?.let { effectiveVal ->
-                        val isFull = result.isComplete && result.setValuation != null
-                        val valLabel =
-                            if (isFull) {
-                                "Set Value: ${formatPrice(effectiveVal, result.currency)}"
-                            } else {
-                                "Effective: ${formatPrice(effectiveVal, result.currency)}"
-                            }
                         Text(
-                            text = valLabel,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    } ?: run {
-                        Text(
-                            text = "Unvalued",
+                            subtitle,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
+                Spacer(Modifier.width(8.dp))
+                result.effectiveValuation?.let { effectiveVal ->
+                    val isFull = result.isComplete && result.setValuation != null
+                    val valLabel =
+                        if (isFull) {
+                            "Set Value: ${formatPrice(effectiveVal, result.currency)}"
+                        } else {
+                            "Effective: ${formatPrice(effectiveVal, result.currency)}"
+                        }
+                    Text(
+                        text = valLabel,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                } ?: run {
+                    Text(
+                        text = "Unvalued",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
 
-                if (onViewInCatalog != null || onViewInInventory != null) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+            Spacer(Modifier.height(8.dp))
+
+            CompletenessProgressBar(result)
+
+            Spacer(Modifier.height(4.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (onViewInCatalog != null) {
+                    TextButton(
+                        onClick = { onViewInCatalog(set) },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                        modifier = Modifier.defaultMinSize(minHeight = 28.dp),
                     ) {
-                        if (onViewInCatalog != null) {
-                            TextButton(
-                                onClick = { onViewInCatalog(set) },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                                modifier = Modifier.defaultMinSize(minHeight = 28.dp),
-                            ) {
-                                Icon(Icons.Outlined.MenuBook, contentDescription = null, modifier = Modifier.size(15.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Catalog", style = MaterialTheme.typography.labelMedium)
-                            }
-                        }
-                        if (onViewInInventory != null) {
-                            TextButton(
-                                onClick = { onViewInInventory(set) },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                                modifier = Modifier.defaultMinSize(minHeight = 28.dp),
-                            ) {
-                                Icon(Icons.Outlined.Inventory, contentDescription = null, modifier = Modifier.size(15.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Inventory", style = MaterialTheme.typography.labelMedium)
-                            }
-                        }
+                        Icon(Icons.Outlined.MenuBook, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Catalog", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+                if (onViewInInventory != null) {
+                    TextButton(
+                        onClick = { onViewInInventory(set) },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                        modifier = Modifier.defaultMinSize(minHeight = 28.dp),
+                    ) {
+                        Icon(Icons.Outlined.Inventory, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Inventory", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+                if (onEdit != null) {
+                    IconButton(
+                        onClick = onEdit,
+                        modifier = Modifier.size(28.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = "Edit Set",
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                if (onDelete != null) {
+                    IconButton(
+                        onClick = onDelete,
+                        modifier = Modifier.size(28.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = "Delete Set",
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
@@ -456,29 +510,91 @@ private fun SetCard(
 }
 
 @Composable
-private fun CompletenessBadge(result: SetCompletenessResult) {
-    if (result.isComplete) {
-        SuggestionChip(
-            onClick = {},
-            label = { Text("100% Complete") },
-            icon = { Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp)) },
-            colors =
-                SuggestionChipDefaults.suggestionChipColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    labelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ),
-        )
-    } else {
-        val pct = result.completenessPercentage
-        SuggestionChip(
-            onClick = {},
-            label = { Text("$pct% Complete (${result.ownedItemsCount}/${result.totalItemsCount})") },
-            colors =
-                SuggestionChipDefaults.suggestionChipColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    labelColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                ),
-        )
+private fun CompletenessProgressBar(
+    result: SetCompletenessResult,
+    modifier: Modifier = Modifier,
+    showDetails: Boolean = true,
+) {
+    val total = result.totalItemsCount
+    val owned = result.ownedItemsCount
+    val pct = result.completenessPercentage
+    val progress = if (total > 0) (owned.toFloat() / total).coerceIn(0f, 1f) else 0f
+    val isComplete = result.isComplete
+
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    val progressColor =
+        if (isComplete) {
+            Color(0xFF2E7D32)
+        } else if (progress >= 0.5f) {
+            MaterialTheme.colorScheme.primary
+        } else if (progress > 0f) {
+            MaterialTheme.colorScheme.tertiary
+        } else {
+            MaterialTheme.colorScheme.outlineVariant
+        }
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        if (showDetails) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (isComplete) {
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = Color(0xFF2E7D32),
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                    Text(
+                        text = if (isComplete) "Complete" else "Completeness",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (isComplete) Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = "•",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.outline,
+                    )
+                    Text(
+                        text = "$owned of $total owned",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                Text(
+                    text = "$pct%",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (isComplete) Color(0xFF2E7D32) else MaterialTheme.colorScheme.primary,
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+        }
+
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(8.dp)
+                    .background(trackColor, RoundedCornerShape(4.dp)),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (progress > 0f) {
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth(progress)
+                            .height(8.dp)
+                            .background(progressColor, RoundedCornerShape(4.dp)),
+                )
+            }
+        }
     }
 }
 
@@ -895,6 +1011,8 @@ private fun SetDetailsDialog(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Spacer(Modifier.height(6.dp))
+                    CompletenessProgressBar(completeness, showDetails = false)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onEdit) {
@@ -934,40 +1052,74 @@ private fun SetDetailsDialog(
                 ) {
                     if (selectedTabIndex == 0) {
                         // Member Items Tab
-                        Column(
-                            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text("Member Reference Items", style = MaterialTheme.typography.titleMedium)
-                                TextButton(onClick = onOpenAddFromDataset) {
-                                    Icon(Icons.Outlined.CollectionsBookmark, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Add from Dataset")
+                        if (items.isEmpty()) {
+                            if (set.memberItemsCount > 0) {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 2.5.dp)
                                 }
-                            }
-                            Spacer(Modifier.height(8.dp))
-
-                            if (items.isEmpty()) {
-                                Text(
-                                    "No member items in this set yet. Use 'Add from Dataset' to populate members.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(vertical = 8.dp),
-                                )
                             } else {
-                                items.forEachIndexed { index, item ->
-                                    val isOwned = item.ownedQuantity > 0
-                                    val allocated = allocatedValues[item.referenceItemId]
-
+                                Column(modifier = Modifier.fillMaxSize()) {
                                     Row(
-                                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        val refItem = memberReferenceItems[index]
+                                        Text("Member Reference Items", style = MaterialTheme.typography.titleMedium)
+                                        TextButton(onClick = onOpenAddFromDataset) {
+                                            Icon(
+                                                Icons.Outlined.CollectionsBookmark,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("Add from Dataset")
+                                        }
+                                    }
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        "No member items in this set yet. Use 'Add from Dataset' to populate members.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(vertical = 8.dp),
+                                    )
+                                }
+                            }
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                item {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text("Member Reference Items", style = MaterialTheme.typography.titleMedium)
+                                        TextButton(onClick = onOpenAddFromDataset) {
+                                            Icon(
+                                                Icons.Outlined.CollectionsBookmark,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                            Spacer(Modifier.width(4.dp))
+                                            Text("Add from Dataset")
+                                        }
+                                    }
+                                    Spacer(Modifier.height(4.dp))
+                                }
+                                itemsIndexed(items, key = { _, item -> item.referenceItemId }) { index, item ->
+                                    val isOwned = item.ownedQuantity > 0
+                                    val allocated = allocatedValues[item.referenceItemId]
+                                    val refItem = memberReferenceItems.getOrNull(index) ?: item.toReferenceItemModel()
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
                                         CatalogItemImage(
                                             item = refItem,
                                             imagePath = item.primaryImage,
@@ -1051,32 +1203,37 @@ private fun SetDetailsDialog(
                         }
                     } else {
                         // Valuations Tab
-                        Column(
-                            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text("Valuation Snapshots", style = MaterialTheme.typography.titleMedium)
-                                TextButton(onClick = onAddValuation) {
-                                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Add Valuation")
+                            item {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text("Valuation Snapshots", style = MaterialTheme.typography.titleMedium)
+                                    TextButton(onClick = onAddValuation) {
+                                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Add Valuation")
+                                    }
                                 }
+                                Spacer(Modifier.height(4.dp))
                             }
-                            Spacer(Modifier.height(8.dp))
 
                             if (valuations.isEmpty()) {
-                                Text(
-                                    "No set valuations recorded. Click 'Add Valuation' to record a snapshot.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(vertical = 8.dp),
-                                )
+                                item {
+                                    Text(
+                                        "No set valuations recorded. Click 'Add Valuation' to record a snapshot.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(vertical = 8.dp),
+                                    )
+                                }
                             } else {
-                                valuations.forEach { valModel ->
+                                items(valuations, key = { it.id }) { valModel ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween,

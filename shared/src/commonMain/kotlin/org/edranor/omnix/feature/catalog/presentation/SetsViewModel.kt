@@ -21,6 +21,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -319,84 +320,105 @@ class SetsViewModel(
             return
         }
 
+        val cachedSet = _state.value.sets.firstOrNull { it.set.id == setId }?.set
+        if (cachedSet != null) {
+            _state.update {
+                it.copy(
+                    selectedSet = cachedSet,
+                    selectedSetItems = emptyList(),
+                    selectedSetValuations = emptyList(),
+                    allocatedValues = emptyMap(),
+                )
+            }
+        }
+
         observeSelectedSetJob =
             viewModelScope.launch(defaultDispatcher) {
                 try {
-                    val initialSet = setRepository.getSetById(setId).firstOrNull()
+                    val initialSet = cachedSet ?: setRepository.getSetById(setId).firstOrNull()
                     if (initialSet == null) {
                         _state.update { it.copy(selectedSet = null) }
                         return@launch
                     }
-
-                    // Observe items
-                    launch {
-                        setRepository.getSetItems(setId).collect { items ->
-                            val currentSet = _state.value.selectedSet ?: initialSet
-                            val setVal = currentSet.latestValuationPrice ?: 0.0
-                            val distMode = currentSet.latestDistributionMode ?: "AUTO"
-                            val allocated =
-                                if (setVal > 0.0) {
-                                    SetValuationEngine.distributeValuation(setVal, items, distMode)
-                                } else {
-                                    emptyMap()
-                                }
-                            val evaluated = SetCompletenessEvaluator.evaluate(currentSet, items)
-                            _state.update { currentState ->
-                                val updatedSets =
-                                    currentState.sets.map { res ->
-                                        if (res.set.id == setId) evaluated else res
-                                    }
-                                currentState.copy(
-                                    sets = updatedSets,
-                                    selectedSet = currentSet,
-                                    selectedSetItems = items,
-                                    allocatedValues = allocated,
-                                )
-                            }
-                        }
+                    if (_state.value.selectedSet == null) {
+                        _state.update { it.copy(selectedSet = initialSet) }
                     }
-
-                    // Observe set changes
-                    launch {
-                        setRepository.getSetById(setId).collect { updatedSet ->
-                            if (updatedSet != null) {
-                                val currentItems = _state.value.selectedSetItems
-                                val setVal = updatedSet.latestValuationPrice ?: 0.0
-                                val distMode = updatedSet.latestDistributionMode ?: "AUTO"
-                                val allocated =
-                                    if (setVal > 0.0) {
-                                        SetValuationEngine.distributeValuation(setVal, currentItems, distMode)
-                                    } else {
-                                        emptyMap()
-                                    }
-                                val evaluated = SetCompletenessEvaluator.evaluate(updatedSet, currentItems)
-                                _state.update { currentState ->
-                                    val updatedSets =
-                                        currentState.sets.map { res ->
-                                            if (res.set.id == setId) evaluated else res
-                                        }
-                                    currentState.copy(
-                                        sets = updatedSets,
-                                        selectedSet = updatedSet,
-                                        allocatedValues = allocated,
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // Observe valuations
-                    launch {
-                        setRepository.getValuationsForSet(setId).collect { valuations ->
-                            _state.update { it.copy(selectedSetValuations = valuations) }
-                        }
-                    }
+                    observeSetItemsAndChanges(setId, initialSet)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     _state.update { it.copy(appError = "Failed to select set: ${e.message}") }
                 }
             }
+    }
+
+    private fun CoroutineScope.observeSetItemsAndChanges(
+        setId: String,
+        initialSet: CollectibleSetModel,
+    ) {
+        // Observe items
+        launch {
+            setRepository.getSetItems(setId).collect { items ->
+                val currentSet = _state.value.selectedSet ?: initialSet
+                val setVal = currentSet.latestValuationPrice ?: 0.0
+                val distMode = currentSet.latestDistributionMode ?: "AUTO"
+                val allocated =
+                    if (setVal > 0.0) {
+                        SetValuationEngine.distributeValuation(setVal, items, distMode)
+                    } else {
+                        emptyMap()
+                    }
+                val evaluated = SetCompletenessEvaluator.evaluate(currentSet, items)
+                _state.update { currentState ->
+                    val updatedSets =
+                        currentState.sets.map { res ->
+                            if (res.set.id == setId) evaluated else res
+                        }
+                    currentState.copy(
+                        sets = updatedSets,
+                        selectedSet = currentSet,
+                        selectedSetItems = items,
+                        allocatedValues = allocated,
+                    )
+                }
+            }
+        }
+
+        // Observe set changes
+        launch {
+            setRepository.getSetById(setId).collect { updatedSet ->
+                if (updatedSet != null) {
+                    val currentItems = _state.value.selectedSetItems
+                    val setVal = updatedSet.latestValuationPrice ?: 0.0
+                    val distMode = updatedSet.latestDistributionMode ?: "AUTO"
+                    val allocated =
+                        if (setVal > 0.0) {
+                            SetValuationEngine.distributeValuation(setVal, currentItems, distMode)
+                        } else {
+                            emptyMap()
+                        }
+                    val evaluated = SetCompletenessEvaluator.evaluate(updatedSet, currentItems)
+                    _state.update { currentState ->
+                        val updatedSets =
+                            currentState.sets.map { res ->
+                                if (res.set.id == setId) evaluated else res
+                            }
+                        currentState.copy(
+                            sets = updatedSets,
+                            selectedSet = updatedSet,
+                            allocatedValues = allocated,
+                        )
+                    }
+                }
+            }
+        }
+
+        // Observe valuations
+        launch {
+            setRepository.getValuationsForSet(setId).collect { valuations ->
+                _state.update { it.copy(selectedSetValuations = valuations) }
+            }
+        }
     }
 
     private fun runDiscovery() {
