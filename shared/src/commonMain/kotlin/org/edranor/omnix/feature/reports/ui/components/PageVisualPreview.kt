@@ -970,7 +970,13 @@ fun PageVisualPreview(
                                             dragOffset = dragOffset,
                                             dragModifier = createRowDragModifier(lb.id),
                                             onDoubleClick = onEdit?.let { edit -> { edit(lb) } },
-                                            onClick = onSelectElement?.let { sel -> { sel(lb.id) } },
+                                            onClick = {
+                                                if (selectedElementId == lb.id) {
+                                                    onEdit?.invoke(lb)
+                                                } else {
+                                                    onSelectElement?.invoke(lb.id)
+                                                }
+                                            },
                                             testTag = "preview_linebreak_${lb.id}",
                                             isHovered = lb.id == hoveredElementId,
                                             isSelected = lb.id == selectedElementId,
@@ -1017,7 +1023,13 @@ fun PageVisualPreview(
                                         dragOffset = dragOffset,
                                         dragModifier = createRowDragModifier(elem.id),
                                         onDoubleClick = onEdit?.let { edit -> { edit(elem) } },
-                                        onClick = onSelectElement?.let { sel -> { sel(elem.id) } },
+                                        onClick = {
+                                            if (selectedElementId == elem.id) {
+                                                onEdit?.invoke(elem)
+                                            } else {
+                                                onSelectElement?.invoke(elem.id)
+                                            }
+                                        },
                                         testTag = "preview_vspacer_${elem.id}",
                                         isHovered = elem.id == hoveredElementId,
                                         isSelected = elem.id == selectedElementId,
@@ -1156,7 +1168,13 @@ fun PageVisualPreview(
                                     if (onEdit != null || onSelectElement != null) {
                                         Modifier.combinedClickable(
                                             onDoubleClick = onEdit?.let { edit -> { edit(element) } },
-                                            onClick = { onSelectElement?.invoke(element.id) },
+                                            onClick = {
+                                                if (selectedElementId == element.id) {
+                                                    onEdit?.invoke(element)
+                                                } else {
+                                                    onSelectElement?.invoke(element.id)
+                                                }
+                                            },
                                         )
                                     } else {
                                         Modifier
@@ -1235,7 +1253,13 @@ fun PageVisualPreview(
                                         dragOffset = dragOffset,
                                         dragModifier = createRowDragModifier(lb.id),
                                         onDoubleClick = onEdit?.let { edit -> { edit(lb) } },
-                                        onClick = onSelectElement?.let { sel -> { sel(lb.id) } },
+                                        onClick = {
+                                            if (selectedElementId == lb.id) {
+                                                onEdit?.invoke(lb)
+                                            } else {
+                                                onSelectElement?.invoke(lb.id)
+                                            }
+                                        },
                                         testTag = "preview_linebreak_${lb.id}",
                                         isHovered = lb.id == hoveredElementId,
                                         isSelected = lb.id == selectedElementId,
@@ -1596,17 +1620,27 @@ fun PageVisualPreview(
                                                 Modifier
                                             }
 
+                                        val canViewDetail = refId != null && onViewItemDetail != null
+                                        val hasItemClickAction = canViewDetail || onSelectElement != null || onEdit != null
                                         val itemClickModifier =
-                                            if ((refId != null && onViewItemDetail != null) || onSelectElement != null) {
+                                            if (hasItemClickAction) {
                                                 Modifier
                                                     .pointerHoverIcon(PointerIcon.Hand)
                                                     .combinedClickable(
                                                         onDoubleClick = {
                                                             if (refId != null && onViewItemDetail != null) {
                                                                 onViewItemDetail(refId)
+                                                            } else {
+                                                                onEdit?.invoke(element)
                                                             }
                                                         },
-                                                        onClick = { onSelectElement?.invoke(element.id) },
+                                                        onClick = {
+                                                            if (selectedElementId == element.id) {
+                                                                onEdit?.invoke(element)
+                                                            } else {
+                                                                onSelectElement?.invoke(element.id)
+                                                            }
+                                                        },
                                                     )
                                             } else {
                                                 Modifier
@@ -1646,12 +1680,18 @@ fun PageVisualPreview(
                                                     onLoadImageBlob = onLoadImageBlob,
                                                     enableHoverZoom = false,
                                                     enableLightbox = false,
-                                                    onImageClick = { onSelectElement?.invoke(element.id) },
+                                                    onImageClick = {
+                                                        if (selectedElementId == element.id) {
+                                                            onEdit?.invoke(element)
+                                                        } else {
+                                                            onSelectElement?.invoke(element.id)
+                                                        }
+                                                    },
                                                     onDoubleClick =
                                                         if (refId != null && onViewItemDetail != null) {
                                                             { onViewItemDetail(refId) }
                                                         } else {
-                                                            null
+                                                            onEdit?.let { edit -> { edit(element) } }
                                                         },
                                                 )
                                             }
@@ -1925,7 +1965,13 @@ fun PageVisualPreview(
                                             if (onEdit != null || onSelectElement != null) {
                                                 Modifier.combinedClickable(
                                                     onDoubleClick = onEdit?.let { edit -> { edit(element) } },
-                                                    onClick = { onSelectElement?.invoke(element.id) },
+                                                    onClick = {
+                                                        if (selectedElementId == element.id) {
+                                                            onEdit?.invoke(element)
+                                                        } else {
+                                                            onSelectElement?.invoke(element.id)
+                                                        }
+                                                    },
                                                 )
                                             } else {
                                                 Modifier
@@ -2038,7 +2084,13 @@ fun PageVisualPreview(
                                                 if (onEdit != null || onSelectElement != null) {
                                                     Modifier.combinedClickable(
                                                         onDoubleClick = onEdit?.let { edit -> { edit(element) } },
-                                                        onClick = { onSelectElement?.invoke(element.id) },
+                                                        onClick = {
+                                                            if (selectedElementId == element.id) {
+                                                                onEdit?.invoke(element)
+                                                            } else {
+                                                                onSelectElement?.invoke(element.id)
+                                                            }
+                                                        },
                                                     )
                                                 } else {
                                                     Modifier

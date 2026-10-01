@@ -206,18 +206,18 @@ fun PageElementsList(
                                         if (element.elementType == PageElementType.ITEM) {
                                             if (element.referenceItemId != null) {
                                                 onViewItemDetail(element.referenceItemId)
+                                            } else {
+                                                onEdit(element)
                                             }
                                         } else {
                                             onEdit(element)
                                         }
                                     },
                                     onClick = {
-                                        if (onSelectElement != null) {
-                                            if (selectedElementId == element.id) {
-                                                onSelectElement(null)
-                                            } else {
-                                                onSelectElement(element.id)
-                                            }
+                                        if (selectedElementId == element.id) {
+                                            onEdit(element)
+                                        } else {
+                                            onSelectElement?.invoke(element.id)
                                         }
                                     },
                                 ),

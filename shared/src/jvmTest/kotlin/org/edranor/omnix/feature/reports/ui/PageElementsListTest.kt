@@ -263,6 +263,35 @@ class PageElementsListTest {
     }
 
     @Test
+    fun testPageElementsList_singleClickOnSelectedElement_triggersOnEdit() {
+        var editedElement: PageElementModel? = null
+        val textElem =
+            PageElementModel(
+                id = "elem_select_edit",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = PageElementType.TEXT,
+                textContent = "Selected In List",
+            )
+
+        composeTestRule.setContent {
+            PageElementsList(
+                elements = listOf(textElem),
+                itemDetails = emptyMap(),
+                onViewItemDetail = {},
+                onDelete = {},
+                onEdit = { editedElement = it },
+                selectedElementId = "elem_select_edit",
+            )
+        }
+
+        composeTestRule.onNodeWithText("Selected In List").performTouchInput { click() }
+        composeTestRule.mainClock.advanceTimeBy(1000)
+        composeTestRule.waitForIdle()
+        assertEquals("elem_select_edit", editedElement?.id)
+    }
+
+    @Test
     fun testPageElementsList_deleteButton_callsOnRequestDeleteWhenProvided() {
         var requestedDeleteId: String? = null
         var directDeleteId: String? = null

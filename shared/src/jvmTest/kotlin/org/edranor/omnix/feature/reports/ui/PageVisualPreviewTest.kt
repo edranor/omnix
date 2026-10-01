@@ -2028,4 +2028,73 @@ class PageVisualPreviewTest {
         composeTestRule.waitForIdle()
         assertEquals("elem_img_click_sel", selectedId)
     }
+
+    @Test
+    fun testPageVisualPreview_singleClickOnSelectedElement_triggersOnEdit() {
+        var editedElement: PageElementModel? = null
+        val textElem =
+            PageElementModel(
+                id = "elem_txt_sel_edit",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = org.edranor.omnix.feature.reports.domain.PageElementType.TEXT,
+                textContent = "Selected Text",
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(textElem),
+                itemDetails = emptyMap(),
+                selectedElementId = "elem_txt_sel_edit",
+                onEdit = { editedElement = it },
+            )
+        }
+
+        composeTestRule.onNodeWithTag("preview_text_elem_txt_sel_edit").performTouchInput { click() }
+        composeTestRule.mainClock.advanceTimeBy(1000)
+        composeTestRule.waitForIdle()
+        assertEquals("elem_txt_sel_edit", editedElement?.id)
+    }
+
+    @Test
+    fun testPageVisualPreview_singleClickOnSelectedCatalogItemImage_triggersOnEdit() {
+        var editedElement: PageElementModel? = null
+        val itemElem =
+            PageElementModel(
+                id = "elem_item_sel_edit",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = org.edranor.omnix.feature.reports.domain.PageElementType.ITEM,
+                referenceItemId = "ref_img_1",
+                width = 30.0,
+                height = 40.0,
+            )
+
+        composeTestRule.setContent {
+            PageVisualPreview(
+                pageSet = samplePageSet,
+                page = samplePage,
+                elements = listOf(itemElem),
+                itemDetails =
+                    mapOf(
+                        "ref_img_1" to
+                            ReferenceItemModel(
+                                id = "ref_img_1",
+                                title = "Stamp With Image",
+                                primaryImage = "db://image/stamp_img",
+                            ),
+                    ),
+                onLoadImageBlob = { null },
+                selectedElementId = "elem_item_sel_edit",
+                onEdit = { editedElement = it },
+            )
+        }
+
+        composeTestRule.onNodeWithTag("preview_item_elem_item_sel_edit").performTouchInput { click() }
+        composeTestRule.mainClock.advanceTimeBy(1000)
+        composeTestRule.waitForIdle()
+        assertEquals("elem_item_sel_edit", editedElement?.id)
+    }
 }
