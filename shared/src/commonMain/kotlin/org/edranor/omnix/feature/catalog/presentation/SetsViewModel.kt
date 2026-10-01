@@ -485,12 +485,15 @@ class SetsViewModel(
     ) {
         viewModelScope.launch(defaultDispatcher) {
             try {
+                val wasSelected = _state.value.selectedSet?.id == set.id
                 val setId = setRepository.saveSet(set)
                 if (itemIds != null) {
                     setRepository.setItems(setId, itemIds)
                 }
                 _state.update { it.copy(isEditingSet = false, editingSet = null) }
-                selectSet(setId)
+                if (wasSelected) {
+                    selectSet(setId)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
