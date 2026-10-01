@@ -2,7 +2,10 @@ package org.edranor.omnix.feature.catalog.data
 
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 
-fun org.edranor.omnix.database.Saved_dataset.toDomainModel() =
+/**
+ * Maps a [Saved_filter] database entity to its corresponding [SavedDatasetModel] domain representation.
+ */
+fun org.edranor.omnix.database.Saved_filter.toDomainModel() =
     SavedDatasetModel(
         id = this.id,
         categoryId = this.category_id,

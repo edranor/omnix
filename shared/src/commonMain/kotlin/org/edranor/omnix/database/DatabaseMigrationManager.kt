@@ -45,92 +45,144 @@ class DatabaseMigrationManager {
             OmnixDatabase.Schema.create(driver).value
             driver.execute(null, "PRAGMA user_version = $schemaVer;", 0)
         } else {
-            try {
-                driver.execute(null, "ALTER TABLE report_definition ADD COLUMN trigger_completion_hooks INTEGER NOT NULL DEFAULT 0;", 0)
-            } catch (_: Exception) {
-                // Column already exists
-            }
-            try {
-                driver.execute(null, "ALTER TABLE report_definition ADD COLUMN trigger_delay_seconds INTEGER NOT NULL DEFAULT 2;", 0)
-            } catch (_: Exception) {
-                // Column already exists
-            }
-            try {
-                driver.execute(null, "ALTER TABLE report_definition ADD COLUMN allow_plugin_trigger INTEGER NOT NULL DEFAULT 1;", 0)
-            } catch (_: Exception) {
-                // Column already exists
-            }
-            try {
-                driver.execute(null, "ALTER TABLE report_definition ADD COLUMN code TEXT;", 0)
-                driver.execute(
-                    null,
-                    "UPDATE report_definition SET code = upper(replace(name, ' ', '_')) WHERE code IS NULL OR code = '';",
-                    0,
-                )
-                driver.execute(null, "CREATE UNIQUE INDEX IF NOT EXISTS idx_report_def_code ON report_definition(code);", 0)
-            } catch (_: Exception) {
-                // Column already exists
-            }
-            try {
-                driver.execute(
-                    null,
-                    """
-                    CREATE TABLE IF NOT EXISTS report_trigger_event (
-                        report_id TEXT NOT NULL REFERENCES report_definition(id) ON DELETE CASCADE,
-                        event_id TEXT NOT NULL CHECK (length(trim(event_id)) > 0),
-                        is_enabled INTEGER NOT NULL DEFAULT 1 CHECK (is_enabled IN (0, 1)),
-                        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                        PRIMARY KEY (report_id, event_id)
-                    );
-                    """.trimIndent(),
-                    0,
-                )
-                driver.execute(null, "CREATE INDEX IF NOT EXISTS idx_report_trigger_event_event ON report_trigger_event(event_id);", 0)
-            } catch (_: Exception) {
-                // Table already exists
-            }
-            try {
-                driver.execute(null, "DROP VIEW IF EXISTS report_definition_view;", 0)
-                driver.execute(
-                    null,
-                    """
-                    CREATE VIEW IF NOT EXISTS report_definition_view AS
-                    SELECT 
-                        rd.id,
-                        rd.code,
-                        rd.category_id,
-                        cs.name AS category_name,
-                        cs.code AS category_code,
-                        rd.name,
-                        rd.description,
-                        rd.report_type,
-                        rd.execution_mode,
-                        rd.dataset_id,
-                        sd.name AS dataset_name,
-                        rd.query_override,
-                        rd.output_format,
-                        rd.template_content,
-                        rd.parameters_schema,
-                        rd.is_system,
-                        rd.is_favorite,
-                        rd.sort_order,
-                        rd.trigger_completion_hooks,
-                        rd.trigger_delay_seconds,
-                        rd.allow_plugin_trigger,
-                        rd.created_at,
-                        rd.updated_at
-                    FROM report_definition rd
-                    LEFT JOIN category_schema cs ON rd.category_id = cs.id
-                    LEFT JOIN saved_dataset sd ON rd.dataset_id = sd.id;
-                    """.trimIndent(),
-                    0,
-                )
-            } catch (_: Exception) {
-                // Ignore view recreate error
-            }
+            applyReportDefinitionMigrations(driver)
+            applySavedFilterAndPageMigrations(driver)
         }
 
         ensureSystemReportsSeeded(driver)
+    }
+
+    private fun applyReportDefinitionMigrations(driver: SqlDriver) {
+        try {
+            driver.execute(null, "ALTER TABLE report_definition ADD COLUMN trigger_completion_hooks INTEGER NOT NULL DEFAULT 0;", 0)
+        } catch (_: Exception) {
+            // Column already exists
+        }
+        try {
+            driver.execute(null, "ALTER TABLE report_definition ADD COLUMN trigger_delay_seconds INTEGER NOT NULL DEFAULT 2;", 0)
+        } catch (_: Exception) {
+            // Column already exists
+        }
+        try {
+            driver.execute(null, "ALTER TABLE report_definition ADD COLUMN allow_plugin_trigger INTEGER NOT NULL DEFAULT 1;", 0)
+        } catch (_: Exception) {
+            // Column already exists
+        }
+        try {
+            driver.execute(null, "ALTER TABLE report_definition ADD COLUMN code TEXT;", 0)
+            driver.execute(
+                null,
+                "UPDATE report_definition SET code = upper(replace(name, ' ', '_')) WHERE code IS NULL OR code = '';",
+                0,
+            )
+            driver.execute(null, "CREATE UNIQUE INDEX IF NOT EXISTS idx_report_def_code ON report_definition(code);", 0)
+        } catch (_: Exception) {
+            // Column already exists
+        }
+        try {
+            driver.execute(
+                null,
+                """
+                CREATE TABLE IF NOT EXISTS report_trigger_event (
+                    report_id TEXT NOT NULL REFERENCES report_definition(id) ON DELETE CASCADE,
+                    event_id TEXT NOT NULL CHECK (length(trim(event_id)) > 0),
+                    is_enabled INTEGER NOT NULL DEFAULT 1 CHECK (is_enabled IN (0, 1)),
+                    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (report_id, event_id)
+                );
+                """.trimIndent(),
+                0,
+            )
+            driver.execute(null, "CREATE INDEX IF NOT EXISTS idx_report_trigger_event_event ON report_trigger_event(event_id);", 0)
+        } catch (_: Exception) {
+            // Table already exists
+        }
+    }
+
+    private fun applySavedFilterAndPageMigrations(driver: SqlDriver) {
+        try {
+            driver.execute(null, "ALTER TABLE saved_dataset RENAME TO saved_filter;", 0)
+        } catch (_: Exception) {
+            // Table already renamed or doesn't exist
+        }
+        try {
+            driver.execute(null, "DROP VIEW IF EXISTS saved_dataset_view;", 0)
+            driver.execute(
+                null,
+                """
+                CREATE VIEW IF NOT EXISTS saved_filter_view AS
+                SELECT 
+                    sf.id,
+                    sf.category_id,
+                    cs.name AS category_name,
+                    cs.code AS category_code,
+                    sf.name,
+                    sf.query_string,
+                    sf.sort_query,
+                    sf.target,
+                    sf.created_at
+                FROM saved_filter sf
+                LEFT JOIN category_schema cs ON sf.category_id = cs.id;
+                """.trimIndent(),
+                0,
+            )
+        } catch (_: Exception) {
+            // Ignore view recreate error
+        }
+        try {
+            driver.execute(null, "ALTER TABLE report_definition RENAME COLUMN dataset_id TO filter_id;", 0)
+        } catch (_: Exception) {
+            // Column already renamed or table doesn't exist
+        }
+        try {
+            driver.execute(null, "ALTER TABLE printable_page RENAME COLUMN dataset_id TO filter_id;", 0)
+        } catch (_: Exception) {
+            // Column already renamed
+        }
+        try {
+            driver.execute(null, "ALTER TABLE printable_page ADD COLUMN set_id TEXT REFERENCES collectible_set(id) ON DELETE SET NULL;", 0)
+        } catch (_: Exception) {
+            // Column already exists
+        }
+        try {
+            driver.execute(null, "DROP VIEW IF EXISTS report_definition_view;", 0)
+            driver.execute(
+                null,
+                """
+                CREATE VIEW IF NOT EXISTS report_definition_view AS
+                SELECT 
+                    rd.id,
+                    rd.code,
+                    rd.category_id,
+                    cs.name AS category_name,
+                    cs.code AS category_code,
+                    rd.name,
+                    rd.description,
+                    rd.report_type,
+                    rd.execution_mode,
+                    rd.filter_id,
+                    sf.name AS filter_name,
+                    rd.query_override,
+                    rd.output_format,
+                    rd.template_content,
+                    rd.parameters_schema,
+                    rd.is_system,
+                    rd.is_favorite,
+                    rd.sort_order,
+                    rd.trigger_completion_hooks,
+                    rd.trigger_delay_seconds,
+                    rd.allow_plugin_trigger,
+                    rd.created_at,
+                    rd.updated_at
+                FROM report_definition rd
+                LEFT JOIN category_schema cs ON rd.category_id = cs.id
+                LEFT JOIN saved_filter sf ON rd.filter_id = sf.id;
+                """.trimIndent(),
+                0,
+            )
+        } catch (_: Exception) {
+            // Ignore view recreate error
+        }
     }
 
     private fun getCurrentVersion(driver: SqlDriver): Long =
@@ -159,7 +211,7 @@ class DatabaseMigrationManager {
                     description = report.description,
                     report_type = report.reportType.name,
                     execution_mode = report.executionMode.name,
-                    dataset_id = report.datasetId,
+                    filter_id = report.datasetId,
                     query_override = report.queryOverride,
                     output_format = report.outputFormat.name,
                     template_content = report.templateContent,

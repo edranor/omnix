@@ -56,7 +56,7 @@ import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 
 /**
- * Dialog allowing the user to save the current search and filter criteria as a named dataset.
+ * Dialog allowing the user to save the current search and filter criteria as a named saved filter.
  */
 @Composable
 fun SaveDatasetDialog(
@@ -92,7 +92,7 @@ fun SaveDatasetDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (isNew) "Save Dataset" else "Update Dataset") },
+        title = { Text(if (isNew) "Save Filter" else "Update Filter") },
         text = {
             Column {
                 if (existingDatasets.isNotEmpty()) {
@@ -110,7 +110,7 @@ fun SaveDatasetDialog(
                     OutlinedTextField(
                         value = newName,
                         onValueChange = { newName = it },
-                        label = { Text("Dataset Name") },
+                        label = { Text("Filter Name") },
                         singleLine = true,
                         modifier =
                             Modifier
@@ -140,7 +140,7 @@ fun SaveDatasetDialog(
                     var expanded by remember { mutableStateOf(false) }
                     Box {
                         OutlinedButton(onClick = { expanded = true }) {
-                            Text(existingDatasets.find { it.id == selectedDatasetId }?.name ?: "Select Dataset")
+                            Text(existingDatasets.find { it.id == selectedDatasetId }?.name ?: "Select Filter")
                         }
                         DropdownMenu(
                             expanded = expanded,

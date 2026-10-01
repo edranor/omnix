@@ -50,9 +50,9 @@ class SavedDatasetsRepositoryImpl(
     ): Flow<List<SavedDatasetModel>> {
         val query =
             if (targets == null) {
-                queries.getSavedDatasetsByCategory(categoryId)
+                queries.getSavedFiltersByCategory(categoryId)
             } else {
-                queries.getSavedDatasetsByCategoryAndTarget(categoryId, targets)
+                queries.getSavedFiltersByCategoryAndTarget(categoryId, targets)
             }
         return query
             .asFlow()
@@ -61,7 +61,7 @@ class SavedDatasetsRepositoryImpl(
     }
 
     override fun getAllSavedDatasetViews(): Flow<List<SavedDatasetViewModel>> {
-        return queries.getAllSavedDatasetViews()
+        return queries.getAllSavedFilterViews()
             .asFlow()
             .mapToList(dispatcher)
             .map { list -> list.map { it.toDomainModel() } }
@@ -73,9 +73,9 @@ class SavedDatasetsRepositoryImpl(
     ): Flow<List<SavedDatasetViewModel>> {
         val query =
             if (targets == null) {
-                queries.getSavedDatasetViewsByCategory(categoryId)
+                queries.getSavedFilterViewsByCategory(categoryId)
             } else {
-                queries.getSavedDatasetViewsByCategoryAndTarget(categoryId, targets)
+                queries.getSavedFilterViewsByCategoryAndTarget(categoryId, targets)
             }
         return query
             .asFlow()
@@ -91,7 +91,7 @@ class SavedDatasetsRepositoryImpl(
     ) = withContext(dispatcher) {
         val id = generateUuidString()
         val target = determineDatasetTarget(queryString, sortQuery)
-        queries.insertSavedDataset(
+        queries.insertSavedFilter(
             id = id,
             category_id = categoryId,
             name = name,
@@ -103,7 +103,7 @@ class SavedDatasetsRepositoryImpl(
 
     override suspend fun deleteDataset(id: String) =
         withContext(dispatcher) {
-            queries.deleteSavedDataset(id)
+            queries.deleteSavedFilter(id)
         }
 
     override suspend fun updateDataset(
@@ -112,14 +112,14 @@ class SavedDatasetsRepositoryImpl(
         newSortQuery: String?,
     ) = withContext(dispatcher) {
         val target = determineDatasetTarget(newQueryString, newSortQuery)
-        queries.updateSavedDataset(query_string = newQueryString, sort_query = newSortQuery, target = target, id = id)
+        queries.updateSavedFilter(query_string = newQueryString, sort_query = newSortQuery, target = target, id = id)
     }
 
     override suspend fun renameDataset(
         id: String,
         newName: String,
     ) = withContext(dispatcher) {
-        queries.renameSavedDataset(name = newName, id = id)
+        queries.renameSavedFilter(name = newName, id = id)
     }
 
     override suspend fun upsertDataset(
@@ -131,9 +131,9 @@ class SavedDatasetsRepositoryImpl(
         target: String,
         createdAt: String?,
     ) = withContext(dispatcher) {
-        val existing = queries.getSavedDatasetByNameCategoryAndTarget(categoryId, target, name).executeAsOneOrNull()
+        val existing = queries.getSavedFilterByNameCategoryAndTarget(categoryId, target, name).executeAsOneOrNull()
         val targetId = existing?.id ?: id
-        queries.upsertSavedDataset(
+        queries.upsertSavedFilter(
             id = targetId,
             category_id = categoryId,
             name = name,
@@ -146,12 +146,12 @@ class SavedDatasetsRepositoryImpl(
 
     override suspend fun getAllDatasets(): List<SavedDatasetModel> =
         withContext(dispatcher) {
-            queries.getAllSavedDatasets().executeAsList().map { it.toDomainModel() }
+            queries.getAllSavedFilters().executeAsList().map { it.toDomainModel() }
         }
 
     override suspend fun getDatasetsByCategory(categoryId: String): List<SavedDatasetModel> =
         withContext(dispatcher) {
-            queries.getSavedDatasetsByCategory(categoryId).executeAsList().map { it.toDomainModel() }
+            queries.getSavedFiltersByCategory(categoryId).executeAsList().map { it.toDomainModel() }
         }
 }
 

@@ -239,10 +239,10 @@ class CatalogTopAppBarTest {
         composeTestRule.onNodeWithText("Catalog - Coins").assertIsDisplayed()
 
         // Dataset chip displays name and count
-        composeTestRule.onNodeWithText("Penny Black Study (42)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Filter: Penny Black Study").assertIsDisplayed()
 
         // Open dataset dropdown and select All items to clear dataset
-        composeTestRule.onNodeWithText("Penny Black Study (42)").performClick()
+        composeTestRule.onNodeWithText("Filter: Penny Black Study").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("All items").performClick()
         composeTestRule.waitForIdle()

@@ -968,7 +968,8 @@ class DatabaseQueriesTest {
             page_set_id = "ps_1",
             sequence = 1L,
             name = "Jubilee Issue",
-            dataset_id = null,
+            set_id = null,
+            filter_id = null,
             template_filename = null,
             row_spacing = null,
             col_spacing = null,
@@ -982,7 +983,8 @@ class DatabaseQueriesTest {
             page_set_id = "ps_1",
             sequence = 2L,
             name = "Page 2 Isolation Check",
-            dataset_id = null,
+            set_id = null,
+            filter_id = null,
             template_filename = null,
             row_spacing = null,
             col_spacing = null,
@@ -1133,7 +1135,8 @@ class DatabaseQueriesTest {
             page_set_id = "test_pageset",
             sequence = 1L,
             name = "Page 1",
-            dataset_id = null,
+            set_id = null,
+            filter_id = null,
             template_filename = null,
             row_spacing = 5.0,
             col_spacing = 5.0,
@@ -1387,24 +1390,24 @@ class DatabaseQueriesTest {
     }
 
     @Test
-    fun testSavedDatasetView() {
+    fun testSavedFilterView() {
         queries.insertCategory("cat_stamps_ds", "stamps_ds", "Stamps Category", "[]", "[]", null)
         queries.insertCategory("cat_coins_ds", "coins_ds", "Coins Category", "[]", "[]", null)
 
-        queries.insertSavedDataset("ds_1", "cat_stamps_ds", "Rare Stamps", "year < 1900", "year ASC", "CATALOG")
-        queries.insertSavedDataset("ds_2", "cat_stamps_ds", "Wanted Stamps", "status = 'WANTED'", null, "INVENTORY")
-        queries.insertSavedDataset("ds_3", "cat_coins_ds", "Silver Coins", "face_value > 1", null, "CATALOG")
+        queries.insertSavedFilter("ds_1", "cat_stamps_ds", "Rare Stamps", "year < 1900", "year ASC", "CATALOG")
+        queries.insertSavedFilter("ds_2", "cat_stamps_ds", "Wanted Stamps", "status = 'WANTED'", null, "INVENTORY")
+        queries.insertSavedFilter("ds_3", "cat_coins_ds", "Silver Coins", "face_value > 1", null, "CATALOG")
 
-        val allViews = queries.getAllSavedDatasetViews().executeAsList()
+        val allViews = queries.getAllSavedFilterViews().executeAsList()
         assertEquals(3, allViews.size)
 
-        val stampsDatasets = queries.getSavedDatasetViewsByCategory("cat_stamps_ds").executeAsList()
-        assertEquals(2, stampsDatasets.size)
-        assertEquals("Rare Stamps", stampsDatasets[0].name)
-        assertEquals("Stamps Category", stampsDatasets[0].category_name)
-        assertEquals("stamps_ds", stampsDatasets[0].category_code)
+        val stampsFilters = queries.getSavedFilterViewsByCategory("cat_stamps_ds").executeAsList()
+        assertEquals(2, stampsFilters.size)
+        assertEquals("Rare Stamps", stampsFilters[0].name)
+        assertEquals("Stamps Category", stampsFilters[0].category_name)
+        assertEquals("stamps_ds", stampsFilters[0].category_code)
 
-        val inventoryOnly = queries.getSavedDatasetViewsByCategoryAndTarget("cat_stamps_ds", listOf("INVENTORY")).executeAsList()
+        val inventoryOnly = queries.getSavedFilterViewsByCategoryAndTarget("cat_stamps_ds", listOf("INVENTORY")).executeAsList()
         assertEquals(1, inventoryOnly.size)
         assertEquals("Wanted Stamps", inventoryOnly[0].name)
         assertEquals("INVENTORY", inventoryOnly[0].target)

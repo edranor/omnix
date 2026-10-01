@@ -190,44 +190,6 @@ fun CatalogPickerDialog(
 
                         Box {
                             OutlinedButton(
-                                onClick = { expanded = true },
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                            ) {
-                                Text(
-                                    text = "Dataset: $currentDatasetName",
-                                    style = MaterialTheme.typography.labelLarge,
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Icon(
-                                    imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                                    contentDescription = "Select Dataset",
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                                DropdownMenuItem(
-                                    text = { Text("All Items") },
-                                    onClick = {
-                                        expanded = false
-                                        onDatasetSelected(null)
-                                    },
-                                )
-                                savedDatasets.forEach { ds ->
-                                    DropdownMenuItem(
-                                        text = { Text(ds.name) },
-                                        onClick = {
-                                            expanded = false
-                                            onDatasetSelected(ds)
-                                        },
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.width(4.dp))
-
-                        Box {
-                            OutlinedButton(
                                 onClick = { setExpanded = true },
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                             ) {
@@ -270,6 +232,44 @@ fun CatalogPickerDialog(
                                         onClick = {
                                             setExpanded = false
                                             applySetFilter(searchQuery, set.name, onSearchQueryChange)
+                                        },
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.width(4.dp))
+
+                        Box {
+                            OutlinedButton(
+                                onClick = { expanded = true },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            ) {
+                                Text(
+                                    text = "Filter: $currentDatasetName",
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Icon(
+                                    imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                    contentDescription = "Select Filter",
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                                DropdownMenuItem(
+                                    text = { Text("All Items") },
+                                    onClick = {
+                                        expanded = false
+                                        onDatasetSelected(null)
+                                    },
+                                )
+                                savedDatasets.forEach { ds ->
+                                    DropdownMenuItem(
+                                        text = { Text(ds.name) },
+                                        onClick = {
+                                            expanded = false
+                                            onDatasetSelected(ds)
                                         },
                                     )
                                 }

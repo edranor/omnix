@@ -540,6 +540,8 @@ fun PageEditorDialogOrchestrator(
             pageSet = pageSet,
             templates = templates,
             customFonts = state.customFonts,
+            collectibleSets = state.collectibleSets,
+            savedFilters = state.savedDatasets,
             onSave = { updatedPage ->
                 viewModel.processIntent(PageEditorViewModel.Action.UpdatePage(updatedPage))
                 onShowEditPageAttributesDialogChange(false)

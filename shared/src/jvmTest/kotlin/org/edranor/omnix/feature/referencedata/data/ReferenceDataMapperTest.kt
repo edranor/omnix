@@ -28,7 +28,7 @@ import org.edranor.omnix.database.Denomination_import_rule
 import org.edranor.omnix.database.Location
 import org.edranor.omnix.database.Location_view
 import org.edranor.omnix.database.Publisher_summary_view
-import org.edranor.omnix.database.Saved_dataset_view
+import org.edranor.omnix.database.Saved_filter_view
 import org.edranor.omnix.feature.catalog.data.toDomainModel
 import org.edranor.omnix.feature.inventory.data.toDomainModel
 import org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager
@@ -230,7 +230,7 @@ class ReferenceDataMapperTest {
     @Test
     fun testSavedDatasetViewMapper() {
         val datasetView =
-            Saved_dataset_view(
+            Saved_filter_view(
                 id = "ds_1",
                 category_id = "cat_1",
                 category_name = "Stamps",

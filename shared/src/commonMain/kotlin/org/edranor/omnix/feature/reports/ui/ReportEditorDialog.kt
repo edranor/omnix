@@ -386,7 +386,7 @@ fun ReportEditorDialog(
                                 value = currentDatasetName,
                                 onValueChange = {},
                                 readOnly = true,
-                                label = { Text("Saved Dataset Query") },
+                                label = { Text("Saved Filter Query") },
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = datasetMenuExpanded) },
                                 modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
                             )

@@ -17,7 +17,7 @@
 
 package org.edranor.omnix.feature.catalog.data
 
-import org.edranor.omnix.database.Saved_dataset
+import org.edranor.omnix.database.Saved_filter
 import org.junit.Test
 import kotlin.test.assertEquals
 
@@ -70,7 +70,7 @@ class SavedDatasetsExtTest {
     @Test
     fun testSavedDatasetToDomainModel() {
         val entity =
-            Saved_dataset(
+            Saved_filter(
                 id = "ds_1",
                 category_id = "cat_1",
                 name = "My Collection",

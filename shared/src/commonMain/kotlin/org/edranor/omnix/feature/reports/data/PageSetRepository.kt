@@ -127,7 +127,8 @@ open class PageSetRepository(
                 page_set_id = entity.page_set_id,
                 sequence = entity.sequence,
                 name = entity.name,
-                dataset_id = entity.dataset_id,
+                set_id = entity.set_id,
+                filter_id = entity.filter_id,
                 template_filename = entity.template_filename,
                 row_spacing = entity.row_spacing,
                 col_spacing = entity.col_spacing,
@@ -146,7 +147,8 @@ open class PageSetRepository(
                 id = entity.id,
                 sequence = entity.sequence,
                 name = entity.name,
-                dataset_id = entity.dataset_id,
+                set_id = entity.set_id,
+                filter_id = entity.filter_id,
                 template_filename = entity.template_filename,
                 row_spacing = entity.row_spacing,
                 col_spacing = entity.col_spacing,
@@ -165,13 +167,13 @@ open class PageSetRepository(
     }
 
     override fun getAllSavedDatasets(): Flow<List<SavedDatasetModel>> {
-        return database.collectiblesQueries.getAllSavedDatasets()
+        return database.collectiblesQueries.getAllSavedFilters()
             .asFlow()
             .mapToList(ioDispatcher)
             .map { list -> list.map { it.toDomainModel() } }
     }
 
-    private fun org.edranor.omnix.database.Saved_dataset.toDomainModel(): SavedDatasetModel {
+    private fun org.edranor.omnix.database.Saved_filter.toDomainModel(): SavedDatasetModel {
         return SavedDatasetModel(
             id = id,
             categoryId = category_id,

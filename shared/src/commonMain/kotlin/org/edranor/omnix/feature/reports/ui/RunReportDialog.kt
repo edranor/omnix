@@ -108,16 +108,16 @@ fun RunReportDialog(
     // Resolve template default dataset label
     val templateDatasetName =
         if (!report.datasetId.isNullOrBlank()) {
-            savedDatasets.find { it.id == report.datasetId }?.name ?: "Template Dataset"
+            savedDatasets.find { it.id == report.datasetId }?.name ?: "Template Filter"
         } else {
-            "All Items (No Dataset Filter)"
+            "All Items (No Filter)"
         }
 
     val currentDatasetDisplay =
         when {
             selectedDatasetOverrideId == null -> "Template Default ($templateDatasetName)"
             selectedDatasetOverrideId.isEmpty() -> "None (All Items)"
-            else -> savedDatasets.find { it.id == selectedDatasetOverrideId }?.name ?: "Selected Dataset"
+            else -> savedDatasets.find { it.id == selectedDatasetOverrideId }?.name ?: "Selected Filter"
         }
 
     val hasDatasetChanged = selectedDatasetOverrideId != executedDatasetOverrideId
@@ -213,7 +213,7 @@ fun RunReportDialog(
                         value = currentDatasetDisplay,
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("Target Dataset") },
+                        label = { Text("Target Filter") },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = datasetMenuExpanded) },
                         modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
                     )

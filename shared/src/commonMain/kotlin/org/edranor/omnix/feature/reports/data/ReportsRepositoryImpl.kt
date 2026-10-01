@@ -109,7 +109,7 @@ class ReportsRepositoryImpl(
                     description = report.description,
                     report_type = report.reportType.name,
                     execution_mode = report.executionMode.name,
-                    dataset_id = report.datasetId,
+                    filter_id = report.filterId ?: report.datasetId,
                     query_override = report.queryOverride,
                     output_format = report.outputFormat.name,
                     template_content = report.templateContent,
@@ -178,7 +178,7 @@ class ReportsRepositoryImpl(
                 description = existing.description,
                 report_type = existing.report_type,
                 execution_mode = existing.execution_mode,
-                dataset_id = existing.dataset_id,
+                filter_id = existing.filter_id,
                 query_override = existing.query_override,
                 output_format = existing.output_format,
                 template_content = existing.template_content,
@@ -207,7 +207,7 @@ class ReportsRepositoryImpl(
                         description = report.description,
                         report_type = report.reportType.name,
                         execution_mode = report.executionMode.name,
-                        dataset_id = report.datasetId,
+                        filter_id = report.filterId ?: report.datasetId,
                         query_override = report.queryOverride,
                         output_format = report.outputFormat.name,
                         template_content = report.templateContent,
@@ -226,7 +226,7 @@ class ReportsRepositoryImpl(
                             existing.description != report.description ||
                             existing.report_type != report.reportType.name ||
                             existing.execution_mode != report.executionMode.name ||
-                            existing.dataset_id != report.datasetId ||
+                            existing.filter_id != (report.filterId ?: report.datasetId) ||
                             existing.query_override != report.queryOverride ||
                             existing.output_format != report.outputFormat.name ||
                             existing.template_content != report.templateContent ||
@@ -242,7 +242,7 @@ class ReportsRepositoryImpl(
                             description = report.description,
                             report_type = report.reportType.name,
                             execution_mode = report.executionMode.name,
-                            dataset_id = report.datasetId,
+                            filter_id = report.filterId ?: report.datasetId,
                             query_override = report.queryOverride,
                             output_format = report.outputFormat.name,
                             template_content = report.templateContent,
@@ -296,8 +296,10 @@ fun Report_definition_view.toDomainModel(triggerEvents: List<String> = emptyList
         description = description,
         reportType = type,
         executionMode = mode,
-        datasetId = dataset_id,
-        datasetName = dataset_name,
+        filterId = filter_id,
+        filterName = filter_name,
+        datasetId = filter_id,
+        datasetName = filter_name,
         queryOverride = query_override,
         outputFormat = format,
         templateContent = template_content,

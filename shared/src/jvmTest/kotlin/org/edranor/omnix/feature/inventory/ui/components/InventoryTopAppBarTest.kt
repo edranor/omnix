@@ -83,10 +83,10 @@ class InventoryTopAppBarTest {
         composeTestRule.onNodeWithText("Inventory - Stamps").assertIsDisplayed()
 
         // Dataset chip displays name and count
-        composeTestRule.onNodeWithText("Mint Condition (28)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Filter: Mint Condition").assertIsDisplayed()
 
         // Open dataset dropdown and select All items to clear dataset
-        composeTestRule.onNodeWithText("Mint Condition (28)").performClick()
+        composeTestRule.onNodeWithText("Filter: Mint Condition").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("All items").performClick()
         composeTestRule.waitForIdle()

@@ -46,13 +46,13 @@ SELECT * FROM page_set WHERE id = ?;
 
 insertPrintablePage:
 INSERT INTO printable_page (
-    id, page_set_id, sequence, name, dataset_id, template_filename,
+    id, page_set_id, sequence, name, set_id, filter_id, template_filename,
     row_spacing, col_spacing, font_family, font_size, page_width, page_height
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 updatePrintablePage:
 UPDATE printable_page SET
-    sequence = ?, name = ?, dataset_id = ?, template_filename = ?,
+    sequence = ?, name = ?, set_id = ?, filter_id = ?, template_filename = ?,
     row_spacing = ?, col_spacing = ?, font_family = ?, font_size = ?, page_width = ?, page_height = ?
 WHERE id = ?;
 
@@ -61,7 +61,7 @@ DELETE FROM printable_page WHERE id = ?;
 
 getPagesForPageSet:
 SELECT
-    id, page_set_id, sequence, name, dataset_id, template_filename,
+    id, page_set_id, sequence, name, set_id, filter_id, template_filename,
     row_spacing, col_spacing, font_family, font_size, page_width, page_height, created_at
 FROM printable_page WHERE page_set_id = ? ORDER BY sequence ASC;
 

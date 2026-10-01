@@ -17,13 +17,13 @@
 
 package org.edranor.omnix.feature.catalog.data
 
-import org.edranor.omnix.database.Saved_dataset_view
+import org.edranor.omnix.database.Saved_filter_view
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetViewModel
 
 /**
- * Converts a database Saved_dataset_view entity to a domain SavedDatasetViewModel.
+ * Converts a database Saved_filter_view entity to a domain SavedDatasetViewModel.
  */
-fun Saved_dataset_view.toDomainModel(): SavedDatasetViewModel {
+fun Saved_filter_view.toDomainModel(): SavedDatasetViewModel {
     return SavedDatasetViewModel(
         id = id,
         categoryId = category_id,

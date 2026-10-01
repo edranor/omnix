@@ -289,7 +289,8 @@ CREATE TABLE printable_page (
     page_set_id TEXT REFERENCES page_set(id) ON DELETE CASCADE,
     sequence INTEGER NOT NULL CHECK (sequence >= 0),
     name TEXT,
-    dataset_id TEXT REFERENCES saved_dataset(id) ON DELETE SET NULL,
+    set_id TEXT REFERENCES collectible_set(id) ON DELETE SET NULL,
+    filter_id TEXT REFERENCES saved_filter(id) ON DELETE SET NULL,
     template_filename TEXT,
     row_spacing REAL CHECK (row_spacing IS NULL OR row_spacing >= 0),
     col_spacing REAL CHECK (col_spacing IS NULL OR col_spacing >= 0),
@@ -662,7 +663,7 @@ CREATE TABLE report_definition (
     description TEXT,
     report_type TEXT NOT NULL DEFAULT 'INVENTORY' CHECK (report_type IN ('INVENTORY', 'VALUATION', 'FINANCIAL', 'CATALOG', 'WANTLIST', 'PRICE_TREND', 'CUSTOM', 'PAGE_SET')),
     execution_mode TEXT NOT NULL DEFAULT 'SINGLE_FILE' CHECK (execution_mode IN ('SINGLE_FILE', 'DIRECTORY_BUNDLE')),
-    dataset_id TEXT REFERENCES saved_dataset(id) ON DELETE SET NULL,
+    filter_id TEXT REFERENCES saved_filter(id) ON DELETE SET NULL,
     query_override TEXT,
     output_format TEXT NOT NULL DEFAULT 'HTML' CHECK (output_format IN ('HTML', 'MARKDOWN', 'CSV', 'JSON', 'TEXT')),
     template_content TEXT NOT NULL CHECK (length(trim(template_content)) > 0),
@@ -704,8 +705,8 @@ SELECT
     rd.description,
     rd.report_type,
     rd.execution_mode,
-    rd.dataset_id,
-    sd.name AS dataset_name,
+    rd.filter_id,
+    sf.name AS filter_name,
     rd.query_override,
     rd.output_format,
     rd.template_content,
@@ -720,7 +721,7 @@ SELECT
     rd.updated_at
 FROM report_definition rd
 LEFT JOIN category_schema cs ON rd.category_id = cs.id
-LEFT JOIN saved_dataset sd ON rd.dataset_id = sd.id;
+LEFT JOIN saved_filter sf ON rd.filter_id = sf.id;
 
 CREATE VIEW reference_item_latest_price_view AS
 SELECT 
@@ -1655,7 +1656,7 @@ LEFT JOIN condition_grade cond ON inv.condition_id = cond.id
 WHERE inv.reference_item_id = :referenceItemId
 ORDER BY inv.id ASC, img.sort_order ASC, img.created_at ASC;
 
-CREATE TABLE saved_dataset (
+CREATE TABLE saved_filter (
     id TEXT PRIMARY KEY,
     category_id TEXT NOT NULL REFERENCES category_schema(id) ON DELETE CASCADE,
     name TEXT NOT NULL CHECK (length(trim(name)) > 0),
@@ -1666,60 +1667,60 @@ CREATE TABLE saved_dataset (
     UNIQUE(category_id, target, name)
 );
 
-CREATE VIEW saved_dataset_view AS
+CREATE VIEW saved_filter_view AS
 SELECT 
-    sd.id,
-    sd.category_id,
+    sf.id,
+    sf.category_id,
     cs.name AS category_name,
     cs.code AS category_code,
-    sd.name,
-    sd.query_string,
-    sd.sort_query,
-    sd.target,
-    sd.created_at
-FROM saved_dataset sd
-LEFT JOIN category_schema cs ON sd.category_id = cs.id;
+    sf.name,
+    sf.query_string,
+    sf.sort_query,
+    sf.target,
+    sf.created_at
+FROM saved_filter sf
+LEFT JOIN category_schema cs ON sf.category_id = cs.id;
 
-getAllSavedDatasetViews:
+getAllSavedFilterViews:
 SELECT *
-FROM saved_dataset_view
+FROM saved_filter_view
 ORDER BY name ASC;
 
-getSavedDatasetViewsByCategory:
+getSavedFilterViewsByCategory:
 SELECT *
-FROM saved_dataset_view
+FROM saved_filter_view
 WHERE category_id = ?
 ORDER BY name ASC;
 
-getSavedDatasetViewsByCategoryAndTarget:
+getSavedFilterViewsByCategoryAndTarget:
 SELECT *
-FROM saved_dataset_view
+FROM saved_filter_view
 WHERE category_id = ? AND target IN ?
 ORDER BY name ASC;
 
-getSavedDatasetsByCategory:
+getSavedFiltersByCategory:
 SELECT *
-FROM saved_dataset
+FROM saved_filter
 WHERE category_id = ?
 ORDER BY name ASC;
 
-getAllSavedDatasets:
+getAllSavedFilters:
 SELECT *
-FROM saved_dataset
+FROM saved_filter
 ORDER BY name ASC;
 
-getSavedDatasetsByCategoryAndTarget:
+getSavedFiltersByCategoryAndTarget:
 SELECT *
-FROM saved_dataset
+FROM saved_filter
 WHERE category_id = ? AND target IN ?
 ORDER BY name ASC;
 
-insertSavedDataset:
-INSERT INTO saved_dataset (id, category_id, name, query_string, sort_query, target)
+insertSavedFilter:
+INSERT INTO saved_filter (id, category_id, name, query_string, sort_query, target)
 VALUES (?, ?, ?, ?, ?, ?);
 
-upsertSavedDataset:
-INSERT INTO saved_dataset (id, category_id, name, query_string, sort_query, target, created_at)
+upsertSavedFilter:
+INSERT INTO saved_filter (id, category_id, name, query_string, sort_query, target, created_at)
 VALUES (:id, :category_id, :name, :query_string, :sort_query, :target, COALESCE(:created_at, datetime('now')))
 ON CONFLICT(id) DO UPDATE SET
     category_id = excluded.category_id,
@@ -1728,22 +1729,22 @@ ON CONFLICT(id) DO UPDATE SET
     sort_query = excluded.sort_query,
     target = excluded.target;
 
-getSavedDatasetByNameCategoryAndTarget:
+getSavedFilterByNameCategoryAndTarget:
 SELECT *
-FROM saved_dataset
+FROM saved_filter
 WHERE category_id = ? AND target = ? AND name = ?;
 
-deleteSavedDataset:
-DELETE FROM saved_dataset
+deleteSavedFilter:
+DELETE FROM saved_filter
 WHERE id = ?;
 
-updateSavedDataset:
-UPDATE saved_dataset
+updateSavedFilter:
+UPDATE saved_filter
 SET query_string = ?, sort_query = ?, target = ?
 WHERE id = ?;
 
-renameSavedDataset:
-UPDATE saved_dataset
+renameSavedFilter:
+UPDATE saved_filter
 SET name = ?
 WHERE id = ?;
 
@@ -1853,7 +1854,7 @@ LIMIT 1;
 
 insertReportDefinition:
 INSERT OR REPLACE INTO report_definition (
-    id, code, category_id, name, description, report_type, execution_mode, dataset_id,
+    id, code, category_id, name, description, report_type, execution_mode, filter_id,
     query_override, output_format, template_content, parameters_schema,
     is_system, is_favorite, sort_order, trigger_completion_hooks, trigger_delay_seconds,
     allow_plugin_trigger

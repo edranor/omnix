@@ -45,6 +45,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.unit.dp
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
+import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.reports.domain.PageModel
 import org.edranor.omnix.feature.reports.domain.PageSetModel
@@ -62,6 +64,8 @@ fun EditPageAttributesDialog(
     pageSet: PageSetModel?,
     templates: List<String> = emptyList(),
     customFonts: List<AlbumEasyCustomFont> = emptyList(),
+    collectibleSets: List<CollectibleSetModel> = emptyList(),
+    savedFilters: List<SavedDatasetModel> = emptyList(),
     onSave: (PageModel) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -71,6 +75,10 @@ fun EditPageAttributesDialog(
     val defaultRowSpacingLabel = "Default ($defaultRowSpacing mm)"
 
     var pageName by remember { mutableStateOf(page.name ?: "") }
+    var selectedSetId by remember { mutableStateOf(page.setId) }
+    var selectedFilterId by remember { mutableStateOf(page.filterId) }
+    var setDropdownExpanded by remember { mutableStateOf(false) }
+    var filterDropdownExpanded by remember { mutableStateOf(false) }
     var rowSpacing by remember {
         mutableStateOf(page.rowSpacing?.toString() ?: defaultRowSpacingLabel)
     }
@@ -112,6 +120,90 @@ fun EditPageAttributesDialog(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                 )
+
+                if (collectibleSets.isNotEmpty() || savedFilters.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        if (collectibleSets.isNotEmpty()) {
+                            val activeSetName = collectibleSets.find { it.id == selectedSetId }?.name ?: "None"
+                            ExposedDropdownMenuBox(
+                                expanded = setDropdownExpanded,
+                                onExpandedChange = { setDropdownExpanded = it },
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                OutlinedTextField(
+                                    value = activeSetName,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("Source Set") },
+                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = setDropdownExpanded) },
+                                    modifier = Modifier.fillMaxWidth().menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = setDropdownExpanded,
+                                    onDismissRequest = { setDropdownExpanded = false },
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("None") },
+                                        onClick = {
+                                            selectedSetId = null
+                                            setDropdownExpanded = false
+                                        },
+                                    )
+                                    collectibleSets.forEach { set ->
+                                        DropdownMenuItem(
+                                            text = { Text(set.name) },
+                                            onClick = {
+                                                selectedSetId = set.id
+                                                setDropdownExpanded = false
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        if (savedFilters.isNotEmpty()) {
+                            val activeFilterName = savedFilters.find { it.id == selectedFilterId }?.name ?: "None"
+                            ExposedDropdownMenuBox(
+                                expanded = filterDropdownExpanded,
+                                onExpandedChange = { filterDropdownExpanded = it },
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                OutlinedTextField(
+                                    value = activeFilterName,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("Source Filter") },
+                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = filterDropdownExpanded) },
+                                    modifier = Modifier.fillMaxWidth().menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = filterDropdownExpanded,
+                                    onDismissRequest = { filterDropdownExpanded = false },
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text("None") },
+                                        onClick = {
+                                            selectedFilterId = null
+                                            filterDropdownExpanded = false
+                                        },
+                                    )
+                                    savedFilters.forEach { filter ->
+                                        DropdownMenuItem(
+                                            text = { Text(filter.name) },
+                                            onClick = {
+                                                selectedFilterId = filter.id
+                                                filterDropdownExpanded = false
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -345,6 +437,8 @@ fun EditPageAttributesDialog(
                 onSave(
                     page.copy(
                         name = pageName.takeIf { it.isNotBlank() },
+                        setId = selectedSetId,
+                        filterId = selectedFilterId,
                         rowSpacing = rowSpacing.takeIf { !it.startsWith("Default", ignoreCase = true) }?.toDoubleOrNull(),
                         colSpacing = colSpacing.takeIf { !it.startsWith("Default", ignoreCase = true) }?.toDoubleOrNull(),
                         fontFamily = fontFamily.takeIf { it.isNotBlank() },

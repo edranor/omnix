@@ -75,8 +75,10 @@ enum class ReportOutputFormat(val extension: String, val mimeType: String) {
  * @property description Descriptive summary of what the report generates.
  * @property reportType Functional classification of the report.
  * @property executionMode Whether output is a single file or a directory bundle.
- * @property datasetId Optional reference to a saved dataset filter.
- * @property datasetName Display name of the referenced dataset.
+ * @property filterId Optional reference to a saved filter.
+ * @property filterName Display name of the referenced filter.
+ * @property datasetId Optional legacy reference to a saved dataset filter.
+ * @property datasetName Optional legacy display name of the referenced dataset.
  * @property queryOverride Optional custom SQL/filter query override.
  * @property outputFormat Target file format produced.
  * @property templateContent Jinja/Pebble template markup.
@@ -101,8 +103,10 @@ data class ReportDefinitionModel(
     val description: String? = null,
     val reportType: ReportType = ReportType.INVENTORY,
     val executionMode: ReportExecutionMode = ReportExecutionMode.SINGLE_FILE,
-    val datasetId: String? = null,
-    val datasetName: String? = null,
+    val filterId: String? = null,
+    val filterName: String? = null,
+    val datasetId: String? = filterId,
+    val datasetName: String? = filterName,
     val queryOverride: String? = null,
     val outputFormat: ReportOutputFormat = ReportOutputFormat.HTML,
     val templateContent: String,

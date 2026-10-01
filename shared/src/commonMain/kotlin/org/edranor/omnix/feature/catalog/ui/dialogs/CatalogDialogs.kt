@@ -40,7 +40,7 @@ fun DeleteDatasetDialog(
     if (datasetToDelete != null) {
         AlertDialog(
             onDismissRequest = onDismissRequest,
-            title = { Text("Delete Dataset") },
+            title = { Text("Delete Saved Filter") },
             text = { Text("Are you sure you want to delete '${datasetToDelete.name}'?") },
             confirmButton = {
                 TextButton(
@@ -78,12 +78,12 @@ fun RenameDatasetDialog(
     if (datasetToRename != null) {
         AlertDialog(
             onDismissRequest = onDismissRequest,
-            title = { Text("Rename Dataset") },
+            title = { Text("Rename Saved Filter") },
             text = {
                 OutlinedTextField(
                     value = renameText,
                     onValueChange = { renameText = it },
-                    label = { Text("Dataset Name") },
+                    label = { Text("Filter Name") },
                     singleLine = true,
                     modifier =
                         Modifier
@@ -118,7 +118,7 @@ fun RenameDatasetDialog(
 }
 
 /**
- * Dialog displaying saved dataset filters with rename, delete, export, and import actions.
+ * Dialog displaying saved filters with rename, delete, export, and import actions.
  */
 @Composable
 fun ManageDatasetsDialog(
@@ -140,7 +140,7 @@ fun ManageDatasetsDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Manage Datasets")
+                    Text("Manage Saved Filters")
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (onExportClick != null && savedDatasets.isNotEmpty()) {
                             val allSelected = selectedIds.size == savedDatasets.size
@@ -172,7 +172,7 @@ fun ManageDatasetsDialog(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                 ) {
                     if (savedDatasets.isEmpty()) {
-                        Text("No saved datasets.")
+                        Text("No saved filters.")
                     } else {
                         savedDatasets.forEach { dataset ->
                             Row(
@@ -205,7 +205,7 @@ fun ManageDatasetsDialog(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Outlined.Download,
-                                                contentDescription = "Export Dataset",
+                                                contentDescription = "Export Filter",
                                             )
                                         }
                                     }
@@ -214,7 +214,7 @@ fun ManageDatasetsDialog(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Outlined.Edit,
-                                            contentDescription = "Rename Dataset",
+                                            contentDescription = "Rename Filter",
                                         )
                                     }
                                     IconButton(
@@ -222,7 +222,7 @@ fun ManageDatasetsDialog(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Outlined.Delete,
-                                            contentDescription = "Delete Dataset",
+                                            contentDescription = "Delete Filter",
                                         )
                                     }
                                 }

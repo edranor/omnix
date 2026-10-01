@@ -193,6 +193,13 @@ fun InventoryTopAppBar(
             }
         },
         actions = {
+            SetSelectorChip(
+                collectibleSets = collectibleSets,
+                searchQuery = searchQuery,
+                onSetSearchQuery = onSetSearchQuery,
+                onNavigateToSets = onNavigateToSets,
+                modifier = Modifier.padding(end = 4.dp),
+            )
             DatasetSelectorChip(
                 savedDatasets = savedDatasets,
                 searchQuery = searchQuery,
@@ -201,13 +208,6 @@ fun InventoryTopAppBar(
                 onSetSortQuery = onSetSortQuery,
                 onShowSaveDataset = onShowSaveDataset,
                 onShowManageDatasets = onShowManageDatasets,
-                modifier = Modifier.padding(end = 4.dp),
-            )
-            SetSelectorChip(
-                collectibleSets = collectibleSets,
-                searchQuery = searchQuery,
-                onSetSearchQuery = onSetSearchQuery,
-                onNavigateToSets = onNavigateToSets,
                 modifier = Modifier.padding(end = 4.dp),
             )
 

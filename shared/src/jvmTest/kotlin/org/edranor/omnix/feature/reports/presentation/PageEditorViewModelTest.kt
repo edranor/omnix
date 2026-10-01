@@ -301,7 +301,7 @@ class PageEditorViewModelTest {
     fun testLoadPageElements_withDatasetId_defaultsPickerDatasetAndSortQuery() =
         runTest(testDispatcher) {
             database.collectiblesQueries.insertCategory("cat1", "stamps", "Stamps", "[]", "[]", null)
-            database.collectiblesQueries.insertSavedDataset(
+            database.collectiblesQueries.insertSavedFilter(
                 "ds_album",
                 "cat1",
                 "Album Dataset",

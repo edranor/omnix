@@ -54,20 +54,20 @@ import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 
 /**
- * Visual pill and dropdown selector for active datasets and search filters in the top app bar.
+ * Visual pill and dropdown selector for active filters in the top app bar.
  *
- * Displays a prominent colored pill with dataset name, item count, and 1-click clearance
- * when a saved dataset or search filter is active. When viewing all items, displays a subtle
- * "All Items" selector for switching between saved datasets or managing them.
+ * Displays a prominent colored pill with filter name and 1-click clearance
+ * when a saved filter or search filter is active. When viewing all items, displays a subtle
+ * "Filter: All Items" selector for switching between saved filters or managing them.
  *
- * @param savedDatasets List of saved datasets available for the active category.
+ * @param savedDatasets List of saved filters available for the active category.
  * @param searchQuery Current search query filter string.
  * @param totalCount Number of items matching the active filter.
  * @param onSetSearchQuery Callback to update or clear the search query filter.
- * @param onShowSaveDataset Callback to open the dialog for saving the current filter as a dataset.
- * @param onShowManageDatasets Callback to open the dataset management dialog.
+ * @param onShowSaveDataset Callback to open the dialog for saving the current filter.
+ * @param onShowManageDatasets Callback to open the filter management dialog.
  * @param modifier Optional modifier for the component.
- * @param onSetSortQuery Optional callback to apply a dataset's sort configuration.
+ * @param onSetSortQuery Optional callback to apply a filter's sort configuration.
  */
 @Composable
 fun DatasetSelectorChip(
@@ -110,16 +110,16 @@ fun DatasetSelectorChip(
 
     val labelText =
         when {
-            currentDataset != null -> "${currentDataset.name} ($totalCount)"
-            isFilterActive -> "Filtered ($totalCount)"
-            else -> "All Items"
+            currentDataset != null -> "Filter: ${currentDataset.name}"
+            isFilterActive -> "Filter: Filtered ($totalCount)"
+            else -> "Filter: All Items"
         }
 
     val leadingIcon =
         when {
             currentDataset != null -> Icons.Outlined.CollectionsBookmark
             isFilterActive -> Icons.Outlined.FilterAlt
-            else -> Icons.Outlined.CollectionsBookmark
+            else -> Icons.Outlined.FilterAlt
         }
 
     Box(modifier = modifier) {
@@ -154,7 +154,7 @@ fun DatasetSelectorChip(
                 )
                 Icon(
                     imageVector = Icons.Outlined.ArrowDropDown,
-                    contentDescription = "Select dataset",
+                    contentDescription = "Select filter",
                     modifier = Modifier.size(18.dp),
                 )
             }
@@ -230,7 +230,7 @@ fun DatasetSelectorChip(
 
             if (isFilterActive && currentDataset == null) {
                 DropdownMenuItem(
-                    text = { Text("Save as Dataset...") },
+                    text = { Text("Save as Filter...") },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Outlined.BookmarkAdd,
@@ -261,7 +261,7 @@ fun DatasetSelectorChip(
                 )
             } else if (isFilterActive && currentDataset != null) {
                 DropdownMenuItem(
-                    text = { Text("Save Current Filter as Dataset...") },
+                    text = { Text("Save Current Filter...") },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Outlined.BookmarkAdd,
@@ -276,7 +276,7 @@ fun DatasetSelectorChip(
             }
 
             DropdownMenuItem(
-                text = { Text("Manage Datasets...") },
+                text = { Text("Manage Saved Filters...") },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Outlined.DisplaySettings,

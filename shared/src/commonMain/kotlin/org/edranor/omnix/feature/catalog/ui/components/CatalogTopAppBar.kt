@@ -143,6 +143,13 @@ fun CatalogTopAppBar(
             }
         },
         actions = {
+            SetSelectorChip(
+                collectibleSets = collectibleSets,
+                searchQuery = searchQuery,
+                onSetSearchQuery = onSetSearchQuery,
+                onNavigateToSets = onNavigateToSets,
+                modifier = Modifier.padding(end = 4.dp),
+            )
             DatasetSelectorChip(
                 savedDatasets = savedDatasets,
                 searchQuery = searchQuery,
@@ -151,13 +158,6 @@ fun CatalogTopAppBar(
                 onSetSortQuery = onSetSortQuery,
                 onShowSaveDataset = onShowSaveDatasetDialog,
                 onShowManageDatasets = onShowManageDatasetsDialog,
-                modifier = Modifier.padding(end = 4.dp),
-            )
-            SetSelectorChip(
-                collectibleSets = collectibleSets,
-                searchQuery = searchQuery,
-                onSetSearchQuery = onSetSearchQuery,
-                onNavigateToSets = onNavigateToSets,
                 modifier = Modifier.padding(end = 4.dp),
             )
 

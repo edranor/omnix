@@ -104,7 +104,8 @@ class ReportsMapperTest {
                 page_set_id = "ps_1",
                 sequence = 1L,
                 name = "Page 1 Title",
-                dataset_id = "ds_1",
+                set_id = "set_1",
+                filter_id = "ds_1",
                 template_filename = "page1.html",
                 row_spacing = 6.0,
                 col_spacing = 7.0,
@@ -120,6 +121,8 @@ class ReportsMapperTest {
         assertEquals("ps_1", domain.pageSetId)
         assertEquals(1L, domain.sequence)
         assertEquals("Page 1 Title", domain.name)
+        assertEquals("set_1", domain.setId)
+        assertEquals("ds_1", domain.filterId)
         assertEquals("ds_1", domain.datasetId)
         assertEquals("page1.html", domain.templateFilename)
         assertEquals(6.0, domain.rowSpacing)
@@ -134,7 +137,8 @@ class ReportsMapperTest {
         assertEquals(pageEntity.page_set_id, convertedBack.page_set_id)
         assertEquals(pageEntity.sequence, convertedBack.sequence)
         assertEquals(pageEntity.name, convertedBack.name)
-        assertEquals(pageEntity.dataset_id, convertedBack.dataset_id)
+        assertEquals(pageEntity.set_id, convertedBack.set_id)
+        assertEquals(pageEntity.filter_id, convertedBack.filter_id)
         assertEquals(pageEntity.template_filename, convertedBack.template_filename)
         assertEquals(pageEntity.row_spacing, convertedBack.row_spacing)
         assertEquals(pageEntity.col_spacing, convertedBack.col_spacing)
@@ -152,7 +156,8 @@ class ReportsMapperTest {
                 page_set_id = null,
                 sequence = 2L,
                 name = "Orphan Page",
-                dataset_id = null,
+                set_id = null,
+                filter_id = null,
                 template_filename = null,
                 row_spacing = null,
                 col_spacing = null,

@@ -69,20 +69,20 @@ class DatasetSelectorChipTest {
             )
         }
 
-        // "All Items" pill should be displayed even with no saved datasets
-        composeTestRule.onNodeWithText("All Items").assertIsDisplayed()
+        // "Filter: All Items" pill should be displayed even with no saved datasets
+        composeTestRule.onNodeWithText("Filter: All Items").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Clear dataset").assertDoesNotExist()
         composeTestRule.onNodeWithContentDescription("Clear filter").assertDoesNotExist()
 
         // Clicking the pill should open the dropdown menu
-        composeTestRule.onNodeWithText("All Items").performClick()
+        composeTestRule.onNodeWithText("Filter: All Items").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("All items").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Manage Datasets...").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Manage Saved Filters...").assertIsDisplayed()
 
-        // Clicking Manage Datasets... triggers callback
-        composeTestRule.onNodeWithText("Manage Datasets...").performClick()
+        // Clicking Manage Saved Filters... triggers callback
+        composeTestRule.onNodeWithText("Manage Saved Filters...").performClick()
         composeTestRule.waitForIdle()
         assertTrue(manageDatasetsOpened)
     }
@@ -102,11 +102,11 @@ class DatasetSelectorChipTest {
             )
         }
 
-        // Verify dataset name and count displayed
-        composeTestRule.onNodeWithText("Penny Black Study (42)").assertIsDisplayed()
+        // Verify dataset name displayed
+        composeTestRule.onNodeWithText("Filter: Penny Black Study").assertIsDisplayed()
 
         // Open menu and select All items
-        composeTestRule.onNodeWithText("Penny Black Study (42)").performClick()
+        composeTestRule.onNodeWithText("Filter: Penny Black Study").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("All items").performClick()
         composeTestRule.waitForIdle()
@@ -131,14 +131,14 @@ class DatasetSelectorChipTest {
         }
 
         // Open menu by clicking on the chip
-        composeTestRule.onNodeWithText("Penny Black Study (42)").performClick()
+        composeTestRule.onNodeWithText("Filter: Penny Black Study").performClick()
         composeTestRule.waitForIdle()
 
         // Dropdown menu should show All items, Penny Black Study, Rare Issues, Save, Manage
         composeTestRule.onNodeWithText("All items").assertIsDisplayed()
         composeTestRule.onNodeWithText("Rare Issues").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Save Current Filter as Dataset...").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Manage Datasets...").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Save Current Filter...").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Manage Saved Filters...").assertIsDisplayed()
 
         // Click Rare Issues
         composeTestRule.onNodeWithText("Rare Issues").performClick()
@@ -163,23 +163,23 @@ class DatasetSelectorChipTest {
             )
         }
 
-        composeTestRule.onNodeWithText("Filtered (15)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Filter: Filtered (15)").assertIsDisplayed()
 
         // Open menu
-        composeTestRule.onNodeWithText("Filtered (15)").performClick()
+        composeTestRule.onNodeWithText("Filter: Filtered (15)").performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("Save as Dataset...").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Save as Filter...").assertIsDisplayed()
         composeTestRule.onNodeWithText("Clear Filter").assertIsDisplayed()
         composeTestRule.onNodeWithText("All items").assertIsDisplayed()
 
-        // Click Save as Dataset...
-        composeTestRule.onNodeWithText("Save as Dataset...").performClick()
+        // Click Save as Filter...
+        composeTestRule.onNodeWithText("Save as Filter...").performClick()
         composeTestRule.waitForIdle()
         assertTrue(saveDatasetOpened)
 
         // Clear filter via Clear Filter menu item
-        composeTestRule.onNodeWithText("Filtered (15)").performClick()
+        composeTestRule.onNodeWithText("Filter: Filtered (15)").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("Clear Filter").performClick()
         composeTestRule.waitForIdle()
@@ -202,7 +202,7 @@ class DatasetSelectorChipTest {
         }
 
         // Open menu
-        composeTestRule.onNodeWithText("Filtered (15)").performClick()
+        composeTestRule.onNodeWithText("Filter: Filtered (15)").performClick()
         composeTestRule.waitForIdle()
 
         // "All items" should be listed in the dropdown
@@ -230,13 +230,13 @@ class DatasetSelectorChipTest {
             )
         }
 
-        // Displays subtle "All Items" selector
-        composeTestRule.onNodeWithText("All Items").assertIsDisplayed()
+        // Displays subtle "Filter: All Items" selector
+        composeTestRule.onNodeWithText("Filter: All Items").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Clear dataset").assertDoesNotExist()
         composeTestRule.onNodeWithContentDescription("Clear filter").assertDoesNotExist()
 
         // Open dropdown
-        composeTestRule.onNodeWithText("All Items").performClick()
+        composeTestRule.onNodeWithText("Filter: All Items").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Penny Black Study").assertIsDisplayed()
@@ -265,7 +265,7 @@ class DatasetSelectorChipTest {
         }
 
         // Open menu and select All items
-        composeTestRule.onNodeWithText("Penny Black Study (42)").performClick()
+        composeTestRule.onNodeWithText("Filter: Penny Black Study").performClick()
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText("All items").performClick()
         composeTestRule.waitForIdle()
@@ -291,11 +291,11 @@ class DatasetSelectorChipTest {
             )
         }
 
-        // When only a set is selected, dataset chip should display "All Items" (not "Filtered (2)")
-        composeTestRule.onNodeWithText("All Items").assertIsDisplayed()
+        // When only a set is selected, dataset chip should display "Filter: All Items" (not "Filter: Filtered (2)")
+        composeTestRule.onNodeWithText("Filter: All Items").assertIsDisplayed()
 
         // Clicking pill opens dropdown menu
-        composeTestRule.onNodeWithText("All Items").performClick()
+        composeTestRule.onNodeWithText("Filter: All Items").performClick()
         composeTestRule.waitForIdle()
 
         // Clear Filter should NOT exist because no dataset filter is active
@@ -323,11 +323,11 @@ class DatasetSelectorChipTest {
             )
         }
 
-        // Pill should show Filtered (1)
-        composeTestRule.onNodeWithText("Filtered (1)").assertIsDisplayed()
+        // Pill should show Filter: Filtered (1)
+        composeTestRule.onNodeWithText("Filter: Filtered (1)").assertIsDisplayed()
 
         // Open menu and click Clear Filter
-        composeTestRule.onNodeWithText("Filtered (1)").performClick()
+        composeTestRule.onNodeWithText("Filter: Filtered (1)").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Clear Filter").performClick()
@@ -352,7 +352,7 @@ class DatasetSelectorChipTest {
             )
         }
 
-        composeTestRule.onNodeWithText("All Items").performClick()
+        composeTestRule.onNodeWithText("Filter: All Items").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Penny Black Study").performClick()

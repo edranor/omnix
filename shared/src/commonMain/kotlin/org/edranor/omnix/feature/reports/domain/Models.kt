@@ -143,7 +143,9 @@ data class PageSizePreset(
  * @property pageSetId ID of the parent page set.
  * @property sequence Page sequence order (1-indexed).
  * @property name Page name.
- * @property datasetId Optional dataset ID associated with this page.
+ * @property setId Optional collectible set ID associated with this page.
+ * @property filterId Optional saved filter ID associated with this page.
+ * @property datasetId Optional legacy alias for filterId.
  * @property templateFilename Optional template override filename for this page.
  * @property rowSpacing Optional vertical row spacing override in millimeters.
  * @property colSpacing Optional horizontal column spacing override in millimeters.
@@ -157,7 +159,9 @@ data class PageModel(
     val pageSetId: String,
     val sequence: Long,
     val name: String?,
-    val datasetId: String? = null,
+    val setId: String? = null,
+    val filterId: String? = null,
+    val datasetId: String? = filterId,
     val templateFilename: String? = null,
     val rowSpacing: Double? = null,
     val colSpacing: Double? = null,

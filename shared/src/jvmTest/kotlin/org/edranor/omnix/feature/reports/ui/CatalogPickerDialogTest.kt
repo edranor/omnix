@@ -155,7 +155,7 @@ class CatalogPickerDialogTest {
 
         // Verify title and dataset button on top line
         composeTestRule.onNodeWithText("Select Items to Add").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Dataset: Line Engraved").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Filter: Line Engraved").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Toggle Search Bar").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Toggle Sort Bar").assertIsDisplayed()
 
@@ -186,8 +186,8 @@ class CatalogPickerDialogTest {
             )
         }
 
-        // Default dataset is All Items
-        composeTestRule.onNodeWithText("Dataset: All Items").assertIsDisplayed()
+        // Default filter is All Items
+        composeTestRule.onNodeWithText("Filter: All Items").assertIsDisplayed()
 
         // Click Search Builder icon in the query box
         composeTestRule.onNodeWithContentDescription("Search Builder").performClick()
