@@ -180,6 +180,7 @@ class SetsViewModel(
 
     private var loadSetsJob: Job? = null
     private var observeSelectedSetJob: Job? = null
+    private var loadCandidatesJob: Job? = null
 
     init {
         loadMetadata()
@@ -752,37 +753,39 @@ class SetsViewModel(
         filterQuery: String? = null,
         sortQuery: String? = null,
     ) {
-        viewModelScope.launch(defaultDispatcher) {
-            try {
-                _state.update { it.copy(isLoadingCandidates = true) }
-                val targetCategory = categoryId?.takeIf { it.isNotBlank() } ?: _state.value.selectedCategoryId
-                val query = filterQuery ?: ""
-                val items =
-                    referenceItemsRepository?.searchReferenceItemsPaged(
-                        query = query,
-                        limit = 2000L,
-                        offset = 0L,
-                        categoryId = targetCategory,
-                        sortQuery = sortQuery,
-                    )?.firstOrNull() ?: emptyList()
+        loadCandidatesJob?.cancel()
+        loadCandidatesJob =
+            viewModelScope.launch(defaultDispatcher) {
+                try {
+                    _state.update { it.copy(isLoadingCandidates = true) }
+                    val targetCategory = categoryId?.takeIf { it.isNotBlank() } ?: _state.value.selectedCategoryId
+                    val query = filterQuery ?: ""
+                    val items =
+                        referenceItemsRepository?.searchReferenceItemsPaged(
+                            query = query,
+                            limit = 2000L,
+                            offset = 0L,
+                            categoryId = targetCategory,
+                            sortQuery = sortQuery,
+                        )?.firstOrNull() ?: emptyList()
 
-                _state.update {
-                    it.copy(
-                        candidateItems = items,
-                        isLoadingCandidates = false,
-                    )
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _state.update {
-                    it.copy(
-                        isLoadingCandidates = false,
-                        appError = "Failed to load catalog items: ${e.message}",
-                    )
+                    _state.update {
+                        it.copy(
+                            candidateItems = items,
+                            isLoadingCandidates = false,
+                        )
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    _state.update {
+                        it.copy(
+                            isLoadingCandidates = false,
+                            appError = "Failed to load catalog items: ${e.message}",
+                        )
+                    }
                 }
             }
-        }
     }
 
     private fun addItemsToSet(
@@ -815,6 +818,40 @@ class SetsViewModel(
             }
         }
     }
+
+    /**
+     * Retrieves autocomplete suggestions for a given field and prefix query in the context of candidate search.
+     */
+    suspend fun fetchFieldSuggestions(
+        field: String,
+        prefix: String,
+        categoryId: String? = null,
+    ): List<String> =
+        referenceItemsRepository?.getFieldSuggestions(
+            field = field,
+            query = prefix,
+            categoryId = categoryId ?: _state.value.selectedSet?.categoryId,
+        ) ?: emptyList()
+
+    /**
+     * Retrieves the count of items matching a search query in the context of candidate search.
+     */
+    suspend fun fetchMatchCount(
+        query: String,
+        categoryId: String? = null,
+    ): Long =
+        referenceItemsRepository?.searchReferenceItemsCount(
+            query = query,
+            categoryId = categoryId ?: _state.value.selectedSet?.categoryId,
+        )?.firstOrNull() ?: 0L
+
+    /**
+     * Retrieves distinct detail keys for dynamic detail search and sorting.
+     */
+    suspend fun getDistinctDetailKeys(categoryId: String? = null): List<String> =
+        referenceItemsRepository?.getDistinctDetailKeys(
+            categoryId = categoryId ?: _state.value.selectedSet?.categoryId,
+        ) ?: emptyList()
 
     /**
      * Loads binary image bytes from the local database or storage repository for thumbnail display.

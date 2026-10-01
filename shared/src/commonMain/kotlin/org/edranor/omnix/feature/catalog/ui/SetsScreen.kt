@@ -19,6 +19,7 @@
 
 package org.edranor.omnix.feature.catalog.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,8 +28,10 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,6 +40,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -44,6 +51,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
@@ -53,16 +61,20 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Inventory
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -78,6 +90,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.TopAppBar
@@ -85,6 +98,7 @@ import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -100,17 +114,23 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetItemModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetValuationModel
+import org.edranor.omnix.feature.catalog.domain.QueryChipHelper
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.catalog.domain.SetCompletenessEvaluator
 import org.edranor.omnix.feature.catalog.domain.SetCompletenessResult
 import org.edranor.omnix.feature.catalog.domain.SuggestedSetCandidate
 import org.edranor.omnix.feature.catalog.presentation.SetsViewModel
+import org.edranor.omnix.feature.catalog.ui.components.CatalogSearchBar
+import org.edranor.omnix.feature.catalog.ui.components.CatalogSortBar
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
+import org.edranor.omnix.ui.components.pageUpDownScroll
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -357,9 +377,14 @@ fun SetsScreen(
                     remember(state.selectedSetItems) {
                         state.selectedSetItems.map { it.referenceItemId }.toSet()
                     }
+                val targetCatId = selSet.categoryId.ifBlank { state.selectedCategoryId }
+                val dynamicDetailFields =
+                    remember(state.candidateItems) {
+                        state.candidateItems.flatMap { it.details.keys }.distinct().sorted()
+                    }
                 AddItemsToSetDialog(
                     setName = selSet.name,
-                    targetCategoryId = selSet.categoryId.ifBlank { state.selectedCategoryId },
+                    targetCategoryId = targetCatId,
                     candidateItems = state.candidateItems,
                     isLoadingCandidates = state.isLoadingCandidates,
                     savedFilters = state.savedDatasets,
@@ -367,7 +392,7 @@ fun SetsScreen(
                     onFilterChanged = { filterQuery, sortQuery ->
                         viewModel.onIntent(
                             SetsViewModel.Intent.LoadCandidateItems(
-                                categoryId = selSet.categoryId.ifBlank { state.selectedCategoryId },
+                                categoryId = targetCatId,
                                 filterQuery = filterQuery,
                                 sortQuery = sortQuery,
                             ),
@@ -378,6 +403,13 @@ fun SetsScreen(
                     },
                     onDismiss = { viewModel.onIntent(SetsViewModel.Intent.SetAddingItems(false)) },
                     onLoadImageBlob = onLoadImageBlob,
+                    fetchSuggestions = { field, prefix ->
+                        viewModel.fetchFieldSuggestions(field, prefix, targetCatId)
+                    },
+                    fetchMatchCount = { query ->
+                        viewModel.fetchMatchCount(query, targetCatId)
+                    },
+                    dynamicDetailFields = dynamicDetailFields,
                 )
             }
 
@@ -1219,139 +1251,265 @@ private fun AddItemsToSetDialog(
     onAddSelected: (List<String>) -> Unit,
     onDismiss: () -> Unit,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
+    fetchSuggestions: (suspend (String, String) -> List<String>)? = null,
+    fetchMatchCount: (suspend (String) -> Long)? = null,
+    dynamicDetailFields: List<String> = emptyList(),
 ) {
-    var searchText by remember { mutableStateOf("") }
+    var searchQuery by remember { mutableStateOf("") }
+    var sortQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf<SavedDatasetModel?>(null) }
-    val selectedItemIds = remember { mutableStateMapOf<String, Boolean>() }
+    var filterDropdownExpanded by remember { mutableStateOf(false) }
+
+    var showSearchBar by remember { mutableStateOf(true) }
+    var showSortBar by remember { mutableStateOf(false) }
+    var searchModeRawText by remember { mutableStateOf(true) }
+    var sortModeRawText by remember { mutableStateOf(true) }
+    var showAdvancedSearch by remember { mutableStateOf(false) }
+    var showAdvancedSort by remember { mutableStateOf(false) }
+
+    val selectedIds = remember { mutableStateListOf<String>() }
 
     val applicableSavedFilters =
         remember(savedFilters, targetCategoryId) {
             savedFilters.filter { it.categoryId.isBlank() || it.categoryId == targetCategoryId }
         }
 
-    val displayedCandidates =
-        remember(candidateItems, existingMemberItemIds, searchText) {
-            candidateItems.filter { item ->
-                if (item.id in existingMemberItemIds) return@filter false
-                if (searchText.isBlank()) return@filter true
-                val q = searchText.trim()
-                item.title.contains(q, ignoreCase = true) ||
-                    (item.catalogCode?.contains(q, ignoreCase = true) == true) ||
-                    (item.displayFaceValue?.contains(q, ignoreCase = true) == true)
-            }
+    val searchChips =
+        remember(searchQuery) {
+            QueryChipHelper.parseSearchChips(searchQuery)
+        }
+    val sortChips =
+        remember(sortQuery) {
+            QueryChipHelper.parseSortChips(sortQuery)
+        }
+    val effectiveDynamicDetails =
+        remember(candidateItems, dynamicDetailFields) {
+            (dynamicDetailFields + candidateItems.flatMap { it.details.keys }).distinct().sorted()
         }
 
-    val selectedCount = selectedItemIds.count { it.value }
+    val displayedCandidates =
+        remember(candidateItems, existingMemberItemIds) {
+            candidateItems.filter { it.id !in existingMemberItemIds }
+        }
 
-    AlertDialog(
+    val selectedCount = selectedIds.size
+
+    Dialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.fillMaxWidth(0.92f).heightIn(max = 680.dp),
-        title = {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                    Text(
-                        text = "Add Items to $setName",
-                        style = MaterialTheme.typography.titleLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = "Search or filter catalog items to add as set members",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Default.Close, contentDescription = "Close")
-                }
-            }
-        },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth().height(440.dp),
-            ) {
-                // Search bar and Saved Filter selector
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(0.92f).fillMaxHeight(0.90f),
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surface,
+        ) {
+            Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+                // Header
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    OutlinedTextField(
-                        value = searchText,
-                        onValueChange = { searchText = it },
-                        placeholder = { Text("Search catalog code, title...") },
-                        leadingIcon = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                    ) {
+                        IconButton(onClick = onDismiss) {
                             Icon(
-                                Icons.Outlined.Search,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
+                                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = "Close",
                             )
-                        },
-                        trailingIcon = {
-                            if (searchText.isNotEmpty()) {
-                                IconButton(onClick = { searchText = "" }) {
+                        }
+                        Column {
+                            Text(
+                                text = "Add Items to $setName",
+                                style = MaterialTheme.typography.titleLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = "Search or filter catalog items to add as set members",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        TooltipBox(
+                            positionProvider =
+                                TooltipDefaults.rememberTooltipPositionProvider(
+                                    positioning = TooltipAnchorPosition.Above,
+                                ),
+                            tooltip = { PlainTooltip { Text("Toggle Search Bar") } },
+                            state = rememberTooltipState(),
+                        ) {
+                            IconButton(onClick = { showSearchBar = !showSearchBar }) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Search,
+                                    contentDescription = "Toggle Search Bar",
+                                    tint =
+                                        if (showSearchBar) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                )
+                            }
+                        }
+
+                        TooltipBox(
+                            positionProvider =
+                                TooltipDefaults.rememberTooltipPositionProvider(
+                                    positioning = TooltipAnchorPosition.Above,
+                                ),
+                            tooltip = { PlainTooltip { Text("Toggle Sort Bar") } },
+                            state = rememberTooltipState(),
+                        ) {
+                            IconButton(onClick = { showSortBar = !showSortBar }) {
+                                Icon(
+                                    imageVector = Icons.Outlined.SwapVert,
+                                    contentDescription = "Toggle Sort Bar",
+                                    tint =
+                                        if (showSortBar) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                )
+                            }
+                        }
+
+                        if (applicableSavedFilters.isNotEmpty()) {
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Box {
+                                OutlinedButton(
+                                    onClick = { filterDropdownExpanded = true },
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
+                                ) {
+                                    Text(
+                                        text = "Filter: ${selectedFilter?.name ?: "All Items"}",
+                                        style = MaterialTheme.typography.labelLarge,
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
                                     Icon(
-                                        Icons.Default.Close,
-                                        contentDescription = "Clear",
-                                        modifier = Modifier.size(16.dp),
+                                        imageVector =
+                                            if (filterDropdownExpanded) {
+                                                Icons.Outlined.ExpandLess
+                                            } else {
+                                                Icons.Outlined.ExpandMore
+                                            },
+                                        contentDescription = "Select Saved Filter",
+                                        modifier = Modifier.size(18.dp),
                                     )
                                 }
-                            }
-                        },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                        textStyle = MaterialTheme.typography.bodyMedium,
-                    )
-
-                    if (applicableSavedFilters.isNotEmpty()) {
-                        var filterMenuExpanded by remember { mutableStateOf(false) }
-                        ExposedDropdownMenuBox(
-                            expanded = filterMenuExpanded,
-                            onExpandedChange = { filterMenuExpanded = it },
-                            modifier = Modifier.width(180.dp),
-                        ) {
-                            OutlinedTextField(
-                                value = selectedFilter?.name ?: "All Items",
-                                onValueChange = {},
-                                readOnly = true,
-                                trailingIcon = {
-                                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = filterMenuExpanded)
-                                },
-                                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
-                                textStyle = MaterialTheme.typography.bodyMedium,
-                                singleLine = true,
-                            )
-                            ExposedDropdownMenu(
-                                expanded = filterMenuExpanded,
-                                onDismissRequest = { filterMenuExpanded = false },
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text("All Items") },
-                                    onClick = {
-                                        selectedFilter = null
-                                        filterMenuExpanded = false
-                                        selectedItemIds.clear()
-                                        onFilterChanged(null, null)
-                                    },
-                                )
-                                applicableSavedFilters.forEach { sf ->
+                                DropdownMenu(
+                                    expanded = filterDropdownExpanded,
+                                    onDismissRequest = { filterDropdownExpanded = false },
+                                ) {
                                     DropdownMenuItem(
-                                        text = { Text(sf.name) },
+                                        text = { Text("All Items") },
                                         onClick = {
-                                            selectedFilter = sf
-                                            filterMenuExpanded = false
-                                            selectedItemIds.clear()
-                                            onFilterChanged(sf.queryString, sf.sortQuery)
+                                            filterDropdownExpanded = false
+                                            selectedFilter = null
+                                            searchQuery = ""
+                                            onFilterChanged("", sortQuery)
                                         },
                                     )
+                                    applicableSavedFilters.forEach { sf ->
+                                        DropdownMenuItem(
+                                            text = { Text(sf.name) },
+                                            onClick = {
+                                                filterDropdownExpanded = false
+                                                selectedFilter = sf
+                                                searchQuery = sf.queryString
+                                                val newSort = sf.sortQuery ?: sortQuery
+                                                sortQuery = newSort
+                                                onFilterChanged(sf.queryString, newSort)
+                                            },
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                AnimatedVisibility(visible = showSearchBar) {
+                    CatalogSearchBar(
+                        searchQuery = searchQuery,
+                        searchChips = searchChips,
+                        searchModeRawText = searchModeRawText,
+                        onSearchModeRawTextChange = { searchModeRawText = it },
+                        onSearchQueryChange = { newQuery ->
+                            searchQuery = newQuery
+                            selectedFilter = applicableSavedFilters.find { it.queryString == newQuery }
+                            onFilterChanged(newQuery, sortQuery)
+                        },
+                        onShowAdvancedSearch = { showAdvancedSearch = true },
+                        onClose = {
+                            searchQuery = ""
+                            selectedFilter = null
+                            onFilterChanged("", sortQuery)
+                        },
+                    )
+                }
+
+                AnimatedVisibility(visible = showSortBar) {
+                    CatalogSortBar(
+                        sortQuery = sortQuery,
+                        sortChips = sortChips,
+                        sortModeRawText = sortModeRawText,
+                        onSortModeRawTextChange = { sortModeRawText = it },
+                        onSortQueryChange = { newSort ->
+                            sortQuery = newSort
+                            onFilterChanged(searchQuery, newSort)
+                        },
+                        onShowAdvancedSort = { showAdvancedSort = true },
+                        onClose = {
+                            sortQuery = ""
+                            onFilterChanged(searchQuery, "")
+                        },
+                    )
+                }
+
+                if (showAdvancedSearch) {
+                    AdvancedSearchDialog(
+                        initialQuery = searchQuery,
+                        onDismissRequest = { showAdvancedSearch = false },
+                        onApplyQuery = { queryStr ->
+                            searchQuery = queryStr
+                            showAdvancedSearch = false
+                            selectedFilter = applicableSavedFilters.find { it.queryString == queryStr }
+                            onFilterChanged(queryStr, sortQuery)
+                        },
+                        fetchSuggestions = fetchSuggestions,
+                        fetchMatchCount = fetchMatchCount,
+                        dynamicDetailFields = effectiveDynamicDetails,
+                        showInventoryFields = false,
+                        savedFilters = applicableSavedFilters,
+                    )
+                }
+
+                if (showAdvancedSort) {
+                    AdvancedSortDialog(
+                        initialSortQuery = sortQuery,
+                        onDismissRequest = { showAdvancedSort = false },
+                        onApplySort = { sortStr ->
+                            sortQuery = sortStr
+                            showAdvancedSort = false
+                            showSortBar = true
+                            onFilterChanged(searchQuery, sortStr)
+                        },
+                        dynamicDetailFields = effectiveDynamicDetails,
+                    )
                 }
 
                 // Selection status & Select All / Deselect All
@@ -1369,27 +1527,31 @@ private fun AddItemsToSetDialog(
                         if (displayedCandidates.isNotEmpty()) {
                             TextButton(
                                 onClick = {
-                                    displayedCandidates.forEach { selectedItemIds[it.id] = true }
+                                    displayedCandidates.forEach { item ->
+                                        if (!selectedIds.contains(item.id)) {
+                                            selectedIds.add(item.id)
+                                        }
+                                    }
                                 },
                             ) {
                                 Text("Select All")
                             }
                         }
                         if (selectedCount > 0) {
-                            TextButton(onClick = { selectedItemIds.clear() }) {
+                            TextButton(onClick = { selectedIds.clear() }) {
                                 Text("Deselect All")
                             }
                         }
                     }
                 }
 
-                // Candidate items list
+                // Candidate items grid
                 if (isLoadingCandidates) {
                     Box(
                         modifier = Modifier.fillMaxWidth().weight(1f),
                         contentAlignment = Alignment.Center,
                     ) {
-                        CircularProgressIndicator(modifier = Modifier.size(32.dp), strokeWidth = 2.5.dp)
+                        CircularProgressIndicator(modifier = Modifier.size(36.dp), strokeWidth = 3.dp)
                     }
                 } else if (displayedCandidates.isEmpty()) {
                     Box(
@@ -1403,97 +1565,136 @@ private fun AddItemsToSetDialog(
                                 } else {
                                     "No items match your search or filter."
                                 },
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxWidth().weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    val gridState = rememberLazyGridState()
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 220.dp),
+                        state = gridState,
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .pageUpDownScroll(gridState, autoFocus = false),
+                        contentPadding = PaddingValues(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         items(displayedCandidates, key = { it.id }) { item ->
-                            val isChecked = selectedItemIds[item.id] == true
-                            Row(
+                            val isSelected = selectedIds.contains(item.id)
+                            Card(
                                 modifier =
                                     Modifier
                                         .fillMaxWidth()
-                                        .clickable { selectedItemIds[item.id] = !isChecked }
-                                        .padding(vertical = 4.dp, horizontal = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                                        .clickable {
+                                            if (isSelected) selectedIds.remove(item.id) else selectedIds.add(item.id)
+                                        },
+                                colors =
+                                    CardDefaults.cardColors(
+                                        containerColor =
+                                            if (isSelected) {
+                                                MaterialTheme.colorScheme.primaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                            },
+                                    ),
+                                border =
+                                    if (isSelected) {
+                                        BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                                    } else {
+                                        BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
+                                    },
+                                shape = RoundedCornerShape(8.dp),
                             ) {
-                                androidx.compose.material3.Checkbox(
-                                    checked = isChecked,
-                                    onCheckedChange = { checked -> selectedItemIds[item.id] = checked },
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                CatalogItemImage(
-                                    item = item,
-                                    imagePath = item.primaryImage,
-                                    onLoadImageBlob = onLoadImageBlob,
-                                    modifier = Modifier.size(40.dp),
-                                    enableHoverZoom = false,
-                                    enableLightbox = false,
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                if (!item.catalogCode.isNullOrBlank()) {
-                                    Surface(
-                                        color = MaterialTheme.colorScheme.primaryContainer,
-                                        shape = RoundedCornerShape(4.dp),
-                                    ) {
-                                        Text(
-                                            text = item.catalogCode,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
-                                        )
-                                    }
-                                    Spacer(Modifier.width(6.dp))
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = item.title,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
+                                Row(
+                                    modifier = Modifier.padding(10.dp).fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    androidx.compose.material3.Checkbox(
+                                        checked = isSelected,
+                                        onCheckedChange = { checked ->
+                                            if (checked) selectedIds.add(item.id) else selectedIds.remove(item.id)
+                                        },
+                                        modifier = Modifier.size(28.dp).padding(end = 4.dp),
                                     )
-                                    val subMeta =
-                                        buildList {
-                                            item.displayFaceValue.takeIf { it.isNotBlank() }?.let { add("Face: $it") }
-                                            item.issueYear?.let { add("$it") }
-                                            item.displayCountry?.let { add(it) }
-                                        }.joinToString(" • ")
-                                    if (subMeta.isNotEmpty()) {
+                                    CatalogItemImage(
+                                        item = item,
+                                        imagePath = item.primaryImage,
+                                        onLoadImageBlob = onLoadImageBlob,
+                                        modifier = Modifier.size(48.dp).padding(end = 8.dp),
+                                        enableHoverZoom = false,
+                                        enableLightbox = false,
+                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        if (!item.catalogCode.isNullOrBlank()) {
+                                            Surface(
+                                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                                                shape = RoundedCornerShape(4.dp),
+                                            ) {
+                                                Text(
+                                                    text = item.catalogCode,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                                                )
+                                            }
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                        }
                                         Text(
-                                            text = subMeta,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            text = item.title,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
+                                        val subMeta =
+                                            buildList {
+                                                item.displayFaceValue.takeIf { !it.isNullOrBlank() && it != "Unknown" }?.let { add(it) }
+                                                (item.issueDate?.takeIf { it.isNotBlank() } ?: item.issueYear?.toString())?.let { add(it) }
+                                                item.displayCountry?.takeIf { it.isNotBlank() }?.let { add(it) }
+                                            }.joinToString(" • ")
+                                        if (subMeta.isNotEmpty()) {
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = subMeta,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
                     }
                 }
-            }
-        },
-        confirmButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onDismiss) {
-                    Text("Cancel")
-                }
-                Button(
-                    onClick = {
-                        val chosen = selectedItemIds.filter { it.value }.keys.toList()
-                        onAddSelected(chosen)
-                    },
-                    enabled = selectedCount > 0,
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Bottom Action Buttons
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(if (selectedCount > 0) "Add Selected ($selectedCount)" else "Add Selected")
+                    TextButton(onClick = onDismiss) {
+                        Text("Cancel")
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(
+                        onClick = { onAddSelected(selectedIds.toList()) },
+                        enabled = selectedCount > 0,
+                    ) {
+                        Text(if (selectedCount > 0) "Add Selected ($selectedCount)" else "Add Selected")
+                    }
                 }
             }
-        },
-    )
+        }
+    }
 }
 
 @Composable
