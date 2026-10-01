@@ -86,7 +86,7 @@ fun CatalogLightbox(
         val textColor = if (isLight) Color.Black else Color.White
         val fittedDimensions = remember { mutableStateMapOf<String, Pair<androidx.compose.ui.unit.Dp, androidx.compose.ui.unit.Dp>>() }
 
-        Box(
+        BoxWithConstraints(
             modifier =
                 Modifier
                     .fillMaxSize()
@@ -97,6 +97,10 @@ fun CatalogLightbox(
                     ) { closeLightbox() },
             contentAlignment = Alignment.Center,
         ) {
+            val maxDialogWidth = (maxWidth - 48.dp).coerceIn(360.dp, 850.dp)
+            val maxAvailableImageWidth = maxDialogWidth - 32.dp
+            val maxAvailableImageHeight = (maxHeight - 160.dp).coerceIn(200.dp, 480.dp)
+
             // Top-Right close button for the zoom overlay
             IconButton(
                 onClick = closeLightbox,
@@ -140,12 +144,14 @@ fun CatalogLightbox(
                 }
             val currentImagePath = allImages.getOrNull(imagePagerState.currentPage)
             val currentFitted = currentImagePath?.let { fittedDimensions[it] }
-            val contentWidth = currentFitted?.let { (it.first + 32.dp).coerceIn(360.dp, 850.dp) }
+            val maxItemFittedWidth = allImages.mapNotNull { fittedDimensions[it]?.first }.maxOrNull()
+            val targetFittedWidth = maxItemFittedWidth ?: currentFitted?.first
+            val contentWidth = targetFittedWidth?.let { (it + 32.dp).coerceIn(360.dp, maxDialogWidth) }
             val dialogWidthModifier =
                 if (contentWidth != null) {
                     Modifier.width(contentWidth)
                 } else {
-                    Modifier.widthIn(min = 360.dp, max = 850.dp).wrapContentWidth()
+                    Modifier.widthIn(min = 360.dp, max = maxDialogWidth).wrapContentWidth()
                 }
 
             Surface(
@@ -290,6 +296,8 @@ fun CatalogLightbox(
                                     SingleLightboxImage(
                                         imagePath = allImages[page],
                                         onLoadImageBlob = onLoadImageBlob,
+                                        maxAvailableWidth = maxAvailableImageWidth,
+                                        maxImageHeight = maxAvailableImageHeight,
                                         onDimensionsCalculated = { w, h ->
                                             fittedDimensions[allImages[page]] = w to h
                                         },
@@ -404,7 +412,7 @@ fun CatalogLightbox(
                 pageCount = { images.size },
             )
 
-        Box(
+        BoxWithConstraints(
             modifier =
                 Modifier
                     .fillMaxSize()
@@ -415,15 +423,21 @@ fun CatalogLightbox(
                     ) { closeLightbox() },
             contentAlignment = Alignment.Center,
         ) {
+            val maxDialogWidth = (maxWidth - 48.dp).coerceIn(360.dp, 850.dp)
+            val maxAvailableImageWidth = maxDialogWidth - 32.dp
+            val maxAvailableImageHeight = (maxHeight - 160.dp).coerceIn(200.dp, 480.dp)
+
             val currentItem = images.getOrNull(imagePagerState.currentPage) ?: images.first()
             val currentImagePath = currentItem.imagePath
             val currentFitted = fittedDimensions[currentImagePath]
-            val contentWidth = currentFitted?.let { (it.first + 32.dp).coerceIn(360.dp, 850.dp) }
+            val maxGalleryFittedWidth = images.mapNotNull { fittedDimensions[it.imagePath]?.first }.maxOrNull()
+            val targetFittedWidth = maxGalleryFittedWidth ?: currentFitted?.first
+            val contentWidth = targetFittedWidth?.let { (it + 32.dp).coerceIn(360.dp, maxDialogWidth) }
             val dialogWidthModifier =
                 if (contentWidth != null) {
                     Modifier.width(contentWidth)
                 } else {
-                    Modifier.widthIn(min = 360.dp, max = 850.dp).wrapContentWidth()
+                    Modifier.widthIn(min = 360.dp, max = maxDialogWidth).wrapContentWidth()
                 }
 
             Surface(
@@ -548,6 +562,8 @@ fun CatalogLightbox(
                             SingleLightboxImage(
                                 imagePath = itemAtPage.imagePath,
                                 onLoadImageBlob = onLoadImageBlob,
+                                maxAvailableWidth = maxAvailableImageWidth,
+                                maxImageHeight = maxAvailableImageHeight,
                                 onDimensionsCalculated = { w, h ->
                                     fittedDimensions[itemAtPage.imagePath] = w to h
                                 },
@@ -619,16 +635,22 @@ fun CatalogLightbox(
     }
 }
 
+internal const val MAX_LIGHTBOX_WIDTH_DP = 850
+internal const val MIN_LIGHTBOX_WIDTH_DP = 360
+internal const val LIGHTBOX_HORIZONTAL_PADDING_DP = 32
+internal val MAX_IMAGE_AVAILABLE_WIDTH = (MAX_LIGHTBOX_WIDTH_DP - LIGHTBOX_HORIZONTAL_PADDING_DP).dp
+
 @Suppress("NestedBlockDepth")
 @Composable
 internal fun SingleLightboxImage(
     imagePath: String,
     onLoadImageBlob: (suspend (String) -> ByteArray?)?,
+    maxAvailableWidth: androidx.compose.ui.unit.Dp = MAX_IMAGE_AVAILABLE_WIDTH,
     maxImageHeight: androidx.compose.ui.unit.Dp = 480.dp,
     maxUpscaleFactor: Float = DEFAULT_MAX_UPSCALE_FACTOR,
     onDimensionsCalculated: ((imageW: androidx.compose.ui.unit.Dp, imageH: androidx.compose.ui.unit.Dp) -> Unit)? = null,
 ) {
-    var loadedBlob by remember { mutableStateOf<ByteArray?>(null) }
+    var loadedBlob by remember(imagePath) { mutableStateOf<ByteArray?>(null) }
     var imageResource by remember(imagePath) { mutableStateOf<Any?>(null) }
 
     LaunchedEffect(imagePath) {
@@ -645,17 +667,16 @@ internal fun SingleLightboxImage(
 
     val currentResource = imageResource ?: return
     val density = LocalDensity.current
-    BoxWithConstraints(
+    val availableW = maxAvailableWidth
+    val availableH = maxImageHeight
+
+    Box(
         modifier =
             Modifier
-                .widthIn(min = 360.dp - 32.dp, max = 850.dp - 32.dp)
-                .wrapContentWidth()
+                .fillMaxWidth()
                 .heightIn(max = maxImageHeight),
         contentAlignment = Alignment.Center,
     ) {
-        val availableW = maxWidth
-        val availableH = maxHeight
-
         if (currentResource is ByteArray) {
             val bitmap = remember(currentResource) { decodeImageBitmap(currentResource, targetSize = null) }
             if (bitmap != null && bitmap.width > 0 && bitmap.height > 0) {
@@ -671,7 +692,7 @@ internal fun SingleLightboxImage(
                         intrinsicHeight = intrinsicH,
                         maxUpscaleFactor = maxUpscaleFactor,
                     )
-                LaunchedEffect(imageW, imageH) {
+                LaunchedEffect(imagePath, imageW, imageH) {
                     onDimensionsCalculated?.invoke(imageW, imageH)
                 }
                 Image(
@@ -710,7 +731,7 @@ internal fun SingleLightboxImage(
                             intrinsicHeight = intrinsicH,
                             maxUpscaleFactor = maxUpscaleFactor,
                         )
-                    LaunchedEffect(imageW, imageH) {
+                    LaunchedEffect(imagePath, imageW, imageH) {
                         onDimensionsCalculated?.invoke(imageW, imageH)
                     }
                     Modifier.size(width = imageW, height = imageH)
