@@ -250,7 +250,17 @@ class ReferenceItemDetailsScreenTest {
                         searchQuery = "status=rare",
                         activeCategoryId = "cat-stamps",
                         activeDatabaseName = "Philately",
-                        categories = listOf(category),
+                        categories =
+                            listOf(
+                                category,
+                                CategoryModel(
+                                    id = "cat-coins",
+                                    name = "Coins",
+                                    code = "coins",
+                                    schemaDefinition = "[]",
+                                    defaultCatalogId = null,
+                                ),
+                            ),
                         savedDatasets = listOf(dataset),
                         totalCount = 5,
                         databaseTotalItems = 100,
@@ -344,7 +354,17 @@ class ReferenceItemDetailsScreenTest {
                         sortQuery = "year DESC",
                         activeCategoryId = "cat-coins",
                         activeDatabaseName = "Numismatics",
-                        categories = listOf(category),
+                        categories =
+                            listOf(
+                                category,
+                                CategoryModel(
+                                    id = "cat-stamps",
+                                    name = "Stamps",
+                                    code = "stamps",
+                                    schemaDefinition = "[]",
+                                    defaultCatalogId = null,
+                                ),
+                            ),
                         savedDatasets = listOf(datasetAsc, datasetDesc),
                         totalCount = 3,
                         databaseTotalItems = 50,

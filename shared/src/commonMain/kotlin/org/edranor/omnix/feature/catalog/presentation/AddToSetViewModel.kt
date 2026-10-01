@@ -34,6 +34,7 @@ import org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetReposit
  * @property availableSets Existing collectible sets available in the current category.
  * @property selectedSetId Identifier of the selected existing set, if any.
  * @property isCreatingNewSet Whether the user toggled the option to create a new set on the fly.
+ * @property replaceExistingItems Whether to replace all existing items in the selected set instead of appending.
  * @property newSetName Name for the new set to create.
  * @property newSetSeries Optional series/theme description for the new set.
  * @property newSetExpectedCount Optional total expected item count for completeness tracking.
@@ -44,6 +45,7 @@ data class AddToSetViewState(
     val availableSets: List<CollectibleSetModel> = emptyList(),
     val selectedSetId: String? = null,
     val isCreatingNewSet: Boolean = false,
+    val replaceExistingItems: Boolean = false,
     val newSetName: String = "",
     val newSetSeries: String = "",
     val newSetExpectedCount: String = "",
@@ -68,8 +70,12 @@ class AddToSetViewModel(
      * Loads available sets for the given category, or all sets if no category is specified.
      *
      * @param categoryId Optional category identifier to filter sets by.
+     * @param initialSetId Optional set identifier to pre-select.
      */
-    fun loadSets(categoryId: String?) {
+    fun loadSets(
+        categoryId: String?,
+        initialSetId: String? = null,
+    ) {
         viewModelScope.launch {
             _state.update { it.copy(isLoading = true, errorMessage = null) }
             val flow =
@@ -80,7 +86,10 @@ class AddToSetViewModel(
                 }
             flow.collect { sets ->
                 _state.update { current ->
-                    val selected = current.selectedSetId?.takeIf { id -> sets.any { it.id == id } } ?: sets.firstOrNull()?.id
+                    val selected =
+                        initialSetId?.takeIf { id -> sets.any { it.id == id } }
+                            ?: current.selectedSetId?.takeIf { id -> sets.any { it.id == id } }
+                            ?: sets.firstOrNull()?.id
                     current.copy(
                         availableSets = sets,
                         selectedSetId = selected,
@@ -99,6 +108,15 @@ class AddToSetViewModel(
      */
     fun selectSet(setId: String) {
         _state.update { it.copy(selectedSetId = setId, errorMessage = null) }
+    }
+
+    /**
+     * Toggles whether to replace all existing items in the selected set instead of appending.
+     *
+     * @param replace True to replace existing items, false to append.
+     */
+    fun setReplaceExistingItems(replace: Boolean) {
+        _state.update { it.copy(replaceExistingItems = replace, errorMessage = null) }
     }
 
     /**
@@ -181,6 +199,7 @@ class AddToSetViewModel(
                         )
                     targetSetId = setRepository.saveSet(newSet)
                     targetSetName = newSet.name
+                    setRepository.setItems(targetSetId, itemIds)
                 } else {
                     val existing = currentState.availableSets.find { it.id == currentState.selectedSetId }
                     if (existing == null) {
@@ -190,10 +209,14 @@ class AddToSetViewModel(
                     }
                     targetSetId = existing.id
                     targetSetName = existing.name
-                }
 
-                itemIds.forEach { itemId ->
-                    setRepository.addItemToSet(targetSetId, itemId)
+                    if (currentState.replaceExistingItems) {
+                        setRepository.setItems(targetSetId, itemIds)
+                    } else {
+                        itemIds.forEach { itemId ->
+                            setRepository.addItemToSet(targetSetId, itemId)
+                        }
+                    }
                 }
 
                 onSuccess(targetSetName)

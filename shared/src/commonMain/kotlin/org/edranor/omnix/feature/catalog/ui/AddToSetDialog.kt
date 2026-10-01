@@ -17,10 +17,12 @@
 
 package org.edranor.omnix.feature.catalog.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -31,6 +33,7 @@ import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,6 +43,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -47,13 +51,14 @@ import org.edranor.omnix.feature.catalog.presentation.AddToSetViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
- * Dialog allowing users to add one or multiple catalog reference items to an existing
+ * Dialog allowing users to add or save one or multiple catalog reference items to an existing
  * or newly created collectible set.
  *
  * @param referenceItemIds The identifiers of the reference items to add.
  * @param categoryId Identifier of the active category scope.
+ * @param initialSetId Optional identifier of the set to pre-select.
  * @param onDismiss Callback invoked when the user cancels or dismisses the dialog.
- * @param onSuccess Callback invoked when items are successfully added, passing the set name.
+ * @param onSuccess Callback invoked when items are successfully added or saved, passing the set name.
  * @param viewModel Injected [AddToSetViewModel].
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,6 +66,7 @@ import org.koin.compose.viewmodel.koinViewModel
 fun AddToSetDialog(
     referenceItemIds: List<String>,
     categoryId: String?,
+    initialSetId: String? = null,
     onDismiss: () -> Unit,
     onSuccess: (setName: String) -> Unit,
     viewModel: AddToSetViewModel = koinViewModel(),
@@ -72,12 +78,12 @@ fun AddToSetDialog(
 
     var setDropdownExpanded by remember { mutableStateOf(false) }
 
-    LaunchedEffect(categoryId) {
-        viewModel.loadSets(categoryId)
+    LaunchedEffect(categoryId, initialSetId) {
+        viewModel.loadSets(categoryId, initialSetId)
     }
 
     val itemCount = referenceItemIds.size
-    val titleText = if (itemCount > 1) "Add $itemCount Items to Set" else "Add Item to Set"
+    val titleText = if (itemCount > 1) "Save $itemCount Items to Set" else "Save Item to Set"
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -150,6 +156,47 @@ fun AddToSetDialog(
                             }
                         }
                     }
+
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth().clickable { viewModel.setReplaceExistingItems(false) },
+                        ) {
+                            RadioButton(
+                                selected = !state.replaceExistingItems,
+                                onClick = { viewModel.setReplaceExistingItems(false) },
+                            )
+                            Text(
+                                text = "Add to existing items in set",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth().clickable { viewModel.setReplaceExistingItems(true) },
+                        ) {
+                            RadioButton(
+                                selected = state.replaceExistingItems,
+                                onClick = { viewModel.setReplaceExistingItems(true) },
+                            )
+                            Text(
+                                text = "Replace existing items in set",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+
+                        if (state.replaceExistingItems) {
+                            Text(
+                                text = "Will replace all current items in '${currentSelectedSet?.name ?: "this set"}' with the $itemCount selected item(s).",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(start = 32.dp, top = 2.dp),
+                            )
+                        }
+                    }
                 } else {
                     if (availableSets.isEmpty() && !isCreatingNewSet) {
                         Text(
@@ -213,7 +260,13 @@ fun AddToSetDialog(
                 },
                 enabled = !state.isLoading && (isCreatingNewSet || selectedSetId != null || availableSets.isNotEmpty()),
             ) {
-                Text("Add to Set")
+                val buttonText =
+                    when {
+                        isCreatingNewSet -> "Create Set"
+                        state.replaceExistingItems -> "Replace Set Items"
+                        else -> "Add to Set"
+                    }
+                Text(buttonText)
             }
         },
         dismissButton = {

@@ -257,6 +257,7 @@ fun InventoryDialogOrchestrator(
             fetchMatchCount = { 0L },
             dynamicDetailFields = dynamicDetails,
             showInventoryFields = true,
+            savedFilters = savedDatasets,
         )
     }
 

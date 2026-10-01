@@ -63,7 +63,7 @@ fun CatalogBottomAppBar(
                 val leftText =
                     buildString {
                         append("Data: $activeDatabaseName")
-                        if (activeCat != null) {
+                        if (activeCat != null && categories.size > 1) {
                             append(" | ${activeCat.name}")
                         }
                         if (activeSet != null) {

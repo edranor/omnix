@@ -220,6 +220,46 @@ object SearchBuilderHelper {
     }
 
     /**
+     * Appends a list of [newConditions] (e.g. parsed from a saved filter) to the [currentConditions].
+     *
+     * If the current conditions list only contains a single blank condition, it is replaced by [newConditions].
+     * Trailing blank conditions are cleared, and the last non-empty condition's logical operator connects
+     * to the first appended condition (defaulting to [defaultLogOp], typically "AND").
+     *
+     * @param currentConditions Existing list of search conditions.
+     * @param newConditions New conditions to append.
+     * @param defaultLogOp Logical operator connecting existing conditions to the new ones (default "AND").
+     * @return A new combined list of [SearchCondition] items.
+     */
+    fun appendConditions(
+        currentConditions: List<SearchCondition>,
+        newConditions: List<SearchCondition>,
+        defaultLogOp: String = "AND",
+    ): List<SearchCondition> {
+        val validNew =
+            newConditions.filter {
+                it.value.isNotBlank() || it.operator == "IS NULL" || it.operator == "IS NOT NULL"
+            }
+        if (validNew.isEmpty()) return currentConditions
+
+        val validCurrent =
+            currentConditions.filter {
+                it.value.isNotBlank() || it.operator == "IS NULL" || it.operator == "IS NOT NULL"
+            }
+
+        if (validCurrent.isEmpty()) {
+            return validNew
+        }
+
+        val updatedLast =
+            validCurrent.last().copy(
+                logicalOp = if (validCurrent.last().logicalOp.isBlank()) defaultLogOp else validCurrent.last().logicalOp,
+            )
+
+        return validCurrent.dropLast(1) + updatedLast + validNew
+    }
+
+    /**
      * Constructs a canonical query string from a list of [SearchCondition] items.
      *
      * @param conditions The list of user-configured search conditions.
@@ -230,18 +270,27 @@ object SearchBuilderHelper {
         conditions: List<SearchCondition>,
         fieldGroups: Map<String, Map<String, String>>,
     ): String {
-        return conditions.filter { it.value.isNotBlank() || it.operator == "IS NULL" || it.operator == "IS NOT NULL" }.joinToString(
-            " ",
-        ) { cond ->
+        val validConditions =
+            conditions.filter {
+                it.value.isNotBlank() || it.operator == "IS NULL" || it.operator == "IS NOT NULL"
+            }
+        if (validConditions.isEmpty()) return ""
+
+        return validConditions.mapIndexed { index, cond ->
             val field = fieldGroups[cond.entity]?.get(cond.attribute) ?: cond.attribute
             val actualField = if (field.contains(" ")) "`$field`" else field
-            val isLast = conditions.last() == cond
+            val isLast = index == validConditions.lastIndex
             val opPart = if (isLast) "" else cond.logicalOp
 
             if (cond.operator == "IS NULL" || cond.operator == "IS NOT NULL") {
                 "$actualField ${cond.operator} $opPart".trim()
             } else {
-                val isStringOp = cond.operator in listOf("LIKE", "NOT LIKE", "GLOB", "NOT GLOB", "STARTSWITH", "ENDSWITH", "INCLUDES")
+                val isStringOp =
+                    cond.operator in
+                        listOf(
+                            "LIKE", "NOT LIKE", "GLOB", "NOT GLOB",
+                            "STARTSWITH", "ENDSWITH", "INCLUDES",
+                        )
                 val isLikeOrHasSpace = cond.value.contains(Regex("[\\s'\"]")) || isStringOp
                 val isListOp = cond.operator in listOf("IN", "NOT IN")
                 val valueStr =
@@ -252,7 +301,7 @@ object SearchBuilderHelper {
                     }
                 "$actualField ${cond.operator} $valueStr $opPart".trim()
             }
-        }.trim()
+        }.joinToString(" ").trim()
     }
 
     private fun formatListValue(value: String): String {

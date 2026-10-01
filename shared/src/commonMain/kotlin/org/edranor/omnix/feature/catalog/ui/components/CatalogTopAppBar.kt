@@ -147,7 +147,9 @@ fun CatalogTopAppBar(
                 SetSelectorChip(
                     collectibleSets = collectibleSets,
                     searchQuery = searchQuery,
+                    totalCount = totalCount,
                     onSetSearchQuery = onSetSearchQuery,
+                    onShowSaveSet = onShowBulkAddToSetDialog,
                     onNavigateToSets = onNavigateToSets,
                 )
             }

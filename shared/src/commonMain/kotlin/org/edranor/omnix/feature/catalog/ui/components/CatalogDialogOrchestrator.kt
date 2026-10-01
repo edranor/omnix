@@ -68,6 +68,7 @@ fun CatalogDialogOrchestrator(
                 viewModel.getMatchCount(compositeQuery)
             },
             dynamicDetailFields = dynamicDetails,
+            savedFilters = savedDatasets,
         )
     }
 

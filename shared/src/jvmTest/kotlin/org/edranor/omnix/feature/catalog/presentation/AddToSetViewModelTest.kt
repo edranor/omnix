@@ -230,4 +230,55 @@ class AddToSetViewModelTest {
 
             assertEquals("No items selected to add to set", errorMessage)
         }
+
+    @Test
+    fun testReplaceExistingSetItems() =
+        runTest {
+            insertTestItem("item-1")
+            insertTestItem("item-2")
+            insertTestItem("item-3")
+            insertTestItem("item-4")
+            val set =
+                CollectibleSetModel(
+                    id = "set-replace-target",
+                    categoryId = "cat-stamps",
+                    name = "KGVI Definitives",
+                )
+            setRepository.saveSet(set)
+            setRepository.setItems("set-replace-target", listOf("item-1", "item-2"))
+
+            viewModel.loadSets("cat-stamps", "set-replace-target")
+            assertEquals("set-replace-target", viewModel.state.value.selectedSetId)
+
+            viewModel.setReplaceExistingItems(true)
+            assertTrue(viewModel.state.value.replaceExistingItems)
+
+            var successSetName: String? = null
+            viewModel.addItemsToSet(
+                itemIds = listOf("item-3", "item-4"),
+                categoryId = "cat-stamps",
+                onSuccess = { successSetName = it },
+                onError = {},
+            )
+
+            assertEquals("KGVI Definitives", successSetName)
+            val memberItems = setRepository.getSetItems("set-replace-target").first()
+            assertEquals(2, memberItems.size)
+            val memberIds = memberItems.map { it.referenceItemId }
+            assertEquals(listOf("item-3", "item-4"), memberIds)
+            assertFalse(memberIds.contains("item-1"))
+            assertFalse(memberIds.contains("item-2"))
+        }
+
+    @Test
+    fun testLoadSetsWithInitialSetId() =
+        runTest {
+            val set1 = CollectibleSetModel(id = "s-1", categoryId = "cat-stamps", name = "Set 1")
+            val set2 = CollectibleSetModel(id = "s-2", categoryId = "cat-stamps", name = "Set 2")
+            setRepository.saveSet(set1)
+            setRepository.saveSet(set2)
+
+            viewModel.loadSets("cat-stamps", "s-2")
+            assertEquals("s-2", viewModel.state.value.selectedSetId)
+        }
 }

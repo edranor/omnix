@@ -267,6 +267,7 @@ fun ReferenceItemDetailsScreen(
                 onPrevious = { onIntent(ItemDetailsViewModel.Intent.NavigateToPrevious) },
                 onNext = { onIntent(ItemDetailsViewModel.Intent.NavigateToNext) },
                 runningToolName = state.runningToolName,
+                hasMultipleCategories = categories.size > 1,
             )
         },
         snackbarHost = {

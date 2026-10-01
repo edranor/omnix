@@ -33,10 +33,11 @@ class CatalogBottomAppBarTest {
     val composeTestRule = createComposeRule()
 
     @Test
-    fun testCatalogBottomAppBar_displaysDatabaseCategorySetAndFilter() {
+    fun testCatalogBottomAppBar_displaysDatabaseCategorySetAndFilterWhenMultipleCategories() {
         val categories =
             listOf(
                 CategoryModel(id = "cat-1", name = "Stamps", code = "stamps", schemaDefinition = "[]", defaultCatalogId = null),
+                CategoryModel(id = "cat-2", name = "Coins", code = "coins", schemaDefinition = "[]", defaultCatalogId = null),
             )
         val sets =
             listOf(
@@ -71,10 +72,38 @@ class CatalogBottomAppBarTest {
     }
 
     @Test
-    fun testCatalogBottomAppBar_displaysDatabaseAndCategoryWhenNoSetOrFilter() {
+    fun testCatalogBottomAppBar_omitsCategoryWhenOnlyOneCategoryInDatabase() {
+        val categories =
+            listOf(
+                CategoryModel(id = "cat-1", name = "Stamps", code = "stamps", schemaDefinition = "[]", defaultCatalogId = null),
+            )
+        val sets =
+            listOf(
+                CollectibleSetModel(id = "set-1", categoryId = "cat-1", name = "KGVI Definitives"),
+            )
+
+        composeTestRule.setContent {
+            CatalogBottomAppBar(
+                savedDatasets = emptyList(),
+                searchQuery = "set:\"KGVI Definitives\"",
+                categories = categories,
+                activeCategoryId = "cat-1",
+                activeDatabaseName = "stamps",
+                totalCount = 15L,
+                databaseTotalItems = 100L,
+                collectibleSets = sets,
+            )
+        }
+
+        composeTestRule.onNodeWithText("Data: stamps | KGVI Definitives").assertIsDisplayed()
+    }
+
+    @Test
+    fun testCatalogBottomAppBar_displaysDatabaseAndCategoryWhenMultipleCategoriesAndNoSet() {
         val categories =
             listOf(
                 CategoryModel(id = "cat-1", name = "Coins", code = "coins", schemaDefinition = "[]", defaultCatalogId = null),
+                CategoryModel(id = "cat-2", name = "Stamps", code = "stamps", schemaDefinition = "[]", defaultCatalogId = null),
             )
 
         composeTestRule.setContent {

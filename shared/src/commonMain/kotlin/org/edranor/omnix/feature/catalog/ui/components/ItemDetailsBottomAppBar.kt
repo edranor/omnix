@@ -37,6 +37,7 @@ import org.edranor.omnix.feature.catalog.presentation.NavigationState
  * @param onNext Callback invoked to navigate to the next item.
  * @param runningToolName Optional name of the currently running tool.
  * @param activeSetName Optional name of the currently active set.
+ * @param hasMultipleCategories Whether the database contains multiple categories.
  */
 @Composable
 fun ItemDetailsBottomAppBar(
@@ -51,6 +52,7 @@ fun ItemDetailsBottomAppBar(
     onNext: () -> Unit,
     runningToolName: String? = null,
     activeSetName: String? = null,
+    hasMultipleCategories: Boolean = true,
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -67,7 +69,7 @@ fun ItemDetailsBottomAppBar(
                 val leftText =
                     buildString {
                         append("Data: $activeDatabaseName")
-                        if (!activeCategoryName.isNullOrBlank()) append(" | $activeCategoryName")
+                        if (!activeCategoryName.isNullOrBlank() && hasMultipleCategories) append(" | $activeCategoryName")
                         if (!activeSetName.isNullOrBlank()) append(" | $activeSetName")
                         if (!currentDatasetName.isNullOrBlank()) append(" | $currentDatasetName")
                     }

@@ -48,6 +48,7 @@ import org.edranor.omnix.feature.catalog.presentation.CatalogViewModel
 import org.edranor.omnix.feature.catalog.ui.components.CatalogSettingsSidePanel
 import org.edranor.omnix.feature.catalog.ui.dialogs.*
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.findActiveSet
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -625,9 +626,11 @@ fun CatalogScreen(
 
             val currentAddToSetItemIds = addToSetItemIds
             if (!currentAddToSetItemIds.isNullOrEmpty()) {
+                val currentActiveSet = findActiveSet(collectibleSets, searchQuery)
                 AddToSetDialog(
                     referenceItemIds = currentAddToSetItemIds,
                     categoryId = activeCategoryId,
+                    initialSetId = currentActiveSet?.id,
                     onDismiss = { addToSetItemIds = null },
                     onSuccess = { setName ->
                         val count = currentAddToSetItemIds.size
@@ -635,9 +638,9 @@ fun CatalogScreen(
                         coroutineScope.launch {
                             val msg =
                                 if (count > 1) {
-                                    "Added $count items to set '$setName'"
+                                    "Saved $count items to set '$setName'"
                                 } else {
-                                    "Added item to set '$setName'"
+                                    "Saved item to set '$setName'"
                                 }
                             snackbarHostState.showSnackbar(msg)
                         }

@@ -333,6 +333,7 @@ fun CatalogPickerDialog(
                         },
                         dynamicDetailFields = effectiveDynamicDetails,
                         showInventoryFields = false,
+                        savedFilters = savedDatasets,
                     )
                 }
 

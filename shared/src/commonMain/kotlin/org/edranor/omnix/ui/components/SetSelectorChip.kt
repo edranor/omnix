@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.AutoAwesomeMosaic
+import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material3.DropdownMenuItem
@@ -59,7 +60,9 @@ import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
  *
  * @param collectibleSets List of collectible sets available for the active category.
  * @param searchQuery Current search query filter string.
+ * @param totalCount Current total count of items matching the active search/filters.
  * @param onSetSearchQuery Callback to update or clear the search query filter.
+ * @param onShowSaveSet Callback to save the current selection as a new or existing set.
  * @param modifier Optional modifier for the component.
  * @param onNavigateToSets Optional callback to navigate to the Sets management screen.
  */
@@ -67,7 +70,9 @@ import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 fun SetSelectorChip(
     collectibleSets: List<CollectibleSetModel>,
     searchQuery: String,
+    totalCount: Long = 0L,
     onSetSearchQuery: (String) -> Unit,
+    onShowSaveSet: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     onNavigateToSets: (() -> Unit)? = null,
 ) {
@@ -203,6 +208,23 @@ fun SetSelectorChip(
                     onClick = {
                         showMenu = false
                         applySetFilter(searchQuery, set.name, onSetSearchQuery)
+                    },
+                )
+            }
+
+            if (onShowSaveSet != null && totalCount > 0) {
+                HorizontalDivider()
+                DropdownMenuItem(
+                    text = { Text("Save Selection as Set...") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.BookmarkAdd,
+                            contentDescription = null,
+                        )
+                    },
+                    onClick = {
+                        showMenu = false
+                        onShowSaveSet()
                     },
                 )
             }

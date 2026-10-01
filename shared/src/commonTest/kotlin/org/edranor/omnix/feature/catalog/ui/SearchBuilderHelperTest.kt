@@ -335,4 +335,105 @@ class SearchBuilderHelperTest {
         val builtQuery = SearchBuilderHelper.buildQueryString(conditions, groupsWithCapitalizedDetails)
         assertEquals("format = Stamp AND emission = Definitive AND year = 1937", builtQuery)
     }
+
+    @Test
+    fun testAppendConditionsReplacesInitialBlankCondition() {
+        val initial = listOf(SearchCondition(entity = "Item", attribute = "Title", operator = "=", value = ""))
+        val savedFilterQuery = "face_value_num < 24"
+        val parsed = SearchBuilderHelper.parseQueryToConditions(savedFilterQuery, fieldGroups)
+
+        val result = SearchBuilderHelper.appendConditions(initial, parsed)
+        assertEquals(1, result.size)
+        assertEquals("Item", result[0].entity)
+        assertEquals("Face Value Num", result[0].attribute)
+        assertEquals("<", result[0].operator)
+        assertEquals("24", result[0].value)
+    }
+
+    @Test
+    fun testAppendConditionsCombinesMultipleSavedFiltersWithAnd() {
+        val groups = SearchBuilderHelper.getFieldGroups(listOf("watermark", "face_value_num"))
+        val filter1 = SearchBuilderHelper.parseQueryToConditions("face_value_num < 24", groups)
+        val filter2 = SearchBuilderHelper.parseQueryToConditions("watermark = Inverted", groups)
+
+        val initial = listOf(SearchCondition())
+        val step1 = SearchBuilderHelper.appendConditions(initial, filter1)
+        val step2 = SearchBuilderHelper.appendConditions(step1, filter2)
+
+        assertEquals(2, step2.size)
+        assertEquals("face_value_num < 24 AND watermark = Inverted", SearchBuilderHelper.buildQueryString(step2, groups))
+    }
+
+    @Test
+    fun testAppendConditionsPreservesCustomLogicalOperator() {
+        val groups = SearchBuilderHelper.getFieldGroups(listOf("watermark", "face_value_num"))
+        val filter1 = SearchBuilderHelper.parseQueryToConditions("face_value_num < 24", groups)
+        val filter2 = SearchBuilderHelper.parseQueryToConditions("watermark = Inverted", groups)
+
+        val step1 = SearchBuilderHelper.appendConditions(emptyList(), filter1)
+        step1[0].logicalOp = "OR"
+        val step2 = SearchBuilderHelper.appendConditions(step1, filter2)
+
+        assertEquals(2, step2.size)
+        assertEquals("face_value_num < 24 OR watermark = Inverted", SearchBuilderHelper.buildQueryString(step2, groups))
+    }
+
+    @Test
+    fun testAppendConditionsCleansUpTrailingBlankCondition() {
+        val groups = SearchBuilderHelper.getFieldGroups(listOf("watermark", "face_value_num"))
+        val filter1 = SearchBuilderHelper.parseQueryToConditions("face_value_num < 24", groups)
+        val filter2 = SearchBuilderHelper.parseQueryToConditions("watermark = Inverted", groups)
+
+        val step1 = SearchBuilderHelper.appendConditions(emptyList(), filter1)
+        // Simulate user clicking "Add Condition" (adding blank condition)
+        val withBlank = step1 + SearchCondition()
+        val step2 = SearchBuilderHelper.appendConditions(withBlank, filter2)
+
+        assertEquals(2, step2.size)
+        assertEquals("face_value_num < 24 AND watermark = Inverted", SearchBuilderHelper.buildQueryString(step2, groups))
+    }
+
+    @Test
+    fun testBuildQueryStringDoesNotEmitDanglingLogicalOperatorWithTrailingBlank() {
+        val conditions =
+            listOf(
+                SearchCondition(
+                    entity = "Country",
+                    attribute = "Name",
+                    operator = "=",
+                    value = "GB",
+                    logicalOp = "AND",
+                ),
+                SearchCondition(
+                    entity = "Item",
+                    attribute = "Title",
+                    operator = "=",
+                    value = "",
+                ),
+            )
+        val query = SearchBuilderHelper.buildQueryString(conditions, fieldGroups)
+        assertEquals("country.name = GB", query)
+    }
+
+    @Test
+    fun testBuildQueryStringHandlesIdenticalConditionsWithoutDroppingOperator() {
+        val conditions =
+            listOf(
+                SearchCondition(
+                    entity = "Country",
+                    attribute = "Name",
+                    operator = "=",
+                    value = "GB",
+                    logicalOp = "AND",
+                ),
+                SearchCondition(
+                    entity = "Country",
+                    attribute = "Name",
+                    operator = "=",
+                    value = "GB",
+                ),
+            )
+        val query = SearchBuilderHelper.buildQueryString(conditions, fieldGroups)
+        assertEquals("country.name = GB AND country.name = GB", query)
+    }
 }

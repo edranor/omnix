@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -37,7 +38,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
+import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.ui.components.pageUpDownScroll
+import org.edranor.omnix.ui.components.removeSetFilter
 
 /**
  * Represents a single search condition in the advanced search builder.
@@ -66,6 +69,8 @@ data class SearchCondition(
  * @param fetchSuggestions Optional callback to fetch autocomplete suggestions for a given field and context.
  * @param fetchMatchCount Optional callback to fetch the number of items matching the current query.
  * @param dynamicDetailFields A list of dynamic detail fields to include in the search options.
+ * @param showInventoryFields True to include inventory-specific search fields.
+ * @param savedFilters List of saved filters available to be inserted into the search builder.
  */
 @Composable
 fun AdvancedSearchDialog(
@@ -76,6 +81,7 @@ fun AdvancedSearchDialog(
     fetchMatchCount: (suspend (String) -> Long)? = null,
     dynamicDetailFields: List<String> = emptyList(),
     showInventoryFields: Boolean = false,
+    savedFilters: List<SavedDatasetModel> = emptyList(),
 ) {
     val fieldGroups =
         remember(dynamicDetailFields, showInventoryFields) {
@@ -264,12 +270,64 @@ fun AdvancedSearchDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TextButton(onClick = {
-                        conditions = conditions + SearchCondition()
-                    }) {
-                        Icon(Icons.Outlined.Add, contentDescription = "Add Condition")
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Add Condition")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = {
+                            conditions = conditions + SearchCondition()
+                        }) {
+                            Icon(Icons.Outlined.Add, contentDescription = "Add Condition")
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Add Condition")
+                        }
+
+                        Spacer(modifier = Modifier.width(8.dp))
+
+                        var filterMenuExpanded by remember { mutableStateOf(false) }
+                        Box {
+                            TextButton(
+                                onClick = { filterMenuExpanded = true },
+                                enabled = savedFilters.isNotEmpty(),
+                            ) {
+                                Icon(
+                                    Icons.Outlined.CollectionsBookmark,
+                                    contentDescription = "Add Saved Filter",
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Add Saved Filter")
+                            }
+
+                            if (savedFilters.isNotEmpty()) {
+                                DropdownMenu(
+                                    expanded = filterMenuExpanded,
+                                    onDismissRequest = { filterMenuExpanded = false },
+                                    modifier = Modifier.heightIn(max = 350.dp),
+                                ) {
+                                    savedFilters.forEach { filter ->
+                                        DropdownMenuItem(
+                                            text = {
+                                                Column {
+                                                    Text(filter.name, style = MaterialTheme.typography.bodyMedium)
+                                                    val cleanQuery = removeSetFilter(filter.queryString).trim()
+                                                    if (cleanQuery.isNotBlank() && cleanQuery != filter.name) {
+                                                        Text(
+                                                            cleanQuery,
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                            maxLines = 1,
+                                                        )
+                                                    }
+                                                }
+                                            },
+                                            onClick = {
+                                                filterMenuExpanded = false
+                                                val cleanQuery = removeSetFilter(filter.queryString)
+                                                val parsed = SearchBuilderHelper.parseQueryToConditions(cleanQuery, fieldGroups)
+                                                conditions = SearchBuilderHelper.appendConditions(conditions, parsed)
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     if (conditions.size > 1 || conditions.first().value.isNotBlank()) {

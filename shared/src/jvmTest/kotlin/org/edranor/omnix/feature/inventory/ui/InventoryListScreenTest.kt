@@ -330,6 +330,7 @@ class InventoryListScreenTest {
         runTest {
             settingsRepository.updateActiveDatabaseName("test_db.db")
             categoriesRepository.addCategory(code = "coins", name = "Coins", schemaDefinition = "[]", defaultCatalogId = null)
+            categoriesRepository.addCategory(code = "stamps", name = "Stamps", schemaDefinition = "[]", defaultCatalogId = null)
             advanceUntilIdle()
 
             val cat = categoriesRepository.getAllCategories().first().first()
