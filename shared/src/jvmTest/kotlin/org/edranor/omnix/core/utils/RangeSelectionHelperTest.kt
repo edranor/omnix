@@ -216,4 +216,20 @@ class RangeSelectionHelperTest {
             )
         assertEquals(initial, result2)
     }
+
+    @Test
+    fun testShiftClick_withoutAnchorButWithSelectedItems_usesFirstSelectedItemAsAnchor() {
+        val initial = RangeSelectionState(selected = setOf("GB_1937.csv"), anchorIndex = null)
+        val result =
+            RangeSelectionHelper.handleItemClick(
+                items = files,
+                clickedIndex = 3,
+                currentState = initial,
+                isShift = true,
+            )
+
+        val expected = (1937..1940).map { "GB_$it.csv" }.toSet()
+        assertEquals(expected, result.selected)
+        assertEquals(0, result.anchorIndex)
+    }
 }

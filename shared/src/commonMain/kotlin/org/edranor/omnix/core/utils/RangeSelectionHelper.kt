@@ -55,20 +55,23 @@ object RangeSelectionHelper {
 
         val clickedItem = items[clickedIndex]
         val anchor = currentState.anchorIndex
+        val effectiveAnchor =
+            anchor?.takeIf { it in items.indices }
+                ?: items.indexOfFirst { currentState.selected.contains(it) }.takeIf { it >= 0 }
 
-        return if (isShift && anchor != null && anchor in items.indices) {
-            val minIdx = minOf(anchor, clickedIndex)
-            val maxIdx = maxOf(anchor, clickedIndex)
+        return if (isShift && effectiveAnchor != null && effectiveAnchor in items.indices) {
+            val minIdx = minOf(effectiveAnchor, clickedIndex)
+            val maxIdx = maxOf(effectiveAnchor, clickedIndex)
             val range = items.subList(minIdx, maxIdx + 1)
 
-            val anchorItem = items[anchor]
+            val anchorItem = items[effectiveAnchor]
             val newSelected =
                 if (currentState.selected.contains(anchorItem)) {
                     currentState.selected + range
                 } else {
                     currentState.selected - range.toSet()
                 }
-            currentState.copy(selected = newSelected)
+            currentState.copy(selected = newSelected, anchorIndex = effectiveAnchor)
         } else {
             // Normal click or Ctrl/Cmd click: toggle the clicked item and update anchor
             val newSelected =

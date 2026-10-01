@@ -23,7 +23,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -48,6 +47,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,11 +60,15 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.isMetaPressed
+import androidx.compose.ui.input.pointer.isOutOfBounds
 import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindow
@@ -187,26 +191,96 @@ fun SwitchDatabaseDialog(
     }
 }
 
+@Suppress("DEPRECATION")
+private fun isAwtShiftDown(event: java.awt.event.InputEvent): Boolean =
+    event.isShiftDown ||
+        (event.modifiersEx and java.awt.event.InputEvent.SHIFT_DOWN_MASK) != 0 ||
+        (event.modifiers and java.awt.event.InputEvent.SHIFT_MASK) != 0
+
+@Suppress("DEPRECATION")
+private fun isAwtCtrlOrCmdDown(event: java.awt.event.InputEvent): Boolean {
+    val maskEx = java.awt.event.InputEvent.CTRL_DOWN_MASK or java.awt.event.InputEvent.META_DOWN_MASK
+    val mask = java.awt.event.InputEvent.CTRL_MASK or java.awt.event.InputEvent.META_MASK
+    return event.isControlDown || event.isMetaDown ||
+        (event.modifiersEx and maskEx) != 0 ||
+        (event.modifiers and mask) != 0
+}
+
+private fun isShiftActive(
+    downModifiers: androidx.compose.ui.input.pointer.PointerKeyboardModifiers,
+    upModifiers: androidx.compose.ui.input.pointer.PointerKeyboardModifiers,
+    downNative: java.awt.event.MouseEvent?,
+    upNative: java.awt.event.MouseEvent?,
+    windowInfo: WindowInfo?,
+): Boolean {
+    if (downModifiers.isShiftPressed || upModifiers.isShiftPressed) return true
+    if (windowInfo?.keyboardModifiers?.isShiftPressed == true) return true
+    if (downNative?.let(::isAwtShiftDown) == true) return true
+    if (upNative?.let(::isAwtShiftDown) == true) return true
+    val currentAwt = java.awt.EventQueue.getCurrentEvent() as? java.awt.event.InputEvent
+    return currentAwt?.let(::isAwtShiftDown) == true
+}
+
+private fun isCtrlOrCmdActive(
+    downModifiers: androidx.compose.ui.input.pointer.PointerKeyboardModifiers,
+    upModifiers: androidx.compose.ui.input.pointer.PointerKeyboardModifiers,
+    downNative: java.awt.event.MouseEvent?,
+    upNative: java.awt.event.MouseEvent?,
+    windowInfo: WindowInfo?,
+): Boolean {
+    val downCmd = downModifiers.isCtrlPressed || downModifiers.isMetaPressed
+    val upCmd = upModifiers.isCtrlPressed || upModifiers.isMetaPressed
+    if (downCmd || upCmd) return true
+    if (windowInfo?.keyboardModifiers?.let { it.isCtrlPressed || it.isMetaPressed } == true) return true
+    if (downNative?.let(::isAwtCtrlOrCmdDown) == true) return true
+    if (upNative?.let(::isAwtCtrlOrCmdDown) == true) return true
+    val currentAwt = java.awt.EventQueue.getCurrentEvent() as? java.awt.event.InputEvent
+    return currentAwt?.let(::isAwtCtrlOrCmdDown) == true
+}
+
 /**
  * Pointer modifier detecting primary clicks while recording keyboard modifier keys (Shift, Ctrl, Meta).
+ * Robust across macOS, Linux, and Windows desktop environments by querying pointer, window, and AWT states.
  */
-private fun Modifier.onSelectionClick(onClick: (Boolean, Boolean) -> Unit): Modifier =
-    pointerInput(onClick) {
+@Composable
+private fun Modifier.onSelectionClick(onClick: (Boolean, Boolean) -> Unit): Modifier {
+    val windowInfo = LocalWindowInfo.current
+    val currentOnClick by rememberUpdatedState(onClick)
+    return pointerInput(Unit) {
         awaitEachGesture {
-            val down = awaitFirstDown(pass = PointerEventPass.Main)
+            val down = awaitFirstDown(pass = PointerEventPass.Initial)
             val downModifiers = currentEvent.keyboardModifiers
-            val up = waitForUpOrCancellation(pass = PointerEventPass.Main)
-            if (up != null) {
-                up.consume()
-                val upModifiers = currentEvent.keyboardModifiers
-                val isShift = downModifiers.isShiftPressed || upModifiers.isShiftPressed
-                val isCtrlOrCmd =
-                    downModifiers.isCtrlPressed || downModifiers.isMetaPressed ||
-                        upModifiers.isCtrlPressed || upModifiers.isMetaPressed
-                onClick(isShift, isCtrlOrCmd)
+            val downNative = currentEvent.nativeEvent as? java.awt.event.MouseEvent
+
+            var upChange: androidx.compose.ui.input.pointer.PointerInputChange? = null
+            var upModifiers = downModifiers
+            var upNative = downNative
+
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val change = event.changes.firstOrNull() ?: break
+                if (change.changedToUp()) {
+                    if (!change.isOutOfBounds(size, extendedTouchPadding)) {
+                        upChange = change
+                        upModifiers = event.keyboardModifiers
+                        upNative = event.nativeEvent as? java.awt.event.MouseEvent
+                    }
+                    break
+                }
+                if (change.isOutOfBounds(size, extendedTouchPadding)) {
+                    break
+                }
+            }
+
+            if (upChange != null) {
+                upChange.consume()
+                val isShift = isShiftActive(downModifiers, upModifiers, downNative, upNative, windowInfo)
+                val isCtrlOrCmd = isCtrlOrCmdActive(downModifiers, upModifiers, downNative, upNative, windowInfo)
+                currentOnClick(isShift, isCtrlOrCmd)
             }
         }
     }
+}
 
 /**
  * Dialog enabling multi-selection of data files for import, with filtering by file type
@@ -350,7 +424,7 @@ fun SelectFileDialog(
                             state = listState,
                             modifier = Modifier.fillMaxWidth().heightIn(max = 500.dp).pageUpDownScroll(listState),
                         ) {
-                            items(filteredFiles.size) { index ->
+                            items(filteredFiles.size, key = { filteredFiles[it] }) { index ->
                                 val file = filteredFiles[index]
                                 val isSelected = selectedFiles.contains(file)
                                 Row(
