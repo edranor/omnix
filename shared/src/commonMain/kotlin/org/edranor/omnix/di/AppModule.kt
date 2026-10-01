@@ -305,6 +305,7 @@ val appModule =
                 categoriesRepository = get(),
                 imageRepository = get(),
                 savedDatasetsRepository = get(),
+                collectibleSetRepository = getOrNull(),
             )
         }
         factory {

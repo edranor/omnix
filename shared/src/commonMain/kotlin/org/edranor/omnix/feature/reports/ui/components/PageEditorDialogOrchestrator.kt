@@ -143,6 +143,7 @@ fun PageEditorDialogOrchestrator(
             title = if (isChangingItem) "Select Item to Change" else "Select Items to Add",
             confirmButtonText = if (isChangingItem) "Select" else null,
             savedDatasets = savedDatasets,
+            collectibleSets = state.collectibleSets,
             items = pickerItems,
             searchQuery = pickerSearchQuery,
             sortQuery = pickerSortQuery,

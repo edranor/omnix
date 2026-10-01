@@ -80,8 +80,10 @@ fun DatasetSelectorChip(
     modifier: Modifier = Modifier,
     onSetSortQuery: ((String) -> Unit)? = null,
 ) {
-    val currentDataset = savedDatasets.find { it.queryString == searchQuery && searchQuery.isNotEmpty() }
-    val isFilterActive = searchQuery.isNotBlank()
+    val nonSetQuery = removeSetFilter(searchQuery)
+    val setToken = extractSetToken(searchQuery)
+    val currentDataset = savedDatasets.find { it.queryString == nonSetQuery && nonSetQuery.isNotEmpty() }
+    val isFilterActive = nonSetQuery.isNotBlank()
 
     var showMenu by remember { mutableStateOf(false) }
 
@@ -178,7 +180,11 @@ fun DatasetSelectorChip(
                 },
                 onClick = {
                     showMenu = false
-                    onSetSearchQuery("")
+                    if (setToken != null) {
+                        onSetSearchQuery(setToken)
+                    } else {
+                        onSetSearchQuery("")
+                    }
                 },
             )
 
@@ -204,7 +210,13 @@ fun DatasetSelectorChip(
                     },
                     onClick = {
                         showMenu = false
-                        onSetSearchQuery(dataset.queryString)
+                        val newQuery =
+                            if (setToken != null) {
+                                if (dataset.queryString.isNotBlank()) "${dataset.queryString} AND $setToken" else setToken
+                            } else {
+                                dataset.queryString
+                            }
+                        onSetSearchQuery(newQuery)
                         if (dataset.sortQuery != null) {
                             onSetSortQuery?.invoke(dataset.sortQuery)
                         } else {
@@ -240,7 +252,11 @@ fun DatasetSelectorChip(
                     },
                     onClick = {
                         showMenu = false
-                        onSetSearchQuery("")
+                        if (setToken != null) {
+                            onSetSearchQuery(setToken)
+                        } else {
+                            onSetSearchQuery("")
+                        }
                     },
                 )
             } else if (isFilterActive && currentDataset != null) {

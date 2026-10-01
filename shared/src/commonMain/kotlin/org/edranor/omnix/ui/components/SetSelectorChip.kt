@@ -227,7 +227,23 @@ fun SetSelectorChip(
     }
 }
 
-private fun findActiveSet(
+internal fun extractSetToken(query: String): String? {
+    val setRegex = Regex("(set|set_id):\\s*(\"[^\"]*\"|\\S+)", RegexOption.IGNORE_CASE)
+    return setRegex.find(query)?.value
+}
+
+internal fun removeSetFilter(query: String): String {
+    if (query.isBlank()) return ""
+    val setRegex = Regex("(set|set_id):\\s*(\"[^\"]*\"|\\S+)", RegexOption.IGNORE_CASE)
+    var updated = query.replace(setRegex, "").trim()
+    // Clean up dangling AND / OR operators
+    updated = updated.replace(Regex("^\\s*(AND|OR)\\s+", RegexOption.IGNORE_CASE), "")
+    updated = updated.replace(Regex("\\s+(AND|OR)\\s*$", RegexOption.IGNORE_CASE), "")
+    updated = updated.replace(Regex("\\s+(AND|OR)\\s+(AND|OR)\\s+", RegexOption.IGNORE_CASE), " AND ")
+    return updated.trim()
+}
+
+internal fun findActiveSet(
     collectibleSets: List<CollectibleSetModel>,
     searchQuery: String,
 ): CollectibleSetModel? {
@@ -242,7 +258,7 @@ private fun findActiveSet(
     }
 }
 
-private fun applySetFilter(
+internal fun applySetFilter(
     currentQuery: String,
     setName: String,
     onSetSearchQuery: (String) -> Unit,
@@ -255,7 +271,7 @@ private fun applySetFilter(
     }
 
     // Replace any existing set:"..." or set:... token if present
-    val setRegex = Regex("set:\\s*(\"[^\"]*\"|\\S+)", RegexOption.IGNORE_CASE)
+    val setRegex = Regex("(set|set_id):\\s*(\"[^\"]*\"|\\S+)", RegexOption.IGNORE_CASE)
     if (setRegex.containsMatchIn(clean)) {
         val replaced = clean.replace(setRegex, setToken).trim()
         onSetSearchQuery(replaced)
@@ -264,21 +280,10 @@ private fun applySetFilter(
     }
 }
 
-private fun clearSetFilter(
+internal fun clearSetFilter(
     currentQuery: String,
     activeSet: CollectibleSetModel?,
     onSetSearchQuery: (String) -> Unit,
 ) {
-    if (activeSet == null || currentQuery.isBlank()) {
-        onSetSearchQuery("")
-        return
-    }
-
-    val setRegex = Regex("set:\\s*(\"[^\"]*\"|\\S+)", RegexOption.IGNORE_CASE)
-    var updated = currentQuery.replace(setRegex, "").trim()
-    // Clean up dangling AND / OR operators
-    updated = updated.replace(Regex("^\\s*(AND|OR)\\s+", RegexOption.IGNORE_CASE), "")
-    updated = updated.replace(Regex("\\s+(AND|OR)\\s*$", RegexOption.IGNORE_CASE), "")
-    updated = updated.replace(Regex("\\s+(AND|OR)\\s+(AND|OR)\\s+", RegexOption.IGNORE_CASE), " AND ")
-    onSetSearchQuery(updated.trim())
+    onSetSearchQuery(removeSetFilter(currentQuery))
 }

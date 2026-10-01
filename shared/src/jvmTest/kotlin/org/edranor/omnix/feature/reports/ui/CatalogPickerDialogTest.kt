@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.junit.Rule
@@ -122,6 +123,14 @@ class CatalogPickerDialogTest {
             queryString = "year = 1840",
             sortQuery = null,
             createdAt = "2026-01-01T00:00:00Z",
+        )
+
+    private val sampleSet =
+        CollectibleSetModel(
+            id = "set-1",
+            categoryId = "cat-stamps",
+            name = "Victory",
+            memberItemsCount = 2,
         )
 
     @Test
@@ -370,5 +379,72 @@ class CatalogPickerDialogTest {
         // Click toggle to open
         composeTestRule.onNodeWithContentDescription("Toggle Search Bar").performClick()
         composeTestRule.onNodeWithContentDescription("Search Builder").assertIsDisplayed()
+    }
+
+    @Test
+    fun testCatalogPickerDialog_displaysSetDropdownAndSelectsSet() {
+        var searchQuery = ""
+
+        composeTestRule.setContent {
+            CatalogPickerDialog(
+                savedDatasets = listOf(sampleDataset),
+                searchQuery = searchQuery,
+                selectedDataset = null,
+                items = listOf(sampleItem1),
+                onSearchQueryChange = { searchQuery = it },
+                onDatasetSelected = {},
+                onAddSelected = {},
+                onDismiss = {},
+                collectibleSets = listOf(sampleSet),
+            )
+        }
+
+        // Set dropdown should be displayed with "Set: All Sets"
+        composeTestRule.onNodeWithText("Set: All Sets").assertIsDisplayed()
+
+        // Click to open dropdown
+        composeTestRule.onNodeWithText("Set: All Sets").performClick()
+        composeTestRule.waitForIdle()
+
+        // Verify All Sets and Victory are in dropdown
+        composeTestRule.onNodeWithText("All Sets").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Victory").assertIsDisplayed()
+
+        // Select Victory
+        composeTestRule.onNodeWithText("Victory").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("set:\"Victory\"", searchQuery)
+    }
+
+    @Test
+    fun testCatalogPickerDialog_setDropdown_clearsSetViaAllSets() {
+        var searchQuery = "set:\"Victory\""
+
+        composeTestRule.setContent {
+            CatalogPickerDialog(
+                savedDatasets = listOf(sampleDataset),
+                searchQuery = searchQuery,
+                selectedDataset = null,
+                items = listOf(sampleItem1),
+                onSearchQueryChange = { searchQuery = it },
+                onDatasetSelected = {},
+                onAddSelected = {},
+                onDismiss = {},
+                collectibleSets = listOf(sampleSet),
+            )
+        }
+
+        // Active set should be reflected in button label
+        composeTestRule.onNodeWithText("Set: Victory").assertIsDisplayed()
+
+        // Open dropdown and select All Sets
+        composeTestRule.onNodeWithText("Set: Victory").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("All Sets").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("", searchQuery)
     }
 }

@@ -275,4 +275,89 @@ class DatasetSelectorChipTest {
         // Sort order should be preserved
         assertEquals("catalog_code:asc", sortSet)
     }
+
+    @Test
+    fun testDatasetSelectorChip_whenOnlySetIsSelected_displaysAllItemsAndPreservesSetOnAllItems() {
+        var querySet = "set:\"Victory\""
+
+        composeTestRule.setContent {
+            DatasetSelectorChip(
+                savedDatasets = listOf(sampleDataset1),
+                searchQuery = "set:\"Victory\"",
+                totalCount = 2L,
+                onSetSearchQuery = { querySet = it },
+                onShowSaveDataset = {},
+                onShowManageDatasets = {},
+            )
+        }
+
+        // When only a set is selected, dataset chip should display "All Items" (not "Filtered (2)")
+        composeTestRule.onNodeWithText("All Items").assertIsDisplayed()
+
+        // Clicking pill opens dropdown menu
+        composeTestRule.onNodeWithText("All Items").performClick()
+        composeTestRule.waitForIdle()
+
+        // Clear Filter should NOT exist because no dataset filter is active
+        composeTestRule.onNodeWithText("Clear Filter").assertDoesNotExist()
+
+        // Selecting All items preserves the set filter
+        composeTestRule.onNodeWithText("All items").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("set:\"Victory\"", querySet)
+    }
+
+    @Test
+    fun testDatasetSelectorChip_whenFilterAndSetBothSelected_clearFilterPreservesSet() {
+        var querySet = "color:red AND set:\"Victory\""
+
+        composeTestRule.setContent {
+            DatasetSelectorChip(
+                savedDatasets = listOf(sampleDataset1),
+                searchQuery = "color:red AND set:\"Victory\"",
+                totalCount = 1L,
+                onSetSearchQuery = { querySet = it },
+                onShowSaveDataset = {},
+                onShowManageDatasets = {},
+            )
+        }
+
+        // Pill should show Filtered (1)
+        composeTestRule.onNodeWithText("Filtered (1)").assertIsDisplayed()
+
+        // Open menu and click Clear Filter
+        composeTestRule.onNodeWithText("Filtered (1)").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Clear Filter").performClick()
+        composeTestRule.waitForIdle()
+
+        // Set selection should be preserved
+        assertEquals("set:\"Victory\"", querySet)
+    }
+
+    @Test
+    fun testDatasetSelectorChip_whenSetSelected_selectingDatasetCombinesWithSet() {
+        var querySet = "set:\"Victory\""
+
+        composeTestRule.setContent {
+            DatasetSelectorChip(
+                savedDatasets = listOf(sampleDataset1),
+                searchQuery = "set:\"Victory\"",
+                totalCount = 2L,
+                onSetSearchQuery = { querySet = it },
+                onShowSaveDataset = {},
+                onShowManageDatasets = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("All Items").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Penny Black Study").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("title:Penny Black AND set:\"Victory\"", querySet)
+    }
 }

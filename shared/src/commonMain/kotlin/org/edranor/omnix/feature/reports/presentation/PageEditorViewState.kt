@@ -17,6 +17,7 @@
 
 package org.edranor.omnix.feature.reports.presentation
 
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
@@ -49,6 +50,7 @@ data class ItemOwnershipInfo(
  * @property pages All pages in the parent page set.
  * @property message Transient status or notification message.
  * @property savedDatasets Available saved dataset filters for bulk adding elements.
+ * @property collectibleSets Available collectible sets for item picker.
  * @property pickerSearchQuery Current query in the catalog item picker modal.
  * @property pickerSortQuery Current sort query string in the catalog item picker modal.
  * @property pickerItems Matching items currently shown in the picker.
@@ -76,6 +78,7 @@ data class PageEditorViewState(
     val pages: List<PageModel> = emptyList(),
     val message: String? = null,
     val savedDatasets: List<SavedDatasetModel> = emptyList(),
+    val collectibleSets: List<CollectibleSetModel> = emptyList(),
     val pickerSearchQuery: String = "",
     val pickerSortQuery: String = "",
     val pickerItems: List<ReferenceItemModel> = emptyList(),

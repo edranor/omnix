@@ -36,8 +36,10 @@ import org.edranor.omnix.core.utils.DefaultPlatformProcessLauncher
 import org.edranor.omnix.core.utils.DefaultTemplateManager
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.domain.repository.SettingsRepository
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
+import org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository
@@ -56,6 +58,7 @@ import org.edranor.omnix.feature.reports.domain.PageSetAutoLayoutEngine
 import org.edranor.omnix.feature.reports.domain.PageSetModel
 import org.edranor.omnix.feature.reports.domain.PageTemplateOperationsUseCase
 import org.edranor.omnix.feature.reports.domain.repository.PageSetRepository
+import org.edranor.omnix.ui.components.extractSetToken
 
 /**
  * ViewModel managing page-level element layout, auto-layout flow, and PDF generation.
@@ -69,6 +72,7 @@ import org.edranor.omnix.feature.reports.domain.repository.PageSetRepository
  * @param categoriesRepository Repository for categories.
  * @param imageRepository Optional repository for querying image blobs.
  * @param savedDatasetsRepository Optional repository for managing saved datasets.
+ * @param collectibleSetRepository Optional repository for managing collectible sets.
  * @param externalToolsLauncher Platform launcher for external editors and templates.
  * @param pagePdfGenerationUseCase Use case generating page PDF documents.
  * @param pageElementOperationsUseCase Use case managing element CRUD and layout operations.
@@ -86,6 +90,7 @@ class PageEditorViewModel(
     private val categoriesRepository: CategoriesRepository,
     imageRepository: ImageRepository? = null,
     savedDatasetsRepository: SavedDatasetsRepository? = null,
+    collectibleSetRepository: CollectibleSetRepository? = null,
     private val externalToolsLauncher: ExternalToolsLauncher = ExternalToolsLauncher(),
     private val pagePdfGenerationUseCase: GeneratePagePdfUseCase =
         GeneratePagePdfUseCase(
@@ -110,6 +115,7 @@ class PageEditorViewModel(
 ) : ViewModel() {
     private val imageRepository: ImageRepository? = imageRepository
     private val savedDatasetsRepository: SavedDatasetsRepository? = savedDatasetsRepository
+    private val collectibleSetRepository: CollectibleSetRepository? = collectibleSetRepository
 
     private val _state =
         MutableStateFlow(
@@ -153,6 +159,9 @@ class PageEditorViewModel(
 
         /** Sets available saved datasets in state. */
         data class SetSavedDatasets(val savedDatasets: List<SavedDatasetModel>) : Action
+
+        /** Sets available collectible sets in state. */
+        data class SetCollectibleSets(val collectibleSets: List<CollectibleSetModel>) : Action
 
         /** Sets search query string for the item picker modal. */
         data class SetPickerSearchQuery(val query: String) : Action
@@ -348,6 +357,19 @@ class PageEditorViewModel(
                 }
             }.collect { datasets ->
                 _state.update { reduce(it, Action.SetSavedDatasets(datasets)) }
+            }
+        }
+        viewModelScope.launch {
+            categoriesRepository.getAllCategories().map { cats -> cats.firstOrNull()?.id }.flatMapLatest { categoryId ->
+                if (categoryId != null && collectibleSetRepository != null) {
+                    collectibleSetRepository.getSetsByCategory(categoryId)
+                } else if (collectibleSetRepository != null) {
+                    collectibleSetRepository.getAllSets()
+                } else {
+                    flowOf(emptyList())
+                }
+            }.collect { sets ->
+                _state.update { reduce(it, Action.SetCollectibleSets(sets)) }
             }
         }
         viewModelScope.launch {
@@ -559,7 +581,14 @@ class PageEditorViewModel(
     private fun handleSetPickerDataset(action: Action.SetPickerDatasetIntent) {
         val ds = action.dataset
         val sort = ds?.sortQuery ?: ""
-        val query = ds?.queryString ?: ""
+        val setToken = extractSetToken(_state.value.pickerSearchQuery)
+        val query =
+            if (setToken != null) {
+                val baseQuery = ds?.queryString ?: ""
+                if (baseQuery.isNotBlank()) "$baseQuery AND $setToken" else setToken
+            } else {
+                ds?.queryString ?: ""
+            }
         _state.update {
             it.copy(
                 pickerDataset = ds,
@@ -912,6 +941,7 @@ class PageEditorViewModel(
             is Action.SetPages -> state.copy(pages = action.pages)
             is Action.SetMessage -> state.copy(message = action.message)
             is Action.SetSavedDatasets -> state.copy(savedDatasets = action.savedDatasets)
+            is Action.SetCollectibleSets -> state.copy(collectibleSets = action.collectibleSets)
             is Action.SetPickerSearchQuery -> state.copy(pickerSearchQuery = action.query)
             is Action.SetPickerSortQuery -> state.copy(pickerSortQuery = action.query)
             is Action.SetPickerItems -> state.copy(pickerItems = action.items)

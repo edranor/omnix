@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.QueryChipHelper
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
@@ -44,7 +45,11 @@ import org.edranor.omnix.feature.catalog.ui.AdvancedSearchDialog
 import org.edranor.omnix.feature.catalog.ui.AdvancedSortDialog
 import org.edranor.omnix.feature.catalog.ui.components.CatalogSearchBar
 import org.edranor.omnix.feature.catalog.ui.components.CatalogSortBar
+import org.edranor.omnix.ui.components.applySetFilter
+import org.edranor.omnix.ui.components.clearSetFilter
+import org.edranor.omnix.ui.components.findActiveSet
 import org.edranor.omnix.ui.components.pageUpDownScroll
+import org.edranor.omnix.ui.components.removeSetFilter
 
 /**
  * Dialog allowing users to select items from their catalog or saved datasets to add to a report or page.
@@ -67,6 +72,7 @@ import org.edranor.omnix.ui.components.pageUpDownScroll
  * @param initialShowSearchBar Whether the search bar starts expanded.
  * @param title Title displayed in the dialog header.
  * @param confirmButtonText Optional label text for the confirm action button.
+ * @param collectibleSets Available collectible sets to filter items by.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -89,11 +95,16 @@ fun CatalogPickerDialog(
     initialShowSearchBar: Boolean = true,
     title: String = "Select Items to Add",
     confirmButtonText: String? = null,
+    collectibleSets: List<CollectibleSetModel> = emptyList(),
 ) {
     val selectedIds = remember { mutableStateListOf<String>() }
     var expanded by remember { mutableStateOf(false) }
-    val currentDataset = savedDatasets.find { it.queryString == searchQuery && searchQuery.isNotEmpty() } ?: selectedDataset
+    var setExpanded by remember { mutableStateOf(false) }
+    val nonSetQuery = removeSetFilter(searchQuery)
+    val currentDataset = (if (nonSetQuery.isNotEmpty()) savedDatasets.find { it.queryString == nonSetQuery } else null) ?: selectedDataset
     val currentDatasetName = currentDataset?.name ?: "All Items"
+    val currentSet = findActiveSet(collectibleSets, searchQuery)
+    val currentSetName = currentSet?.name ?: "All Sets"
 
     var showSearchBar by remember { mutableStateOf(initialShowSearchBar) }
     var showSortBar by remember { mutableStateOf(initialShowSortBar) }
@@ -207,6 +218,58 @@ fun CatalogPickerDialog(
                                         onClick = {
                                             expanded = false
                                             onDatasetSelected(ds)
+                                        },
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.width(4.dp))
+
+                        Box {
+                            OutlinedButton(
+                                onClick = { setExpanded = true },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            ) {
+                                Text(
+                                    text = "Set: $currentSetName",
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Icon(
+                                    imageVector = if (setExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                    contentDescription = "Select Set",
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                            DropdownMenu(expanded = setExpanded, onDismissRequest = { setExpanded = false }) {
+                                DropdownMenuItem(
+                                    text = { Text("All Sets") },
+                                    onClick = {
+                                        setExpanded = false
+                                        clearSetFilter(searchQuery, currentSet, onSearchQueryChange)
+                                    },
+                                )
+                                collectibleSets.forEach { set ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Text(set.name)
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Text(
+                                                    text = "(${set.memberItemsCount})",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                        },
+                                        onClick = {
+                                            setExpanded = false
+                                            applySetFilter(searchQuery, set.name, onSearchQueryChange)
                                         },
                                     )
                                 }
