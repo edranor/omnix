@@ -2059,8 +2059,8 @@ class PageVisualPreviewTest {
     }
 
     @Test
-    fun testPageVisualPreview_singleClickOnSelectedCatalogItemImage_triggersOnEdit() {
-        var editedElement: PageElementModel? = null
+    fun testPageVisualPreview_singleClickOnSelectedCatalogItemImage_triggersOnViewItemDetail() {
+        var viewedItemId: String? = null
         val itemElem =
             PageElementModel(
                 id = "elem_item_sel_edit",
@@ -2088,13 +2088,13 @@ class PageVisualPreviewTest {
                     ),
                 onLoadImageBlob = { null },
                 selectedElementId = "elem_item_sel_edit",
-                onEdit = { editedElement = it },
+                onViewItemDetail = { viewedItemId = it },
             )
         }
 
         composeTestRule.onNodeWithTag("preview_item_elem_item_sel_edit").performTouchInput { click() }
         composeTestRule.mainClock.advanceTimeBy(1000)
         composeTestRule.waitForIdle()
-        assertEquals("elem_item_sel_edit", editedElement?.id)
+        assertEquals("ref_img_1", viewedItemId)
     }
 }

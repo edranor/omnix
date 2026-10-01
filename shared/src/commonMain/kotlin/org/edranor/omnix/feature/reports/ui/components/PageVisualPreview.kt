@@ -1636,7 +1636,11 @@ fun PageVisualPreview(
                                                         },
                                                         onClick = {
                                                             if (selectedElementId == element.id) {
-                                                                onEdit?.invoke(element)
+                                                                if (refId != null && onViewItemDetail != null) {
+                                                                    onViewItemDetail(refId)
+                                                                } else {
+                                                                    onEdit?.invoke(element)
+                                                                }
                                                             } else {
                                                                 onSelectElement?.invoke(element.id)
                                                             }
@@ -1682,7 +1686,11 @@ fun PageVisualPreview(
                                                     enableLightbox = false,
                                                     onImageClick = {
                                                         if (selectedElementId == element.id) {
-                                                            onEdit?.invoke(element)
+                                                            if (refId != null && onViewItemDetail != null) {
+                                                                onViewItemDetail(refId)
+                                                            } else {
+                                                                onEdit?.invoke(element)
+                                                            }
                                                         } else {
                                                             onSelectElement?.invoke(element.id)
                                                         }

@@ -292,6 +292,41 @@ class PageElementsListTest {
     }
 
     @Test
+    fun testPageElementsList_singleClickOnSelectedItem_triggersOnViewItemDetail() {
+        var viewedItemId: String? = null
+        val itemElem =
+            PageElementModel(
+                id = "elem_select_stamp",
+                pageId = "page_1",
+                sequence = 1L,
+                elementType = PageElementType.ITEM,
+                referenceItemId = "ref_target",
+            )
+        val refItem =
+            ReferenceItemModel(
+                id = "ref_target",
+                title = "Penny Black",
+                catalogCode = "SG 1",
+            )
+
+        composeTestRule.setContent {
+            PageElementsList(
+                elements = listOf(itemElem),
+                itemDetails = mapOf("ref_target" to refItem),
+                onViewItemDetail = { viewedItemId = it },
+                onDelete = {},
+                onEdit = {},
+                selectedElementId = "elem_select_stamp",
+            )
+        }
+
+        composeTestRule.onNodeWithText("SG 1").performTouchInput { click() }
+        composeTestRule.mainClock.advanceTimeBy(1000)
+        composeTestRule.waitForIdle()
+        assertEquals("ref_target", viewedItemId)
+    }
+
+    @Test
     fun testPageElementsList_deleteButton_callsOnRequestDeleteWhenProvided() {
         var requestedDeleteId: String? = null
         var directDeleteId: String? = null

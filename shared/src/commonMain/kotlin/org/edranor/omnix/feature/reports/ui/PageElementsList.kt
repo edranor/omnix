@@ -215,7 +215,11 @@ fun PageElementsList(
                                     },
                                     onClick = {
                                         if (selectedElementId == element.id) {
-                                            onEdit(element)
+                                            if (element.elementType == PageElementType.ITEM && element.referenceItemId != null) {
+                                                onViewItemDetail(element.referenceItemId)
+                                            } else {
+                                                onEdit(element)
+                                            }
                                         } else {
                                             onSelectElement?.invoke(element.id)
                                         }
