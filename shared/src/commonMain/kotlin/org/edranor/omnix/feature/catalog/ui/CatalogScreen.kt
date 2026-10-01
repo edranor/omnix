@@ -63,6 +63,7 @@ import org.koin.compose.viewmodel.koinViewModel
  * @param onExportCsvRequested Callback invoked to export data to CSV.
  * @param onCloseRequest Callback invoked to request closing or exiting.
  * @param onQuickSwitch Callback invoked to quick switch databases.
+ * @param onBack Optional callback to navigate back to the previous screen.
  * @param onNavigateToSets Optional callback to navigate to sets screen.
  * @param initialSearchQuery Optional search query to filter catalog upon navigation.
  * @param initialCategoryId Optional category identifier to switch to upon navigation.
@@ -80,6 +81,7 @@ fun CatalogScreen(
     onExportCsvRequested: (String, String) -> Unit,
     onCloseRequest: () -> Unit = {},
     onQuickSwitch: () -> Unit = {},
+    onBack: (() -> Unit)? = null,
     onNavigateToSets: (() -> Unit)? = null,
     initialSearchQuery: String? = null,
     initialCategoryId: String? = null,
@@ -324,6 +326,7 @@ fun CatalogScreen(
                 },
                 collectibleSets = collectibleSets,
                 onNavigateToSets = onNavigateToSets,
+                onBack = onBack,
             )
         },
     ) { padding ->

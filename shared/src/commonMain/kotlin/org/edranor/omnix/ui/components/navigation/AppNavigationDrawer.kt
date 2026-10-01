@@ -144,7 +144,7 @@ fun AppNavigationDrawer(
                 HorizontalDivider()
                 NavigationDrawerItem(
                     label = { Text("Catalog") },
-                    selected = currentDestination == AppDestination.Catalog,
+                    selected = currentDestination is AppDestination.Catalog,
                     onClick = {
                         scope.launch { drawerState.close() }
                         onNavigate(AppDestination.Catalog)

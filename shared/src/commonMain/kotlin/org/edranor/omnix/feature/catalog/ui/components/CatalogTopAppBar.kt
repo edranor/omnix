@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ViewList
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.BookmarkAdd
@@ -94,6 +95,7 @@ fun CatalogTopAppBar(
     onExecuteBulkTool: (org.edranor.omnix.core.domain.tools.CustomTool) -> Unit = {},
     collectibleSets: List<CollectibleSetModel> = emptyList(),
     onNavigateToSets: (() -> Unit)? = null,
+    onBack: (() -> Unit)? = null,
 ) {
     var showCategoryDropdown by remember { mutableStateOf(false) }
 
@@ -155,8 +157,26 @@ fun CatalogTopAppBar(
             }
         },
         navigationIcon = {
-            IconButton(onClick = onOpenDrawer) {
-                Text(stringResource(Res.string.str_1), style = MaterialTheme.typography.titleLarge)
+            if (onBack != null) {
+                TooltipBox(
+                    positionProvider =
+                        TooltipDefaults.rememberTooltipPositionProvider(
+                            positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                        ),
+                    tooltip = { PlainTooltip { Text("Back") } },
+                    state = rememberTooltipState(),
+                ) {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = "Back",
+                        )
+                    }
+                }
+            } else {
+                IconButton(onClick = onOpenDrawer) {
+                    Text(stringResource(Res.string.str_1), style = MaterialTheme.typography.titleLarge)
+                }
             }
         },
         actions = {

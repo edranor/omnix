@@ -120,7 +120,11 @@ class SetsViewModel(
         data class SetEditingSet(val set: CollectibleSetModel?) : Intent
 
         /** Persist a new or modified collectible set. */
-        data class SaveSet(val set: CollectibleSetModel, val itemIds: List<String>? = null) : Intent
+        data class SaveSet(
+            val set: CollectibleSetModel,
+            val itemIds: List<String>? = null,
+            val openMembers: Boolean = false,
+        ) : Intent
 
         /** Delete a collectible set and associated member mappings/valuations. */
         data class DeleteSet(val id: String) : Intent
@@ -274,7 +278,7 @@ class SetsViewModel(
             is Intent.ConfirmCandidate -> confirmCandidate(intent.candidate, intent.itemIds)
             is Intent.DismissCandidate -> dismissCandidate(intent.candidate)
             is Intent.SetEditingSet -> _state.update { it.copy(isEditingSet = intent.set != null, editingSet = intent.set) }
-            is Intent.SaveSet -> saveSet(intent.set, intent.itemIds)
+            is Intent.SaveSet -> saveSet(intent.set, intent.itemIds, intent.openMembers)
             is Intent.DeleteSet -> deleteSet(intent.id)
             is Intent.SetAddingValuation -> _state.update { it.copy(isAddingValuation = intent.isAdding) }
             is Intent.SaveValuation -> saveValuation(intent.valuation, intent.publishToPriceHistory)
@@ -511,6 +515,7 @@ class SetsViewModel(
     private fun saveSet(
         set: CollectibleSetModel,
         itemIds: List<String>?,
+        openMembers: Boolean = false,
     ) {
         viewModelScope.launch(defaultDispatcher) {
             try {
@@ -520,7 +525,7 @@ class SetsViewModel(
                     setRepository.setItems(setId, itemIds)
                 }
                 _state.update { it.copy(isEditingSet = false, editingSet = null) }
-                if (wasSelected) {
+                if (wasSelected || openMembers) {
                     selectSet(setId)
                 }
             } catch (e: CancellationException) {

@@ -202,6 +202,12 @@ fun App(
                         is AppDestination.Catalog ->
                             CatalogScreen(
                                 onOpenDrawer = { scope.launch { drawerState.open() } },
+                                onBack =
+                                    if (dest.hasReturnPath) {
+                                        { navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog) }
+                                    } else {
+                                        null
+                                    },
                                 onViewItem = { itemId, edit ->
                                     navigationStack.navigateTo(AppDestination.ItemDetails(itemId, edit))
                                 },
@@ -266,6 +272,7 @@ fun App(
                                         AppDestination.Catalog(
                                             initialSearchQuery = "set:\"${set.name}\"",
                                             initialCategoryId = set.categoryId,
+                                            returnDestination = dest,
                                         ),
                                     )
                                 },

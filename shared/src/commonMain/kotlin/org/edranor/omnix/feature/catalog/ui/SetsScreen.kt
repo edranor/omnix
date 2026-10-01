@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -351,8 +352,13 @@ fun SetsScreen(
                     set = state.editingSet!!,
                     categories = state.categories,
                     countries = state.countries,
-                    onSave = { updatedSet ->
-                        viewModel.onIntent(SetsViewModel.Intent.SaveSet(updatedSet))
+                    onSave = { updatedSet, openMembers ->
+                        viewModel.onIntent(
+                            SetsViewModel.Intent.SaveSet(
+                                set = updatedSet,
+                                openMembers = openMembers,
+                            ),
+                        )
                     },
                     onDismiss = { viewModel.onIntent(SetsViewModel.Intent.SetEditingSet(null)) },
                 )
@@ -1702,7 +1708,7 @@ private fun EditSetDialog(
     set: CollectibleSetModel,
     categories: List<CategoryModel>,
     countries: List<org.edranor.omnix.feature.referencedata.domain.CountryModel>,
-    onSave: (CollectibleSetModel) -> Unit,
+    onSave: (CollectibleSetModel, Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var name by remember { mutableStateOf(set.name) }
@@ -1715,9 +1721,27 @@ private fun EditSetDialog(
     var endYearText by remember { mutableStateOf(set.endYear?.toString() ?: "") }
     var expectedCountText by remember { mutableStateOf(set.expectedItemsCount?.toString() ?: "") }
 
+    val buildUpdatedSet = {
+        set.copy(
+            name = name,
+            code = code.takeIf { it.isNotBlank() },
+            categoryId = selectedCategoryId,
+            countryId = selectedCountryId.takeIf { it.isNotBlank() },
+            setType = setType,
+            description = description.takeIf { it.isNotBlank() },
+            startYear = startYearText.toLongOrNull(),
+            endYear = endYearText.toLongOrNull(),
+            expectedItemsCount = expectedCountText.toLongOrNull(),
+        )
+    }
+
+    val isNew = set.id.isBlank()
+    val isSaveEnabled = name.isNotBlank()
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (set.id.isBlank()) "Create Set" else "Edit Set") },
+        modifier = Modifier.widthIn(min = 480.dp, max = 560.dp),
+        title = { Text(if (isNew) "Create Set" else "Edit Set") },
         text = {
             Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 OutlinedTextField(
@@ -1773,30 +1797,34 @@ private fun EditSetDialog(
             }
         },
         confirmButton = {
-            Button(
-                onClick = {
-                    onSave(
-                        set.copy(
-                            name = name,
-                            code = code.takeIf { it.isNotBlank() },
-                            categoryId = selectedCategoryId,
-                            countryId = selectedCountryId.takeIf { it.isNotBlank() },
-                            setType = setType,
-                            description = description.takeIf { it.isNotBlank() },
-                            startYear = startYearText.toLongOrNull(),
-                            endYear = endYearText.toLongOrNull(),
-                            expectedItemsCount = expectedCountText.toLongOrNull(),
-                        ),
-                    )
-                },
-                enabled = name.isNotBlank(),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Save")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                OutlinedButton(
+                    onClick = { onSave(buildUpdatedSet(), true) },
+                    enabled = isSaveEnabled,
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.List,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (isNew) "Save & Add Members" else "Save & Open Members")
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = onDismiss) {
+                        Text("Cancel")
+                    }
+                    Button(
+                        onClick = { onSave(buildUpdatedSet(), false) },
+                        enabled = isSaveEnabled,
+                    ) {
+                        Text("Save")
+                    }
+                }
             }
         },
     )

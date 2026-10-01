@@ -59,27 +59,44 @@ sealed class AppDestination {
      *
      * @property initialSearchQuery Optional search query to filter catalog upon navigation.
      * @property initialCategoryId Optional category identifier to switch to upon navigation.
+     * @property returnDestination Optional destination to return to when navigating back.
      */
     open class Catalog(
         open val initialSearchQuery: String? = null,
         open val initialCategoryId: String? = null,
+        open val returnDestination: AppDestination? = null,
     ) : AppDestination() {
-        companion object : Catalog(null, null)
+        companion object : Catalog(null, null, null)
+
+        /**
+         * Whether this catalog destination has initial query or category filter criteria.
+         */
+        val hasInitialFilter: Boolean
+            get() = initialSearchQuery != null || initialCategoryId != null
+
+        /**
+         * Whether navigating back from this catalog view should be enabled.
+         */
+        val hasReturnPath: Boolean
+            get() = returnDestination != null || hasInitialFilter
 
         override fun equals(other: Any?): Boolean {
             if (this === other) return true
             if (other !is Catalog) return false
             return initialSearchQuery == other.initialSearchQuery &&
-                initialCategoryId == other.initialCategoryId
+                initialCategoryId == other.initialCategoryId &&
+                returnDestination == other.returnDestination
         }
 
         override fun hashCode(): Int {
             var result = initialSearchQuery?.hashCode() ?: 0
             result = 31 * result + (initialCategoryId?.hashCode() ?: 0)
+            result = 31 * result + (returnDestination?.hashCode() ?: 0)
             return result
         }
 
-        override fun toString(): String = "Catalog(initialSearchQuery=$initialSearchQuery, initialCategoryId=$initialCategoryId)"
+        override fun toString(): String =
+            "Catalog(initialSearchQuery=$initialSearchQuery, initialCategoryId=$initialCategoryId, returnDestination=$returnDestination)"
     }
 
     /**
