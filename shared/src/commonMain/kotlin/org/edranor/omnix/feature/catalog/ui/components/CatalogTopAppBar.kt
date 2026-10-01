@@ -1,7 +1,9 @@
 package org.edranor.omnix.feature.catalog.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ViewList
@@ -36,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -99,42 +102,54 @@ fun CatalogTopAppBar(
             val activeCat = categories.find { it.id == activeCategoryId }
             val titleText = activeCat?.let { "Catalog - ${it.name}" } ?: "Catalog"
 
-            Box {
-                TextButton(onClick = { showCategoryDropdown = true }) {
-                    Text(
-                        titleText,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(stringResource(Res.string.str), color = MaterialTheme.colorScheme.onPrimaryContainer)
-                }
-
-                OmnixDropdownMenu(
-                    expanded = showCategoryDropdown,
-                    onDismissRequest = { showCategoryDropdown = false },
-                ) {
-                    categories.forEach { cat ->
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = cat.name,
-                                    fontWeight =
-                                        if (cat.id == activeCategoryId) {
-                                            FontWeight.Bold
-                                        } else {
-                                            null
-                                        },
-                                )
-                            },
-                            onClick = {
-                                onSetActiveCategory(cat.id)
-                                showCategoryDropdown = false
-                            },
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Box {
+                    TextButton(onClick = { showCategoryDropdown = true }) {
+                        Text(
+                            titleText,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
+                        Text(stringResource(Res.string.str), color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
+
+                    OmnixDropdownMenu(
+                        expanded = showCategoryDropdown,
+                        onDismissRequest = { showCategoryDropdown = false },
+                    ) {
+                        categories.forEach { cat ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = cat.name,
+                                        fontWeight =
+                                            if (cat.id == activeCategoryId) {
+                                                FontWeight.Bold
+                                            } else {
+                                                null
+                                            },
+                                    )
+                                },
+                                onClick = {
+                                    onSetActiveCategory(cat.id)
+                                    showCategoryDropdown = false
+                                },
+                            )
+                        }
                     }
                 }
+
+                SetSelectorChip(
+                    collectibleSets = collectibleSets,
+                    searchQuery = searchQuery,
+                    onSetSearchQuery = onSetSearchQuery,
+                    onNavigateToSets = onNavigateToSets,
+                )
             }
         },
         navigationIcon = {
@@ -143,13 +158,6 @@ fun CatalogTopAppBar(
             }
         },
         actions = {
-            SetSelectorChip(
-                collectibleSets = collectibleSets,
-                searchQuery = searchQuery,
-                onSetSearchQuery = onSetSearchQuery,
-                onNavigateToSets = onNavigateToSets,
-                modifier = Modifier.padding(end = 4.dp),
-            )
             DatasetSelectorChip(
                 savedDatasets = savedDatasets,
                 searchQuery = searchQuery,

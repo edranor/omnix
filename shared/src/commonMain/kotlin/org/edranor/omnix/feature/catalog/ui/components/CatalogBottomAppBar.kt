@@ -31,6 +31,7 @@ import org.edranor.omnix.theme.Dimens
  * @param totalCount Number of items matching current filters.
  * @param databaseTotalItems Total number of items in the database.
  * @param runningToolName Optional name of the currently running tool.
+ * @param collectibleSets Available collectible sets for active set identification.
  */
 @Composable
 fun CatalogBottomAppBar(
@@ -42,6 +43,7 @@ fun CatalogBottomAppBar(
     totalCount: Long,
     databaseTotalItems: Long,
     runningToolName: String? = null,
+    collectibleSets: List<org.edranor.omnix.feature.catalog.domain.CollectibleSetModel> = emptyList(),
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -53,14 +55,19 @@ fun CatalogBottomAppBar(
             modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).padding(horizontal = Dimens.paddingMedium),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val currentDataset = savedDatasets.find { it.queryString == searchQuery && searchQuery.isNotEmpty() }
+            val nonSetQuery = org.edranor.omnix.ui.components.removeSetFilter(searchQuery)
+            val currentDataset = savedDatasets.find { it.queryString == nonSetQuery && nonSetQuery.isNotEmpty() }
             val activeCat = categories.find { it.id == activeCategoryId }
+            val activeSet = org.edranor.omnix.ui.components.findActiveSet(collectibleSets, searchQuery)
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 val leftText =
                     buildString {
                         append("Data: $activeDatabaseName")
                         if (activeCat != null) {
                             append(" | ${activeCat.name}")
+                        }
+                        if (activeSet != null) {
+                            append(" | ${activeSet.name}")
                         }
                         if (currentDataset != null) {
                             append(" | ${currentDataset.name}")

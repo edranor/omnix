@@ -59,6 +59,8 @@ import org.edranor.omnix.feature.inventory.domain.LocationModel
 import org.edranor.omnix.feature.inventory.presentation.InventoryAllocationViewModel
 import org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel
 import org.edranor.omnix.feature.inventory.ui.InventoryAllocationDialog
+import org.edranor.omnix.ui.components.combineQueryWithSet
+import org.edranor.omnix.ui.components.extractSetToken
 import org.edranor.omnix.ui.components.removeSetFilter
 
 /**
@@ -239,12 +241,15 @@ fun InventoryDialogOrchestrator(
     )
 
     if (showAdvancedSearch) {
+        val nonSetQuery = removeSetFilter(searchQuery)
+        val setToken = extractSetToken(searchQuery)
         AdvancedSearchDialog(
-            initialQuery = searchQuery,
+            initialQuery = nonSetQuery,
             onDismissRequest = { onShowAdvancedSearchChange(false) },
             onApplyQuery = { queryStr ->
+                val compositeQuery = combineQueryWithSet(queryStr, setToken)
                 viewModel.processIntent(
-                    InventoryListViewModel.Intent.SetSearchQuery(queryStr),
+                    InventoryListViewModel.Intent.SetSearchQuery(compositeQuery),
                 )
                 onShowSearchBarChange(true)
             },

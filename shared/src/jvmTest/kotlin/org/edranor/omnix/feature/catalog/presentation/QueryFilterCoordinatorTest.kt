@@ -48,6 +48,21 @@ class QueryFilterCoordinatorTest {
     }
 
     @Test
+    fun testOnSearchQueryUpdated_excludesSetFromSearchChips() {
+        val initial = QueryFilterState(currentPage = 3)
+
+        // Only set filter: chips should be empty
+        val updatedSetOnly = coordinator.onSearchQueryUpdated(initial, "set:\"KGVI Definitives\"")
+        assertEquals("set:\"KGVI Definitives\"", updatedSetOnly.searchQuery)
+        assertTrue(updatedSetOnly.searchChips.isEmpty())
+
+        // Set + condition: only condition should be in searchChips
+        val updatedCombined = coordinator.onSearchQueryUpdated(initial, "set:\"KGVI Definitives\" AND year = 1950")
+        assertEquals("set:\"KGVI Definitives\" AND year = 1950", updatedCombined.searchQuery)
+        assertEquals(1, updatedCombined.searchChips.size)
+    }
+
+    @Test
     fun testOnSortQueryUpdated_parsesSortChipsAndResetsPage() {
         val initial = QueryFilterState(currentPage = 2)
         val updated = coordinator.onSortQueryUpdated(initial, "title ASC")

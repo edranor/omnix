@@ -226,6 +226,7 @@ fun InventoryListScreen(
                 totalCount = totalCount,
                 databaseTotalItems = databaseTotalItems,
                 runningToolName = viewState.runningToolName,
+                collectibleSets = collectibleSets,
             )
         },
         topBar = {
@@ -324,14 +325,17 @@ fun InventoryListScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 AnimatedVisibility(visible = showSearchBar) {
+                    val filterSearchQuery = org.edranor.omnix.ui.components.removeSetFilter(searchQuery)
+                    val setToken = org.edranor.omnix.ui.components.extractSetToken(searchQuery)
                     CatalogSearchBar(
-                        searchQuery = searchQuery,
+                        searchQuery = filterSearchQuery,
                         searchChips = viewState.searchChips,
                         searchModeRawText = searchModeRawText,
                         onSearchModeRawTextChange = { searchModeRawText = it },
-                        onSearchQueryChange = {
+                        onSearchQueryChange = { newFilterQuery ->
+                            val compositeQuery = org.edranor.omnix.ui.components.combineQueryWithSet(newFilterQuery, setToken)
                             viewModel.processIntent(
-                                InventoryListViewModel.Intent.SetSearchQuery(it),
+                                InventoryListViewModel.Intent.SetSearchQuery(compositeQuery),
                             )
                         },
                         onShowAdvancedSearch = { showAdvancedSearch = true },

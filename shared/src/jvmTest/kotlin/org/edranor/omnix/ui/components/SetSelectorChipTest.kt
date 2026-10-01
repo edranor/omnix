@@ -219,4 +219,32 @@ class SetSelectorChipTest {
             removeSetFilter(""),
         )
     }
+
+    @Test
+    fun testCombineQueryWithSet_variousCombinations() {
+        assertEquals(
+            "face_value_num < 24 AND set:\"KGVI\"",
+            combineQueryWithSet("face_value_num < 24", "set:\"KGVI\""),
+        )
+        assertEquals(
+            "set:\"KGVI\"",
+            combineQueryWithSet("", "set:\"KGVI\""),
+        )
+        assertEquals(
+            "set:\"KGVI\"",
+            combineQueryWithSet("   ", "set:\"KGVI\""),
+        )
+        assertEquals(
+            "face_value_num < 24",
+            combineQueryWithSet("face_value_num < 24", null),
+        )
+        assertEquals(
+            "face_value_num < 24",
+            combineQueryWithSet("face_value_num < 24", ""),
+        )
+        assertEquals(
+            "",
+            combineQueryWithSet("", null),
+        )
+    }
 }

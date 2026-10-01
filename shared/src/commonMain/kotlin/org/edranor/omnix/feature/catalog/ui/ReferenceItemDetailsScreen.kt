@@ -233,26 +233,32 @@ fun ReferenceItemDetailsScreen(
 
     Scaffold(
         bottomBar = {
+            val nonSetQuery = org.edranor.omnix.ui.components.removeSetFilter(searchQuery)
             val currentDataset =
                 savedDatasets.find { dataset ->
-                    if (searchQuery.isNotEmpty()) {
-                        dataset.queryString == searchQuery && (dataset.sortQuery.isNullOrEmpty() || dataset.sortQuery == sortQuery)
+                    if (nonSetQuery.isNotEmpty()) {
+                        dataset.queryString == nonSetQuery && (dataset.sortQuery.isNullOrEmpty() || dataset.sortQuery == sortQuery)
                     } else if (sortQuery.isNotEmpty()) {
                         dataset.queryString.isEmpty() && dataset.sortQuery == sortQuery
                     } else {
                         false
                     }
                 } ?: savedDatasets.find { dataset ->
-                    if (searchQuery.isNotEmpty()) {
-                        dataset.queryString == searchQuery
+                    if (nonSetQuery.isNotEmpty()) {
+                        dataset.queryString == nonSetQuery
                     } else {
                         false
                     }
                 }
             val activeCat = categories.find { it.id == activeCategoryId }
+            val activeSetName =
+                org.edranor.omnix.ui.components.extractSetToken(searchQuery)?.let { token ->
+                    token.replace(Regex("^(set|set_id):\\s*", RegexOption.IGNORE_CASE), "").trim().trim('"')
+                }
             org.edranor.omnix.feature.catalog.ui.components.ItemDetailsBottomAppBar(
                 activeDatabaseName = activeDatabaseName ?: "",
                 activeCategoryName = activeCat?.name?.takeIf { it.isNotBlank() },
+                activeSetName = activeSetName?.takeIf { it.isNotBlank() },
                 currentDatasetName = currentDataset?.name?.takeIf { it.isNotBlank() },
                 navState = navState,
                 totalCount = totalCount,

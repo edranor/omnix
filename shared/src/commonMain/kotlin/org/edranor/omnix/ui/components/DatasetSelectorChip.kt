@@ -103,9 +103,9 @@ fun DatasetSelectorChip(
 
     val border =
         when {
-            currentDataset != null -> BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f))
-            isFilterActive -> BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f))
-            else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+            currentDataset != null -> BorderStroke(0.5.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.4f))
+            isFilterActive -> BorderStroke(0.5.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.4f))
+            else -> BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
         }
 
     val labelText =

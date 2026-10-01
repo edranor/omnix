@@ -18,6 +18,7 @@
 package org.edranor.omnix.feature.reports.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -47,6 +48,8 @@ import org.edranor.omnix.feature.catalog.ui.components.CatalogSearchBar
 import org.edranor.omnix.feature.catalog.ui.components.CatalogSortBar
 import org.edranor.omnix.ui.components.applySetFilter
 import org.edranor.omnix.ui.components.clearSetFilter
+import org.edranor.omnix.ui.components.combineQueryWithSet
+import org.edranor.omnix.ui.components.extractSetToken
 import org.edranor.omnix.ui.components.findActiveSet
 import org.edranor.omnix.ui.components.pageUpDownScroll
 import org.edranor.omnix.ui.components.removeSetFilter
@@ -114,7 +117,8 @@ fun CatalogPickerDialog(
     var showAdvancedSort by remember { mutableStateOf(false) }
     val searchChips =
         remember(searchQuery) {
-            QueryChipHelper.parseSearchChips(searchQuery)
+            val nonSetQuery = removeSetFilter(searchQuery)
+            QueryChipHelper.parseSearchChips(nonSetQuery)
         }
     val sortChips =
         remember(sortQuery) {
@@ -192,6 +196,7 @@ fun CatalogPickerDialog(
                             OutlinedButton(
                                 onClick = { setExpanded = true },
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
                             ) {
                                 Text(
                                     text = "Set: $currentSetName",
@@ -244,6 +249,7 @@ fun CatalogPickerDialog(
                             OutlinedButton(
                                 onClick = { expanded = true },
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
                             ) {
                                 Text(
                                     text = "Filter: $currentDatasetName",
@@ -281,12 +287,17 @@ fun CatalogPickerDialog(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 AnimatedVisibility(visible = showSearchBar) {
+                    val filterSearchQuery = removeSetFilter(searchQuery)
+                    val setToken = extractSetToken(searchQuery)
                     CatalogSearchBar(
-                        searchQuery = searchQuery,
+                        searchQuery = filterSearchQuery,
                         searchChips = searchChips,
                         searchModeRawText = searchModeRawText,
                         onSearchModeRawTextChange = { searchModeRawText = it },
-                        onSearchQueryChange = onSearchQueryChange,
+                        onSearchQueryChange = { newFilterQuery ->
+                            val compositeQuery = combineQueryWithSet(newFilterQuery, setToken)
+                            onSearchQueryChange(compositeQuery)
+                        },
                         onShowAdvancedSearch = { showAdvancedSearch = true },
                         onClose = { showSearchBar = false },
                     )
@@ -305,15 +316,21 @@ fun CatalogPickerDialog(
                 }
 
                 if (showAdvancedSearch) {
+                    val nonSetQuery = removeSetFilter(searchQuery)
+                    val setToken = extractSetToken(searchQuery)
                     AdvancedSearchDialog(
-                        initialQuery = searchQuery,
+                        initialQuery = nonSetQuery,
                         onDismissRequest = { showAdvancedSearch = false },
                         onApplyQuery = { queryStr ->
-                            onSearchQueryChange(queryStr)
+                            val compositeQuery = combineQueryWithSet(queryStr, setToken)
+                            onSearchQueryChange(compositeQuery)
                             showAdvancedSearch = false
                         },
                         fetchSuggestions = fetchSuggestions,
-                        fetchMatchCount = fetchMatchCount,
+                        fetchMatchCount = { query ->
+                            val compositeQuery = combineQueryWithSet(query, setToken)
+                            fetchMatchCount?.invoke(compositeQuery) ?: 0L
+                        },
                         dynamicDetailFields = effectiveDynamicDetails,
                         showInventoryFields = false,
                     )

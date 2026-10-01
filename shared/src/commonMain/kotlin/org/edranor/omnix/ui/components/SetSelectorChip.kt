@@ -92,9 +92,9 @@ fun SetSelectorChip(
 
     val border =
         if (isSetActive) {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
+            BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
         } else {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+            BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
         }
 
     val labelText =
@@ -290,4 +290,23 @@ internal fun clearSetFilter(
     onSetSearchQuery: (String) -> Unit,
 ) {
     onSetSearchQuery(removeSetFilter(currentQuery))
+}
+
+/**
+ * Combines an ad-hoc or saved filter query with an active set token.
+ *
+ * @param filterQuery Filter criteria without set clause.
+ * @param setToken Active set clause (e.g. `set:"..."`).
+ * @return Composite query string.
+ */
+internal fun combineQueryWithSet(
+    filterQuery: String,
+    setToken: String?,
+): String {
+    val cleanFilter = filterQuery.trim()
+    return when {
+        setToken.isNullOrBlank() -> cleanFilter
+        cleanFilter.isBlank() -> setToken
+        else -> "$cleanFilter AND $setToken"
+    }
 }

@@ -239,6 +239,7 @@ fun CatalogScreen(
                 totalCount = totalCount,
                 databaseTotalItems = databaseTotalItems,
                 runningToolName = state.runningToolName,
+                collectibleSets = collectibleSets,
             )
         },
         topBar = {
@@ -294,9 +295,10 @@ fun CatalogScreen(
                         if (csvContent != null) {
                             val catName = categories.find { it.id == activeCategoryId }?.name ?: "export"
                             val timestamp = org.edranor.omnix.core.utils.getFormattedTimestamp()
+                            val nonSetQuery = org.edranor.omnix.ui.components.removeSetFilter(searchQuery)
                             val currentDataset =
                                 savedDatasets.find {
-                                    it.queryString == searchQuery && searchQuery.isNotEmpty()
+                                    it.queryString == nonSetQuery && nonSetQuery.isNotEmpty()
                                 }
                             val fileName =
                                 if (currentDataset != null) {
@@ -330,14 +332,17 @@ fun CatalogScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 androidx.compose.animation.AnimatedVisibility(visible = showSearchBar) {
+                    val filterSearchQuery = org.edranor.omnix.ui.components.removeSetFilter(searchQuery)
+                    val setToken = org.edranor.omnix.ui.components.extractSetToken(searchQuery)
                     org.edranor.omnix.feature.catalog.ui.components.CatalogSearchBar(
-                        searchQuery = searchQuery,
+                        searchQuery = filterSearchQuery,
                         searchChips = state.searchChips,
                         searchModeRawText = searchModeRawText,
                         onSearchModeRawTextChange = { searchModeRawText = it },
-                        onSearchQueryChange = {
+                        onSearchQueryChange = { newFilterQuery ->
+                            val compositeQuery = org.edranor.omnix.ui.components.combineQueryWithSet(newFilterQuery, setToken)
                             viewModel.processIntent(
-                                org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSearchQuery(it),
+                                org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSearchQuery(compositeQuery),
                             )
                         },
                         onShowAdvancedSearch = { showAdvancedSearch = true },

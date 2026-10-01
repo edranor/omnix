@@ -20,6 +20,7 @@ package org.edranor.omnix.feature.catalog.presentation
 import org.edranor.omnix.domain.query.SortExpr
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.QueryChipHelper
+import org.edranor.omnix.ui.components.removeSetFilter
 
 /**
  * State representing search, sort, and category filter configurations.
@@ -62,7 +63,8 @@ class QueryFilterCoordinator(
         query: String,
         persist: Boolean = true,
     ): QueryFilterState {
-        val searchChips = QueryChipHelper.parseSearchChips(query)
+        val nonSetQuery = removeSetFilter(query)
+        val searchChips = QueryChipHelper.parseSearchChips(nonSetQuery)
         if (persist) {
             settingsRepository?.updateLastSearchQuery(query)
         }
@@ -168,12 +170,13 @@ class QueryFilterCoordinator(
         val cat = settingsRepository?.lastActiveCategoryId?.value?.takeIf { it.isNotBlank() }
         val search = settingsRepository?.lastSearchQuery?.value?.takeIf { it.isNotBlank() } ?: ""
         val sort = settingsRepository?.lastSortQuery?.value?.takeIf { it.isNotBlank() } ?: ""
+        val nonSetSearch = removeSetFilter(search)
         return QueryFilterState(
             searchQuery = search,
             sortQuery = sort,
             activeCategoryId = cat,
             currentPage = 0,
-            searchChips = if (search.isNotBlank()) QueryChipHelper.parseSearchChips(search) else emptyList(),
+            searchChips = if (nonSetSearch.isNotBlank()) QueryChipHelper.parseSearchChips(nonSetSearch) else emptyList(),
             sortChips = if (sort.isNotBlank()) QueryChipHelper.parseSortChips(sort) else emptyList(),
         )
     }

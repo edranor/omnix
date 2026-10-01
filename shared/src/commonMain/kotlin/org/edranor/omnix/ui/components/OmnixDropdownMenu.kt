@@ -63,10 +63,6 @@ fun OmnixDropdownMenu(
                     elevation = 8.dp,
                     shape = RoundedCornerShape(8.dp),
                 )
-                .border(
-                    BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
-                    shape = RoundedCornerShape(8.dp),
-                )
                 .then(modifier),
         offset = offset,
         scrollState = scrollState,
@@ -74,7 +70,7 @@ fun OmnixDropdownMenu(
         shape = RoundedCornerShape(8.dp),
         containerColor = MaterialTheme.colorScheme.surface,
         shadowElevation = 8.dp,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
         content = content,
     )
 }

@@ -14,6 +14,8 @@ import org.edranor.omnix.feature.catalog.ui.AdvancedSearchDialog
 import org.edranor.omnix.feature.catalog.ui.AdvancedSortDialog
 import org.edranor.omnix.feature.catalog.ui.SaveDatasetDialog
 import org.edranor.omnix.feature.catalog.ui.dialogs.*
+import org.edranor.omnix.ui.components.combineQueryWithSet
+import org.edranor.omnix.ui.components.extractSetToken
 import org.edranor.omnix.ui.components.removeSetFilter
 
 /**
@@ -50,15 +52,21 @@ fun CatalogDialogOrchestrator(
     val totalCount = state.totalItems
 
     if (showAdvancedSearch) {
+        val nonSetQuery = removeSetFilter(searchQuery)
+        val setToken = extractSetToken(searchQuery)
         AdvancedSearchDialog(
-            initialQuery = searchQuery,
+            initialQuery = nonSetQuery,
             onDismissRequest = { onShowAdvancedSearchChange(false) },
             onApplyQuery = { queryStr ->
-                viewModel.setSearchQuery(queryStr)
+                val compositeQuery = combineQueryWithSet(queryStr, setToken)
+                viewModel.setSearchQuery(compositeQuery)
                 onShowSearchBarChange(true)
             },
             fetchSuggestions = { field, query -> viewModel.getFieldSuggestions(field, query) },
-            fetchMatchCount = { query -> viewModel.getMatchCount(query) },
+            fetchMatchCount = { query ->
+                val compositeQuery = combineQueryWithSet(query, setToken)
+                viewModel.getMatchCount(compositeQuery)
+            },
             dynamicDetailFields = dynamicDetails,
         )
     }

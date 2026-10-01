@@ -36,6 +36,7 @@ import org.edranor.omnix.feature.catalog.presentation.NavigationState
  * @param onPrevious Callback invoked to navigate to the previous item.
  * @param onNext Callback invoked to navigate to the next item.
  * @param runningToolName Optional name of the currently running tool.
+ * @param activeSetName Optional name of the currently active set.
  */
 @Composable
 fun ItemDetailsBottomAppBar(
@@ -49,6 +50,7 @@ fun ItemDetailsBottomAppBar(
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     runningToolName: String? = null,
+    activeSetName: String? = null,
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -66,6 +68,7 @@ fun ItemDetailsBottomAppBar(
                     buildString {
                         append("Data: $activeDatabaseName")
                         if (!activeCategoryName.isNullOrBlank()) append(" | $activeCategoryName")
+                        if (!activeSetName.isNullOrBlank()) append(" | $activeSetName")
                         if (!currentDatasetName.isNullOrBlank()) append(" | $currentDatasetName")
                     }
                 Text(
