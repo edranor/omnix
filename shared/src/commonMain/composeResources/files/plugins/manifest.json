@@ -59,7 +59,11 @@
     "hook": "MANUAL",
     "showInRowMenu": true,
     "files": [
-      "sample_plugin.py"
+      "sample_plugin.py",
+      "README.md",
+      "samples/sample_plugin.py",
+      "samples/sample_plugin.js",
+      "samples/sample_plugin.sh"
     ]
   }
 ]

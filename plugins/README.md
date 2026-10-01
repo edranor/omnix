@@ -1,124 +1,42 @@
-# Omnix Local Plugins
+# Omnix Plugins & Test Suite
 
-Omnix supports an advanced **Two-Way Plugin Architecture**, allowing you to execute external scripts seamlessly from any item's detail view, or in bulk across multiple selected items.
+This directory contains the developer test harness and runners for Omnix local plugins.
 
-> [!NOTE]
-> **Two-Way Local Plugins vs. Custom Importer Plugins**:
-> - **Two-Way Local Plugins** (described in this document) run as standalone external OS processes (Python, Node.js, Shell, etc.) communicating via `stdin`/`stdout` JSON pipes. They are used to enrich, inspect, or bulk-update existing catalog items.
-> - **Custom Importer Plugins** (configured in **Settings > Importers**) are lightweight JavaScript scripts executed directly within Omnix's embedded **QuickJS runtime** to parse arbitrary CSV files into Omnix JSON during dataset imports.
+## Architecture & Canonical Locations
 
-Plugins can be written in any language (Python, Node.js, Bash, Rust, Go, etc.) as long as they can read JSON from standard input (`stdin`) and write a JSON response to standard output (`stdout`).
+To ensure zero-configuration, 1-click installation on desktop and consistent distribution across platforms:
+- **Canonical Bundled Plugins**: Reside in [`shared/src/commonMain/composeResources/files/plugins/`](../shared/src/commonMain/composeResources/files/plugins/).
+- **Automatic Deployment**: On startup, `BundledPluginsManager` unpacks bundled plugins into the user's local application directory (`~/Documents/Omnix/Config/Plugins/`).
+- **Plugins Documentation**: See [`shared/src/commonMain/composeResources/files/plugins/README.md`](../shared/src/commonMain/composeResources/files/plugins/README.md) for the complete user & developer guide on Two-Way JSON stdio plugins, reactive event hooks, and report triggers.
 
-## The Data Protocol
+## Directory Structure
 
-When a plugin is executed, Omnix passes the selected item(s) to the plugin's `stdin`. To support both single-item and bulk execution uniformly, your plugin should be prepared to receive either a single JSON object (one item) or a JSON array of objects (multiple items).
-
-### Expected Output Format
-
-Your plugin must output a JSON response containing the updates. The recommended approach is to use the `UPDATE_ITEMS` action with the `bulkUpdates` dictionary, which maps item IDs to their respective updated fields.
-
-```json
-{
-  "success": true,
-  "action": "UPDATE_ITEMS",
-  "displayMessage": "Successfully processed the items.",
-  "bulkUpdates": {
-    "item-uuid-1": {
-      "face_value": "2/6",
-      "PluginTest": "This goes into the details map."
-    },
-    "item-uuid-2": {
-      "face_value": "1/2"
-    }
-  },
-  "trigger_reports": [
-    "WEB_SHOWCASE",
-    "Self-Contained Web Showcase",
-    {
-      "report": "INVENTORY_JSON",
-      "parameters": {
-        "redact_financials": false
-      }
-    }
-  ]
-}
+```
+plugins/
+├── README.md               # This file
+├── run_tests.py            # Python test suite runner
+└── tests/                  # Automated tests targeting canonical Compose Resources plugins
+    ├── test_british_penny_fix.py
+    ├── test_event_hook_tester.py
+    └── test_pre_decimal_converter.py
 ```
 
-*Note: Any fields you return in the updates dictionary that match native core fields (like `face_value_num` or `face_value`) will update the native database columns. Any unrecognized fields will automatically be merged into the item's dynamic JSON `details` map.*
+## Running Plugin Tests
 
-### Triggering Reports from Plugins
-Plugins can request reports to be generated automatically upon completion by declaring `trigger_reports` (or `triggerReports`).
-- Target reports can be specified by programmatic `code` (e.g. `"WEB_SHOWCASE"`), display `name`, or internal `id`.
-- Reports can be parameterized individually via an object: `{"report": "CODE", "parameters": {...}}`.
-- Target reports must have **Allow execution from plugins and scripts** enabled in their trigger configuration.
+Run all plugin unit tests using the test runner:
 
----
+```bash
+python3 plugins/run_tests.py
+```
 
-## Bundled Built-in Plugins (1-Click Install)
+Or run via `unittest` discovery directly:
 
-Omnix comes bundled with core plugins stored in application resources. On application startup, Omnix automatically extracts them to your local `Documents/Omnix/Config/Plugins/` directory without overwriting local modifications.
+```bash
+python3 -m unittest discover -s plugins/tests -p "test_*.py"
+```
 
-To activate any of these plugins:
-1. Open **Settings > Tools**.
-2. Click **Install Built-in Plugin**.
-3. Click **Install** next to the desired tool:
-   - **Mobile Camera Bridge (`mobile_bridge/capture_image.py`)**: Smartphone photo capture bridge with QR code pairing, Rule of Thirds grid, and OpenCV contour deskew & crop. (Install Python packages from `mobile_bridge/requirements.txt`).
-   - **Event Hook Tester (`event_hook_tester.py`)**: Tests reactive event triggers and inspects event metadata and database item records.
-   - **British Penny Fixer (`british_penny_fix.py`)**: Automatically standardizes British Victorian penny denominations and catalog designations.
-   - **Pre-Decimal Currency Converter (`pre_decimal_converter.py`)**: Normalizes historical British notation (`2'6s` &rarr; `2/6d`, `6p` &rarr; `6d`) and calculates numeric pence (`face_value_num`).
-   - **Sample Python Plugin (`sample_plugin.py`)**: Clean boilerplate demonstrating stdin/stdout JSON IPC.
+To run tests against an installed or custom plugins directory instead of Compose Resources:
 
-If you ever wish to revert any bundled scripts to factory defaults, click **Restore Plugin Files** in the same dialog.
-
----
-
-## Reactive Event Hooks & Environment Variables
-
-When a plugin is assigned a lifecycle hook (`ON_ITEM_UPDATED`, `ON_IMAGE_CHANGED`, `ON_ITEM_IMPORTED`, `ON_REPORT_COMPLETED`, `ON_BACKUP_COMPLETED`), Omnix executes the plugin in the background when the corresponding domain event occurs.
-
-### Environment Variables
-Omnix sets the following environment variables for child processes:
-- `OMNIX_EVENT_NAME`: Name of the triggering domain event (e.g. `ITEM_UPDATED`, `IMAGE_CHANGED`).
-- `OMNIX_HOOK_NAME`: Name of the registered hook (e.g. `ON_ITEM_UPDATED`).
-- `OMNIX_ITEM_ID`: Target item identifier (if applicable).
-- `OMNIX_CATEGORY_ID`: Category identifier of the target item.
-- `OMNIX_DB_PATH`: Path to the active SQLite database file.
-
-### Argument Placeholders & Quoting
-Command arguments support placeholder replacement:
-- `--event {event}` &rarr; substituted with `OMNIX_EVENT_NAME`
-- `--item {item_id}` &rarr; substituted with `OMNIX_ITEM_ID`
-- `--hook {hook}` &rarr; substituted with `OMNIX_HOOK_NAME`
-
-Omnix's argument tokenizer preserves single and double quotes, allowing arguments like `--dir "My Collection/Images"` to be passed safely without breaking on spaces.
-
----
-
-## Included Samples
-Inside the `samples/` directory and `plugins/` root:
-- `event_hook_tester.py` (Python 3): Tests reactive event-driven hooks.
-- `samples/sample_plugin.py` (Python 3): Standard two-way JSON stdio plugin.
-- `samples/sample_plugin.js` (Node.js): JavaScript two-way plugin.
-- `samples/sample_plugin.sh` (Bash & jq): Shell two-way plugin.
-
----
-
-## How to Configure a Custom Plugin Manually
-
-To register your own custom plugin (such as the Node.js sample) manually:
-
-1. **Open Omnix Settings**: Navigate to **Settings > Tools**.
-2. **Add a New Tool**: Click the **Add Tool** button.
-3. **Configure the Tool**:
-   - **Name**: Enter a human-readable name for your tool (e.g., `Node.js Sample Plugin`).
-   - **Type**: Select **Local Plugin** from the dropdown menu.
-   - **Executable Path**: Enter the path to your interpreter or executable (`/usr/bin/python3`, `/usr/bin/node`, etc.).
-   - **Arguments**: Enter the script name or relative path inside `Documents/Omnix/Config/Plugins/` (e.g. `my_script.py`).
-4. **Save**: Click **Save** to apply your changes.
-
-## Testing Your Plugin
-1. Navigate to the **Catalog** screen.
-2. For single-item execution: Click an item and select the tool from the Details view toolbar (or row context menu).
-3. For bulk execution: Check multiple items in the Table view, click the **Bulk Actions** menu, and select your plugin.
-
-The Omnix UI displays a loading indicator while the script runs in the background. Once the script finishes, a notification appears with `displayMessage`, and the catalog/details view refreshes automatically.
+```bash
+OMNIX_PLUGINS_DIR="$HOME/Documents/Omnix/Config/Plugins" python3 plugins/run_tests.py
+```

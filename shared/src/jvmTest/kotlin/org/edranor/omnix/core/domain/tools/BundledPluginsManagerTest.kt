@@ -157,6 +157,16 @@ class BundledPluginsManagerTest {
             val reqsFile = File(mobileBridgeDir, "requirements.txt")
             assertTrue(reqsFile.exists(), "requirements.txt should exist")
             assertTrue(reqsFile.readText().contains("fastapi"))
+
+            val readmeFile = File(tempDir, "README.md")
+            assertTrue(readmeFile.exists(), "README.md should exist")
+            assertTrue(readmeFile.readText().contains("Omnix Local Plugins"))
+
+            val samplesDir = File(tempDir, "samples")
+            assertTrue(samplesDir.exists(), "samples directory should exist")
+            assertTrue(File(samplesDir, "sample_plugin.py").exists(), "samples/sample_plugin.py should exist")
+            assertTrue(File(samplesDir, "sample_plugin.js").exists(), "samples/sample_plugin.js should exist")
+            assertTrue(File(samplesDir, "sample_plugin.sh").exists(), "samples/sample_plugin.sh should exist")
         }
 
     @Test

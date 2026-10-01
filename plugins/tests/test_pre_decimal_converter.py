@@ -2,11 +2,28 @@ import unittest
 import json
 import subprocess
 import os
+from pathlib import Path
+
+DEFAULT_PLUGIN_DIR = (
+    Path(__file__).resolve().parent.parent.parent
+    / "shared"
+    / "src"
+    / "commonMain"
+    / "composeResources"
+    / "files"
+    / "plugins"
+)
+PLUGIN_DIR = Path(os.environ.get("OMNIX_PLUGINS_DIR", str(DEFAULT_PLUGIN_DIR)))
 
 class TestPreDecimalConverter(unittest.TestCase):
     def run_plugin(self, input_data):
-        plugin_path = os.path.join(os.path.dirname(__file__), 'pre_decimal_converter.py')
-        p = subprocess.Popen(['python3', plugin_path], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        plugin_path = PLUGIN_DIR / 'pre_decimal_converter.py'
+        p = subprocess.Popen(
+            ['python3', str(plugin_path)],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE
+        )
         out, err = p.communicate(json.dumps(input_data).encode('utf-8'))
         self.assertEqual(p.returncode, 0, f"Plugin failed with error: {err.decode('utf-8')}")
         return json.loads(out.decode('utf-8'))

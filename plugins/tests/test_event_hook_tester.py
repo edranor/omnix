@@ -6,10 +6,21 @@ import sqlite3
 import tempfile
 from pathlib import Path
 
+DEFAULT_PLUGIN_DIR = (
+    Path(__file__).resolve().parent.parent.parent
+    / "shared"
+    / "src"
+    / "commonMain"
+    / "composeResources"
+    / "files"
+    / "plugins"
+)
+PLUGIN_DIR = Path(os.environ.get("OMNIX_PLUGINS_DIR", str(DEFAULT_PLUGIN_DIR)))
+
 class TestEventHookTester(unittest.TestCase):
     def setUp(self):
-        self.plugin_path = os.path.join(os.path.dirname(__file__), 'event_hook_tester.py')
-        self.log_file = os.path.join(os.path.dirname(__file__), 'omnix_events.log')
+        self.plugin_path = str(PLUGIN_DIR / 'event_hook_tester.py')
+        self.log_file = str(PLUGIN_DIR / 'omnix_events.log')
         if os.path.exists(self.log_file):
             os.remove(self.log_file)
 
