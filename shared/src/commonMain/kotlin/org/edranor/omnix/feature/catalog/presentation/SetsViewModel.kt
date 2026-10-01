@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetItemModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetValuationModel
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.catalog.domain.SetCompletenessEvaluator
 import org.edranor.omnix.feature.catalog.domain.SetCompletenessResult
@@ -71,6 +72,9 @@ data class SetsViewState(
     val isAddingValuation: Boolean = false,
     val savedDatasets: List<SavedDatasetModel> = emptyList(),
     val isAddFromDatasetDialogOpen: Boolean = false,
+    val isAddItemsDialogOpen: Boolean = false,
+    val candidateItems: List<ReferenceItemModel> = emptyList(),
+    val isLoadingCandidates: Boolean = false,
     val statusMessage: String? = null,
     val baseCurrency: String = "USD",
     val currencies: List<CurrencyModel> = emptyList(),
@@ -150,6 +154,19 @@ class SetsViewModel(
 
         /** Add reference items matching a saved dataset to the specified set. */
         data class AddItemsFromDataset(val setId: String, val dataset: SavedDatasetModel) : Intent
+
+        /** Toggle the unified item picker dialog visibility. */
+        data class SetAddingItems(val isOpen: Boolean) : Intent
+
+        /** Search or filter candidate items for the item picker. */
+        data class LoadCandidateItems(
+            val categoryId: String?,
+            val filterQuery: String? = null,
+            val sortQuery: String? = null,
+        ) : Intent
+
+        /** Add multiple reference items to a set. */
+        data class AddItemsToSet(val setId: String, val referenceItemIds: List<String>) : Intent
 
         /** Dismiss the current status message dialog. */
         data object ClearStatusMessage : Intent
@@ -272,6 +289,17 @@ class SetsViewModel(
                 _state.update { it.copy(isAddFromDatasetDialogOpen = intent.isOpen) }
             }
             is Intent.AddItemsFromDataset -> addItemsFromDataset(intent.setId, intent.dataset)
+            is Intent.SetAddingItems -> {
+                if (intent.isOpen) {
+                    loadDatasets()
+                    loadCandidateItems(_state.value.selectedSet?.categoryId)
+                }
+                _state.update { it.copy(isAddItemsDialogOpen = intent.isOpen) }
+            }
+            is Intent.LoadCandidateItems -> {
+                loadCandidateItems(intent.categoryId, intent.filterQuery, intent.sortQuery)
+            }
+            is Intent.AddItemsToSet -> addItemsToSet(intent.setId, intent.referenceItemIds)
             is Intent.ClearStatusMessage -> _state.update { it.copy(statusMessage = null) }
             is Intent.Refresh -> loadSets(_state.value.selectedCategoryId)
         }
@@ -714,6 +742,75 @@ class SetsViewModel(
                     throw e
                 } catch (e: Exception) {
                     // Non-critical metadata
+                }
+            }
+        }
+    }
+
+    private fun loadCandidateItems(
+        categoryId: String?,
+        filterQuery: String? = null,
+        sortQuery: String? = null,
+    ) {
+        viewModelScope.launch(defaultDispatcher) {
+            try {
+                _state.update { it.copy(isLoadingCandidates = true) }
+                val targetCategory = categoryId?.takeIf { it.isNotBlank() } ?: _state.value.selectedCategoryId
+                val query = filterQuery ?: ""
+                val items =
+                    referenceItemsRepository?.searchReferenceItemsPaged(
+                        query = query,
+                        limit = 2000L,
+                        offset = 0L,
+                        categoryId = targetCategory,
+                        sortQuery = sortQuery,
+                    )?.firstOrNull() ?: emptyList()
+
+                _state.update {
+                    it.copy(
+                        candidateItems = items,
+                        isLoadingCandidates = false,
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(
+                        isLoadingCandidates = false,
+                        appError = "Failed to load catalog items: ${e.message}",
+                    )
+                }
+            }
+        }
+    }
+
+    private fun addItemsToSet(
+        setId: String,
+        referenceItemIds: List<String>,
+    ) {
+        if (referenceItemIds.isEmpty()) return
+        viewModelScope.launch(defaultDispatcher) {
+            try {
+                _state.update { it.copy(isLoading = true, isAddItemsDialogOpen = false) }
+                referenceItemIds.forEach { itemId ->
+                    setRepository.addItemToSet(setId, itemId)
+                }
+                selectSet(setId)
+                _state.update {
+                    it.copy(
+                        isLoading = false,
+                        statusMessage = "Added ${referenceItemIds.size} item(s) to set.",
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update {
+                    it.copy(
+                        isLoading = false,
+                        appError = "Failed to add items to set: ${e.message}",
+                    )
                 }
             }
         }

@@ -460,4 +460,38 @@ class SetsViewModelTest {
             val missing = vmWithImages.loadImageBlob("non_existent_id")
             assertNull(missing)
         }
+
+    @Test
+    fun testUnifiedItemPickerLoadAndAddItems() =
+        runTest {
+            val set = CollectibleSetModel(id = "set_picker_test", categoryId = "cat1", name = "Test Picker")
+            viewModel.onIntent(SetsViewModel.Intent.SaveSet(set))
+            viewModel.onIntent(SetsViewModel.Intent.SelectSet("set_picker_test"))
+
+            // Open picker
+            viewModel.onIntent(SetsViewModel.Intent.SetAddingItems(true))
+            var state = viewModel.state.value
+            assertTrue(state.isAddItemsDialogOpen)
+            assertFalse(state.candidateItems.isEmpty())
+
+            // Filter candidates
+            viewModel.onIntent(
+                SetsViewModel.Intent.LoadCandidateItems(
+                    categoryId = "cat1",
+                    filterQuery = "title LIKE '%Wilding%'",
+                ),
+            )
+            state = viewModel.state.value
+            assertTrue(state.candidateItems.all { it.title.contains("Wilding") })
+
+            // Add selected items to set
+            val selectedIds = state.candidateItems.map { it.id }
+            viewModel.onIntent(SetsViewModel.Intent.AddItemsToSet("set_picker_test", selectedIds))
+
+            state = viewModel.state.value
+            assertFalse(state.isAddItemsDialogOpen)
+            assertEquals(selectedIds.size, state.selectedSetItems.size)
+            assertNotNull(state.statusMessage)
+            assertTrue(state.statusMessage.contains("Added ${selectedIds.size} item(s)"))
+        }
 }

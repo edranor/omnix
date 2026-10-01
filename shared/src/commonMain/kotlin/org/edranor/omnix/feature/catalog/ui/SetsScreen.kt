@@ -51,12 +51,12 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Inventory
 import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -97,12 +97,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetItemModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetValuationModel
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.catalog.domain.SetCompletenessEvaluator
 import org.edranor.omnix.feature.catalog.domain.SetCompletenessResult
@@ -281,8 +283,8 @@ fun SetsScreen(
                     allocatedValues = state.allocatedValues,
                     onClose = { viewModel.onIntent(SetsViewModel.Intent.SelectSet(null)) },
                     onRemoveItem = { viewModel.onIntent(SetsViewModel.Intent.RemoveItemFromSet(selSet.id, it)) },
-                    onOpenAddFromDataset = {
-                        viewModel.onIntent(SetsViewModel.Intent.SetAddingFromDataset(true))
+                    onOpenAddItems = {
+                        viewModel.onIntent(SetsViewModel.Intent.SetAddingItems(true))
                     },
                     onLoadImageBlob = onLoadImageBlob,
                     onViewInCatalog = onViewInCatalog,
@@ -348,18 +350,34 @@ fun SetsScreen(
                 )
             }
 
-            // Add Items from Dataset Dialog
-            if (state.isAddFromDatasetDialogOpen && state.selectedSet != null) {
-                val targetCategory = state.selectedSet!!.categoryId
-                val filteredDatasets =
-                    state.savedDatasets.filter { it.categoryId.isBlank() || it.categoryId == targetCategory }
-                        .ifEmpty { state.savedDatasets }
-                AddFromDatasetDialog(
-                    datasets = filteredDatasets,
-                    onSelectDataset = { ds ->
-                        viewModel.onIntent(SetsViewModel.Intent.AddItemsFromDataset(state.selectedSet!!.id, ds))
+            // Add Items to Set Dialog (Unified Item Picker with Search & Saved Filters)
+            if (state.isAddItemsDialogOpen && state.selectedSet != null) {
+                val selSet = state.selectedSet!!
+                val existingMemberItemIds =
+                    remember(state.selectedSetItems) {
+                        state.selectedSetItems.map { it.referenceItemId }.toSet()
+                    }
+                AddItemsToSetDialog(
+                    setName = selSet.name,
+                    targetCategoryId = selSet.categoryId.ifBlank { state.selectedCategoryId },
+                    candidateItems = state.candidateItems,
+                    isLoadingCandidates = state.isLoadingCandidates,
+                    savedFilters = state.savedDatasets,
+                    existingMemberItemIds = existingMemberItemIds,
+                    onFilterChanged = { filterQuery, sortQuery ->
+                        viewModel.onIntent(
+                            SetsViewModel.Intent.LoadCandidateItems(
+                                categoryId = selSet.categoryId.ifBlank { state.selectedCategoryId },
+                                filterQuery = filterQuery,
+                                sortQuery = sortQuery,
+                            ),
+                        )
                     },
-                    onDismiss = { viewModel.onIntent(SetsViewModel.Intent.SetAddingFromDataset(false)) },
+                    onAddSelected = { itemIds ->
+                        viewModel.onIntent(SetsViewModel.Intent.AddItemsToSet(selSet.id, itemIds))
+                    },
+                    onDismiss = { viewModel.onIntent(SetsViewModel.Intent.SetAddingItems(false)) },
+                    onLoadImageBlob = onLoadImageBlob,
                 )
             }
 
@@ -884,7 +902,7 @@ private fun SetMembersDialog(
     allocatedValues: Map<String, Double>,
     onClose: () -> Unit,
     onRemoveItem: (String) -> Unit,
-    onOpenAddFromDataset: () -> Unit,
+    onOpenAddItems: () -> Unit,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     onViewInCatalog: ((CollectibleSetModel) -> Unit)? = null,
     onViewInInventory: ((CollectibleSetModel) -> Unit)? = null,
@@ -1010,14 +1028,14 @@ private fun SetMembersDialog(
                         text = "Member Reference Items (${items.size})",
                         style = MaterialTheme.typography.titleMedium,
                     )
-                    TextButton(onClick = onOpenAddFromDataset) {
+                    TextButton(onClick = onOpenAddItems) {
                         Icon(
-                            Icons.Outlined.CollectionsBookmark,
+                            Icons.Outlined.Add,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
                         )
                         Spacer(Modifier.width(4.dp))
-                        Text("Add from Dataset")
+                        Text("Add Items")
                     }
                 }
 
@@ -1034,11 +1052,19 @@ private fun SetMembersDialog(
                             modifier = Modifier.fillMaxSize().padding(vertical = 16.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(
-                                "No member items in this set yet. Use 'Add from Dataset' to populate members.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    "No member items in this set yet.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Button(onClick = onOpenAddItems) {
+                                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Add Items")
+                                }
+                            }
                         }
                     }
                 } else {
@@ -1179,51 +1205,272 @@ private fun SetMembersDialog(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Suppress("LongParameterList")
 @Composable
-private fun AddFromDatasetDialog(
-    datasets: List<SavedDatasetModel>,
-    onSelectDataset: (SavedDatasetModel) -> Unit,
+private fun AddItemsToSetDialog(
+    setName: String,
+    targetCategoryId: String?,
+    candidateItems: List<ReferenceItemModel>,
+    isLoadingCandidates: Boolean,
+    savedFilters: List<SavedDatasetModel>,
+    existingMemberItemIds: Set<String>,
+    onFilterChanged: (filterQuery: String?, sortQuery: String?) -> Unit,
+    onAddSelected: (List<String>) -> Unit,
     onDismiss: () -> Unit,
+    onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
 ) {
+    var searchText by remember { mutableStateOf("") }
+    var selectedFilter by remember { mutableStateOf<SavedDatasetModel?>(null) }
+    val selectedItemIds = remember { mutableStateMapOf<String, Boolean>() }
+
+    val applicableSavedFilters =
+        remember(savedFilters, targetCategoryId) {
+            savedFilters.filter { it.categoryId.isBlank() || it.categoryId == targetCategoryId }
+        }
+
+    val displayedCandidates =
+        remember(candidateItems, existingMemberItemIds, searchText) {
+            candidateItems.filter { item ->
+                if (item.id in existingMemberItemIds) return@filter false
+                if (searchText.isBlank()) return@filter true
+                val q = searchText.trim()
+                item.title.contains(q, ignoreCase = true) ||
+                    (item.catalogCode?.contains(q, ignoreCase = true) == true) ||
+                    (item.displayFaceValue?.contains(q, ignoreCase = true) == true)
+            }
+        }
+
+    val selectedCount = selectedItemIds.count { it.value }
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add Items from Dataset") },
-        text = {
-            if (datasets.isEmpty()) {
-                Text(
-                    "No saved datasets found. Save a search filter in Catalog to add items from it.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else {
-                Column(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 400.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+        modifier = Modifier.fillMaxWidth(0.92f).heightIn(max = 680.dp),
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                     Text(
-                        "Select a saved dataset to add its catalog items to this set:",
+                        text = "Add Items to $setName",
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "Search or filter catalog items to add as set members",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    datasets.forEach { ds ->
-                        Card(
-                            modifier = Modifier.fillMaxWidth().clickable { onSelectDataset(ds) },
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                }
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Default.Close, contentDescription = "Close")
+                }
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth().height(440.dp),
+            ) {
+                // Search bar and Saved Filter selector
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedTextField(
+                        value = searchText,
+                        onValueChange = { searchText = it },
+                        placeholder = { Text("Search catalog code, title...") },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Outlined.Search,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        },
+                        trailingIcon = {
+                            if (searchText.isNotEmpty()) {
+                                IconButton(onClick = { searchText = "" }) {
+                                    Icon(
+                                        Icons.Default.Close,
+                                        contentDescription = "Clear",
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyMedium,
+                    )
+
+                    if (applicableSavedFilters.isNotEmpty()) {
+                        var filterMenuExpanded by remember { mutableStateOf(false) }
+                        ExposedDropdownMenuBox(
+                            expanded = filterMenuExpanded,
+                            onExpandedChange = { filterMenuExpanded = it },
+                            modifier = Modifier.width(180.dp),
                         ) {
+                            OutlinedTextField(
+                                value = selectedFilter?.name ?: "All Items",
+                                onValueChange = {},
+                                readOnly = true,
+                                trailingIcon = {
+                                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = filterMenuExpanded)
+                                },
+                                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                                textStyle = MaterialTheme.typography.bodyMedium,
+                                singleLine = true,
+                            )
+                            ExposedDropdownMenu(
+                                expanded = filterMenuExpanded,
+                                onDismissRequest = { filterMenuExpanded = false },
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("All Items") },
+                                    onClick = {
+                                        selectedFilter = null
+                                        filterMenuExpanded = false
+                                        selectedItemIds.clear()
+                                        onFilterChanged(null, null)
+                                    },
+                                )
+                                applicableSavedFilters.forEach { sf ->
+                                    DropdownMenuItem(
+                                        text = { Text(sf.name) },
+                                        onClick = {
+                                            selectedFilter = sf
+                                            filterMenuExpanded = false
+                                            selectedItemIds.clear()
+                                            onFilterChanged(sf.queryString, sf.sortQuery)
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Selection status & Select All / Deselect All
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Available: ${displayedCandidates.size} • Selected: $selectedCount",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (displayedCandidates.isNotEmpty()) {
+                            TextButton(
+                                onClick = {
+                                    displayedCandidates.forEach { selectedItemIds[it.id] = true }
+                                },
+                            ) {
+                                Text("Select All")
+                            }
+                        }
+                        if (selectedCount > 0) {
+                            TextButton(onClick = { selectedItemIds.clear() }) {
+                                Text("Deselect All")
+                            }
+                        }
+                    }
+                }
+
+                // Candidate items list
+                if (isLoadingCandidates) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(32.dp), strokeWidth = 2.5.dp)
+                    }
+                } else if (displayedCandidates.isEmpty()) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text =
+                                if (candidateItems.isEmpty()) {
+                                    "No catalog items found in this category."
+                                } else {
+                                    "No items match your search or filter."
+                                },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        items(displayedCandidates, key = { it.id }) { item ->
+                            val isChecked = selectedItemIds[item.id] == true
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable { selectedItemIds[item.id] = !isChecked }
+                                        .padding(vertical = 4.dp, horizontal = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(ds.name, style = MaterialTheme.typography.titleSmall)
-                                }
-                                Icon(
-                                    Icons.Outlined.Add,
-                                    contentDescription = "Add",
-                                    modifier = Modifier.size(20.dp),
-                                    tint = MaterialTheme.colorScheme.primary,
+                                androidx.compose.material3.Checkbox(
+                                    checked = isChecked,
+                                    onCheckedChange = { checked -> selectedItemIds[item.id] = checked },
                                 )
+                                Spacer(Modifier.width(4.dp))
+                                CatalogItemImage(
+                                    item = item,
+                                    imagePath = item.primaryImage,
+                                    onLoadImageBlob = onLoadImageBlob,
+                                    modifier = Modifier.size(40.dp),
+                                    enableHoverZoom = false,
+                                    enableLightbox = false,
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                if (!item.catalogCode.isNullOrBlank()) {
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        shape = RoundedCornerShape(4.dp),
+                                    ) {
+                                        Text(
+                                            text = item.catalogCode,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                                        )
+                                    }
+                                    Spacer(Modifier.width(6.dp))
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = item.title,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    val subMeta =
+                                        buildList {
+                                            item.displayFaceValue.takeIf { it.isNotBlank() }?.let { add("Face: $it") }
+                                            item.issueYear?.let { add("$it") }
+                                            item.displayCountry?.let { add(it) }
+                                        }.joinToString(" • ")
+                                    if (subMeta.isNotEmpty()) {
+                                        Text(
+                                            text = subMeta,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -1231,8 +1478,19 @@ private fun AddFromDatasetDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Close")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onDismiss) {
+                    Text("Cancel")
+                }
+                Button(
+                    onClick = {
+                        val chosen = selectedItemIds.filter { it.value }.keys.toList()
+                        onAddSelected(chosen)
+                    },
+                    enabled = selectedCount > 0,
+                ) {
+                    Text(if (selectedCount > 0) "Add Selected ($selectedCount)" else "Add Selected")
+                }
             }
         },
     )
