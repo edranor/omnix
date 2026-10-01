@@ -14,6 +14,7 @@ import org.edranor.omnix.feature.catalog.ui.AdvancedSearchDialog
 import org.edranor.omnix.feature.catalog.ui.AdvancedSortDialog
 import org.edranor.omnix.feature.catalog.ui.SaveDatasetDialog
 import org.edranor.omnix.feature.catalog.ui.dialogs.*
+import org.edranor.omnix.ui.components.removeSetFilter
 
 /**
  * Orchestrates dialog presentation and state management for the catalog screen.
@@ -80,26 +81,28 @@ fun CatalogDialogOrchestrator(
             hasActiveSort = sortQuery.isNotBlank(),
             onDismiss = { onShowSaveDatasetDialogChange(false) },
             onSaveNew = { name, includeSort ->
+                val filterQuery = removeSetFilter(searchQuery)
                 datasetsViewModel.processIntent(
                     org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel.Intent.SaveDataset(
                         name,
-                        searchQuery,
+                        filterQuery,
                         if (includeSort) sortQuery else null,
                     ),
                 )
-                coroutineScope.launch { snackbarHostState.showSnackbar("Dataset '$name' saved successfully") }
+                coroutineScope.launch { snackbarHostState.showSnackbar("Filter '$name' saved successfully") }
                 onShowSaveDatasetDialogChange(false)
             },
             onUpdateExisting = { datasetId, includeSort ->
+                val filterQuery = removeSetFilter(searchQuery)
                 datasetsViewModel.processIntent(
                     org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel.Intent.UpdateDataset(
                         datasetId,
-                        searchQuery,
+                        filterQuery,
                         if (includeSort) sortQuery else null,
                     ),
                 )
-                val name = savedDatasets.find { it.id == datasetId }?.name ?: "Dataset"
-                coroutineScope.launch { snackbarHostState.showSnackbar("Dataset '$name' updated successfully") }
+                val name = savedDatasets.find { it.id == datasetId }?.name ?: "Filter"
+                coroutineScope.launch { snackbarHostState.showSnackbar("Filter '$name' updated successfully") }
                 onShowSaveDatasetDialogChange(false)
             },
         )

@@ -236,10 +236,14 @@ internal fun removeSetFilter(query: String): String {
     if (query.isBlank()) return ""
     val setRegex = Regex("(set|set_id):\\s*(\"[^\"]*\"|\\S+)", RegexOption.IGNORE_CASE)
     var updated = query.replace(setRegex, "").trim()
-    // Clean up dangling AND / OR operators
-    updated = updated.replace(Regex("^\\s*(AND|OR)\\s+", RegexOption.IGNORE_CASE), "")
-    updated = updated.replace(Regex("\\s+(AND|OR)\\s*$", RegexOption.IGNORE_CASE), "")
-    updated = updated.replace(Regex("\\s+(AND|OR)\\s+(AND|OR)\\s+", RegexOption.IGNORE_CASE), " AND ")
+    var prev: String
+    do {
+        prev = updated
+        updated = updated.replace(Regex("\\(\\s*\\)"), "").trim()
+        updated = updated.replace(Regex("^\\s*(AND|OR)\\s+", RegexOption.IGNORE_CASE), "")
+        updated = updated.replace(Regex("\\s+(AND|OR)\\s*$", RegexOption.IGNORE_CASE), "")
+        updated = updated.replace(Regex("\\s+(AND|OR)\\s+(AND|OR)\\s+", RegexOption.IGNORE_CASE), " AND ")
+    } while (updated != prev)
     return updated.trim()
 }
 

@@ -59,6 +59,7 @@ import org.edranor.omnix.feature.inventory.domain.LocationModel
 import org.edranor.omnix.feature.inventory.presentation.InventoryAllocationViewModel
 import org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel
 import org.edranor.omnix.feature.inventory.ui.InventoryAllocationDialog
+import org.edranor.omnix.ui.components.removeSetFilter
 
 /**
  * Orchestrates dialog presentation and event handling for [InventoryListScreen].
@@ -112,14 +113,16 @@ fun InventoryDialogOrchestrator(
             hasActiveSort = sortQuery.isNotBlank(),
             onDismiss = { onShowSaveDatasetDialogChange(false) },
             onSaveNew = { name, includeSort ->
-                viewModel.saveDataset(name, searchQuery, if (includeSort) sortQuery else null)
-                coroutineScope.launch { snackbarHostState.showSnackbar("Dataset '$name' saved successfully") }
+                val filterQuery = removeSetFilter(searchQuery)
+                viewModel.saveDataset(name, filterQuery, if (includeSort) sortQuery else null)
+                coroutineScope.launch { snackbarHostState.showSnackbar("Filter '$name' saved successfully") }
                 onShowSaveDatasetDialogChange(false)
             },
             onUpdateExisting = { datasetId, includeSort ->
-                viewModel.updateDataset(datasetId, searchQuery, if (includeSort) sortQuery else null)
-                val name = savedDatasets.find { it.id == datasetId }?.name ?: "Dataset"
-                coroutineScope.launch { snackbarHostState.showSnackbar("Dataset '$name' updated successfully") }
+                val filterQuery = removeSetFilter(searchQuery)
+                viewModel.updateDataset(datasetId, filterQuery, if (includeSort) sortQuery else null)
+                val name = savedDatasets.find { it.id == datasetId }?.name ?: "Filter"
+                coroutineScope.launch { snackbarHostState.showSnackbar("Filter '$name' updated successfully") }
                 onShowSaveDatasetDialogChange(false)
             },
         )

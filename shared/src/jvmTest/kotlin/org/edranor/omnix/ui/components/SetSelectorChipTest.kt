@@ -179,4 +179,44 @@ class SetSelectorChipTest {
 
         assertEquals("country:GB AND set:\"1935 Silver Jubilee\"", updatedQuery)
     }
+
+    @Test
+    fun testRemoveSetFilter_variousCombinations() {
+        assertEquals(
+            "face_value_num < 24",
+            removeSetFilter("set:\"KGVI - Definitives\" AND face_value_num < 24"),
+        )
+        assertEquals(
+            "face_value_num < 24",
+            removeSetFilter("face_value_num < 24 AND set:\"KGVI - Definitives\""),
+        )
+        assertEquals(
+            "face_value_num < 24",
+            removeSetFilter("(set:\"KGVI - Definitives\") AND face_value_num < 24"),
+        )
+        assertEquals(
+            "face_value_num < 24",
+            removeSetFilter("face_value_num < 24 AND (set:\"KGVI - Definitives\")"),
+        )
+        assertEquals(
+            "",
+            removeSetFilter("set:\"KGVI - Definitives\""),
+        )
+        assertEquals(
+            "",
+            removeSetFilter("(set:\"KGVI - Definitives\")"),
+        )
+        assertEquals(
+            "year:1950",
+            removeSetFilter("set_id:123 AND year:1950"),
+        )
+        assertEquals(
+            "country:GB AND year:1946",
+            removeSetFilter("country:GB AND set:\"Victory\" AND year:1946"),
+        )
+        assertEquals(
+            "",
+            removeSetFilter(""),
+        )
+    }
 }
