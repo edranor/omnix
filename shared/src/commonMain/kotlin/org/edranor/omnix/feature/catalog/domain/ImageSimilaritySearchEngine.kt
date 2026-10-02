@@ -546,7 +546,7 @@ internal fun parseTokens(text: String?): TextTokens {
         val normalized = if (token.endsWith(".0") && token.length > 2) token.removeSuffix(".0") else token
         if (normalized.all { it.isDigit() || it == '/' || it == '.' }) {
             values.add(normalized)
-        } else {
+        } else if (token.length >= 3) {
             words.add(token)
         }
     }

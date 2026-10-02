@@ -225,7 +225,7 @@ os._exit(0)
         tokens = set()
         for word in re.findall(r"[A-Za-z0-9/]+", raw):
             w_up = word.upper()
-            if len(w_up) >= 2 or w_up.isdigit():
+            if any(c.isdigit() for c in w_up) or w_up in {"D", "S", "C", "P", "PF", "MK"} or len(w_up) >= 3:
                 tokens.add(w_up)
 
         return " ".join(sorted(tokens))
