@@ -37,47 +37,52 @@ def extract_stamp_candidates(img_bgr: np.ndarray) -> list:
     """Extracts candidate image crops (e.g. segmented stamp vs full frame)."""
     candidates = [img_bgr]
     try:
-        gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
-        blurred = cv2.GaussianBlur(gray, (5, 5), 0)
-        img_area = img_bgr.shape[0] * img_bgr.shape[1]
+        h, w = img_bgr.shape[:2]
+        max_dim = 600
+        scale = max_dim / float(max(h, w)) if max(h, w) > max_dim else 1.0
+        sw, sh = int(w * scale), int(h * scale)
+        small = cv2.resize(img_bgr, (sw, sh), interpolation=cv2.INTER_AREA) if scale < 1.0 else img_bgr
+        gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+        blurred = cv2.GaussianBlur(gray, (7, 7), 0)
+        img_area = sw * sh
+
+        # Eliminate thin lines (cutting mat grids, background lines) using morphological opening
+        open_k = cv2.getStructuringElement(cv2.MORPH_RECT, (7, 7))
+        opened = cv2.morphologyEx(blurred, cv2.MORPH_OPEN, open_k)
 
         # 1. Otsu thresholding (handles light or dark backgrounds)
         for mode in (cv2.THRESH_BINARY, cv2.THRESH_BINARY_INV):
-            _, thresh = cv2.threshold(blurred, 0, 255, mode + cv2.THRESH_OTSU)
-            kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (7, 7))
-            closed = cv2.morphologyEx(thresh, cv2.MORPH_CLOSE, kernel)
-            cnts, _ = cv2.findContours(closed, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-            valid = [c for c in cnts if (img_area * 0.05) < cv2.contourArea(c) < (img_area * 0.95)]
+            _, thresh = cv2.threshold(opened, 0, 255, mode + cv2.THRESH_OTSU)
+            close_k = cv2.getStructuringElement(cv2.MORPH_RECT, (11, 11))
+            mask = cv2.morphologyEx(thresh, cv2.MORPH_CLOSE, close_k)
+            cnts, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+            valid = [c for c in cnts if (img_area * 0.10) < cv2.contourArea(c) < (img_area * 0.90)]
             if valid:
                 best_c = max(valid, key=cv2.contourArea)
-                x, y, w, h = cv2.boundingRect(best_c)
-                pad_x = int(w * 0.02)
-                pad_y = int(h * 0.02)
-                x1 = max(0, x - pad_x)
-                y1 = max(0, y - pad_y)
-                x2 = min(img_bgr.shape[1], x + w + pad_x)
-                y2 = min(img_bgr.shape[0], y + h + pad_y)
-                if (x2 - x1) > 60 and (y2 - y1) > 60:
-                    candidates.append(img_bgr[y1:y2, x1:x2])
+                sx, sy, sw_box, sh_box = cv2.boundingRect(best_c)
+                orig_x = max(0, int(sx / scale))
+                orig_y = max(0, int(sy / scale))
+                orig_w = min(w - orig_x, int(sw_box / scale))
+                orig_h = min(h - orig_y, int(sh_box / scale))
+                if orig_w > 80 and orig_h > 80:
+                    candidates.append(img_bgr[orig_y:orig_y + orig_h, orig_x:orig_x + orig_w])
                     return candidates
 
-        # 2. Canny edge detection fallback (handles subtle contrast)
-        edges = cv2.Canny(gray, 30, 100)
-        kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (9, 9))
-        closed = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, kernel)
+        # 2. Canny edge detection fallback
+        edges = cv2.Canny(opened, 30, 100)
+        close_k = cv2.getStructuringElement(cv2.MORPH_RECT, (11, 11))
+        closed = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, close_k)
         cnts, _ = cv2.findContours(closed, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        valid = [c for c in cnts if (img_area * 0.05) < cv2.contourArea(c) < (img_area * 0.95)]
+        valid = [c for c in cnts if (img_area * 0.10) < cv2.contourArea(c) < (img_area * 0.90)]
         if valid:
             best_c = max(valid, key=cv2.contourArea)
-            x, y, w, h = cv2.boundingRect(best_c)
-            pad_x = int(w * 0.02)
-            pad_y = int(h * 0.02)
-            x1 = max(0, x - pad_x)
-            y1 = max(0, y - pad_y)
-            x2 = min(img_bgr.shape[1], x + w + pad_x)
-            y2 = min(img_bgr.shape[0], y + h + pad_y)
-            if (x2 - x1) > 60 and (y2 - y1) > 60:
-                candidates.append(img_bgr[y1:y2, x1:x2])
+            sx, sy, sw_box, sh_box = cv2.boundingRect(best_c)
+            orig_x = max(0, int(sx / scale))
+            orig_y = max(0, int(sy / scale))
+            orig_w = min(w - orig_x, int(sw_box / scale))
+            orig_h = min(h - orig_y, int(sh_box / scale))
+            if orig_w > 80 and orig_h > 80:
+                candidates.append(img_bgr[orig_y:orig_y + orig_h, orig_x:orig_x + orig_w])
     except Exception:
         pass
     return candidates
