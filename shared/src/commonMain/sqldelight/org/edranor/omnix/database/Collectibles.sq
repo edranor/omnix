@@ -2183,6 +2183,7 @@ CREATE TABLE image_index (
     color_hist BLOB NOT NULL,
     orb_descriptors BLOB,
     orb_keypoint_count INTEGER NOT NULL DEFAULT 0,
+    extracted_text TEXT,
     indexed_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -2190,7 +2191,7 @@ CREATE INDEX idx_image_index_phash ON image_index(phash);
 CREATE INDEX idx_image_index_dhash ON image_index(dhash);
 
 getAllImageIndexEntries:
-SELECT image_hash, phash, dhash, width, height, aspect_ratio, color_hist, orb_descriptors, orb_keypoint_count FROM image_index;
+SELECT image_hash, phash, dhash, width, height, aspect_ratio, color_hist, orb_descriptors, orb_keypoint_count, extracted_text FROM image_index;
 
 getImageIndexByHash:
 SELECT * FROM image_index WHERE image_hash = :hash;
@@ -2199,8 +2200,8 @@ getUnindexedImages:
 SELECT hash, image_data FROM images WHERE hash NOT IN (SELECT image_hash FROM image_index);
 
 insertImageIndex:
-INSERT OR REPLACE INTO image_index (image_hash, width, height, aspect_ratio, phash, dhash, color_hist, orb_descriptors, orb_keypoint_count)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT OR REPLACE INTO image_index (image_hash, width, height, aspect_ratio, phash, dhash, color_hist, orb_descriptors, orb_keypoint_count, extracted_text)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 deleteImageIndex:
 DELETE FROM image_index WHERE image_hash = :hash;
@@ -2229,7 +2230,9 @@ SELECT
     riv.catalog_code,
     riv.issue_year,
     riv.country_name,
-    riv.primary_image_path
+    riv.primary_image_path,
+    riv.face_value,
+    riv.denomination_name
 FROM reference_item_image rii
 JOIN reference_item_view riv ON riv.id = rii.reference_item_id
 WHERE rii.image_hash IN :imageHashes;

@@ -19,6 +19,9 @@ import sqlite3
 import json
 import base64
 from pathlib import Path
+import tempfile
+import subprocess
+import re
 import numpy as np
 import cv2
 
@@ -149,6 +152,86 @@ def decode_image_bytes(image_bytes: bytes) -> np.ndarray:
         raise ValueError("Failed to decode image data using OpenCV")
     return img_bgr
 
+def extract_stamp_text(img_bgr: np.ndarray) -> str:
+    """Extracts text tokens and denomination markings using OCR (if tesseract is available)."""
+    if img_bgr is None or img_bgr.size == 0:
+        return ""
+    try:
+        h, w = img_bgr.shape[:2]
+        if h < 20 or w < 20:
+            return ""
+
+        worker_code = """
+import sys, ctypes, os, cv2
+try:
+    lib = ctypes.cdll.LoadLibrary('libtesseract.so.5')
+except Exception:
+    try:
+        lib = ctypes.cdll.LoadLibrary('libtesseract.so')
+    except Exception:
+        sys.exit(1)
+
+api = ctypes.c_void_p(lib.TessBaseAPICreate())
+if not api or lib.TessBaseAPIInit2(api, None, b'eng', 1) != 0:
+    sys.exit(1)
+
+lib.TessBaseAPISetPageSegMode.argtypes = [ctypes.c_void_p, ctypes.c_int]
+lib.TessBaseAPISetImage.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+
+for path in sys.argv[1:]:
+    img = cv2.imread(path, cv2.IMREAD_GRAYSCALE)
+    if img is None: continue
+    for psm in [6, 11]:
+        lib.TessBaseAPISetPageSegMode(api, psm)
+        lib.TessBaseAPISetImage(api, img.ctypes.data_as(ctypes.c_char_p), img.shape[1], img.shape[0], 1, img.shape[1])
+        ptr = lib.TessBaseAPIGetUTF8Text(api)
+        if ptr:
+            text = ctypes.string_at(ptr).decode('utf-8', errors='ignore')
+            if text:
+                print(text)
+
+sys.stdout.flush()
+os._exit(0)
+"""
+        rois = [
+            img_bgr[int(h * 0.65):h, :],
+            img_bgr[int(h * 0.75):int(h * 0.98), int(w * 0.15):int(w * 0.85)],
+            img_bgr[:int(h * 0.28), :],
+        ]
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            paths = []
+            idx = 0
+            for roi in rois:
+                if roi.shape[0] < 5 or roi.shape[1] < 5:
+                    continue
+                gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
+                scale = max(2, min(4, 300 // max(gray.shape[0], 1)))
+                scaled = cv2.resize(gray, (gray.shape[1] * scale, gray.shape[0] * scale), interpolation=cv2.INTER_CUBIC)
+                _, th1 = cv2.threshold(scaled, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+                th2 = 255 - th1
+                for im in [scaled, th1, th2]:
+                    p = os.path.join(tmpdir, f"{idx}.png")
+                    cv2.imwrite(p, cv2.copyMakeBorder(im, 20, 20, 20, 20, cv2.BORDER_CONSTANT, value=255))
+                    paths.append(p)
+                    idx += 1
+
+            if not paths:
+                return ""
+
+            proc = subprocess.run([sys.executable, "-c", worker_code] + paths, capture_output=True, text=True, timeout=5)
+            raw = proc.stdout
+
+        tokens = set()
+        for word in re.findall(r"[A-Za-z0-9/]+", raw):
+            w_up = word.upper()
+            if len(w_up) >= 2 or w_up.isdigit():
+                tokens.add(w_up)
+
+        return " ".join(sorted(tokens))
+    except Exception:
+        return ""
+
 def extract_features(img_bgr: np.ndarray) -> dict:
     """Extracts all visual features from an OpenCV BGR image."""
     h, w = img_bgr.shape[:2]
@@ -158,6 +241,7 @@ def extract_features(img_bgr: np.ndarray) -> dict:
     dhash = compute_dhash(gray)
     color_hist = compute_color_histogram(img_bgr)
     kp_count, des_bytes = compute_orb_features(gray)
+    extracted_text = extract_stamp_text(img_bgr)
 
     return {
         "width": w,
@@ -168,6 +252,7 @@ def extract_features(img_bgr: np.ndarray) -> dict:
         "color_hist": color_hist,
         "orb_descriptors": des_bytes,
         "orb_keypoint_count": kp_count,
+        "extracted_text": extracted_text,
     }
 
 def ensure_schema(conn: sqlite3.Connection):
@@ -184,9 +269,18 @@ def ensure_schema(conn: sqlite3.Connection):
             color_hist BLOB NOT NULL,
             orb_descriptors BLOB,
             orb_keypoint_count INTEGER NOT NULL DEFAULT 0,
+            extracted_text TEXT,
             indexed_at TEXT DEFAULT CURRENT_TIMESTAMP
         );
     """)
+    # Ensure extracted_text column exists in existing database schemas
+    cursor.execute("PRAGMA table_info(image_index)")
+    columns = [row[1] for row in cursor.fetchall()]
+    if "extracted_text" not in columns:
+        try:
+            cursor.execute("ALTER TABLE image_index ADD COLUMN extracted_text TEXT;")
+        except Exception:
+            pass
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_image_index_phash ON image_index(phash);")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_image_index_dhash ON image_index(dhash);")
     conn.commit()
@@ -226,8 +320,8 @@ def sync_database(db_path: str, force: bool = False) -> int:
             features = extract_features(img_bgr)
             cursor.execute("""
                 INSERT OR REPLACE INTO image_index
-                (image_hash, width, height, aspect_ratio, phash, dhash, color_hist, orb_descriptors, orb_keypoint_count)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (image_hash, width, height, aspect_ratio, phash, dhash, color_hist, orb_descriptors, orb_keypoint_count, extracted_text)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 img_hash,
                 features["width"],
@@ -238,6 +332,7 @@ def sync_database(db_path: str, force: bool = False) -> int:
                 features["color_hist"],
                 features["orb_descriptors"],
                 features["orb_keypoint_count"],
+                features.get("extracted_text", ""),
             ))
             count += 1
         except Exception as e:

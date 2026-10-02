@@ -24,6 +24,8 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ImageSimilaritySearchEngineTest {
@@ -106,6 +108,7 @@ class ImageSimilaritySearchEngineTest {
             color_hist = ByteArray(256),
             orb_descriptors = null,
             orb_keypoint_count = 50L,
+            extracted_text = null,
         )
 
         val matches =
@@ -171,6 +174,7 @@ class ImageSimilaritySearchEngineTest {
             color_hist = ByteArray(256),
             orb_descriptors = null,
             orb_keypoint_count = 10L,
+            extracted_text = null,
         )
 
         // item_2 has 5 bits flipped in phash (moderately close)
@@ -184,6 +188,7 @@ class ImageSimilaritySearchEngineTest {
             color_hist = ByteArray(256),
             orb_descriptors = null,
             orb_keypoint_count = 10L,
+            extracted_text = null,
         )
 
         // item_3 has 32 bits flipped (distant, should be filtered out by maxDistance = 15)
@@ -197,6 +202,7 @@ class ImageSimilaritySearchEngineTest {
             color_hist = ByteArray(256),
             orb_descriptors = null,
             orb_keypoint_count = 10L,
+            extracted_text = null,
         )
 
         val matches =
@@ -254,6 +260,7 @@ class ImageSimilaritySearchEngineTest {
             color_hist = ByteArray(256),
             orb_descriptors = null,
             orb_keypoint_count = 20L,
+            extracted_text = null,
         )
 
         // Query image taken at 90-degree angle: primary orientation is distant (e.g. 34 bits flipped)
@@ -336,6 +343,7 @@ class ImageSimilaritySearchEngineTest {
                 color_hist = ByteArray(256),
                 orb_descriptors = null,
                 orb_keypoint_count = 10L,
+                extracted_text = null,
             )
         }
 
@@ -412,6 +420,7 @@ class ImageSimilaritySearchEngineTest {
                 color_hist = ByteArray(256),
                 orb_descriptors = null,
                 orb_keypoint_count = 10L,
+                extracted_text = null,
             )
         }
 
@@ -503,6 +512,7 @@ class ImageSimilaritySearchEngineTest {
                 color_hist = histBytes,
                 orb_descriptors = null,
                 orb_keypoint_count = 10L,
+                extracted_text = null,
             )
         }
 
@@ -530,7 +540,7 @@ class ImageSimilaritySearchEngineTest {
         // Red stamp should rank #2 with lower composite score
         assertEquals("stamp_red", blueQueryResults[1].itemId)
         assertEquals(0.0, blueQueryResults[1].colorSimilarity!!, 0.001)
-        assertEquals(0.80, blueQueryResults[1].similarityScore, 0.001)
+        assertEquals(0.60, blueQueryResults[1].similarityScore, 0.001)
 
         // Inverse test: Query with Red histogram
         val redQueryResults =
@@ -548,7 +558,7 @@ class ImageSimilaritySearchEngineTest {
 
         assertEquals("stamp_blue", redQueryResults[1].itemId)
         assertEquals(0.0, redQueryResults[1].colorSimilarity!!, 0.001)
-        assertEquals(0.80, redQueryResults[1].similarityScore, 0.001)
+        assertEquals(0.60, redQueryResults[1].similarityScore, 0.001)
     }
 
     @Test
@@ -619,6 +629,7 @@ class ImageSimilaritySearchEngineTest {
                 color_hist = testColorHist,
                 orb_descriptors = orbBytes,
                 orb_keypoint_count = 25L,
+                extracted_text = null,
             )
         }
 
@@ -707,6 +718,7 @@ class ImageSimilaritySearchEngineTest {
             color_hist = ByteArray(256),
             orb_descriptors = null,
             orb_keypoint_count = 10L,
+            extracted_text = null,
         )
 
         // Query taken sideways (portrait phone orientation: width < height -> aspect ratio 200/300 = 0.6667)
@@ -729,5 +741,180 @@ class ImageSimilaritySearchEngineTest {
         assertEquals(0, match.phashDistance)
         assertEquals(0, match.dhashDistance)
         assertEquals(1.0, match.similarityScore, 0.001)
+    }
+
+    @Test
+    fun testTokenNormalizationAndDenominationEquivalence() {
+        val tokens1 = parseTokens("POSTAGE ONE SHILLING")
+        assertTrue("1" in tokens1.values)
+        assertTrue("S" in tokens1.units)
+        assertTrue("POSTAGE" in tokens1.words)
+
+        val tokens2 = parseTokens("1s")
+        assertTrue("1" in tokens2.values)
+        assertTrue("S" in tokens2.units)
+
+        val tokens3 = parseTokens("11d")
+        assertTrue("11" in tokens3.values)
+        assertTrue("D" in tokens3.units)
+
+        val tokens4 = parseTokens("ELEVEN PENCE")
+        assertTrue("11" in tokens4.values)
+        assertTrue("D" in tokens4.units)
+
+        val tokens5 = parseTokens("1/-")
+        assertTrue("1" in tokens5.values)
+        assertTrue("S" in tokens5.units)
+
+        val tokens6 = parseTokens("1.0")
+        assertTrue("1" in tokens6.values)
+    }
+
+    @Test
+    fun testComputeTextSimilarityMatchesAndConflicts() {
+        val qTokens = parseTokens("POSTAGE ONE SHILLING")
+        val matchTokens = parseTokens("1s King George V")
+        val conflictTokens = parseTokens("11d King George V")
+
+        val matchInfo = computeTextSimilarity(qTokens, matchTokens)
+        assertEquals(1.0, matchInfo.similarity!!, 0.001)
+        val summary = matchInfo.matchedSummary
+        assertNotNull(summary)
+        assertTrue(summary.contains("1"))
+        assertTrue(summary.contains("S"))
+
+        val conflictInfo = computeTextSimilarity(qTokens, conflictTokens)
+        assertEquals(0.0, conflictInfo.similarity!!, 0.001)
+        assertNull(conflictInfo.matchedSummary)
+
+        val emptyInfo = computeTextSimilarity(qTokens, parseTokens(null))
+        assertNull(emptyInfo.similarity)
+    }
+
+    @Test
+    fun testDenominationDisambiguationBetweenIdenticalDies() {
+        val identicalPhash = 0x4848484848484848L
+        val identicalDhash = 0x2424242424242424L
+
+        // GB 475: 1s Brown
+        queries.insertReferenceItem(
+            id = "stamp_gb_475_1s",
+            category_id = "stamps",
+            country_id = null,
+            title = "King George V 1s Brown",
+            issue_year = 1924,
+            issue_date = "1924-01-01",
+            issue_date_num = 19240101L,
+            face_value = "1",
+            face_value_num = 1.0,
+            denomination_id = null,
+            data_source_id = "colnect",
+            data_source_item_id = "475",
+            details = "{}",
+        )
+        queries.insertImageBlob(hash = "hash_1s", image_data = byteArrayOf(1, 2, 3))
+        queries.insertReferenceItemImage(
+            id = "rel_1s",
+            reference_item_id = "stamp_gb_475_1s",
+            image_hash = "hash_1s",
+            original_filename = "1s.jpg",
+            caption = null,
+            is_primary = 1L,
+            is_alt_image = 0L,
+            sort_order = 0L,
+        )
+        queries.insertImageIndex(
+            image_hash = "hash_1s",
+            width = 200L,
+            height = 240L,
+            aspect_ratio = 200.0 / 240.0,
+            phash = identicalPhash,
+            dhash = identicalDhash,
+            color_hist = ByteArray(256),
+            orb_descriptors = null,
+            orb_keypoint_count = 10L,
+            extracted_text = "POSTAGE ONE SHILLING",
+        )
+
+        // GB 474a: 11d Red-brown (identical die artwork, but 11d denomination)
+        queries.insertReferenceItem(
+            id = "stamp_gb_474a_11d",
+            category_id = "stamps",
+            country_id = null,
+            title = "King George V 11d Red-brown",
+            issue_year = 1924,
+            issue_date = "1924-01-01",
+            issue_date_num = 19240101L,
+            face_value = "11",
+            face_value_num = 11.0,
+            denomination_id = null,
+            data_source_id = "colnect",
+            data_source_item_id = "474a",
+            details = "{}",
+        )
+        queries.insertImageBlob(hash = "hash_11d", image_data = byteArrayOf(4, 5, 6))
+        queries.insertReferenceItemImage(
+            id = "rel_11d",
+            reference_item_id = "stamp_gb_474a_11d",
+            image_hash = "hash_11d",
+            original_filename = "11d.jpg",
+            caption = null,
+            is_primary = 1L,
+            is_alt_image = 0L,
+            sort_order = 0L,
+        )
+        queries.insertImageIndex(
+            image_hash = "hash_11d",
+            width = 200L,
+            height = 240L,
+            aspect_ratio = 200.0 / 240.0,
+            phash = identicalPhash,
+            dhash = identicalDhash,
+            color_hist = ByteArray(256),
+            orb_descriptors = null,
+            orb_keypoint_count = 10L,
+            extracted_text = "ELEVEN PENCE",
+        )
+
+        // 1. Search with OCR text "POSTAGE ONE SHILLING"
+        val results1s =
+            searchEngine.findSimilar(
+                queryPhash = identicalPhash,
+                queryDhash = identicalDhash,
+                queryAspectRatio = 200.0 / 240.0,
+                queryText = "POSTAGE ONE SHILLING",
+            )
+
+        assertEquals(2, results1s.size)
+        // 1s stamp must rank #1 with high confidence and text match info
+        assertEquals("stamp_gb_475_1s", results1s[0].itemId)
+        assertEquals(1.0, results1s[0].textSimilarity!!, 0.001)
+        assertNotNull(results1s[0].matchedText)
+        assertEquals(1.0, results1s[0].similarityScore, 0.001)
+
+        // 11d stamp has conflicting denomination and is penalized
+        assertEquals("stamp_gb_474a_11d", results1s[1].itemId)
+        assertEquals(0.0, results1s[1].textSimilarity!!, 0.001)
+        assertEquals(0.70, results1s[1].similarityScore, 0.001)
+
+        // 2. Inverse search with OCR text "ELEVEN PENCE"
+        val results11d =
+            searchEngine.findSimilar(
+                queryPhash = identicalPhash,
+                queryDhash = identicalDhash,
+                queryAspectRatio = 200.0 / 240.0,
+                queryText = "ELEVEN PENCE",
+            )
+
+        assertEquals(2, results11d.size)
+        // 11d stamp must rank #1
+        assertEquals("stamp_gb_474a_11d", results11d[0].itemId)
+        assertEquals(1.0, results11d[0].textSimilarity!!, 0.001)
+        assertEquals(1.0, results11d[0].similarityScore, 0.001)
+
+        // 1s stamp has conflicting denomination and is penalized
+        assertEquals("stamp_gb_475_1s", results11d[1].itemId)
+        assertEquals(0.0, results11d[1].textSimilarity!!, 0.001)
+        assertEquals(0.70, results11d[1].similarityScore, 0.001)
     }
 }

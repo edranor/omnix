@@ -92,6 +92,7 @@ class ExecuteToolUseCase(
                         response.aspectRatio,
                         queryColorHist,
                         queryOrbDescriptors,
+                        response.queryText,
                     ) ?: emptyList()
                 org.edranor.omnix.feature.catalog.domain.VisualSearchPayload(
                     queryImageBase64 = response.queryImageBase64,
@@ -101,6 +102,7 @@ class ExecuteToolUseCase(
                     queryAspectRatio = response.aspectRatio,
                     queryColorHistBase64 = response.colorHistBase64,
                     queryOrbDescriptorsBase64 = response.orbDescriptorsBase64,
+                    queryText = response.queryText,
                 )
             } else {
                 null
@@ -155,6 +157,7 @@ class ExecuteToolUseCase(
                         response.aspectRatio,
                         queryColorHist,
                         queryOrbDescriptors,
+                        response.queryText,
                     ) ?: emptyList()
                 org.edranor.omnix.feature.catalog.domain.VisualSearchPayload(
                     queryImageBase64 = response.queryImageBase64,
@@ -164,6 +167,7 @@ class ExecuteToolUseCase(
                     queryAspectRatio = response.aspectRatio,
                     queryColorHistBase64 = response.colorHistBase64,
                     queryOrbDescriptorsBase64 = response.orbDescriptorsBase64,
+                    queryText = response.queryText,
                 )
             } else {
                 null

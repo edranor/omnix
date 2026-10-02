@@ -38,6 +38,7 @@ from image_indexer import (
     sync_database,
     get_index_stats,
     resolve_db_path,
+    extract_stamp_text,
 )
 
 class TestImageIndexer(unittest.TestCase):
@@ -257,9 +258,22 @@ class TestImageIndexer(unittest.TestCase):
             self.assertEqual(len(raw_orb) % 32, 0)
             self.assertEqual(len(raw_orb) // 32, data["orbKeypointCount"])
             self.assertTrue(data.get("queryImageBase64", "").startswith("data:image/jpeg;base64,"))
+            self.assertIn("queryText", data)
         finally:
             if os.path.exists(temp_img):
                 os.remove(temp_img)
+
+    def test_extract_stamp_text(self):
+        # Create a synthetic stamp with "ONE SHILLING" clearly rendered in bottom margin
+        img = np.ones((250, 200, 3), dtype=np.uint8) * 255
+        cv2.putText(img, "ONE SHILLING", (15, 220), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 2)
+        text = extract_stamp_text(img)
+        self.assertIn("ONE", text)
+        self.assertIn("SHILLING", text)
+
+        feats = extract_features(img)
+        self.assertIn("extracted_text", feats)
+        self.assertIn("ONE", feats["extracted_text"])
 
 if __name__ == "__main__":
     unittest.main()

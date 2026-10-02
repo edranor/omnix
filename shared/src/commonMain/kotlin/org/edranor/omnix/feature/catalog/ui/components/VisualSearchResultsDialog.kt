@@ -295,6 +295,22 @@ fun VisualSearchResultsDialog(
                                     style = MaterialTheme.typography.bodySmall,
                                     fontFamily = FontFamily.Monospace,
                                 )
+
+                                if (!payload.queryText.isNullOrBlank()) {
+                                    Spacer(modifier = Modifier.height(4.dp))
+
+                                    Text(
+                                        text = "Detected Text:",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        text = payload.queryText,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
                             }
 
                             Spacer(modifier = Modifier.weight(1f))
@@ -632,6 +648,9 @@ private fun VisualMatchCard(
                         }
                         if (match.orbMatches != null) {
                             append(", ORB: ${match.orbMatches} pts")
+                        }
+                        if (match.matchedText != null) {
+                            append(", text: ${match.matchedText}")
                         }
                     }
                 Text(

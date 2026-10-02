@@ -36,6 +36,7 @@ try:
         compute_color_histogram,
         compute_orb_features,
         auto_orient_stamp,
+        extract_stamp_text,
     )
 except ImportError:
     from .image_indexer import (
@@ -45,6 +46,7 @@ except ImportError:
         compute_color_histogram,
         compute_orb_features,
         auto_orient_stamp,
+        extract_stamp_text,
     )
 
 def extract_stamp_candidates(img_bgr: np.ndarray) -> list:
@@ -169,6 +171,12 @@ def process_query_image(img_bgr: np.ndarray) -> dict:
         orb_kp_count = 0
         orb_des_b64 = None
 
+    # 5. Extract OCR text / denomination tokens
+    try:
+        query_text = extract_stamp_text(best_img)
+    except Exception:
+        query_text = ""
+
     return {
         "success": True,
         "action": "IMAGE_SEARCH",
@@ -181,6 +189,7 @@ def process_query_image(img_bgr: np.ndarray) -> dict:
         "dhash": primary_dhash,
         "queryPhashes": query_phashes,
         "queryDhashes": query_dhashes,
+        "queryText": query_text,
         "displayMessage": "Visual features extracted successfully."
     }
 
