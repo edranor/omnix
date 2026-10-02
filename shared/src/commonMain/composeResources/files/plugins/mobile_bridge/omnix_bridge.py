@@ -20,8 +20,11 @@ except ImportError:
 
 class DummyBridgeRoot:
     """Provides a minimal Tk-compatible event dispatcher interface when Tkinter is absent."""
-    def after(self, delay_ms, callback):
-        threading.Timer(delay_ms / 1000.0, callback).start()
+    def after(self, delay_ms, callback, *args):
+        if delay_ms <= 0:
+            callback(*args)
+        else:
+            threading.Timer(delay_ms / 1000.0, lambda: callback(*args)).start()
 
 class BridgeUI:
     def __init__(self):
@@ -52,7 +55,8 @@ class BridgeUI:
         self.is_tk = False
         self.root = DummyBridgeRoot()
         self._close_event = threading.Event()
-        self.proc = None
+        self.dialog_proc = None
+        self.image_proc = None
 
     def set_qr(self, url, img_path):
         if self.is_tk:
@@ -65,19 +69,36 @@ class BridgeUI:
             self.qr_label.config(image=self.tk_img)
             self.root.update_idletasks()
         else:
-            if shutil.which("zenity"):
+            # 1. Display QR code in desktop image viewer
+            if shutil.which("xdg-open"):
                 try:
-                    self.proc = subprocess.Popen([
-                        "zenity", "--info",
-                        "--title=Omnix Mobile Bridge",
-                        f"--text=Scan QR Code or visit:\n{url}",
-                        "--width=350"
-                    ])
+                    self.image_proc = subprocess.Popen(["xdg-open", img_path])
                 except Exception:
                     pass
-            elif shutil.which("xdg-open"):
+
+            # 2. Display Zenity modal with instructions and Cancel button
+            if shutil.which("zenity"):
                 try:
-                    self.proc = subprocess.Popen(["xdg-open", img_path])
+                    cmd = [
+                        "zenity", "--question",
+                        "--title=Omnix Mobile Bridge",
+                        f"--text=<b>Mobile Camera Bridge Active</b>\n\n"
+                        f"Scan the QR code on screen with your phone or visit:\n"
+                        f"<span foreground='blue'><u>{url}</u></span>\n\n"
+                        f"Waiting for photo capture...",
+                        "--ok-label=Open URL in Browser",
+                        "--cancel-label=Cancel",
+                        "--width=450"
+                    ]
+                    self.dialog_proc = subprocess.Popen(cmd)
+
+                    def monitor_dialog():
+                        if self.dialog_proc.wait() == 0:
+                            webbrowser.open(url)
+                        else:
+                            self._close_event.set()
+
+                    threading.Thread(target=monitor_dialog, daemon=True).start()
                 except Exception:
                     pass
             else:
@@ -96,11 +117,12 @@ class BridgeUI:
             self.root.quit()
             self.root.destroy()
         else:
-            if self.proc and self.proc.poll() is None:
-                try:
-                    self.proc.terminate()
-                except Exception:
-                    pass
+            for p in (self.dialog_proc, self.image_proc):
+                if p and p.poll() is None:
+                    try:
+                        p.terminate()
+                    except Exception:
+                        pass
             self._close_event.set()
 
     def start(self):
@@ -110,22 +132,25 @@ class BridgeUI:
             self._close_event.wait()
 
 def start_tunnel(port):
-    proc = subprocess.Popen(
-        ['ssh', '-o', 'StrictHostKeyChecking=no', '-R', f'80:localhost:{port}', 'nokey@localhost.run'],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True
-    )
-    url = None
-    for _ in range(50):
-        line = proc.stdout.readline()
-        if not line:
-            break
-        match = re.search(r'https://[a-zA-Z0-9.-]+\.lhr\.life', line)
-        if match:
-            url = match.group(0)
-            break
-    return url, proc
+    try:
+        proc = subprocess.Popen(
+            ['ssh', '-o', 'StrictHostKeyChecking=no', '-o', 'ConnectTimeout=5', '-R', f'80:localhost:{port}', 'nokey@localhost.run'],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True
+        )
+        url = None
+        for _ in range(50):
+            line = proc.stdout.readline()
+            if not line:
+                break
+            match = re.search(r'https://[a-zA-Z0-9.-]+\.lhr\.life', line)
+            if match:
+                url = match.group(0)
+                break
+        return url, proc
+    except Exception:
+        return None, None
 
 def generate_qr(url):
     qr = qrcode.QRCode()

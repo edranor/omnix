@@ -239,16 +239,54 @@ def get_ui():
               }
           });
           
-          // Request high resolution (1080p)
-          navigator.mediaDevices.getUserMedia({ 
-              video: { 
-                  facingMode: "environment",
-                  width: { ideal: 1920 },
-                  height: { ideal: 1080 }
-              } 
-          })
-            .then(stream => { video.srcObject = stream; })
-            .catch(err => { status.innerHTML = "Camera Error: " + err; });
+          function handleFallbackUpload(evt) {
+              const file = evt.target.files && evt.target.files[0];
+              if (!file) return;
+              status.innerHTML = "Uploading photo...";
+              const reader = new FileReader();
+              reader.onload = function(e) {
+                  fetch('/upload_b64', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ image_b64: e.target.result })
+                  }).then(() => {
+                      document.body.innerHTML = `
+                          <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; background: #111;">
+                              <h1 style="color: #4CAF50; font-size: 64px; margin: 0;">✅</h1>
+                              <h2 style="color: white; margin-top: 20px;">Success!</h2>
+                              <p style="color: #888; margin-top: 10px;">The image has been securely transferred.</p>
+                              <p style="color: #888;">You can now safely close this tab.</p>
+                          </div>
+                      `;
+                  }).catch(err => { status.innerHTML = "Upload failed: " + err; });
+              };
+              reader.readAsDataURL(file);
+          }
+
+          function showFallbackInput(msg) {
+              status.innerHTML = msg + `<br><br>
+                  <label style="background: #28a745; color: white; padding: 14px 24px; border-radius: 8px; font-size: 18px; font-weight: bold; cursor: pointer; display: inline-block;">
+                      📷 Snap / Select Photo
+                      <input type="file" id="fallback-file" accept="image/*" capture="environment" style="display: none;">
+                  </label>`;
+              const fileInput = document.getElementById('fallback-file');
+              if (fileInput) fileInput.addEventListener('change', handleFallbackUpload);
+              snap.style.display = 'none';
+          }
+
+          if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+              navigator.mediaDevices.getUserMedia({ 
+                  video: { 
+                      facingMode: "environment",
+                      width: { ideal: 1920 },
+                      height: { ideal: 1080 }
+                  } 
+              })
+                .then(stream => { video.srcObject = stream; })
+                .catch(err => { showFallbackInput("Live camera stream unavailable."); });
+          } else {
+              showFallbackInput("Direct camera stream unsupported.");
+          }
             
           snap.addEventListener("click", () => {
              status.innerHTML = "Processing...";
