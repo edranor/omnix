@@ -32,6 +32,8 @@ from image_indexer import (
     extract_features,
     ensure_schema,
     sync_database,
+    get_index_stats,
+    resolve_db_path,
 )
 
 class TestImageIndexer(unittest.TestCase):
@@ -156,6 +158,21 @@ class TestImageIndexer(unittest.TestCase):
             # Second sync: idempotent, 0 new images
             count2 = sync_database(temp_db)
             self.assertEqual(count2, 0)
+
+            # Test get_index_stats
+            total_indexed, total_images = get_index_stats(temp_db)
+            self.assertEqual(total_indexed, 2)
+            self.assertEqual(total_images, 2)
+
+            # Force re-index: reprocesses all images
+            count3 = sync_database(temp_db, force=True)
+            self.assertEqual(count3, 2)
+
+            # Test resolve_db_path with explicit flags and positional args
+            resolved_flag = resolve_db_path(["--db", temp_db])
+            self.assertEqual(resolved_flag, os.path.abspath(temp_db))
+            resolved_pos = resolve_db_path([temp_db])
+            self.assertEqual(resolved_pos, os.path.abspath(temp_db))
         finally:
             if os.path.exists(temp_db):
                 os.remove(temp_db)

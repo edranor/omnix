@@ -123,16 +123,30 @@ def ensure_schema(conn: sqlite3.Connection):
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_image_index_dhash ON image_index(dhash);")
     conn.commit()
 
-def sync_database(db_path: str) -> int:
-    """Indexes all unindexed images from the images table into image_index."""
+def get_index_stats(db_path: str) -> tuple:
+    """Returns (total_indexed, total_images) from the database."""
+    conn = sqlite3.connect(db_path)
+    cursor = conn.cursor()
+    cursor.execute("SELECT count(*) FROM image_index")
+    total_indexed = cursor.fetchone()[0]
+    cursor.execute("SELECT count(*) FROM images")
+    total_images = cursor.fetchone()[0]
+    conn.close()
+    return total_indexed, total_images
+
+def sync_database(db_path: str, force: bool = False) -> int:
+    """Indexes unindexed (or all if force=True) images from the images table into image_index."""
     conn = sqlite3.connect(db_path)
     ensure_schema(conn)
 
     cursor = conn.cursor()
-    cursor.execute("""
-        SELECT hash, image_data FROM images
-        WHERE hash NOT IN (SELECT image_hash FROM image_index)
-    """)
+    if force:
+        cursor.execute("SELECT hash, image_data FROM images")
+    else:
+        cursor.execute("""
+            SELECT hash, image_data FROM images
+            WHERE hash NOT IN (SELECT image_hash FROM image_index)
+        """)
     unindexed = cursor.fetchall()
     count = 0
 
@@ -165,34 +179,68 @@ def sync_database(db_path: str) -> int:
     conn.close()
     return count
 
-def resolve_db_path(args: list) -> str:
+def resolve_db_path(args: list = None) -> str:
     """Finds the active database path from environment, CLI arguments, or default locations."""
-    if os.environ.get("OMNIX_DB_PATH"):
-        return os.environ.get("OMNIX_DB_PATH")
+    if args is None:
+        args = []
 
+    # 1. Environment variable
+    env_db = os.environ.get("OMNIX_DB_PATH")
+    if env_db and os.path.exists(env_db):
+        return os.path.abspath(env_db)
+
+    # 2. CLI flags --db <path> or -d <path>
     for i, arg in enumerate(args):
         if arg in ("--db", "-d") and i + 1 < len(args):
-            return args[i + 1]
-        if arg.endswith((".db", ".sqlite")) and os.path.exists(arg):
-            return arg
+            candidate = args[i + 1]
+            if os.path.exists(candidate):
+                return os.path.abspath(candidate)
 
-    default_paths = [
-        Path.home() / "Documents" / "Omnix" / "omnix.db",
-        Path.home() / ".local" / "share" / "omnix" / "omnix.db",
+    # 3. CLI positional arguments ending in .db or .sqlite
+    for arg in args:
+        if not arg.startswith("-") and (arg.endswith((".db", ".sqlite")) or os.path.isfile(arg)):
+            if os.path.exists(arg):
+                return os.path.abspath(arg)
+
+    # 4. Canonical Omnix workspace database paths
+    home = Path.home()
+    script_dir = Path(__file__).resolve().parent
+
+    candidates = [
+        # Omnix canonical desktop workspace database
+        home / "Documents" / "Omnix" / "Data" / "Databases" / "omnix.db",
+        # Relative to ~/Documents/Omnix/Config/Plugins/
+        script_dir.parent.parent / "Data" / "Databases" / "omnix.db",
+        # Fallbacks
+        home / "Documents" / "Omnix" / "omnix.db",
+        home / ".local" / "share" / "omnix" / "omnix.db",
+        Path.cwd() / "omnix.db",
+        Path.cwd() / "desktopApp" / "omnix.db",
+        Path.cwd() / "desktopApp" / "run" / "omnix.db",
     ]
-    for p in default_paths:
+    for p in candidates:
         if p.exists():
-            return str(p)
+            return str(p.resolve())
+
+    # 5. Check if any other .db / .sqlite exists in Omnix Databases folder
+    databases_dir = home / "Documents" / "Omnix" / "Data" / "Databases"
+    if databases_dir.exists():
+        db_files = [f for f in databases_dir.iterdir() if f.suffix.lower() in (".db", ".sqlite")]
+        if db_files:
+            # Sort newest first
+            db_files.sort(key=lambda f: f.stat().st_mtime, reverse=True)
+            return str(db_files[0].resolve())
 
     return ""
 
 def main():
     args = sys.argv[1:]
     db_path = resolve_db_path(args)
+    force = "--reindex" in args or "--force" in args
 
     if "--help" in args or "-h" in args:
         print("Omnix Image Feature Indexer")
-        print("Usage: image_indexer.py [--sync] [--db <path>] [--image <file>]")
+        print("Usage: image_indexer.py [--sync] [--reindex] [--db <path>] [--image <file>]")
         sys.exit(0)
 
     if "--image" in args:
@@ -213,12 +261,21 @@ def main():
 
     # Sync mode (or default mode when triggered by hook/manual)
     if db_path and os.path.exists(db_path):
-        indexed_count = sync_database(db_path)
+        indexed_count = sync_database(db_path, force=force)
+        total_indexed, total_images = get_index_stats(db_path)
+        db_name = os.path.basename(db_path)
+        if indexed_count > 0:
+            msg = f"Image Indexer: indexed {indexed_count} image(s). Total indexed: {total_indexed}/{total_images} in {db_name}."
+        else:
+            msg = f"Image Indexer: database is up to date ({total_indexed}/{total_images} images indexed in {db_name})."
         response = {
             "success": True,
             "action": "NONE",
             "indexedCount": indexed_count,
-            "displayMessage": f"Image Indexer: indexed {indexed_count} new image(s)." if indexed_count > 0 else "Image Indexer: database is up to date."
+            "totalIndexed": total_indexed,
+            "totalImages": total_images,
+            "database": db_path,
+            "displayMessage": msg
         }
         print(json.dumps(response))
     else:
@@ -231,9 +288,10 @@ def main():
                 pass
 
         response = {
-            "success": True,
+            "success": False,
             "action": "NONE",
-            "displayMessage": "Image Indexer executed (no unindexed images or database found)."
+            "errorMessage": "Database not found. Checked default paths like ~/Documents/Omnix/Data/Databases/omnix.db. Specify database path via --db <path>.",
+            "displayMessage": "Image Indexer: database not found. Specify --db <path> or ensure database exists in ~/Documents/Omnix/Data/Databases/."
         }
         print(json.dumps(response))
 
