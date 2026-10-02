@@ -87,7 +87,7 @@ class BridgeUI:
             # 1. Display QR code in desktop image viewer
             if shutil.which("xdg-open"):
                 try:
-                    self.image_proc = subprocess.Popen(["xdg-open", img_path])
+                    self.image_proc = subprocess.Popen(["xdg-open", img_path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 except Exception:
                     pass
 
@@ -113,7 +113,7 @@ class BridgeUI:
                     if url and url != local_url:
                         cmd.append(f"--extra-button=Open Tunnel in Browser")
 
-                    self.dialog_proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, text=True)
+                    self.dialog_proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
 
                     def monitor_dialog():
                         res = self.dialog_proc.communicate()[0].strip()

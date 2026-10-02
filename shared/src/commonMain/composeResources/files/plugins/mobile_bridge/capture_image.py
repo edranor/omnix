@@ -43,120 +43,120 @@ def process_image(image_bytes):
             return None
         orig = img.copy()
     
-    # Downscale for performance
-    ratio = img.shape[0] / 800.0
-    width = int(img.shape[1] * (800.0 / img.shape[0]))
-    resized = cv2.resize(img, (width, 800))
-    
-    gray = cv2.cvtColor(resized, cv2.COLOR_BGR2GRAY)
-    blurred = cv2.GaussianBlur(gray, (5, 5), 0)
-    edged = cv2.Canny(blurred, 30, 150)
-    
-    # Close small gaps in contours (crucial for high-res artwork lines)
-    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (3, 3))
-    edged = cv2.morphologyEx(edged, cv2.MORPH_CLOSE, kernel)
-    
-    contours, _ = cv2.findContours(edged, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
-    
-    total_area = resized.shape[0] * resized.shape[1]
-    img_h, img_w = resized.shape[:2]
-    
-    valid_for_outer = []
-    for c in contours:
-        area = cv2.contourArea(c)
-        if (total_area * 0.01) < area < (total_area * 0.95):
-            x, y, w, h = cv2.boundingRect(c)
-            # Reject contours that touch the extreme edges (likely background cards due to hidden FoV)
-            if x > 5 and y > 5 and (x + w) < (img_w - 5) and (y + h) < (img_h - 5):
-                valid_for_outer.append(c)
-                
-    if not valid_for_outer:
-        return img
+        # Downscale for performance
+        ratio = img.shape[0] / 800.0
+        width = int(img.shape[1] * (800.0 / img.shape[0]))
+        resized = cv2.resize(img, (width, 800))
         
-    valid_for_outer_sorted = sorted(valid_for_outer, key=cv2.contourArea, reverse=True) # Largest first
-    
-    best_outer = None
-    best_inner = None
-    
-    for outer_c in valid_for_outer_sorted:
-        outer_area = cv2.contourArea(outer_c)
+        gray = cv2.cvtColor(resized, cv2.COLOR_BGR2GRAY)
+        blurred = cv2.GaussianBlur(gray, (5, 5), 0)
+        edged = cv2.Canny(blurred, 30, 150)
         
-        # The inner artwork (printed design) takes up the vast majority of a vintage stamp (usually 50%-80%).
-        # By setting the minimum to 40%, we ensure the Grey Card FAILS this check (because the stamp is too small inside it),
-        # but the Stamp PASSES this check (because the red artwork is large inside it).
-        candidates = [c for c in contours if (outer_area * 0.40) < cv2.contourArea(c) < (outer_area * 0.95)]
-        candidates = sorted(candidates, key=cv2.contourArea, reverse=True) # Largest first
+        # Close small gaps in contours (crucial for high-res artwork lines)
+        kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (3, 3))
+        edged = cv2.morphologyEx(edged, cv2.MORPH_CLOSE, kernel)
         
-        inner_approx = None
-        for c in candidates:
-            peri = cv2.arcLength(c, True)
-            for eps in np.linspace(0.01, 0.15, 30):
-                approx = cv2.approxPolyDP(c, eps * peri, True)
-                if len(approx) == 4:
-                    inner_approx = approx
-                    break
-            if inner_approx is not None:
-                break
+        contours, _ = cv2.findContours(edged, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
         
-        if inner_approx is not None:
-            best_outer = outer_c
-            best_inner = inner_approx
-            break
+        total_area = resized.shape[0] * resized.shape[1]
+        img_h, img_w = resized.shape[:2]
+        
+        valid_for_outer = []
+        for c in contours:
+            area = cv2.contourArea(c)
+            if (total_area * 0.01) < area < (total_area * 0.95):
+                x, y, w, h = cv2.boundingRect(c)
+                # Reject contours that touch the extreme edges (likely background cards due to hidden FoV)
+                if x > 5 and y > 5 and (x + w) < (img_w - 5) and (y + h) < (img_h - 5):
+                    valid_for_outer.append(c)
+                    
+        if not valid_for_outer:
+            return img
             
-    if best_outer is not None:
-        outer_c = best_outer
-        inner_approx = best_inner
-    else:
-        outer_c = valid_for_outer_sorted[0] # Largest valid contour
-        inner_approx = None
+        valid_for_outer_sorted = sorted(valid_for_outer, key=cv2.contourArea, reverse=True) # Largest first
         
-    angle = 0
-    if inner_approx is not None:
-        pts = inner_approx.reshape(4, 2)
-    else:
-        pts = cv2.boxPoints(cv2.minAreaRect(outer_c))
+        best_outer = None
+        best_inner = None
         
-    s = pts.sum(axis=1)
-    tl = pts[np.argmin(s)]
-    diff = np.diff(pts, axis=1)
-    tr = pts[np.argmin(diff)]
-    
-    delta_y = tr[1] - tl[1]
-    delta_x = tr[0] - tl[0]
-    if delta_x != 0:
-        angle = np.degrees(np.arctan2(delta_y, delta_x))
-    
-    center = (orig.shape[1] // 2, orig.shape[0] // 2)
-    M_rot = cv2.getRotationMatrix2D(center, angle, 1.0)
-    rotated_img = cv2.warpAffine(orig, M_rot, (orig.shape[1], orig.shape[0]), borderMode=cv2.BORDER_REPLICATE)
-    
-    outer_pts = outer_c.reshape(-1, 2) * ratio
-    ones = np.ones((outer_pts.shape[0], 1))
-    outer_pts_3d = np.hstack([outer_pts, ones])
-    rotated_outer_pts = M_rot.dot(outer_pts_3d.T).T
-    
-    x_coords = rotated_outer_pts[:, 0]
-    y_coords = rotated_outer_pts[:, 1]
-    x, y = int(np.min(x_coords)), int(np.min(y_coords))
-    w, h = int(np.max(x_coords) - x), int(np.max(y_coords) - y)
-    
-    pad_x = int(w * 0.02)
-    pad_y = int(h * 0.02)
-    
-    x1 = max(0, x - pad_x)
-    y1 = max(0, y - pad_y)
-    x2 = min(rotated_img.shape[1], x + w + pad_x)
-    y2 = min(rotated_img.shape[0], y + h + pad_y)
-    
-    if (x2 - x1) > 50 and (y2 - y1) > 50:
-        cropped = rotated_img[y1:y2, x1:x2]
-        mask = np.zeros((y2 - y1, x2 - x1), dtype=np.uint8)
-        shifted_pts = rotated_outer_pts - np.array([x1, y1])
-        cv2.fillPoly(mask, [shifted_pts.astype(np.int32)], 255)
-        final_img = cv2.bitwise_and(cropped, cropped, mask=mask)
-        return final_img
+        for outer_c in valid_for_outer_sorted:
+            outer_area = cv2.contourArea(outer_c)
+            
+            # The inner artwork (printed design) takes up the vast majority of a vintage stamp (usually 50%-80%).
+            # By setting the minimum to 40%, we ensure the Grey Card FAILS this check (because the stamp is too small inside it),
+            # but the Stamp PASSES this check (because the red artwork is large inside it).
+            candidates = [c for c in contours if (outer_area * 0.40) < cv2.contourArea(c) < (outer_area * 0.95)]
+            candidates = sorted(candidates, key=cv2.contourArea, reverse=True) # Largest first
+            
+            inner_approx = None
+            for c in candidates:
+                peri = cv2.arcLength(c, True)
+                for eps in np.linspace(0.01, 0.15, 30):
+                    approx = cv2.approxPolyDP(c, eps * peri, True)
+                    if len(approx) == 4:
+                        inner_approx = approx
+                        break
+                if inner_approx is not None:
+                    break
+            
+            if inner_approx is not None:
+                best_outer = outer_c
+                best_inner = inner_approx
+                break
+                
+        if best_outer is not None:
+            outer_c = best_outer
+            inner_approx = best_inner
+        else:
+            outer_c = valid_for_outer_sorted[0] # Largest valid contour
+            inner_approx = None
+            
+        angle = 0
+        if inner_approx is not None:
+            pts = inner_approx.reshape(4, 2)
+        else:
+            pts = cv2.boxPoints(cv2.minAreaRect(outer_c))
+            
+        s = pts.sum(axis=1)
+        tl = pts[np.argmin(s)]
+        diff = np.diff(pts, axis=1)
+        tr = pts[np.argmin(diff)]
         
-    return img
+        delta_y = tr[1] - tl[1]
+        delta_x = tr[0] - tl[0]
+        if delta_x != 0:
+            angle = np.degrees(np.arctan2(delta_y, delta_x))
+        
+        center = (orig.shape[1] // 2, orig.shape[0] // 2)
+        M_rot = cv2.getRotationMatrix2D(center, angle, 1.0)
+        rotated_img = cv2.warpAffine(orig, M_rot, (orig.shape[1], orig.shape[0]), borderMode=cv2.BORDER_REPLICATE)
+        
+        outer_pts = outer_c.reshape(-1, 2) * ratio
+        ones = np.ones((outer_pts.shape[0], 1))
+        outer_pts_3d = np.hstack([outer_pts, ones])
+        rotated_outer_pts = M_rot.dot(outer_pts_3d.T).T
+        
+        x_coords = rotated_outer_pts[:, 0]
+        y_coords = rotated_outer_pts[:, 1]
+        x, y = int(np.min(x_coords)), int(np.min(y_coords))
+        w, h = int(np.max(x_coords) - x), int(np.max(y_coords) - y)
+        
+        pad_x = int(w * 0.02)
+        pad_y = int(h * 0.02)
+        
+        x1 = max(0, x - pad_x)
+        y1 = max(0, y - pad_y)
+        x2 = min(rotated_img.shape[1], x + w + pad_x)
+        y2 = min(rotated_img.shape[0], y + h + pad_y)
+        
+        if (x2 - x1) > 50 and (y2 - y1) > 50:
+            cropped = rotated_img[y1:y2, x1:x2]
+            mask = np.zeros((y2 - y1, x2 - x1), dtype=np.uint8)
+            shifted_pts = rotated_outer_pts - np.array([x1, y1])
+            cv2.fillPoly(mask, [shifted_pts.astype(np.int32)], 255)
+            final_img = cv2.bitwise_and(cropped, cropped, mask=mask)
+            return final_img
+            
+        return img
     except Exception:
         return img
 
@@ -512,23 +512,29 @@ def main():
     elif tunnel_process:
         tunnel_process.kill()
     
-    bulk_updates = {}
-    for item in items:
-        item_id = item.get("id")
-        if not item_id:
-            continue
-            
-        bulk_updates[item_id] = {
-            "new_image_base64": result_image_base64,
-            "new_image_is_alt_image": "1" if result_is_alt_image else "0"
+    if not result_image_base64:
+        response = {
+            "success": False,
+            "errorMessage": "Mobile camera capture cancelled or timed out."
         }
-    
-    response = {
-        "success": True,
-        "action": "UPDATE_ITEMS",
-        "bulkUpdates": bulk_updates,
-        "displayMessage": "Image captured seamlessly!"
-    }
+    else:
+        bulk_updates = {}
+        for item in items:
+            item_id = item.get("id")
+            if not item_id:
+                continue
+                
+            bulk_updates[item_id] = {
+                "new_image_base64": result_image_base64,
+                "new_image_is_alt_image": "1" if result_is_alt_image else "0"
+            }
+        
+        response = {
+            "success": True,
+            "action": "UPDATE_ITEMS",
+            "bulkUpdates": bulk_updates,
+            "displayMessage": "Image captured seamlessly!"
+        }
     
     print(json.dumps(response))
     sys.stdout.flush()
