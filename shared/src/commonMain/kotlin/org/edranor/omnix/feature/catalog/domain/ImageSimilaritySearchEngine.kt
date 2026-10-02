@@ -34,6 +34,7 @@ import kotlin.math.abs
  * @property phashDistance Hamming distance between DCT perceptual hashes (0 to 64).
  * @property dhashDistance Hamming distance between gradient difference hashes (0 to 64).
  * @property colorSimilarity Cosine similarity of 3D HSV color histograms between 0.0 and 1.0.
+ * @property orbMatches Number of verified ORB keypoint correspondences using Lowe's ratio test.
  */
 data class VisualMatchResult(
     val itemId: String,
@@ -47,6 +48,7 @@ data class VisualMatchResult(
     val phashDistance: Int,
     val dhashDistance: Int,
     val colorSimilarity: Double? = null,
+    val orbMatches: Int? = null,
 )
 
 /**
@@ -58,6 +60,7 @@ data class VisualMatchResult(
  * @property matches Ranked list of visual match candidates.
  * @property queryAspectRatio Width-to-height ratio of the query image if available.
  * @property queryColorHistBase64 Base64-encoded HSV color histogram of the query image if available.
+ * @property queryOrbDescriptorsBase64 Base64-encoded ORB descriptors of the query image if available.
  */
 data class VisualSearchPayload(
     val queryImageBase64: String?,
@@ -66,6 +69,7 @@ data class VisualSearchPayload(
     val matches: List<VisualMatchResult> = emptyList(),
     val queryAspectRatio: Double? = null,
     val queryColorHistBase64: String? = null,
+    val queryOrbDescriptorsBase64: String? = null,
 )
 
 /**
@@ -84,6 +88,7 @@ class ImageSimilaritySearchEngine(
      * @param queryDhash 64-bit signed integer representing gradient dHash.
      * @param queryAspectRatio Width-to-height ratio of the query image.
      * @param queryColorHist 256-byte normalized 3D HSV color histogram of query image.
+     * @param queryOrbDescriptors Raw 32-byte binary ORB descriptors of the query image.
      * @param maxDistance Maximum allowed combined or average Hamming distance (default 26).
      * @param limit Maximum number of candidate matches to return (default 25).
      * @return Ranked list of matching items sorted by highest similarity score first.
@@ -93,10 +98,19 @@ class ImageSimilaritySearchEngine(
         queryDhash: Long,
         queryAspectRatio: Double? = null,
         queryColorHist: ByteArray? = null,
+        queryOrbDescriptors: ByteArray? = null,
         maxDistance: Int = 26,
         limit: Int = 25,
     ): List<VisualMatchResult> {
-        return findSimilar(listOf(queryPhash), listOf(queryDhash), queryAspectRatio, queryColorHist, maxDistance, limit)
+        return findSimilar(
+            listOf(queryPhash),
+            listOf(queryDhash),
+            queryAspectRatio,
+            queryColorHist,
+            queryOrbDescriptors,
+            maxDistance,
+            limit,
+        )
     }
 
     /**
@@ -106,6 +120,7 @@ class ImageSimilaritySearchEngine(
      * @param queryDhashes Collection of 64-bit gradient dHashes to test (evaluating closest distance).
      * @param queryAspectRatio Width-to-height ratio of the query image.
      * @param queryColorHist 256-byte normalized 3D HSV color histogram of query image.
+     * @param queryOrbDescriptors Raw 32-byte binary ORB descriptors of the query image.
      * @param maxDistance Maximum allowed combined or average Hamming distance (default 26, ~60% cutoff).
      * @param limit Maximum number of candidate matches to return (default 25).
      * @return Ranked list of matching items sorted by highest similarity score first.
@@ -115,6 +130,7 @@ class ImageSimilaritySearchEngine(
         queryDhashes: List<Long>,
         queryAspectRatio: Double? = null,
         queryColorHist: ByteArray? = null,
+        queryOrbDescriptors: ByteArray? = null,
         maxDistance: Int = 26,
         limit: Int = 25,
     ): List<VisualMatchResult> {
@@ -122,6 +138,7 @@ class ImageSimilaritySearchEngine(
         if (entries.isEmpty() || queryPhashes.isEmpty() || queryDhashes.isEmpty()) return emptyList()
 
         val queryFloats = decodeColorHistogram(queryColorHist)
+        val queryOrb = parseOrbDescriptors(queryOrbDescriptors)
 
         // Fast Hamming distance evaluation using single-cycle POPCNT countOneBits()
         val candidateMatches = mutableListOf<ScoredEntry>()
@@ -135,7 +152,9 @@ class ImageSimilaritySearchEngine(
                 val dhashSim = 1.0 - (dDist.toDouble() / 64.0)
                 val arSim = computeAspectRatioSimilarity(queryAspectRatio, entry.aspect_ratio)
                 val colorSim = computeColorSimilarity(queryFloats, entry.color_hist)
-                val compositeScore = calculateCompositeScore(phashSim, dhashSim, arSim, colorSim)
+                val orbMatches = computeOrbGoodMatches(queryOrb, entry.orb_descriptors)
+                val orbSim = orbMatches?.let { (it.toDouble() / 25.0).coerceIn(0.0, 1.0) }
+                val compositeScore = calculateCompositeScore(phashSim, dhashSim, arSim, colorSim, orbSim)
 
                 candidateMatches.add(
                     ScoredEntry(
@@ -144,6 +163,7 @@ class ImageSimilaritySearchEngine(
                         phashDistance = pDist,
                         dhashDistance = dDist,
                         colorSimilarity = colorSim,
+                        orbMatches = orbMatches,
                     ),
                 )
             }
@@ -178,6 +198,7 @@ class ImageSimilaritySearchEngine(
                     phashDistance = candidate.phashDistance,
                     dhashDistance = candidate.dhashDistance,
                     colorSimilarity = candidate.colorSimilarity,
+                    orbMatches = candidate.orbMatches,
                 ),
             )
         }
@@ -191,7 +212,84 @@ class ImageSimilaritySearchEngine(
         val phashDistance: Int,
         val dhashDistance: Int,
         val colorSimilarity: Double? = null,
+        val orbMatches: Int? = null,
     )
+
+    private data class OrbDescriptor(
+        val l0: Long,
+        val l1: Long,
+        val l2: Long,
+        val l3: Long,
+    )
+
+    private fun parseOrbDescriptors(bytes: ByteArray?): List<OrbDescriptor>? {
+        if (bytes == null || bytes.size < 32) return null
+        val count = bytes.size / 32
+        val list = ArrayList<OrbDescriptor>(count)
+        for (i in 0 until count) {
+            val offset = i * 32
+            list.add(
+                OrbDescriptor(
+                    readLongLe(bytes, offset),
+                    readLongLe(bytes, offset + 8),
+                    readLongLe(bytes, offset + 16),
+                    readLongLe(bytes, offset + 24),
+                ),
+            )
+        }
+        return list
+    }
+
+    private fun readLongLe(
+        bytes: ByteArray,
+        offset: Int,
+    ): Long {
+        var result = 0L
+        for (i in 0 until 8) {
+            result = result or ((bytes[offset + i].toLong() and 0xFFL) shl (i * 8))
+        }
+        return result
+    }
+
+    private fun computeOrbGoodMatches(
+        queryDescriptors: List<OrbDescriptor>?,
+        candidateBytes: ByteArray?,
+    ): Int? {
+        if (queryDescriptors.isNullOrEmpty() || candidateBytes == null || candidateBytes.size < 32) {
+            return null
+        }
+        val candidateDescriptors = parseOrbDescriptors(candidateBytes)
+        if (candidateDescriptors.isNullOrEmpty() || candidateDescriptors.size < 2) {
+            return null
+        }
+
+        var goodMatches = 0
+        for (q in queryDescriptors) {
+            var bestDist = Int.MAX_VALUE
+            var secondBestDist = Int.MAX_VALUE
+
+            for (c in candidateDescriptors) {
+                val dist =
+                    (q.l0 xor c.l0).countOneBits() +
+                        (q.l1 xor c.l1).countOneBits() +
+                        (q.l2 xor c.l2).countOneBits() +
+                        (q.l3 xor c.l3).countOneBits()
+
+                if (dist < bestDist) {
+                    secondBestDist = bestDist
+                    bestDist = dist
+                } else if (dist < secondBestDist) {
+                    secondBestDist = dist
+                }
+            }
+
+            // Lowe's ratio test: distance < 50 bits and distinct from second nearest neighbor
+            if (bestDist < 50 && (bestDist.toDouble() < 0.75 * secondBestDist.toDouble())) {
+                goodMatches++
+            }
+        }
+        return goodMatches
+    }
 
     private fun decodeColorHistogram(bytes: ByteArray?): FloatArray? {
         if (bytes == null || bytes.size < 256) return null
@@ -238,14 +336,23 @@ class ImageSimilaritySearchEngine(
         dhashSim: Double,
         arSim: Double?,
         colorSim: Double?,
+        orbSim: Double? = null,
     ): Double =
         when {
+            arSim != null && colorSim != null && orbSim != null ->
+                (phashSim * 0.35) + (dhashSim * 0.20) + (arSim * 0.15) + (colorSim * 0.15) + (orbSim * 0.15)
             arSim != null && colorSim != null ->
                 (phashSim * 0.40) + (dhashSim * 0.25) + (arSim * 0.15) + (colorSim * 0.20)
+            arSim != null && orbSim != null ->
+                (phashSim * 0.45) + (dhashSim * 0.25) + (arSim * 0.15) + (orbSim * 0.15)
+            colorSim != null && orbSim != null ->
+                (phashSim * 0.45) + (dhashSim * 0.25) + (colorSim * 0.15) + (orbSim * 0.15)
             arSim != null ->
                 (phashSim * 0.50) + (dhashSim * 0.30) + (arSim * 0.20)
             colorSim != null ->
                 (phashSim * 0.50) + (dhashSim * 0.25) + (colorSim * 0.25)
+            orbSim != null ->
+                (phashSim * 0.55) + (dhashSim * 0.30) + (orbSim * 0.15)
             else ->
                 (phashSim * 0.60) + (dhashSim * 0.40)
         }

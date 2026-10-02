@@ -105,6 +105,8 @@ data class CustomTool(
  * @property queryDhashes Optional list of 64-bit gradient difference hashes across candidate crops and orientations.
  * @property aspectRatio Width-to-height aspect ratio of query image.
  * @property colorHistBase64 Base64-encoded 256-byte HSV color histogram of the query image.
+ * @property orbDescriptorsBase64 Base64-encoded ORB binary descriptors of the query image.
+ * @property orbKeypointCount Total number of ORB keypoints detected on the query image.
  */
 @Serializable
 data class PluginResponse(
@@ -137,4 +139,10 @@ data class PluginResponse(
     @OptIn(ExperimentalSerializationApi::class)
     @JsonNames("color_hist_base64", "colorHistBase64")
     val colorHistBase64: String? = null,
+    @OptIn(ExperimentalSerializationApi::class)
+    @JsonNames("orb_descriptors_base64", "orbDescriptorsBase64")
+    val orbDescriptorsBase64: String? = null,
+    @OptIn(ExperimentalSerializationApi::class)
+    @JsonNames("orb_keypoint_count", "orbKeypointCount")
+    val orbKeypointCount: Int? = null,
 )

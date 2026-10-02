@@ -265,22 +265,6 @@ fun VisualSearchResultsDialog(
                                 }
                             }
 
-                            if (onNewSearch != null) {
-                                Spacer(modifier = Modifier.height(10.dp))
-                                OutlinedButton(
-                                    onClick = onNewSearch,
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.ImageSearch,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Change Image")
-                                }
-                            }
-
                             Spacer(modifier = Modifier.height(16.dp))
 
                             // Hashes metadata
@@ -645,6 +629,9 @@ private fun VisualMatchCard(
                         if (match.colorSimilarity != null) {
                             val colPct = (match.colorSimilarity * 100.0).toInt()
                             append(", color: $colPct%")
+                        }
+                        if (match.orbMatches != null) {
+                            append(", ORB: ${match.orbMatches} pts")
                         }
                     }
                 Text(

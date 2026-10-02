@@ -550,4 +550,119 @@ class ImageSimilaritySearchEngineTest {
         assertEquals(0.0, redQueryResults[1].colorSimilarity!!, 0.001)
         assertEquals(0.80, redQueryResults[1].similarityScore, 0.001)
     }
+
+    @Test
+    fun testOrbFeatureMatchingDisambiguation() {
+        val basePhash = 0x1234567812345678L
+        val baseDhash = 0x7765432177654321L
+
+        // Generate distinct 32-byte descriptors
+        fun makeDescriptors(
+            count: Int,
+            seed: Int,
+        ): ByteArray {
+            val rng = kotlin.random.Random(seed)
+            return rng.nextBytes(count * 32)
+        }
+
+        fun makeUnitColorHist(): ByteArray {
+            val bytes = ByteArray(256)
+            val bits = 1.0f.toBits()
+            bytes[0] = (bits and 0xFF).toByte()
+            bytes[1] = ((bits shr 8) and 0xFF).toByte()
+            bytes[2] = ((bits shr 16) and 0xFF).toByte()
+            bytes[3] = ((bits shr 24) and 0xFF).toByte()
+            return bytes
+        }
+
+        val testColorHist = makeUnitColorHist()
+        val orbItem1 = makeDescriptors(25, 0)
+        val orbItem2 = makeDescriptors(25, 200)
+
+        fun insertItemWithOrb(
+            id: String,
+            orbBytes: ByteArray,
+        ) {
+            queries.insertReferenceItem(
+                id = id,
+                category_id = "stamps",
+                country_id = null,
+                title = "Item $id",
+                issue_year = 2000L,
+                issue_date = "2000-01-01",
+                issue_date_num = 20000101L,
+                face_value = "10p",
+                face_value_num = 0.10,
+                denomination_id = null,
+                data_source_id = "test",
+                data_source_item_id = id,
+                details = "{}",
+            )
+            queries.insertImageBlob(hash = "hash_$id", image_data = byteArrayOf(1))
+            queries.insertReferenceItemImage(
+                id = "rel_$id",
+                reference_item_id = id,
+                image_hash = "hash_$id",
+                original_filename = "$id.jpg",
+                caption = null,
+                is_primary = 1L,
+                is_alt_image = 0L,
+                sort_order = 0L,
+            )
+            queries.insertImageIndex(
+                image_hash = "hash_$id",
+                width = 200L,
+                height = 200L,
+                aspect_ratio = 1.0,
+                phash = basePhash,
+                dhash = baseDhash,
+                color_hist = testColorHist,
+                orb_descriptors = orbBytes,
+                orb_keypoint_count = 25L,
+            )
+        }
+
+        insertItemWithOrb("stamp_variant_a", orbItem1)
+        insertItemWithOrb("stamp_variant_b", orbItem2)
+
+        // Query with Variant A ORB descriptors
+        val resultsA =
+            searchEngine.findSimilar(
+                queryPhash = basePhash,
+                queryDhash = baseDhash,
+                queryAspectRatio = 1.0,
+                queryColorHist = testColorHist,
+                queryOrbDescriptors = orbItem1,
+            )
+
+        assertEquals(2, resultsA.size)
+        // Variant A matches all 25 descriptors and ranks #1
+        assertEquals("stamp_variant_a", resultsA[0].itemId)
+        assertEquals(25, resultsA[0].orbMatches)
+        assertEquals(1.0, resultsA[0].similarityScore, 0.001)
+
+        // Variant B has 0 Lowe matches and ranks #2 with lower composite score
+        assertEquals("stamp_variant_b", resultsA[1].itemId)
+        assertEquals(0, resultsA[1].orbMatches)
+        assertEquals(0.85, resultsA[1].similarityScore, 0.001)
+
+        // Inverse test: Query with Variant B ORB descriptors
+        val resultsB =
+            searchEngine.findSimilar(
+                queryPhash = basePhash,
+                queryDhash = baseDhash,
+                queryAspectRatio = 1.0,
+                queryColorHist = testColorHist,
+                queryOrbDescriptors = orbItem2,
+            )
+
+        assertEquals(2, resultsB.size)
+        assertEquals("stamp_variant_b", resultsB[0].itemId)
+        assertEquals(25, resultsB[0].orbMatches)
+        assertEquals(1.0, resultsB[0].similarityScore, 0.001)
+
+        assertEquals("stamp_variant_a", resultsB[1].itemId)
+        assertEquals(0, resultsB[1].orbMatches)
+        assertEquals(0.85, resultsB[1].similarityScore, 0.001)
+    }
 }

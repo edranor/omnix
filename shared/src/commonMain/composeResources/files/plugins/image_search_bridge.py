@@ -29,9 +29,9 @@ import cv2
 
 # Import feature extractors from image_indexer
 try:
-    from image_indexer import compute_phash, compute_dhash, extract_features, compute_color_histogram
+    from image_indexer import compute_phash, compute_dhash, extract_features, compute_color_histogram, compute_orb_features
 except ImportError:
-    from .image_indexer import compute_phash, compute_dhash, extract_features, compute_color_histogram
+    from .image_indexer import compute_phash, compute_dhash, extract_features, compute_color_histogram, compute_orb_features
 
 def extract_stamp_candidates(img_bgr: np.ndarray) -> list:
     """Extracts candidate image crops (e.g. segmented stamp vs full frame)."""
@@ -135,12 +135,28 @@ def process_query_image(img_bgr: np.ndarray) -> dict:
     except Exception:
         color_hist_b64 = None
 
+    # Extract ORB keypoints and descriptors at normalized 400px catalog scale
+    try:
+        if max(h, w) > 400:
+            scale_orb = 400.0 / float(max(h, w))
+            orb_img = cv2.resize(best_img, (int(w * scale_orb), int(h * scale_orb)), interpolation=cv2.INTER_AREA)
+        else:
+            orb_img = best_img
+        orb_gray = cv2.cvtColor(orb_img, cv2.COLOR_BGR2GRAY)
+        orb_kp_count, orb_des_bytes = compute_orb_features(orb_gray)
+        orb_des_b64 = base64.b64encode(orb_des_bytes).decode("ascii") if orb_des_bytes is not None else None
+    except Exception:
+        orb_kp_count = 0
+        orb_des_b64 = None
+
     return {
         "success": True,
         "action": "IMAGE_SEARCH",
         "queryImageBase64": thumb_b64,
         "aspectRatio": aspect_ratio,
         "colorHistBase64": color_hist_b64,
+        "orbDescriptorsBase64": orb_des_b64,
+        "orbKeypointCount": orb_kp_count,
         "phash": primary_phash,
         "dhash": primary_dhash,
         "queryPhashes": query_phashes,

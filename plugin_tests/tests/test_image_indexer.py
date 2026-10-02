@@ -209,6 +209,12 @@ class TestImageIndexer(unittest.TestCase):
             hist_floats = np.frombuffer(raw_hist, dtype=np.float32)
             self.assertEqual(len(hist_floats), 64)
             self.assertAlmostEqual(float(np.linalg.norm(hist_floats)), 1.0, places=2)
+            self.assertIn("orbDescriptorsBase64", data)
+            self.assertIn("orbKeypointCount", data)
+            self.assertGreater(data["orbKeypointCount"], 0)
+            raw_orb = base64.b64decode(data["orbDescriptorsBase64"])
+            self.assertEqual(len(raw_orb) % 32, 0)
+            self.assertEqual(len(raw_orb) // 32, data["orbKeypointCount"])
             self.assertTrue(data.get("queryImageBase64", "").startswith("data:image/jpeg;base64,"))
         finally:
             if os.path.exists(temp_img):
