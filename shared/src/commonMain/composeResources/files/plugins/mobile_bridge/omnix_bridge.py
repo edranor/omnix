@@ -8,15 +8,16 @@ import re
 import shutil
 import webbrowser
 
+from PIL import Image
+
 try:
     import tkinter as tk
-    from PIL import ImageTk, Image
+    from PIL import ImageTk
     HAS_TKINTER = True
 except ImportError:
     HAS_TKINTER = False
     tk = None
     ImageTk = None
-    Image = None
 
 class DummyBridgeRoot:
     """Provides a minimal Tk-compatible event dispatcher interface when Tkinter is absent."""
@@ -78,6 +79,10 @@ class BridgeUI:
                         p.terminate()
                     except Exception:
                         pass
+            try:
+                subprocess.run(["pkill", "-f", "eog.*qrcode"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except Exception:
+                pass
 
             # 1. Display QR code in desktop image viewer
             if shutil.which("xdg-open"):
@@ -144,6 +149,10 @@ class BridgeUI:
                         p.terminate()
                     except Exception:
                         pass
+            try:
+                subprocess.run(["pkill", "-f", "eog.*qrcode"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except Exception:
+                pass
             self._close_event.set()
 
     def start(self):
@@ -159,6 +168,7 @@ def start_tunnel(port):
         proc = subprocess.Popen(
             [
                 'ssh', '-o', 'StrictHostKeyChecking=no',
+                '-o', 'ConnectTimeout=3',
                 '-o', 'ServerAliveInterval=5',
                 '-o', 'ServerAliveCountMax=3',
                 '-p', '443', f'-R0:localhost:{port}',
@@ -187,6 +197,7 @@ def start_tunnel(port):
         proc = subprocess.Popen(
             [
                 'ssh', '-o', 'StrictHostKeyChecking=no',
+                '-o', 'ConnectTimeout=3',
                 '-o', 'ServerAliveInterval=5',
                 '-o', 'ServerAliveCountMax=3',
                 '-o', 'ExitOnForwardFailure=yes',
@@ -261,29 +272,33 @@ def start_bridge(app):
     tunnel_proc_container = []
     
     def background_tunnel():
-        # 1. Determine local network IP immediately
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         try:
-            s.connect(('10.255.255.255', 1))
-            local_ip = s.getsockname()[0]
-        except Exception:
-            local_ip = '127.0.0.1'
-        finally:
-            s.close()
-        local_url = f"http://{local_ip}:{port}"
+            # 1. Determine local network IP
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            try:
+                s.connect(('10.255.255.255', 1))
+                local_ip = s.getsockname()[0]
+            except Exception:
+                local_ip = '127.0.0.1'
+            finally:
+                s.close()
+            local_url = f"http://{local_ip}:{port}"
 
-        # 2. Show Local Wi-Fi QR immediately
-        initial_img = generate_dual_qr(local_url, None)
-        ui.root.after(0, ui.set_qr, local_url, initial_img, local_url)
-
-        # 3. Establish cloud tunnel in background
-        url, tunnel_proc = start_tunnel(port)
-        if tunnel_proc:
-            tunnel_proc_container.append(tunnel_proc)
-        
-        if url:
+            # 2. Establish cloud tunnel (Pinggy port 443 with fast connect timeout)
+            url, tunnel_proc = start_tunnel(port)
+            if tunnel_proc:
+                tunnel_proc_container.append(tunnel_proc)
+            
+            # 3. Present dual QR code (or local Wi-Fi if tunnel unavailable)
             dual_img = generate_dual_qr(local_url, url)
-            ui.root.after(0, ui.set_qr, url, dual_img, local_url)
+            ui.root.after(0, ui.set_qr, url or local_url, dual_img, local_url)
+        except Exception:
+            try:
+                local_url = f"http://127.0.0.1:{port}"
+                dual_img = generate_dual_qr(local_url, None)
+                ui.root.after(0, ui.set_qr, local_url, dual_img, local_url)
+            except Exception:
+                pass
         
     tunnel_thread = threading.Thread(target=background_tunnel, daemon=True)
     tunnel_thread.start()
