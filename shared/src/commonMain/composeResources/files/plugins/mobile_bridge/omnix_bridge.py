@@ -58,10 +58,13 @@ class BridgeUI:
         self.dialog_proc = None
         self.image_proc = None
 
-    def set_qr(self, url, img_path):
+    def set_qr(self, url, img_path, local_url=None):
         if self.is_tk:
             self.label_status.config(text="Scan with Phone")
-            self.label_url.config(text=f"Secure Tunnel: {url}")
+            disp_text = f"Tunnel: {url}"
+            if local_url and local_url != url:
+                disp_text += f"\nLocal: {local_url}"
+            self.label_url.config(text=disp_text)
             
             img = Image.open(img_path)
             img = img.resize((300, 300), Image.Resampling.LANCZOS)
@@ -69,6 +72,14 @@ class BridgeUI:
             self.qr_label.config(image=self.tk_img)
             self.root.update_idletasks()
         else:
+            # Terminate any previously opened processes
+            for p in (self.dialog_proc, self.image_proc):
+                if p and p.poll() is None:
+                    try:
+                        p.terminate()
+                    except Exception:
+                        pass
+
             # 1. Display QR code in desktop image viewer
             if shutil.which("xdg-open"):
                 try:
@@ -76,19 +87,24 @@ class BridgeUI:
                 except Exception:
                     pass
 
-            # 2. Display Zenity modal with instructions and Cancel button
+            # 2. Display Zenity modal with instructions and URLs
             if shutil.which("zenity"):
                 try:
+                    local_info = f"\n• <b>Local Wi-Fi:</b> <span foreground='blue'><u>{local_url}</u></span>" if (local_url and local_url != url) else ""
+                    msg = (
+                        f"<b>Mobile Camera Bridge Active</b>\n\n"
+                        f"Scan the QR code on screen with your phone or visit:\n"
+                        f"• <b>Tunnel:</b> <span foreground='blue'><u>{url}</u></span>"
+                        f"{local_info}\n\n"
+                        f"Waiting for photo capture from phone..."
+                    )
                     cmd = [
                         "zenity", "--question",
                         "--title=Omnix Mobile Bridge",
-                        f"--text=<b>Mobile Camera Bridge Active</b>\n\n"
-                        f"Scan the QR code on screen with your phone or visit:\n"
-                        f"<span foreground='blue'><u>{url}</u></span>\n\n"
-                        f"Waiting for photo capture...",
+                        f"--text={msg}",
                         "--ok-label=Open URL in Browser",
                         "--cancel-label=Cancel",
-                        "--width=450"
+                        "--width=480"
                     ]
                     self.dialog_proc = subprocess.Popen(cmd)
 
@@ -134,7 +150,14 @@ class BridgeUI:
 def start_tunnel(port):
     try:
         proc = subprocess.Popen(
-            ['ssh', '-o', 'StrictHostKeyChecking=no', '-o', 'ConnectTimeout=5', '-R', f'80:localhost:{port}', 'nokey@localhost.run'],
+            [
+                'ssh', '-o', 'StrictHostKeyChecking=no',
+                '-o', 'ServerAliveInterval=5',
+                '-o', 'ServerAliveCountMax=3',
+                '-o', 'ExitOnForwardFailure=yes',
+                '-R', f'80:localhost:{port}',
+                'nokey@localhost.run'
+            ],
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True
@@ -148,17 +171,36 @@ def start_tunnel(port):
             if match:
                 url = match.group(0)
                 break
+
+        # Keep draining stdout in background so pipe buffer never stalls the tunnel
+        def drain():
+            try:
+                for _ in proc.stdout:
+                    pass
+            except Exception:
+                pass
+        threading.Thread(target=drain, daemon=True).start()
+
         return url, proc
     except Exception:
         return None, None
 
 def generate_qr(url):
+    import time, glob
+    tmp_dir = os.path.expanduser("~/Documents/Omnix/tmp")
+    os.makedirs(tmp_dir, exist_ok=True)
+    # Clean up older temporary qr codes
+    for old in glob.glob(os.path.join(tmp_dir, "qrcode_*.png")):
+        try:
+            os.remove(old)
+        except Exception:
+            pass
+
     qr = qrcode.QRCode()
     qr.add_data(url)
     qr.make(fit=True)
     img = qr.make_image(fill_color="black", back_color="#f0f0f0")
-    img_path = os.path.expanduser("~/Documents/Omnix/tmp/qrcode.png")
-    os.makedirs(os.path.dirname(img_path), exist_ok=True)
+    img_path = os.path.join(tmp_dir, f"qrcode_{int(time.time())}.png")
     img.save(img_path)
     return img_path
 
@@ -175,22 +217,24 @@ def start_bridge(app):
     tunnel_proc_container = []
     
     def background_tunnel():
+        # Determine local network IP
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            s.connect(('10.255.255.255', 1))
+            local_ip = s.getsockname()[0]
+        except Exception:
+            local_ip = '127.0.0.1'
+        finally:
+            s.close()
+        local_url = f"http://{local_ip}:{port}"
+
+        # Start public tunnel with keepalives
         url, tunnel_proc = start_tunnel(port)
         tunnel_proc_container.append(tunnel_proc)
         
-        if not url:
-            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-            try:
-                s.connect(('10.255.255.255', 1))
-                ip = s.getsockname()[0]
-            except Exception:
-                ip = '127.0.0.1'
-            finally:
-                s.close()
-            url = f"http://{ip}:{port}"
-            
-        img_path = generate_qr(url)
-        ui.root.after(0, ui.set_qr, url, img_path)
+        target_url = url if url else local_url
+        img_path = generate_qr(target_url)
+        ui.root.after(0, ui.set_qr, target_url, img_path, local_url)
         
     tunnel_thread = threading.Thread(target=background_tunnel, daemon=True)
     tunnel_thread.start()
