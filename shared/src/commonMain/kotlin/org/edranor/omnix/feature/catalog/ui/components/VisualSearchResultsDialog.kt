@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -68,6 +69,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import org.edranor.omnix.core.utils.decodeImageBitmap
 import org.edranor.omnix.feature.catalog.domain.VisualMatchResult
 import org.edranor.omnix.feature.catalog.domain.VisualSearchPayload
@@ -106,12 +108,17 @@ fun VisualSearchResultsDialog(
         }
     }
 
-    Dialog(onDismissRequest = onDismiss) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
         Surface(
             modifier =
                 Modifier
-                    .fillMaxWidth(0.92f)
-                    .fillMaxHeight(0.88f),
+                    .widthIn(min = 720.dp, max = 1100.dp)
+                    .fillMaxWidth(0.85f)
+                    .fillMaxHeight(0.85f)
+                    .padding(16.dp),
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp,
@@ -384,6 +391,8 @@ private fun VisualMatchCard(
                             text = "• ${match.countryName}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
@@ -399,10 +408,13 @@ private fun VisualMatchCard(
             }
 
             // Action Button
-            OutlinedButton(onClick = onClick) {
+            OutlinedButton(
+                onClick = onClick,
+                modifier = Modifier.padding(start = 4.dp),
+            ) {
                 Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("View Item")
+                Text("View Item", maxLines = 1)
             }
         }
     }
