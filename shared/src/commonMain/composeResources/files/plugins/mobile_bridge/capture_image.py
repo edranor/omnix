@@ -162,9 +162,14 @@ def process_image(image_bytes):
 
 @app.get("/")
 def get_ui():
-    return HTMLResponse("""
+    html_content = """
     <html>
-      <head><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0"></head>
+      <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0">
+        <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+        <meta http-equiv="Pragma" content="no-cache">
+        <meta http-equiv="Expires" content="0">
+      </head>
       <body style="font-family: sans-serif; text-align: center; margin: 0; padding: 0; background: #222; color: white;">
         
         <div id="video-container" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1;">
@@ -258,47 +263,23 @@ def get_ui():
               if (!file) return;
               
               const statusEl = document.getElementById('fallback-status') || status;
-              if (statusEl) statusEl.innerHTML = "Processing photo...";
+              const sizeKb = Math.round(file.size / 1024);
+              if (statusEl) statusEl.innerHTML = `<span style="color: #ffc107;">Reading photo (${sizeKb} KB)...</span>`;
 
-              const blobUrl = URL.createObjectURL(file);
-              const img = new Image();
-              
-              img.onload = function() {
-                  URL.revokeObjectURL(blobUrl);
-                  if (statusEl) statusEl.innerHTML = "Resizing & uploading...";
-
-                  const maxDim = 1280;
-                  let w = img.naturalWidth || img.width;
-                  let h = img.naturalHeight || img.height;
-                  if (w > maxDim || h > maxDim) {
-                      if (w > h) {
-                          h = Math.round(h * (maxDim / w));
-                          w = maxDim;
-                      } else {
-                          w = Math.round(w * (maxDim / h));
-                          h = maxDim;
-                      }
-                  }
-                  
-                  const c = document.createElement('canvas');
-                  c.width = w;
-                  c.height = h;
-                  const ctx = c.getContext('2d');
-                  ctx.drawImage(img, 0, 0, w, h);
-                  
-                  const dataURL = c.toDataURL("image/jpeg", 0.88);
-                  
+              function doUpload(b64Data) {
+                  const b64Kb = Math.round(b64Data.length * 0.75 / 1024);
+                  if (statusEl) statusEl.innerHTML = `<span style="color: #4CAF50;">Uploading to Omnix (${b64Kb} KB)...</span>`;
                   fetch('/upload_b64', {
                       method: 'POST',
                       headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ image_b64: dataURL })
+                      body: JSON.stringify({ image_b64: b64Data })
                   })
                   .then(res => {
                       if (!res.ok) throw new Error("HTTP " + res.status);
                       return res.json();
                   })
                   .then(data => {
-                      if (data.status === "error") throw new Error(data.message || "Failed");
+                      if (data.status === "error") throw new Error(data.message || "Upload processing error");
                       document.body.innerHTML = `
                           <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; background: #111; color: white; padding: 24px; box-sizing: border-box; text-align: center;">
                               <h1 style="color: #4CAF50; font-size: 64px; margin: 0;">✅</h1>
@@ -311,37 +292,51 @@ def get_ui():
                   .catch(err => {
                       if (statusEl) statusEl.innerHTML = "<span style='color: #ff5252; font-weight: bold;'>Upload error: " + err.message + "</span><br><br><small>Tap button to try again.</small>";
                   });
-              };
-              
-              img.onerror = function() {
-                  URL.revokeObjectURL(blobUrl);
-                  if (statusEl) statusEl.innerHTML = "Reading photo data...";
+              }
+
+              try {
                   const reader = new FileReader();
+                  reader.onerror = function() {
+                      if (statusEl) statusEl.innerHTML = "<span style='color: #ff5252;'>Error reading file. Please try again.</span>";
+                  };
                   reader.onload = function(e) {
-                      fetch('/upload_b64', {
-                          method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({ image_b64: e.target.result })
-                      })
-                      .then(res => res.json())
-                      .then(() => {
-                          document.body.innerHTML = `
-                              <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; background: #111; color: white; padding: 24px; box-sizing: border-box; text-align: center;">
-                                  <h1 style="color: #4CAF50; font-size: 64px; margin: 0;">✅</h1>
-                                  <h2 style="margin-top: 20px;">Success!</h2>
-                                  <p style="color: #888; margin-top: 10px;">The image has been securely transferred to Omnix.</p>
-                                  <p style="color: #888;">You can now safely close this tab.</p>
-                              </div>
-                          `;
-                      })
-                      .catch(err => {
-                          if (statusEl) statusEl.innerHTML = "<span style='color: #ff5252;'>Upload failed: " + err + "</span>";
-                      });
+                      const rawDataUrl = e.target.result;
+                      if (statusEl) statusEl.innerHTML = `<span style="color: #ffc107;">Optimizing photo...</span>`;
+                      const img = new Image();
+                      img.onload = function() {
+                          try {
+                              const maxDim = 1280;
+                              let w = img.naturalWidth || img.width;
+                              let h = img.naturalHeight || img.height;
+                              if (w > maxDim || h > maxDim) {
+                                  if (w > h) {
+                                      h = Math.round(h * (maxDim / w));
+                                      w = maxDim;
+                                  } else {
+                                      w = Math.round(w * (maxDim / h));
+                                      h = maxDim;
+                                  }
+                              }
+                              const c = document.createElement('canvas');
+                              c.width = w;
+                              c.height = h;
+                              const ctx = c.getContext('2d');
+                              ctx.drawImage(img, 0, 0, w, h);
+                              const resizedDataUrl = c.toDataURL("image/jpeg", 0.88);
+                              doUpload(resizedDataUrl);
+                          } catch (canvasErr) {
+                              doUpload(rawDataUrl);
+                          }
+                      };
+                      img.onerror = function() {
+                          doUpload(rawDataUrl);
+                      };
+                      img.src = rawDataUrl;
                   };
                   reader.readAsDataURL(file);
-              };
-              
-              img.src = blobUrl;
+              } catch (err) {
+                  if (statusEl) statusEl.innerHTML = "<span style='color: #ff5252;'>Error: " + err.message + "</span>";
+              }
           }
 
           function showFallbackInput(msg) {
@@ -352,19 +347,16 @@ def get_ui():
                       <p style="color: #aaa; margin: 0 0 28px 0; font-size: 15px; line-height: 1.5; max-width: 320px;">
                           Tap below to snap a photo with your phone camera. Omnix will automatically deskew and search the catalog.
                       </p>
-                      <label for="fallback-file" id="btn-snap" style="background: #007bff; color: white; padding: 18px 36px; border-radius: 12px; font-size: 20px; font-weight: bold; cursor: pointer; display: inline-block; box-shadow: 0 4px 14px rgba(0,123,255,0.45); user-select: none;">
+                      <label style="background: #007bff; color: white; padding: 18px 36px; border-radius: 12px; font-size: 20px; font-weight: bold; cursor: pointer; display: inline-block; box-shadow: 0 4px 14px rgba(0,123,255,0.45); user-select: none; -webkit-tap-highlight-color: transparent; position: relative;">
                           📷 Take Photo
+                          <input type="file" id="fallback-file" accept="image/*" capture="environment" style="position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px;">
                       </label>
-                      <input type="file" id="fallback-file" accept="image/*" capture="environment" style="position: absolute; left: -9999px; top: -9999px; opacity: 0; width: 1px; height: 1px;">
                       <p id="fallback-status" style="margin-top: 24px; font-size: 15px; color: #888;"></p>
                   </div>
               `;
-              const btn = document.getElementById('btn-snap');
               const fileInput = document.getElementById('fallback-file');
-              if (btn && fileInput) {
-                  btn.addEventListener('click', () => { fileInput.click(); });
+              if (fileInput) {
                   fileInput.addEventListener('change', handleFallbackUpload);
-                  fileInput.addEventListener('input', handleFallbackUpload);
               }
               if (snap) snap.style.display = 'none';
           }
@@ -442,7 +434,15 @@ def get_ui():
         </script>
       </body>
     </html>
-    """)
+    """
+    return HTMLResponse(
+        content=html_content,
+        headers={
+            "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+            "Pragma": "no-cache",
+            "Expires": "0"
+        }
+    )
 
 @app.post("/upload_b64")
 async def upload_b64(data: ImageData):
@@ -455,6 +455,12 @@ async def upload_b64(data: ImageData):
     image_bytes = base64.b64decode(encoded)
     
     processed_img = process_image(image_bytes)
+    if processed_img is None:
+        import numpy as np
+        nparr = np.frombuffer(image_bytes, np.uint8)
+        processed_img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+    if processed_img is None:
+        raise ValueError("Could not decode image")
     
     import numpy as np
     b, g, r = cv2.split(processed_img)
