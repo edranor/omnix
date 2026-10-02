@@ -117,6 +117,7 @@ def process_query_image(img_bgr: np.ndarray) -> dict:
 
     # Generate a thumbnail (max 400px) of best_img for preview in Omnix results dialog
     h, w = best_img.shape[:2]
+    aspect_ratio = round(float(w) / float(h), 4) if h > 0 else 1.0
     max_dim = 400
     if max(h, w) > max_dim:
         scale = max_dim / float(max(h, w))
@@ -131,6 +132,7 @@ def process_query_image(img_bgr: np.ndarray) -> dict:
         "success": True,
         "action": "IMAGE_SEARCH",
         "queryImageBase64": thumb_b64,
+        "aspectRatio": aspect_ratio,
         "phash": primary_phash,
         "dhash": primary_dhash,
         "queryPhashes": query_phashes,

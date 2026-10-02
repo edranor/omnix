@@ -680,6 +680,18 @@ fun CatalogScreen(
                         showVisualResultsDialog = false
                         viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.ClearVisualSearchResults)
                     },
+                    onNewSearch = {
+                        val visualSearchTool =
+                            tools.firstOrNull {
+                                it.name.contains("image search", ignoreCase = true) ||
+                                    it.path.contains("image_search", ignoreCase = true) ||
+                                    it.arguments.contains("image_search", ignoreCase = true)
+                            }
+                        if (visualSearchTool != null) {
+                            val currentItems = items ?: emptyList()
+                            viewModel.executeToolOnMultiple(visualSearchTool, currentItems)
+                        }
+                    },
                     onSelectMatch = { itemId ->
                         onViewItem(itemId, false)
                     },

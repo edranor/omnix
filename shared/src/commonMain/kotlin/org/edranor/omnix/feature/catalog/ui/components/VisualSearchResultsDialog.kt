@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -88,6 +89,7 @@ import kotlin.math.roundToInt
  * @param onFilterCatalog Optional callback to filter the catalog view to the matched item IDs.
  * @param onClearSearch Optional callback to clear active visual search results and dismiss dialog.
  * @param onLoadImageBlob Optional suspended callback to retrieve raw SQLite image blob bytes by ID.
+ * @param onNewSearch Optional callback to launch a new visual search with another image or photo.
  */
 @OptIn(ExperimentalEncodingApi::class)
 @Composable
@@ -98,8 +100,20 @@ fun VisualSearchResultsDialog(
     onFilterCatalog: ((List<String>) -> Unit)? = null,
     onClearSearch: (() -> Unit)? = null,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
+    onNewSearch: (() -> Unit)? = null,
 ) {
     var queryBitmap by remember(payload.queryImageBase64) { mutableStateOf<ImageBitmap?>(null) }
+    var showLowConfidence by remember { mutableStateOf(false) }
+
+    val highConfidenceMatches =
+        remember(payload.matches) {
+            payload.matches.filter { it.similarityScore >= 0.70 }
+        }
+    val lowConfidenceMatches =
+        remember(payload.matches) {
+            payload.matches.filter { it.similarityScore < 0.70 }
+        }
+    val displayedMatches = if (showLowConfidence) payload.matches else highConfidenceMatches
 
     LaunchedEffect(payload.queryImageBase64) {
         val b64 = payload.queryImageBase64
@@ -151,14 +165,39 @@ fun VisualSearchResultsDialog(
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
                             )
+                            val subtitleText =
+                                when {
+                                    payload.matches.isEmpty() -> "0 candidate match(es) found in catalog"
+                                    showLowConfidence -> "${payload.matches.size} candidate match(es) (all confidence levels)"
+                                    highConfidenceMatches.isNotEmpty() && lowConfidenceMatches.isNotEmpty() ->
+                                        "${highConfidenceMatches.size} match(es) ≥ 70% • ${lowConfidenceMatches.size} low-confidence hidden"
+                                    highConfidenceMatches.isNotEmpty() ->
+                                        "${highConfidenceMatches.size} match(es) ≥ 70%"
+                                    else ->
+                                        "0 match(es) ≥ 70% • ${lowConfidenceMatches.size} low-confidence available"
+                                }
                             Text(
-                                text = "${payload.matches.size} candidate match(es) found in catalog",
+                                text = subtitleText,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (onNewSearch != null) {
+                            OutlinedButton(
+                                onClick = onNewSearch,
+                                modifier = Modifier.padding(end = 8.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ImageSearch,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Load Another Image")
+                            }
+                        }
                         if (onClearSearch != null) {
                             OutlinedButton(
                                 onClick = onClearSearch,
@@ -226,6 +265,22 @@ fun VisualSearchResultsDialog(
                                 }
                             }
 
+                            if (onNewSearch != null) {
+                                Spacer(modifier = Modifier.height(10.dp))
+                                OutlinedButton(
+                                    onClick = onNewSearch,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.ImageSearch,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Change Image")
+                                }
+                            }
+
                             Spacer(modifier = Modifier.height(16.dp))
 
                             // Hashes metadata
@@ -260,60 +315,152 @@ fun VisualSearchResultsDialog(
 
                             Spacer(modifier = Modifier.weight(1f))
 
-                            if (onFilterCatalog != null && payload.matches.isNotEmpty()) {
+                            if (onFilterCatalog != null && displayedMatches.isNotEmpty()) {
                                 Button(
                                     onClick = {
-                                        onFilterCatalog(payload.matches.map { it.itemId })
+                                        onFilterCatalog(displayedMatches.map { it.itemId })
                                         onDismiss()
                                     },
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
-                                    Text("Filter Catalog View")
+                                    Text("Filter Catalog (${displayedMatches.size})")
                                 }
                             }
                         }
                     }
 
                     // Right Column: Matches List
-                    Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                        if (payload.matches.isEmpty()) {
-                            Column(
-                                modifier = Modifier.fillMaxSize(),
-                                verticalArrangement = Arrangement.Center,
-                                horizontalAlignment = Alignment.CenterHorizontally,
+                    Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                        if (payload.matches.isNotEmpty() && lowConfidenceMatches.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.ImageSearch,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(64.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                                )
-                                Spacer(modifier = Modifier.height(16.dp))
                                 Text(
-                                    text = "No matching items found",
-                                    style = MaterialTheme.typography.titleMedium,
+                                    text =
+                                        if (showLowConfidence) {
+                                            "Showing all ${payload.matches.size} candidate(s)"
+                                        } else {
+                                            "${highConfidenceMatches.size} match(es) ≥ 70% confidence"
+                                        },
+                                    style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = "Ensure images in your catalog are indexed using the Image Feature Indexer.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+
+                                FilterChip(
+                                    selected = showLowConfidence,
+                                    onClick = { showLowConfidence = !showLowConfidence },
+                                    label = {
+                                        Text(
+                                            if (showLowConfidence) {
+                                                "Hide < 70%"
+                                            } else {
+                                                "Show < 70% (${lowConfidenceMatches.size})"
+                                            },
+                                        )
+                                    },
                                 )
                             }
-                        } else {
-                            LazyColumn(
-                                modifier = Modifier.fillMaxSize(),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                items(payload.matches, key = { "${it.itemId}_${it.imageHash}" }) { match ->
-                                    VisualMatchCard(
-                                        match = match,
-                                        onClick = {
-                                            onSelectMatch(match.itemId)
-                                        },
-                                        onLoadImageBlob = onLoadImageBlob,
-                                    )
+                        }
+
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                            if (displayedMatches.isEmpty()) {
+                                if (payload.matches.isNotEmpty() && !showLowConfidence) {
+                                    Column(
+                                        modifier = Modifier.fillMaxSize(),
+                                        verticalArrangement = Arrangement.Center,
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.ImageSearch,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(56.dp),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                        )
+                                        Spacer(modifier = Modifier.height(16.dp))
+                                        Text(
+                                            text = "No high-confidence matches (≥ 70%)",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Text(
+                                            text = "${lowConfidenceMatches.size} lower-confidence candidate(s) were found.",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        Spacer(modifier = Modifier.height(16.dp))
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            OutlinedButton(onClick = { showLowConfidence = true }) {
+                                                Text("Show Low-Confidence (${lowConfidenceMatches.size})")
+                                            }
+                                            if (onNewSearch != null) {
+                                                Button(onClick = onNewSearch) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.ImageSearch,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(16.dp),
+                                                    )
+                                                    Spacer(modifier = Modifier.width(6.dp))
+                                                    Text("Load Another Image")
+                                                }
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    Column(
+                                        modifier = Modifier.fillMaxSize(),
+                                        verticalArrangement = Arrangement.Center,
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.ImageSearch,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(64.dp),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                        )
+                                        Spacer(modifier = Modifier.height(16.dp))
+                                        Text(
+                                            text = "No matching items found",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Text(
+                                            text = "Ensure images in your catalog are indexed using the Image Feature Indexer.",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        if (onNewSearch != null) {
+                                            Spacer(modifier = Modifier.height(16.dp))
+                                            Button(onClick = onNewSearch) {
+                                                Icon(
+                                                    imageVector = Icons.Default.ImageSearch,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text("Load Another Image")
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
+                                LazyColumn(
+                                    modifier = Modifier.fillMaxSize(),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    items(displayedMatches, key = { "${it.itemId}_${it.imageHash}" }) { match ->
+                                        VisualMatchCard(
+                                            match = match,
+                                            onClick = {
+                                                onSelectMatch(match.itemId)
+                                            },
+                                            onLoadImageBlob = onLoadImageBlob,
+                                        )
+                                    }
                                 }
                             }
                         }

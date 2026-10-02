@@ -69,12 +69,13 @@ class ExecuteToolUseCase(
             if (response.action == "IMAGE_SEARCH" && response.phash != null && response.dhash != null) {
                 val phashes = if (!response.queryPhashes.isNullOrEmpty()) response.queryPhashes else listOf(response.phash)
                 val dhashes = if (!response.queryDhashes.isNullOrEmpty()) response.queryDhashes else listOf(response.dhash)
-                val matches = imageSimilaritySearchEngine?.findSimilar(phashes, dhashes) ?: emptyList()
+                val matches = imageSimilaritySearchEngine?.findSimilar(phashes, dhashes, response.aspectRatio) ?: emptyList()
                 org.edranor.omnix.feature.catalog.domain.VisualSearchPayload(
                     queryImageBase64 = response.queryImageBase64,
                     queryPhash = response.phash,
                     queryDhash = response.dhash,
                     matches = matches,
+                    queryAspectRatio = response.aspectRatio,
                 )
             } else {
                 null
@@ -106,12 +107,13 @@ class ExecuteToolUseCase(
             if (response.action == "IMAGE_SEARCH" && response.phash != null && response.dhash != null) {
                 val phashes = if (!response.queryPhashes.isNullOrEmpty()) response.queryPhashes else listOf(response.phash)
                 val dhashes = if (!response.queryDhashes.isNullOrEmpty()) response.queryDhashes else listOf(response.dhash)
-                val matches = imageSimilaritySearchEngine?.findSimilar(phashes, dhashes) ?: emptyList()
+                val matches = imageSimilaritySearchEngine?.findSimilar(phashes, dhashes, response.aspectRatio) ?: emptyList()
                 org.edranor.omnix.feature.catalog.domain.VisualSearchPayload(
                     queryImageBase64 = response.queryImageBase64,
                     queryPhash = response.phash,
                     queryDhash = response.dhash,
                     matches = matches,
+                    queryAspectRatio = response.aspectRatio,
                 )
             } else {
                 null

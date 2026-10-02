@@ -18,6 +18,7 @@
 package org.edranor.omnix.feature.catalog.domain
 
 import org.edranor.omnix.database.OmnixDatabase
+import kotlin.math.abs
 
 /**
  * Result model representing a visual similarity match between a query image and a catalog item.
@@ -53,12 +54,14 @@ data class VisualMatchResult(
  * @property queryPhash 64-bit DCT perceptual hash.
  * @property queryDhash 64-bit gradient difference hash.
  * @property matches Ranked list of visual match candidates.
+ * @property queryAspectRatio Width-to-height ratio of the query image if available.
  */
 data class VisualSearchPayload(
     val queryImageBase64: String?,
     val queryPhash: Long,
     val queryDhash: Long,
     val matches: List<VisualMatchResult> = emptyList(),
+    val queryAspectRatio: Double? = null,
 )
 
 /**
@@ -75,17 +78,19 @@ class ImageSimilaritySearchEngine(
      *
      * @param queryPhash 64-bit signed integer representing DCT pHash.
      * @param queryDhash 64-bit signed integer representing gradient dHash.
-     * @param maxDistance Maximum allowed combined or average Hamming distance (default 30).
+     * @param queryAspectRatio Width-to-height ratio of the query image.
+     * @param maxDistance Maximum allowed combined or average Hamming distance (default 26).
      * @param limit Maximum number of candidate matches to return (default 25).
      * @return Ranked list of matching items sorted by highest similarity score first.
      */
     fun findSimilar(
         queryPhash: Long,
         queryDhash: Long,
-        maxDistance: Int = 30,
+        queryAspectRatio: Double? = null,
+        maxDistance: Int = 26,
         limit: Int = 25,
     ): List<VisualMatchResult> {
-        return findSimilar(listOf(queryPhash), listOf(queryDhash), maxDistance, limit)
+        return findSimilar(listOf(queryPhash), listOf(queryDhash), queryAspectRatio, maxDistance, limit)
     }
 
     /**
@@ -93,14 +98,16 @@ class ImageSimilaritySearchEngine(
      *
      * @param queryPhashes Collection of 64-bit DCT pHashes to test (evaluating closest distance).
      * @param queryDhashes Collection of 64-bit gradient dHashes to test (evaluating closest distance).
-     * @param maxDistance Maximum allowed combined or average Hamming distance (default 30).
+     * @param queryAspectRatio Width-to-height ratio of the query image.
+     * @param maxDistance Maximum allowed combined or average Hamming distance (default 26, ~60% cutoff).
      * @param limit Maximum number of candidate matches to return (default 25).
      * @return Ranked list of matching items sorted by highest similarity score first.
      */
     fun findSimilar(
         queryPhashes: List<Long>,
         queryDhashes: List<Long>,
-        maxDistance: Int = 30,
+        queryAspectRatio: Double? = null,
+        maxDistance: Int = 26,
         limit: Int = 25,
     ): List<VisualMatchResult> {
         val entries = queries.getAllImageIndexEntries().executeAsList()
@@ -117,7 +124,15 @@ class ImageSimilaritySearchEngine(
                 // Calculate normalized similarity score in [0.0, 1.0]
                 val phashSim = 1.0 - (pDist.toDouble() / 64.0)
                 val dhashSim = 1.0 - (dDist.toDouble() / 64.0)
-                val compositeScore = (phashSim * 0.6) + (dhashSim * 0.4)
+
+                val compositeScore =
+                    if (queryAspectRatio != null && queryAspectRatio > 0.0 && entry.aspect_ratio > 0.0) {
+                        val aspectDiff = abs(queryAspectRatio - entry.aspect_ratio) / maxOf(queryAspectRatio, entry.aspect_ratio)
+                        val arSim = maxOf(0.0, 1.0 - (aspectDiff * 2.0))
+                        (phashSim * 0.50) + (dhashSim * 0.30) + (arSim * 0.20)
+                    } else {
+                        (phashSim * 0.60) + (dhashSim * 0.40)
+                    }
 
                 candidateMatches.add(
                     ScoredEntry(

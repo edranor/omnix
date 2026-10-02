@@ -289,4 +289,161 @@ class ImageSimilaritySearchEngineTest {
         val bitmap = org.edranor.omnix.core.utils.decodeImageBitmap(bytes, targetSize = 512)
         kotlin.test.assertNotNull(bitmap, "Expected decoded ImageBitmap from Base64 string")
     }
+
+    @Test
+    fun testConfidenceThresholdPartitioning() {
+        val basePhash = 0x5555555555555555L
+        val baseDhash = 0x3333333333333333L
+
+        fun insertTestItem(
+            id: String,
+            bitFlips: Int,
+        ) {
+            queries.insertReferenceItem(
+                id = id,
+                category_id = "stamps",
+                country_id = null,
+                title = "Item $id",
+                issue_year = 1970,
+                issue_date = null,
+                issue_date_num = null,
+                face_value = "10p",
+                face_value_num = 10.0,
+                denomination_id = null,
+                data_source_id = "test",
+                data_source_item_id = id,
+                details = "{}",
+            )
+            queries.insertImageBlob(hash = "hash_$id", image_data = byteArrayOf(1))
+            queries.insertReferenceItemImage(
+                id = "rel_$id",
+                reference_item_id = id,
+                image_hash = "hash_$id",
+                original_filename = "$id.jpg",
+                caption = null,
+                is_primary = 1L,
+                is_alt_image = 0L,
+                sort_order = 0L,
+            )
+            val mask = if (bitFlips == 0) 0L else (1L shl bitFlips) - 1L
+            queries.insertImageIndex(
+                image_hash = "hash_$id",
+                width = 200L,
+                height = 200L,
+                aspect_ratio = 1.0,
+                phash = basePhash xor mask,
+                dhash = baseDhash xor mask,
+                color_hist = ByteArray(256),
+                orb_descriptors = null,
+                orb_keypoint_count = 10L,
+            )
+        }
+
+        insertTestItem("high_conf", 6) // ~90.6% similarity
+        insertTestItem("borderline_conf", 18) // ~71.9% similarity
+        insertTestItem("low_conf", 22) // ~65.6% similarity
+        insertTestItem("noise_item", 30) // ~53.1% similarity (> maxDistance 26)
+
+        val results = searchEngine.findSimilar(queryPhash = basePhash, queryDhash = baseDhash)
+
+        // Noise item (>26 bit distance) should be filtered out by default maxDistance=26
+        assertEquals(3, results.size, "Should find high, borderline, and low confidence items, filtering out noise")
+        assertEquals("high_conf", results[0].itemId)
+        assertEquals("borderline_conf", results[1].itemId)
+        assertEquals("low_conf", results[2].itemId)
+
+        // Partitioning at 70% threshold
+        val highSet = results.filter { it.similarityScore >= 0.70 }
+        val lowSet = results.filter { it.similarityScore < 0.70 }
+
+        assertEquals(2, highSet.size, "Expected 2 items with similarity >= 70%")
+        assertTrue(highSet.any { it.itemId == "high_conf" })
+        assertTrue(highSet.any { it.itemId == "borderline_conf" })
+
+        assertEquals(1, lowSet.size, "Expected 1 item with similarity < 70%")
+        assertEquals("low_conf", lowSet.first().itemId)
+        assertTrue(lowSet.first().similarityScore < 0.70)
+    }
+
+    @Test
+    fun testAspectRatioGating() {
+        val basePhash = 0x5555555555555555L
+        val baseDhash = 0x3333333333333333L
+
+        fun insertItemWithAspect(
+            id: String,
+            bitFlips: Int,
+            aspectRatio: Double,
+        ) {
+            queries.insertReferenceItem(
+                id = id,
+                category_id = "stamps",
+                country_id = null,
+                title = "Stamp $id",
+                issue_year = 1975,
+                issue_date = null,
+                issue_date_num = null,
+                face_value = "10p",
+                face_value_num = 10.0,
+                denomination_id = null,
+                data_source_id = "test",
+                data_source_item_id = id,
+                details = "{}",
+            )
+            queries.insertImageBlob(hash = "hash_$id", image_data = byteArrayOf(1))
+            queries.insertReferenceItemImage(
+                id = "rel_$id",
+                reference_item_id = id,
+                image_hash = "hash_$id",
+                original_filename = "$id.jpg",
+                caption = null,
+                is_primary = 1L,
+                is_alt_image = 0L,
+                sort_order = 0L,
+            )
+            val mask = if (bitFlips == 0) 0L else (1L shl bitFlips) - 1L
+            queries.insertImageIndex(
+                image_hash = "hash_$id",
+                width = (100 * aspectRatio).toLong(),
+                height = 100L,
+                aspect_ratio = aspectRatio,
+                phash = basePhash xor mask,
+                dhash = baseDhash xor mask,
+                color_hist = ByteArray(256),
+                orb_descriptors = null,
+                orb_keypoint_count = 10L,
+            )
+        }
+
+        // Vertical stamp (aspect ratio 0.75): has slightly closer raw hash match (12 bit flips)
+        insertItemWithAspect("vertical_stamp", bitFlips = 12, aspectRatio = 0.75)
+        // Horizontal stamp (aspect ratio 1.40): has slightly more bit flips (14 bit flips)
+        insertItemWithAspect("horizontal_stamp", bitFlips = 14, aspectRatio = 1.40)
+
+        // Without aspect ratio gating: vertical stamp ranks #1 because of closer hash match
+        val unguidedResults =
+            searchEngine.findSimilar(
+                queryPhash = basePhash,
+                queryDhash = baseDhash,
+                queryAspectRatio = null,
+            )
+        assertEquals(2, unguidedResults.size)
+        assertEquals("vertical_stamp", unguidedResults[0].itemId)
+        assertEquals("horizontal_stamp", unguidedResults[1].itemId)
+
+        // With aspect ratio gating for a horizontal query (1.43):
+        // Horizontal stamp matches aspect ratio closely, ranking #1 and above 70%.
+        // Vertical stamp is penalized for aspect mismatch, dropping to #2 and below 70%.
+        val guidedResults =
+            searchEngine.findSimilar(
+                queryPhash = basePhash,
+                queryDhash = baseDhash,
+                queryAspectRatio = 1.43,
+            )
+        assertEquals(2, guidedResults.size)
+        assertEquals("horizontal_stamp", guidedResults[0].itemId)
+        assertEquals("vertical_stamp", guidedResults[1].itemId)
+        assertTrue(guidedResults[0].similarityScore >= 0.70, "Horizontal stamp should score >= 70% with aspect match")
+        assertTrue(guidedResults[1].similarityScore < 0.70, "Vertical stamp should be penalized below 70%")
+    }
 }

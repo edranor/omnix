@@ -200,6 +200,8 @@ class TestImageIndexer(unittest.TestCase):
             self.assertEqual(data.get("action"), "IMAGE_SEARCH")
             self.assertIn("phash", data)
             self.assertIn("dhash", data)
+            self.assertIn("aspectRatio", data)
+            self.assertAlmostEqual(data["aspectRatio"], 1.0, places=2)
             self.assertTrue(data.get("queryImageBase64", "").startswith("data:image/jpeg;base64,"))
         finally:
             if os.path.exists(temp_img):

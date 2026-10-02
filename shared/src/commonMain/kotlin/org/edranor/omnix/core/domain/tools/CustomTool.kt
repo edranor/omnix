@@ -103,6 +103,7 @@ data class CustomTool(
  * @property dhash 64-bit gradient difference hash.
  * @property queryPhashes Optional list of 64-bit perceptual hashes across candidate crops and orientations.
  * @property queryDhashes Optional list of 64-bit gradient difference hashes across candidate crops and orientations.
+ * @property aspectRatio Width-to-height aspect ratio of query image.
  */
 @Serializable
 data class PluginResponse(
@@ -129,4 +130,7 @@ data class PluginResponse(
     @OptIn(ExperimentalSerializationApi::class)
     @JsonNames("query_dhashes", "queryDhashes")
     val queryDhashes: List<Long>? = null,
+    @OptIn(ExperimentalSerializationApi::class)
+    @JsonNames("aspect_ratio", "aspectRatio")
+    val aspectRatio: Double? = null,
 )
