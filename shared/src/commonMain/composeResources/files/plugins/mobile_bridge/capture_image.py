@@ -242,7 +242,8 @@ def get_ui():
           function handleFallbackUpload(evt) {
               const file = evt.target.files && evt.target.files[0];
               if (!file) return;
-              status.innerHTML = "Uploading photo...";
+              const statusEl = document.getElementById('fallback-status') || status;
+              if (statusEl) statusEl.innerHTML = "Processing & uploading photo...";
               const reader = new FileReader();
               reader.onload = function(e) {
                   fetch('/upload_b64', {
@@ -251,27 +252,38 @@ def get_ui():
                       body: JSON.stringify({ image_b64: e.target.result })
                   }).then(() => {
                       document.body.innerHTML = `
-                          <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; background: #111;">
+                          <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; background: #111; color: white;">
                               <h1 style="color: #4CAF50; font-size: 64px; margin: 0;">✅</h1>
-                              <h2 style="color: white; margin-top: 20px;">Success!</h2>
-                              <p style="color: #888; margin-top: 10px;">The image has been securely transferred.</p>
+                              <h2 style="margin-top: 20px;">Success!</h2>
+                              <p style="color: #888; margin-top: 10px;">The image has been securely transferred to Omnix.</p>
                               <p style="color: #888;">You can now safely close this tab.</p>
                           </div>
                       `;
-                  }).catch(err => { status.innerHTML = "Upload failed: " + err; });
+                  }).catch(err => {
+                      if (statusEl) statusEl.innerHTML = "<span style='color: #ff5252;'>Upload failed: " + err + "</span>";
+                  });
               };
               reader.readAsDataURL(file);
           }
 
           function showFallbackInput(msg) {
-              status.innerHTML = msg + `<br><br>
-                  <label style="background: #28a745; color: white; padding: 14px 24px; border-radius: 8px; font-size: 18px; font-weight: bold; cursor: pointer; display: inline-block;">
-                      📷 Snap / Select Photo
-                      <input type="file" id="fallback-file" accept="image/*" capture="environment" style="display: none;">
-                  </label>`;
+              document.body.innerHTML = `
+                  <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 24px; box-sizing: border-box; text-align: center; background: #1a1a1a; color: white;">
+                      <div style="font-size: 64px; margin-bottom: 16px;">📷</div>
+                      <h2 style="margin: 0 0 12px 0; font-size: 24px;">Omnix Camera Capture</h2>
+                      <p style="color: #aaa; margin: 0 0 28px 0; font-size: 15px; line-height: 1.5; max-width: 320px;">
+                          Tap below to snap a photo with your phone camera. Omnix will automatically deskew and search the catalog.
+                      </p>
+                      <label style="background: #007bff; color: white; padding: 18px 36px; border-radius: 12px; font-size: 20px; font-weight: bold; cursor: pointer; display: inline-block; box-shadow: 0 4px 14px rgba(0,123,255,0.45); user-select: none;">
+                          📷 Take Photo
+                          <input type="file" id="fallback-file" accept="image/*" capture="environment" style="display: none;">
+                      </label>
+                      <p id="fallback-status" style="margin-top: 24px; font-size: 15px; color: #888;"></p>
+                  </div>
+              `;
               const fileInput = document.getElementById('fallback-file');
               if (fileInput) fileInput.addEventListener('change', handleFallbackUpload);
-              snap.style.display = 'none';
+              if (snap) snap.style.display = 'none';
           }
 
           if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
