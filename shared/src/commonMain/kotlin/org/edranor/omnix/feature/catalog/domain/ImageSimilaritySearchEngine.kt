@@ -48,6 +48,7 @@ internal data class TextMatchInfo(
  * @property dhashDistance Hamming distance between gradient difference hashes (0 to 64).
  * @property colorSimilarity Cosine similarity of 3D HSV color histograms between 0.0 and 1.0.
  * @property orbMatches Number of verified ORB keypoint correspondences using Lowe's ratio test.
+ * @property cartoucheSimilarity Sub-hash similarity of denomination / cartouche and margin inscriptions between 0.0 and 1.0.
  * @property textSimilarity Normalized text match confidence score between 0.0 and 1.0.
  * @property matchedText Summary of matched text tokens.
  */
@@ -64,6 +65,7 @@ data class VisualMatchResult(
     val dhashDistance: Int,
     val colorSimilarity: Double? = null,
     val orbMatches: Int? = null,
+    val cartoucheSimilarity: Double? = null,
     val textSimilarity: Double? = null,
     val matchedText: String? = null,
 )
@@ -78,6 +80,8 @@ data class VisualMatchResult(
  * @property queryAspectRatio Width-to-height ratio of the query image if available.
  * @property queryColorHistBase64 Base64-encoded HSV color histogram of the query image if available.
  * @property queryOrbDescriptorsBase64 Base64-encoded ORB descriptors of the query image if available.
+ * @property queryCartouchePhash 64-bit cartouche / denomination tablet hash if available.
+ * @property queryCartoucheDhash 64-bit top margin / country inscription hash if available.
  * @property queryText Detected OCR text / denomination tokens from query image.
  */
 data class VisualSearchPayload(
@@ -88,6 +92,8 @@ data class VisualSearchPayload(
     val queryAspectRatio: Double? = null,
     val queryColorHistBase64: String? = null,
     val queryOrbDescriptorsBase64: String? = null,
+    val queryCartouchePhash: Long? = null,
+    val queryCartoucheDhash: Long? = null,
     val queryText: String? = null,
 )
 
@@ -108,6 +114,8 @@ class ImageSimilaritySearchEngine(
      * @param queryAspectRatio Width-to-height ratio of the query image.
      * @param queryColorHist 256-byte normalized 3D HSV color histogram of query image.
      * @param queryOrbDescriptors Raw 32-byte binary ORB descriptors of the query image.
+     * @param queryCartouchePhash 64-bit cartouche / value tablet hash from query image.
+     * @param queryCartoucheDhash 64-bit top margin inscription hash from query image.
      * @param queryText Detected OCR text tokens from query image.
      * @param maxDistance Maximum allowed combined or average Hamming distance (default 26).
      * @param limit Maximum number of candidate matches to return (default 25).
@@ -119,6 +127,8 @@ class ImageSimilaritySearchEngine(
         queryAspectRatio: Double? = null,
         queryColorHist: ByteArray? = null,
         queryOrbDescriptors: ByteArray? = null,
+        queryCartouchePhash: Long? = null,
+        queryCartoucheDhash: Long? = null,
         queryText: String? = null,
         maxDistance: Int = 26,
         limit: Int = 25,
@@ -129,6 +139,8 @@ class ImageSimilaritySearchEngine(
             queryAspectRatio,
             queryColorHist,
             queryOrbDescriptors,
+            queryCartouchePhash,
+            queryCartoucheDhash,
             queryText,
             maxDistance,
             limit,
@@ -143,6 +155,8 @@ class ImageSimilaritySearchEngine(
      * @param queryAspectRatio Width-to-height ratio of the query image.
      * @param queryColorHist 256-byte normalized 3D HSV color histogram of query image.
      * @param queryOrbDescriptors Raw 32-byte binary ORB descriptors of the query image.
+     * @param queryCartouchePhash 64-bit cartouche / value tablet hash from query image.
+     * @param queryCartoucheDhash 64-bit top margin inscription hash from query image.
      * @param queryText Detected OCR text tokens from query image.
      * @param maxDistance Maximum allowed combined or average Hamming distance (default 26, ~60% cutoff).
      * @param limit Maximum number of candidate matches to return (default 25).
@@ -154,6 +168,8 @@ class ImageSimilaritySearchEngine(
         queryAspectRatio: Double? = null,
         queryColorHist: ByteArray? = null,
         queryOrbDescriptors: ByteArray? = null,
+        queryCartouchePhash: Long? = null,
+        queryCartoucheDhash: Long? = null,
         queryText: String? = null,
         maxDistance: Int = 26,
         limit: Int = 25,
@@ -165,77 +181,27 @@ class ImageSimilaritySearchEngine(
         val queryOrb = parseOrbDescriptors(queryOrbDescriptors)
         val queryTokens = parseTokens(queryText)
 
-        // Filter close entries by Hamming distance
-        val closeEntries = mutableListOf<CloseCandidate>()
-        for (entry in entries) {
-            val pDistMinIndex =
-                queryPhashes.indices.minByOrNull { (entry.phash xor queryPhashes[it]).countOneBits() } ?: 0
-            val pDist = (entry.phash xor queryPhashes[pDistMinIndex]).countOneBits()
-            val dDist = queryDhashes.minOf { (entry.dhash xor it).countOneBits() }
-            val avgDist = (pDist + dDist) / 2.0
+        val prioritizedEntries = filterCloseCandidates(entries, queryPhashes, queryDhashes, maxDistance)
+        if (prioritizedEntries.isEmpty()) return emptyList()
 
-            if (avgDist <= maxDistance) {
-                closeEntries.add(CloseCandidate(entry, pDistMinIndex, pDist, dDist))
-            }
-        }
-
-        if (closeEntries.isEmpty()) return emptyList()
-
-        // Prioritize closest candidates to avoid unnecessary heavy ORB / token parsing on distant outliers
-        val prioritizedEntries =
-            if (closeEntries.size > 50) {
-                closeEntries.sortedBy { it.pDist + it.dDist }.take(50)
-            } else {
-                closeEntries
-            }
-
-        // Resolve item metadata from reference_item_view for candidate hashes
         val candidateHashes = prioritizedEntries.map { it.entry.image_hash }.distinct()
         val itemDetails = queries.getItemsForImageHashes(candidateHashes).executeAsList()
         val detailsByHash = itemDetails.associateBy { it.image_hash }
 
         val candidateMatches = mutableListOf<ScoredEntry>()
         for (candidate in prioritizedEntries) {
-            val entry = candidate.entry
-            val detail = detailsByHash[entry.image_hash] ?: continue
-
-            val effectiveQueryAr =
-                if (isPerpendicularOrientationMatch(queryPhashes.size, candidate.pDistMinIndex, queryAspectRatio)) {
-                    1.0 / queryAspectRatio!!
-                } else {
-                    queryAspectRatio
-                }
-            val phashSim = 1.0 - (candidate.pDist.toDouble() / 64.0)
-            val dhashSim = 1.0 - (candidate.dDist.toDouble() / 64.0)
-            val arSim = computeAspectRatioSimilarity(effectiveQueryAr, entry.aspect_ratio)
-            val colorSim = computeColorSimilarity(queryFloats, entry.color_hist)
-            val orbMatches = computeOrbGoodMatches(queryOrb, entry.orb_descriptors)
-            val orbSim = orbMatches?.let { (it.toDouble() / 25.0).coerceIn(0.0, 1.0) }
-
-            val candidateText =
-                buildString {
-                    if (!entry.extracted_text.isNullOrBlank()) append(entry.extracted_text).append(" ")
-                    if (!detail.face_value.isNullOrBlank()) append(detail.face_value).append(" ")
-                    if (!detail.denomination_name.isNullOrBlank()) append(detail.denomination_name).append(" ")
-                    if (!detail.title.isNullOrBlank()) append(detail.title).append(" ")
-                }
-            val candidateTokens = parseTokens(candidateText)
-            val textMatch = computeTextSimilarity(queryTokens, candidateTokens, detail.country_name)
-
-            val compositeScore =
-                calculateCompositeScore(phashSim, dhashSim, arSim, colorSim, orbSim, textMatch.similarity)
-
+            val detail = detailsByHash[candidate.entry.image_hash] ?: continue
             candidateMatches.add(
-                ScoredEntry(
+                scoreCandidate(
+                    candidate = candidate,
                     detail = detail,
-                    imageHash = entry.image_hash,
-                    similarityScore = compositeScore,
-                    phashDistance = candidate.pDist,
-                    dhashDistance = candidate.dDist,
-                    colorSimilarity = colorSim,
-                    orbMatches = orbMatches,
-                    textSimilarity = textMatch.similarity,
-                    matchedText = textMatch.matchedSummary,
+                    queryPhashCount = queryPhashes.size,
+                    queryAspectRatio = queryAspectRatio,
+                    queryFloats = queryFloats,
+                    queryOrb = queryOrb,
+                    queryTokens = queryTokens,
+                    queryCartouchePhash = queryCartouchePhash,
+                    queryCartoucheDhash = queryCartoucheDhash,
                 ),
             )
         }
@@ -259,6 +225,7 @@ class ImageSimilaritySearchEngine(
                     dhashDistance = match.dhashDistance,
                     colorSimilarity = match.colorSimilarity,
                     orbMatches = match.orbMatches,
+                    cartoucheSimilarity = match.cartoucheSimilarity,
                     textSimilarity = match.textSimilarity,
                     matchedText = match.matchedText,
                 )
@@ -280,9 +247,102 @@ class ImageSimilaritySearchEngine(
         val dhashDistance: Int,
         val colorSimilarity: Double? = null,
         val orbMatches: Int? = null,
+        val cartoucheSimilarity: Double? = null,
         val textSimilarity: Double? = null,
         val matchedText: String? = null,
     )
+
+    private fun filterCloseCandidates(
+        entries: List<GetAllImageIndexEntries>,
+        queryPhashes: List<Long>,
+        queryDhashes: List<Long>,
+        maxDistance: Int,
+    ): List<CloseCandidate> {
+        val closeEntries = mutableListOf<CloseCandidate>()
+        for (entry in entries) {
+            val pDistMinIndex =
+                queryPhashes.indices.minByOrNull { (entry.phash xor queryPhashes[it]).countOneBits() } ?: 0
+            val pDist = (entry.phash xor queryPhashes[pDistMinIndex]).countOneBits()
+            val dDist = queryDhashes.minOf { (entry.dhash xor it).countOneBits() }
+            val avgDist = (pDist + dDist) / 2.0
+
+            if (avgDist <= maxDistance) {
+                closeEntries.add(CloseCandidate(entry, pDistMinIndex, pDist, dDist))
+            }
+        }
+        return if (closeEntries.size > 50) {
+            closeEntries.sortedBy { it.pDist + it.dDist }.take(50)
+        } else {
+            closeEntries
+        }
+    }
+
+    private fun scoreCandidate(
+        candidate: CloseCandidate,
+        detail: GetItemsForImageHashes,
+        queryPhashCount: Int,
+        queryAspectRatio: Double?,
+        queryFloats: FloatArray?,
+        queryOrb: List<OrbDescriptor>?,
+        queryTokens: TextTokens,
+        queryCartouchePhash: Long?,
+        queryCartoucheDhash: Long?,
+    ): ScoredEntry {
+        val entry = candidate.entry
+        val effectiveQueryAr =
+            if (isPerpendicularOrientationMatch(queryPhashCount, candidate.pDistMinIndex, queryAspectRatio)) {
+                1.0 / queryAspectRatio!!
+            } else {
+                queryAspectRatio
+            }
+        val phashSim = 1.0 - (candidate.pDist.toDouble() / 64.0)
+        val dhashSim = 1.0 - (candidate.dDist.toDouble() / 64.0)
+        val arSim = computeAspectRatioSimilarity(effectiveQueryAr, entry.aspect_ratio)
+        val colorSim = computeColorSimilarity(queryFloats, entry.color_hist)
+        val orbMatches = computeOrbGoodMatches(queryOrb, entry.orb_descriptors)
+        val orbSim = orbMatches?.let { (it.toDouble() / 25.0).coerceIn(0.0, 1.0) }
+
+        val cartoucheSim =
+            computeCartoucheSimilarity(
+                queryCartouchePhash = queryCartouchePhash,
+                queryCartoucheDhash = queryCartoucheDhash,
+                entryCartouchePhash = entry.cartouche_phash,
+                entryCartoucheDhash = entry.cartouche_dhash,
+            )
+
+        val candidateText =
+            buildString {
+                if (!detail.face_value.isNullOrBlank()) append(detail.face_value).append(" ")
+                if (!detail.denomination_name.isNullOrBlank()) append(detail.denomination_name).append(" ")
+                if (!detail.title.isNullOrBlank()) append(detail.title).append(" ")
+            }
+        val candidateTokens = parseTokens(candidateText)
+        val textMatch = computeTextSimilarity(queryTokens, candidateTokens, detail.country_name)
+
+        val compositeScore =
+            calculateCompositeScore(
+                phashSim = phashSim,
+                dhashSim = dhashSim,
+                arSim = arSim,
+                colorSim = colorSim,
+                orbSim = orbSim,
+                cartoucheSim = cartoucheSim,
+                textSim = textMatch.similarity,
+            )
+
+        return ScoredEntry(
+            detail = detail,
+            imageHash = entry.image_hash,
+            similarityScore = compositeScore,
+            phashDistance = candidate.pDist,
+            dhashDistance = candidate.dDist,
+            colorSimilarity = colorSim,
+            orbMatches = orbMatches,
+            cartoucheSimilarity = cartoucheSim,
+            textSimilarity = textMatch.similarity,
+            matchedText = textMatch.matchedSummary,
+        )
+    }
 
     private data class OrbDescriptor(
         val l0: Long,
@@ -435,19 +495,46 @@ class ImageSimilaritySearchEngine(
                 (phashSim * 0.60) + (dhashSim * 0.40)
         }
 
-    private fun calculateCompositeScore(
+    internal fun computeCartoucheSimilarity(
+        queryCartouchePhash: Long?,
+        queryCartoucheDhash: Long?,
+        entryCartouchePhash: Long,
+        entryCartoucheDhash: Long,
+    ): Double? {
+        if (queryCartouchePhash == null || queryCartouchePhash == 0L || entryCartouchePhash == 0L) {
+            return null
+        }
+        val botDist = (entryCartouchePhash xor queryCartouchePhash).countOneBits()
+        val topDist =
+            if (queryCartoucheDhash != null && queryCartoucheDhash != 0L && entryCartoucheDhash != 0L) {
+                (entryCartoucheDhash xor queryCartoucheDhash).countOneBits()
+            } else {
+                botDist
+            }
+        val avgDist = (botDist * 0.7) + (topDist * 0.3)
+        return (1.0 - (avgDist / 64.0)).coerceIn(0.0, 1.0)
+    }
+
+    internal fun calculateCompositeScore(
         phashSim: Double,
         dhashSim: Double,
         arSim: Double?,
         colorSim: Double?,
         orbSim: Double? = null,
+        cartoucheSim: Double? = null,
         textSim: Double? = null,
     ): Double {
         val visualScore = calculateVisualScore(phashSim, dhashSim, arSim, colorSim, orbSim)
+        val scoreWithCartouche =
+            if (cartoucheSim != null) {
+                (visualScore * 0.80) + (cartoucheSim * 0.20)
+            } else {
+                visualScore
+            }
         return when {
-            textSim == null -> visualScore
-            textSim >= 0.4 -> (visualScore * 0.85 + textSim * 0.15).coerceIn(0.0, 1.0)
-            else -> (visualScore * 0.70).coerceIn(0.0, 1.0)
+            textSim == null -> scoreWithCartouche
+            textSim >= 0.4 -> (scoreWithCartouche * 0.85 + textSim * 0.15).coerceIn(0.0, 1.0)
+            else -> (scoreWithCartouche * 0.70).coerceIn(0.0, 1.0)
         }
     }
 }

@@ -107,6 +107,8 @@ data class CustomTool(
  * @property colorHistBase64 Base64-encoded 256-byte HSV color histogram of the query image.
  * @property orbDescriptorsBase64 Base64-encoded ORB binary descriptors of the query image.
  * @property orbKeypointCount Total number of ORB keypoints detected on the query image.
+ * @property cartouchePhash 64-bit perceptual hash of bottom value tablet / cartouche margin.
+ * @property cartoucheDhash 64-bit gradient hash of top country / header margin.
  * @property queryText Detected OCR text / denomination tokens from query image.
  */
 @Serializable
@@ -146,6 +148,12 @@ data class PluginResponse(
     @OptIn(ExperimentalSerializationApi::class)
     @JsonNames("orb_keypoint_count", "orbKeypointCount")
     val orbKeypointCount: Int? = null,
+    @OptIn(ExperimentalSerializationApi::class)
+    @JsonNames("cartouche_phash", "cartouchePhash")
+    val cartouchePhash: Long? = null,
+    @OptIn(ExperimentalSerializationApi::class)
+    @JsonNames("cartouche_dhash", "cartoucheDhash")
+    val cartoucheDhash: Long? = null,
     @OptIn(ExperimentalSerializationApi::class)
     @JsonNames("query_text", "queryText")
     val queryText: String? = null,

@@ -142,21 +142,29 @@ fun VisualSearchResultsDialog(
                     val geomSim = (phashSim * 0.60) + (dhashSim * 0.40)
                     val colSim = match.colorSimilarity ?: geomSim
                     val orbSim = match.orbMatches?.let { (it.toDouble() / 25.0).coerceIn(0.0, 1.0) } ?: 0.0
+                    val cartSim = match.cartoucheSimilarity ?: match.textSimilarity
 
-                    val weightedBase = (geomSim * geomWeight) + (colSim * colorWeight) + (orbSim * orbWeight)
-                    val totalWeight = geomWeight + colorWeight + (if (match.orbMatches != null) orbWeight else 0f)
-                    var score = if (totalWeight > 0f) (weightedBase / totalWeight).toDouble().coerceIn(0.0, 1.0) else geomSim
+                    val gw = geomWeight.toDouble()
+                    val cw = colorWeight.toDouble()
+                    val ow = orbWeight.toDouble()
+                    val tw = textWeight.toDouble()
 
-                    val textSim = match.textSimilarity
-                    if (textSim != null && textWeight > 0f) {
-                        val tw = textWeight.toDouble()
-                        score =
-                            if (textSim >= 0.4) {
-                                (score * (1.0 - tw * 0.5) + textSim * (tw * 0.5)).coerceIn(0.0, 1.0)
-                            } else {
-                                (score * (1.0 - tw * 0.8)).coerceIn(0.0, 1.0)
-                            }
-                    }
+                    val hasCart = match.cartoucheSimilarity != null || match.textSimilarity != null
+                    val hasOrb = match.orbMatches != null
+
+                    val weightedBase =
+                        (geomSim * gw) +
+                            (colSim * cw) +
+                            (if (hasOrb) orbSim * ow else 0.0) +
+                            (if (hasCart && cartSim != null) cartSim * tw else 0.0)
+
+                    val totalWeight =
+                        gw +
+                            cw +
+                            (if (hasOrb) ow else 0.0) +
+                            (if (hasCart && cartSim != null) tw else 0.0)
+
+                    val score = if (totalWeight > 0.0) (weightedBase / totalWeight).coerceIn(0.0, 1.0) else geomSim
 
                     match.copy(similarityScore = score)
                 }.sortedByDescending { it.similarityScore }
@@ -427,7 +435,7 @@ fun VisualSearchResultsDialog(
                                             onValueChange = { geomWeight = it },
                                         )
                                         WeightSliderRow(
-                                            label = "🔤 Text / Denom",
+                                            label = "🏷️ Value Tablet / Text",
                                             value = textWeight,
                                             onValueChange = { textWeight = it },
                                         )
@@ -796,6 +804,10 @@ private fun VisualMatchCard(
                         }
                         if (match.orbMatches != null) {
                             append(", ORB: ${match.orbMatches} pts")
+                        }
+                        if (match.cartoucheSimilarity != null) {
+                            val cartPct = (match.cartoucheSimilarity * 100.0).toInt()
+                            append(", tablet: $cartPct%")
                         }
                     }
                 Text(

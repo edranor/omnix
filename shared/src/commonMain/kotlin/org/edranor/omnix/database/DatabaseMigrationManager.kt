@@ -193,14 +193,14 @@ class DatabaseMigrationManager {
                 """
                 CREATE TABLE IF NOT EXISTS image_index (
                     image_hash TEXT PRIMARY KEY REFERENCES images(hash) ON DELETE CASCADE,
-                    width INTEGER NOT NULL,
-                    height INTEGER NOT NULL,
                     aspect_ratio REAL NOT NULL,
                     phash INTEGER NOT NULL,
                     dhash INTEGER NOT NULL,
                     color_hist BLOB NOT NULL,
                     orb_descriptors BLOB,
                     orb_keypoint_count INTEGER NOT NULL DEFAULT 0,
+                    cartouche_phash INTEGER NOT NULL DEFAULT 0,
+                    cartouche_dhash INTEGER NOT NULL DEFAULT 0,
                     indexed_at TEXT DEFAULT CURRENT_TIMESTAMP
                 );
                 """.trimIndent(),
@@ -208,8 +208,34 @@ class DatabaseMigrationManager {
             )
             driver.execute(null, "CREATE INDEX IF NOT EXISTS idx_image_index_phash ON image_index(phash);", 0)
             driver.execute(null, "CREATE INDEX IF NOT EXISTS idx_image_index_dhash ON image_index(dhash);", 0)
+            driver.execute(null, "CREATE INDEX IF NOT EXISTS idx_image_index_cartouche_phash ON image_index(cartouche_phash);", 0)
         } catch (_: Exception) {
             // Table or index already exists
+        }
+
+        try {
+            driver.execute(null, "ALTER TABLE image_index ADD COLUMN cartouche_phash INTEGER NOT NULL DEFAULT 0;", 0)
+        } catch (_: Exception) {
+        }
+        try {
+            driver.execute(null, "ALTER TABLE image_index ADD COLUMN cartouche_dhash INTEGER NOT NULL DEFAULT 0;", 0)
+        } catch (_: Exception) {
+        }
+        try {
+            driver.execute(null, "CREATE INDEX IF NOT EXISTS idx_image_index_cartouche_phash ON image_index(cartouche_phash);", 0)
+        } catch (_: Exception) {
+        }
+        try {
+            driver.execute(null, "ALTER TABLE image_index DROP COLUMN extracted_text;", 0)
+        } catch (_: Exception) {
+        }
+        try {
+            driver.execute(null, "ALTER TABLE image_index DROP COLUMN width;", 0)
+        } catch (_: Exception) {
+        }
+        try {
+            driver.execute(null, "ALTER TABLE image_index DROP COLUMN height;", 0)
+        } catch (_: Exception) {
         }
     }
 

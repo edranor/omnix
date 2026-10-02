@@ -2175,23 +2175,23 @@ ORDER BY
 
 CREATE TABLE image_index (
     image_hash TEXT PRIMARY KEY REFERENCES images(hash) ON DELETE CASCADE,
-    width INTEGER NOT NULL,
-    height INTEGER NOT NULL,
     aspect_ratio REAL NOT NULL,
     phash INTEGER NOT NULL,
     dhash INTEGER NOT NULL,
     color_hist BLOB NOT NULL,
     orb_descriptors BLOB,
     orb_keypoint_count INTEGER NOT NULL DEFAULT 0,
-    extracted_text TEXT,
+    cartouche_phash INTEGER NOT NULL DEFAULT 0,
+    cartouche_dhash INTEGER NOT NULL DEFAULT 0,
     indexed_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE INDEX idx_image_index_phash ON image_index(phash);
 CREATE INDEX idx_image_index_dhash ON image_index(dhash);
+CREATE INDEX idx_image_index_cartouche_phash ON image_index(cartouche_phash);
 
 getAllImageIndexEntries:
-SELECT image_hash, phash, dhash, width, height, aspect_ratio, color_hist, orb_descriptors, orb_keypoint_count, extracted_text FROM image_index;
+SELECT image_hash, phash, dhash, aspect_ratio, color_hist, orb_descriptors, orb_keypoint_count, cartouche_phash, cartouche_dhash FROM image_index;
 
 getImageIndexByHash:
 SELECT * FROM image_index WHERE image_hash = :hash;
@@ -2200,8 +2200,8 @@ getUnindexedImages:
 SELECT hash, image_data FROM images WHERE hash NOT IN (SELECT image_hash FROM image_index);
 
 insertImageIndex:
-INSERT OR REPLACE INTO image_index (image_hash, width, height, aspect_ratio, phash, dhash, color_hist, orb_descriptors, orb_keypoint_count, extracted_text)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT OR REPLACE INTO image_index (image_hash, aspect_ratio, phash, dhash, color_hist, orb_descriptors, orb_keypoint_count, cartouche_phash, cartouche_dhash)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 deleteImageIndex:
 DELETE FROM image_index WHERE image_hash = :hash;

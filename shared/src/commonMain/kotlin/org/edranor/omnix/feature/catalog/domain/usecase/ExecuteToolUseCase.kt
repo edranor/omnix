@@ -87,12 +87,14 @@ class ExecuteToolUseCase(
                     }
                 val matches =
                     imageSimilaritySearchEngine?.findSimilar(
-                        phashes,
-                        dhashes,
-                        response.aspectRatio,
-                        queryColorHist,
-                        queryOrbDescriptors,
-                        response.queryText,
+                        queryPhashes = phashes,
+                        queryDhashes = dhashes,
+                        queryAspectRatio = response.aspectRatio,
+                        queryColorHist = queryColorHist,
+                        queryOrbDescriptors = queryOrbDescriptors,
+                        queryCartouchePhash = response.cartouchePhash,
+                        queryCartoucheDhash = response.cartoucheDhash,
+                        queryText = response.queryText,
                     ) ?: emptyList()
                 org.edranor.omnix.feature.catalog.domain.VisualSearchPayload(
                     queryImageBase64 = response.queryImageBase64,
@@ -102,6 +104,8 @@ class ExecuteToolUseCase(
                     queryAspectRatio = response.aspectRatio,
                     queryColorHistBase64 = response.colorHistBase64,
                     queryOrbDescriptorsBase64 = response.orbDescriptorsBase64,
+                    queryCartouchePhash = response.cartouchePhash,
+                    queryCartoucheDhash = response.cartoucheDhash,
                     queryText = response.queryText,
                 )
             } else {
@@ -152,12 +156,14 @@ class ExecuteToolUseCase(
                     }
                 val matches =
                     imageSimilaritySearchEngine?.findSimilar(
-                        phashes,
-                        dhashes,
-                        response.aspectRatio,
-                        queryColorHist,
-                        queryOrbDescriptors,
-                        response.queryText,
+                        queryPhashes = phashes,
+                        queryDhashes = dhashes,
+                        queryAspectRatio = response.aspectRatio,
+                        queryColorHist = queryColorHist,
+                        queryOrbDescriptors = queryOrbDescriptors,
+                        queryCartouchePhash = response.cartouchePhash,
+                        queryCartoucheDhash = response.cartoucheDhash,
+                        queryText = response.queryText,
                     ) ?: emptyList()
                 org.edranor.omnix.feature.catalog.domain.VisualSearchPayload(
                     queryImageBase64 = response.queryImageBase64,
@@ -167,6 +173,8 @@ class ExecuteToolUseCase(
                     queryAspectRatio = response.aspectRatio,
                     queryColorHistBase64 = response.colorHistBase64,
                     queryOrbDescriptorsBase64 = response.orbDescriptorsBase64,
+                    queryCartouchePhash = response.cartouchePhash,
+                    queryCartoucheDhash = response.cartoucheDhash,
                     queryText = response.queryText,
                 )
             } else {

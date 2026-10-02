@@ -100,15 +100,14 @@ class ImageSimilaritySearchEngineTest {
         // Insert index entry
         queries.insertImageIndex(
             image_hash = "img_hash_penny",
-            width = 300L,
-            height = 400L,
             aspect_ratio = 0.75,
             phash = targetPhash,
             dhash = targetDhash,
             color_hist = ByteArray(256),
             orb_descriptors = null,
             orb_keypoint_count = 50L,
-            extracted_text = null,
+            cartouche_phash = 0L,
+            cartouche_dhash = 0L,
         )
 
         val matches =
@@ -166,43 +165,40 @@ class ImageSimilaritySearchEngineTest {
         // item_1 has 1 bit flipped in phash (very close)
         queries.insertImageIndex(
             image_hash = "hash_1",
-            width = 100L,
-            height = 100L,
             aspect_ratio = 1.0,
             phash = basePhash xor 0x1L,
             dhash = baseDhash,
             color_hist = ByteArray(256),
             orb_descriptors = null,
             orb_keypoint_count = 10L,
-            extracted_text = null,
+            cartouche_phash = 0L,
+            cartouche_dhash = 0L,
         )
 
         // item_2 has 5 bits flipped in phash (moderately close)
         queries.insertImageIndex(
             image_hash = "hash_2",
-            width = 100L,
-            height = 100L,
             aspect_ratio = 1.0,
             phash = basePhash xor 0x1FL,
             dhash = baseDhash,
             color_hist = ByteArray(256),
             orb_descriptors = null,
             orb_keypoint_count = 10L,
-            extracted_text = null,
+            cartouche_phash = 0L,
+            cartouche_dhash = 0L,
         )
 
         // item_3 has 32 bits flipped (distant, should be filtered out by maxDistance = 15)
         queries.insertImageIndex(
             image_hash = "hash_3",
-            width = 100L,
-            height = 100L,
             aspect_ratio = 1.0,
             phash = basePhash xor 0xFFFFFFFFL,
             dhash = baseDhash,
             color_hist = ByteArray(256),
             orb_descriptors = null,
             orb_keypoint_count = 10L,
-            extracted_text = null,
+            cartouche_phash = 0L,
+            cartouche_dhash = 0L,
         )
 
         val matches =
@@ -252,15 +248,14 @@ class ImageSimilaritySearchEngineTest {
         )
         queries.insertImageIndex(
             image_hash = "hash_rot",
-            width = 200L,
-            height = 200L,
             aspect_ratio = 1.0,
             phash = catalogPhash,
             dhash = catalogDhash,
             color_hist = ByteArray(256),
             orb_descriptors = null,
             orb_keypoint_count = 20L,
-            extracted_text = null,
+            cartouche_phash = 0L,
+            cartouche_dhash = 0L,
         )
 
         // Query image taken at 90-degree angle: primary orientation is distant (e.g. 34 bits flipped)
@@ -335,15 +330,14 @@ class ImageSimilaritySearchEngineTest {
             val mask = if (bitFlips == 0) 0L else (1L shl bitFlips) - 1L
             queries.insertImageIndex(
                 image_hash = "hash_$id",
-                width = 200L,
-                height = 200L,
                 aspect_ratio = 1.0,
                 phash = basePhash xor mask,
                 dhash = baseDhash xor mask,
                 color_hist = ByteArray(256),
                 orb_descriptors = null,
                 orb_keypoint_count = 10L,
-                extracted_text = null,
+                cartouche_phash = 0L,
+                cartouche_dhash = 0L,
             )
         }
 
@@ -412,15 +406,14 @@ class ImageSimilaritySearchEngineTest {
             val mask = if (bitFlips == 0) 0L else (1L shl bitFlips) - 1L
             queries.insertImageIndex(
                 image_hash = "hash_$id",
-                width = (100 * aspectRatio).toLong(),
-                height = 100L,
                 aspect_ratio = aspectRatio,
                 phash = basePhash xor mask,
                 dhash = baseDhash xor mask,
                 color_hist = ByteArray(256),
                 orb_descriptors = null,
                 orb_keypoint_count = 10L,
-                extracted_text = null,
+                cartouche_phash = 0L,
+                cartouche_dhash = 0L,
             )
         }
 
@@ -504,15 +497,14 @@ class ImageSimilaritySearchEngineTest {
             )
             queries.insertImageIndex(
                 image_hash = "hash_$id",
-                width = 200L,
-                height = 200L,
                 aspect_ratio = 1.0,
                 phash = basePhash,
                 dhash = baseDhash,
                 color_hist = histBytes,
                 orb_descriptors = null,
                 orb_keypoint_count = 10L,
-                extracted_text = null,
+                cartouche_phash = 0L,
+                cartouche_dhash = 0L,
             )
         }
 
@@ -621,15 +613,14 @@ class ImageSimilaritySearchEngineTest {
             )
             queries.insertImageIndex(
                 image_hash = "hash_$id",
-                width = 200L,
-                height = 200L,
                 aspect_ratio = 1.0,
                 phash = basePhash,
                 dhash = baseDhash,
                 color_hist = testColorHist,
                 orb_descriptors = orbBytes,
                 orb_keypoint_count = 25L,
-                extracted_text = null,
+                cartouche_phash = 0L,
+                cartouche_dhash = 0L,
             )
         }
 
@@ -710,15 +701,14 @@ class ImageSimilaritySearchEngineTest {
         )
         queries.insertImageIndex(
             image_hash = "hash_landscape",
-            width = 300L,
-            height = 200L,
             aspect_ratio = 1.5,
             phash = landscapePhash,
             dhash = landscapeDhash,
             color_hist = ByteArray(256),
             orb_descriptors = null,
             orb_keypoint_count = 10L,
-            extracted_text = null,
+            cartouche_phash = 0L,
+            cartouche_dhash = 0L,
         )
 
         // Query taken sideways (portrait phone orientation: width < height -> aspect ratio 200/300 = 0.6667)
@@ -825,15 +815,14 @@ class ImageSimilaritySearchEngineTest {
         )
         queries.insertImageIndex(
             image_hash = "hash_1s",
-            width = 200L,
-            height = 240L,
             aspect_ratio = 200.0 / 240.0,
             phash = identicalPhash,
             dhash = identicalDhash,
             color_hist = ByteArray(256),
             orb_descriptors = null,
             orb_keypoint_count = 10L,
-            extracted_text = "POSTAGE ONE SHILLING",
+            cartouche_phash = 0L,
+            cartouche_dhash = 0L,
         )
 
         // GB 474a: 11d Red-brown (identical die artwork, but 11d denomination)
@@ -865,15 +854,14 @@ class ImageSimilaritySearchEngineTest {
         )
         queries.insertImageIndex(
             image_hash = "hash_11d",
-            width = 200L,
-            height = 240L,
             aspect_ratio = 200.0 / 240.0,
             phash = identicalPhash,
             dhash = identicalDhash,
             color_hist = ByteArray(256),
             orb_descriptors = null,
             orb_keypoint_count = 10L,
-            extracted_text = "ELEVEN PENCE",
+            cartouche_phash = 0L,
+            cartouche_dhash = 0L,
         )
 
         // 1. Search with OCR text "POSTAGE ONE SHILLING"
@@ -941,5 +929,135 @@ class ImageSimilaritySearchEngineTest {
         val summary = matchInfo.matchedSummary
         assertNotNull(summary)
         assertTrue(summary.contains("Switzerland"))
+    }
+
+    @Test
+    fun testMathematicalCartoucheDisambiguationBetweenIdenticalDies() {
+        val identicalPhash = 0x4848484848484848L
+        val identicalDhash = 0x2424242424242424L
+        val topInscriptionHash = 0x5555555555555555_uL.toLong()
+
+        val cartouche1s = 0xAAAAAAAAAAAAAAAA_uL.toLong()
+        val cartouche11d = 0xAAAA5555AAAA5555_uL.toLong() // 32 bits different on bottom tablet
+
+        // GB 1s: King George V
+        queries.insertReferenceItem(
+            id = "stamp_cart_1s",
+            category_id = "stamps",
+            country_id = null,
+            title = "King George V 1s",
+            issue_year = 1924,
+            issue_date = "1924-01-01",
+            issue_date_num = 19240101L,
+            face_value = "1/-",
+            face_value_num = 1.0,
+            denomination_id = null,
+            data_source_id = "colnect",
+            data_source_item_id = "c1s",
+            details = "{}",
+        )
+        queries.insertImageBlob(hash = "hash_c1s", image_data = byteArrayOf(1, 1, 1))
+        queries.insertReferenceItemImage(
+            id = "rel_c1s",
+            reference_item_id = "stamp_cart_1s",
+            image_hash = "hash_c1s",
+            original_filename = "c1s.jpg",
+            caption = null,
+            is_primary = 1L,
+            is_alt_image = 0L,
+            sort_order = 0L,
+        )
+        queries.insertImageIndex(
+            image_hash = "hash_c1s",
+            aspect_ratio = 200.0 / 240.0,
+            phash = identicalPhash,
+            dhash = identicalDhash,
+            color_hist = ByteArray(256),
+            orb_descriptors = null,
+            orb_keypoint_count = 10L,
+            cartouche_phash = cartouche1s,
+            cartouche_dhash = topInscriptionHash,
+        )
+
+        // GB 11d: King George V (identical die artwork, but 11d tablet)
+        queries.insertReferenceItem(
+            id = "stamp_cart_11d",
+            category_id = "stamps",
+            country_id = null,
+            title = "King George V 11d",
+            issue_year = 1924,
+            issue_date = "1924-01-01",
+            issue_date_num = 19240101L,
+            face_value = "11d",
+            face_value_num = 11.0,
+            denomination_id = null,
+            data_source_id = "colnect",
+            data_source_item_id = "c11d",
+            details = "{}",
+        )
+        queries.insertImageBlob(hash = "hash_c11d", image_data = byteArrayOf(2, 2, 2))
+        queries.insertReferenceItemImage(
+            id = "rel_c11d",
+            reference_item_id = "stamp_cart_11d",
+            image_hash = "hash_c11d",
+            original_filename = "c11d.jpg",
+            caption = null,
+            is_primary = 1L,
+            is_alt_image = 0L,
+            sort_order = 0L,
+        )
+        queries.insertImageIndex(
+            image_hash = "hash_c11d",
+            aspect_ratio = 200.0 / 240.0,
+            phash = identicalPhash,
+            dhash = identicalDhash,
+            color_hist = ByteArray(256),
+            orb_descriptors = null,
+            orb_keypoint_count = 10L,
+            cartouche_phash = cartouche11d,
+            cartouche_dhash = topInscriptionHash,
+        )
+
+        // 1. Query with 1s cartouche hash (pure mathematical)
+        val results1s =
+            searchEngine.findSimilar(
+                queryPhash = identicalPhash,
+                queryDhash = identicalDhash,
+                queryAspectRatio = 200.0 / 240.0,
+                queryCartouchePhash = cartouche1s,
+                queryCartoucheDhash = topInscriptionHash,
+            )
+
+        assertEquals(2, results1s.size)
+        // 1s stamp must rank #1 due to exact cartouche hash match
+        assertEquals("stamp_cart_1s", results1s[0].itemId)
+        assertEquals(1.0, results1s[0].cartoucheSimilarity!!, 0.001)
+        assertEquals(1.0, results1s[0].similarityScore, 0.001)
+
+        // 11d stamp ranks #2 with lower cartouche similarity score
+        assertEquals("stamp_cart_11d", results1s[1].itemId)
+        assertTrue(results1s[1].cartoucheSimilarity!! < 0.70)
+        assertTrue(results1s[0].similarityScore > results1s[1].similarityScore)
+
+        // 2. Inverse query with 11d cartouche hash
+        val results11d =
+            searchEngine.findSimilar(
+                queryPhash = identicalPhash,
+                queryDhash = identicalDhash,
+                queryAspectRatio = 200.0 / 240.0,
+                queryCartouchePhash = cartouche11d,
+                queryCartoucheDhash = topInscriptionHash,
+            )
+
+        assertEquals(2, results11d.size)
+        // 11d stamp must rank #1
+        assertEquals("stamp_cart_11d", results11d[0].itemId)
+        assertEquals(1.0, results11d[0].cartoucheSimilarity!!, 0.001)
+        assertEquals(1.0, results11d[0].similarityScore, 0.001)
+
+        // 1s stamp ranks #2
+        assertEquals("stamp_cart_1s", results11d[1].itemId)
+        assertTrue(results11d[1].cartoucheSimilarity!! < 0.70)
+        assertTrue(results11d[0].similarityScore > results11d[1].similarityScore)
     }
 }

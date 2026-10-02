@@ -38,8 +38,7 @@ from image_indexer import (
     sync_database,
     get_index_stats,
     resolve_db_path,
-    extract_stamp_text,
-    is_valid_philatelic_token,
+    compute_stamp_cartouche_hashes,
 )
 
 class TestImageIndexer(unittest.TestCase):
@@ -187,16 +186,14 @@ class TestImageIndexer(unittest.TestCase):
 
             conn = sqlite3.connect(temp_db)
             cursor = conn.cursor()
-            cursor.execute("SELECT image_hash, width, height, phash, dhash FROM image_index")
+            cursor.execute("SELECT image_hash, aspect_ratio, phash, dhash FROM image_index")
             rows = cursor.fetchall()
             self.assertEqual(len(rows), 2)
             row_map = {r[0]: r for r in rows}
             self.assertIn("hash_a", row_map)
             self.assertIn("hash_b", row_map)
-            self.assertEqual(row_map["hash_a"][1], 100)
-            self.assertEqual(row_map["hash_a"][2], 100)
-            self.assertEqual(row_map["hash_b"][1], 80)
-            self.assertEqual(row_map["hash_b"][2], 120)
+            self.assertAlmostEqual(row_map["hash_a"][1], 1.0, places=2)
+            self.assertAlmostEqual(row_map["hash_b"][1], 80.0 / 120.0, places=2)
             conn.close()
 
             # Second sync: idempotent, 0 new images
@@ -264,43 +261,43 @@ class TestImageIndexer(unittest.TestCase):
             if os.path.exists(temp_img):
                 os.remove(temp_img)
 
-    def test_extract_stamp_text(self):
-        # Create a synthetic stamp with "ONE SHILLING" clearly rendered in bottom margin
-        img = np.ones((250, 200, 3), dtype=np.uint8) * 255
-        cv2.putText(img, "ONE SHILLING", (15, 220), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 2)
-        text = extract_stamp_text(img)
-        self.assertIn("ONE", text)
-        self.assertIn("SHILLING", text)
+    def test_cartouche_sub_hashing(self):
+        # Create two stamps with identical portrait design but different value tablet text
+        stamp_1s = np.ones((300, 240, 3), dtype=np.uint8) * 200
+        # Draw shared frame and portrait
+        cv2.rectangle(stamp_1s, (20, 20), (220, 280), (50, 50, 50), 2)
+        cv2.circle(stamp_1s, (120, 120), 40, (80, 80, 80), -1)
+        # Top inscription
+        cv2.putText(stamp_1s, "POSTAGE", (60, 45), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 2)
 
-        feats = extract_features(img)
-        self.assertIn("extracted_text", feats)
-        self.assertIn("ONE", feats["extracted_text"])
+        stamp_11d = stamp_1s.copy()
 
-    def test_philatelic_token_filtering(self):
-        # Valid tokens
-        self.assertTrue(is_valid_philatelic_token("1"))
-        self.assertTrue(is_valid_philatelic_token("1/2"))
-        self.assertTrue(is_valid_philatelic_token("1D"))
-        self.assertTrue(is_valid_philatelic_token("10C"))
-        self.assertTrue(is_valid_philatelic_token("50PF"))
-        self.assertTrue(is_valid_philatelic_token("ONE"))
-        self.assertTrue(is_valid_philatelic_token("SHILLING"))
-        self.assertTrue(is_valid_philatelic_token("HELVETIA"))
-        self.assertTrue(is_valid_philatelic_token("CCCP"))
-        self.assertTrue(is_valid_philatelic_token("POSTAGE"))
+        # Bottom value tablets
+        cv2.putText(stamp_1s, "1/-", (70, 265), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (0, 0, 0), 3)
+        cv2.putText(stamp_11d, "11d", (60, 265), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (0, 0, 0), 3)
 
-        # OCR hallucinations and noise must be rejected
-        self.assertFalse(is_valid_philatelic_token("AA"))
-        self.assertFalse(is_valid_philatelic_token("AE"))
-        self.assertFalse(is_valid_philatelic_token("AY"))
-        self.assertFalse(is_valid_philatelic_token("DNA"))
-        self.assertFalse(is_valid_philatelic_token("EEL"))
-        self.assertFalse(is_valid_philatelic_token("BONE"))
-        self.assertFalse(is_valid_philatelic_token("SSQUTEANSTL"))
-        self.assertFalse(is_valid_philatelic_token("STAGE"))
-        self.assertFalse(is_valid_philatelic_token("SUING"))
-        self.assertFalse(is_valid_philatelic_token("YAX"))
-        self.assertFalse(is_valid_philatelic_token("YO"))
+        p1, d1 = compute_stamp_cartouche_hashes(stamp_1s)
+        p2, d2 = compute_stamp_cartouche_hashes(stamp_11d)
+
+        # Bottom tablet hash (p1 vs p2) must distinguish different denominations
+        dist_bottom = hamming_distance(p1, p2)
+        self.assertGreater(dist_bottom, 10, f"Expected distinct bottom hashes, got dist={dist_bottom}")
+
+        # Top inscription hash (d1 vs d2) should match closely (both have POSTAGE)
+        dist_top = hamming_distance(d1, d2)
+        self.assertLessEqual(dist_top, 5, f"Expected matching top inscription hashes, got dist={dist_top}")
+
+        # Identical image must have 0 distance
+        p1_clone, d1_clone = compute_stamp_cartouche_hashes(stamp_1s.copy())
+        self.assertEqual(hamming_distance(p1, p1_clone), 0)
+        self.assertEqual(hamming_distance(d1, d1_clone), 0)
+
+        # Feature extraction includes cartouche hashes
+        feats = extract_features(stamp_1s)
+        self.assertIn("cartouche_phash", feats)
+        self.assertIn("cartouche_dhash", feats)
+        self.assertEqual(feats["cartouche_phash"], p1)
+        self.assertEqual(feats["cartouche_dhash"], d1)
 
 if __name__ == "__main__":
     unittest.main()

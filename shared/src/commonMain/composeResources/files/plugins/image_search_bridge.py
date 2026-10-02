@@ -36,7 +36,7 @@ try:
         compute_color_histogram,
         compute_orb_features,
         auto_orient_stamp,
-        extract_stamp_text,
+        compute_stamp_cartouche_hashes,
     )
 except ImportError:
     from .image_indexer import (
@@ -46,7 +46,7 @@ except ImportError:
         compute_color_histogram,
         compute_orb_features,
         auto_orient_stamp,
-        extract_stamp_text,
+        compute_stamp_cartouche_hashes,
     )
 
 def extract_stamp_candidates(img_bgr: np.ndarray) -> list:
@@ -171,11 +171,11 @@ def process_query_image(img_bgr: np.ndarray) -> dict:
         orb_kp_count = 0
         orb_des_b64 = None
 
-    # 5. Extract OCR text / denomination tokens
+    # 5. Extract mathematical cartouche / value tablet hashes (bottom & top margins)
     try:
-        query_text = extract_stamp_text(best_img)
+        cart_phash, cart_dhash = compute_stamp_cartouche_hashes(best_img)
     except Exception:
-        query_text = ""
+        cart_phash, cart_dhash = 0, 0
 
     return {
         "success": True,
@@ -187,9 +187,11 @@ def process_query_image(img_bgr: np.ndarray) -> dict:
         "orbKeypointCount": orb_kp_count,
         "phash": primary_phash,
         "dhash": primary_dhash,
+        "cartouchePhash": cart_phash,
+        "cartoucheDhash": cart_dhash,
         "queryPhashes": query_phashes,
         "queryDhashes": query_dhashes,
-        "queryText": query_text,
+        "queryText": None,
         "displayMessage": "Visual features extracted successfully."
     }
 
@@ -441,6 +443,8 @@ def main():
         idx = args.index("--file")
         if idx + 1 < len(args):
             file_path = args[idx + 1]
+    elif args and not args[0].startswith("-"):
+        file_path = args[0]
 
     def emit_json(data: dict):
         print(json.dumps(data))

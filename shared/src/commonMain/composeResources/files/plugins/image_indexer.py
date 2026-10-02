@@ -152,125 +152,24 @@ def decode_image_bytes(image_bytes: bytes) -> np.ndarray:
         raise ValueError("Failed to decode image data using OpenCV")
     return img_bgr
 
-PHILATELIC_KEYWORDS = {
-    # Numbers
-    "ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT", "NINE", "TEN",
-    "ELEVEN", "TWELVE", "THIRTEEN", "FOURTEEN", "FIFTEEN", "SIXTEEN", "SEVENTEEN", "EIGHTEEN", "NINETEEN",
-    "TWENTY", "THIRTY", "FORTY", "FIFTY", "SIXTY", "SEVENTY", "EIGHTY", "NINETY", "HUNDRED", "HALF", "QUARTER",
-    # Currencies & units
-    "PENCE", "PENNY", "SHILLING", "SHILLINGS", "POUND", "POUNDS", "CENT", "CENTS", "CENTIME", "CENTIMES",
-    "CENTAVO", "CENTAVOS", "FRANC", "FRANCS", "PFENNIG", "PFENNIGE", "MARK", "MARKS", "KREUZER", "HELLER",
-    "GROSCHEN", "RUBLE", "RUBLES", "KOPEK", "KOPEKS", "PESETA", "PESETAS", "ESCUDO", "ESCUDOS", "DRACHMA",
-    "LIRA", "LIRE", "YEN", "SEN", "WON", "PIASTRE", "ANNA", "ANNAS", "RUPEE", "RUPEES",
-    # Inscriptions & countries
-    "POSTAGE", "REVENUE", "POSTES", "POSTA", "HELVETIA", "SUOMI", "MAGYAR", "CCCP", "DEUTSCHES", "REICH",
-    "CORREOS", "ESPANA", "ESPAÑA", "OESTERREICH", "NIPPON", "BELGIQUE", "BELGIE", "NEDERLAND", "DANMARK",
-    "NORGE", "SVERIGE", "CESKOSLOVENSKO", "POLSKA", "ROMANIA", "BULGARIA", "COMMEMORATIVE", "OFFICIAL",
-    "AIRMAIL", "EXPRESS", "SERVICE", "STATE", "STATES", "UNITED", "KINGDOM", "EMPIRE", "COMMONWEALTH",
-    "REPUBLIC", "BRIEFMARKE", "FREIMARKE", "CORONATION", "JUBILEE", "ISLANDS", "NEW", "SOUTH", "WALES",
-    "ZEALAND", "AUSTRALIA", "CANADA", "INDIA", "AFRICA",
-}
-
-VALID_CURRENCY_LETTERS = {"D", "S", "C", "P", "PF", "MK", "R", "F", "K", "L"}
-
-def is_valid_philatelic_token(w: str) -> bool:
-    """Returns True if token represents a genuine philatelic inscription, value, or currency unit."""
-    t = w.upper()
-    if t in PHILATELIC_KEYWORDS or t in VALID_CURRENCY_LETTERS:
-        return True
-    if re.fullmatch(r"^\d+(?:/\d+|\.\d+)?$", t):
-        try:
-            val = float(eval(t) if "/" in t else t)
-            return 0 < val <= 50000
-        except Exception:
-            return False
-    match = re.fullmatch(r"^(\d+(?:/\d+|\.\d+)?)([A-Z]+)$", t)
-    if match:
-        num, unit = match.groups()
-        if unit in VALID_CURRENCY_LETTERS:
-            return True
-    return False
-
-def extract_stamp_text(img_bgr: np.ndarray) -> str:
-    """Extracts text tokens and denomination markings using OCR (if tesseract is available)."""
+def compute_stamp_cartouche_hashes(img_bgr: np.ndarray) -> tuple:
+    """Extracts (bottom_cartouche_phash, top_margin_dhash) for denomination and country tablets."""
     if img_bgr is None or img_bgr.size == 0:
-        return ""
-    try:
-        h, w = img_bgr.shape[:2]
-        if h < 20 or w < 20:
-            return ""
+        return 0, 0
+    h, w = img_bgr.shape[:2]
+    if h < 20 or w < 20:
+        return 0, 0
+    # Bottom margin (denominations, value tablets)
+    bot_roi = img_bgr[int(h * 0.70):h, :]
+    # Top margin (country inscriptions, postal headers)
+    top_roi = img_bgr[:int(h * 0.30), :]
 
-        worker_code = """
-import sys, ctypes, os, cv2
-try:
-    lib = ctypes.cdll.LoadLibrary('libtesseract.so.5')
-except Exception:
-    try:
-        lib = ctypes.cdll.LoadLibrary('libtesseract.so')
-    except Exception:
-        sys.exit(1)
+    bot_gray = cv2.cvtColor(bot_roi, cv2.COLOR_BGR2GRAY)
+    top_gray = cv2.cvtColor(top_roi, cv2.COLOR_BGR2GRAY)
 
-api = ctypes.c_void_p(lib.TessBaseAPICreate())
-if not api or lib.TessBaseAPIInit2(api, None, b'eng', 1) != 0:
-    sys.exit(1)
-
-lib.TessBaseAPISetPageSegMode.argtypes = [ctypes.c_void_p, ctypes.c_int]
-lib.TessBaseAPISetImage.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int]
-lib.TessBaseAPISetPageSegMode(api, 11)
-
-for path in sys.argv[1:]:
-    img = cv2.imread(path, cv2.IMREAD_GRAYSCALE)
-    if img is None: continue
-    lib.TessBaseAPISetImage(api, img.ctypes.data_as(ctypes.c_char_p), img.shape[1], img.shape[0], 1, img.shape[1])
-    ptr = lib.TessBaseAPIGetUTF8Text(api)
-    if ptr:
-        text = ctypes.string_at(ptr).decode('utf-8', errors='ignore')
-        if text:
-            print(text)
-
-sys.stdout.flush()
-os._exit(0)
-"""
-        # Primary margin areas: bottom margin (denominations) and top margin (country/postage)
-        rois = [
-            img_bgr[int(h * 0.68):h, :],
-            img_bgr[:int(h * 0.28), :],
-        ]
-
-        with tempfile.TemporaryDirectory() as tmpdir:
-            paths = []
-            idx = 0
-            for roi in rois:
-                if roi.shape[0] < 8 or roi.shape[1] < 8:
-                    continue
-                gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
-                if gray.std() < 5:  # Skip blank, solid or uniform margins
-                    continue
-                scale = max(2, min(4, 260 // max(gray.shape[0], 1)))
-                scaled = cv2.resize(gray, (gray.shape[1] * scale, gray.shape[0] * scale), interpolation=cv2.INTER_CUBIC)
-                _, th1 = cv2.threshold(scaled, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-                th2 = 255 - th1
-                for im in [th1, th2]:
-                    p = os.path.join(tmpdir, f"{idx}.png")
-                    cv2.imwrite(p, cv2.copyMakeBorder(im, 15, 15, 15, 15, cv2.BORDER_CONSTANT, value=255))
-                    paths.append(p)
-                    idx += 1
-
-            if not paths:
-                return ""
-
-            proc = subprocess.run([sys.executable, "-c", worker_code] + paths, capture_output=True, text=True, timeout=5)
-            raw = proc.stdout
-
-        tokens = set()
-        for word in re.findall(r"[A-Za-z0-9/]+", raw):
-            w_up = word.upper()
-            if is_valid_philatelic_token(w_up):
-                tokens.add(w_up)
-
-        return " ".join(sorted(tokens))
-    except Exception:
-        return ""
+    bot_hash = compute_phash(bot_gray) if bot_gray.std() >= 3 else 0
+    top_hash = compute_dhash(top_gray) if top_gray.std() >= 3 else 0
+    return bot_hash, top_hash
 
 def extract_features(img_bgr: np.ndarray) -> dict:
     """Extracts all visual features from an OpenCV BGR image."""
@@ -281,7 +180,7 @@ def extract_features(img_bgr: np.ndarray) -> dict:
     dhash = compute_dhash(gray)
     color_hist = compute_color_histogram(img_bgr)
     kp_count, des_bytes = compute_orb_features(gray)
-    extracted_text = extract_stamp_text(img_bgr)
+    cart_phash, cart_dhash = compute_stamp_cartouche_hashes(img_bgr)
 
     return {
         "width": w,
@@ -292,7 +191,8 @@ def extract_features(img_bgr: np.ndarray) -> dict:
         "color_hist": color_hist,
         "orb_descriptors": des_bytes,
         "orb_keypoint_count": kp_count,
-        "extracted_text": extracted_text,
+        "cartouche_phash": cart_phash,
+        "cartouche_dhash": cart_dhash,
     }
 
 def ensure_schema(conn: sqlite3.Connection):
@@ -301,28 +201,47 @@ def ensure_schema(conn: sqlite3.Connection):
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS image_index (
             image_hash TEXT PRIMARY KEY REFERENCES images(hash) ON DELETE CASCADE,
-            width INTEGER NOT NULL,
-            height INTEGER NOT NULL,
             aspect_ratio REAL NOT NULL,
             phash INTEGER NOT NULL,
             dhash INTEGER NOT NULL,
             color_hist BLOB NOT NULL,
             orb_descriptors BLOB,
             orb_keypoint_count INTEGER NOT NULL DEFAULT 0,
-            extracted_text TEXT,
+            cartouche_phash INTEGER NOT NULL DEFAULT 0,
+            cartouche_dhash INTEGER NOT NULL DEFAULT 0,
             indexed_at TEXT DEFAULT CURRENT_TIMESTAMP
         );
     """)
-    # Ensure extracted_text column exists in existing database schemas
     cursor.execute("PRAGMA table_info(image_index)")
     columns = [row[1] for row in cursor.fetchall()]
-    if "extracted_text" not in columns:
+    if "cartouche_phash" not in columns:
         try:
-            cursor.execute("ALTER TABLE image_index ADD COLUMN extracted_text TEXT;")
+            cursor.execute("ALTER TABLE image_index ADD COLUMN cartouche_phash INTEGER NOT NULL DEFAULT 0;")
+        except Exception:
+            pass
+    if "cartouche_dhash" not in columns:
+        try:
+            cursor.execute("ALTER TABLE image_index ADD COLUMN cartouche_dhash INTEGER NOT NULL DEFAULT 0;")
+        except Exception:
+            pass
+    if "extracted_text" in columns:
+        try:
+            cursor.execute("ALTER TABLE image_index DROP COLUMN extracted_text;")
+        except Exception:
+            pass
+    if "width" in columns:
+        try:
+            cursor.execute("ALTER TABLE image_index DROP COLUMN width;")
+        except Exception:
+            pass
+    if "height" in columns:
+        try:
+            cursor.execute("ALTER TABLE image_index DROP COLUMN height;")
         except Exception:
             pass
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_image_index_phash ON image_index(phash);")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_image_index_dhash ON image_index(dhash);")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_image_index_cartouche_phash ON image_index(cartouche_phash);")
     conn.commit()
 
 def get_index_stats(db_path: str) -> tuple:
@@ -360,19 +279,18 @@ def sync_database(db_path: str, force: bool = False) -> int:
             features = extract_features(img_bgr)
             cursor.execute("""
                 INSERT OR REPLACE INTO image_index
-                (image_hash, width, height, aspect_ratio, phash, dhash, color_hist, orb_descriptors, orb_keypoint_count, extracted_text)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (image_hash, aspect_ratio, phash, dhash, color_hist, orb_descriptors, orb_keypoint_count, cartouche_phash, cartouche_dhash)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 img_hash,
-                features["width"],
-                features["height"],
                 features["aspect_ratio"],
                 features["phash"],
                 features["dhash"],
                 features["color_hist"],
                 features["orb_descriptors"],
                 features["orb_keypoint_count"],
-                features.get("extracted_text", ""),
+                features["cartouche_phash"],
+                features["cartouche_dhash"],
             ))
             count += 1
         except Exception as e:
