@@ -36,11 +36,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.ImageSearch
 import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -50,8 +56,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -105,15 +114,64 @@ fun VisualSearchResultsDialog(
     var queryBitmap by remember(payload.queryImageBase64) { mutableStateOf<ImageBitmap?>(null) }
     var showLowConfidence by remember { mutableStateOf(false) }
 
+    val defaultColorWeight = 0.40f
+    val defaultGeomWeight = 0.35f
+    val defaultTextWeight = 0.15f
+    val defaultOrbWeight = 0.10f
+
+    var colorWeight by remember { mutableStateOf(defaultColorWeight) }
+    var geomWeight by remember { mutableStateOf(defaultGeomWeight) }
+    var textWeight by remember { mutableStateOf(defaultTextWeight) }
+    var orbWeight by remember { mutableStateOf(defaultOrbWeight) }
+    var showTuning by remember { mutableStateOf(false) }
+
+    val isCustomWeights =
+        colorWeight != defaultColorWeight ||
+            geomWeight != defaultGeomWeight ||
+            textWeight != defaultTextWeight ||
+            orbWeight != defaultOrbWeight
+
+    val dynamicallyRankedMatches =
+        remember(payload.matches, colorWeight, geomWeight, textWeight, orbWeight) {
+            if (!isCustomWeights) {
+                payload.matches
+            } else {
+                payload.matches.map { match ->
+                    val phashSim = 1.0 - (match.phashDistance.toDouble() / 64.0)
+                    val dhashSim = 1.0 - (match.dhashDistance.toDouble() / 64.0)
+                    val geomSim = (phashSim * 0.60) + (dhashSim * 0.40)
+                    val colSim = match.colorSimilarity ?: geomSim
+                    val orbSim = match.orbMatches?.let { (it.toDouble() / 25.0).coerceIn(0.0, 1.0) } ?: 0.0
+
+                    val weightedBase = (geomSim * geomWeight) + (colSim * colorWeight) + (orbSim * orbWeight)
+                    val totalWeight = geomWeight + colorWeight + (if (match.orbMatches != null) orbWeight else 0f)
+                    var score = if (totalWeight > 0f) (weightedBase / totalWeight).toDouble().coerceIn(0.0, 1.0) else geomSim
+
+                    val textSim = match.textSimilarity
+                    if (textSim != null && textWeight > 0f) {
+                        val tw = textWeight.toDouble()
+                        score =
+                            if (textSim >= 0.4) {
+                                (score * (1.0 - tw * 0.5) + textSim * (tw * 0.5)).coerceIn(0.0, 1.0)
+                            } else {
+                                (score * (1.0 - tw * 0.8)).coerceIn(0.0, 1.0)
+                            }
+                    }
+
+                    match.copy(similarityScore = score)
+                }.sortedByDescending { it.similarityScore }
+            }
+        }
+
     val highConfidenceMatches =
-        remember(payload.matches) {
-            payload.matches.filter { it.similarityScore >= 0.70 }
+        remember(dynamicallyRankedMatches) {
+            dynamicallyRankedMatches.filter { it.similarityScore >= 0.70 }
         }
     val lowConfidenceMatches =
-        remember(payload.matches) {
-            payload.matches.filter { it.similarityScore < 0.70 }
+        remember(dynamicallyRankedMatches) {
+            dynamicallyRankedMatches.filter { it.similarityScore < 0.70 }
         }
-    val displayedMatches = if (showLowConfidence) payload.matches else highConfidenceMatches
+    val displayedMatches = if (showLowConfidence) dynamicallyRankedMatches else highConfidenceMatches
 
     LaunchedEffect(payload.queryImageBase64) {
         val b64 = payload.queryImageBase64
@@ -221,14 +279,18 @@ fun VisualSearchResultsDialog(
                 ) {
                     // Left Column: Query Image Details
                     Card(
-                        modifier = Modifier.width(280.dp).fillMaxHeight(),
+                        modifier = Modifier.width(300.dp).fillMaxHeight(),
                         colors =
                             CardDefaults.cardColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                             ),
                     ) {
                         Column(
-                            modifier = Modifier.fillMaxSize().padding(16.dp),
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(16.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Text(
@@ -241,7 +303,7 @@ fun VisualSearchResultsDialog(
                             Box(
                                 modifier =
                                     Modifier
-                                        .size(220.dp)
+                                        .size(200.dp)
                                         .clip(RoundedCornerShape(8.dp))
                                         .background(MaterialTheme.colorScheme.surface)
                                         .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(8.dp)),
@@ -265,7 +327,7 @@ fun VisualSearchResultsDialog(
                                 }
                             }
 
-                            Spacer(modifier = Modifier.height(16.dp))
+                            Spacer(modifier = Modifier.height(12.dp))
 
                             // Hashes metadata
                             Column(
@@ -283,7 +345,7 @@ fun VisualSearchResultsDialog(
                                     fontFamily = FontFamily.Monospace,
                                 )
 
-                                Spacer(modifier = Modifier.height(4.dp))
+                                Spacer(modifier = Modifier.height(2.dp))
 
                                 Text(
                                     text = "Gradient dHash:",
@@ -297,7 +359,7 @@ fun VisualSearchResultsDialog(
                                 )
 
                                 if (!payload.queryText.isNullOrBlank()) {
-                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Spacer(modifier = Modifier.height(2.dp))
 
                                     Text(
                                         text = "Detected Text:",
@@ -313,7 +375,109 @@ fun VisualSearchResultsDialog(
                                 }
                             }
 
-                            Spacer(modifier = Modifier.weight(1f))
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            // Advanced Weight Tuning Card
+                            OutlinedCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(8.dp),
+                                colors =
+                                    CardDefaults.outlinedCardColors(
+                                        containerColor = MaterialTheme.colorScheme.surface,
+                                    ),
+                            ) {
+                                Column(modifier = Modifier.padding(10.dp)) {
+                                    Row(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(4.dp))
+                                                .clickable { showTuning = !showTuning },
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Icon(
+                                                imageVector = Icons.Default.Tune,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp),
+                                                tint = MaterialTheme.colorScheme.primary,
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = if (isCustomWeights) "Weights (Custom)" else "Tuning Weights",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color =
+                                                    if (isCustomWeights) {
+                                                        MaterialTheme.colorScheme.primary
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onSurface
+                                                    },
+                                            )
+                                        }
+                                        Icon(
+                                            imageVector =
+                                                if (showTuning) {
+                                                    Icons.Default.ExpandLess
+                                                } else {
+                                                    Icons.Default.ExpandMore
+                                                },
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+
+                                    if (showTuning) {
+                                        Spacer(modifier = Modifier.height(8.dp))
+
+                                        WeightSliderRow(
+                                            label = "🎨 Color",
+                                            value = colorWeight,
+                                            onValueChange = { colorWeight = it },
+                                        )
+                                        WeightSliderRow(
+                                            label = "📐 Geometry",
+                                            value = geomWeight,
+                                            onValueChange = { geomWeight = it },
+                                        )
+                                        WeightSliderRow(
+                                            label = "🔤 Text / Denom",
+                                            value = textWeight,
+                                            onValueChange = { textWeight = it },
+                                        )
+                                        WeightSliderRow(
+                                            label = "🔍 ORB Keypoints",
+                                            value = orbWeight,
+                                            onValueChange = { orbWeight = it },
+                                        )
+
+                                        if (isCustomWeights) {
+                                            Spacer(modifier = Modifier.height(4.dp))
+                                            TextButton(
+                                                onClick = {
+                                                    colorWeight = defaultColorWeight
+                                                    geomWeight = defaultGeomWeight
+                                                    textWeight = defaultTextWeight
+                                                    orbWeight = defaultOrbWeight
+                                                },
+                                                modifier = Modifier.align(Alignment.End),
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.RestartAlt,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(14.dp),
+                                                )
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                Text("Reset Defaults", style = MaterialTheme.typography.labelSmall)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(16.dp))
 
                             if (onFilterCatalog != null && displayedMatches.isNotEmpty()) {
                                 Button(
@@ -671,5 +835,38 @@ private fun VisualMatchCard(
                 Text("View Item", maxLines = 1)
             }
         }
+    }
+}
+
+@Composable
+private fun WeightSliderRow(
+    label: String,
+    value: Float,
+    onValueChange: (Float) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = "${(value * 100).roundToInt()}%",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace,
+            )
+        }
+        Slider(
+            value = value,
+            onValueChange = onValueChange,
+            valueRange = 0f..1f,
+            steps = 19,
+            modifier = Modifier.height(24.dp),
+        )
     }
 }

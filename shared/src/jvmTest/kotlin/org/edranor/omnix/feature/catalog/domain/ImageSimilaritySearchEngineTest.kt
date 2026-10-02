@@ -917,4 +917,29 @@ class ImageSimilaritySearchEngineTest {
         assertEquals(0.0, results11d[1].textSimilarity!!, 0.001)
         assertEquals(0.70, results11d[1].similarityScore, 0.001)
     }
+
+    @Test
+    fun testPhilatelicStampInscriptionCountryResolution() {
+        assertEquals("Switzerland", StampInscriptionRegistry.lookupCountry("HELVETIA"))
+        assertEquals("Switzerland", StampInscriptionRegistry.lookupCountry("Helvetie"))
+        assertEquals("Hungary", StampInscriptionRegistry.lookupCountry("MAGYARORSZAG"))
+        assertEquals("Hungary", StampInscriptionRegistry.lookupCountry("MAGYAR"))
+        assertEquals("Finland", StampInscriptionRegistry.lookupCountry("SUOMI"))
+        assertEquals("Germany", StampInscriptionRegistry.lookupCountry("DEUTSCHES"))
+        assertEquals("Germany", StampInscriptionRegistry.lookupCountry("DDR"))
+        assertEquals("Russia", StampInscriptionRegistry.lookupCountry("CCCP"))
+        assertEquals("Spain", StampInscriptionRegistry.lookupCountry("CORREOS"))
+        assertEquals("Spain", StampInscriptionRegistry.lookupCountry("ESPAÑA"))
+        assertEquals("Greece", StampInscriptionRegistry.lookupCountry("ΕΛΛΑΣ"))
+        assertEquals("Japan", StampInscriptionRegistry.lookupCountry("NIPPON"))
+
+        // Cross-matching: query with "HELVETIA 10" against Swiss catalog item
+        val swissTokens = parseTokens("10")
+        val qTokens = parseTokens("HELVETIA 10")
+        val matchInfo = computeTextSimilarity(qTokens, swissTokens, candidateCountry = "Switzerland")
+        assertTrue((matchInfo.similarity ?: 0.0) > 0.8)
+        val summary = matchInfo.matchedSummary
+        assertNotNull(summary)
+        assertTrue(summary.contains("Switzerland"))
+    }
 }

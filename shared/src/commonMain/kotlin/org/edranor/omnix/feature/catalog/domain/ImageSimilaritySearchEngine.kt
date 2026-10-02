@@ -212,7 +212,7 @@ class ImageSimilaritySearchEngine(
                     if (!detail.title.isNullOrBlank()) append(detail.title).append(" ")
                 }
             val candidateTokens = parseTokens(candidateText)
-            val textMatch = computeTextSimilarity(queryTokens, candidateTokens)
+            val textMatch = computeTextSimilarity(queryTokens, candidateTokens, detail.country_name)
 
             val compositeScore =
                 calculateCompositeScore(phashSim, dhashSim, arSim, colorSim, orbSim, textMatch.similarity)
@@ -557,6 +557,7 @@ internal fun parseTokens(text: String?): TextTokens {
 internal fun computeTextSimilarity(
     queryTokens: TextTokens,
     candidateTokens: TextTokens,
+    candidateCountry: String? = null,
 ): TextMatchInfo {
     if (queryTokens.values.isEmpty() && queryTokens.units.isEmpty() && queryTokens.words.isEmpty()) {
         return TextMatchInfo(null, null)
@@ -599,6 +600,19 @@ internal fun computeTextSimilarity(
         val wordBonus = (matchingWords.size.toDouble() / queryTokens.words.size.toDouble()) * 0.20
         score = minOf(1.0, score + wordBonus)
         matchedParts.addAll(matchingWords)
+    }
+
+    if (!candidateCountry.isNullOrBlank()) {
+        val targetCountry = candidateCountry.trim()
+        val hasCountryMatch =
+            queryTokens.words.any { word ->
+                val resolved = StampInscriptionRegistry.lookupCountry(word)
+                resolved != null && resolved.equals(targetCountry, ignoreCase = true)
+            }
+        if (hasCountryMatch) {
+            score = minOf(1.0, score + 0.35)
+            matchedParts.add(targetCountry)
+        }
     }
 
     if (score == 0.0) {
