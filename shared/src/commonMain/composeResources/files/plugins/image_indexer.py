@@ -216,25 +216,24 @@ if not api or lib.TessBaseAPIInit2(api, None, b'eng', 1) != 0:
 
 lib.TessBaseAPISetPageSegMode.argtypes = [ctypes.c_void_p, ctypes.c_int]
 lib.TessBaseAPISetImage.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+lib.TessBaseAPISetPageSegMode(api, 11)
 
 for path in sys.argv[1:]:
     img = cv2.imread(path, cv2.IMREAD_GRAYSCALE)
     if img is None: continue
-    for psm in [6, 11]:
-        lib.TessBaseAPISetPageSegMode(api, psm)
-        lib.TessBaseAPISetImage(api, img.ctypes.data_as(ctypes.c_char_p), img.shape[1], img.shape[0], 1, img.shape[1])
-        ptr = lib.TessBaseAPIGetUTF8Text(api)
-        if ptr:
-            text = ctypes.string_at(ptr).decode('utf-8', errors='ignore')
-            if text:
-                print(text)
+    lib.TessBaseAPISetImage(api, img.ctypes.data_as(ctypes.c_char_p), img.shape[1], img.shape[0], 1, img.shape[1])
+    ptr = lib.TessBaseAPIGetUTF8Text(api)
+    if ptr:
+        text = ctypes.string_at(ptr).decode('utf-8', errors='ignore')
+        if text:
+            print(text)
 
 sys.stdout.flush()
 os._exit(0)
 """
+        # Primary margin areas: bottom margin (denominations) and top margin (country/postage)
         rois = [
-            img_bgr[int(h * 0.65):h, :],
-            img_bgr[int(h * 0.75):int(h * 0.98), int(w * 0.15):int(w * 0.85)],
+            img_bgr[int(h * 0.68):h, :],
             img_bgr[:int(h * 0.28), :],
         ]
 
@@ -242,16 +241,18 @@ os._exit(0)
             paths = []
             idx = 0
             for roi in rois:
-                if roi.shape[0] < 5 or roi.shape[1] < 5:
+                if roi.shape[0] < 8 or roi.shape[1] < 8:
                     continue
                 gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
-                scale = max(2, min(4, 300 // max(gray.shape[0], 1)))
+                if gray.std() < 5:  # Skip blank, solid or uniform margins
+                    continue
+                scale = max(2, min(4, 260 // max(gray.shape[0], 1)))
                 scaled = cv2.resize(gray, (gray.shape[1] * scale, gray.shape[0] * scale), interpolation=cv2.INTER_CUBIC)
                 _, th1 = cv2.threshold(scaled, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
                 th2 = 255 - th1
-                for im in [scaled, th1, th2]:
+                for im in [th1, th2]:
                     p = os.path.join(tmpdir, f"{idx}.png")
-                    cv2.imwrite(p, cv2.copyMakeBorder(im, 20, 20, 20, 20, cv2.BORDER_CONSTANT, value=255))
+                    cv2.imwrite(p, cv2.copyMakeBorder(im, 15, 15, 15, 15, cv2.BORDER_CONSTANT, value=255))
                     paths.append(p)
                     idx += 1
 

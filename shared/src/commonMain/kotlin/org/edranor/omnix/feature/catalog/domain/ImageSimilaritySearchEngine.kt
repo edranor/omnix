@@ -181,13 +181,21 @@ class ImageSimilaritySearchEngine(
 
         if (closeEntries.isEmpty()) return emptyList()
 
+        // Prioritize closest candidates to avoid unnecessary heavy ORB / token parsing on distant outliers
+        val prioritizedEntries =
+            if (closeEntries.size > 50) {
+                closeEntries.sortedBy { it.pDist + it.dDist }.take(50)
+            } else {
+                closeEntries
+            }
+
         // Resolve item metadata from reference_item_view for candidate hashes
-        val candidateHashes = closeEntries.map { it.entry.image_hash }.distinct()
+        val candidateHashes = prioritizedEntries.map { it.entry.image_hash }.distinct()
         val itemDetails = queries.getItemsForImageHashes(candidateHashes).executeAsList()
         val detailsByHash = itemDetails.associateBy { it.image_hash }
 
         val candidateMatches = mutableListOf<ScoredEntry>()
-        for (candidate in closeEntries) {
+        for (candidate in prioritizedEntries) {
             val entry = candidate.entry
             val detail = detailsByHash[entry.image_hash] ?: continue
 
