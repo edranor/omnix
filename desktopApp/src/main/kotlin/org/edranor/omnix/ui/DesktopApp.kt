@@ -49,6 +49,78 @@ fun FrameWindowScope.DesktopApp(
         window.revalidate()
         window.repaint()
     }
+
+    DisposableEffect(window) {
+        var lastScreenBounds = window.graphicsConfiguration?.bounds
+        var lastGraphicsConfig = window.graphicsConfiguration
+        var moveDebounceJob: kotlinx.coroutines.Job? = null
+        val scope = kotlinx.coroutines.CoroutineScope(Dispatchers.Main)
+
+        fun nudgeWindowLayout() {
+            val isMaximized = (window.extendedState and java.awt.Frame.MAXIMIZED_BOTH) == java.awt.Frame.MAXIMIZED_BOTH
+            if (!isMaximized) {
+                val currentWidth = window.width
+                val currentHeight = window.height
+                if (currentWidth > 0 && currentHeight > 0) {
+                    window.setSize(currentWidth, currentHeight + 1)
+                    scope.launch {
+                        @Suppress("MagicNumber")
+                        kotlinx.coroutines.delay(50)
+                        window.setSize(currentWidth, currentHeight)
+                        window.revalidate()
+                        window.repaint()
+                    }
+                }
+            } else {
+                window.revalidate()
+                window.repaint()
+            }
+        }
+
+        val componentListener =
+            object : java.awt.event.ComponentAdapter() {
+                override fun componentMoved(e: java.awt.event.ComponentEvent) {
+                    val currentConfig = window.graphicsConfiguration
+                    val currentBounds = currentConfig?.bounds
+                    if (currentConfig != lastGraphicsConfig || currentBounds != lastScreenBounds) {
+                        lastGraphicsConfig = currentConfig
+                        lastScreenBounds = currentBounds
+                        moveDebounceJob?.cancel()
+                        moveDebounceJob =
+                            scope.launch {
+                                @Suppress("MagicNumber")
+                                kotlinx.coroutines.delay(150)
+                                nudgeWindowLayout()
+                            }
+                    }
+                }
+            }
+
+        window.addComponentListener(componentListener)
+
+        val propChangeListener =
+            java.beans.PropertyChangeListener { evt ->
+                if (evt.propertyName == "graphicsConfiguration") {
+                    val currentConfig = window.graphicsConfiguration
+                    lastGraphicsConfig = currentConfig
+                    lastScreenBounds = currentConfig?.bounds
+                    moveDebounceJob?.cancel()
+                    moveDebounceJob =
+                        scope.launch {
+                            @Suppress("MagicNumber")
+                            kotlinx.coroutines.delay(150)
+                            nudgeWindowLayout()
+                        }
+                }
+            }
+        window.addPropertyChangeListener("graphicsConfiguration", propChangeListener)
+
+        onDispose {
+            window.removeComponentListener(componentListener)
+            window.removePropertyChangeListener("graphicsConfiguration", propChangeListener)
+            moveDebounceJob?.cancel()
+        }
+    }
     var restoreComplete by remember { mutableStateOf(false) }
     var databaseSwitched by remember { mutableStateOf<String?>(null) }
     var bulkImportFiles by remember { mutableStateOf<List<File>?>(null) }
