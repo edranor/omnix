@@ -260,17 +260,8 @@ def generate_dual_qr(local_url, tunnel_url=None):
     canvas.save(img_path)
     return img_path
 
-def ensure_firewall_port(port):
-    """If firewalld is active, opens the bridge port for LAN access."""
-    if shutil.which("firewall-cmd"):
-        try:
-            subprocess.run(["firewall-cmd", f"--add-port={port}/tcp"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        except Exception:
-            pass
-
 def start_bridge(app):
     port = 8000
-    ensure_firewall_port(port)
     config = uvicorn.Config(app, host="0.0.0.0", port=port, log_level="error")
     server = uvicorn.Server(config)
     
