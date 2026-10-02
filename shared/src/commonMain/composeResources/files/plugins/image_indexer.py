@@ -152,6 +152,45 @@ def decode_image_bytes(image_bytes: bytes) -> np.ndarray:
         raise ValueError("Failed to decode image data using OpenCV")
     return img_bgr
 
+PHILATELIC_KEYWORDS = {
+    # Numbers
+    "ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT", "NINE", "TEN",
+    "ELEVEN", "TWELVE", "THIRTEEN", "FOURTEEN", "FIFTEEN", "SIXTEEN", "SEVENTEEN", "EIGHTEEN", "NINETEEN",
+    "TWENTY", "THIRTY", "FORTY", "FIFTY", "SIXTY", "SEVENTY", "EIGHTY", "NINETY", "HUNDRED", "HALF", "QUARTER",
+    # Currencies & units
+    "PENCE", "PENNY", "SHILLING", "SHILLINGS", "POUND", "POUNDS", "CENT", "CENTS", "CENTIME", "CENTIMES",
+    "CENTAVO", "CENTAVOS", "FRANC", "FRANCS", "PFENNIG", "PFENNIGE", "MARK", "MARKS", "KREUZER", "HELLER",
+    "GROSCHEN", "RUBLE", "RUBLES", "KOPEK", "KOPEKS", "PESETA", "PESETAS", "ESCUDO", "ESCUDOS", "DRACHMA",
+    "LIRA", "LIRE", "YEN", "SEN", "WON", "PIASTRE", "ANNA", "ANNAS", "RUPEE", "RUPEES",
+    # Inscriptions & countries
+    "POSTAGE", "REVENUE", "POSTES", "POSTA", "HELVETIA", "SUOMI", "MAGYAR", "CCCP", "DEUTSCHES", "REICH",
+    "CORREOS", "ESPANA", "ESPAÑA", "OESTERREICH", "NIPPON", "BELGIQUE", "BELGIE", "NEDERLAND", "DANMARK",
+    "NORGE", "SVERIGE", "CESKOSLOVENSKO", "POLSKA", "ROMANIA", "BULGARIA", "COMMEMORATIVE", "OFFICIAL",
+    "AIRMAIL", "EXPRESS", "SERVICE", "STATE", "STATES", "UNITED", "KINGDOM", "EMPIRE", "COMMONWEALTH",
+    "REPUBLIC", "BRIEFMARKE", "FREIMARKE", "CORONATION", "JUBILEE", "ISLANDS", "NEW", "SOUTH", "WALES",
+    "ZEALAND", "AUSTRALIA", "CANADA", "INDIA", "AFRICA",
+}
+
+VALID_CURRENCY_LETTERS = {"D", "S", "C", "P", "PF", "MK", "R", "F", "K", "L"}
+
+def is_valid_philatelic_token(w: str) -> bool:
+    """Returns True if token represents a genuine philatelic inscription, value, or currency unit."""
+    t = w.upper()
+    if t in PHILATELIC_KEYWORDS or t in VALID_CURRENCY_LETTERS:
+        return True
+    if re.fullmatch(r"^\d+(?:/\d+|\.\d+)?$", t):
+        try:
+            val = float(eval(t) if "/" in t else t)
+            return 0 < val <= 50000
+        except Exception:
+            return False
+    match = re.fullmatch(r"^(\d+(?:/\d+|\.\d+)?)([A-Z]+)$", t)
+    if match:
+        num, unit = match.groups()
+        if unit in VALID_CURRENCY_LETTERS:
+            return True
+    return False
+
 def extract_stamp_text(img_bgr: np.ndarray) -> str:
     """Extracts text tokens and denomination markings using OCR (if tesseract is available)."""
     if img_bgr is None or img_bgr.size == 0:
@@ -225,7 +264,7 @@ os._exit(0)
         tokens = set()
         for word in re.findall(r"[A-Za-z0-9/]+", raw):
             w_up = word.upper()
-            if any(c.isdigit() for c in w_up) or w_up in {"D", "S", "C", "P", "PF", "MK"} or len(w_up) >= 3:
+            if is_valid_philatelic_token(w_up):
                 tokens.add(w_up)
 
         return " ".join(sorted(tokens))

@@ -39,6 +39,7 @@ from image_indexer import (
     get_index_stats,
     resolve_db_path,
     extract_stamp_text,
+    is_valid_philatelic_token,
 )
 
 class TestImageIndexer(unittest.TestCase):
@@ -274,6 +275,32 @@ class TestImageIndexer(unittest.TestCase):
         feats = extract_features(img)
         self.assertIn("extracted_text", feats)
         self.assertIn("ONE", feats["extracted_text"])
+
+    def test_philatelic_token_filtering(self):
+        # Valid tokens
+        self.assertTrue(is_valid_philatelic_token("1"))
+        self.assertTrue(is_valid_philatelic_token("1/2"))
+        self.assertTrue(is_valid_philatelic_token("1D"))
+        self.assertTrue(is_valid_philatelic_token("10C"))
+        self.assertTrue(is_valid_philatelic_token("50PF"))
+        self.assertTrue(is_valid_philatelic_token("ONE"))
+        self.assertTrue(is_valid_philatelic_token("SHILLING"))
+        self.assertTrue(is_valid_philatelic_token("HELVETIA"))
+        self.assertTrue(is_valid_philatelic_token("CCCP"))
+        self.assertTrue(is_valid_philatelic_token("POSTAGE"))
+
+        # OCR hallucinations and noise must be rejected
+        self.assertFalse(is_valid_philatelic_token("AA"))
+        self.assertFalse(is_valid_philatelic_token("AE"))
+        self.assertFalse(is_valid_philatelic_token("AY"))
+        self.assertFalse(is_valid_philatelic_token("DNA"))
+        self.assertFalse(is_valid_philatelic_token("EEL"))
+        self.assertFalse(is_valid_philatelic_token("BONE"))
+        self.assertFalse(is_valid_philatelic_token("SSQUTEANSTL"))
+        self.assertFalse(is_valid_philatelic_token("STAGE"))
+        self.assertFalse(is_valid_philatelic_token("SUING"))
+        self.assertFalse(is_valid_philatelic_token("YAX"))
+        self.assertFalse(is_valid_philatelic_token("YO"))
 
 if __name__ == "__main__":
     unittest.main()
