@@ -70,6 +70,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import io.kamel.image.KamelImage
+import io.kamel.image.asyncPainterResource
 import org.edranor.omnix.core.utils.decodeImageBitmap
 import org.edranor.omnix.feature.catalog.domain.VisualMatchResult
 import org.edranor.omnix.feature.catalog.domain.VisualSearchPayload
@@ -84,6 +86,8 @@ import kotlin.math.roundToInt
  * @param onDismiss Callback when the dialog is closed.
  * @param onSelectMatch Callback when a matched catalog item is selected to view details.
  * @param onFilterCatalog Optional callback to filter the catalog view to the matched item IDs.
+ * @param onClearSearch Optional callback to clear active visual search results and dismiss dialog.
+ * @param onLoadImageBlob Optional suspended callback to retrieve raw SQLite image blob bytes by ID.
  */
 @OptIn(ExperimentalEncodingApi::class)
 @Composable
@@ -92,15 +96,18 @@ fun VisualSearchResultsDialog(
     onDismiss: () -> Unit,
     onSelectMatch: (String) -> Unit,
     onFilterCatalog: ((List<String>) -> Unit)? = null,
+    onClearSearch: (() -> Unit)? = null,
+    onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
 ) {
-    var queryBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+    var queryBitmap by remember(payload.queryImageBase64) { mutableStateOf<ImageBitmap?>(null) }
 
     LaunchedEffect(payload.queryImageBase64) {
         val b64 = payload.queryImageBase64
         if (!b64.isNullOrBlank()) {
             try {
                 val rawB64 = if (b64.contains(",")) b64.substringAfter(",") else b64
-                val bytes = Base64.decode(rawB64)
+                val cleanB64 = rawB64.filterNot { it.isWhitespace() }
+                val bytes = Base64.Mime.decode(cleanB64)
                 queryBitmap = decodeImageBitmap(bytes, targetSize = 512)
             } catch (_: Exception) {
                 queryBitmap = null
@@ -151,8 +158,18 @@ fun VisualSearchResultsDialog(
                             )
                         }
                     }
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "Close")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (onClearSearch != null) {
+                            OutlinedButton(
+                                onClick = onClearSearch,
+                                modifier = Modifier.padding(end = 8.dp),
+                            ) {
+                                Text("Clear Search")
+                            }
+                        }
+                        IconButton(onClick = onDismiss) {
+                            Icon(Icons.Default.Close, contentDescription = "Close")
+                        }
                     }
                 }
 
@@ -160,7 +177,7 @@ fun VisualSearchResultsDialog(
 
                 // Split Layout: Left Query Preview, Right Matches
                 Row(
-                    modifier = Modifier.fillMaxSize().weight(1f),
+                    modifier = Modifier.fillMaxWidth().weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     // Left Column: Query Image Details
@@ -258,7 +275,7 @@ fun VisualSearchResultsDialog(
                     }
 
                     // Right Column: Matches List
-                    Box(modifier = Modifier.fillMaxSize().weight(1f)) {
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                         if (payload.matches.isEmpty()) {
                             Column(
                                 modifier = Modifier.fillMaxSize(),
@@ -289,13 +306,13 @@ fun VisualSearchResultsDialog(
                                 modifier = Modifier.fillMaxSize(),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                items(payload.matches) { match ->
+                                items(payload.matches, key = { "${it.itemId}_${it.imageHash}" }) { match ->
                                     VisualMatchCard(
                                         match = match,
                                         onClick = {
                                             onSelectMatch(match.itemId)
-                                            onDismiss()
                                         },
+                                        onLoadImageBlob = onLoadImageBlob,
                                     )
                                 }
                             }
@@ -311,6 +328,7 @@ fun VisualSearchResultsDialog(
 private fun VisualMatchCard(
     match: VisualMatchResult,
     onClick: () -> Unit,
+    onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
 ) {
     val pct = (match.similarityScore * 100).roundToInt()
     val badgeColor =
@@ -319,6 +337,37 @@ private fun VisualMatchCard(
             pct >= 80 -> Color(0xFF1565C0) // Blue
             pct >= 70 -> Color(0xFFF57F17) // Amber/Orange
             else -> Color(0xFF757575) // Grey
+        }
+
+    var matchBitmap by remember(match.primaryImagePath) { mutableStateOf<ImageBitmap?>(null) }
+
+    LaunchedEffect(match.primaryImagePath) {
+        val path = match.primaryImagePath
+        if (!path.isNullOrBlank() && path.startsWith("db://image/")) {
+            val blobId = path.removePrefix("db://image/")
+            val bytes = onLoadImageBlob?.invoke(blobId)
+            if (bytes != null) {
+                try {
+                    matchBitmap = decodeImageBitmap(bytes, targetSize = 128)
+                } catch (_: Exception) {
+                    matchBitmap = null
+                }
+            }
+        }
+    }
+
+    val kamelData: String? =
+        remember(match.primaryImagePath) {
+            val p = match.primaryImagePath
+            if (p != null && !p.startsWith("db://image/")) {
+                if (p.startsWith("http://") || p.startsWith("https://") || p.startsWith("file://")) {
+                    p
+                } else {
+                    "file://$p"
+                }
+            } else {
+                null
+            }
         }
 
     Card(
@@ -337,6 +386,50 @@ private fun VisualMatchCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            // Thumbnail Preview
+            Surface(
+                modifier = Modifier.size(60.dp).clip(RoundedCornerShape(8.dp)),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                tonalElevation = 2.dp,
+            ) {
+                when {
+                    matchBitmap != null -> {
+                        Image(
+                            bitmap = matchBitmap!!,
+                            contentDescription = match.title,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Fit,
+                        )
+                    }
+                    kamelData != null -> {
+                        KamelImage(
+                            resource = asyncPainterResource(data = kamelData),
+                            contentDescription = match.title,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Fit,
+                            onFailure = {
+                                Icon(
+                                    imageVector = Icons.Default.ImageSearch,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(24.dp).padding(4.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                )
+                            },
+                        )
+                    }
+                    else -> {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.ImageSearch,
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                            )
+                        }
+                    }
+                }
+            }
+
             // Confidence Badge
             Box(
                 modifier =

@@ -211,4 +211,82 @@ class ImageSimilaritySearchEngineTest {
         assertEquals("item_2", matches[1].itemId, "Second closest item should be second")
         assertTrue(matches[0].similarityScore > matches[1].similarityScore)
     }
+
+    @Test
+    fun testMultiHashRotationsFindsBestMatch() {
+        // Setup catalog item with specific target hash
+        val catalogPhash = 0xAAAAAAAAAAAAAAAA_uL.toLong()
+        val catalogDhash = 0x5555555555555555_uL.toLong()
+
+        queries.insertReferenceItem(
+            id = "item_rotated",
+            category_id = "stamps",
+            country_id = null,
+            title = "Penny Black Rotated",
+            issue_year = 1840,
+            issue_date = "1840-05-06",
+            issue_date_num = 18400506,
+            face_value = "1d",
+            face_value_num = 1.0,
+            denomination_id = null,
+            data_source_id = "test_src",
+            data_source_item_id = "rot1",
+            details = "{}",
+        )
+        queries.insertImageBlob(hash = "hash_rot", image_data = byteArrayOf(1, 2, 3))
+        queries.insertReferenceItemImage(
+            id = "rel_rot",
+            reference_item_id = "item_rotated",
+            image_hash = "hash_rot",
+            original_filename = "penny.jpg",
+            caption = null,
+            is_primary = 1L,
+            is_alt_image = 0L,
+            sort_order = 0L,
+        )
+        queries.insertImageIndex(
+            image_hash = "hash_rot",
+            width = 200L,
+            height = 200L,
+            aspect_ratio = 1.0,
+            phash = catalogPhash,
+            dhash = catalogDhash,
+            color_hist = ByteArray(256),
+            orb_descriptors = null,
+            orb_keypoint_count = 20L,
+        )
+
+        // Query image taken at 90-degree angle: primary orientation is distant (e.g. 34 bits flipped)
+        val rotatedPhash90 = catalogPhash xor 0xFFFFFFFF00000000_uL.toLong() // 32 bits flipped
+        val rotatedDhash90 = catalogDhash xor 0xFFFFFFFF00000000_uL.toLong()
+
+        // Rotated orientation matching exactly (0 bits flipped)
+        val rotatedPhash0 = catalogPhash
+        val rotatedDhash0 = catalogDhash
+
+        val matches =
+            searchEngine.findSimilar(
+                queryPhashes = listOf(rotatedPhash90, rotatedPhash0),
+                queryDhashes = listOf(rotatedDhash90, rotatedDhash0),
+                maxDistance = 25,
+            )
+
+        assertEquals(1, matches.size, "Should match based on rotated candidate")
+        assertEquals("item_rotated", matches[0].itemId)
+        assertEquals(0, matches[0].phashDistance)
+        assertEquals(0, matches[0].dhashDistance)
+        assertEquals(1.0, matches[0].similarityScore, 0.001)
+    }
+
+    @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+    @Test
+    fun testQueryImageBase64Decoding() {
+        // Valid 1x1 PNG data URI with mime whitespace
+        val b64 = "data:image/png;base64, iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg== \n"
+        val rawB64 = if (b64.contains(",")) b64.substringAfter(",") else b64
+        val cleanB64 = rawB64.filterNot { it.isWhitespace() }
+        val bytes = kotlin.io.encoding.Base64.Mime.decode(cleanB64)
+        val bitmap = org.edranor.omnix.core.utils.decodeImageBitmap(bytes, targetSize = 512)
+        kotlin.test.assertNotNull(bitmap, "Expected decoded ImageBitmap from Base64 string")
+    }
 }

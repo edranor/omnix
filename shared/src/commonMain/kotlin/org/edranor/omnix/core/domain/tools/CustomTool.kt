@@ -101,6 +101,8 @@ data class CustomTool(
  * @property queryImageBase64 Base64-encoded thumbnail data URI of query image for visual search.
  * @property phash 64-bit DCT perceptual hash.
  * @property dhash 64-bit gradient difference hash.
+ * @property queryPhashes Optional list of 64-bit perceptual hashes across candidate crops and orientations.
+ * @property queryDhashes Optional list of 64-bit gradient difference hashes across candidate crops and orientations.
  */
 @Serializable
 data class PluginResponse(
@@ -121,4 +123,10 @@ data class PluginResponse(
     val queryImageBase64: String? = null,
     val phash: Long? = null,
     val dhash: Long? = null,
+    @OptIn(ExperimentalSerializationApi::class)
+    @JsonNames("query_phashes", "queryPhashes")
+    val queryPhashes: List<Long>? = null,
+    @OptIn(ExperimentalSerializationApi::class)
+    @JsonNames("query_dhashes", "queryDhashes")
+    val queryDhashes: List<Long>? = null,
 )

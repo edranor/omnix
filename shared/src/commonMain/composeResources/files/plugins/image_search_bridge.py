@@ -33,20 +33,91 @@ try:
 except ImportError:
     from .image_indexer import compute_phash, compute_dhash, extract_features
 
-def process_query_image(img_bgr: np.ndarray) -> dict:
-    """Computes pHash, dHash, and a base64-encoded thumbnail for Omnix visual search."""
-    gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
-    phash = compute_phash(gray)
-    dhash = compute_dhash(gray)
+def extract_stamp_candidates(img_bgr: np.ndarray) -> list:
+    """Extracts candidate image crops (e.g. segmented stamp vs full frame)."""
+    candidates = [img_bgr]
+    try:
+        gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY)
+        blurred = cv2.GaussianBlur(gray, (5, 5), 0)
+        img_area = img_bgr.shape[0] * img_bgr.shape[1]
 
-    # Generate a thumbnail (max 400px) for preview in Omnix results dialog
-    h, w = img_bgr.shape[:2]
+        # 1. Otsu thresholding (handles light or dark backgrounds)
+        for mode in (cv2.THRESH_BINARY, cv2.THRESH_BINARY_INV):
+            _, thresh = cv2.threshold(blurred, 0, 255, mode + cv2.THRESH_OTSU)
+            kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (7, 7))
+            closed = cv2.morphologyEx(thresh, cv2.MORPH_CLOSE, kernel)
+            cnts, _ = cv2.findContours(closed, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+            valid = [c for c in cnts if (img_area * 0.05) < cv2.contourArea(c) < (img_area * 0.95)]
+            if valid:
+                best_c = max(valid, key=cv2.contourArea)
+                x, y, w, h = cv2.boundingRect(best_c)
+                pad_x = int(w * 0.02)
+                pad_y = int(h * 0.02)
+                x1 = max(0, x - pad_x)
+                y1 = max(0, y - pad_y)
+                x2 = min(img_bgr.shape[1], x + w + pad_x)
+                y2 = min(img_bgr.shape[0], y + h + pad_y)
+                if (x2 - x1) > 60 and (y2 - y1) > 60:
+                    candidates.append(img_bgr[y1:y2, x1:x2])
+                    return candidates
+
+        # 2. Canny edge detection fallback (handles subtle contrast)
+        edges = cv2.Canny(gray, 30, 100)
+        kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (9, 9))
+        closed = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, kernel)
+        cnts, _ = cv2.findContours(closed, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        valid = [c for c in cnts if (img_area * 0.05) < cv2.contourArea(c) < (img_area * 0.95)]
+        if valid:
+            best_c = max(valid, key=cv2.contourArea)
+            x, y, w, h = cv2.boundingRect(best_c)
+            pad_x = int(w * 0.02)
+            pad_y = int(h * 0.02)
+            x1 = max(0, x - pad_x)
+            y1 = max(0, y - pad_y)
+            x2 = min(img_bgr.shape[1], x + w + pad_x)
+            y2 = min(img_bgr.shape[0], y + h + pad_y)
+            if (x2 - x1) > 60 and (y2 - y1) > 60:
+                candidates.append(img_bgr[y1:y2, x1:x2])
+    except Exception:
+        pass
+    return candidates
+
+def process_query_image(img_bgr: np.ndarray) -> dict:
+    """Computes multi-orientation pHash, dHash, and a base64-encoded thumbnail for Omnix visual search."""
+    candidates = extract_stamp_candidates(img_bgr)
+    best_img = candidates[-1] if len(candidates) > 1 else img_bgr
+
+    query_phashes = []
+    query_dhashes = []
+
+    for c_img in candidates:
+        c_gray = cv2.cvtColor(c_img, cv2.COLOR_BGR2GRAY)
+        rot0 = c_gray
+        rot90 = cv2.rotate(c_gray, cv2.ROTATE_90_CLOCKWISE)
+        rot180 = cv2.rotate(c_gray, cv2.ROTATE_180)
+        rot270 = cv2.rotate(c_gray, cv2.ROTATE_90_COUNTERCLOCKWISE)
+
+        for rot in (rot0, rot90, rot180, rot270):
+            p = compute_phash(rot)
+            d = compute_dhash(rot)
+            if p not in query_phashes:
+                query_phashes.append(p)
+            if d not in query_dhashes:
+                query_dhashes.append(d)
+
+    # Primary hashes (rot 0 of best image)
+    primary_gray = cv2.cvtColor(best_img, cv2.COLOR_BGR2GRAY)
+    primary_phash = compute_phash(primary_gray)
+    primary_dhash = compute_dhash(primary_gray)
+
+    # Generate a thumbnail (max 400px) of best_img for preview in Omnix results dialog
+    h, w = best_img.shape[:2]
     max_dim = 400
     if max(h, w) > max_dim:
         scale = max_dim / float(max(h, w))
-        thumb = cv2.resize(img_bgr, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA)
+        thumb = cv2.resize(best_img, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA)
     else:
-        thumb = img_bgr
+        thumb = best_img
 
     _, buffer = cv2.imencode('.jpg', thumb, [int(cv2.IMWRITE_JPEG_QUALITY), 85])
     thumb_b64 = "data:image/jpeg;base64," + base64.b64encode(buffer).decode("ascii")
@@ -55,8 +126,10 @@ def process_query_image(img_bgr: np.ndarray) -> dict:
         "success": True,
         "action": "IMAGE_SEARCH",
         "queryImageBase64": thumb_b64,
-        "phash": phash,
-        "dhash": dhash,
+        "phash": primary_phash,
+        "dhash": primary_dhash,
+        "queryPhashes": query_phashes,
+        "queryDhashes": query_dhashes,
         "displayMessage": "Visual features extracted successfully."
     }
 

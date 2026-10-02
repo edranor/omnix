@@ -67,7 +67,9 @@ class ExecuteToolUseCase(
         val triggeredReports = triggerRequestedReports(response.triggerReports, response.reportParameters)
         val visualSearchPayload =
             if (response.action == "IMAGE_SEARCH" && response.phash != null && response.dhash != null) {
-                val matches = imageSimilaritySearchEngine?.findSimilar(response.phash, response.dhash) ?: emptyList()
+                val phashes = if (!response.queryPhashes.isNullOrEmpty()) response.queryPhashes else listOf(response.phash)
+                val dhashes = if (!response.queryDhashes.isNullOrEmpty()) response.queryDhashes else listOf(response.dhash)
+                val matches = imageSimilaritySearchEngine?.findSimilar(phashes, dhashes) ?: emptyList()
                 org.edranor.omnix.feature.catalog.domain.VisualSearchPayload(
                     queryImageBase64 = response.queryImageBase64,
                     queryPhash = response.phash,
@@ -102,7 +104,9 @@ class ExecuteToolUseCase(
         val triggeredReports = triggerRequestedReports(response.triggerReports, response.reportParameters)
         val visualSearchPayload =
             if (response.action == "IMAGE_SEARCH" && response.phash != null && response.dhash != null) {
-                val matches = imageSimilaritySearchEngine?.findSimilar(response.phash, response.dhash) ?: emptyList()
+                val phashes = if (!response.queryPhashes.isNullOrEmpty()) response.queryPhashes else listOf(response.phash)
+                val dhashes = if (!response.queryDhashes.isNullOrEmpty()) response.queryDhashes else listOf(response.dhash)
+                val matches = imageSimilaritySearchEngine?.findSimilar(phashes, dhashes) ?: emptyList()
                 org.edranor.omnix.feature.catalog.domain.VisualSearchPayload(
                     queryImageBase64 = response.queryImageBase64,
                     queryPhash = response.phash,

@@ -75,24 +75,42 @@ class ImageSimilaritySearchEngine(
      *
      * @param queryPhash 64-bit signed integer representing DCT pHash.
      * @param queryDhash 64-bit signed integer representing gradient dHash.
-     * @param maxDistance Maximum allowed combined or average Hamming distance (default 24).
-     * @param limit Maximum number of candidate matches to return (default 20).
+     * @param maxDistance Maximum allowed combined or average Hamming distance (default 30).
+     * @param limit Maximum number of candidate matches to return (default 25).
      * @return Ranked list of matching items sorted by highest similarity score first.
      */
     fun findSimilar(
         queryPhash: Long,
         queryDhash: Long,
-        maxDistance: Int = 24,
-        limit: Int = 20,
+        maxDistance: Int = 30,
+        limit: Int = 25,
+    ): List<VisualMatchResult> {
+        return findSimilar(listOf(queryPhash), listOf(queryDhash), maxDistance, limit)
+    }
+
+    /**
+     * Finds catalog items matching across multiple query hashes (e.g. multi-orientation rotations and cropped candidates).
+     *
+     * @param queryPhashes Collection of 64-bit DCT pHashes to test (evaluating closest distance).
+     * @param queryDhashes Collection of 64-bit gradient dHashes to test (evaluating closest distance).
+     * @param maxDistance Maximum allowed combined or average Hamming distance (default 30).
+     * @param limit Maximum number of candidate matches to return (default 25).
+     * @return Ranked list of matching items sorted by highest similarity score first.
+     */
+    fun findSimilar(
+        queryPhashes: List<Long>,
+        queryDhashes: List<Long>,
+        maxDistance: Int = 30,
+        limit: Int = 25,
     ): List<VisualMatchResult> {
         val entries = queries.getAllImageIndexEntries().executeAsList()
-        if (entries.isEmpty()) return emptyList()
+        if (entries.isEmpty() || queryPhashes.isEmpty() || queryDhashes.isEmpty()) return emptyList()
 
         // Fast Hamming distance evaluation using single-cycle POPCNT countOneBits()
         val candidateMatches = mutableListOf<ScoredEntry>()
         for (entry in entries) {
-            val pDist = (entry.phash xor queryPhash).countOneBits()
-            val dDist = (entry.dhash xor queryDhash).countOneBits()
+            val pDist = queryPhashes.minOf { (entry.phash xor it).countOneBits() }
+            val dDist = queryDhashes.minOf { (entry.dhash xor it).countOneBits() }
             val avgDist = (pDist + dDist) / 2.0
 
             if (avgDist <= maxDistance) {

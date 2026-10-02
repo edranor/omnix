@@ -21,12 +21,21 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ImageSearch
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -40,6 +49,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import omnix.shared.generated.resources.*
 import org.edranor.omnix.feature.catalog.presentation.CatalogIntent
@@ -116,6 +127,13 @@ fun CatalogScreen(
     var initialAllocationStatus by remember { mutableStateOf<org.edranor.omnix.feature.inventory.domain.InventoryStatus?>(null) }
     var addToAlbumItemId by remember { mutableStateOf<String?>(null) }
     var addToSetItemIds by remember { mutableStateOf<List<String>?>(null) }
+    var showVisualResultsDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(state.visualSearchResults) {
+        if (state.visualSearchResults != null) {
+            showVisualResultsDialog = true
+        }
+    }
 
     val layoutState by layoutViewModel.state.collectAsState()
     LaunchedEffect(Unit) {
@@ -652,10 +670,14 @@ fun CatalogScreen(
             }
 
             val visualResults = state.visualSearchResults
-            if (visualResults != null) {
+            if (visualResults != null && showVisualResultsDialog) {
                 org.edranor.omnix.feature.catalog.ui.components.VisualSearchResultsDialog(
                     payload = visualResults,
                     onDismiss = {
+                        showVisualResultsDialog = false
+                    },
+                    onClearSearch = {
+                        showVisualResultsDialog = false
                         viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.ClearVisualSearchResults)
                     },
                     onSelectMatch = { itemId ->
@@ -664,8 +686,63 @@ fun CatalogScreen(
                     onFilterCatalog = { ids ->
                         val filterQuery = ids.joinToString(" OR ") { "id:\"$it\"" }
                         viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSearchQuery(filterQuery))
+                        showVisualResultsDialog = false
                     },
+                    onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
                 )
+            }
+
+            if (visualResults != null && !showVisualResultsDialog) {
+                Surface(
+                    modifier =
+                        Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(end = 24.dp, bottom = 24.dp),
+                    shape = RoundedCornerShape(28.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    tonalElevation = 6.dp,
+                    shadowElevation = 8.dp,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ImageSearch,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Text(
+                            text = "${visualResults.matches.size} Visual Match(es)",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                        Button(
+                            onClick = { showVisualResultsDialog = true },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        ) {
+                            Text("View Matches")
+                        }
+                        IconButton(
+                            onClick = {
+                                viewModel.processIntent(
+                                    org.edranor.omnix.feature.catalog.presentation.CatalogIntent.ClearVisualSearchResults,
+                                )
+                            },
+                            modifier = Modifier.size(28.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Clear Visual Search Results",
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+                }
             }
         }
     }
