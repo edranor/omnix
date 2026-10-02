@@ -51,15 +51,41 @@
     ]
   },
   {
+    "id": "builtin_image_search",
+    "name": "Visual Image Search",
+    "description": "Searches the catalog by choosing a file from your computer or capturing a photo with your smartphone.",
+    "executable": "python3",
+    "arguments": "image_search_bridge.py",
+    "hook": "MANUAL",
+    "showInRowMenu": true,
+    "files": [
+      "image_search_bridge.py",
+      "image_indexer.py",
+      "mobile_bridge/omnix_bridge.py",
+      "mobile_bridge/capture_image.py"
+    ]
+  },
+  {
+    "id": "builtin_image_indexer",
+    "name": "Image Feature Indexer",
+    "description": "Extracts perceptual hashes (pHash/dHash) and color histograms from catalog images to power fast visual search.",
+    "executable": "python3",
+    "arguments": "image_indexer.py --sync",
+    "hook": "ON_IMAGE_CHANGED",
+    "showInRowMenu": false,
+    "files": [
+      "image_indexer.py"
+    ]
+  },
+  {
     "id": "builtin_sample_plugin",
     "name": "Sample Python Plugin",
     "description": "Starter template illustrating Omnix stdin/stdout JSON IPC protocol.",
     "executable": "python3",
-    "arguments": "sample_plugin.py",
+    "arguments": "samples/sample_plugin.py",
     "hook": "MANUAL",
     "showInRowMenu": true,
     "files": [
-      "sample_plugin.py",
       "README.md",
       "samples/sample_plugin.py",
       "samples/sample_plugin.js",

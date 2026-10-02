@@ -353,6 +353,8 @@ class CatalogViewModel(
                     intent.newSchema,
                     intent.onSuccess,
                 )
+            is CatalogIntent.SetVisualSearchResults -> reduce(CatalogAction.SetVisualSearchResults(intent.payload))
+            is CatalogIntent.ClearVisualSearchResults -> reduce(CatalogAction.SetVisualSearchResults(null))
         }
     }
 
@@ -414,6 +416,7 @@ class CatalogViewModel(
                 is CatalogAction.VariantCacheUpdated ->
                     currentState.copy(variantCache = currentState.variantCache + (action.key to action.list))
                 is CatalogAction.DynamicDetailsUpdated -> currentState.copy(dynamicDetails = action.keys)
+                is CatalogAction.SetVisualSearchResults -> currentState.copy(visualSearchResults = action.payload)
             }
         }
     }
@@ -512,6 +515,7 @@ class CatalogViewModel(
                     item = item,
                     onStatusChange = { runningName -> _state.update { it.copy(runningToolName = runningName) } },
                     onMessage = { msg -> _uiEvents.emit(msg) },
+                    onVisualSearchResults = { payload -> processIntent(CatalogIntent.SetVisualSearchResults(payload)) },
                 )
             if (updated) {
                 refreshTrigger.value += 1
@@ -537,6 +541,7 @@ class CatalogViewModel(
                     items = items,
                     onStatusChange = { runningName -> _state.update { it.copy(runningToolName = runningName) } },
                     onMessage = { msg -> _uiEvents.emit(msg) },
+                    onVisualSearchResults = { payload -> processIntent(CatalogIntent.SetVisualSearchResults(payload)) },
                 )
             if (updated) {
                 refreshTrigger.value += 1

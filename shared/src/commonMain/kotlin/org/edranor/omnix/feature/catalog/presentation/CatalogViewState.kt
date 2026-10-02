@@ -22,6 +22,7 @@ import org.edranor.omnix.feature.referencedata.domain.CategoryModel
  * @property totalItems Total count of reference items matching the active filter and category query.
  * @property dynamicDetails Extracted dynamic detail field keys present among visible items.
  * @property runningToolName Name of the tool currently executing, or null if no tool is running.
+ * @property visualSearchResults Visual similarity search results payload to display in dialog, or null if closed.
  */
 data class CatalogViewState(
     val customTools: List<CustomTool> = emptyList(),
@@ -39,4 +40,5 @@ data class CatalogViewState(
     val totalItems: Long = 0L,
     val dynamicDetails: List<String> = emptyList(),
     val runningToolName: String? = null,
+    val visualSearchResults: org.edranor.omnix.feature.catalog.domain.VisualSearchPayload? = null,
 )

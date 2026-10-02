@@ -62,11 +62,13 @@ To activate any of these plugins:
 1. Open **Settings > Tools**.
 2. Click **Install Built-in Plugin**.
 3. Click **Install** next to the desired tool:
+   - **Visual Image Search (`image_search_bridge.py`)**: Search the catalog visually by selecting an image file or scanning a photo with your phone via QR code bridge.
+   - **Image Feature Indexer (`image_indexer.py`)**: Extracts OpenCV perceptual hashes (pHash/dHash) and color histograms from catalog images to power fast visual search. Automatically triggered on `ON_IMAGE_CHANGED`.
    - **Mobile Camera Bridge (`mobile_bridge/capture_image.py`)**: Smartphone photo capture bridge with QR code pairing, Rule of Thirds grid, and OpenCV contour deskew & crop. (Install Python packages from `mobile_bridge/requirements.txt`).
    - **Event Hook Tester (`event_hook_tester.py`)**: Tests reactive event triggers and inspects event metadata and database item records.
    - **British Penny Fixer (`british_penny_fix.py`)**: Automatically standardizes British Victorian penny denominations and catalog designations.
    - **Pre-Decimal Currency Converter (`pre_decimal_converter.py`)**: Normalizes historical British notation (`2'6s` &rarr; `2/6d`, `6p` &rarr; `6d`) and calculates numeric pence (`face_value_num`).
-   - **Sample Python Plugin (`sample_plugin.py`)**: Clean boilerplate demonstrating stdin/stdout JSON IPC.
+   - **Sample Python Plugin (`samples/sample_plugin.py`)**: Clean boilerplate demonstrating stdin/stdout JSON IPC.
 
 If you ever wish to revert any bundled scripts to factory defaults, click **Restore Plugin Files** in the same dialog.
 

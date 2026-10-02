@@ -127,6 +127,8 @@ class BundledPluginsManagerTest {
             assertTrue(ids.contains("builtin_event_hook_tester"))
             assertTrue(ids.contains("builtin_british_penny_fix"))
             assertTrue(ids.contains("builtin_pre_decimal_converter"))
+            assertTrue(ids.contains("builtin_image_search"))
+            assertTrue(ids.contains("builtin_image_indexer"))
             assertTrue(ids.contains("builtin_sample_plugin"))
 
             val mobileBridge = plugins.first { it.id == "builtin_mobile_bridge" }
@@ -158,6 +160,12 @@ class BundledPluginsManagerTest {
             assertTrue(reqsFile.exists(), "requirements.txt should exist")
             assertTrue(reqsFile.readText().contains("fastapi"))
 
+            val imageIndexerFile = File(tempDir, "image_indexer.py")
+            assertTrue(imageIndexerFile.exists(), "image_indexer.py should exist")
+
+            val imageSearchBridgeFile = File(tempDir, "image_search_bridge.py")
+            assertTrue(imageSearchBridgeFile.exists(), "image_search_bridge.py should exist")
+
             val readmeFile = File(tempDir, "README.md")
             assertTrue(readmeFile.exists(), "README.md should exist")
             assertTrue(readmeFile.readText().contains("Omnix Local Plugins"))
@@ -181,7 +189,7 @@ class BundledPluginsManagerTest {
             assertEquals(0, secondCount, "Second extraction without overwrite should skip existing files")
 
             // Modify a file
-            val targetFile = File(tempDir, "sample_plugin.py")
+            val targetFile = File(tempDir, "samples/sample_plugin.py")
             targetFile.writeText("# Custom user modification")
             assertEquals("# Custom user modification", targetFile.readText())
 

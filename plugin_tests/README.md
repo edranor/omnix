@@ -12,12 +12,13 @@ To ensure zero-configuration, 1-click installation on desktop and consistent dis
 ## Directory Structure
 
 ```
-plugins/
+plugin_tests/
 ├── README.md               # This file
 ├── run_tests.py            # Python test suite runner
 └── tests/                  # Automated tests targeting canonical Compose Resources plugins
     ├── test_british_penny_fix.py
     ├── test_event_hook_tester.py
+    ├── test_image_indexer.py
     └── test_pre_decimal_converter.py
 ```
 
@@ -26,17 +27,17 @@ plugins/
 Run all plugin unit tests using the test runner:
 
 ```bash
-python3 plugins/run_tests.py
+python3 plugin_tests/run_tests.py
 ```
 
 Or run via `unittest` discovery directly:
 
 ```bash
-python3 -m unittest discover -s plugins/tests -p "test_*.py"
+python3 -m unittest discover -s plugin_tests/tests -p "test_*.py"
 ```
 
 To run tests against an installed or custom plugins directory instead of Compose Resources:
 
 ```bash
-OMNIX_PLUGINS_DIR="$HOME/Documents/Omnix/Config/Plugins" python3 plugins/run_tests.py
+OMNIX_PLUGINS_DIR="$HOME/Documents/Omnix/Config/Plugins" python3 plugin_tests/run_tests.py
 ```

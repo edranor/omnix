@@ -36,6 +36,7 @@ class CustomToolActionCoordinator(
      * @param item Target reference item.
      * @param onStatusChange Callback updating running tool status name.
      * @param onMessage Callback emitting user-facing result or error messages.
+     * @param onVisualSearchResults Callback emitting visual search results.
      * @return True if the item was updated, false otherwise.
      */
     suspend fun executeTool(
@@ -43,6 +44,7 @@ class CustomToolActionCoordinator(
         item: ReferenceItemModel,
         onStatusChange: (String?) -> Unit,
         onMessage: suspend (String) -> Unit,
+        onVisualSearchResults: ((org.edranor.omnix.feature.catalog.domain.VisualSearchPayload) -> Unit)? = null,
     ): Boolean {
         onStatusChange(tool.name)
         try {
@@ -52,6 +54,7 @@ class CustomToolActionCoordinator(
             if (result.triggeredReports.isNotEmpty()) {
                 onMessage("Triggered reports: ${result.triggeredReports.joinToString(", ")}")
             }
+            result.visualSearchPayload?.let { onVisualSearchResults?.invoke(it) }
             return result.updatedItem != null
         } finally {
             onStatusChange(null)
@@ -65,6 +68,7 @@ class CustomToolActionCoordinator(
      * @param items List of target reference items.
      * @param onStatusChange Callback updating running tool status name.
      * @param onMessage Callback emitting user-facing result or error messages.
+     * @param onVisualSearchResults Callback emitting visual search results.
      * @return True if one or more items were updated, false otherwise.
      */
     suspend fun executeToolOnMultiple(
@@ -72,6 +76,7 @@ class CustomToolActionCoordinator(
         items: List<ReferenceItemModel>,
         onStatusChange: (String?) -> Unit,
         onMessage: suspend (String) -> Unit,
+        onVisualSearchResults: ((org.edranor.omnix.feature.catalog.domain.VisualSearchPayload) -> Unit)? = null,
     ): Boolean {
         onStatusChange(tool.name)
         try {
@@ -81,6 +86,7 @@ class CustomToolActionCoordinator(
             if (result.triggeredReports.isNotEmpty()) {
                 onMessage("Triggered reports: ${result.triggeredReports.joinToString(", ")}")
             }
+            result.visualSearchPayload?.let { onVisualSearchResults?.invoke(it) }
             if (result.updatedCount > 0) {
                 onMessage("Updated ${result.updatedCount} items")
                 return true

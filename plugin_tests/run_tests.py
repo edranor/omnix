@@ -9,8 +9,7 @@ import unittest
 from pathlib import Path
 
 def main():
-    repo_root = Path(__file__).resolve().parent.parent
-    tests_dir = repo_root / "plugins" / "tests"
+    tests_dir = Path(__file__).resolve().parent / "tests"
 
     print(f"Discovering and running plugin tests in {tests_dir}...")
     loader = unittest.TestLoader()

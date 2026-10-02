@@ -74,6 +74,7 @@ val appModule =
         factory { org.edranor.omnix.feature.catalog.domain.usecase.ImageManagementUseCases(get()) }
         factory { org.edranor.omnix.feature.catalog.domain.usecase.LoadItemVariantsUseCase(get()) }
         factory { org.edranor.omnix.feature.catalog.domain.usecase.SearchUseCases(get()) }
+        single { org.edranor.omnix.feature.catalog.domain.ImageSimilaritySearchEngine(get()) }
         factory {
             org.edranor.omnix.feature.catalog.domain.usecase.ExecuteToolUseCase(
                 toolExecutor = get(),
@@ -81,6 +82,7 @@ val appModule =
                 imageRepository = getOrNull(),
                 reportsRepository = getOrNull(),
                 generateReportUseCase = getOrNull(),
+                imageSimilaritySearchEngine = getOrNull(),
             )
         }
         factory {

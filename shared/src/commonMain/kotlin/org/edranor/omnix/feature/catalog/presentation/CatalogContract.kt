@@ -151,6 +151,20 @@ sealed interface CatalogIntent {
         val newSchema: List<FieldDefinition>,
         val onSuccess: () -> Unit,
     ) : CatalogIntent
+
+    /**
+     * Intent to display or update the visual similarity search results dialog.
+     *
+     * @property payload The visual search results payload, or null if dismissing.
+     */
+    data class SetVisualSearchResults(
+        val payload: org.edranor.omnix.feature.catalog.domain.VisualSearchPayload?,
+    ) : CatalogIntent
+
+    /**
+     * Intent to dismiss the visual similarity search results dialog.
+     */
+    data object ClearVisualSearchResults : CatalogIntent
 }
 
 /**
@@ -180,4 +194,11 @@ sealed interface CatalogAction {
     data class VariantCacheUpdated(val key: String, val list: List<ReferenceItemModel>) : CatalogAction
 
     data class DynamicDetailsUpdated(val keys: List<String>) : CatalogAction
+
+    /**
+     * Updates the visual similarity search results in view state.
+     *
+     * @property payload The visual search payload, or null if dismissed.
+     */
+    data class SetVisualSearchResults(val payload: org.edranor.omnix.feature.catalog.domain.VisualSearchPayload?) : CatalogAction
 }

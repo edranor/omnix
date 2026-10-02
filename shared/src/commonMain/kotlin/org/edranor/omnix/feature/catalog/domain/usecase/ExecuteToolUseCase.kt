@@ -20,6 +20,7 @@ import kotlin.io.encoding.ExperimentalEncodingApi
  * @property imageRepository Optional repository for storing images created by tools.
  * @property reportsRepository Optional repository for loading reports requested by plugins.
  * @property generateReportUseCase Optional use case for generating reports requested by plugins.
+ * @property imageSimilaritySearchEngine Optional search engine for visual image similarity matching.
  */
 class ExecuteToolUseCase(
     private val toolExecutor: ToolExecutor,
@@ -27,6 +28,7 @@ class ExecuteToolUseCase(
     private val imageRepository: ImageRepository? = null,
     private val reportsRepository: ReportsRepository? = null,
     private val generateReportUseCase: GenerateReportUseCase? = null,
+    private val imageSimilaritySearchEngine: org.edranor.omnix.feature.catalog.domain.ImageSimilaritySearchEngine? = null,
 ) {
     /**
      * Executes a tool against an individual reference item and updates the item if instructed.
@@ -63,7 +65,20 @@ class ExecuteToolUseCase(
         }
 
         val triggeredReports = triggerRequestedReports(response.triggerReports, response.reportParameters)
-        return ExecuteToolResult(errorMessage, displayMessage, updatedItem, triggeredReports)
+        val visualSearchPayload =
+            if (response.action == "IMAGE_SEARCH" && response.phash != null && response.dhash != null) {
+                val matches = imageSimilaritySearchEngine?.findSimilar(response.phash, response.dhash) ?: emptyList()
+                org.edranor.omnix.feature.catalog.domain.VisualSearchPayload(
+                    queryImageBase64 = response.queryImageBase64,
+                    queryPhash = response.phash,
+                    queryDhash = response.dhash,
+                    matches = matches,
+                )
+            } else {
+                null
+            }
+
+        return ExecuteToolResult(errorMessage, displayMessage, updatedItem, triggeredReports, visualSearchPayload)
     }
 
     /**
@@ -85,7 +100,20 @@ class ExecuteToolUseCase(
                 0
             }
         val triggeredReports = triggerRequestedReports(response.triggerReports, response.reportParameters)
-        return ExecuteBulkResult(response.errorMessage, response.displayMessage, updatedCount, triggeredReports)
+        val visualSearchPayload =
+            if (response.action == "IMAGE_SEARCH" && response.phash != null && response.dhash != null) {
+                val matches = imageSimilaritySearchEngine?.findSimilar(response.phash, response.dhash) ?: emptyList()
+                org.edranor.omnix.feature.catalog.domain.VisualSearchPayload(
+                    queryImageBase64 = response.queryImageBase64,
+                    queryPhash = response.phash,
+                    queryDhash = response.dhash,
+                    matches = matches,
+                )
+            } else {
+                null
+            }
+
+        return ExecuteBulkResult(response.errorMessage, response.displayMessage, updatedCount, triggeredReports, visualSearchPayload)
     }
 
     private suspend fun applyBulkUpdates(
@@ -253,12 +281,14 @@ private fun kotlinx.serialization.json.JsonElement.toAny(): Any? =
  * @property displayMessage User-facing message to display.
  * @property updatedItem The updated reference item if modifications were made.
  * @property triggeredReports Names of reports triggered and executed by the plugin.
+ * @property visualSearchPayload Visual similarity search results if plugin triggered an image search.
  */
 data class ExecuteToolResult(
     val errorMessage: String?,
     val displayMessage: String?,
     val updatedItem: ReferenceItemModel?,
     val triggeredReports: List<String> = emptyList(),
+    val visualSearchPayload: org.edranor.omnix.feature.catalog.domain.VisualSearchPayload? = null,
 )
 
 /**
@@ -268,10 +298,12 @@ data class ExecuteToolResult(
  * @property displayMessage User-facing message to display.
  * @property updatedCount Count of items updated by the tool.
  * @property triggeredReports Names of reports triggered and executed by the plugin.
+ * @property visualSearchPayload Visual similarity search results if plugin triggered an image search.
  */
 data class ExecuteBulkResult(
     val errorMessage: String?,
     val displayMessage: String?,
     val updatedCount: Int,
     val triggeredReports: List<String> = emptyList(),
+    val visualSearchPayload: org.edranor.omnix.feature.catalog.domain.VisualSearchPayload? = null,
 )

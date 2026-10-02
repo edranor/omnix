@@ -47,6 +47,7 @@ class DatabaseMigrationManager {
         } else {
             applyReportDefinitionMigrations(driver)
             applySavedFilterAndPageMigrations(driver)
+            applyImageIndexMigrations(driver)
         }
 
         ensureSystemReportsSeeded(driver)
@@ -182,6 +183,33 @@ class DatabaseMigrationManager {
             )
         } catch (_: Exception) {
             // Ignore view recreate error
+        }
+    }
+
+    private fun applyImageIndexMigrations(driver: SqlDriver) {
+        try {
+            driver.execute(
+                null,
+                """
+                CREATE TABLE IF NOT EXISTS image_index (
+                    image_hash TEXT PRIMARY KEY REFERENCES images(hash) ON DELETE CASCADE,
+                    width INTEGER NOT NULL,
+                    height INTEGER NOT NULL,
+                    aspect_ratio REAL NOT NULL,
+                    phash INTEGER NOT NULL,
+                    dhash INTEGER NOT NULL,
+                    color_hist BLOB NOT NULL,
+                    orb_descriptors BLOB,
+                    orb_keypoint_count INTEGER NOT NULL DEFAULT 0,
+                    indexed_at TEXT DEFAULT CURRENT_TIMESTAMP
+                );
+                """.trimIndent(),
+                0,
+            )
+            driver.execute(null, "CREATE INDEX IF NOT EXISTS idx_image_index_phash ON image_index(phash);", 0)
+            driver.execute(null, "CREATE INDEX IF NOT EXISTS idx_image_index_dhash ON image_index(dhash);", 0)
+        } catch (_: Exception) {
+            // Table or index already exists
         }
     }
 

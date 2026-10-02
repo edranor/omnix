@@ -434,4 +434,59 @@ class ExecuteToolUseCaseTest {
             assertNull(bulkResult.errorMessage)
             assertEquals(0, bulkResult.updatedCount, "Expected 0 updated items for no-op changes")
         }
+
+    @Test
+    fun testExecuteToolVisualSearchReturnsPayload() =
+        runTest(testDispatcher) {
+            val searchEngine = ImageSimilaritySearchEngine(database)
+            val customToolExecutor =
+                object : ToolExecutor(ExternalToolsLauncher()) {
+                    override suspend fun execute(
+                        tool: CustomTool,
+                        item: ReferenceItemModel,
+                    ): org.edranor.omnix.core.domain.tools.PluginResponse {
+                        return org.edranor.omnix.core.domain.tools.PluginResponse(
+                            success = true,
+                            action = "IMAGE_SEARCH",
+                            queryImageBase64 = "data:image/jpeg;base64,dGVzdA==",
+                            phash = 12345678L,
+                            dhash = 87654321L,
+                            displayMessage = "Visual features extracted successfully.",
+                        )
+                    }
+                }
+            val customUseCase =
+                ExecuteToolUseCase(
+                    toolExecutor = customToolExecutor,
+                    repository = repository,
+                    imageSimilaritySearchEngine = searchEngine,
+                )
+
+            val tool =
+                CustomTool(
+                    id = "visual_search",
+                    name = "Visual Search",
+                    type = CustomToolType.LOCAL_PLUGIN,
+                    path = "image_search_bridge.py",
+                    arguments = "",
+                )
+
+            val item =
+                ReferenceItemModel(
+                    id = "item_visual_1",
+                    categoryId = null,
+                    categoryCode = null, categoryName = null, countryId = null,
+                    countryName = null, countryShortName = null, title = "Visual Test Stamp",
+                    issueYear = 2020, faceValueNum = null, denominationId = null,
+                    denominationName = null, denominationSymbol = null,
+                    denominationDisplayName = null, denominationIsSymbolPrefix = false,
+                    catalogCode = null, defaultCatalogName = null, details = emptyMap(),
+                )
+            val result = customUseCase.execute(tool, item)
+
+            assertNotNull(result.visualSearchPayload)
+            assertEquals(12345678L, result.visualSearchPayload.queryPhash)
+            assertEquals(87654321L, result.visualSearchPayload.queryDhash)
+            assertEquals("data:image/jpeg;base64,dGVzdA==", result.visualSearchPayload.queryImageBase64)
+        }
 }

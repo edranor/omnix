@@ -650,6 +650,23 @@ fun CatalogScreen(
                     },
                 )
             }
+
+            val visualResults = state.visualSearchResults
+            if (visualResults != null) {
+                org.edranor.omnix.feature.catalog.ui.components.VisualSearchResultsDialog(
+                    payload = visualResults,
+                    onDismiss = {
+                        viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.ClearVisualSearchResults)
+                    },
+                    onSelectMatch = { itemId ->
+                        onViewItem(itemId, false)
+                    },
+                    onFilterCatalog = { ids ->
+                        val filterQuery = ids.joinToString(" OR ") { "id:\"$it\"" }
+                        viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSearchQuery(filterQuery))
+                    },
+                )
+            }
         }
     }
 }

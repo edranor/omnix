@@ -98,6 +98,9 @@ data class CustomTool(
  * @property errorMessage Error diagnostics if the plugin failed.
  * @property triggerReports Optional report IDs to trigger and run upon completion of the plugin.
  * @property reportParameters Optional parameters applied globally to triggered reports.
+ * @property queryImageBase64 Base64-encoded thumbnail data URI of query image for visual search.
+ * @property phash 64-bit DCT perceptual hash.
+ * @property dhash 64-bit gradient difference hash.
  */
 @Serializable
 data class PluginResponse(
@@ -113,4 +116,9 @@ data class PluginResponse(
     @OptIn(ExperimentalSerializationApi::class)
     @JsonNames("report_parameters", "reportParameters")
     val reportParameters: Map<String, JsonElement>? = null,
+    @OptIn(ExperimentalSerializationApi::class)
+    @JsonNames("query_image_base64", "queryImageBase64")
+    val queryImageBase64: String? = null,
+    val phash: Long? = null,
+    val dhash: Long? = null,
 )
