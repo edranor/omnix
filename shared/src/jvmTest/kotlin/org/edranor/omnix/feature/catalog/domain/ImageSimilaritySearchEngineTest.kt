@@ -446,4 +446,108 @@ class ImageSimilaritySearchEngineTest {
         assertTrue(guidedResults[0].similarityScore >= 0.70, "Horizontal stamp should score >= 70% with aspect match")
         assertTrue(guidedResults[1].similarityScore < 0.70, "Vertical stamp should be penalized below 70%")
     }
+
+    @Test
+    fun testColorReRanking() {
+        val basePhash = 0x7777777777777777L
+        val baseDhash = 0x1111111111111111L
+
+        fun makeHist(activeBin: Int): ByteArray {
+            val bytes = ByteArray(256)
+            val bits = (1.0f).toBits()
+            val offset = activeBin * 4
+            bytes[offset] = (bits and 0xFF).toByte()
+            bytes[offset + 1] = ((bits shr 8) and 0xFF).toByte()
+            bytes[offset + 2] = ((bits shr 16) and 0xFF).toByte()
+            bytes[offset + 3] = ((bits shr 24) and 0xFF).toByte()
+            return bytes
+        }
+
+        fun insertItemWithColor(
+            id: String,
+            histBytes: ByteArray,
+        ) {
+            queries.insertReferenceItem(
+                id = id,
+                category_id = "stamps",
+                country_id = null,
+                title = "Item $id",
+                issue_year = 1970,
+                issue_date = null,
+                issue_date_num = null,
+                face_value = "5p",
+                face_value_num = 5.0,
+                denomination_id = null,
+                data_source_id = "test",
+                data_source_item_id = id,
+                details = "{}",
+            )
+            queries.insertImageBlob(hash = "hash_$id", image_data = byteArrayOf(1))
+            queries.insertReferenceItemImage(
+                id = "rel_$id",
+                reference_item_id = id,
+                image_hash = "hash_$id",
+                original_filename = "$id.jpg",
+                caption = null,
+                is_primary = 1L,
+                is_alt_image = 0L,
+                sort_order = 0L,
+            )
+            queries.insertImageIndex(
+                image_hash = "hash_$id",
+                width = 200L,
+                height = 200L,
+                aspect_ratio = 1.0,
+                phash = basePhash,
+                dhash = baseDhash,
+                color_hist = histBytes,
+                orb_descriptors = null,
+                orb_keypoint_count = 10L,
+            )
+        }
+
+        val redHist = makeHist(0)
+        val blueHist = makeHist(32)
+
+        insertItemWithColor("stamp_red", redHist)
+        insertItemWithColor("stamp_blue", blueHist)
+
+        // Query with Blue histogram
+        val blueQueryResults =
+            searchEngine.findSimilar(
+                queryPhash = basePhash,
+                queryDhash = baseDhash,
+                queryAspectRatio = 1.0,
+                queryColorHist = blueHist,
+            )
+
+        assertEquals(2, blueQueryResults.size)
+        // Blue stamp should rank #1 due to color histogram match
+        assertEquals("stamp_blue", blueQueryResults[0].itemId)
+        assertEquals(1.0, blueQueryResults[0].colorSimilarity!!, 0.001)
+        assertEquals(1.0, blueQueryResults[0].similarityScore, 0.001)
+
+        // Red stamp should rank #2 with lower composite score
+        assertEquals("stamp_red", blueQueryResults[1].itemId)
+        assertEquals(0.0, blueQueryResults[1].colorSimilarity!!, 0.001)
+        assertEquals(0.80, blueQueryResults[1].similarityScore, 0.001)
+
+        // Inverse test: Query with Red histogram
+        val redQueryResults =
+            searchEngine.findSimilar(
+                queryPhash = basePhash,
+                queryDhash = baseDhash,
+                queryAspectRatio = 1.0,
+                queryColorHist = redHist,
+            )
+
+        assertEquals(2, redQueryResults.size)
+        assertEquals("stamp_red", redQueryResults[0].itemId)
+        assertEquals(1.0, redQueryResults[0].colorSimilarity!!, 0.001)
+        assertEquals(1.0, redQueryResults[0].similarityScore, 0.001)
+
+        assertEquals("stamp_blue", redQueryResults[1].itemId)
+        assertEquals(0.0, redQueryResults[1].colorSimilarity!!, 0.001)
+        assertEquals(0.80, redQueryResults[1].similarityScore, 0.001)
+    }
 }

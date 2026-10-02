@@ -29,9 +29,9 @@ import cv2
 
 # Import feature extractors from image_indexer
 try:
-    from image_indexer import compute_phash, compute_dhash, extract_features
+    from image_indexer import compute_phash, compute_dhash, extract_features, compute_color_histogram
 except ImportError:
-    from .image_indexer import compute_phash, compute_dhash, extract_features
+    from .image_indexer import compute_phash, compute_dhash, extract_features, compute_color_histogram
 
 def extract_stamp_candidates(img_bgr: np.ndarray) -> list:
     """Extracts candidate image crops (e.g. segmented stamp vs full frame)."""
@@ -128,11 +128,19 @@ def process_query_image(img_bgr: np.ndarray) -> dict:
     _, buffer = cv2.imencode('.jpg', thumb, [int(cv2.IMWRITE_JPEG_QUALITY), 85])
     thumb_b64 = "data:image/jpeg;base64," + base64.b64encode(buffer).decode("ascii")
 
+    # Generate HSV color histogram (4x4x4 bins, 64 float32 values, 256 bytes)
+    try:
+        color_hist_bytes = compute_color_histogram(best_img)
+        color_hist_b64 = base64.b64encode(color_hist_bytes).decode("ascii")
+    except Exception:
+        color_hist_b64 = None
+
     return {
         "success": True,
         "action": "IMAGE_SEARCH",
         "queryImageBase64": thumb_b64,
         "aspectRatio": aspect_ratio,
+        "colorHistBase64": color_hist_b64,
         "phash": primary_phash,
         "dhash": primary_dhash,
         "queryPhashes": query_phashes,

@@ -639,8 +639,16 @@ private fun VisualMatchCard(
 
                 Spacer(modifier = Modifier.height(4.dp))
 
+                val detailsText =
+                    buildString {
+                        append("pDist: ${match.phashDistance} bits, dDist: ${match.dhashDistance} bits")
+                        if (match.colorSimilarity != null) {
+                            val colPct = (match.colorSimilarity * 100.0).toInt()
+                            append(", color: $colPct%")
+                        }
+                    }
                 Text(
-                    text = "pDist: ${match.phashDistance} bits, dDist: ${match.dhashDistance} bits",
+                    text = detailsText,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
                     fontFamily = FontFamily.Monospace,

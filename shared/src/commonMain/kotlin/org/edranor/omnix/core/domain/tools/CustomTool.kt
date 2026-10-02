@@ -104,6 +104,7 @@ data class CustomTool(
  * @property queryPhashes Optional list of 64-bit perceptual hashes across candidate crops and orientations.
  * @property queryDhashes Optional list of 64-bit gradient difference hashes across candidate crops and orientations.
  * @property aspectRatio Width-to-height aspect ratio of query image.
+ * @property colorHistBase64 Base64-encoded 256-byte HSV color histogram of the query image.
  */
 @Serializable
 data class PluginResponse(
@@ -133,4 +134,7 @@ data class PluginResponse(
     @OptIn(ExperimentalSerializationApi::class)
     @JsonNames("aspect_ratio", "aspectRatio")
     val aspectRatio: Double? = null,
+    @OptIn(ExperimentalSerializationApi::class)
+    @JsonNames("color_hist_base64", "colorHistBase64")
+    val colorHistBase64: String? = null,
 )

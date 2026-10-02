@@ -2,6 +2,7 @@ import unittest
 import os
 import sys
 import json
+import base64
 import sqlite3
 import tempfile
 import subprocess
@@ -202,6 +203,12 @@ class TestImageIndexer(unittest.TestCase):
             self.assertIn("dhash", data)
             self.assertIn("aspectRatio", data)
             self.assertAlmostEqual(data["aspectRatio"], 1.0, places=2)
+            self.assertIn("colorHistBase64", data)
+            raw_hist = base64.b64decode(data["colorHistBase64"])
+            self.assertEqual(len(raw_hist), 256)
+            hist_floats = np.frombuffer(raw_hist, dtype=np.float32)
+            self.assertEqual(len(hist_floats), 64)
+            self.assertAlmostEqual(float(np.linalg.norm(hist_floats)), 1.0, places=2)
             self.assertTrue(data.get("queryImageBase64", "").startswith("data:image/jpeg;base64,"))
         finally:
             if os.path.exists(temp_img):

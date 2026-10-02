@@ -33,6 +33,7 @@ import kotlin.math.abs
  * @property similarityScore Composite visual match confidence score between 0.0 and 1.0 (higher is better).
  * @property phashDistance Hamming distance between DCT perceptual hashes (0 to 64).
  * @property dhashDistance Hamming distance between gradient difference hashes (0 to 64).
+ * @property colorSimilarity Cosine similarity of 3D HSV color histograms between 0.0 and 1.0.
  */
 data class VisualMatchResult(
     val itemId: String,
@@ -45,6 +46,7 @@ data class VisualMatchResult(
     val similarityScore: Double,
     val phashDistance: Int,
     val dhashDistance: Int,
+    val colorSimilarity: Double? = null,
 )
 
 /**
@@ -55,6 +57,7 @@ data class VisualMatchResult(
  * @property queryDhash 64-bit gradient difference hash.
  * @property matches Ranked list of visual match candidates.
  * @property queryAspectRatio Width-to-height ratio of the query image if available.
+ * @property queryColorHistBase64 Base64-encoded HSV color histogram of the query image if available.
  */
 data class VisualSearchPayload(
     val queryImageBase64: String?,
@@ -62,6 +65,7 @@ data class VisualSearchPayload(
     val queryDhash: Long,
     val matches: List<VisualMatchResult> = emptyList(),
     val queryAspectRatio: Double? = null,
+    val queryColorHistBase64: String? = null,
 )
 
 /**
@@ -79,6 +83,7 @@ class ImageSimilaritySearchEngine(
      * @param queryPhash 64-bit signed integer representing DCT pHash.
      * @param queryDhash 64-bit signed integer representing gradient dHash.
      * @param queryAspectRatio Width-to-height ratio of the query image.
+     * @param queryColorHist 256-byte normalized 3D HSV color histogram of query image.
      * @param maxDistance Maximum allowed combined or average Hamming distance (default 26).
      * @param limit Maximum number of candidate matches to return (default 25).
      * @return Ranked list of matching items sorted by highest similarity score first.
@@ -87,10 +92,11 @@ class ImageSimilaritySearchEngine(
         queryPhash: Long,
         queryDhash: Long,
         queryAspectRatio: Double? = null,
+        queryColorHist: ByteArray? = null,
         maxDistance: Int = 26,
         limit: Int = 25,
     ): List<VisualMatchResult> {
-        return findSimilar(listOf(queryPhash), listOf(queryDhash), queryAspectRatio, maxDistance, limit)
+        return findSimilar(listOf(queryPhash), listOf(queryDhash), queryAspectRatio, queryColorHist, maxDistance, limit)
     }
 
     /**
@@ -99,6 +105,7 @@ class ImageSimilaritySearchEngine(
      * @param queryPhashes Collection of 64-bit DCT pHashes to test (evaluating closest distance).
      * @param queryDhashes Collection of 64-bit gradient dHashes to test (evaluating closest distance).
      * @param queryAspectRatio Width-to-height ratio of the query image.
+     * @param queryColorHist 256-byte normalized 3D HSV color histogram of query image.
      * @param maxDistance Maximum allowed combined or average Hamming distance (default 26, ~60% cutoff).
      * @param limit Maximum number of candidate matches to return (default 25).
      * @return Ranked list of matching items sorted by highest similarity score first.
@@ -107,11 +114,14 @@ class ImageSimilaritySearchEngine(
         queryPhashes: List<Long>,
         queryDhashes: List<Long>,
         queryAspectRatio: Double? = null,
+        queryColorHist: ByteArray? = null,
         maxDistance: Int = 26,
         limit: Int = 25,
     ): List<VisualMatchResult> {
         val entries = queries.getAllImageIndexEntries().executeAsList()
         if (entries.isEmpty() || queryPhashes.isEmpty() || queryDhashes.isEmpty()) return emptyList()
+
+        val queryFloats = decodeColorHistogram(queryColorHist)
 
         // Fast Hamming distance evaluation using single-cycle POPCNT countOneBits()
         val candidateMatches = mutableListOf<ScoredEntry>()
@@ -121,18 +131,11 @@ class ImageSimilaritySearchEngine(
             val avgDist = (pDist + dDist) / 2.0
 
             if (avgDist <= maxDistance) {
-                // Calculate normalized similarity score in [0.0, 1.0]
                 val phashSim = 1.0 - (pDist.toDouble() / 64.0)
                 val dhashSim = 1.0 - (dDist.toDouble() / 64.0)
-
-                val compositeScore =
-                    if (queryAspectRatio != null && queryAspectRatio > 0.0 && entry.aspect_ratio > 0.0) {
-                        val aspectDiff = abs(queryAspectRatio - entry.aspect_ratio) / maxOf(queryAspectRatio, entry.aspect_ratio)
-                        val arSim = maxOf(0.0, 1.0 - (aspectDiff * 2.0))
-                        (phashSim * 0.50) + (dhashSim * 0.30) + (arSim * 0.20)
-                    } else {
-                        (phashSim * 0.60) + (dhashSim * 0.40)
-                    }
+                val arSim = computeAspectRatioSimilarity(queryAspectRatio, entry.aspect_ratio)
+                val colorSim = computeColorSimilarity(queryFloats, entry.color_hist)
+                val compositeScore = calculateCompositeScore(phashSim, dhashSim, arSim, colorSim)
 
                 candidateMatches.add(
                     ScoredEntry(
@@ -140,6 +143,7 @@ class ImageSimilaritySearchEngine(
                         similarityScore = compositeScore,
                         phashDistance = pDist,
                         dhashDistance = dDist,
+                        colorSimilarity = colorSim,
                     ),
                 )
             }
@@ -173,6 +177,7 @@ class ImageSimilaritySearchEngine(
                     similarityScore = candidate.similarityScore,
                     phashDistance = candidate.phashDistance,
                     dhashDistance = candidate.dhashDistance,
+                    colorSimilarity = candidate.colorSimilarity,
                 ),
             )
         }
@@ -185,5 +190,63 @@ class ImageSimilaritySearchEngine(
         val similarityScore: Double,
         val phashDistance: Int,
         val dhashDistance: Int,
+        val colorSimilarity: Double? = null,
     )
+
+    private fun decodeColorHistogram(bytes: ByteArray?): FloatArray? {
+        if (bytes == null || bytes.size < 256) return null
+        return FloatArray(64) { i ->
+            val offset = i * 4
+            val bits =
+                (bytes[offset].toInt() and 0xFF) or
+                    ((bytes[offset + 1].toInt() and 0xFF) shl 8) or
+                    ((bytes[offset + 2].toInt() and 0xFF) shl 16) or
+                    ((bytes[offset + 3].toInt() and 0xFF) shl 24)
+            Float.fromBits(bits)
+        }
+    }
+
+    private fun computeColorSimilarity(
+        queryFloats: FloatArray?,
+        dbBytes: ByteArray,
+    ): Double? {
+        if (queryFloats == null || dbBytes.size < 256) return null
+        var dot = 0.0
+        for (i in 0 until 64) {
+            val offset = i * 4
+            val dbBits =
+                (dbBytes[offset].toInt() and 0xFF) or
+                    ((dbBytes[offset + 1].toInt() and 0xFF) shl 8) or
+                    ((dbBytes[offset + 2].toInt() and 0xFF) shl 16) or
+                    ((dbBytes[offset + 3].toInt() and 0xFF) shl 24)
+            dot += queryFloats[i] * Float.fromBits(dbBits)
+        }
+        return dot.coerceIn(0.0, 1.0)
+    }
+
+    private fun computeAspectRatioSimilarity(
+        queryAspectRatio: Double?,
+        entryAspectRatio: Double,
+    ): Double? {
+        if (queryAspectRatio == null || queryAspectRatio <= 0.0 || entryAspectRatio <= 0.0) return null
+        val aspectDiff = abs(queryAspectRatio - entryAspectRatio) / maxOf(queryAspectRatio, entryAspectRatio)
+        return maxOf(0.0, 1.0 - (aspectDiff * 2.0))
+    }
+
+    private fun calculateCompositeScore(
+        phashSim: Double,
+        dhashSim: Double,
+        arSim: Double?,
+        colorSim: Double?,
+    ): Double =
+        when {
+            arSim != null && colorSim != null ->
+                (phashSim * 0.40) + (dhashSim * 0.25) + (arSim * 0.15) + (colorSim * 0.20)
+            arSim != null ->
+                (phashSim * 0.50) + (dhashSim * 0.30) + (arSim * 0.20)
+            colorSim != null ->
+                (phashSim * 0.50) + (dhashSim * 0.25) + (colorSim * 0.25)
+            else ->
+                (phashSim * 0.60) + (dhashSim * 0.40)
+        }
 }
