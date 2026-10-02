@@ -28,9 +28,20 @@ class ImageData(BaseModel):
 def process_image(image_bytes):
     import numpy as np
     import cv2
-    nparr = np.frombuffer(image_bytes, np.uint8)
-    img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
-    orig = img.copy()
+    try:
+        nparr = np.frombuffer(image_bytes, np.uint8)
+        img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+        if img is None:
+            try:
+                from PIL import Image
+                import io
+                pil_img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+                img = cv2.cvtColor(np.array(pil_img), cv2.COLOR_RGB2BGR)
+            except Exception:
+                return None
+        if img is None:
+            return None
+        orig = img.copy()
     
     # Downscale for performance
     ratio = img.shape[0] / 800.0
@@ -146,6 +157,8 @@ def process_image(image_bytes):
         return final_img
         
     return img
+    except Exception:
+        return img
 
 @app.get("/")
 def get_ui():
@@ -240,30 +253,95 @@ def get_ui():
           });
           
           function handleFallbackUpload(evt) {
-              const file = evt.target.files && evt.target.files[0];
+              const file = (evt.target && evt.target.files && evt.target.files[0]) || 
+                           (document.getElementById('fallback-file') && document.getElementById('fallback-file').files && document.getElementById('fallback-file').files[0]);
               if (!file) return;
+              
               const statusEl = document.getElementById('fallback-status') || status;
-              if (statusEl) statusEl.innerHTML = "Processing & uploading photo...";
-              const reader = new FileReader();
-              reader.onload = function(e) {
+              if (statusEl) statusEl.innerHTML = "Processing photo...";
+
+              const blobUrl = URL.createObjectURL(file);
+              const img = new Image();
+              
+              img.onload = function() {
+                  URL.revokeObjectURL(blobUrl);
+                  if (statusEl) statusEl.innerHTML = "Resizing & uploading...";
+
+                  const maxDim = 1280;
+                  let w = img.naturalWidth || img.width;
+                  let h = img.naturalHeight || img.height;
+                  if (w > maxDim || h > maxDim) {
+                      if (w > h) {
+                          h = Math.round(h * (maxDim / w));
+                          w = maxDim;
+                      } else {
+                          w = Math.round(w * (maxDim / h));
+                          h = maxDim;
+                      }
+                  }
+                  
+                  const c = document.createElement('canvas');
+                  c.width = w;
+                  c.height = h;
+                  const ctx = c.getContext('2d');
+                  ctx.drawImage(img, 0, 0, w, h);
+                  
+                  const dataURL = c.toDataURL("image/jpeg", 0.88);
+                  
                   fetch('/upload_b64', {
                       method: 'POST',
                       headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ image_b64: e.target.result })
-                  }).then(() => {
+                      body: JSON.stringify({ image_b64: dataURL })
+                  })
+                  .then(res => {
+                      if (!res.ok) throw new Error("HTTP " + res.status);
+                      return res.json();
+                  })
+                  .then(data => {
+                      if (data.status === "error") throw new Error(data.message || "Failed");
                       document.body.innerHTML = `
-                          <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; background: #111; color: white;">
+                          <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; background: #111; color: white; padding: 24px; box-sizing: border-box; text-align: center;">
                               <h1 style="color: #4CAF50; font-size: 64px; margin: 0;">✅</h1>
                               <h2 style="margin-top: 20px;">Success!</h2>
                               <p style="color: #888; margin-top: 10px;">The image has been securely transferred to Omnix.</p>
                               <p style="color: #888;">You can now safely close this tab.</p>
                           </div>
                       `;
-                  }).catch(err => {
-                      if (statusEl) statusEl.innerHTML = "<span style='color: #ff5252;'>Upload failed: " + err + "</span>";
+                  })
+                  .catch(err => {
+                      if (statusEl) statusEl.innerHTML = "<span style='color: #ff5252; font-weight: bold;'>Upload error: " + err.message + "</span><br><br><small>Tap button to try again.</small>";
                   });
               };
-              reader.readAsDataURL(file);
+              
+              img.onerror = function() {
+                  URL.revokeObjectURL(blobUrl);
+                  if (statusEl) statusEl.innerHTML = "Reading photo data...";
+                  const reader = new FileReader();
+                  reader.onload = function(e) {
+                      fetch('/upload_b64', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ image_b64: e.target.result })
+                      })
+                      .then(res => res.json())
+                      .then(() => {
+                          document.body.innerHTML = `
+                              <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; background: #111; color: white; padding: 24px; box-sizing: border-box; text-align: center;">
+                                  <h1 style="color: #4CAF50; font-size: 64px; margin: 0;">✅</h1>
+                                  <h2 style="margin-top: 20px;">Success!</h2>
+                                  <p style="color: #888; margin-top: 10px;">The image has been securely transferred to Omnix.</p>
+                                  <p style="color: #888;">You can now safely close this tab.</p>
+                              </div>
+                          `;
+                      })
+                      .catch(err => {
+                          if (statusEl) statusEl.innerHTML = "<span style='color: #ff5252;'>Upload failed: " + err + "</span>";
+                      });
+                  };
+                  reader.readAsDataURL(file);
+              };
+              
+              img.src = blobUrl;
           }
 
           function showFallbackInput(msg) {
@@ -274,15 +352,20 @@ def get_ui():
                       <p style="color: #aaa; margin: 0 0 28px 0; font-size: 15px; line-height: 1.5; max-width: 320px;">
                           Tap below to snap a photo with your phone camera. Omnix will automatically deskew and search the catalog.
                       </p>
-                      <label style="background: #007bff; color: white; padding: 18px 36px; border-radius: 12px; font-size: 20px; font-weight: bold; cursor: pointer; display: inline-block; box-shadow: 0 4px 14px rgba(0,123,255,0.45); user-select: none;">
+                      <label for="fallback-file" id="btn-snap" style="background: #007bff; color: white; padding: 18px 36px; border-radius: 12px; font-size: 20px; font-weight: bold; cursor: pointer; display: inline-block; box-shadow: 0 4px 14px rgba(0,123,255,0.45); user-select: none;">
                           📷 Take Photo
-                          <input type="file" id="fallback-file" accept="image/*" capture="environment" style="display: none;">
                       </label>
+                      <input type="file" id="fallback-file" accept="image/*" capture="environment" style="position: absolute; left: -9999px; top: -9999px; opacity: 0; width: 1px; height: 1px;">
                       <p id="fallback-status" style="margin-top: 24px; font-size: 15px; color: #888;"></p>
                   </div>
               `;
+              const btn = document.getElementById('btn-snap');
               const fileInput = document.getElementById('fallback-file');
-              if (fileInput) fileInput.addEventListener('change', handleFallbackUpload);
+              if (btn && fileInput) {
+                  btn.addEventListener('click', () => { fileInput.click(); });
+                  fileInput.addEventListener('change', handleFallbackUpload);
+                  fileInput.addEventListener('input', handleFallbackUpload);
+              }
               if (snap) snap.style.display = 'none';
           }
 

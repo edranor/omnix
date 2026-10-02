@@ -137,14 +137,22 @@ def capture_mobile_photo() -> np.ndarray:
 
         @bridge_app.post("/upload_b64")
         async def upload_b64(data: ImageData):
-            header, encoded = data.image_b64.split(",", 1)
-            raw_bytes = base64.b64decode(encoded)
-            deskewed = process_image(raw_bytes)
-            captured_img[0] = deskewed
-            if capture_image.ui_instance:
-                capture_image.ui_instance.root.after(0, lambda: capture_image.ui_instance.set_status("Done! Matching..."))
-                capture_image.ui_instance.root.after(500, capture_image.ui_instance.close)
-            return {"status": "ok"}
+            try:
+                header, encoded = data.image_b64.split(",", 1)
+                raw_bytes = base64.b64decode(encoded)
+                deskewed = process_image(raw_bytes)
+                if deskewed is None:
+                    import cv2
+                    nparr = np.frombuffer(raw_bytes, np.uint8)
+                    deskewed = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+                captured_img[0] = deskewed
+                if capture_image.ui_instance:
+                    capture_image.ui_instance.root.after(0, lambda: capture_image.ui_instance.set_status("Done! Matching..."))
+                    capture_image.ui_instance.root.after(500, capture_image.ui_instance.close)
+                return {"status": "ok"}
+            except Exception as e:
+                print(f"Error processing mobile upload: {e}", file=sys.stderr)
+                return {"status": "error", "message": str(e)}
 
         server, thread, tunnel_process, ui = start_bridge(bridge_app)
         capture_image.ui_instance = ui
