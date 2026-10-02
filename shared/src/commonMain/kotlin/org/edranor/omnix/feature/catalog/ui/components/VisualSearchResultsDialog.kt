@@ -357,7 +357,6 @@ fun VisualSearchResultsDialog(
                                     style = MaterialTheme.typography.bodySmall,
                                     fontFamily = FontFamily.Monospace,
                                 )
-
                             }
 
                             Spacer(modifier = Modifier.height(12.dp))
