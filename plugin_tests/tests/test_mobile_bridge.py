@@ -1,0 +1,120 @@
+import unittest
+import os
+import sys
+from pathlib import Path
+import numpy as np
+import cv2
+
+DEFAULT_PLUGIN_DIR = (
+    Path(__file__).resolve().parent.parent.parent
+    / "shared"
+    / "src"
+    / "commonMain"
+    / "composeResources"
+    / "files"
+    / "plugins"
+)
+PLUGIN_DIR = Path(os.environ.get("OMNIX_PLUGINS_DIR", str(DEFAULT_PLUGIN_DIR)))
+MOBILE_BRIDGE_DIR = PLUGIN_DIR / "mobile_bridge"
+if str(MOBILE_BRIDGE_DIR) not in sys.path:
+    sys.path.insert(0, str(MOBILE_BRIDGE_DIR))
+
+from capture_image import process_image
+
+class TestMobileBridgeCapture(unittest.TestCase):
+    def test_process_image_invalid_bytes(self):
+        """Invalid or corrupt image bytes should return None without crashing."""
+        self.assertIsNone(process_image(b"not-an-image"))
+        self.assertIsNone(process_image(b""))
+
+    def test_process_image_no_contours_fallback(self):
+        """A uniform solid background has no contours; should return original image intact."""
+        solid = np.full((400, 600, 3), 128, dtype=np.uint8)
+        _, buf = cv2.imencode(".jpg", solid)
+        res = process_image(buf.tobytes())
+        self.assertIsNotNone(res)
+        self.assertEqual(res.shape, solid.shape)
+
+    def test_process_image_preserves_full_stamp_without_black_mask(self):
+        """
+        Validates that a stamp on a background is cleanly deskewed and cropped to its full
+        bounding rectangle, and no black polygon mask (cv2.fillPoly) is applied to its borders.
+        """
+        # Create a background (e.g. green cutting mat)
+        canvas = np.full((800, 1000, 3), (40, 80, 40), dtype=np.uint8)
+        
+        # Stamp area: 300x400 centered with white/pink paper and a dark drawing inside
+        # Top-left at (300, 250) -> width=400, height=300
+        stamp_paper = np.full((300, 400, 3), (200, 200, 240), dtype=np.uint8)
+        # Add non-rectangular artwork (e.g. building silhouette)
+        cv2.rectangle(stamp_paper, (50, 80), (350, 220), (30, 30, 100), -1)
+        
+        canvas[250:550, 300:700] = stamp_paper
+        
+        _, buf = cv2.imencode(".jpg", canvas)
+        cropped = process_image(buf.tobytes())
+        
+        self.assertIsNotNone(cropped)
+        ch, cw = cropped.shape[:2]
+        
+        # Crop should roughly be around 300x400 (with margin / padding), not a tiny strip
+        self.assertGreater(cw, 350)
+        self.assertLess(cw, 450)
+        self.assertGreater(ch, 260)
+        self.assertLess(ch, 350)
+        
+        # Critical: Verify NO black masking was applied to the outer corners of the stamp paper.
+        # The corners (10, 10) of the stamp crop must be the paper color (200, 200, 240), NOT pitch black (0, 0, 0)
+        corner_pixel = cropped[10, 10]
+        self.assertGreater(np.mean(corner_pixel), 50, "Stamp corner should not be blacked out by a polygon mask")
+
+    def test_process_image_no_micro_contour_selection(self):
+        """
+        Regression test: When a stamp does not have an inner rectangular frame,
+        the segmentation must NOT fall back to tiny 1% text/noise contours.
+        """
+        canvas = np.full((800, 1000, 3), (50, 50, 50), dtype=np.uint8)
+        
+        # Large stamp (takes ~25% of frame)
+        cv2.rectangle(canvas, (200, 200), (600, 600), (220, 220, 220), -1)
+        
+        # Add a tiny high-contrast 4-point text box inside (takes ~0.5% of frame)
+        cv2.rectangle(canvas, (350, 350), (410, 380), (10, 10, 10), -1)
+        
+        _, buf = cv2.imencode(".jpg", canvas)
+        cropped = process_image(buf.tobytes())
+        
+        self.assertIsNotNone(cropped)
+        ch, cw = cropped.shape[:2]
+        
+        # The crop must encompass the entire stamp (~400x400), NOT just the 60x30 text box!
+        self.assertGreater(cw, 350, f"Expected outer stamp width ~400, got {cw}")
+        self.assertGreater(ch, 350, f"Expected outer stamp height ~400, got {ch}")
+
+    def test_process_image_backing_card_with_stamp(self):
+        """
+        When a stamp is mounted on a large card filling > 55% of the frame,
+        the inner stamp should be isolated rather than the backing card.
+        """
+        canvas = np.full((800, 1000, 3), (20, 20, 20), dtype=np.uint8)
+        
+        # Large black/grey backing card (takes ~65% of frame)
+        cv2.rectangle(canvas, (100, 80), (900, 720), (80, 80, 80), -1)
+        
+        # Stamp on the card (takes ~15% of frame)
+        cv2.rectangle(canvas, (350, 250), (650, 550), (240, 240, 240), -1)
+        
+        _, buf = cv2.imencode(".jpg", canvas)
+        cropped = process_image(buf.tobytes())
+        
+        self.assertIsNotNone(cropped)
+        ch, cw = cropped.shape[:2]
+        
+        # The crop should isolate the stamp (~300x300), not the entire 800x640 card
+        self.assertGreater(cw, 260)
+        self.assertLess(cw, 450)
+        self.assertGreater(ch, 260)
+        self.assertLess(ch, 450)
+
+if __name__ == "__main__":
+    unittest.main()
