@@ -5,11 +5,33 @@ import qrcode
 import uvicorn
 import subprocess
 import re
-import tkinter as tk
-from PIL import ImageTk, Image
+import shutil
+import webbrowser
+
+try:
+    import tkinter as tk
+    from PIL import ImageTk, Image
+    HAS_TKINTER = True
+except ImportError:
+    HAS_TKINTER = False
+    tk = None
+    ImageTk = None
+    Image = None
+
+class DummyBridgeRoot:
+    """Provides a minimal Tk-compatible event dispatcher interface when Tkinter is absent."""
+    def after(self, delay_ms, callback):
+        threading.Timer(delay_ms / 1000.0, callback).start()
 
 class BridgeUI:
     def __init__(self):
+        if HAS_TKINTER:
+            self._init_tk()
+        else:
+            self._init_fallback()
+
+    def _init_tk(self):
+        self.is_tk = True
         self.root = tk.Tk()
         self.root.title("Omnix Mobile Bridge")
         self.root.geometry("400x500")
@@ -25,27 +47,67 @@ class BridgeUI:
         self.qr_label.pack(pady=10)
         
         self.tk_img = None
-        
+
+    def _init_fallback(self):
+        self.is_tk = False
+        self.root = DummyBridgeRoot()
+        self._close_event = threading.Event()
+        self.proc = None
+
     def set_qr(self, url, img_path):
-        self.label_status.config(text="Scan with Phone")
-        self.label_url.config(text=f"Secure Tunnel: {url}")
-        
-        img = Image.open(img_path)
-        img = img.resize((300, 300), Image.Resampling.LANCZOS)
-        self.tk_img = ImageTk.PhotoImage(img)
-        self.qr_label.config(image=self.tk_img)
-        self.root.update_idletasks()
-        
+        if self.is_tk:
+            self.label_status.config(text="Scan with Phone")
+            self.label_url.config(text=f"Secure Tunnel: {url}")
+            
+            img = Image.open(img_path)
+            img = img.resize((300, 300), Image.Resampling.LANCZOS)
+            self.tk_img = ImageTk.PhotoImage(img)
+            self.qr_label.config(image=self.tk_img)
+            self.root.update_idletasks()
+        else:
+            if shutil.which("zenity"):
+                try:
+                    self.proc = subprocess.Popen([
+                        "zenity", "--info",
+                        "--title=Omnix Mobile Bridge",
+                        f"--text=Scan QR Code or visit:\n{url}",
+                        "--width=350"
+                    ])
+                except Exception:
+                    pass
+            elif shutil.which("xdg-open"):
+                try:
+                    self.proc = subprocess.Popen(["xdg-open", img_path])
+                except Exception:
+                    pass
+            else:
+                try:
+                    webbrowser.open(url)
+                except Exception:
+                    pass
+
     def set_status(self, text):
-        self.label_status.config(text=text)
-        self.root.update_idletasks()
-        
+        if self.is_tk:
+            self.label_status.config(text=text)
+            self.root.update_idletasks()
+
     def close(self):
-        self.root.quit()
-        self.root.destroy()
-        
+        if self.is_tk:
+            self.root.quit()
+            self.root.destroy()
+        else:
+            if self.proc and self.proc.poll() is None:
+                try:
+                    self.proc.terminate()
+                except Exception:
+                    pass
+            self._close_event.set()
+
     def start(self):
-        self.root.mainloop()
+        if self.is_tk:
+            self.root.mainloop()
+        else:
+            self._close_event.wait()
 
 def start_tunnel(port):
     proc = subprocess.Popen(

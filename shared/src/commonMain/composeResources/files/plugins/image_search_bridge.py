@@ -12,6 +12,8 @@ import sys
 import os
 import json
 import base64
+import subprocess
+import shutil
 from pathlib import Path
 
 # Add plugins dir and mobile_bridge dir to sys.path
@@ -59,7 +61,41 @@ def process_query_image(img_bgr: np.ndarray) -> dict:
     }
 
 def choose_file_dialog() -> str:
-    """Opens a native desktop file chooser for image selection."""
+    """Opens a native desktop file chooser for image selection with cross-platform fallbacks."""
+    # 1. Try Zenity (standard on GNOME / Ubuntu / Linux desktops)
+    if shutil.which("zenity"):
+        try:
+            cmd = [
+                "zenity",
+                "--file-selection",
+                "--title=Select Image for Visual Search",
+                "--file-filter=Image files | *.jpg *.jpeg *.png *.webp *.bmp *.tif *.tiff",
+                "--file-filter=All files | *"
+            ]
+            res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            if res.returncode == 0:
+                return res.stdout.strip()
+            return ""
+        except Exception:
+            pass
+
+    # 2. Try KDialog (KDE desktops)
+    if shutil.which("kdialog"):
+        try:
+            cmd = [
+                "kdialog",
+                "--getopenfilename",
+                os.path.expanduser("~"),
+                "*.jpg *.jpeg *.png *.webp *.bmp *.tif *.tiff | Image files\n* | All files"
+            ]
+            res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            if res.returncode == 0:
+                return res.stdout.strip()
+            return ""
+        except Exception:
+            pass
+
+    # 3. Try Tkinter (Windows, macOS, or systems with python-tk installed)
     try:
         import tkinter as tk
         from tkinter import filedialog
@@ -76,9 +112,10 @@ def choose_file_dialog() -> str:
         )
         root.destroy()
         return file_path
-    except Exception as e:
-        print(f"Error opening file dialog: {e}", file=sys.stderr)
-        return ""
+    except Exception:
+        pass
+
+    return ""
 
 def capture_mobile_photo() -> np.ndarray:
     """Launches the Omnix mobile bridge to capture and deskew a photo from smartphone."""
@@ -129,7 +166,51 @@ def capture_mobile_photo() -> np.ndarray:
 
 def show_choice_dialog() -> str:
     """Displays a modal choice dialog: [Choose Image File] or [Scan with Phone / Tablet]."""
-    choice = [None]
+    # 1. Try Zenity (Linux)
+    if shutil.which("zenity"):
+        try:
+            cmd = [
+                "zenity",
+                "--list",
+                "--title=Omnix Visual Search",
+                "--text=Choose how to provide the query image:",
+                "--column=Action",
+                "--column=Method",
+                "--hide-column=1",
+                "--print-column=1",
+                "--width=440",
+                "--height=240",
+                "file", "📁  Choose Image from Computer...",
+                "mobile", "📱  Capture Photo with Phone / Tablet..."
+            ]
+            res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            if res.returncode == 0:
+                val = res.stdout.strip()
+                if val in ("file", "mobile"):
+                    return val
+            return "cancel"
+        except Exception:
+            pass
+
+    # 2. Try KDialog (KDE)
+    if shutil.which("kdialog"):
+        try:
+            cmd = [
+                "kdialog",
+                "--menu", "Omnix Visual Search: Choose how to provide the query image:",
+                "file", "📁 Choose Image from Computer...",
+                "mobile", "📱 Capture Photo with Phone / Tablet..."
+            ]
+            res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            if res.returncode == 0:
+                val = res.stdout.strip()
+                if val in ("file", "mobile"):
+                    return val
+            return "cancel"
+        except Exception:
+            pass
+
+    # 3. Try Tkinter (macOS / Windows / Python-tk)
     try:
         import tkinter as tk
 
@@ -157,6 +238,8 @@ def show_choice_dialog() -> str:
 
         btn_frame = tk.Frame(root)
         btn_frame.pack(pady=15)
+
+        choice = [None]
 
         def on_file():
             choice[0] = "file"
@@ -200,11 +283,11 @@ def show_choice_dialog() -> str:
 
         root.protocol("WM_DELETE_WINDOW", on_cancel)
         root.mainloop()
-    except Exception as e:
-        print(f"Tkinter dialog error: {e}", file=sys.stderr)
-        choice[0] = "file"
+        return choice[0] or "cancel"
+    except Exception:
+        pass
 
-    return choice[0]
+    return "cancel"
 
 def main():
     args = sys.argv[1:]
@@ -216,16 +299,20 @@ def main():
         if idx + 1 < len(args):
             file_path = args[idx + 1]
 
+    def emit_json(data: dict):
+        print(json.dumps(data))
+        sys.stdout.flush()
+
     if file_path:
         if not os.path.exists(file_path):
-            print(json.dumps({"success": False, "errorMessage": f"File not found: {file_path}"}))
+            emit_json({"success": False, "errorMessage": f"File not found: {file_path}"})
             sys.exit(1)
         img = cv2.imread(file_path)
         if img is None:
-            print(json.dumps({"success": False, "errorMessage": f"Unable to decode image: {file_path}"}))
+            emit_json({"success": False, "errorMessage": f"Unable to decode image: {file_path}"})
             sys.exit(1)
         result = process_query_image(img)
-        print(json.dumps(result))
+        emit_json(result)
         sys.exit(0)
 
     # Interactive UI mode
@@ -233,23 +320,23 @@ def main():
     if choice == "file":
         chosen_path = choose_file_dialog()
         if not chosen_path:
-            print(json.dumps({"success": False, "action": "NONE", "displayMessage": "Visual search cancelled."}))
+            emit_json({"success": False, "action": "NONE", "displayMessage": "Visual search cancelled."})
             sys.exit(0)
         img = cv2.imread(chosen_path)
         if img is None:
-            print(json.dumps({"success": False, "errorMessage": f"Could not read selected image: {chosen_path}"}))
+            emit_json({"success": False, "errorMessage": f"Could not read selected image: {chosen_path}"})
             sys.exit(1)
         result = process_query_image(img)
-        print(json.dumps(result))
+        emit_json(result)
     elif choice == "mobile":
         img = capture_mobile_photo()
         if img is None:
-            print(json.dumps({"success": False, "action": "NONE", "displayMessage": "Mobile camera capture cancelled or timed out."}))
+            emit_json({"success": False, "action": "NONE", "displayMessage": "Mobile camera capture cancelled or timed out."})
             sys.exit(0)
         result = process_query_image(img)
-        print(json.dumps(result))
+        emit_json(result)
     else:
-        print(json.dumps({"success": False, "action": "NONE", "displayMessage": "Visual search cancelled."}))
+        emit_json({"success": False, "action": "NONE", "displayMessage": "Visual search cancelled."})
 
 if __name__ == "__main__":
     main()

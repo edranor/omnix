@@ -60,22 +60,7 @@ open class ToolExecutor(
                     val argsList = parseArguments(substitutedArgs)
                     val inputJson = json.encodeToString(item)
                     val outputJson = launcher.executePlugin(substitutedPath, argsList, inputJson, getPluginsWorkingDir())
-
-                    if (outputJson != null) {
-                        try {
-                            json.decodeFromString<PluginResponse>(outputJson)
-                        } catch (e: Exception) {
-                            PluginResponse(
-                                success = false,
-                                errorMessage = "Plugin output invalid JSON:\n$outputJson",
-                            )
-                        }
-                    } else {
-                        PluginResponse(
-                            success = false,
-                            errorMessage = "Plugin returned no output.",
-                        )
-                    }
+                    parsePluginResponse(outputJson)
                 }
             }
         }
@@ -98,22 +83,7 @@ open class ToolExecutor(
                     val argsList = parseArguments(tool.arguments)
                     val inputJson = json.encodeToString(items)
                     val outputJson = launcher.executePlugin(tool.path, argsList, inputJson, getPluginsWorkingDir())
-
-                    if (outputJson != null) {
-                        try {
-                            json.decodeFromString<PluginResponse>(outputJson)
-                        } catch (e: Exception) {
-                            PluginResponse(
-                                success = false,
-                                errorMessage = "Plugin output invalid JSON:\n$outputJson",
-                            )
-                        }
-                    } else {
-                        PluginResponse(
-                            success = false,
-                            errorMessage = "Plugin returned no output.",
-                        )
-                    }
+                    parsePluginResponse(outputJson)
                 }
                 else -> null
             }
@@ -203,5 +173,50 @@ open class ToolExecutor(
 
     private fun parseArguments(argsString: String): List<String> {
         return tokenizeCommandLine(argsString)
+    }
+
+    internal fun parsePluginResponse(outputJson: String?): PluginResponse {
+        if (outputJson == null) {
+            return PluginResponse(
+                success = false,
+                errorMessage = "Plugin returned no output.",
+            )
+        }
+
+        val trimmed = outputJson.trim()
+        if (trimmed.isEmpty()) {
+            return PluginResponse(
+                success = false,
+                errorMessage = "Plugin returned no output.",
+            )
+        }
+
+        try {
+            return json.decodeFromString<PluginResponse>(trimmed)
+        } catch (_: Exception) {
+            val candidate = extractJsonPayload(trimmed)
+            if (candidate != null) {
+                try {
+                    return json.decodeFromString<PluginResponse>(candidate)
+                } catch (_: Exception) {
+                    // Fall through
+                }
+            }
+            return PluginResponse(
+                success = false,
+                errorMessage = "Plugin output invalid JSON:\n$outputJson",
+            )
+        }
+    }
+
+    private fun extractJsonPayload(text: String): String? {
+        val marker = "{\"success\""
+        val startIdx = text.lastIndexOf(marker).let { if (it >= 0) it else text.indexOf("{") }
+        val endIdx = text.lastIndexOf("}")
+        return if (startIdx in 0..<endIdx) {
+            text.substring(startIdx, endIdx + 1)
+        } else {
+            null
+        }
     }
 }

@@ -489,4 +489,45 @@ class ExecuteToolUseCaseTest {
             assertEquals(87654321L, result.visualSearchPayload.queryDhash)
             assertEquals("data:image/jpeg;base64,dGVzdA==", result.visualSearchPayload.queryImageBase64)
         }
+
+    @Test
+    fun testParsePluginResponseWithLeadingLibraryWarnings() {
+        val executor = ToolExecutor(ExternalToolsLauncher())
+        val noisyOutput =
+            listOf(
+                "Gtk-Message: 12:34:56.789: Failed to load module \"canberra-gtk-module\"",
+                "[WARN:0@0.123] global cap_v4l.cpp:1134 cv::videoInput::open VIDEOIO: can't open camera",
+                "{\"success\": true, \"action\": \"IMAGE_SEARCH\", \"queryImageBase64\": \"data:image/jpeg;base64,YWJj\", " +
+                    "\"phash\": 999999, \"dhash\": 888888, \"displayMessage\": \"Features extracted\"}",
+            ).joinToString("\n")
+
+        val parsed = executor.parsePluginResponse(noisyOutput)
+        assertTrue(parsed.success == true)
+        assertEquals("IMAGE_SEARCH", parsed.action)
+        assertEquals(999999L, parsed.phash)
+        assertEquals(888888L, parsed.dhash)
+        assertEquals("data:image/jpeg;base64,YWJj", parsed.queryImageBase64)
+    }
+
+    @Test
+    fun testParsePluginResponseWithNullOrEmptyOutput() {
+        val executor = ToolExecutor(ExternalToolsLauncher())
+        val nullResponse = executor.parsePluginResponse(null)
+        assertEquals(false, nullResponse.success)
+        assertEquals("Plugin returned no output.", nullResponse.errorMessage)
+
+        val emptyResponse = executor.parsePluginResponse("   \n  ")
+        assertEquals(false, emptyResponse.success)
+        assertEquals("Plugin returned no output.", emptyResponse.errorMessage)
+    }
+
+    @Test
+    fun testExecutePluginDoesNotFailOnBrokenPipe() {
+        val launcher = ExternalToolsLauncher()
+        // Run a command that immediately exits and prints JSON without reading standard input
+        val largeStdin = "x".repeat(100_000)
+        val output = launcher.executePlugin("echo", listOf("{\"success\": true}"), largeStdin, null)
+        assertNotNull(output)
+        assertTrue(output.contains("{\"success\": true}"))
+    }
 }

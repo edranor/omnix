@@ -344,6 +344,24 @@ actual class ExternalToolsLauncher {
         }
     }
 
+    private fun writeStdinSilently(
+        process: Process,
+        stdin: String,
+    ) {
+        try {
+            process.outputStream.bufferedWriter().use { writer ->
+                writer.write(stdin)
+                writer.flush()
+            }
+        } catch (_: Exception) {
+            // Ignore broken pipe or closed stream if child process closed stdin or exited early
+        }
+    }
+
+    private fun readProcessOutput(process: Process): String {
+        return process.inputStream.bufferedReader().use { it.readText() }
+    }
+
     /** Executes an external plugin script communicating via stdin/stdout. */
     actual fun executePlugin(
         executable: String,
@@ -352,23 +370,21 @@ actual class ExternalToolsLauncher {
         workingDir: String?,
     ): String? {
         return try {
-            val commandList = mutableListOf(executable)
-            commandList.addAll(args)
+            val resolvedExecutable = resolveCommandArg(executable)
+            val resolvedArgs = args.map { resolveCommandArg(it) }
+            val commandList = mutableListOf(resolvedExecutable)
+            commandList.addAll(resolvedArgs)
             val dir = if (!workingDir.isNullOrBlank()) File(workingDir) else File(getDefaultPluginsDir())
             val process =
                 ProcessBuilder(commandList)
                     .directory(dir)
-                    .redirectErrorStream(true) // merge stderr into stdout for simple reading, or keep separate?
+                    .redirectErrorStream(true) // merge stderr into stdout for diagnostics
                     .start()
             ProcessRegistry.register(process)
 
             try {
-                process.outputStream.bufferedWriter().use { writer ->
-                    writer.write(stdin)
-                    writer.flush()
-                }
-
-                val output = process.inputStream.bufferedReader().use { it.readText() }
+                writeStdinSilently(process, stdin)
+                val output = readProcessOutput(process)
                 process.waitFor()
                 output
             } finally {
