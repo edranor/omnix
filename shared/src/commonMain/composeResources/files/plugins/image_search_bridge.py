@@ -29,9 +29,23 @@ import cv2
 
 # Import feature extractors from image_indexer
 try:
-    from image_indexer import compute_phash, compute_dhash, extract_features, compute_color_histogram, compute_orb_features
+    from image_indexer import (
+        compute_phash,
+        compute_dhash,
+        extract_features,
+        compute_color_histogram,
+        compute_orb_features,
+        auto_orient_stamp,
+    )
 except ImportError:
-    from .image_indexer import compute_phash, compute_dhash, extract_features, compute_color_histogram, compute_orb_features
+    from .image_indexer import (
+        compute_phash,
+        compute_dhash,
+        extract_features,
+        compute_color_histogram,
+        compute_orb_features,
+        auto_orient_stamp,
+    )
 
 def extract_stamp_candidates(img_bgr: np.ndarray) -> list:
     """Extracts candidate image crops (e.g. segmented stamp vs full frame)."""
@@ -91,6 +105,12 @@ def process_query_image(img_bgr: np.ndarray) -> dict:
     """Computes multi-orientation pHash, dHash, and a base64-encoded thumbnail for Omnix visual search."""
     candidates = extract_stamp_candidates(img_bgr)
     best_img = candidates[-1] if len(candidates) > 1 else img_bgr
+
+    # Auto-orient sideways stamp if text / baseline orientation indicates rotation
+    oriented = auto_orient_stamp(best_img)
+    if oriented is not best_img:
+        best_img = oriented
+        candidates.append(best_img)
 
     query_phashes = []
     query_dhashes = []

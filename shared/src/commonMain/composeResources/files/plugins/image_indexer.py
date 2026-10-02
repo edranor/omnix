@@ -58,9 +58,77 @@ def compute_dhash(img_gray: np.ndarray) -> int:
     diff = resized[:, :-1] > resized[:, 1:]
     return bits_to_int64(diff.flatten())
 
+def normalize_illuminant_white_balance(img_bgr: np.ndarray) -> np.ndarray:
+    """Neutralizes warm or cold room lighting temperature using 98th-percentile white patch estimation."""
+    try:
+        if img_bgr is None or img_bgr.size == 0:
+            return img_bgr
+        small = cv2.resize(img_bgr, (64, 64), interpolation=cv2.INTER_AREA)
+        p98 = np.percentile(small, 98, axis=(0, 1))
+        max_val = float(np.max(p98))
+        if max_val < 30.0:
+            return img_bgr
+        gains = np.clip(max_val / np.maximum(p98, 10.0), 0.7, 1.8)
+        if np.all(np.abs(gains - 1.0) < 0.05):
+            return img_bgr
+        balanced = np.empty_like(img_bgr, dtype=np.uint8)
+        for c in range(3):
+            balanced[:, :, c] = np.clip(img_bgr[:, :, c].astype(np.float32) * gains[c], 0, 255).astype(np.uint8)
+        return balanced
+    except Exception:
+        return img_bgr
+
+def get_central_design_crop(img_bgr: np.ndarray, margin_ratio: float = 0.08) -> np.ndarray:
+    """Extracts central stamp design area, excluding outer perforations and paper margins."""
+    h, w = img_bgr.shape[:2]
+    if h > 30 and w > 30:
+        dy = int(h * margin_ratio)
+        dx = int(w * margin_ratio)
+        crop = img_bgr[dy:h - dy, dx:w - dx]
+        if crop.shape[0] > 10 and crop.shape[1] > 10:
+            return crop
+    return img_bgr
+
+def auto_orient_stamp(img_bgr: np.ndarray) -> np.ndarray:
+    """Detects if a stamp photo was captured sideways and rotates it 90 degrees upright."""
+    try:
+        if img_bgr is None or img_bgr.size == 0:
+            return img_bgr
+        gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY) if len(img_bgr.shape) == 3 else img_bgr
+        
+        # Check text and horizontal baseline orientation
+        k_h = cv2.getStructuringElement(cv2.MORPH_RECT, (21, 1))
+        k_v = cv2.getStructuringElement(cv2.MORPH_RECT, (1, 21))
+        
+        grad_y = np.abs(cv2.Sobel(gray, cv2.CV_32F, 0, 1, ksize=3))
+        grad_x = np.abs(cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3))
+        
+        lines_h = cv2.morphologyEx(grad_y, cv2.MORPH_OPEN, k_h)
+        lines_v = cv2.morphologyEx(grad_x, cv2.MORPH_OPEN, k_v)
+        
+        score_h = float(np.sum(lines_h))
+        score_v = float(np.sum(lines_v))
+        ratio = score_h / max(score_v, 1.0)
+        
+        # If vertical lines/strokes strongly dominate (ratio < 0.88),
+        # the stamp is rotated sideways (90 or 270 degrees).
+        if ratio < 0.88:
+            return cv2.rotate(img_bgr, cv2.ROTATE_90_CLOCKWISE)
+        return img_bgr
+    except Exception:
+        return img_bgr
+
 def compute_color_histogram(img_bgr: np.ndarray) -> bytes:
-    """Computes a normalized 4x4x4 3D HSV color histogram (64 bins, 256 bytes)."""
-    hsv = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2HSV)
+    """Computes a normalized 4x4x4 3D HSV color histogram (64 bins, 256 bytes)
+    with illuminant white balance and central design sampling.
+    """
+    if img_bgr is None or img_bgr.size == 0:
+        return np.zeros(64, dtype=np.float32).tobytes()
+
+    balanced = normalize_illuminant_white_balance(img_bgr)
+    design = get_central_design_crop(balanced, margin_ratio=0.08)
+
+    hsv = cv2.cvtColor(design, cv2.COLOR_BGR2HSV)
     hist = cv2.calcHist([hsv], [0, 1, 2], None, [4, 4, 4], [0, 180, 0, 256, 0, 256])
     cv2.normalize(hist, hist)
     return hist.astype(np.float32).tobytes()

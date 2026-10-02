@@ -31,6 +31,9 @@ from image_indexer import (
     compute_dhash,
     compute_color_histogram,
     extract_features,
+    normalize_illuminant_white_balance,
+    get_central_design_crop,
+    auto_orient_stamp,
     ensure_schema,
     sync_database,
     get_index_stats,
@@ -115,6 +118,44 @@ class TestImageIndexer(unittest.TestCase):
         img[:, :] = (0, 128, 255) # Orange-ish
         hist_bytes = compute_color_histogram(img)
         self.assertEqual(len(hist_bytes), 4 * 4 * 4 * 4) # 64 float32 numbers = 256 bytes
+
+    def test_white_balance_and_central_crop(self):
+        # Create an image with simulated yellow lighting (low blue, high red/green)
+        tinted = np.zeros((100, 100, 3), dtype=np.uint8)
+        tinted[:, :] = (120, 210, 240) # Warm yellowish
+        balanced = normalize_illuminant_white_balance(tinted)
+        self.assertEqual(balanced.shape, tinted.shape)
+        # Blue channel should be boosted relative to yellow
+        self.assertGreaterEqual(int(balanced[50, 50, 0]), 120)
+
+        # Test central design crop
+        full_img = np.zeros((100, 100, 3), dtype=np.uint8)
+        # Put 255 in margins (outer 8%) and 50 in center
+        full_img[:8, :] = 255
+        full_img[92:, :] = 255
+        full_img[:, :8] = 255
+        full_img[:, 92:] = 255
+        full_img[8:92, 8:92] = 50
+
+        crop = get_central_design_crop(full_img, margin_ratio=0.08)
+        self.assertEqual(crop.shape, (84, 84, 3))
+        # The crop should contain only the inner value 50, no 255 margins
+        self.assertTrue(np.all(crop == 50))
+
+    def test_auto_orient_stamp(self):
+        # Create an upright landscape stamp with horizontal text lines
+        upright = np.ones((100, 200, 3), dtype=np.uint8) * 240
+        # Draw multiple horizontal lines representing text strokes
+        for y in range(20, 85, 12):
+            cv2.line(upright, (20, y), (180, y), (30, 30, 30), 2)
+
+        # Rotate it 90 degrees clockwise (becomes 200x100, sideways)
+        sideways = cv2.rotate(upright, cv2.ROTATE_90_CLOCKWISE)
+        self.assertEqual(sideways.shape[:2], (200, 100))
+
+        # auto_orient_stamp should detect the vertical lines and rotate back to horizontal
+        oriented = auto_orient_stamp(sideways)
+        self.assertEqual(oriented.shape[:2], (100, 200))
 
     def test_database_sync(self):
         with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as f:

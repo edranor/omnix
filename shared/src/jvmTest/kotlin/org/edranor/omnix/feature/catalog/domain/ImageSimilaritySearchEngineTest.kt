@@ -665,4 +665,69 @@ class ImageSimilaritySearchEngineTest {
         assertEquals(0, resultsB[1].orbMatches)
         assertEquals(0.85, resultsB[1].similarityScore, 0.001)
     }
+
+    @Test
+    fun testSidewaysPhotoOrientationAspectMatching() {
+        val landscapePhash = 0x1234567812345678L
+        val landscapeDhash = 0x7765432177654321L
+
+        queries.insertReferenceItem(
+            id = "stamp_landscape",
+            category_id = "stamps",
+            country_id = null,
+            title = "National Theatre Landscape",
+            issue_year = 1976,
+            issue_date = "1976-01-01",
+            issue_date_num = 19760101L,
+            face_value = "10p",
+            face_value_num = 0.10,
+            denomination_id = null,
+            data_source_id = "test",
+            data_source_item_id = "landscape1",
+            details = "{}",
+        )
+        queries.insertImageBlob(hash = "hash_landscape", image_data = byteArrayOf(1, 2, 3))
+        queries.insertReferenceItemImage(
+            id = "rel_landscape",
+            reference_item_id = "stamp_landscape",
+            image_hash = "hash_landscape",
+            original_filename = "theatre.jpg",
+            caption = null,
+            is_primary = 1L,
+            is_alt_image = 0L,
+            sort_order = 0L,
+        )
+        queries.insertImageIndex(
+            image_hash = "hash_landscape",
+            width = 300L,
+            height = 200L,
+            aspect_ratio = 1.5,
+            phash = landscapePhash,
+            dhash = landscapeDhash,
+            color_hist = ByteArray(256),
+            orb_descriptors = null,
+            orb_keypoint_count = 10L,
+        )
+
+        // Query taken sideways (portrait phone orientation: width < height -> aspect ratio 200/300 = 0.6667)
+        // Multi-orientation hashes: rot0 (different), rot90 (exact match!), rot180 (different), rot270 (different)
+        val rot0Phash = landscapePhash xor -0x100000000L
+        val rot90Phash = landscapePhash
+        val rot180Phash = landscapePhash xor 0x00000000FFFFFFFFL
+        val rot270Phash = landscapePhash xor 0x1111111111111111L
+
+        val results =
+            searchEngine.findSimilar(
+                queryPhashes = listOf(rot0Phash, rot90Phash, rot180Phash, rot270Phash),
+                queryDhashes = listOf(landscapeDhash),
+                queryAspectRatio = 200.0 / 300.0,
+            )
+
+        assertEquals(1, results.size)
+        val match = results[0]
+        assertEquals("stamp_landscape", match.itemId)
+        assertEquals(0, match.phashDistance)
+        assertEquals(0, match.dhashDistance)
+        assertEquals(1.0, match.similarityScore, 0.001)
+    }
 }

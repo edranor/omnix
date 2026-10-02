@@ -143,14 +143,22 @@ class ImageSimilaritySearchEngine(
         // Fast Hamming distance evaluation using single-cycle POPCNT countOneBits()
         val candidateMatches = mutableListOf<ScoredEntry>()
         for (entry in entries) {
-            val pDist = queryPhashes.minOf { (entry.phash xor it).countOneBits() }
+            val pDistMinIndex =
+                queryPhashes.indices.minByOrNull { (entry.phash xor queryPhashes[it]).countOneBits() } ?: 0
+            val pDist = (entry.phash xor queryPhashes[pDistMinIndex]).countOneBits()
             val dDist = queryDhashes.minOf { (entry.dhash xor it).countOneBits() }
             val avgDist = (pDist + dDist) / 2.0
 
             if (avgDist <= maxDistance) {
+                val effectiveQueryAr =
+                    if (isPerpendicularOrientationMatch(queryPhashes.size, pDistMinIndex, queryAspectRatio)) {
+                        1.0 / queryAspectRatio!!
+                    } else {
+                        queryAspectRatio
+                    }
                 val phashSim = 1.0 - (pDist.toDouble() / 64.0)
                 val dhashSim = 1.0 - (dDist.toDouble() / 64.0)
-                val arSim = computeAspectRatioSimilarity(queryAspectRatio, entry.aspect_ratio)
+                val arSim = computeAspectRatioSimilarity(effectiveQueryAr, entry.aspect_ratio)
                 val colorSim = computeColorSimilarity(queryFloats, entry.color_hist)
                 val orbMatches = computeOrbGoodMatches(queryOrb, entry.orb_descriptors)
                 val orbSim = orbMatches?.let { (it.toDouble() / 25.0).coerceIn(0.0, 1.0) }
@@ -320,6 +328,15 @@ class ImageSimilaritySearchEngine(
             dot += queryFloats[i] * Float.fromBits(dbBits)
         }
         return dot.coerceIn(0.0, 1.0)
+    }
+
+    private fun isPerpendicularOrientationMatch(
+        queryPhashCount: Int,
+        matchedOrientationIndex: Int,
+        aspectRatio: Double?,
+    ): Boolean {
+        if (queryPhashCount < 4 || aspectRatio == null || aspectRatio <= 0.0) return false
+        return matchedOrientationIndex == 1 || matchedOrientationIndex == 3
     }
 
     private fun computeAspectRatioSimilarity(
