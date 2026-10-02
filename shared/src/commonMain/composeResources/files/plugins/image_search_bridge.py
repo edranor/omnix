@@ -192,6 +192,7 @@ def choose_file_dialog() -> str:
             cmd = [
                 "zenity",
                 "--file-selection",
+                "--modal",
                 "--title=Select Image for Visual Search",
                 "--file-filter=Image files | *.jpg *.jpeg *.png *.webp *.bmp *.tif *.tiff",
                 "--file-filter=All files | *"
@@ -304,6 +305,7 @@ def show_choice_dialog() -> str:
             cmd = [
                 "zenity",
                 "--list",
+                "--modal",
                 "--title=Omnix Visual Search",
                 "--text=Choose how to provide the query image:",
                 "--column=Action",

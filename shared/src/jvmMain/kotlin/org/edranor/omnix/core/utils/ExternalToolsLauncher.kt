@@ -383,9 +383,16 @@ actual class ExternalToolsLauncher {
             ProcessRegistry.register(process)
 
             try {
-                writeStdinSilently(process, stdin)
+                val stdinThread =
+                    kotlin.concurrent.thread(start = true, isDaemon = true, name = "PluginStdinWriter") {
+                        writeStdinSilently(process, stdin)
+                    }
                 val output = readProcessOutput(process)
                 process.waitFor()
+                try {
+                    stdinThread.join(500)
+                } catch (_: Exception) {
+                }
                 output
             } finally {
                 ProcessRegistry.unregister(process)

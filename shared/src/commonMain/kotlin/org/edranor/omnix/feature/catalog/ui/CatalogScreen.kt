@@ -337,9 +337,17 @@ fun CatalogScreen(
                 },
                 tools = tools,
                 onExecuteBulkTool = { tool ->
-                    val currentItems = items ?: emptyList()
-                    if (currentItems.isNotEmpty()) {
-                        viewModel.executeToolOnMultiple(tool, currentItems)
+                    val isVisualSearch =
+                        tool.name.contains("image search", ignoreCase = true) ||
+                            tool.path.contains("image_search", ignoreCase = true) ||
+                            tool.arguments.contains("image_search", ignoreCase = true)
+                    if (isVisualSearch) {
+                        viewModel.executeToolOnMultiple(tool, emptyList())
+                    } else {
+                        val currentItems = items ?: emptyList()
+                        if (currentItems.isNotEmpty()) {
+                            viewModel.executeToolOnMultiple(tool, currentItems)
+                        }
                     }
                 },
                 collectibleSets = collectibleSets,
@@ -688,8 +696,8 @@ fun CatalogScreen(
                                     it.arguments.contains("image_search", ignoreCase = true)
                             }
                         if (visualSearchTool != null) {
-                            val currentItems = items ?: emptyList()
-                            viewModel.executeToolOnMultiple(visualSearchTool, currentItems)
+                            showVisualResultsDialog = false
+                            viewModel.executeToolOnMultiple(visualSearchTool, emptyList())
                         }
                     },
                     onSelectMatch = { itemId ->
