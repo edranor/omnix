@@ -344,14 +344,14 @@ class ImageSimilaritySearchEngine(
         )
     }
 
-    private data class OrbDescriptor(
+    internal data class OrbDescriptor(
         val l0: Long,
         val l1: Long,
         val l2: Long,
         val l3: Long,
     )
 
-    private fun parseOrbDescriptors(bytes: ByteArray?): List<OrbDescriptor>? {
+    internal fun parseOrbDescriptors(bytes: ByteArray?): List<OrbDescriptor>? {
         if (bytes == null || bytes.size < 32) return null
         val count = bytes.size / 32
         val list = ArrayList<OrbDescriptor>(count)
@@ -380,9 +380,10 @@ class ImageSimilaritySearchEngine(
         return result
     }
 
-    private fun computeOrbGoodMatches(
+    internal fun computeOrbGoodMatches(
         queryDescriptors: List<OrbDescriptor>?,
         candidateBytes: ByteArray?,
+        maxMatches: Int = 25,
     ): Int? {
         if (queryDescriptors.isNullOrEmpty() || candidateBytes == null || candidateBytes.size < 32) {
             return null
@@ -415,6 +416,9 @@ class ImageSimilaritySearchEngine(
             // Lowe's ratio test: distance < 50 bits and distinct from second nearest neighbor
             if (bestDist < 50 && (bestDist.toDouble() < 0.75 * secondBestDist.toDouble())) {
                 goodMatches++
+                if (goodMatches >= maxMatches) {
+                    break
+                }
             }
         }
         return goodMatches

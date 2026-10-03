@@ -669,6 +669,67 @@ class ImageSimilaritySearchEngineTest {
     }
 
     @Test
+    fun testOrbDescriptorMatchingEarlyExitOnSaturation() {
+        val basePhash = 0x1234567812345678L
+        val baseDhash = 0x7765432177654321L
+
+        val rng = kotlin.random.Random(42)
+        val fiftyDescriptors = rng.nextBytes(50 * 32)
+
+        queries.insertReferenceItem(
+            id = "stamp_early_exit",
+            category_id = "stamps",
+            country_id = null,
+            title = "Item Early Exit",
+            issue_year = 2000L,
+            issue_date = "2000-01-01",
+            issue_date_num = 20000101L,
+            face_value = "10p",
+            face_value_num = 0.10,
+            denomination_id = null,
+            data_source_id = "test",
+            data_source_item_id = "early_exit",
+            details = "{}",
+        )
+        queries.insertImageBlob(hash = "hash_early_exit", image_data = byteArrayOf(1))
+        queries.insertReferenceItemImage(
+            id = "rel_early_exit",
+            reference_item_id = "stamp_early_exit",
+            image_hash = "hash_early_exit",
+            original_filename = "early_exit.jpg",
+            caption = null,
+            is_primary = 1L,
+            is_alt_image = 0L,
+            sort_order = 0L,
+        )
+        queries.insertImageIndex(
+            image_hash = "hash_early_exit",
+            aspect_ratio = 1.0,
+            phash = basePhash,
+            dhash = baseDhash,
+            color_hist = ByteArray(256),
+            orb_descriptors = fiftyDescriptors,
+            orb_keypoint_count = 50L,
+            cartouche_phash = 0L,
+            cartouche_dhash = 0L,
+        )
+
+        // Query with identical 50 descriptors. Matches should cap at saturation (25) to avoid extra computation
+        val results =
+            searchEngine.findSimilar(
+                queryPhash = basePhash,
+                queryDhash = baseDhash,
+                queryAspectRatio = 1.0,
+                queryOrbDescriptors = fiftyDescriptors,
+            )
+
+        assertEquals(1, results.size)
+        assertEquals("stamp_early_exit", results[0].itemId)
+        assertEquals(25, results[0].orbMatches)
+        assertEquals(1.0, results[0].similarityScore, 0.001)
+    }
+
+    @Test
     fun testSidewaysPhotoOrientationAspectMatching() {
         val landscapePhash = 0x1234567812345678L
         val landscapeDhash = 0x7765432177654321L
