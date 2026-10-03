@@ -157,10 +157,10 @@ def process_query_image(img_bgr: np.ndarray) -> dict:
     except Exception:
         color_hist_b64 = None
 
-    # Extract ORB keypoints and descriptors at normalized 400px catalog scale
+    # Extract ORB keypoints and descriptors at normalized 480px catalog scale
     try:
-        if max(h, w) > 400:
-            scale_orb = 400.0 / float(max(h, w))
+        if max(h, w) > 480:
+            scale_orb = 480.0 / float(max(h, w))
             orb_img = cv2.resize(best_img, (int(w * scale_orb), int(h * scale_orb)), interpolation=cv2.INTER_AREA)
         else:
             orb_img = best_img
