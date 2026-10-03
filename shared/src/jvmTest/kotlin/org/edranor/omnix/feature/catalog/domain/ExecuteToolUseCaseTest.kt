@@ -602,4 +602,60 @@ class ExecuteToolUseCaseTest {
             assertEquals("data:image/jpeg;base64,dGVzdA==", result.aiQueryImageBase64)
             assertEquals("Identified stamp with Gemini AI: Great Britain (1940) 3d", result.displayMessage)
         }
+
+    @Test
+    fun testToolExecutor_resolvesItemPrimaryImageAndPassesBase64ToPlugin() =
+        runTest(testDispatcher) {
+            val imageRepo = org.edranor.omnix.feature.catalog.data.ImageRepository(database, testDispatcher)
+            val testBytes = byteArrayOf(0x01, 0x02, 0x03, 0x04)
+            imageRepo.insertImage(
+                itemId = "item_with_img",
+                imageData = testBytes,
+                imageId = "img_blob_abc",
+                isPrimary = true,
+            )
+
+            val tempFile = java.io.File.createTempFile("test_echo_plugin", ".py")
+            tempFile.writeText(
+                """
+                import sys, json
+                data = json.loads(sys.stdin.read())
+                print(json.dumps({
+                    "success": True,
+                    "action": "ECHO",
+                    "displayMessage": data.get("imageBase64", "missing")
+                }))
+                """.trimIndent(),
+            )
+            tempFile.deleteOnExit()
+
+            val tool =
+                CustomTool(
+                    id = "echo_tool",
+                    name = "Echo Tool",
+                    type = CustomToolType.LOCAL_PLUGIN,
+                    path = "python3",
+                    arguments = tempFile.absolutePath,
+                )
+
+            val item =
+                ReferenceItemModel(
+                    id = "item_with_img",
+                    title = "Item With Image",
+                    primaryImage = "db://image/img_blob_abc",
+                )
+
+            val customExecutor =
+                ToolExecutor(
+                    launcher = ExternalToolsLauncher(),
+                    imageRepository = imageRepo,
+                )
+
+            val response = customExecutor.execute(tool, item)
+            assertNotNull(response)
+            assertTrue(response.success == true)
+            @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+            val expectedB64 = kotlin.io.encoding.Base64.encode(testBytes)
+            assertEquals(expectedB64, response.displayMessage)
+        }
 }

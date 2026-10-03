@@ -43,6 +43,9 @@ data class NavigationState(
  * @property priceHistory Catalog valuation and price records for this reference item.
  * @property conditions Available condition grades for valuation attribution.
  * @property currencies Available currency rates.
+ * @property activeAiIdentification Active AI identification results, if any.
+ * @property aiQueryImageBase64 Image Base64 data URI of the queried stamp.
+ * @property showAiIdentificationDialog Whether to display the AI identification dialog.
  */
 data class ItemDetailsViewState(
     val customTools: List<CustomTool> = emptyList(),
@@ -68,6 +71,9 @@ data class ItemDetailsViewState(
     val priceHistory: List<org.edranor.omnix.feature.catalog.domain.ReferenceItemPriceModel> = emptyList(),
     val conditions: List<org.edranor.omnix.feature.referencedata.domain.ConditionModel> = emptyList(),
     val currencies: List<org.edranor.omnix.feature.referencedata.domain.CurrencyModel> = emptyList(),
+    val activeAiIdentification: org.edranor.omnix.core.domain.tools.AiIdentificationData? = null,
+    val aiQueryImageBase64: String? = null,
+    val showAiIdentificationDialog: Boolean = false,
 ) {
     val tagsFieldName: String
         get() {

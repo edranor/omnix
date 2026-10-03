@@ -314,7 +314,7 @@ def _send_gemini_request(req: urllib.request.Request, ctx) -> dict:
         parsed["raw_response"] = raw_text
         return parsed
 
-def query_gemini_vision(jpeg_bytes: bytes, api_key: str) -> dict:
+def query_gemini_vision(jpeg_bytes: bytes, api_key: str, item_context: dict = None) -> dict:
     """Calls Google Gemini Vision API to identify the postage stamp in detail."""
     b64_data = base64.b64encode(jpeg_bytes).decode("ascii")
 
@@ -334,6 +334,27 @@ def query_gemini_vision(jpeg_bytes: bytes, api_key: str) -> dict:
         '  "confidence": "HIGH, MEDIUM, or LOW"\n'
         "}"
     )
+
+    if item_context and isinstance(item_context, dict):
+        hints = []
+        if item_context.get("title"):
+            hints.append(f"Title: {item_context['title']}")
+        if item_context.get("countryName"):
+            hints.append(f"Country: {item_context['countryName']}")
+        elif item_context.get("countryCode"):
+            hints.append(f"Country Code: {item_context['countryCode']}")
+        if item_context.get("catalogCode"):
+            hints.append(f"Catalog Code: {item_context['catalogCode']}")
+        if item_context.get("issueYear"):
+            hints.append(f"Year: {item_context['issueYear']}")
+        if item_context.get("faceValue"):
+            hints.append(f"Face Value: {item_context['faceValue']}")
+        if hints:
+            prompt_text += (
+                "\n\nContext about this catalog item from user collection/catalog:\n"
+                + "\n".join(hints)
+                + "\nVerify and enrich this identification, identifying varieties, full catalog numbers, and philatelic details."
+            )
 
     payload = {
         "contents": [
@@ -413,7 +434,7 @@ def query_gemini_vision(jpeg_bytes: bytes, api_key: str) -> dict:
 
     return {"success": False, "error": last_error}
 
-def run_gemini_identification(image_path: str = None, raw_b64: str = None, api_key: str = None) -> dict:
+def run_gemini_identification(image_path: str = None, raw_b64: str = None, api_key: str = None, item_context: dict = None) -> dict:
     """Main execution routine for Gemini stamp identification."""
     # 1. Image acquisition
     if not image_path and not raw_b64:
@@ -456,7 +477,7 @@ def run_gemini_identification(image_path: str = None, raw_b64: str = None, api_k
         }
 
     # 3. Vision API Call
-    result = query_gemini_vision(jpeg_bytes, api_key)
+    result = query_gemini_vision(jpeg_bytes, api_key, item_context=item_context)
     if not result.get("success"):
         return {
             "success": False,
@@ -512,6 +533,7 @@ def main():
     image_path = None
     raw_b64 = None
     api_key = None
+    item_context = None
 
     # Check CLI arguments
     for i, arg in enumerate(sys.argv[1:]):
@@ -529,16 +551,27 @@ def main():
             if stdin_content:
                 data = json.loads(stdin_content)
                 if isinstance(data, dict):
-                    if not image_path and data.get("imagePath"):
-                        image_path = data.get("imagePath")
-                    if not raw_b64 and (data.get("queryImageBase64") or data.get("imageBase64")):
-                        raw_b64 = data.get("queryImageBase64") or data.get("imageBase64")
+                    item_context = data
+                    if not raw_b64 and (data.get("queryImageBase64") or data.get("imageBase64") or data.get("image_base64")):
+                        raw_b64 = data.get("queryImageBase64") or data.get("imageBase64") or data.get("image_base64")
+                    if not image_path:
+                        for img_key in ("imagePath", "image_path", "primaryImage", "primary_image"):
+                            val = data.get(img_key)
+                            if val and isinstance(val, str) and not val.startswith("db://"):
+                                if os.path.exists(val):
+                                    image_path = val
+                                    break
                     if not api_key and (data.get("geminiApiKey") or data.get("apiKey")):
                         api_key = data.get("geminiApiKey") or data.get("apiKey")
         except Exception:
             pass
 
-    response = run_gemini_identification(image_path=image_path, raw_b64=raw_b64, api_key=api_key)
+    response = run_gemini_identification(
+        image_path=image_path,
+        raw_b64=raw_b64,
+        api_key=api_key,
+        item_context=item_context
+    )
     if not response.get("success") and response.get("errorMessage"):
         copy_to_clipboard(response["errorMessage"])
     print(json.dumps(response))

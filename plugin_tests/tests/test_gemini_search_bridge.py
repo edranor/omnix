@@ -165,6 +165,103 @@ class TestGeminiSearchBridge(unittest.TestCase):
             self.assertTrue(result["success"])
             self.assertEqual(result["data"]["country"], "France")
 
+    def test_query_gemini_vision_includes_item_context(self):
+        fake_gemini_json = {
+            "country": "Great Britain",
+            "year": "1840",
+            "denomination": "1d",
+            "series": "Line Engraved",
+            "catalog_number": "SG 1, Scott 1",
+            "color": "Black",
+            "description": "Queen Victoria portrait",
+            "notes": "Penny Black",
+            "confidence": "HIGH"
+        }
+        api_response_obj = {
+            "candidates": [
+                {
+                    "content": {
+                        "parts": [
+                            {"text": json.dumps(fake_gemini_json)}
+                        ]
+                    }
+                }
+            ]
+        }
+        mock_response_bytes = json.dumps(api_response_obj).encode("utf-8")
+        mock_cm = MagicMock()
+        mock_cm.read.return_value = mock_response_bytes
+        mock_cm.__enter__.return_value = mock_cm
+
+        captured_requests = []
+        def fake_urlopen(req, **kwargs):
+            mock_cm_instance = MagicMock()
+            mock_cm_instance.read.return_value = mock_response_bytes
+            mock_cm_instance.__enter__.return_value = mock_cm_instance
+            captured_requests.append(req)
+            return mock_cm_instance
+
+        item_ctx = {
+            "title": "Penny Black",
+            "countryName": "Great Britain",
+            "catalogCode": "SG 1",
+            "issueYear": 1840,
+            "faceValue": "1d"
+        }
+
+        with patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            result = gemini_search_bridge.query_gemini_vision(b"dummy_bytes", "fake_key", item_context=item_ctx)
+            self.assertTrue(result["success"])
+            self.assertEqual(result["data"]["country"], "Great Britain")
+            self.assertEqual(len(captured_requests), 1)
+            payload = json.loads(captured_requests[0].data.decode("utf-8"))
+            prompt = payload["contents"][0]["parts"][0]["text"]
+            self.assertIn("Penny Black", prompt)
+            self.assertIn("Great Britain", prompt)
+            self.assertIn("SG 1", prompt)
+            self.assertIn("1840", prompt)
+
+    def test_main_stdin_with_image_base64_and_context(self):
+        b64_img = base64.b64encode(b"dummy_stamp_image").decode("ascii")
+        input_data = {
+            "id": "item_123",
+            "title": "Penny Black",
+            "countryName": "Great Britain",
+            "imageBase64": b64_img,
+            "geminiApiKey": "test_key_from_stdin"
+        }
+        fake_result = {
+            "success": True,
+            "data": {
+                "country": "Great Britain",
+                "year": "1840",
+                "denomination": "1d",
+                "series": "Line Engraved",
+                "catalog_number": "SG 1",
+                "notes": "Penny Black",
+                "confidence": "HIGH"
+            }
+        }
+
+        from io import StringIO
+        import io
+        stdin_stream = io.StringIO(json.dumps(input_data))
+        stdout_stream = io.StringIO()
+
+        with patch("sys.stdin", stdin_stream), patch("sys.stdout", stdout_stream), patch.object(stdin_stream, "isatty", return_value=False):
+            with patch.object(gemini_search_bridge, "query_gemini_vision", return_value=fake_result) as mock_query:
+                gemini_search_bridge.main()
+                self.assertTrue(mock_query.called)
+                _, kwargs = mock_query.call_args
+                self.assertIsNotNone(kwargs.get("item_context"))
+                self.assertEqual(kwargs["item_context"]["title"], "Penny Black")
+
+        output = json.loads(stdout_stream.getvalue())
+        self.assertTrue(output["success"])
+        self.assertEqual(output["action"], "AI_IDENTIFY")
+        self.assertEqual(output["aiIdentification"]["country"], "Great Britain")
+
 if __name__ == "__main__":
     unittest.main()
+
 

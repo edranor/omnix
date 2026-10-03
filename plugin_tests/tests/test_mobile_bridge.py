@@ -19,7 +19,8 @@ MOBILE_BRIDGE_DIR = PLUGIN_DIR / "mobile_bridge"
 if str(MOBILE_BRIDGE_DIR) not in sys.path:
     sys.path.insert(0, str(MOBILE_BRIDGE_DIR))
 
-from capture_image import process_image
+from capture_image import process_image, get_ui
+from omnix_bridge import generate_dual_qr
 
 class TestMobileBridgeCapture(unittest.TestCase):
     def test_process_image_invalid_bytes(self):
@@ -136,6 +137,33 @@ class TestMobileBridgeCapture(unittest.TestCase):
         # Full stamp paper dimensions (~800x600) must be preserved, not trimmed to the inner vignette (~680x500)
         self.assertGreater(cw, 750, f"Expected full stamp width ~800, got {cw}")
         self.assertGreater(ch, 550, f"Expected full stamp height ~600, got {ch}")
+
+    def test_get_ui_offline_camera_capture(self):
+        """
+        Validates that get_ui() renders HTML supporting offline HTTP LAN native camera capture:
+        includes capture="environment", accept="image/*", isSecureContext detection, and local Wi-Fi badge.
+        """
+        response = get_ui()
+        html = response.body.decode("utf-8")
+        self.assertIn('capture="environment"', html)
+        self.assertIn('accept="image/*"', html)
+        self.assertIn("isSecureContext", html)
+        self.assertIn("Local Wi-Fi", html)
+        self.assertIn("/upload_b64", html)
+
+    def test_generate_dual_qr(self):
+        """
+        Validates that generate_dual_qr produces valid image files for both single local Wi-Fi
+        and dual Local+Tunnel configurations.
+        """
+        local_url = "http://192.168.1.100:8000"
+        p_single = generate_dual_qr(local_url, None)
+        self.assertTrue(os.path.exists(p_single))
+        self.assertGreater(os.path.getsize(p_single), 500)
+
+        p_dual = generate_dual_qr(local_url, "https://xyz.pinggy.link")
+        self.assertTrue(os.path.exists(p_dual))
+        self.assertGreater(os.path.getsize(p_dual), 500)
 
 if __name__ == "__main__":
     unittest.main()

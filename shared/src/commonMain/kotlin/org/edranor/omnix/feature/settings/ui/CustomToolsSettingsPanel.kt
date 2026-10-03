@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
@@ -13,6 +14,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -28,9 +30,20 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.uuid.ExperimentalUuidApi
 
+/**
+ * Settings panel for managing external custom tools, built-in plugins, and Google Gemini AI integration.
+ *
+ * @param geminiApiKey Current Google Gemini API key.
+ * @param onUpdateGeminiApiKey Callback invoked when the user modifies the Gemini API key.
+ * @param viewModel ViewModel orchestrating custom tools state.
+ */
 @OptIn(ExperimentalUuidApi::class)
 @Composable
-fun CustomToolsSettingsPanel(viewModel: CustomToolsViewModel = koinViewModel()) {
+fun CustomToolsSettingsPanel(
+    geminiApiKey: String = "",
+    onUpdateGeminiApiKey: (String) -> Unit = {},
+    viewModel: CustomToolsViewModel = koinViewModel(),
+) {
     val state = viewModel.state.collectAsState()
     val tools = state.value.tools
     var editingTool by remember { mutableStateOf<CustomTool?>(null) }
@@ -41,6 +54,53 @@ fun CustomToolsSettingsPanel(viewModel: CustomToolsViewModel = koinViewModel()) 
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        // Google Gemini AI Card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            shape = MaterialTheme.shapes.medium,
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.AutoAwesome,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        text = "Google Gemini AI Integration",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+
+                Text(
+                    text = "API Key",
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+                OutlinedTextField(
+                    value = geminiApiKey,
+                    onValueChange = onUpdateGeminiApiKey,
+                    placeholder = { Text("Enter Google Gemini API Key") },
+                    modifier = Modifier.fillMaxWidth(),
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true,
+                )
+                Text(
+                    text = "Used for stamp identification and catalog lookup. Obtain a free key at https://aistudio.google.com",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,

@@ -44,6 +44,7 @@ import org.edranor.omnix.ui.navigation.ItemDetailsTab
  * @property totalCount Number of items matching current search and filter.
  * @property databaseTotalItems Total count of items in the current database.
  * @property onViewInInventory Callback to navigate to inventory view for an inventory item.
+ * @property onSearchInCatalog Callback to navigate to catalog with a search query.
  * @property initialTab The initially active tab on the item details screen.
  */
 data class ItemDetailsNavigationContext(
@@ -59,6 +60,7 @@ data class ItemDetailsNavigationContext(
     val totalCount: Long = 0L,
     val databaseTotalItems: Long = 0L,
     val onViewInInventory: ((inventoryItemId: String, categoryId: String?, searchQuery: String?) -> Unit)? = null,
+    val onSearchInCatalog: ((String) -> Unit)? = null,
     val initialTab: ItemDetailsTab = ItemDetailsTab.Details,
 )
 

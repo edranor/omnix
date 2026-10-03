@@ -335,6 +335,13 @@ fun App(
                                 onBack = {
                                     navigationStack.popBack(fallback = dest.returnDestination ?: AppDestination.Catalog)
                                 },
+                                onSearchInCatalog = { query ->
+                                    navigationStack.navigateTo(
+                                        AppDestination.Catalog(
+                                            initialSearchQuery = query,
+                                        ),
+                                    )
+                                },
                                 onViewInInventory = { _, categoryId, searchQuery ->
                                     val returnDest = dest.copy(initialTab = ItemDetailsTab.Inventory)
                                     navigationStack.replaceCurrent(returnDest)

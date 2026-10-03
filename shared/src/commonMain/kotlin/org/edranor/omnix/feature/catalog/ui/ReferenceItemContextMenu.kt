@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Build
@@ -263,7 +264,13 @@ fun ReferenceItemContextMenu(
                     DropdownMenuItem(
                         text = { Text(tool.name) },
                         leadingIcon = {
-                            if (tool.type == org.edranor.omnix.core.domain.tools.CustomToolType.WEB_URL) {
+                            if (tool.id == "builtin_gemini_search" || tool.path.contains("gemini_search_bridge")) {
+                                Icon(
+                                    imageVector = Icons.Default.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
+                            } else if (tool.type == org.edranor.omnix.core.domain.tools.CustomToolType.WEB_URL) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.OpenInNew,
                                     contentDescription = null,

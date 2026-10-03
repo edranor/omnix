@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import org.edranor.omnix.core.domain.tools.AiIdentificationData
 import org.edranor.omnix.core.utils.decodeImageBitmap
+import org.edranor.omnix.feature.catalog.domain.AiSearchQueryHelper
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 
@@ -54,6 +55,9 @@ fun AiIdentificationDialog(
                 }
             }
         }
+
+    val defaultQuery = remember(data) { AiSearchQueryHelper.computeDefaultCatalogSearchQuery(data) }
+    val searchOptions = remember(data) { AiSearchQueryHelper.getSearchOptions(data) }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -169,8 +173,9 @@ fun AiIdentificationDialog(
                                     )
                                 }
 
-                                Row(
+                                FlowRow(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     if (!data.denomination.isNullOrBlank()) {
@@ -179,10 +184,24 @@ fun AiIdentificationDialog(
                                             label = { Text("Value: ${data.denomination}", fontWeight = FontWeight.SemiBold) },
                                         )
                                     }
-                                    if (!data.catalogNumber.isNullOrBlank()) {
+                                    val catalogCodes =
+                                        remember(data.catalogNumber) {
+                                            AiSearchQueryHelper.splitCatalogNumbers(data.catalogNumber)
+                                        }
+                                    for (code in catalogCodes) {
                                         SuggestionChip(
-                                            onClick = {},
-                                            label = { Text("Cat #: ${data.catalogNumber}", fontWeight = FontWeight.SemiBold) },
+                                            onClick = {
+                                                onSearchInCatalog(code)
+                                                onDismiss()
+                                            },
+                                            label = { Text("Cat #: $code", fontWeight = FontWeight.SemiBold) },
+                                            icon = {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Search,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(14.dp),
+                                                )
+                                            },
                                         )
                                     }
                                     if (!data.color.isNullOrBlank()) {
@@ -247,6 +266,63 @@ fun AiIdentificationDialog(
                             }
                         }
                     }
+
+                    // Search in Catalog by Attribute Section
+                    if (searchOptions.isNotEmpty()) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors =
+                                CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f),
+                                ),
+                            shape = RoundedCornerShape(12.dp),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Search,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Text(
+                                        text = "Search Catalog by Attribute",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    for (option in searchOptions) {
+                                        SuggestionChip(
+                                            onClick = {
+                                                onSearchInCatalog(option.query)
+                                                onDismiss()
+                                            },
+                                            label = { Text(option.label, fontWeight = FontWeight.Medium) },
+                                            icon = {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Search,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(14.dp),
+                                                )
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
 
                 HorizontalDivider()
@@ -254,37 +330,60 @@ fun AiIdentificationDialog(
                 // Actions Footer
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     TextButton(onClick = onDismiss) {
                         Text("Close")
                     }
 
-                    Spacer(modifier = Modifier.width(8.dp))
-
-                    val searchTerms =
-                        buildList {
-                            if (!data.country.isNullOrBlank()) add(data.country)
-                            if (!data.year.isNullOrBlank()) add(data.year)
-                            if (!data.denomination.isNullOrBlank()) add(data.denomination)
-                        }.joinToString(" ")
-
-                    Button(
-                        onClick = {
-                            if (searchTerms.isNotBlank()) {
-                                onSearchInCatalog(searchTerms)
-                            }
-                            onDismiss()
-                        },
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Search,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Search in Catalog")
+                        val alternativeOptions =
+                            remember(searchOptions, defaultQuery) {
+                                searchOptions.filter { it.query != defaultQuery }
+                            }
+                        for (opt in alternativeOptions.take(2)) {
+                            OutlinedButton(
+                                onClick = {
+                                    onSearchInCatalog(opt.query)
+                                    onDismiss()
+                                },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Search,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(opt.label)
+                            }
+                        }
+
+                        Button(
+                            onClick = {
+                                if (defaultQuery.isNotBlank()) {
+                                    onSearchInCatalog(defaultQuery)
+                                }
+                                onDismiss()
+                            },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Search,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                if (defaultQuery.isNotBlank()) {
+                                    "Search ($defaultQuery)"
+                                } else {
+                                    "Search in Catalog"
+                                },
+                            )
+                        }
                     }
                 }
             }

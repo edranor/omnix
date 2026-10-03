@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.outlined.DisplaySettings
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.LibraryAdd
@@ -41,6 +42,8 @@ import org.edranor.omnix.theme.Dimens
  * @param onEditClicked Invoked when clicking the edit button.
  * @param onSettingsClicked Invoked when clicking the settings button.
  * @param onBackClicked Invoked when clicking the back button.
+ * @param onAiLookupClicked Invoked when clicking the Gemini AI lookup button.
+ * @param hasGeminiPlugin True if the Gemini AI search plugin is installed and available.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -51,6 +54,8 @@ fun ItemDetailsHeader(
     onEditClicked: () -> Unit,
     onSettingsClicked: () -> Unit,
     onBackClicked: () -> Unit,
+    onAiLookupClicked: () -> Unit = {},
+    hasGeminiPlugin: Boolean = false,
 ) {
     Row(
         modifier =
@@ -177,6 +182,41 @@ fun ItemDetailsHeader(
                         imageVector = Icons.Outlined.Edit,
                         contentDescription = "Edit",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            TooltipBox(
+                positionProvider =
+                    TooltipDefaults.rememberTooltipPositionProvider(
+                        positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                    ),
+                tooltip = {
+                    PlainTooltip {
+                        Text(
+                            if (hasGeminiPlugin) {
+                                "Look up with Gemini AI"
+                            } else {
+                                "Gemini AI Stamp Identifier plugin not installed"
+                            },
+                        )
+                    }
+                },
+                state = rememberTooltipState(),
+            ) {
+                IconButton(
+                    onClick = onAiLookupClicked,
+                    enabled = hasGeminiPlugin,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.AutoAwesome,
+                        contentDescription = "Look up with Gemini AI",
+                        tint =
+                            if (hasGeminiPlugin) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                            },
                     )
                 }
             }

@@ -51,6 +51,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.matches
 import org.edranor.omnix.feature.catalog.presentation.ItemDetailsViewModel
+import org.edranor.omnix.feature.catalog.ui.components.AiIdentificationDialog
 import org.edranor.omnix.feature.catalog.ui.components.ItemDetailsHeader
 import org.edranor.omnix.feature.catalog.ui.tabs.*
 import org.edranor.omnix.theme.Dimens
@@ -319,6 +320,16 @@ fun ReferenceItemDetailsScreen(
                     },
                     onSettingsClicked = { showSettings = !showSettings },
                     onBackClicked = onBack,
+                    hasGeminiPlugin = customTools.any { it.id == "builtin_gemini_search" || it.path.contains("gemini_search_bridge") },
+                    onAiLookupClicked = {
+                        val geminiTool =
+                            customTools.find {
+                                it.id == "builtin_gemini_search" || it.path.contains("gemini_search_bridge")
+                            }
+                        if (geminiTool != null) {
+                            onIntent(ItemDetailsViewModel.Intent.ExecuteTool(geminiTool))
+                        }
+                    },
                 )
                 HorizontalDivider()
 
@@ -614,6 +625,21 @@ fun ReferenceItemDetailsScreen(
                             callback(invId, item?.categoryId?.value, query)
                         }
                     },
+            )
+        }
+
+        val aiData = state.activeAiIdentification
+        if (state.showAiIdentificationDialog && aiData != null) {
+            AiIdentificationDialog(
+                data = aiData,
+                queryImageBase64 = state.aiQueryImageBase64,
+                onDismiss = {
+                    onIntent(ItemDetailsViewModel.Intent.DismissAiIdentificationDialog)
+                },
+                onSearchInCatalog = { searchQuery ->
+                    onIntent(ItemDetailsViewModel.Intent.DismissAiIdentificationDialog)
+                    navigationContext.onSearchInCatalog?.invoke(searchQuery)
+                },
             )
         }
     }

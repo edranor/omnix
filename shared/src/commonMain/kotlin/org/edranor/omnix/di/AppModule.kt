@@ -169,7 +169,7 @@ val appModule =
             )
         }
         factory { org.edranor.omnix.feature.settings.presentation.CustomScriptsViewModel(get()) }
-        factory { org.edranor.omnix.feature.catalog.domain.ToolExecutor(get(), get()) }
+        factory { org.edranor.omnix.feature.catalog.domain.ToolExecutor(get(), get(), getOrNull()) }
         factory { org.edranor.omnix.feature.settings.presentation.DefaultGradingViewModel(get()) }
         factory { org.edranor.omnix.feature.catalog.presentation.BlueprintManagerViewModel(get(), get(), get()) }
         factory {

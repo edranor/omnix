@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.edranor.omnix.core.domain.tools.AiIdentificationData
 import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.core.domain.tools.CustomToolsManager
 import org.edranor.omnix.data.repository.DatabaseSettingsEventBus
@@ -192,6 +193,15 @@ class ItemDetailsViewModel(
 
         /** Deletes a catalog valuation or price record by ID. */
         data class DeleteCatalogPrice(val priceId: String) : Intent
+
+        /** Dismisses the AI identification dialog. */
+        data object DismissAiIdentificationDialog : Intent
+
+        /** Sets the active AI identification data and query image. */
+        data class SetAiIdentification(
+            val data: AiIdentificationData?,
+            val queryImageBase64: String?,
+        ) : Intent
     }
 
     sealed interface Action {
@@ -249,6 +259,14 @@ class ItemDetailsViewModel(
          * Dispatched when tool execution finishes.
          */
         data object ToolExecutionFinished : Action
+
+        /**
+         * Dispatched to set or clear active AI identification results.
+         */
+        data class SetAiIdentification(
+            val data: AiIdentificationData?,
+            val queryImageBase64: String?,
+        ) : Action
     }
 
     private val _state = MutableStateFlow(ItemDetailsViewState())
@@ -283,6 +301,8 @@ class ItemDetailsViewModel(
             is Intent.UpdateCategorySchema -> updateCategorySchema(intent.newSchema)
             is Intent.SaveCatalogPrice -> saveCatalogPrice(intent.price, intent.newCatalogNumber)
             is Intent.DeleteCatalogPrice -> deleteCatalogPrice(intent.priceId)
+            is Intent.DismissAiIdentificationDialog -> dispatch(Action.SetAiIdentification(null, null))
+            is Intent.SetAiIdentification -> dispatch(Action.SetAiIdentification(intent.data, intent.queryImageBase64))
         }
     }
 
@@ -330,6 +350,12 @@ class ItemDetailsViewModel(
             is Action.CurrenciesLoaded -> state.copy(currencies = action.currencies)
             is Action.ToolExecutionStarted -> state.copy(runningToolName = action.toolName)
             is Action.ToolExecutionFinished -> state.copy(runningToolName = null)
+            is Action.SetAiIdentification ->
+                state.copy(
+                    activeAiIdentification = action.data,
+                    aiQueryImageBase64 = action.queryImageBase64,
+                    showAiIdentificationDialog = action.data != null,
+                )
         }
     }
 
@@ -385,6 +411,9 @@ class ItemDetailsViewModel(
                 }
                 if (result.displayMessage != null) {
                     _uiEvents.emit(result.displayMessage)
+                }
+                if (result.aiIdentification != null) {
+                    dispatch(Action.SetAiIdentification(result.aiIdentification, result.aiQueryImageBase64))
                 }
                 if (result.updatedItem != null) {
                     loadItem(result.updatedItem.id)

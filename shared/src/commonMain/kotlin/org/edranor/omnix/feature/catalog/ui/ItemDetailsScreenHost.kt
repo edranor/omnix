@@ -44,11 +44,22 @@ fun ItemDetailsScreenHost(
     dest: AppDestination.ItemDetails,
     onBack: () -> Unit,
     onViewInInventory: ((inventoryItemId: String, categoryId: String?, searchQuery: String?) -> Unit)? = null,
+    onSearchInCatalog: ((String) -> Unit)? = null,
 ) {
     if (dest.source == ItemDetailsSource.Inventory) {
-        InventoryItemDetailsRoute(dest = dest, onBack = onBack, onViewInInventory = onViewInInventory)
+        InventoryItemDetailsRoute(
+            dest = dest,
+            onBack = onBack,
+            onViewInInventory = onViewInInventory,
+            onSearchInCatalog = onSearchInCatalog,
+        )
     } else {
-        CatalogItemDetailsRoute(dest = dest, onBack = onBack, onViewInInventory = onViewInInventory)
+        CatalogItemDetailsRoute(
+            dest = dest,
+            onBack = onBack,
+            onViewInInventory = onViewInInventory,
+            onSearchInCatalog = onSearchInCatalog,
+        )
     }
 }
 
@@ -57,6 +68,7 @@ private fun InventoryItemDetailsRoute(
     dest: AppDestination.ItemDetails,
     onBack: () -> Unit,
     onViewInInventory: ((inventoryItemId: String, categoryId: String?, searchQuery: String?) -> Unit)? = null,
+    onSearchInCatalog: ((String) -> Unit)? = null,
 ) {
     val inventoryViewModel = koinViewModel<InventoryListViewModel>()
     val catalogViewModel = koinViewModel<CatalogViewModel>()
@@ -69,6 +81,7 @@ private fun InventoryItemDetailsRoute(
         dest = dest,
         onBack = onBack,
         onViewInInventory = onViewInInventory,
+        onSearchInCatalog = onSearchInCatalog,
         catalogViewModel = catalogViewModel,
         searchQuery = inventoryState.searchQuery,
         sortQuery = inventoryState.sortQuery,
@@ -86,6 +99,7 @@ private fun CatalogItemDetailsRoute(
     dest: AppDestination.ItemDetails,
     onBack: () -> Unit,
     onViewInInventory: ((inventoryItemId: String, categoryId: String?, searchQuery: String?) -> Unit)? = null,
+    onSearchInCatalog: ((String) -> Unit)? = null,
 ) {
     val catalogViewModel = koinViewModel<CatalogViewModel>()
     val datasetsViewModel = koinViewModel<SavedDatasetsViewModel>()
@@ -102,6 +116,7 @@ private fun CatalogItemDetailsRoute(
         dest = dest,
         onBack = onBack,
         onViewInInventory = onViewInInventory,
+        onSearchInCatalog = onSearchInCatalog,
         catalogViewModel = catalogViewModel,
         searchQuery = catalogState.searchQuery,
         sortQuery = catalogState.sortQuery,
@@ -129,6 +144,7 @@ private fun ItemDetailsScreenContent(
     totalCount: Long,
     databaseTotalItems: Long,
     onViewInInventory: ((inventoryItemId: String, categoryId: String?, searchQuery: String?) -> Unit)? = null,
+    onSearchInCatalog: ((String) -> Unit)? = null,
 ) {
     val itemViewModel = koinViewModel<ItemDetailsViewModel>()
     val layoutViewModel = koinViewModel<CatalogLayoutViewModel>()
@@ -154,6 +170,7 @@ private fun ItemDetailsScreenContent(
                 startInEditMode = dest.startInEditMode,
                 onBack = onBack,
                 onViewInInventory = onViewInInventory,
+                onSearchInCatalog = onSearchInCatalog,
                 searchQuery = searchQuery,
                 sortQuery = sortQuery,
                 activeCategoryId = activeCategoryId,

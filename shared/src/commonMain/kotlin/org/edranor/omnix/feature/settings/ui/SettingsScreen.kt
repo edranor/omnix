@@ -193,9 +193,6 @@ fun SettingsScreen(
                             onUpdateBackupOnExit = {
                                 viewModel.processIntent(SettingsViewModel.Intent.UpdateBackupOnExit(it))
                             },
-                            onUpdateGeminiApiKey = {
-                                viewModel.processIntent(SettingsViewModel.Intent.UpdateGeminiApiKey(it))
-                            },
                         )
                     }
                     "Locations" -> {
@@ -260,7 +257,12 @@ fun SettingsScreen(
                         )
                     }
                     "Tools" -> {
-                        CustomToolsSettingsPanel()
+                        CustomToolsSettingsPanel(
+                            geminiApiKey = state.geminiApiKey,
+                            onUpdateGeminiApiKey = {
+                                viewModel.processIntent(SettingsViewModel.Intent.UpdateGeminiApiKey(it))
+                            },
+                        )
                     }
                     "Importers" -> {
                         CustomScriptsSettingsPanel(onSelectFile = onSelectFile)

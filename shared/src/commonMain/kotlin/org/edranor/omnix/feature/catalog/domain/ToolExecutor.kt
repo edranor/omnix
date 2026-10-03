@@ -5,12 +5,19 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.jsonObject
 import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.core.domain.tools.CustomToolType
 import org.edranor.omnix.core.domain.tools.PluginResponse
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.core.utils.tokenizeCommandLine
 import org.edranor.omnix.core.utils.urlEncode
+import org.edranor.omnix.feature.catalog.ui.ImageExportUtils
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
 
 /**
  * Executes custom user-defined tools (web URLs, local applications, or local JSON plugin scripts)
@@ -18,10 +25,12 @@ import org.edranor.omnix.core.utils.urlEncode
  *
  * @param launcher Helper to spawn external processes, open browsers, or communicate via stdin/stdout.
  * @param settingsRepository Optional settings repository for retrieving custom plugins directory.
+ * @param imageRepository Optional image repository for resolving item image blobs for plugins.
  */
 open class ToolExecutor(
     private val launcher: ExternalToolsLauncher,
     private val settingsRepository: org.edranor.omnix.domain.repository.SettingsRepository? = null,
+    private val imageRepository: org.edranor.omnix.feature.catalog.domain.repository.ImageRepository? = null,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -58,11 +67,35 @@ open class ToolExecutor(
                 }
                 CustomToolType.LOCAL_PLUGIN -> {
                     val argsList = parseArguments(substitutedArgs)
-                    val inputJson = json.encodeToString(item)
+                    val inputJson = prepareInputJson(item)
                     val outputJson = launcher.executePlugin(substitutedPath, argsList, inputJson, getPluginsWorkingDir())
                     parsePluginResponse(outputJson)
                 }
             }
+        }
+    }
+
+    @OptIn(ExperimentalEncodingApi::class)
+    private suspend fun prepareInputJson(item: ReferenceItemModel): String {
+        val baseElement = json.encodeToJsonElement(item)
+        val imageBytes = resolvePrimaryImageBytes(item)
+        return if (imageBytes != null && imageBytes.isNotEmpty()) {
+            val jsonObjectMap = baseElement.jsonObject.toMutableMap()
+            val b64 = Base64.encode(imageBytes)
+            jsonObjectMap["imageBase64"] = JsonPrimitive(b64)
+            JsonObject(jsonObjectMap).toString()
+        } else {
+            baseElement.toString()
+        }
+    }
+
+    private suspend fun resolvePrimaryImageBytes(item: ReferenceItemModel): ByteArray? {
+        val imgRef =
+            item.primaryImage?.takeIf { it.isNotBlank() }
+                ?: item.images.firstOrNull { it.isNotBlank() }
+                ?: return null
+        return ImageExportUtils.resolveImageBytes(imgRef) { id ->
+            imageRepository?.getImageBlob(id)
         }
     }
 
@@ -90,6 +123,7 @@ open class ToolExecutor(
         }
     }
 
+    @Suppress("CyclomaticComplexMethod")
     private fun substitutePlaceholders(
         text: String,
         item: ReferenceItemModel,
@@ -108,6 +142,8 @@ open class ToolExecutor(
         result = result.replace("{reference_item.issue_year}", processValue(item.issueYear?.toString() ?: ""))
         result = result.replace("{reference_item.issue_date}", processValue(item.issueDate ?: ""))
         result = result.replace("{reference_item.face_value}", processValue(item.faceValue ?: ""))
+        result = result.replace("{reference_item.primary_image}", processValue(item.primaryImage ?: ""))
+        result = result.replace("{reference_item.image_path}", processValue(item.primaryImage ?: ""))
 
         // country
         result = result.replace("{country.id}", processValue(item.countryId?.value ?: ""))

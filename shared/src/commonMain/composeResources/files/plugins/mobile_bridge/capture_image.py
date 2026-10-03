@@ -143,279 +143,456 @@ def process_image(image_bytes):
 
 @app.get("/")
 def get_ui():
-    html_content = """
-    <html>
-      <head>
-        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0">
-        <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-        <meta http-equiv="Pragma" content="no-cache">
-        <meta http-equiv="Expires" content="0">
-      </head>
-      <body style="font-family: sans-serif; text-align: center; margin: 0; padding: 0; background: #222; color: white;">
-        
-        <div id="video-container" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1;">
-            <video id="video" autoplay playsinline style="width: 100%; height: 100%; object-fit: cover;"></video>
-            
-            <!-- Alignment Grid Overlay -->
-            <div style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5;">
-                <!-- Rule of Thirds Grid -->
-                <div style="position: absolute; top: 33.33%; left: 0; width: 100%; height: 1px; background: rgba(255,255,255,0.3);"></div>
-                <div style="position: absolute; top: 66.66%; left: 0; width: 100%; height: 1px; background: rgba(255,255,255,0.3);"></div>
-                <div style="position: absolute; left: 33.33%; top: 0; width: 1px; height: 100%; background: rgba(255,255,255,0.3);"></div>
-                <div style="position: absolute; left: 66.66%; top: 0; width: 1px; height: 100%; background: rgba(255,255,255,0.3);"></div>
-            </div>
-            
-            <!-- Spirit Level -->
-            <div id="level-container" style="display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 60px; height: 60px; border: 2px solid rgba(255,255,255,0.5); border-radius: 50%; z-index: 6; pointer-events: none; box-shadow: 0 0 10px rgba(0,0,0,0.5);">
-                <div id="level-cross-h" style="position: absolute; top: 50%; left: 10%; right: 10%; height: 1px; background: rgba(255,255,255,0.5);"></div>
-                <div id="level-cross-v" style="position: absolute; left: 50%; top: 10%; bottom: 10%; width: 1px; background: rgba(255,255,255,0.5);"></div>
-                <div id="level-bubble" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 16px; height: 16px; background: rgba(255,255,255,0.8); border-radius: 50%; transition: top 0.1s, left 0.1s; box-shadow: 0 2px 4px rgba(0,0,0,0.5);"></div>
-            </div>
+    html_content = """<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0, viewport-fit=cover">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>Omnix Mobile Scanner</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        background-color: #121212;
+        color: #f0f0f0;
+        min-height: 100vh;
+        min-height: -webkit-fill-available;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        overflow-x: hidden;
+      }
+      
+      /* --- Native Camera Capture View (Offline & Local Wi-Fi HTTP) --- */
+      #native-view {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 100vh;
+        width: 100%;
+        max-width: 440px;
+        padding: 32px 24px;
+        padding-bottom: max(32px, env(safe-area-inset-bottom));
+        box-sizing: border-box;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        background: rgba(40, 167, 69, 0.16);
+        border: 1px solid rgba(40, 167, 69, 0.45);
+        color: #4cd964;
+        font-size: 13px;
+        font-weight: 600;
+        padding: 6px 16px;
+        border-radius: 24px;
+        margin-bottom: 24px;
+      }
+      .badge-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #4cd964;
+        box-shadow: 0 0 8px #4cd964;
+      }
+      .icon-hero {
+        font-size: 68px;
+        margin-bottom: 16px;
+        line-height: 1;
+      }
+      .title {
+        font-size: 26px;
+        font-weight: 700;
+        letter-spacing: -0.5px;
+        margin-bottom: 10px;
+      }
+      .subtitle {
+        font-size: 15px;
+        color: #a0a0a0;
+        line-height: 1.5;
+        margin-bottom: 32px;
+        max-width: 320px;
+      }
+      .shutter-btn {
+        background: linear-gradient(135deg, #007bff, #0056b3);
+        color: white;
+        padding: 18px 36px;
+        border-radius: 16px;
+        font-size: 20px;
+        font-weight: 700;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        box-shadow: 0 8px 24px rgba(0, 123, 255, 0.4);
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+        transition: transform 0.12s, box-shadow 0.12s;
+        width: 100%;
+        max-width: 290px;
+        position: relative;
+      }
+      .shutter-btn:active {
+        transform: scale(0.97);
+        box-shadow: 0 4px 12px rgba(0, 123, 255, 0.25);
+      }
+      .shutter-input {
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
+        width: 1px;
+        height: 1px;
+      }
+      .status-box {
+        margin-top: 24px;
+        font-size: 15px;
+        min-height: 24px;
+        line-height: 1.4;
+      }
+      
+      /* --- Live Viewfinder (Secure Context / HTTPS Tunnel) --- */
+      #live-view {
+        display: none;
+        position: fixed;
+        top: 0; left: 0; width: 100%; height: 100%;
+        background: #000;
+        z-index: 10;
+      }
+      #video {
+        width: 100%; height: 100%; object-fit: cover;
+      }
+      .live-header {
+        position: fixed; top: 0; left: 0; width: 100%;
+        padding: 14px 18px;
+        padding-top: max(14px, env(safe-area-inset-top));
+        background: rgba(0, 0, 0, 0.6);
+        backdrop-filter: blur(10px);
+        display: flex; justify-content: space-between; align-items: center;
+        z-index: 20;
+        box-sizing: border-box;
+      }
+      .live-bottom-bar {
+        position: fixed; bottom: 0; left: 0; width: 100%;
+        padding: 20px;
+        padding-bottom: max(20px, env(safe-area-inset-bottom));
+        background: rgba(0, 0, 0, 0.65);
+        backdrop-filter: blur(10px);
+        z-index: 20;
+        box-sizing: border-box;
+        display: flex; flex-direction: column; align-items: center; gap: 12px;
+      }
+      .switch-mode-btn {
+        background: rgba(255, 255, 255, 0.15);
+        color: #fff;
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        border-radius: 8px;
+        padding: 6px 12px;
+        font-size: 13px;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+
+    <!-- 1. Offline & Local Wi-Fi Native Camera Capture View -->
+    <div id="native-view">
+      <div class="badge">
+        <span class="badge-dot"></span>
+        <span>Local Wi-Fi • Offline & Private</span>
+      </div>
+      <div class="icon-hero">📷</div>
+      <h1 class="title">Omnix Camera Scanner</h1>
+      <p class="subtitle">
+        Connected to Omnix on your computer. Tap below to snap your stamp or coin with your native phone camera.
+      </p>
+
+      <label class="shutter-btn" id="main-shutter-btn">
+        <span>📷</span>
+        <span>Take Photo</span>
+        <input type="file" id="camera-file-input" accept="image/*" capture="environment" class="shutter-input">
+      </label>
+
+      <div class="status-box" id="upload-status"></div>
+    </div>
+
+    <!-- 2. Live Stream Viewfinder View (When running over HTTPS tunnel or localhost) -->
+    <div id="live-view">
+      <video id="video" autoplay playsinline></video>
+      
+      <!-- Rule of Thirds Alignment Grid -->
+      <div style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5;">
+        <div style="position: absolute; top: 33.33%; left: 0; width: 100%; height: 1px; background: rgba(255,255,255,0.3);"></div>
+        <div style="position: absolute; top: 66.66%; left: 0; width: 100%; height: 1px; background: rgba(255,255,255,0.3);"></div>
+        <div style="position: absolute; left: 33.33%; top: 0; width: 1px; height: 100%; background: rgba(255,255,255,0.3);"></div>
+        <div style="position: absolute; left: 66.66%; top: 0; width: 1px; height: 100%; background: rgba(255,255,255,0.3);"></div>
+      </div>
+
+      <!-- Spirit Level Overlay -->
+      <div id="level-container" style="display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 60px; height: 60px; border: 2px solid rgba(255,255,255,0.5); border-radius: 50%; z-index: 6; pointer-events: none; box-shadow: 0 0 10px rgba(0,0,0,0.5);">
+        <div style="position: absolute; top: 50%; left: 10%; right: 10%; height: 1px; background: rgba(255,255,255,0.5);"></div>
+        <div style="position: absolute; left: 50%; top: 10%; bottom: 10%; width: 1px; background: rgba(255,255,255,0.5);"></div>
+        <div id="level-bubble" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 16px; height: 16px; background: rgba(255,255,255,0.8); border-radius: 50%; transition: top 0.1s, left 0.1s; box-shadow: 0 2px 4px rgba(0,0,0,0.5);"></div>
+      </div>
+
+      <!-- Live Header -->
+      <div class="live-header">
+        <span style="font-weight: 700; font-size: 16px;">Omnix Live Scanner</span>
+        <div style="display: flex; gap: 8px;">
+          <button id="enable-level" style="padding: 5px 10px; font-size: 13px; background: #28a745; color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer;">Level</button>
+          <button id="switch-to-native" class="switch-mode-btn">Native Cam</button>
         </div>
-        
-        <h3 id="title" style="position: fixed; top: 0; left: 0; width: 100%; margin: 0; padding: 15px; background: rgba(0,0,0,0.6); z-index: 10; box-sizing: border-box; display: flex; justify-content: space-between; align-items: center;">
-            <span>Omnix Live Scanner</span>
-            <button id="enable-level" style="padding: 5px 10px; font-size: 14px; background: #28a745; color: white; border: none; border-radius: 5px; font-weight: bold;">Enable Level</button>
-        </h3>
-        
-        <canvas id="canvas" style="display:none;"></canvas>
-        
-        <div id="controls" style="position: fixed; bottom: 0; left: 0; width: 100%; padding: 20px; box-sizing: border-box; background: rgba(0,0,0,0.6); z-index: 10; padding-bottom: max(20px, env(safe-area-inset-bottom));">
-            <button id="snap" style="width: 100%; padding: 15px; font-size: 18px; background: #007bff; color: white; border: none; border-radius: 8px; font-weight: bold; box-shadow: 0 4px 6px rgba(0,0,0,0.5);">Capture & Send</button>
-            <h3 id="status" style="margin: 15px 0 0 0; font-size: 16px;"></h3>
-        </div>
-        
-        <script>
-          const video = document.getElementById('video');
-          const canvas = document.getElementById('canvas');
-          const snap = document.getElementById('snap');
-          const status = document.getElementById('status');
-          
-          // Spirit Level Logic
-          const levelBtn = document.getElementById('enable-level');
-          const levelContainer = document.getElementById('level-container');
-          const levelBubble = document.getElementById('level-bubble');
-          
-          function handleMotion(event) {
-              let ag = event.accelerationIncludingGravity;
-              if (!ag || ag.x === null) return;
-              
-              // Depending on OS, X and Y map to tilt. 
-              // We constrain values and map to 0-100% for bubble position.
-              let x = Math.max(-5, Math.min(5, ag.x));
-              let y = Math.max(-5, Math.min(5, ag.y));
-              
-              let bx = 50 + (x * 10);
-              let by = 50 + (y * -10);
-              
-              levelBubble.style.left = bx + '%';
-              levelBubble.style.top = by + '%';
-              
-              // Turn green if perfectly level
-              if (Math.abs(x) < 0.5 && Math.abs(y) < 0.5) {
-                  levelBubble.style.background = '#00ff00';
-                  levelContainer.style.borderColor = '#00ff00';
-              } else {
-                  levelBubble.style.background = 'rgba(255,255,255,0.8)';
-                  levelContainer.style.borderColor = 'rgba(255,255,255,0.5)';
-              }
+      </div>
+
+      <!-- Live Controls -->
+      <div class="live-bottom-bar">
+        <button id="snap" style="width: 100%; max-width: 320px; padding: 16px; font-size: 18px; background: #007bff; color: white; border: none; border-radius: 12px; font-weight: bold; box-shadow: 0 4px 12px rgba(0,0,0,0.5); cursor: pointer;">Capture & Send</button>
+        <div id="live-status" style="font-size: 14px; min-height: 20px;"></div>
+      </div>
+    </div>
+
+    <canvas id="canvas" style="display:none;"></canvas>
+
+    <script>
+      const isSecure = window.isSecureContext === true;
+      const nativeView = document.getElementById('native-view');
+      const liveView = document.getElementById('live-view');
+      const video = document.getElementById('video');
+      const canvas = document.getElementById('canvas');
+      const snap = document.getElementById('snap');
+      const liveStatus = document.getElementById('live-status');
+      const uploadStatus = document.getElementById('upload-status');
+      const cameraInput = document.getElementById('camera-file-input');
+      const switchToNativeBtn = document.getElementById('switch-to-native');
+
+      function showNativeMode() {
+        if (video.srcObject) {
+          video.srcObject.getTracks().forEach(t => t.stop());
+          video.srcObject = null;
+        }
+        liveView.style.display = 'none';
+        nativeView.style.display = 'flex';
+      }
+
+      function showSuccessScreen() {
+        document.body.innerHTML = `
+          <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 24px; box-sizing: border-box; text-align: center; background: #121212; color: white;">
+            <div style="font-size: 68px; margin-bottom: 16px; line-height: 1;">✅</div>
+            <h1 style="font-size: 26px; font-weight: 700; margin-bottom: 10px;">Transferred to Omnix!</h1>
+            <p style="color: #a0a0a0; font-size: 15px; line-height: 1.5; margin-bottom: 32px; max-width: 320px;">
+              Your photo was successfully transferred over local Wi-Fi and processed on your computer.
+            </p>
+            <label class="shutter-btn" style="max-width: 280px; margin-bottom: 20px;">
+              <span>📷</span>
+              <span>Take Another Photo</span>
+              <input type="file" id="camera-file-input-again" accept="image/*" capture="environment" class="shutter-input">
+            </label>
+            <p style="color: #666; font-size: 13px;">You can now return to Omnix on your computer.</p>
+          </div>
+        `;
+        const againInput = document.getElementById('camera-file-input-again');
+        if (againInput) {
+          againInput.addEventListener('change', handleFileInput);
+        }
+      }
+
+      function uploadBase64(b64Data, statusEl) {
+        if (statusEl) {
+          const sizeKb = Math.round(b64Data.length * 0.75 / 1024);
+          statusEl.innerHTML = `<span style="color: #4CAF50; font-weight: 600;">Uploading to Omnix (${sizeKb} KB)...</span>`;
+        }
+
+        fetch('/upload_b64', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image_b64: b64Data })
+        })
+        .then(res => {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return res.json();
+        })
+        .then(data => {
+          if (data.status === "error") throw new Error(data.message || "Upload error");
+          showSuccessScreen();
+        })
+        .catch(err => {
+          if (statusEl) {
+            statusEl.innerHTML = `<span style="color: #ff5252; font-weight: bold;">Upload error: ${err.message}</span><br><small style="color: #aaa;">Tap above to try again.</small>`;
           }
-          
-          levelBtn.addEventListener('click', () => {
-              if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
-                  DeviceMotionEvent.requestPermission()
-                      .then(permissionState => {
-                          if (permissionState === 'granted') {
-                              window.addEventListener('devicemotion', handleMotion);
-                              levelContainer.style.display = 'block';
-                              levelBtn.style.display = 'none';
-                          }
-                      }).catch(console.error);
-              } else {
+        });
+      }
+
+      function handleFileInput(evt) {
+        const file = (evt.target && evt.target.files && evt.target.files[0]) ||
+                     (cameraInput && cameraInput.files && cameraInput.files[0]);
+        if (!file) return;
+
+        const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
+        if (uploadStatus) {
+          uploadStatus.innerHTML = `<span style="color: #ffc107;">Reading & optimizing photo (${sizeMb} MB)...</span>`;
+        }
+
+        const reader = new FileReader();
+        reader.onerror = function() {
+          if (uploadStatus) uploadStatus.innerHTML = `<span style="color: #ff5252;">Error reading photo. Please try again.</span>`;
+        };
+        reader.onload = function(e) {
+          const rawDataUrl = e.target.result;
+          const img = new Image();
+          img.onload = function() {
+            try {
+              // High resolution scale preserving crisp philatelic detail (max 2560px)
+              const maxDim = 2560;
+              let w = img.naturalWidth || img.width;
+              let h = img.naturalHeight || img.height;
+              if (w > maxDim || h > maxDim) {
+                if (w > h) {
+                  h = Math.round(h * (maxDim / w));
+                  w = maxDim;
+                } else {
+                  w = Math.round(w * (maxDim / h));
+                  h = maxDim;
+                }
+              }
+              const c = document.createElement('canvas');
+              c.width = w;
+              c.height = h;
+              const ctx = c.getContext('2d');
+              ctx.drawImage(img, 0, 0, w, h);
+              const optimizedDataUrl = c.toDataURL("image/jpeg", 0.90);
+              uploadBase64(optimizedDataUrl, uploadStatus);
+            } catch (err) {
+              uploadBase64(rawDataUrl, uploadStatus);
+            }
+          };
+          img.onerror = function() {
+            uploadBase64(rawDataUrl, uploadStatus);
+          };
+          img.src = rawDataUrl;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      if (cameraInput) {
+        cameraInput.addEventListener('change', handleFileInput);
+      }
+      if (switchToNativeBtn) {
+        switchToNativeBtn.addEventListener('click', showNativeMode);
+      }
+
+      // Initialize based on Secure Context status
+      if (!isSecure) {
+        // Plain HTTP over local Wi-Fi -> Directly use native camera capture without delays
+        showNativeMode();
+      } else if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        // Secure context (HTTPS tunnel or localhost) -> Try live camera stream
+        navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: "environment",
+            width: { ideal: 1920 },
+            height: { ideal: 1080 }
+          }
+        })
+        .then(stream => {
+          video.srcObject = stream;
+          liveView.style.display = 'block';
+          nativeView.style.display = 'none';
+        })
+        .catch(err => {
+          showNativeMode();
+        });
+      } else {
+        showNativeMode();
+      }
+
+      // Spirit Level Logic for Live Viewfinder
+      const levelBtn = document.getElementById('enable-level');
+      const levelContainer = document.getElementById('level-container');
+      const levelBubble = document.getElementById('level-bubble');
+
+      function handleMotion(event) {
+        let ag = event.accelerationIncludingGravity;
+        if (!ag || ag.x === null) return;
+        let x = Math.max(-5, Math.min(5, ag.x));
+        let y = Math.max(-5, Math.min(5, ag.y));
+        let bx = 50 + (x * 10);
+        let by = 50 + (y * -10);
+        levelBubble.style.left = bx + '%';
+        levelBubble.style.top = by + '%';
+        if (Math.abs(x) < 0.5 && Math.abs(y) < 0.5) {
+          levelBubble.style.background = '#00ff00';
+          levelContainer.style.borderColor = '#00ff00';
+        } else {
+          levelBubble.style.background = 'rgba(255,255,255,0.8)';
+          levelContainer.style.borderColor = 'rgba(255,255,255,0.5)';
+        }
+      }
+
+      if (levelBtn) {
+        levelBtn.addEventListener('click', () => {
+          if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+            DeviceMotionEvent.requestPermission()
+              .then(state => {
+                if (state === 'granted') {
                   window.addEventListener('devicemotion', handleMotion);
                   levelContainer.style.display = 'block';
                   levelBtn.style.display = 'none';
-              }
-          });
-          
-          function handleFallbackUpload(evt) {
-              const file = (evt.target && evt.target.files && evt.target.files[0]) || 
-                           (document.getElementById('fallback-file') && document.getElementById('fallback-file').files && document.getElementById('fallback-file').files[0]);
-              if (!file) return;
-              
-              const statusEl = document.getElementById('fallback-status') || status;
-              const sizeKb = Math.round(file.size / 1024);
-              if (statusEl) statusEl.innerHTML = `<span style="color: #ffc107;">Reading photo (${sizeKb} KB)...</span>`;
-
-              function doUpload(b64Data) {
-                  const b64Kb = Math.round(b64Data.length * 0.75 / 1024);
-                  if (statusEl) statusEl.innerHTML = `<span style="color: #4CAF50;">Uploading to Omnix (${b64Kb} KB)...</span>`;
-                  fetch('/upload_b64', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ image_b64: b64Data })
-                  })
-                  .then(res => {
-                      if (!res.ok) throw new Error("HTTP " + res.status);
-                      return res.json();
-                  })
-                  .then(data => {
-                      if (data.status === "error") throw new Error(data.message || "Upload processing error");
-                      document.body.innerHTML = `
-                          <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; background: #111; color: white; padding: 24px; box-sizing: border-box; text-align: center;">
-                              <h1 style="color: #4CAF50; font-size: 64px; margin: 0;">✅</h1>
-                              <h2 style="margin-top: 20px;">Success!</h2>
-                              <p style="color: #888; margin-top: 10px;">The image has been securely transferred to Omnix.</p>
-                              <p style="color: #888;">You can now safely close this tab.</p>
-                          </div>
-                      `;
-                  })
-                  .catch(err => {
-                      if (statusEl) statusEl.innerHTML = "<span style='color: #ff5252; font-weight: bold;'>Upload error: " + err.message + "</span><br><br><small>Tap button to try again.</small>";
-                  });
-              }
-
-              try {
-                  const reader = new FileReader();
-                  reader.onerror = function() {
-                      if (statusEl) statusEl.innerHTML = "<span style='color: #ff5252;'>Error reading file. Please try again.</span>";
-                  };
-                  reader.onload = function(e) {
-                      const rawDataUrl = e.target.result;
-                      if (statusEl) statusEl.innerHTML = `<span style="color: #ffc107;">Optimizing photo...</span>`;
-                      const img = new Image();
-                      img.onload = function() {
-                          try {
-                              const maxDim = 1280;
-                              let w = img.naturalWidth || img.width;
-                              let h = img.naturalHeight || img.height;
-                              if (w > maxDim || h > maxDim) {
-                                  if (w > h) {
-                                      h = Math.round(h * (maxDim / w));
-                                      w = maxDim;
-                                  } else {
-                                      w = Math.round(w * (maxDim / h));
-                                      h = maxDim;
-                                  }
-                              }
-                              const c = document.createElement('canvas');
-                              c.width = w;
-                              c.height = h;
-                              const ctx = c.getContext('2d');
-                              ctx.drawImage(img, 0, 0, w, h);
-                              const resizedDataUrl = c.toDataURL("image/jpeg", 0.88);
-                              doUpload(resizedDataUrl);
-                          } catch (canvasErr) {
-                              doUpload(rawDataUrl);
-                          }
-                      };
-                      img.onerror = function() {
-                          doUpload(rawDataUrl);
-                      };
-                      img.src = rawDataUrl;
-                  };
-                  reader.readAsDataURL(file);
-              } catch (err) {
-                  if (statusEl) statusEl.innerHTML = "<span style='color: #ff5252;'>Error: " + err.message + "</span>";
-              }
-          }
-
-          function showFallbackInput(msg) {
-              document.body.innerHTML = `
-                  <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 24px; box-sizing: border-box; text-align: center; background: #1a1a1a; color: white;">
-                      <div style="font-size: 64px; margin-bottom: 16px;">📷</div>
-                      <h2 style="margin: 0 0 12px 0; font-size: 24px;">Omnix Camera Capture</h2>
-                      <p style="color: #aaa; margin: 0 0 28px 0; font-size: 15px; line-height: 1.5; max-width: 320px;">
-                          Tap below to snap a photo with your phone camera. Omnix will automatically deskew and search the catalog.
-                      </p>
-                      <label style="background: #007bff; color: white; padding: 18px 36px; border-radius: 12px; font-size: 20px; font-weight: bold; cursor: pointer; display: inline-block; box-shadow: 0 4px 14px rgba(0,123,255,0.45); user-select: none; -webkit-tap-highlight-color: transparent; position: relative;">
-                          📷 Take Photo
-                          <input type="file" id="fallback-file" accept="image/*" capture="environment" style="position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px;">
-                      </label>
-                      <p id="fallback-status" style="margin-top: 24px; font-size: 15px; color: #888;"></p>
-                  </div>
-              `;
-              const fileInput = document.getElementById('fallback-file');
-              if (fileInput) {
-                  fileInput.addEventListener('change', handleFallbackUpload);
-              }
-              if (snap) snap.style.display = 'none';
-          }
-
-          if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-              navigator.mediaDevices.getUserMedia({ 
-                  video: { 
-                      facingMode: "environment",
-                      width: { ideal: 1920 },
-                      height: { ideal: 1080 }
-                  } 
-              })
-                .then(stream => { video.srcObject = stream; })
-                .catch(err => { showFallbackInput("Live camera stream unavailable."); });
-          } else {
-              showFallbackInput("Direct camera stream unsupported.");
-          }
-            
-          snap.addEventListener("click", () => {
-             status.innerHTML = "Processing...";
-             
-             // Check if browser is hiding a sideways video stream via CSS
-             let vWidth = video.videoWidth;
-             let vHeight = video.videoHeight;
-             let isScreenPortrait = window.innerHeight > window.innerWidth;
-             let isVideoLandscape = vWidth > vHeight;
-             
-             if (isScreenPortrait && isVideoLandscape) {
-                 // The camera stream is sideways! We must rotate it back to match the screen.
-                 canvas.width = vHeight;
-                 canvas.height = vWidth;
-                 let ctx = canvas.getContext('2d');
-                 ctx.translate(vHeight / 2, vWidth / 2);
-                 ctx.rotate(90 * Math.PI / 180);
-                 ctx.drawImage(video, -vWidth / 2, -vHeight / 2, vWidth, vHeight);
-             } else if (!isScreenPortrait && !isVideoLandscape) {
-                 // Screen is landscape but video is portrait
-                 canvas.width = vHeight;
-                 canvas.height = vWidth;
-                 let ctx = canvas.getContext('2d');
-                 ctx.translate(vHeight / 2, vWidth / 2);
-                 ctx.rotate(-90 * Math.PI / 180);
-                 ctx.drawImage(video, -vWidth / 2, -vHeight / 2, vWidth, vHeight);
-             } else {
-                 // Matches
-                 canvas.width = vWidth;
-                 canvas.height = vHeight;
-                 canvas.getContext('2d').drawImage(video, 0, 0, vWidth, vHeight);
-             }
-             
-             const dataURL = canvas.toDataURL("image/jpeg", 0.95); // High quality
-             
-             fetch('/upload_b64', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ image_b64: dataURL })
-             }).then(() => {
-                // Hard kill the camera
-                if (video.srcObject) {
-                    video.srcObject.getTracks().forEach(t => t.stop());
-                    video.srcObject = null;
                 }
-                
-                // Nuke the entire UI and show a massive success screen
-                document.body.innerHTML = `
-                    <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; background: #111;">
-                        <h1 style="color: #4CAF50; font-size: 64px; margin: 0;">✅</h1>
-                        <h2 style="color: white; margin-top: 20px;">Success!</h2>
-                        <p style="color: #888; margin-top: 10px;">The image has been securely transferred.</p>
-                        <p style="color: #888;">You can now safely close this tab.</p>
-                    </div>
-                `;
-             }).catch(err => { status.innerHTML = "Upload failed: " + err; });
-          });
-        </script>
-      </body>
-    </html>
-    """
+              }).catch(console.error);
+          } else {
+            window.addEventListener('devicemotion', handleMotion);
+            levelContainer.style.display = 'block';
+            levelBtn.style.display = 'none';
+          }
+        });
+      }
+
+      // Live Snap button
+      if (snap) {
+        snap.addEventListener("click", () => {
+          if (liveStatus) liveStatus.innerHTML = "Processing capture...";
+          let vWidth = video.videoWidth;
+          let vHeight = video.videoHeight;
+          let isScreenPortrait = window.innerHeight > window.innerWidth;
+          let isVideoLandscape = vWidth > vHeight;
+
+          if (isScreenPortrait && isVideoLandscape) {
+            canvas.width = vHeight;
+            canvas.height = vWidth;
+            let ctx = canvas.getContext('2d');
+            ctx.translate(vHeight / 2, vWidth / 2);
+            ctx.rotate(90 * Math.PI / 180);
+            ctx.drawImage(video, -vWidth / 2, -vHeight / 2, vWidth, vHeight);
+          } else if (!isScreenPortrait && !isVideoLandscape) {
+            canvas.width = vHeight;
+            canvas.height = vWidth;
+            let ctx = canvas.getContext('2d');
+            ctx.translate(vHeight / 2, vWidth / 2);
+            ctx.rotate(-90 * Math.PI / 180);
+            ctx.drawImage(video, -vWidth / 2, -vHeight / 2, vWidth, vHeight);
+          } else {
+            canvas.width = vWidth;
+            canvas.height = vHeight;
+            canvas.getContext('2d').drawImage(video, 0, 0, vWidth, vHeight);
+          }
+
+          const dataURL = canvas.toDataURL("image/jpeg", 0.95);
+          if (video.srcObject) {
+            video.srcObject.getTracks().forEach(t => t.stop());
+            video.srcObject = null;
+          }
+          uploadBase64(dataURL, liveStatus);
+        });
+      }
+    </script>
+  </body>
+</html>"""
     return HTMLResponse(
         content=html_content,
         headers={

@@ -33,6 +33,7 @@ import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -906,6 +907,91 @@ class ItemDetailsViewModelTest {
             assertEquals("Fix Coin", runningToolNameDuringExecution)
             assertEquals(null, customVm.state.value.runningToolName)
             assertEquals("Fixed Coin", customVm.state.value.item?.title)
+            customVm.viewModelScope.cancel()
+        }
+
+    @Test
+    fun testExecuteTool_withAiIdentification_setsActiveAiIdentificationAndDialog() =
+        runTest {
+            val item =
+                ReferenceItemModel(
+                    id = "item_ai_test",
+                    title = "Penny Black",
+                    countryName = "Great Britain",
+                )
+            referenceItemsRepository.insertReferenceItem(item)
+
+            val fakeTool =
+                org.edranor.omnix.core.domain.tools.CustomTool(
+                    id = "builtin_gemini_search",
+                    name = "Gemini AI Stamp Identifier",
+                    type = org.edranor.omnix.core.domain.tools.CustomToolType.LOCAL_PLUGIN,
+                    path = "gemini_search_bridge.py",
+                    arguments = "",
+                )
+
+            val mockExecutor =
+                object : org.edranor.omnix.feature.catalog.domain.ToolExecutor(org.edranor.omnix.core.utils.ExternalToolsLauncher()) {
+                    override suspend fun execute(
+                        tool: org.edranor.omnix.core.domain.tools.CustomTool,
+                        item: ReferenceItemModel,
+                    ): org.edranor.omnix.core.domain.tools.PluginResponse {
+                        return org.edranor.omnix.core.domain.tools.PluginResponse(
+                            success = true,
+                            action = "AI_IDENTIFY",
+                            queryImageBase64 = "data:image/jpeg;base64,abc123",
+                            aiIdentification =
+                                org.edranor.omnix.core.domain.tools.AiIdentificationData(
+                                    country = "Great Britain",
+                                    year = "1840",
+                                    denomination = "1d",
+                                    catalogNumber = "SG 1",
+                                ),
+                        )
+                    }
+                }
+
+            val settings = com.russhwolf.settings.MapSettings()
+            val settingsRepository = org.edranor.omnix.data.repository.SettingsRepository(settings)
+            val customVm =
+                ItemDetailsViewModel(
+                    referenceItemsRepository = referenceItemsRepository,
+                    categoriesRepository = categoriesRepository,
+                    dataSourcesRepository = dataSourcesRepository,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            org.edranor.omnix.data.repository.DatabaseSettingsRepository(database, testDispatcher),
+                            settingsRepository,
+                        ),
+                    executeToolUseCase =
+                        org.edranor.omnix.feature.catalog.domain.usecase.ExecuteToolUseCase(
+                            mockExecutor,
+                            referenceItemsRepository,
+                            null,
+                        ),
+                )
+
+            customVm.processIntent(ItemDetailsViewModel.Intent.LoadItem("item_ai_test"))
+            advanceUntilIdle()
+
+            assertNull(customVm.state.value.activeAiIdentification)
+            assertFalse(customVm.state.value.showAiIdentificationDialog)
+
+            customVm.processIntent(ItemDetailsViewModel.Intent.ExecuteTool(fakeTool))
+            advanceUntilIdle()
+
+            assertTrue(customVm.state.value.showAiIdentificationDialog)
+            assertEquals("Great Britain", customVm.state.value.activeAiIdentification?.country)
+            assertEquals("SG 1", customVm.state.value.activeAiIdentification?.catalogNumber)
+            assertEquals("data:image/jpeg;base64,abc123", customVm.state.value.aiQueryImageBase64)
+
+            // Dismiss dialog
+            customVm.processIntent(ItemDetailsViewModel.Intent.DismissAiIdentificationDialog)
+            advanceUntilIdle()
+
+            assertFalse(customVm.state.value.showAiIdentificationDialog)
+            assertNull(customVm.state.value.activeAiIdentification)
+
             customVm.viewModelScope.cancel()
         }
 
