@@ -280,6 +280,7 @@ def capture_mobile_photo() -> np.ndarray:
         # Import UI endpoint from capture_image
         import capture_image
         bridge_app.get("/")(capture_image.get_ui)
+        bridge_app.get("/tunnel_url")(capture_image.get_tunnel_url)
 
         @bridge_app.post("/upload_b64")
         async def upload_b64(data: ImageData):

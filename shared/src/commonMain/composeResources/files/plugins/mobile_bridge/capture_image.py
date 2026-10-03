@@ -170,7 +170,7 @@ def get_ui():
       
       /* --- Native Camera Capture View (Offline & Local Wi-Fi HTTP) --- */
       #native-view {
-        display: flex;
+        display: none;
         flex-direction: column;
         align-items: center;
         justify-content: center;
@@ -259,7 +259,7 @@ def get_ui():
       
       /* --- Live Viewfinder (Secure Context / HTTPS Tunnel) --- */
       #live-view {
-        display: none;
+        display: block;
         position: fixed;
         top: 0; left: 0; width: 100%; height: 100%;
         background: #000;
@@ -301,51 +301,31 @@ def get_ui():
   </head>
   <body>
 
-    <!-- 1. Offline & Local Wi-Fi Native Camera Capture View -->
-    <div id="native-view">
-      <div class="badge">
-        <span class="badge-dot"></span>
-        <span>Local Wi-Fi • Offline & Private</span>
-      </div>
-      <div class="icon-hero">📷</div>
-      <h1 class="title">Omnix Camera Scanner</h1>
-      <p class="subtitle">
-        Connected to Omnix on your computer. Tap below to snap your stamp or coin with your native phone camera.
-      </p>
-
-      <label class="shutter-btn" id="main-shutter-btn">
-        <span>📷</span>
-        <span>Take Photo</span>
-        <input type="file" id="camera-file-input" accept="image/*" capture="environment" class="shutter-input">
-      </label>
-
-      <div class="status-box" id="upload-status"></div>
-    </div>
-
-    <!-- 2. Live Stream Viewfinder View (When running over HTTPS tunnel or localhost) -->
+    <!-- 1. Live Stream Viewfinder View (Default Primary View) -->
     <div id="live-view">
       <video id="video" autoplay playsinline></video>
       
       <!-- Rule of Thirds Alignment Grid -->
-      <div style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5;">
-        <div style="position: absolute; top: 33.33%; left: 0; width: 100%; height: 1px; background: rgba(255,255,255,0.3);"></div>
-        <div style="position: absolute; top: 66.66%; left: 0; width: 100%; height: 1px; background: rgba(255,255,255,0.3);"></div>
-        <div style="position: absolute; left: 33.33%; top: 0; width: 1px; height: 100%; background: rgba(255,255,255,0.3);"></div>
-        <div style="position: absolute; left: 66.66%; top: 0; width: 1px; height: 100%; background: rgba(255,255,255,0.3);"></div>
+      <div id="grid-overlay" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5;">
+        <div style="position: absolute; top: 33.33%; left: 0; width: 100%; height: 1px; background: rgba(255,255,255,0.35);"></div>
+        <div style="position: absolute; top: 66.66%; left: 0; width: 100%; height: 1px; background: rgba(255,255,255,0.35);"></div>
+        <div style="position: absolute; left: 33.33%; top: 0; width: 1px; height: 100%; background: rgba(255,255,255,0.35);"></div>
+        <div style="position: absolute; left: 66.66%; top: 0; width: 1px; height: 100%; background: rgba(255,255,255,0.35);"></div>
       </div>
 
       <!-- Spirit Level Overlay -->
-      <div id="level-container" style="display: none; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 60px; height: 60px; border: 2px solid rgba(255,255,255,0.5); border-radius: 50%; z-index: 6; pointer-events: none; box-shadow: 0 0 10px rgba(0,0,0,0.5);">
-        <div style="position: absolute; top: 50%; left: 10%; right: 10%; height: 1px; background: rgba(255,255,255,0.5);"></div>
-        <div style="position: absolute; left: 50%; top: 10%; bottom: 10%; width: 1px; background: rgba(255,255,255,0.5);"></div>
-        <div id="level-bubble" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 16px; height: 16px; background: rgba(255,255,255,0.8); border-radius: 50%; transition: top 0.1s, left 0.1s; box-shadow: 0 2px 4px rgba(0,0,0,0.5);"></div>
+      <div id="level-container" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 70px; height: 70px; border: 2px solid rgba(255,255,255,0.5); border-radius: 50%; z-index: 6; pointer-events: none; box-shadow: 0 0 12px rgba(0,0,0,0.6);">
+        <div style="position: absolute; top: 50%; left: 8%; right: 8%; height: 1px; background: rgba(255,255,255,0.5);"></div>
+        <div style="position: absolute; left: 50%; top: 8%; bottom: 8%; width: 1px; background: rgba(255,255,255,0.5);"></div>
+        <div id="level-bubble" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 18px; height: 18px; background: rgba(255,255,255,0.85); border-radius: 50%; transition: top 0.08s, left 0.08s; box-shadow: 0 2px 5px rgba(0,0,0,0.6);"></div>
       </div>
 
       <!-- Live Header -->
       <div class="live-header">
         <span style="font-weight: 700; font-size: 16px;">Omnix Live Scanner</span>
-        <div style="display: flex; gap: 8px;">
-          <button id="enable-level" style="padding: 5px 10px; font-size: 13px; background: #28a745; color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer;">Level</button>
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <button id="enable-level" style="padding: 6px 12px; font-size: 13px; background: #28a745; color: white; border: none; border-radius: 8px; font-weight: 600; cursor: pointer;">📐 Level: ON</button>
+          <button id="toggle-grid" style="padding: 6px 12px; font-size: 13px; background: rgba(255,255,255,0.2); color: white; border: 1px solid rgba(255,255,255,0.3); border-radius: 8px; font-weight: 600; cursor: pointer;">Grid: ON</button>
           <button id="switch-to-native" class="switch-mode-btn">Native Cam</button>
         </div>
       </div>
@@ -355,6 +335,31 @@ def get_ui():
         <button id="snap" style="width: 100%; max-width: 320px; padding: 16px; font-size: 18px; background: #007bff; color: white; border: none; border-radius: 12px; font-weight: bold; box-shadow: 0 4px 12px rgba(0,0,0,0.5); cursor: pointer;">Capture & Send</button>
         <div id="live-status" style="font-size: 14px; min-height: 20px;"></div>
       </div>
+    </div>
+
+    <!-- 2. Native Camera Capture Fallback (Offline / Insecure Context) -->
+    <div id="native-view" style="display: none;">
+      <div class="badge">
+        <span class="badge-dot"></span>
+        <span>Local Wi-Fi Offline Mode</span>
+      </div>
+      <div class="icon-hero">📷</div>
+      <h1 class="title">Omnix Camera Scanner</h1>
+      <p class="subtitle">
+        Connected to Omnix on your computer. Tap below to snap your collectible with your phone camera.
+      </p>
+
+      <label class="shutter-btn" id="main-shutter-btn">
+        <span>📷</span>
+        <span>Take Photo</span>
+        <input type="file" id="camera-file-input" accept="image/*" capture="environment" class="shutter-input">
+      </label>
+
+      <button id="try-live-btn" style="margin-top: 14px; background: transparent; border: 1px solid rgba(255,255,255,0.25); color: #aaa; padding: 8px 16px; border-radius: 8px; font-size: 13px; cursor: pointer;">
+        Try Live Viewfinder
+      </button>
+
+      <div class="status-box" id="upload-status"></div>
     </div>
 
     <canvas id="canvas" style="display:none;"></canvas>
@@ -370,6 +375,7 @@ def get_ui():
       const uploadStatus = document.getElementById('upload-status');
       const cameraInput = document.getElementById('camera-file-input');
       const switchToNativeBtn = document.getElementById('switch-to-native');
+      const tryLiveBtn = document.getElementById('try-live-btn');
 
       function showNativeMode() {
         if (video.srcObject) {
@@ -386,7 +392,7 @@ def get_ui():
             <div style="font-size: 68px; margin-bottom: 16px; line-height: 1;">✅</div>
             <h1 style="font-size: 26px; font-weight: 700; margin-bottom: 10px;">Transferred to Omnix!</h1>
             <p style="color: #a0a0a0; font-size: 15px; line-height: 1.5; margin-bottom: 32px; max-width: 320px;">
-              Your photo was successfully transferred over local Wi-Fi and processed on your computer.
+              Your photo was successfully transferred and processed on your computer.
             </p>
             <label class="shutter-btn" style="max-width: 280px; margin-bottom: 20px;">
               <span>📷</span>
@@ -486,35 +492,81 @@ def get_ui():
         switchToNativeBtn.addEventListener('click', showNativeMode);
       }
 
-      // Initialize based on Secure Context status
-      if (!isSecure) {
-        // Plain HTTP over local Wi-Fi -> Directly use native camera capture without delays
-        showNativeMode();
-      } else if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-        // Secure context (HTTPS tunnel or localhost) -> Try live camera stream
-        navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: "environment",
-            width: { ideal: 1920 },
-            height: { ideal: 1080 }
+      function startLiveStream() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          if (liveStatus) liveStatus.innerHTML = "<span style='color: #ff5252;'>Direct camera stream not supported in this browser.</span>";
+          return;
+        }
+        const constraints = [
+          { video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } } },
+          { video: { facingMode: "environment" } },
+          { video: true }
+        ];
+        function tryStream(idx) {
+          if (idx >= constraints.length) {
+            if (liveStatus) liveStatus.innerHTML = "<span style='color: #ff5252;'>Camera error. Please ensure camera permissions are allowed.</span>";
+            return;
           }
-        })
-        .then(stream => {
-          video.srcObject = stream;
-          liveView.style.display = 'block';
-          nativeView.style.display = 'none';
-        })
-        .catch(err => {
-          showNativeMode();
-        });
-      } else {
-        showNativeMode();
+          navigator.mediaDevices.getUserMedia(constraints[idx])
+            .then(stream => {
+              video.srcObject = stream;
+              video.play().catch(() => {});
+            })
+            .catch(err => {
+              console.warn("Camera constraint " + idx + " failed:", err);
+              tryStream(idx + 1);
+            });
+        }
+        tryStream(0);
       }
 
-      // Spirit Level Logic for Live Viewfinder
+      if (tryLiveBtn) {
+        tryLiveBtn.addEventListener('click', () => {
+          liveView.style.display = 'block';
+          nativeView.style.display = 'none';
+          startLiveStream();
+        });
+      }
+
+      // Initialize based on Secure Context status
+      if (!isSecure) {
+        // Plain HTTP over local Wi-Fi -> Check if secure tunnel is available and redirect!
+        fetch('/tunnel_url')
+          .then(res => res.json())
+          .then(data => {
+            if (data && data.tunnel_url) {
+              const urlParams = new URLSearchParams(window.location.search);
+              if (urlParams.get('mode') !== 'native') {
+                window.location.replace(data.tunnel_url);
+                return;
+              }
+            }
+            showNativeMode();
+          })
+          .catch(() => {
+            showNativeMode();
+          });
+      } else {
+        startLiveStream();
+      }
+
+      // Spirit Level & Grid Logic for Live Viewfinder
       const levelBtn = document.getElementById('enable-level');
       const levelContainer = document.getElementById('level-container');
       const levelBubble = document.getElementById('level-bubble');
+      const gridBtn = document.getElementById('toggle-grid');
+      const gridOverlay = document.getElementById('grid-overlay');
+      let levelActive = false;
+      let gridActive = true;
+
+      if (gridBtn && gridOverlay) {
+        gridBtn.addEventListener('click', () => {
+          gridActive = !gridActive;
+          gridOverlay.style.display = gridActive ? 'block' : 'none';
+          gridBtn.textContent = gridActive ? 'Grid: ON' : 'Grid: OFF';
+          gridBtn.style.opacity = gridActive ? '1' : '0.6';
+        });
+      }
 
       function handleMotion(event) {
         let ag = event.accelerationIncludingGravity;
@@ -528,29 +580,62 @@ def get_ui():
         if (Math.abs(x) < 0.5 && Math.abs(y) < 0.5) {
           levelBubble.style.background = '#00ff00';
           levelContainer.style.borderColor = '#00ff00';
+          levelContainer.style.boxShadow = '0 0 14px #00ff00';
         } else {
-          levelBubble.style.background = 'rgba(255,255,255,0.8)';
+          levelBubble.style.background = 'rgba(255,255,255,0.85)';
           levelContainer.style.borderColor = 'rgba(255,255,255,0.5)';
+          levelContainer.style.boxShadow = '0 0 12px rgba(0,0,0,0.6)';
+        }
+      }
+
+      function activateLevel() {
+        levelActive = true;
+        window.addEventListener('devicemotion', handleMotion);
+        levelContainer.style.display = 'block';
+        if (levelBtn) {
+          levelBtn.textContent = '📐 Level: ON';
+          levelBtn.style.background = '#28a745';
+        }
+      }
+
+      function deactivateLevel() {
+        levelActive = false;
+        window.removeEventListener('devicemotion', handleMotion);
+        levelContainer.style.display = 'none';
+        if (levelBtn) {
+          levelBtn.textContent = '📐 Level: OFF';
+          levelBtn.style.background = 'rgba(255,255,255,0.2)';
         }
       }
 
       if (levelBtn) {
         levelBtn.addEventListener('click', () => {
-          if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
-            DeviceMotionEvent.requestPermission()
-              .then(state => {
-                if (state === 'granted') {
-                  window.addEventListener('devicemotion', handleMotion);
-                  levelContainer.style.display = 'block';
-                  levelBtn.style.display = 'none';
-                }
-              }).catch(console.error);
+          if (levelActive) {
+            deactivateLevel();
           } else {
-            window.addEventListener('devicemotion', handleMotion);
-            levelContainer.style.display = 'block';
-            levelBtn.style.display = 'none';
+            if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+              DeviceMotionEvent.requestPermission()
+                .then(state => {
+                  if (state === 'granted') {
+                    activateLevel();
+                  } else {
+                    alert('Motion sensor permission was denied in your browser settings.');
+                  }
+                })
+                .catch(err => {
+                  console.error(err);
+                  activateLevel();
+                });
+            } else {
+              activateLevel();
+            }
           }
         });
+
+        // Automatically activate if no permission prompt required (e.g. Android Chrome)
+        if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission !== 'function') {
+          activateLevel();
+        }
       }
 
       // Live Snap button
@@ -601,6 +686,11 @@ def get_ui():
             "Expires": "0"
         }
     )
+
+@app.get("/tunnel_url")
+def get_tunnel_url():
+    url = getattr(app.state, "tunnel_url", None)
+    return {"tunnel_url": url}
 
 @app.post("/upload_b64")
 async def upload_b64(data: ImageData):
@@ -670,6 +760,16 @@ def main():
     elif tunnel_process:
         tunnel_process.kill()
     
+    temp_capture_path = None
+    if result_image_base64:
+        try:
+            import tempfile, time
+            temp_capture_path = os.path.join(tempfile.gettempdir(), f"omnix_mobile_{int(time.time())}.jpg")
+            with open(temp_capture_path, "wb") as f:
+                f.write(base64.b64decode(result_image_base64))
+        except Exception:
+            pass
+
     if not result_image_base64:
         response = {
             "success": False,
@@ -696,6 +796,7 @@ def main():
     
     print(json.dumps(response))
     sys.stdout.flush()
+    return temp_capture_path
 
 if __name__ == "__main__":
     main()

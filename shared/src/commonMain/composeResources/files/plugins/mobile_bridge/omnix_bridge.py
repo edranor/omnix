@@ -38,17 +38,17 @@ class BridgeUI:
         self.is_tk = True
         self.root = tk.Tk()
         self.root.title("Omnix Mobile Bridge")
-        self.root.geometry("400x500")
+        self.root.geometry("420x540")
         self.root.eval('tk::PlaceWindow . center')
         
-        self.label_status = tk.Label(self.root, text="Scan with Phone (Local Wi-Fi)", font=("Arial", 16, "bold"))
-        self.label_status.pack(pady=15)
+        self.label_status = tk.Label(self.root, text="Starting Live Scanner...", font=("Arial", 16, "bold"))
+        self.label_status.pack(pady=12)
         
-        self.label_url = tk.Label(self.root, text="Offline & Private — No HTTPS required", font=("Arial", 10), fg="#555")
-        self.label_url.pack(pady=5)
+        self.label_url = tk.Label(self.root, text="Connecting secure tunnel for live viewfinder & spirit level...", font=("Arial", 10), fg="#555")
+        self.label_url.pack(pady=4)
         
         self.qr_label = tk.Label(self.root)
-        self.qr_label.pack(pady=10)
+        self.qr_label.pack(pady=8)
         
         self.tk_img = None
 
@@ -62,10 +62,12 @@ class BridgeUI:
 
     def set_qr(self, url, img_path, local_url=None):
         if self.is_tk:
-            self.label_status.config(text="Scan with Phone (Local Wi-Fi)")
-            disp_text = f"Local Wi-Fi (Offline & Private):\n{local_url}" if local_url else ""
             if url and url != local_url:
-                disp_text += f"\n\nCloud Tunnel (Remote):\n{url}"
+                self.label_status.config(text="Scan with Phone (Live Scanner)")
+                disp_text = f"Live Viewfinder with Grid & Spirit Level:\n{url}"
+            else:
+                self.label_status.config(text="Scan with Phone (Offline Mode)")
+                disp_text = f"Local Wi-Fi (Offline Cam):\n{local_url}"
             self.label_url.config(text=disp_text)
             
             img = Image.open(img_path)
@@ -96,24 +98,26 @@ class BridgeUI:
             # 2. Display Zenity modal with instructions, local URL and cloud URL
             if shutil.which("zenity"):
                 try:
-                    tunnel_info = f"\n• <b>Cloud Tunnel (Remote):</b>\n  <span foreground='blue'><u>{url}</u></span>\n" if (url and url != local_url) else ""
+                    tunnel_info = f"\n• <b>QR 1: Live Scanner (Grid &amp; Spirit Level) [Recommended]:</b>\n  <span foreground='blue'><u>{url}</u></span>\n\n" if (url and url != local_url) else ""
+                    local_info = f"• <b>QR 2: Local Wi-Fi (Offline / Native Cam):</b>\n  <span foreground='blue'><u>{local_url}</u></span>\n" if local_url else ""
                     msg = (
                         f"<b>Omnix Mobile Camera Bridge</b>\n\n"
                         f"Scan the QR code on your screen with your smartphone:\n\n"
-                        f"• <b>Local Wi-Fi (Offline & Private):</b>\n  <span foreground='blue'><u>{local_url}</u></span>\n"
-                        f"{tunnel_info}\n"
-                        f"No HTTPS required over local Wi-Fi. Waiting for photo capture from your device..."
+                        f"{tunnel_info}"
+                        f"{local_info}\n"
+                        f"Scan QR 1 for the live camera viewfinder, alignment grid, and spirit level.\n"
+                        f"Waiting for photo capture from your device..."
                     )
                     cmd = [
                         "zenity", "--question",
                         "--title=Omnix Mobile Bridge",
                         f"--text={msg}",
-                        "--ok-label=Open Local in Browser",
+                        "--ok-label=Open Live Scanner in Browser" if (url and url != local_url) else "--ok-label=Open Local in Browser",
                         "--cancel-label=Cancel",
-                        "--width=500"
+                        "--width=520"
                     ]
                     if url and url != local_url:
-                        cmd.append(f"--extra-button=Open Tunnel in Browser")
+                        cmd.append(f"--extra-button=Open Local in Browser")
 
                     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
                     self.dialog_proc = proc
@@ -123,10 +127,10 @@ class BridgeUI:
                         res = proc.communicate()[0].strip()
                         if self._is_replacing_dialog:
                             return
-                        if res == "Open Tunnel in Browser" and url:
-                            webbrowser.open(url)
-                        elif proc.returncode == 0:
+                        if res == "Open Local in Browser" and local_url:
                             webbrowser.open(local_url)
+                        elif proc.returncode == 0:
+                            webbrowser.open(url or local_url)
                         else:
                             self._close_event.set()
 
@@ -136,7 +140,7 @@ class BridgeUI:
             else:
                 self._is_replacing_dialog = False
                 try:
-                    webbrowser.open(local_url or url)
+                    webbrowser.open(url or local_url)
                 except Exception:
                     pass
 
@@ -232,7 +236,7 @@ def start_tunnel(port):
     return None, None
 
 def generate_dual_qr(local_url, tunnel_url=None):
-    """Generates a composite side-by-side QR code image for Local Wi-Fi and Cloud Tunnel."""
+    """Generates the primary QR code: Secure Tunnel (Live Scanner) if available, otherwise Local Wi-Fi."""
     import time, glob
     from PIL import ImageDraw
     tmp_dir = os.path.expanduser("~/Documents/Omnix/tmp")
@@ -243,25 +247,20 @@ def generate_dual_qr(local_url, tunnel_url=None):
         except Exception:
             pass
 
-    qr_local = qrcode.make(local_url).resize((260, 260))
+    target_url = tunnel_url if (tunnel_url and tunnel_url != local_url) else local_url
+    qr_img = qrcode.make(target_url).resize((280, 280))
+
+    canvas = Image.new("RGB", (360, 420), "#ffffff")
+    draw = ImageDraw.Draw(canvas)
+    canvas.paste(qr_img, (40, 50))
 
     if tunnel_url and tunnel_url != local_url:
-        qr_tunnel = qrcode.make(tunnel_url).resize((260, 260))
-        canvas = Image.new("RGB", (600, 360), "#ffffff")
-        draw = ImageDraw.Draw(canvas)
-        canvas.paste(qr_local, (25, 45))
-        draw.text((35, 18), "1. Local Wi-Fi (Offline & Private)", fill="#000000")
-        draw.text((35, 315), local_url, fill="#555555")
-
-        canvas.paste(qr_tunnel, (315, 45))
-        draw.text((325, 18), "2. Cloud Tunnel (Remote 4G/5G)", fill="#000000")
-        draw.text((325, 315), tunnel_url[:36], fill="#555555")
+        draw.text((32, 18), "Live Scanner (Grid & Spirit Level)", fill="#000000")
+        draw.text((35, 345), tunnel_url[:36], fill="#0056b3")
+        draw.text((35, 375), f"Local Wi-Fi: {local_url}", fill="#777777")
     else:
-        canvas = Image.new("RGB", (320, 360), "#ffffff")
-        draw = ImageDraw.Draw(canvas)
-        canvas.paste(qr_local, (30, 45))
-        draw.text((35, 18), "Local Wi-Fi (Offline & Private)", fill="#000000")
-        draw.text((35, 315), local_url, fill="#555555")
+        draw.text((45, 18), "Local Wi-Fi (Offline Mode)", fill="#000000")
+        draw.text((45, 350), local_url, fill="#555555")
 
     img_path = os.path.join(tmp_dir, f"qrcode_{int(time.time())}.png")
     canvas.save(img_path)
@@ -289,24 +288,25 @@ def start_bridge(app):
         s.close()
     local_url = f"http://{local_ip}:{port}"
 
-    # 2. Present Local Wi-Fi QR code immediately (< 50ms, zero tunnel delay)
-    try:
-        local_img = generate_dual_qr(local_url, None)
-        ui.root.after(0, ui.set_qr, local_url, local_img, local_url)
-    except Exception:
-        pass
-
-    # 3. Establish cloud tunnel in background for remote connections
+    # 2. Establish cloud tunnel in background for secure Live Scanner (Grid & Spirit Level)
     def background_tunnel():
         try:
             url, tunnel_proc = start_tunnel(port)
             if tunnel_proc:
                 tunnel_proc_container.append(tunnel_proc)
-            if url and url != local_url:
+            if url:
+                app.state.tunnel_url = url
                 dual_img = generate_dual_qr(local_url, url)
                 ui.root.after(0, ui.set_qr, url, dual_img, local_url)
+            else:
+                local_img = generate_dual_qr(local_url, None)
+                ui.root.after(0, ui.set_qr, local_url, local_img, local_url)
         except Exception:
-            pass
+            try:
+                local_img = generate_dual_qr(local_url, None)
+                ui.root.after(0, ui.set_qr, local_url, local_img, local_url)
+            except Exception:
+                pass
         
     tunnel_thread = threading.Thread(target=background_tunnel, daemon=True)
     tunnel_thread.start()

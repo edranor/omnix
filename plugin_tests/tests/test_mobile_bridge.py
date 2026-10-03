@@ -149,6 +149,7 @@ class TestMobileBridgeCapture(unittest.TestCase):
         self.assertIn('accept="image/*"', html)
         self.assertIn("isSecureContext", html)
         self.assertIn("Local Wi-Fi", html)
+        self.assertIn("tunnel_url", html)
         self.assertIn("/upload_b64", html)
 
     def test_generate_dual_qr(self):
@@ -164,6 +165,22 @@ class TestMobileBridgeCapture(unittest.TestCase):
         p_dual = generate_dual_qr(local_url, "https://xyz.pinggy.link")
         self.assertTrue(os.path.exists(p_dual))
         self.assertGreater(os.path.getsize(p_dual), 500)
+
+    def test_get_ui_grid_and_spirit_level(self):
+        """
+        Validates that get_ui() includes the alignment grid overlay, spirit level bubble,
+        and device motion tilt detection logic.
+        """
+        response = get_ui()
+        html = response.body.decode("utf-8")
+        self.assertIn('id="grid-overlay"', html)
+        self.assertIn('id="level-container"', html)
+        self.assertIn('id="level-bubble"', html)
+        self.assertIn('id="enable-level"', html)
+        self.assertIn('id="toggle-grid"', html)
+        self.assertIn("devicemotion", html)
+        self.assertIn("accelerationIncludingGravity", html)
+        self.assertIn("handleMotion", html)
 
 if __name__ == "__main__":
     unittest.main()
