@@ -1121,4 +1121,79 @@ class ImageSimilaritySearchEngineTest {
         assertTrue(results11d[1].cartoucheSimilarity!! < 0.70)
         assertTrue(results11d[0].similarityScore > results11d[1].similarityScore)
     }
+
+    @Test
+    fun testOrbCandidatePoolGating() {
+        val basePhash = 0x1234567812345678L
+        val baseDhash = 0x7765432177654321L
+        val rng = kotlin.random.Random(99)
+        val queryOrbBytes = rng.nextBytes(25 * 32)
+
+        // Insert 30 items with increasing Hamming distances (all having matching ORB descriptors)
+        for (i in 0 until 30) {
+            val flippedBits = i
+            var phashForI = basePhash
+            for (bit in 0 until flippedBits) {
+                phashForI = phashForI xor (1L shl bit)
+            }
+
+            queries.insertReferenceItem(
+                id = "stamp_gating_$i",
+                category_id = "stamps",
+                country_id = null,
+                title = "Gating Stamp $i",
+                issue_year = 2000L,
+                issue_date = "2000-01-01",
+                issue_date_num = 20000101L,
+                face_value = "10p",
+                face_value_num = 0.10,
+                denomination_id = null,
+                data_source_id = "test",
+                data_source_item_id = "gating_$i",
+                details = "{}",
+            )
+            queries.insertImageBlob(hash = "hash_gating_$i", image_data = byteArrayOf(i.toByte()))
+            queries.insertReferenceItemImage(
+                id = "rel_gating_$i",
+                reference_item_id = "stamp_gating_$i",
+                image_hash = "hash_gating_$i",
+                original_filename = "gating_$i.jpg",
+                caption = null,
+                is_primary = 1L,
+                is_alt_image = 0L,
+                sort_order = 0L,
+            )
+            queries.insertImageIndex(
+                image_hash = "hash_gating_$i",
+                aspect_ratio = 1.0,
+                phash = phashForI,
+                dhash = baseDhash,
+                color_hist = ByteArray(256),
+                orb_descriptors = queryOrbBytes,
+                orb_keypoint_count = 25L,
+                cartouche_phash = 0L,
+                cartouche_dhash = 0L,
+            )
+        }
+
+        // Limit = 5 -> maxOrbCandidates = 25.
+        // Return 30 items with maxDistance = 35 so all 30 qualify for candidate matches.
+        val results =
+            searchEngine.findSimilar(
+                queryPhash = basePhash,
+                queryDhash = baseDhash,
+                queryAspectRatio = 1.0,
+                queryOrbDescriptors = queryOrbBytes,
+                maxDistance = 35,
+                limit = 30,
+            )
+
+        // The top 25 closest candidates should have evaluated ORB
+        assertTrue(results.size >= 26)
+        for (i in 0 until 25) {
+            assertNotNull(results[i].orbMatches)
+        }
+        // Candidates beyond the 25th closest should have skipped heavy ORB calculation
+        assertNull(results[25].orbMatches)
+    }
 }

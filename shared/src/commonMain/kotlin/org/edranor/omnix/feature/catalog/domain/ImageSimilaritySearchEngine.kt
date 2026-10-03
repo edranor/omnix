@@ -188,9 +188,11 @@ class ImageSimilaritySearchEngine(
         val itemDetails = queries.getItemsForImageHashes(candidateHashes).executeAsList()
         val detailsByHash = itemDetails.associateBy { it.image_hash }
 
+        val maxOrbCandidates = 25
         val candidateMatches = mutableListOf<ScoredEntry>()
-        for (candidate in prioritizedEntries) {
+        for ((idx, candidate) in prioritizedEntries.withIndex()) {
             val detail = detailsByHash[candidate.entry.image_hash] ?: continue
+            val orbToUse = if (idx < maxOrbCandidates) queryOrb else null
             candidateMatches.add(
                 scoreCandidate(
                     candidate = candidate,
@@ -198,7 +200,7 @@ class ImageSimilaritySearchEngine(
                     queryPhashCount = queryPhashes.size,
                     queryAspectRatio = queryAspectRatio,
                     queryFloats = queryFloats,
-                    queryOrb = queryOrb,
+                    queryOrb = orbToUse,
                     queryTokens = queryTokens,
                     queryCartouchePhash = queryCartouchePhash,
                     queryCartoucheDhash = queryCartoucheDhash,
@@ -270,10 +272,11 @@ class ImageSimilaritySearchEngine(
                 closeEntries.add(CloseCandidate(entry, pDistMinIndex, pDist, dDist))
             }
         }
-        return if (closeEntries.size > 50) {
-            closeEntries.sortedBy { it.pDist + it.dDist }.take(50)
+        val sorted = closeEntries.sortedBy { it.pDist + it.dDist }
+        return if (sorted.size > 50) {
+            sorted.take(50)
         } else {
-            closeEntries
+            sorted
         }
     }
 
