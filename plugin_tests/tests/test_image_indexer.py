@@ -39,6 +39,7 @@ from image_indexer import (
     get_index_stats,
     resolve_db_path,
     compute_stamp_cartouche_hashes,
+    segment_collectible_item,
 )
 
 class TestImageIndexer(unittest.TestCase):
@@ -377,6 +378,41 @@ class TestImageIndexer(unittest.TestCase):
         finally:
             if os.path.exists(temp_db):
                 os.remove(temp_db)
+
+    def test_adaptive_margin_segmentation(self):
+        # 1. Image on black scanner background (lid)
+        canvas_dark = np.zeros((300, 300, 3), dtype=np.uint8)
+        stamp_dark = np.ones((160, 120, 3), dtype=np.uint8) * 180
+        cv2.rectangle(stamp_dark, (10, 10), (110, 150), (200, 100, 50), -1)
+        canvas_dark[70:230, 90:210] = stamp_dark
+
+        crop_dark = segment_collectible_item(canvas_dark)
+        self.assertAlmostEqual(crop_dark.shape[0], 160, delta=4)
+        self.assertAlmostEqual(crop_dark.shape[1], 120, delta=4)
+
+        # 2. Image on bright album page
+        canvas_light = np.ones((300, 300, 3), dtype=np.uint8) * 245
+        stamp_light = np.ones((160, 120, 3), dtype=np.uint8) * 60
+        canvas_light[70:230, 90:210] = stamp_light
+
+        crop_light = segment_collectible_item(canvas_light)
+        self.assertAlmostEqual(crop_light.shape[0], 160, delta=4)
+        self.assertAlmostEqual(crop_light.shape[1], 120, delta=4)
+
+        # 3. Tightly cropped image should NOT be cropped
+        tight = np.ones((200, 150, 3), dtype=np.uint8) * 150
+        cv2.putText(tight, "OMNIX", (20, 100), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (20, 20, 20), 2)
+        crop_tight = segment_collectible_item(tight)
+        self.assertEqual(crop_tight.shape, tight.shape)
+
+        # 4. Color histogram on dark canvas should match stamp color histogram
+        hist_isolated = compute_color_histogram(stamp_dark)
+        hist_segmented = compute_color_histogram(canvas_dark)
+        f_isolated = np.frombuffer(hist_isolated, dtype=np.float32)
+        f_segmented = np.frombuffer(hist_segmented, dtype=np.float32)
+        # Cosine similarity between isolated stamp hist and segmented canvas hist should be very high (> 0.95)
+        cos_sim = float(np.dot(f_isolated, f_segmented) / (np.linalg.norm(f_isolated) * np.linalg.norm(f_segmented)))
+        self.assertGreater(cos_sim, 0.95)
 
 if __name__ == "__main__":
     unittest.main()

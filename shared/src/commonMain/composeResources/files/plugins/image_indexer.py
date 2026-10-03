@@ -82,6 +82,66 @@ def normalize_illuminant_white_balance(img_bgr: np.ndarray) -> np.ndarray:
     except Exception:
         return img_bgr
 
+def segment_collectible_item(img_bgr: np.ndarray) -> np.ndarray:
+    """Adaptive Otsu thresholding and contour analysis to isolate the collectible
+    item from scanner lids, dark background cards, or album mounts before feature extraction.
+    """
+    try:
+        if img_bgr is None or img_bgr.size == 0:
+            return img_bgr
+        h, w = img_bgr.shape[:2]
+        if h < 60 or w < 60:
+            return img_bgr
+
+        max_dim = 400
+        scale = max_dim / float(max(h, w)) if max(h, w) > max_dim else 1.0
+        sw, sh = int(w * scale), int(h * scale)
+        small = cv2.resize(img_bgr, (sw, sh), interpolation=cv2.INTER_AREA) if scale < 1.0 else img_bgr
+
+        gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+        blurred = cv2.GaussianBlur(gray, (7, 7), 0)
+        img_area = sw * sh
+
+        # Sample border pixels (thickness 4% or min 2px)
+        border_t = max(2, int(min(sw, sh) * 0.02))
+        top_b = blurred[0:border_t, :]
+        bot_b = blurred[-border_t:, :]
+        left_b = blurred[:, 0:border_t]
+        right_b = blurred[:, -border_t:]
+        border_pixels = np.concatenate([top_b.flatten(), bot_b.flatten(), left_b.flatten(), right_b.flatten()])
+        border_median = float(np.median(border_pixels))
+        border_std = float(np.std(border_pixels))
+
+        # If borders are high variance (non-uniform background), the image is already tightly cropped
+        if border_std > 38.0:
+            return img_bgr
+
+        open_k = cv2.getStructuringElement(cv2.MORPH_RECT, (7, 7))
+        opened = cv2.morphologyEx(blurred, cv2.MORPH_OPEN, open_k)
+
+        modes = [cv2.THRESH_BINARY, cv2.THRESH_BINARY_INV] if border_median < 128 else [cv2.THRESH_BINARY_INV, cv2.THRESH_BINARY]
+        for mode in modes:
+            _, thresh = cv2.threshold(opened, 0, 255, mode + cv2.THRESH_OTSU)
+            close_k = cv2.getStructuringElement(cv2.MORPH_RECT, (11, 11))
+            mask = cv2.morphologyEx(thresh, cv2.MORPH_CLOSE, close_k)
+            cnts, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+            valid = [c for c in cnts if (img_area * 0.10) < cv2.contourArea(c) < (img_area * 0.92)]
+            if valid:
+                best_c = max(valid, key=cv2.contourArea)
+                sx, sy, sw_box, sh_box = cv2.boundingRect(best_c)
+                margin_x = min(sx, sw - (sx + sw_box))
+                margin_y = min(sy, sh - (sy + sh_box))
+                if (sw_box * sh_box < img_area * 0.92) and (margin_x > 2 or margin_y > 2):
+                    orig_x = max(0, int(sx / scale))
+                    orig_y = max(0, int(sy / scale))
+                    orig_w = min(w - orig_x, int(sw_box / scale))
+                    orig_h = min(h - orig_y, int(sh_box / scale))
+                    if orig_w > 30 and orig_h > 30:
+                        return img_bgr[orig_y:orig_y + orig_h, orig_x:orig_x + orig_w]
+        return img_bgr
+    except Exception:
+        return img_bgr
+
 def get_central_design_crop(img_bgr: np.ndarray, margin_ratio: float = 0.08) -> np.ndarray:
     """Extracts central stamp design area, excluding outer perforations and paper margins."""
     h, w = img_bgr.shape[:2]
@@ -124,12 +184,13 @@ def auto_orient_stamp(img_bgr: np.ndarray) -> np.ndarray:
 
 def compute_color_histogram(img_bgr: np.ndarray) -> bytes:
     """Computes a normalized 4x4x4 3D HSV color histogram (64 bins, 256 bytes)
-    with illuminant white balance and central design sampling.
+    with adaptive item segmentation, illuminant white balance and central design sampling.
     """
     if img_bgr is None or img_bgr.size == 0:
         return np.zeros(64, dtype=np.float32).tobytes()
 
-    balanced = normalize_illuminant_white_balance(img_bgr)
+    segmented = segment_collectible_item(img_bgr)
+    balanced = normalize_illuminant_white_balance(segmented)
     design = get_central_design_crop(balanced, margin_ratio=0.08)
 
     hsv = cv2.cvtColor(design, cv2.COLOR_BGR2HSV)

@@ -37,6 +37,7 @@ try:
         compute_orb_features,
         auto_orient_stamp,
         compute_stamp_cartouche_hashes,
+        segment_collectible_item,
     )
 except ImportError:
     from .image_indexer import (
@@ -47,11 +48,19 @@ except ImportError:
         compute_orb_features,
         auto_orient_stamp,
         compute_stamp_cartouche_hashes,
+        segment_collectible_item,
     )
 
 def extract_stamp_candidates(img_bgr: np.ndarray) -> list:
     """Extracts candidate image crops (e.g. segmented stamp vs full frame)."""
     candidates = [img_bgr]
+    try:
+        segmented = segment_collectible_item(img_bgr)
+        if segmented is not img_bgr and segmented.size > 0 and segmented.shape != img_bgr.shape:
+            candidates.append(segmented)
+            return candidates
+    except Exception:
+        pass
     try:
         h, w = img_bgr.shape[:2]
         max_dim = 600
