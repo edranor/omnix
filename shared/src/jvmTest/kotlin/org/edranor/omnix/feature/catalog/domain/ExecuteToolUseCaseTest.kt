@@ -530,4 +530,30 @@ class ExecuteToolUseCaseTest {
         assertNotNull(output)
         assertTrue(output.contains("{\"success\": true}"))
     }
+
+    @Test
+    fun testRepeatVisualSearch() =
+        runTest {
+            val searchEngine = ImageSimilaritySearchEngine(database)
+            val customUseCase =
+                ExecuteToolUseCase(
+                    toolExecutor = toolExecutor,
+                    repository = repository,
+                    imageSimilaritySearchEngine = searchEngine,
+                )
+
+            val payload =
+                org.edranor.omnix.feature.catalog.domain.VisualSearchPayload(
+                    queryImageBase64 = "data:image/jpeg;base64,YWJj",
+                    queryPhash = 12345678L,
+                    queryDhash = 87654321L,
+                    matches = emptyList(),
+                )
+
+            val repeated = customUseCase.repeatVisualSearch(payload)
+            assertNotNull(repeated)
+            assertEquals(12345678L, repeated.queryPhash)
+            assertEquals(87654321L, repeated.queryDhash)
+            assertEquals("data:image/jpeg;base64,YWJj", repeated.queryImageBase64)
+        }
 }

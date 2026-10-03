@@ -116,5 +116,26 @@ class TestMobileBridgeCapture(unittest.TestCase):
         self.assertGreater(ch, 260)
         self.assertLess(ch, 450)
 
+    def test_process_image_preserves_stamp_white_border_when_filling_frame(self):
+        """
+        Regression test: When a stamp is photographed closely and takes > 55% of the frame,
+        its white perforated border must NOT be trimmed off by falsely treating the stamp as a backing card.
+        """
+        canvas = np.full((800, 1000, 3), (40, 80, 40), dtype=np.uint8)
+        # Stamp paper (white) taking 60% of frame (600x800)
+        stamp_paper = np.full((600, 800, 3), (240, 240, 240), dtype=np.uint8)
+        # Inner printed vignette taking 70% of stamp area
+        cv2.rectangle(stamp_paper, (60, 50), (740, 550), (100, 40, 120), -1)
+        canvas[100:700, 100:900] = stamp_paper
+
+        _, buf = cv2.imencode(".jpg", canvas)
+        cropped = process_image(buf.tobytes())
+
+        self.assertIsNotNone(cropped)
+        ch, cw = cropped.shape[:2]
+        # Full stamp paper dimensions (~800x600) must be preserved, not trimmed to the inner vignette (~680x500)
+        self.assertGreater(cw, 750, f"Expected full stamp width ~800, got {cw}")
+        self.assertGreater(ch, 550, f"Expected full stamp height ~600, got {ch}")
+
 if __name__ == "__main__":
     unittest.main()

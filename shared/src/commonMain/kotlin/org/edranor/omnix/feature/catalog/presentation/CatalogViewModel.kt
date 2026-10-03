@@ -355,6 +355,14 @@ class CatalogViewModel(
                 )
             is CatalogIntent.SetVisualSearchResults -> reduce(CatalogAction.SetVisualSearchResults(intent.payload))
             is CatalogIntent.ClearVisualSearchResults -> reduce(CatalogAction.SetVisualSearchResults(null))
+            is CatalogIntent.RepeatVisualSearch -> {
+                val currentPayload = _state.value.visualSearchResults ?: return
+                val coordinator = customToolActionCoordinator ?: return
+                val updatedPayload = coordinator.repeatVisualSearch(currentPayload)
+                if (updatedPayload != null) {
+                    reduce(CatalogAction.SetVisualSearchResults(updatedPayload))
+                }
+            }
         }
     }
 

@@ -110,14 +110,15 @@ fun VisualSearchResultsDialog(
     onClearSearch: (() -> Unit)? = null,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     onNewSearch: (() -> Unit)? = null,
+    onRepeatSearch: (() -> Unit)? = null,
 ) {
     var queryBitmap by remember(payload.queryImageBase64) { mutableStateOf<ImageBitmap?>(null) }
     var showLowConfidence by remember { mutableStateOf(false) }
 
-    val defaultColorWeight = 0.40f
+    val defaultColorWeight = 0.25f
     val defaultGeomWeight = 0.35f
-    val defaultTextWeight = 0.15f
-    val defaultOrbWeight = 0.10f
+    val defaultTextWeight = 0.20f
+    val defaultOrbWeight = 0.20f
 
     var colorWeight by remember { mutableStateOf(defaultColorWeight) }
     var geomWeight by remember { mutableStateOf(defaultGeomWeight) }
@@ -141,7 +142,8 @@ fun VisualSearchResultsDialog(
                     val dhashSim = 1.0 - (match.dhashDistance.toDouble() / 64.0)
                     val geomSim = (phashSim * 0.60) + (dhashSim * 0.40)
                     val colSim = match.colorSimilarity ?: geomSim
-                    val orbSim = match.orbMatches?.let { (it.toDouble() / 25.0).coerceIn(0.0, 1.0) } ?: 0.0
+                    val hasOrb = match.orbMatches != null
+                    val orbSim = org.edranor.omnix.feature.catalog.domain.computeOrbSimilarity(match.orbMatches, hasOrb) ?: 0.0
                     val cartSim = match.cartoucheSimilarity ?: match.textSimilarity
 
                     val gw = geomWeight.toDouble()
@@ -150,7 +152,6 @@ fun VisualSearchResultsDialog(
                     val tw = textWeight.toDouble()
 
                     val hasCart = match.cartoucheSimilarity != null || match.textSimilarity != null
-                    val hasOrb = match.orbMatches != null
 
                     val weightedBase =
                         (geomSim * gw) +
@@ -164,22 +165,31 @@ fun VisualSearchResultsDialog(
                             (if (hasOrb) ow else 0.0) +
                             (if (hasCart && cartSim != null) tw else 0.0)
 
-                    val score = if (totalWeight > 0.0) (weightedBase / totalWeight).coerceIn(0.0, 1.0) else geomSim
+                    val baseScore = if (totalWeight > 0.0) (weightedBase / totalWeight).coerceIn(0.0, 1.0) else geomSim
+                    val colorPenalty =
+                        when {
+                            match.colorSimilarity == null || match.colorSimilarity >= 0.20 -> 1.0
+                            orbSim >= 0.70 -> 1.0
+                            match.colorSimilarity < 0.10 -> 0.65 + (match.colorSimilarity / 0.10) * 0.15
+                            else -> 0.80 + ((match.colorSimilarity - 0.10) / 0.10) * 0.20
+                        }
+                    val finalScore = (baseScore * colorPenalty).coerceIn(0.0, 1.0)
 
-                    match.copy(similarityScore = score)
+                    match.copy(similarityScore = finalScore)
                 }.sortedByDescending { it.similarityScore }
             }
         }
 
+    val highConfidenceThreshold = 0.70
     val highConfidenceMatches =
         remember(dynamicallyRankedMatches) {
-            dynamicallyRankedMatches.filter { it.similarityScore >= 0.70 }
+            dynamicallyRankedMatches.filter { it.similarityScore >= highConfidenceThreshold }
         }
     val lowConfidenceMatches =
         remember(dynamicallyRankedMatches) {
-            dynamicallyRankedMatches.filter { it.similarityScore < 0.70 }
+            dynamicallyRankedMatches.filter { it.similarityScore < highConfidenceThreshold }
         }
-    val displayedMatches = if (showLowConfidence) dynamicallyRankedMatches else highConfidenceMatches
+    val displayedMatches = if (showLowConfidence || highConfidenceMatches.isEmpty()) dynamicallyRankedMatches else highConfidenceMatches
 
     LaunchedEffect(payload.queryImageBase64) {
         val b64 = payload.queryImageBase64
@@ -234,7 +244,8 @@ fun VisualSearchResultsDialog(
                             val subtitleText =
                                 when {
                                     payload.matches.isEmpty() -> "0 candidate match(es) found in catalog"
-                                    showLowConfidence -> "${payload.matches.size} candidate match(es) (all confidence levels)"
+                                    showLowConfidence || highConfidenceMatches.isEmpty() ->
+                                        "${payload.matches.size} candidate match(es) (all confidence levels)"
                                     highConfidenceMatches.isNotEmpty() && lowConfidenceMatches.isNotEmpty() ->
                                         "${highConfidenceMatches.size} match(es) ≥ 70% • ${lowConfidenceMatches.size} low-confidence hidden"
                                     highConfidenceMatches.isNotEmpty() ->
@@ -250,28 +261,6 @@ fun VisualSearchResultsDialog(
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (onNewSearch != null) {
-                            OutlinedButton(
-                                onClick = onNewSearch,
-                                modifier = Modifier.padding(end = 8.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.ImageSearch,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Load Another Image")
-                            }
-                        }
-                        if (onClearSearch != null) {
-                            OutlinedButton(
-                                onClick = onClearSearch,
-                                modifier = Modifier.padding(end = 8.dp),
-                            ) {
-                                Text("Clear Search")
-                            }
-                        }
                         IconButton(onClick = onDismiss) {
                             Icon(Icons.Default.Close, contentDescription = "Close")
                         }
@@ -337,37 +326,22 @@ fun VisualSearchResultsDialog(
 
                             Spacer(modifier = Modifier.height(12.dp))
 
-                            // Hashes metadata
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Text(
-                                    text = "DCT pHash:",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Text(
-                                    text = "0x" + payload.queryPhash.toULong().toString(16).padStart(16, '0'),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontFamily = FontFamily.Monospace,
-                                )
-
-                                Spacer(modifier = Modifier.height(2.dp))
-
-                                Text(
-                                    text = "Gradient dHash:",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Text(
-                                    text = "0x" + payload.queryDhash.toULong().toString(16).padStart(16, '0'),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontFamily = FontFamily.Monospace,
-                                )
+                            if (onNewSearch != null) {
+                                OutlinedButton(
+                                    onClick = onNewSearch,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.ImageSearch,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Load Another Image")
+                                }
                             }
 
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(16.dp))
 
                             // Advanced Weight Tuning Card
                             OutlinedCard(
@@ -468,20 +442,6 @@ fun VisualSearchResultsDialog(
                                     }
                                 }
                             }
-
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            if (onFilterCatalog != null && displayedMatches.isNotEmpty()) {
-                                Button(
-                                    onClick = {
-                                        onFilterCatalog(displayedMatches.map { it.itemId })
-                                        onDismiss()
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Text("Filter Catalog (${displayedMatches.size})")
-                                }
-                            }
                         }
                     }
 
@@ -495,7 +455,7 @@ fun VisualSearchResultsDialog(
                             ) {
                                 Text(
                                     text =
-                                        if (showLowConfidence) {
+                                        if (showLowConfidence || highConfidenceMatches.isEmpty()) {
                                             "Showing all ${payload.matches.size} candidate(s)"
                                         } else {
                                             "${highConfidenceMatches.size} match(es) ≥ 70% confidence"
@@ -504,19 +464,21 @@ fun VisualSearchResultsDialog(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
 
-                                FilterChip(
-                                    selected = showLowConfidence,
-                                    onClick = { showLowConfidence = !showLowConfidence },
-                                    label = {
-                                        Text(
-                                            if (showLowConfidence) {
-                                                "Hide < 70%"
-                                            } else {
-                                                "Show < 70% (${lowConfidenceMatches.size})"
-                                            },
-                                        )
-                                    },
-                                )
+                                if (highConfidenceMatches.isNotEmpty() && lowConfidenceMatches.isNotEmpty()) {
+                                    FilterChip(
+                                        selected = showLowConfidence,
+                                        onClick = { showLowConfidence = !showLowConfidence },
+                                        label = {
+                                            Text(
+                                                if (showLowConfidence) {
+                                                    "Hide < 70%"
+                                                } else {
+                                                    "Show < 70% (${lowConfidenceMatches.size})"
+                                                },
+                                            )
+                                        },
+                                    )
+                                }
                             }
                         }
 
@@ -782,39 +744,35 @@ private fun VisualMatchCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    if (!match.countryName.isNullOrBlank()) {
-                        Text(
-                            text = "• ${match.countryName}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
                 }
 
                 Spacer(modifier = Modifier.height(4.dp))
 
                 val detailsText =
                     buildString {
-                        append("pDist: ${match.phashDistance} bits, dDist: ${match.dhashDistance} bits")
+                        val phashSim = 1.0 - (match.phashDistance.toDouble() / 64.0)
+                        val dhashSim = 1.0 - (match.dhashDistance.toDouble() / 64.0)
+                        val geomPct = (((phashSim * 0.60) + (dhashSim * 0.40)) * 100.0).toInt().coerceIn(0, 100)
+                        append("Geometry: $geomPct%")
                         if (match.colorSimilarity != null) {
-                            val colPct = (match.colorSimilarity * 100.0).toInt()
-                            append(", color: $colPct%")
+                            val colPct = (match.colorSimilarity * 100.0).toInt().coerceIn(0, 100)
+                            append("  •  Color: $colPct%")
                         }
                         if (match.orbMatches != null) {
-                            append(", ORB: ${match.orbMatches} pts")
+                            append("  •  Features: ${match.orbMatches} pts")
                         }
                         if (match.cartoucheSimilarity != null) {
-                            val cartPct = (match.cartoucheSimilarity * 100.0).toInt()
-                            append(", tablet: $cartPct%")
+                            val cartPct = (match.cartoucheSimilarity * 100.0).toInt().coerceIn(0, 100)
+                            append("  •  Tablet: $cartPct%")
+                        }
+                        if (!match.matchedText.isNullOrBlank()) {
+                            append("  •  Text: \"${match.matchedText}\"")
                         }
                     }
                 Text(
                     text = detailsText,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
                 )
             }
 

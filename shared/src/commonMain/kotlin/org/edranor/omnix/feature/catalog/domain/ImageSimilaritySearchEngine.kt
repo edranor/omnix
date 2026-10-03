@@ -303,7 +303,7 @@ class ImageSimilaritySearchEngine(
         val arSim = computeAspectRatioSimilarity(effectiveQueryAr, entry.aspect_ratio)
         val colorSim = computeColorSimilarity(queryFloats, entry.color_hist)
         val orbMatches = computeOrbGoodMatches(queryOrb, entry.orb_descriptors)
-        val orbSim = orbMatches?.let { (it.toDouble() / 25.0).coerceIn(0.0, 1.0) }
+        val orbSim = computeOrbSimilarity(orbMatches, queryOrb != null)
 
         val cartoucheSim =
             computeCartoucheSimilarity(
@@ -317,6 +317,7 @@ class ImageSimilaritySearchEngine(
             buildString {
                 if (!detail.face_value.isNullOrBlank()) append(detail.face_value).append(" ")
                 if (!detail.denomination_name.isNullOrBlank()) append(detail.denomination_name).append(" ")
+                if (detail.issue_year != null) append(detail.issue_year).append(" ")
                 if (!detail.title.isNullOrBlank()) append(detail.title).append(" ")
             }
         val candidateTokens = parseTokens(candidateText)
@@ -546,19 +547,19 @@ class ImageSimilaritySearchEngine(
     ): Double =
         when {
             arSim != null && colorSim != null && orbSim != null ->
-                (phashSim * 0.25) + (dhashSim * 0.15) + (arSim * 0.10) + (colorSim * 0.35) + (orbSim * 0.15)
+                (phashSim * 0.25) + (dhashSim * 0.15) + (arSim * 0.10) + (colorSim * 0.25) + (orbSim * 0.25)
             arSim != null && colorSim != null ->
-                (phashSim * 0.30) + (dhashSim * 0.20) + (arSim * 0.10) + (colorSim * 0.40)
+                (phashSim * 0.35) + (dhashSim * 0.25) + (arSim * 0.15) + (colorSim * 0.25)
             arSim != null && orbSim != null ->
-                (phashSim * 0.45) + (dhashSim * 0.25) + (arSim * 0.15) + (orbSim * 0.15)
+                (phashSim * 0.40) + (dhashSim * 0.25) + (arSim * 0.15) + (orbSim * 0.20)
             colorSim != null && orbSim != null ->
-                (phashSim * 0.30) + (dhashSim * 0.20) + (colorSim * 0.35) + (orbSim * 0.15)
+                (phashSim * 0.30) + (dhashSim * 0.20) + (colorSim * 0.25) + (orbSim * 0.25)
             arSim != null ->
                 (phashSim * 0.50) + (dhashSim * 0.30) + (arSim * 0.20)
             colorSim != null ->
-                (phashSim * 0.35) + (dhashSim * 0.25) + (colorSim * 0.40)
+                (phashSim * 0.45) + (dhashSim * 0.30) + (colorSim * 0.25)
             orbSim != null ->
-                (phashSim * 0.55) + (dhashSim * 0.30) + (orbSim * 0.15)
+                (phashSim * 0.50) + (dhashSim * 0.30) + (orbSim * 0.20)
             else ->
                 (phashSim * 0.60) + (dhashSim * 0.40)
         }
@@ -595,23 +596,44 @@ class ImageSimilaritySearchEngine(
         val visualScore = calculateVisualScore(phashSim, dhashSim, arSim, colorSim, orbSim)
         val scoreWithCartouche =
             if (cartoucheSim != null) {
-                (visualScore * 0.80) + (cartoucheSim * 0.20)
+                (visualScore * 0.75) + (cartoucheSim * 0.25)
             } else {
                 visualScore
             }
+
+        // Color conflict gating: When colors starkly clash (< 20%) and there is no overriding
+        // high-confidence ORB spatial feature confirmation (>= 70%), penalize the score so
+        // completely wrong-colored stamps (e.g. green or red vs purple) cannot reach top results.
+        val colorPenalty =
+            when {
+                colorSim == null || colorSim >= 0.20 -> 1.0
+                orbSim != null && orbSim >= 0.70 -> 1.0
+                colorSim < 0.10 -> 0.65 + (colorSim / 0.10) * 0.15
+                else -> 0.80 + ((colorSim - 0.10) / 0.10) * 0.20
+            }
+        val gatedScore = scoreWithCartouche * colorPenalty
+
+        val hasStrongVisualConfirmation =
+            (orbSim != null && orbSim >= 0.70) ||
+                (gatedScore >= 0.80 && colorSim != null && colorSim >= 0.75)
+
         return when {
-            textSim == null -> scoreWithCartouche
-            textSim >= 0.4 -> (scoreWithCartouche * 0.85 + textSim * 0.15).coerceIn(0.0, 1.0)
-            else -> (scoreWithCartouche * 0.70).coerceIn(0.0, 1.0)
+            textSim == null -> gatedScore
+            textSim >= 0.4 -> {
+                val textWeight = if (gatedScore < 0.50) 0.08 else 0.15
+                (gatedScore * (1.0 - textWeight) + textSim * textWeight).coerceIn(0.0, 1.0)
+            }
+            hasStrongVisualConfirmation -> gatedScore
+            else -> (gatedScore * 0.70).coerceIn(0.0, 1.0)
         }
     }
 }
 
 private val SLASH_FRACTION_REGEX = Regex("""(\d+)/-""")
-private val SLASH_PAIR_REGEX = Regex("""(\d+)/(\d+)""")
-private val NUM_THEN_LETTER_REGEX = Regex("""(\d+(?:/\d+)?)([a-zA-Z]+)""")
+private val NUM_THEN_LETTER_REGEX = Regex("""(\d+(?:-\d+/\d+|\.\d+|/\d+)?)([a-zA-Z]+)""")
 private val LETTER_THEN_NUM_REGEX = Regex("""([a-zA-Z]+)(\d+)""")
-private val TOKEN_SPLIT_REGEX = Regex("""[^A-Z0-9/.]+""")
+private val TOKEN_SPLIT_REGEX = Regex("""[^A-Z0-9/.\-]+""")
+private val COMPOUND_FRACTION_PARSER = Regex("""^(\d+)-(\d+)/(\d+)$""")
 
 internal val NUMBER_WORDS: Map<String, String> =
     mapOf(
@@ -678,8 +700,27 @@ internal fun parseTokens(text: String?): TextTokens {
 
     val cleaned =
         text
+            .replace(Regex("""(\d+)½"""), "$1-1/2")
+            .replace(Regex("""(\d+)¼"""), "$1-1/4")
+            .replace(Regex("""(\d+)¾"""), "$1-3/4")
+            .replace(Regex("""(\d+)⅓"""), "$1-1/3")
+            .replace(Regex("""(\d+)⅔"""), "$1-2/3")
+            .replace(Regex("""(\d+)⅛"""), "$1-1/8")
+            .replace(Regex("""(\d+)⅜"""), "$1-3/8")
+            .replace(Regex("""(\d+)⅝"""), "$1-5/8")
+            .replace(Regex("""(\d+)⅞"""), "$1-7/8")
+            .replace("½", "1/2")
+            .replace("¼", "1/4")
+            .replace("¾", "3/4")
+            .replace("⅓", "1/3")
+            .replace("⅔", "2/3")
+            .replace("⅛", "1/8")
+            .replace("⅜", "3/8")
+            .replace("⅝", "5/8")
+            .replace("⅞", "7/8")
+            .replace(Regex("""(\d+)\s+(\d+/\d+)"""), "$1-$2")
+            .replace(Regex("""(\d+)'(\d+)"""), "$1/$2")
             .replace(SLASH_FRACTION_REGEX, "$1 s")
-            .replace(SLASH_PAIR_REGEX, "$1 s $2 d")
             .replace(NUM_THEN_LETTER_REGEX, "$1 $2")
             .replace(LETTER_THEN_NUM_REGEX, "$1 $2")
 
@@ -706,15 +747,45 @@ internal fun parseTokens(text: String?): TextTokens {
             continue
         }
 
+        val compoundMatch = COMPOUND_FRACTION_PARSER.matchEntire(token)
+        if (compoundMatch != null) {
+            val whole = compoundMatch.groupValues[1]
+            val num = compoundMatch.groupValues[2].toDoubleOrNull() ?: 1.0
+            val den = compoundMatch.groupValues[3].toDoubleOrNull() ?: 2.0
+            val dec = whole.toDouble() + (num / den)
+            values.add(token)
+            values.add("$whole ${compoundMatch.groupValues[2]}/${compoundMatch.groupValues[3]}")
+            values.add(if (dec % 1.0 == 0.0) dec.toInt().toString() else dec.toString())
+            continue
+        }
+
         val normalized = if (token.endsWith(".0") && token.length > 2) token.removeSuffix(".0") else token
-        if (normalized.all { it.isDigit() || it == '/' || it == '.' }) {
-            values.add(normalized)
+        val intVal = normalized.toIntOrNull()
+        if (normalized.length == 4 && normalized.all { it.isDigit() }) {
+            words.add(normalized)
+        } else if (normalized.all { it.isDigit() || it == '/' || it == '.' || it == '-' }) {
+            // Discard multi-digit noise (barcodes, serial numbers) while keeping genuine stamp denominations
+            if (intVal == null || intVal <= 500) {
+                values.add(normalized)
+            }
         } else if (token.length >= 3) {
             words.add(token)
         }
     }
 
     return TextTokens(values, units, words)
+}
+
+internal fun computeOrbSimilarity(orbMatches: Int?, hasQueryOrb: Boolean): Double? {
+    if (orbMatches == null) return if (hasQueryOrb) 0.0 else null
+    return when {
+        orbMatches >= 20 -> 1.0
+        orbMatches >= 15 -> 0.88 + ((orbMatches - 15) / 5.0) * 0.12
+        orbMatches >= 10 -> 0.70 + ((orbMatches - 10) / 5.0) * 0.18
+        orbMatches >= 5 -> 0.45 + ((orbMatches - 5) / 5.0) * 0.25
+        orbMatches > 0 -> orbMatches * 0.09
+        else -> 0.0
+    }.coerceIn(0.0, 1.0)
 }
 
 internal fun computeTextSimilarity(

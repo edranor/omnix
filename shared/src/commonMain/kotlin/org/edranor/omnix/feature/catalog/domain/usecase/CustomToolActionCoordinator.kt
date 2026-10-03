@@ -96,4 +96,16 @@ class CustomToolActionCoordinator(
             onStatusChange(null)
         }
     }
+
+    /**
+     * Repeats a visual similarity search using the stored visual search payload.
+     *
+     * @param payload The existing [org.edranor.omnix.feature.catalog.domain.VisualSearchPayload].
+     * @return Updated [org.edranor.omnix.feature.catalog.domain.VisualSearchPayload] with newly ranked candidate matches.
+     */
+    fun repeatVisualSearch(
+        payload: org.edranor.omnix.feature.catalog.domain.VisualSearchPayload,
+    ): org.edranor.omnix.feature.catalog.domain.VisualSearchPayload? {
+        return executeToolUseCase.repeatVisualSearch(payload)
+    }
 }

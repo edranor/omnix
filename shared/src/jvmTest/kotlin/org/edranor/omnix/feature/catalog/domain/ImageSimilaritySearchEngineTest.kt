@@ -529,10 +529,10 @@ class ImageSimilaritySearchEngineTest {
         assertEquals(1.0, blueQueryResults[0].colorSimilarity!!, 0.001)
         assertEquals(1.0, blueQueryResults[0].similarityScore, 0.001)
 
-        // Red stamp should rank #2 with lower composite score
+        // Red stamp should rank #2 with lower composite score (suppressed by color conflict gate)
         assertEquals("stamp_red", blueQueryResults[1].itemId)
         assertEquals(0.0, blueQueryResults[1].colorSimilarity!!, 0.001)
-        assertEquals(0.60, blueQueryResults[1].similarityScore, 0.001)
+        assertEquals(0.4875, blueQueryResults[1].similarityScore, 0.001)
 
         // Inverse test: Query with Red histogram
         val redQueryResults =
@@ -550,7 +550,7 @@ class ImageSimilaritySearchEngineTest {
 
         assertEquals("stamp_blue", redQueryResults[1].itemId)
         assertEquals(0.0, redQueryResults[1].colorSimilarity!!, 0.001)
-        assertEquals(0.60, redQueryResults[1].similarityScore, 0.001)
+        assertEquals(0.4875, redQueryResults[1].similarityScore, 0.001)
     }
 
     @Test
@@ -646,7 +646,7 @@ class ImageSimilaritySearchEngineTest {
         // Variant B has 0 Lowe matches and ranks #2 with lower composite score
         assertEquals("stamp_variant_b", resultsA[1].itemId)
         assertEquals(0, resultsA[1].orbMatches)
-        assertEquals(0.85, resultsA[1].similarityScore, 0.001)
+        assertEquals(0.75, resultsA[1].similarityScore, 0.001)
 
         // Inverse test: Query with Variant B ORB descriptors
         val resultsB =
@@ -665,7 +665,7 @@ class ImageSimilaritySearchEngineTest {
 
         assertEquals("stamp_variant_a", resultsB[1].itemId)
         assertEquals(0, resultsB[1].orbMatches)
-        assertEquals(0.85, resultsB[1].similarityScore, 0.001)
+        assertEquals(0.75, resultsB[1].similarityScore, 0.001)
     }
 
     @Test
@@ -1232,5 +1232,208 @@ class ImageSimilaritySearchEngineTest {
         val scatteredMatches = searchEngine.computeOrbGoodMatches(queryDescriptors, scatteredBytes)
         // Spatial consensus filter rejects the scattered outliers
         assertTrue(scatteredMatches!! < 5, "Scattered keypoints should have low spatial consensus score, got $scatteredMatches")
+    }
+
+    @Test
+    fun testUnevaluatedOrbCandidateCannotLeapfrogVerifiedOrbMatch() {
+        val basePhash = 0x1122334455667788L
+        val baseDhash = 0x7766554433221100L
+        val rng = kotlin.random.Random(123)
+        val queryOrbBytes = rng.nextBytes(25 * 32)
+
+        // Make two histograms: color 0 has 1.0 similarity with query, color 1 has 0.5
+        fun makeHist(offset: Int): ByteArray {
+            val bytes = ByteArray(256)
+            val bits = 1.0f.toBits()
+            bytes[offset * 4] = (bits and 0xFF).toByte()
+            bytes[offset * 4 + 1] = ((bits shr 8) and 0xFF).toByte()
+            bytes[offset * 4 + 2] = ((bits shr 16) and 0xFF).toByte()
+            bytes[offset * 4 + 3] = ((bits shr 24) and 0xFF).toByte()
+            return bytes
+        }
+        val queryHist = makeHist(0)
+        val highColorHist = makeHist(0) // 100% color match
+        val lowColorHist = makeHist(1)  // 0% color match
+
+        // Candidate 1: Genuine item. Strong ORB match (all 25 keypoints), lower color match
+        queries.insertReferenceItem(
+            id = "stamp_genuine_orb",
+            category_id = "stamps",
+            country_id = null,
+            title = "Genuine ORB Match",
+            issue_year = 1940,
+            issue_date = "1940-01-01",
+            issue_date_num = 19400101L,
+            face_value = "2d",
+            face_value_num = 2.0,
+            denomination_id = null,
+            data_source_id = "test",
+            data_source_item_id = "gen1",
+            details = "{}",
+        )
+        queries.insertImageBlob(hash = "hash_gen", image_data = byteArrayOf(1, 2, 3))
+        queries.insertReferenceItemImage(
+            id = "rel_gen",
+            reference_item_id = "stamp_genuine_orb",
+            image_hash = "hash_gen",
+            original_filename = "gen.jpg",
+            caption = null,
+            is_primary = 1L,
+            is_alt_image = 0L,
+            sort_order = 0L,
+        )
+        queries.insertImageIndex(
+            image_hash = "hash_gen",
+            aspect_ratio = 1.25,
+            phash = basePhash,
+            dhash = baseDhash,
+            color_hist = lowColorHist,
+            orb_descriptors = queryOrbBytes,
+            orb_keypoint_count = 25L,
+            cartouche_phash = 0L,
+            cartouche_dhash = 0L,
+        )
+
+        // Candidate 2: Imposter item. Has high color match, but NO ORB descriptors (or not in top pool)
+        // With previous 40% color weight and no ORB penalty, an imposter could leapfrog.
+        queries.insertReferenceItem(
+            id = "stamp_imposter_color",
+            category_id = "stamps",
+            country_id = null,
+            title = "Imposter Color Match",
+            issue_year = 1941,
+            issue_date = "1941-01-01",
+            issue_date_num = 19410101L,
+            face_value = "2 1/2d",
+            face_value_num = 2.5,
+            denomination_id = null,
+            data_source_id = "test",
+            data_source_item_id = "imp1",
+            details = "{}",
+        )
+        queries.insertImageBlob(hash = "hash_imp", image_data = byteArrayOf(4, 5, 6))
+        queries.insertReferenceItemImage(
+            id = "rel_imp",
+            reference_item_id = "stamp_imposter_color",
+            image_hash = "hash_imp",
+            original_filename = "imp.jpg",
+            caption = null,
+            is_primary = 1L,
+            is_alt_image = 0L,
+            sort_order = 0L,
+        )
+        queries.insertImageIndex(
+            image_hash = "hash_imp",
+            aspect_ratio = 1.25,
+            phash = basePhash xor 0x3L, // 2 bits different
+            dhash = baseDhash xor 0x3L, // 2 bits different
+            color_hist = highColorHist,
+            orb_descriptors = null,      // No ORB keypoints
+            orb_keypoint_count = 0L,
+            cartouche_phash = 0L,
+            cartouche_dhash = 0L,
+        )
+
+        val results = searchEngine.findSimilar(
+            queryPhash = basePhash,
+            queryDhash = baseDhash,
+            queryAspectRatio = 1.25,
+            queryColorHist = queryHist,
+            queryOrbDescriptors = queryOrbBytes,
+        )
+
+        assertEquals(2, results.size)
+        // Genuine ORB match must rank #1 over the color-only imposter
+        assertEquals("stamp_genuine_orb", results[0].itemId)
+        assertEquals("stamp_imposter_color", results[1].itemId)
+        assertTrue(results[0].similarityScore > results[1].similarityScore)
+    }
+
+    @Test
+    fun testOrbMatchesSaturationCurve() {
+        assertEquals(0.0, computeOrbSimilarity(0, hasQueryOrb = true)!!, 0.001)
+        assertEquals(0.45, computeOrbSimilarity(5, hasQueryOrb = true)!!, 0.001)
+        assertEquals(0.70, computeOrbSimilarity(10, hasQueryOrb = true)!!, 0.001)
+        assertEquals(0.88, computeOrbSimilarity(15, hasQueryOrb = true)!!, 0.001)
+        // 17 matches represents overwhelming spatial geometric match and scores >= 0.92
+        val sim17 = computeOrbSimilarity(17, hasQueryOrb = true)!!
+        assertTrue(sim17 >= 0.92, "17 ORB matches should score >= 0.92, got $sim17")
+        assertEquals(1.0, computeOrbSimilarity(20, hasQueryOrb = true)!!, 0.001)
+        assertEquals(1.0, computeOrbSimilarity(25, hasQueryOrb = true)!!, 0.001)
+    }
+
+    @Test
+    fun testFourDigitYearCategorizedAsWordNotDenomination() {
+        val tokens = parseTokens("1840 2D 1940")
+        assertEquals(setOf("2"), tokens.values)
+        assertEquals(setOf("D"), tokens.units)
+        assertTrue(tokens.words.contains("1840"), "1840 should be parsed as word token, not denomination")
+        assertTrue(tokens.words.contains("1940"), "1940 should be parsed as word token, not denomination")
+
+        // Candidate has face_value 2, issue_year 1940
+        val candidateTokens = parseTokens("2 1940 Centenary postage stamp")
+        val textMatch = computeTextSimilarity(tokens, candidateTokens, "United Kingdom")
+        assertNotNull(textMatch.similarity)
+        assertEquals(0.70, textMatch.similarity!!, 0.001)
+        assertTrue(textMatch.matchedSummary!!.contains("2"))
+        assertTrue(textMatch.matchedSummary!!.contains("1940"))
+    }
+
+    @Test
+    fun testVulgarFractionAndCompoundDenominationParsing() {
+        val halfTokens = parseTokens("1½d Postage Due")
+        assertTrue(halfTokens.values.contains("1-1/2") || halfTokens.values.contains("1.5"), "Values was: ${halfTokens.values}")
+        assertTrue(!halfTokens.values.contains("1"), "1½ must NOT parse as isolated 1; values was: ${halfTokens.values}")
+
+        // Pre-decimal shilling and pence notation: 2'6
+        val shillingTokens = parseTokens("2'6 King George VI")
+        assertTrue(shillingTokens.values.contains("2/6"), "2'6 must parse as 2/6")
+        assertTrue(!shillingTokens.values.contains("2"), "2'6 must NOT parse as isolated 2")
+        assertTrue(!shillingTokens.values.contains("6"), "2'6 must NOT parse as isolated 6")
+
+        // 4-digit tokens like 8084 are parsed as words/years, never as denomination values
+        val noiseTokens = parseTokens("13 3 8084")
+        assertTrue(noiseTokens.values.contains("3"))
+        assertTrue(noiseTokens.values.contains("13"))
+        assertTrue(!noiseTokens.values.contains("8084"), "8084 must not be treated as a denomination value")
+
+        // Query detecting "1" must conflict with candidate 1½d, not match it
+        val queryTokens = parseTokens("1")
+        val matchResult = computeTextSimilarity(queryTokens, halfTokens, null)
+        assertEquals(0.0, matchResult.similarity, "1 vs 1½ must be a denomination conflict, not a match")
+    }
+
+    @Test
+    fun testHighVisualConfidenceExemptFromOcrPenalty() {
+        // High confidence visual match (composite >= 0.70)
+        val score =
+            searchEngine.calculateCompositeScore(
+                phashSim = 0.85,
+                dhashSim = 0.85,
+                arSim = 1.0,
+                colorSim = 0.85,
+                orbSim = 1.0,
+                cartoucheSim = 0.75,
+                textSim = 0.0, // OCR misread caused conflict
+            )
+        // Must NOT be slashed by 30% down to ~0.60
+        assertTrue(score >= 0.80, "High confidence visual match (0.85+) must not be slashed by 30% OCR penalty; got $score")
+    }
+
+    @Test
+    fun testColorConflictGatingPenalizesWrongColorStamps() {
+        // Candidate with 0% color similarity and 0 ORB points (e.g. red centenary or green postage due vs violet query)
+        val scoreWithWrongColor =
+            searchEngine.calculateCompositeScore(
+                phashSim = 0.60,
+                dhashSim = 0.60,
+                arSim = 1.0,
+                colorSim = 0.0, // Red vs Violet
+                orbSim = 0.0,
+                cartoucheSim = 0.60,
+                textSim = null,
+            )
+        // Visual baseline is ~0.50-0.55; with color conflict gate (0.65x) it must drop <= 0.38
+        assertTrue(scoreWithWrongColor <= 0.38, "0% color match with 0 ORB matches must be penalized by color gate; got $scoreWithWrongColor")
     }
 }

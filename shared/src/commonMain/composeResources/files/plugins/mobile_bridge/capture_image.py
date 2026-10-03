@@ -82,11 +82,13 @@ def process_image(image_bytes):
         outer_c = valid_for_outer_sorted[0]
         
         # If the largest candidate is a large backing card (> 55% of frame),
-        # check if there is an inner stamp candidate on the card
+        # check if there is an inner stamp candidate on the card.
+        # A separate stamp on a backing card takes <= 45% of the card area;
+        # inner artwork/vignettes inside a stamp take >= 55% and must NOT trim the stamp's white border.
         if cv2.contourArea(outer_c) > (total_area * 0.55):
             inner_candidates = [
                 c for c in valid_for_outer_sorted[1:] 
-                if (total_area * 0.05) < cv2.contourArea(c) < (cv2.contourArea(outer_c) * 0.75)
+                if (total_area * 0.05) < cv2.contourArea(c) < (cv2.contourArea(outer_c) * 0.45)
             ]
             if inner_candidates:
                 outer_c = inner_candidates[0]

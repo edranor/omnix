@@ -40,7 +40,10 @@ from image_indexer import (
     resolve_db_path,
     compute_stamp_cartouche_hashes,
     segment_collectible_item,
+    extract_stamp_text,
+    is_valid_philatelic_token,
 )
+from image_search_bridge import extract_stamp_candidates
 
 class TestImageIndexer(unittest.TestCase):
     def test_bits_to_int64_roundtrip(self):
@@ -413,6 +416,88 @@ class TestImageIndexer(unittest.TestCase):
         # Cosine similarity between isolated stamp hist and segmented canvas hist should be very high (> 0.95)
         cos_sim = float(np.dot(f_isolated, f_segmented) / (np.linalg.norm(f_isolated) * np.linalg.norm(f_segmented)))
         self.assertGreater(cos_sim, 0.95)
+
+    def test_philatelic_token_filtering(self):
+        # Valid denomination tokens
+        self.assertTrue(is_valid_philatelic_token("2D"))
+        self.assertTrue(is_valid_philatelic_token("1/2D"))
+        self.assertTrue(is_valid_philatelic_token("10P"))
+        self.assertTrue(is_valid_philatelic_token("2.5S"))
+        self.assertTrue(is_valid_philatelic_token("1/-"))
+        self.assertTrue(is_valid_philatelic_token("1-1/2"))
+        self.assertTrue(is_valid_philatelic_token("1940"))
+        self.assertTrue(is_valid_philatelic_token("1840"))
+        self.assertTrue(is_valid_philatelic_token("POSTAGE"))
+        self.assertTrue(is_valid_philatelic_token("REVENUE"))
+        self.assertTrue(is_valid_philatelic_token("CENTENARY"))
+
+        # Invalid junk tokens & OCR noise (non-philatelic words, arbitrary large numbers)
+        self.assertFalse(is_valid_philatelic_token("XYZ123"))
+        self.assertFalse(is_valid_philatelic_token("ASDF"))
+        self.assertFalse(is_valid_philatelic_token("50001"))
+        self.assertFalse(is_valid_philatelic_token("99999999"))
+
+    def test_color_histogram_exposure_normalization(self):
+        # Stamp at normal exposure (V ~ 210) with neutral paper margin
+        img_bright = np.ones((150, 150, 3), dtype=np.uint8) * 250
+        cv2.rectangle(img_bright, (15, 15), (135, 135), (30, 100, 210), -1)  # Orange design
+        cv2.putText(img_bright, "2D", (35, 90), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (255, 255, 255), 2)
+
+        # Same stamp captured at darker exposure (V ~ 160)
+        img_dark = (img_bright * 0.75).astype(np.uint8)
+
+        hist_bright = compute_color_histogram(img_bright)
+        hist_dark = compute_color_histogram(img_dark)
+
+        f_bright = np.frombuffer(hist_bright, dtype=np.float32)
+        f_dark = np.frombuffer(hist_dark, dtype=np.float32)
+
+        # Exposure normalization and V-smoothing should ensure high similarity (> 0.80)
+        cos_sim = float(np.dot(f_bright, f_dark) / (np.linalg.norm(f_bright) * np.linalg.norm(f_dark) + 1e-9))
+        self.assertGreater(cos_sim, 0.80, f"Exposure variation caused color similarity to drop too low: {cos_sim}")
+
+    def test_red_vs_orange_color_discrimination(self):
+        # Orange catalog stamp (BGR: high red, significant green)
+        orange_stamp = np.ones((150, 150, 3), dtype=np.uint8) * 240
+        cv2.rectangle(orange_stamp, (15, 15), (135, 135), (60, 110, 220), -1)  # Orange
+
+        # Scarlet/Red catalog stamp (BGR: high red, negligible green)
+        red_stamp = np.ones((150, 150, 3), dtype=np.uint8) * 240
+        cv2.rectangle(red_stamp, (15, 15), (135, 135), (20, 30, 210), -1)  # Scarlet red
+
+        # Orange query stamp (BGR: real-world photo with slightly different lighting)
+        orange_query = np.ones((150, 150, 3), dtype=np.uint8) * 230
+        cv2.rectangle(orange_query, (15, 15), (135, 135), (45, 95, 190), -1)  # Orange photo
+
+        f_q = np.frombuffer(compute_color_histogram(orange_query), dtype=np.float32)
+        f_orange = np.frombuffer(compute_color_histogram(orange_stamp), dtype=np.float32)
+        f_red = np.frombuffer(compute_color_histogram(red_stamp), dtype=np.float32)
+
+        sim_orange = float(np.dot(f_q, f_orange) / (np.linalg.norm(f_q) * np.linalg.norm(f_orange) + 1e-9))
+        sim_red = float(np.dot(f_q, f_red) / (np.linalg.norm(f_q) * np.linalg.norm(f_red) + 1e-9))
+
+        self.assertGreater(sim_orange, 0.80, f"Orange query vs Orange stamp similarity too low: {sim_orange}")
+        self.assertLess(sim_red, 0.55, f"Orange query vs Red stamp similarity too high: {sim_red}")
+        self.assertGreater(sim_orange - sim_red, 0.25, f"Orange did not sufficiently outperform Red: {sim_orange} vs {sim_red}")
+
+    def test_extract_stamp_candidates_preserves_isolated_stamp_with_internal_artwork(self):
+        """Regression test: tightly-framed stamps with high-contrast internal artwork
+        (e.g. dark buildings or portraits on light backgrounds) must not have their artwork
+        sliced into a partial candidate crop.
+        """
+        # Stamp with border variance (teeth/margin) and a high-contrast central building
+        stamp = np.ones((220, 300, 3), dtype=np.uint8) * 245
+        for i in range(0, 300, 15):
+            cv2.circle(stamp, (i, 0), 4, (100, 100, 100), -1)
+            cv2.circle(stamp, (i, 219), 4, (100, 100, 100), -1)
+        for j in range(0, 220, 15):
+            cv2.circle(stamp, (0, j), 4, (100, 100, 100), -1)
+            cv2.circle(stamp, (299, j), 4, (100, 100, 100), -1)
+        cv2.rectangle(stamp, (30, 80), (270, 190), (30, 30, 30), -1)
+
+        candidates = extract_stamp_candidates(stamp)
+        self.assertEqual(len(candidates), 1)
+        self.assertEqual(candidates[0].shape, stamp.shape)
 
 if __name__ == "__main__":
     unittest.main()

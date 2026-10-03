@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ImageSearch
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -709,6 +710,9 @@ fun CatalogScreen(
                         showVisualResultsDialog = false
                     },
                     onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
+                    onRepeatSearch = {
+                        viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.RepeatVisualSearch)
+                    },
                 )
             }
 
@@ -745,6 +749,21 @@ fun CatalogScreen(
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                         ) {
                             Text("View Matches")
+                        }
+                        IconButton(
+                            onClick = {
+                                viewModel.processIntent(
+                                    org.edranor.omnix.feature.catalog.presentation.CatalogIntent.RepeatVisualSearch,
+                                )
+                            },
+                            modifier = Modifier.size(28.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.RestartAlt,
+                                contentDescription = "Search Again",
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(16.dp),
+                            )
                         }
                         IconButton(
                             onClick = {

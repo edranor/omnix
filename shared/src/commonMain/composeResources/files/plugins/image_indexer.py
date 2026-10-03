@@ -183,20 +183,218 @@ def auto_orient_stamp(img_bgr: np.ndarray) -> np.ndarray:
         return img_bgr
 
 def compute_color_histogram(img_bgr: np.ndarray) -> bytes:
-    """Computes a normalized 4x4x4 3D HSV color histogram (64 bins, 256 bytes)
-    with adaptive item segmentation, illuminant white balance and central design sampling.
+    """Computes a normalized 64-bin color feature vector (256 bytes) comprising:
+    - 32 circular-Gaussian smoothed Hue bins for chromatic ink (weighted by saturation)
+    - 16 Saturation bins for ink intensity distribution
+    - 16 Achromatic lightness bins for paper/cancellations/monochrome stamps
+    Strongly discriminates between color hues (e.g. Red vs Orange) and is highly robust
+    against lighting exposure and scan brightness variations.
     """
     if img_bgr is None or img_bgr.size == 0:
         return np.zeros(64, dtype=np.float32).tobytes()
 
     segmented = segment_collectible_item(img_bgr)
-    balanced = normalize_illuminant_white_balance(segmented)
-    design = get_central_design_crop(balanced, margin_ratio=0.08)
+    design = get_central_design_crop(segmented, margin_ratio=0.08)
 
     hsv = cv2.cvtColor(design, cv2.COLOR_BGR2HSV)
-    hist = cv2.calcHist([hsv], [0, 1, 2], None, [4, 4, 4], [0, 180, 0, 256, 0, 256])
-    cv2.normalize(hist, hist)
-    return hist.astype(np.float32).tobytes()
+    H = hsv[:, :, 0].astype(np.float32)
+    S = hsv[:, :, 1].astype(np.float32) / 255.0
+    V = hsv[:, :, 2].astype(np.float32) / 255.0
+
+    n_hue, n_sat, n_achrom = 32, 16, 16
+    chrom_mask = (S >= 0.15) & (V >= 0.15) & (V <= 0.95)
+    achrom_mask = ~chrom_mask
+    total_pixels = design.shape[0] * design.shape[1]
+    chrom_count = int(np.sum(chrom_mask))
+    chrom_fraction = float(chrom_count) / float(total_pixels) if total_pixels > 0 else 0.0
+
+    # 1. 32-bin Hue distribution for chromatic ink
+    hue_hist = np.zeros(n_hue, dtype=np.float32)
+    if chrom_count > 0:
+        h_vals = H[chrom_mask]
+        s_vals = S[chrom_mask]
+        # Weight each pixel by saturation so vivid ink dominates faint paper tint
+        weights = s_vals
+        bin_idx = (h_vals * n_hue / 180.0).astype(int) % n_hue
+        np.add.at(hue_hist, bin_idx, weights)
+
+        # Circular Gaussian smoothing along Hue circle (wraps around red 0 and 31)
+        kernel = np.array([0.20, 0.60, 0.20], dtype=np.float32)
+        padded = np.pad(hue_hist, 1, mode='wrap')
+        hue_hist = np.convolve(padded, kernel, mode='valid')
+        norm_h = np.linalg.norm(hue_hist)
+        if norm_h > 0:
+            hue_hist /= norm_h
+
+    # 2. 16-bin Saturation distribution for chromatic ink
+    sat_hist = np.zeros(n_sat, dtype=np.float32)
+    if chrom_count > 0:
+        s_vals = S[chrom_mask]
+        s_bins = np.clip((s_vals * n_sat).astype(int), 0, n_sat - 1)
+        np.add.at(sat_hist, s_bins, 1.0)
+        norm_s = np.linalg.norm(sat_hist)
+        if norm_s > 0:
+            sat_hist /= norm_s
+
+    # 3. 16-bin Achromatic Lightness distribution (for paper, cancellations, monochrome stamps)
+    achrom_hist = np.zeros(n_achrom, dtype=np.float32)
+    achrom_count = total_pixels - chrom_count
+    if achrom_count > 0:
+        v_achrom = V[achrom_mask]
+        a_bins = np.clip((v_achrom * n_achrom).astype(int), 0, n_achrom - 1)
+        np.add.at(achrom_hist, a_bins, 1.0)
+        norm_a = np.linalg.norm(achrom_hist)
+        if norm_a > 0:
+            achrom_hist /= norm_a
+
+    if chrom_fraction > 0.15:
+        w_hue, w_sat, w_achrom = 0.92, 0.05, 0.03
+    else:
+        # Monochrome or black/grey stamps (e.g. Penny Black)
+        w_hue, w_sat, w_achrom = 0.05, 0.05, 0.90
+
+    vec = np.concatenate([hue_hist * w_hue, sat_hist * w_sat, achrom_hist * w_achrom])
+    norm = np.linalg.norm(vec)
+    if norm > 0:
+        vec /= norm
+    return vec.astype(np.float32).tobytes()
+
+PHILATELIC_KEYWORDS = {
+    # Currencies & units
+    "PENCE", "PENNY", "SHILLING", "SHILLINGS", "POUND", "POUNDS", "CENT", "CENTS", "CENTIME", "CENTIMES",
+    "CENTAVO", "CENTAVOS", "FRANC", "FRANCS", "PFENNIG", "PFENNIGE", "MARK", "MARKS", "KREUZER", "HELLER",
+    "GROSCHEN", "RUBLE", "RUBLES", "KOPEK", "KOPEKS", "PESETA", "PESETAS", "ESCUDO", "ESCUDOS", "DRACHMA",
+    "LIRA", "LIRE", "YEN", "SEN", "WON", "PIASTRE", "ANNA", "ANNAS", "RUPEE", "RUPEES",
+    # Inscriptions & countries
+    "POSTAGE", "REVENUE", "POSTES", "POSTA", "HELVETIA", "SUOMI", "MAGYAR", "CCCP", "DEUTSCHES", "REICH",
+    "CORREOS", "ESPANA", "ESPAÑA", "OESTERREICH", "NIPPON", "BELGIQUE", "BELGIE", "NEDERLAND", "DANMARK",
+    "NORGE", "SVERIGE", "CESKOSLOVENSKO", "POLSKA", "ROMANIA", "BULGARIA", "COMMEMORATIVE", "OFFICIAL",
+    "AIRMAIL", "EXPRESS", "SERVICE", "STATE", "STATES", "UNITED", "KINGDOM", "EMPIRE", "COMMONWEALTH",
+    "REPUBLIC", "BRIEFMARKE", "FREIMARKE", "CORONATION", "JUBILEE", "ISLANDS", "NEW", "SOUTH", "WALES",
+    "ZEALAND", "AUSTRALIA", "CANADA", "INDIA", "AFRICA", "CENTENARY",
+}
+
+VALID_CURRENCY_LETTERS = {"D", "S", "C", "P", "PF", "MK", "R", "F", "K", "L"}
+
+def is_valid_philatelic_token(w: str) -> bool:
+    """Returns True if token represents a genuine philatelic inscription, value, or currency unit."""
+    t = w.upper()
+    if t in PHILATELIC_KEYWORDS or t in VALID_CURRENCY_LETTERS:
+        return True
+    if t.endswith("/-"):
+        try:
+            val = float(t[:-2])
+            return 0 < val <= 500
+        except Exception:
+            return False
+    if re.fullmatch(r"^\d+(?:/\d+|\.\d+)?$", t):
+        try:
+            val = float(eval(t) if "/" in t else t)
+            if 0 < val <= 500:
+                return True
+            if len(t) == 4 and "/" not in t and "." not in t:
+                return True
+            return False
+        except Exception:
+            return False
+    if re.fullmatch(r"^\d+-\d+/\d+$", t):
+        return True
+    match = re.fullmatch(r"^(\d+(?:/\d+|\.\d+)?)([A-Z]+)$", t)
+    if match:
+        num, unit = match.groups()
+        if unit in VALID_CURRENCY_LETTERS:
+            return True
+    return False
+
+def extract_stamp_text(img_bgr: np.ndarray) -> str:
+    """Lightweight, query-side OCR extracting denomination markings and philatelic tokens."""
+    if img_bgr is None or img_bgr.size == 0:
+        return ""
+    try:
+        h, w = img_bgr.shape[:2]
+        if h < 20 or w < 20:
+            return ""
+
+        worker_code = """
+import sys, ctypes, os, cv2
+try:
+    lib = ctypes.cdll.LoadLibrary('libtesseract.so.5')
+except Exception:
+    try:
+        lib = ctypes.cdll.LoadLibrary('libtesseract.so')
+    except Exception:
+        sys.exit(1)
+
+api = ctypes.c_void_p(lib.TessBaseAPICreate())
+if not api or lib.TessBaseAPIInit2(api, None, b'eng', 1) != 0:
+    sys.exit(1)
+
+lib.TessBaseAPISetPageSegMode.argtypes = [ctypes.c_void_p, ctypes.c_int]
+lib.TessBaseAPISetImage.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+lib.TessBaseAPISetPageSegMode(api, 11)
+
+for path in sys.argv[1:]:
+    img = cv2.imread(path, cv2.IMREAD_GRAYSCALE)
+    if img is None: continue
+    lib.TessBaseAPISetImage(api, img.ctypes.data_as(ctypes.c_char_p), img.shape[1], img.shape[0], 1, img.shape[1])
+    ptr = lib.TessBaseAPIGetUTF8Text(api)
+    if ptr:
+        text = ctypes.string_at(ptr).decode('utf-8', errors='ignore')
+        if text:
+            print(text)
+
+sys.stdout.flush()
+os._exit(0)
+"""
+        # Primary margin areas: bottom margin (denominations) and top margin (country/postage)
+        rois = [
+            img_bgr[int(h * 0.68):h, :],
+            img_bgr[:int(h * 0.28), :],
+        ]
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            paths = []
+            idx = 0
+            for roi in rois:
+                if roi.shape[0] < 8 or roi.shape[1] < 8:
+                    continue
+                gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
+                if gray.std() < 5:
+                    continue
+                scale = max(2, min(4, 260 // max(gray.shape[0], 1)))
+                scaled = cv2.resize(gray, (gray.shape[1] * scale, gray.shape[0] * scale), interpolation=cv2.INTER_CUBIC)
+                _, th1 = cv2.threshold(scaled, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+                th2 = 255 - th1
+                for im in [th1, th2]:
+                    p = os.path.join(tmpdir, f"{idx}.png")
+                    cv2.imwrite(p, cv2.copyMakeBorder(im, 15, 15, 15, 15, cv2.BORDER_CONSTANT, value=255))
+                    paths.append(p)
+                    idx += 1
+
+            if not paths:
+                return ""
+
+            proc = subprocess.run([sys.executable, "-c", worker_code] + paths, capture_output=True, text=True, timeout=5)
+            raw = (proc.stdout
+                .replace("½", " 1/2 ")
+                .replace("¼", " 1/4 ")
+                .replace("¾", " 3/4 ")
+                .replace("⅓", " 1/3 ")
+                .replace("⅔", " 2/3 ")
+                .replace("⅛", " 1/8 ")
+                .replace("⅜", " 3/8 ")
+                .replace("⅝", " 5/8 ")
+                .replace("⅞", " 7/8 "))
+
+        tokens = set()
+        for word in re.findall(r"[A-Za-z0-9/\-]+", raw):
+            w_up = word.upper().strip("-")
+            if is_valid_philatelic_token(w_up):
+                tokens.add(w_up)
+
+        return " ".join(sorted(tokens))
+    except Exception:
+        return ""
 
 def compute_orb_features(img_gray: np.ndarray) -> tuple:
     """Computes ORB keypoints and descriptors with packed (x, y) spatial coordinates (36 bytes/keypoint)."""

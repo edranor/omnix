@@ -184,6 +184,48 @@ class ExecuteToolUseCase(
         return ExecuteBulkResult(response.errorMessage, response.displayMessage, updatedCount, triggeredReports, visualSearchPayload)
     }
 
+    /**
+     * Repeats a visual similarity search using the stored visual search payload.
+     * Re-queries the catalog database using the existing extracted query features.
+     *
+     * @param payload The existing [org.edranor.omnix.feature.catalog.domain.VisualSearchPayload] containing query visual features.
+     * @return Updated [org.edranor.omnix.feature.catalog.domain.VisualSearchPayload] with newly ranked candidate matches.
+     */
+    fun repeatVisualSearch(
+        payload: org.edranor.omnix.feature.catalog.domain.VisualSearchPayload,
+    ): org.edranor.omnix.feature.catalog.domain.VisualSearchPayload? {
+        val engine = imageSimilaritySearchEngine ?: return null
+        val queryColorHist =
+            payload.queryColorHistBase64?.let {
+                try {
+                    Base64.decode(it)
+                } catch (_: Exception) {
+                    null
+                }
+            }
+        val queryOrbDescriptors =
+            payload.queryOrbDescriptorsBase64?.let {
+                try {
+                    Base64.decode(it)
+                } catch (_: Exception) {
+                    null
+                }
+            }
+        val matches =
+            engine.findSimilar(
+                queryPhash = payload.queryPhash,
+                queryDhash = payload.queryDhash,
+                queryAspectRatio = payload.queryAspectRatio,
+                queryColorHist = queryColorHist,
+                queryOrbDescriptors = queryOrbDescriptors,
+                queryCartouchePhash = payload.queryCartouchePhash,
+                queryCartoucheDhash = payload.queryCartoucheDhash,
+                queryText = payload.queryText,
+            ) ?: emptyList()
+
+        return payload.copy(matches = matches)
+    }
+
     private suspend fun applyBulkUpdates(
         items: List<ReferenceItemModel>,
         bulkUpdates: Map<String, Map<String, String>>,

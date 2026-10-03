@@ -165,6 +165,11 @@ sealed interface CatalogIntent {
      * Intent to dismiss the visual similarity search results dialog.
      */
     data object ClearVisualSearchResults : CatalogIntent
+
+    /**
+     * Intent to repeat the visual similarity search with the current search payload.
+     */
+    data object RepeatVisualSearch : CatalogIntent
 }
 
 /**
