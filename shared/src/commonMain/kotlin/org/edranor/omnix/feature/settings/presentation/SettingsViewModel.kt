@@ -54,6 +54,7 @@ data class SettingsViewState(
     val albumEasyCustomFonts: List<AlbumEasyCustomFont> = emptyList(),
     val showTagsAsTab: Boolean = true,
     val showCatalogsAsTab: Boolean = true,
+    val geminiApiKey: String = "",
 )
 
 /**
@@ -119,6 +120,9 @@ class SettingsViewModel(
         data class UpdateShowTagsAsTab(val show: Boolean) : Intent
 
         data class UpdateShowCatalogsAsTab(val show: Boolean) : Intent
+
+        /** Updates the Google Gemini AI API key. */
+        data class UpdateGeminiApiKey(val key: String) : Intent
 
         data object DismissMigrationCompleteDialog : Intent
 
@@ -224,6 +228,8 @@ class SettingsViewModel(
                 _state.update { it.copy(albumEasyCustomFonts = v) }
             }
         }
+        val initialGeminiKey = settingsRepository.getSetting("gemini_api_key")
+        _state.update { it.copy(geminiApiKey = initialGeminiKey) }
     }
 
     /**
@@ -264,6 +270,10 @@ class SettingsViewModel(
             }
             is Intent.UpdateShowTagsAsTab -> settingsRepository.updateShowTagsAsTab(intent.show)
             is Intent.UpdateShowCatalogsAsTab -> settingsRepository.updateShowCatalogsAsTab(intent.show)
+            is Intent.UpdateGeminiApiKey -> {
+                settingsRepository.upsertSetting("gemini_api_key", intent.key)
+                _state.update { it.copy(geminiApiKey = intent.key) }
+            }
             is Intent.DismissMigrationCompleteDialog -> updateState(Action.SetShowMigrationCompleteDialog(false))
             is Intent.ReapplyFormattingRules -> reapplyFormattingRules()
         }

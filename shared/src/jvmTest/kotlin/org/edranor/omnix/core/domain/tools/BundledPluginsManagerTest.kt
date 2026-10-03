@@ -128,6 +128,7 @@ class BundledPluginsManagerTest {
             assertTrue(ids.contains("builtin_british_penny_fix"))
             assertTrue(ids.contains("builtin_pre_decimal_converter"))
             assertTrue(ids.contains("builtin_image_search"))
+            assertTrue(ids.contains("builtin_gemini_search"))
             assertTrue(ids.contains("builtin_image_indexer"))
             assertTrue(ids.contains("builtin_sample_plugin"))
 
@@ -165,6 +166,9 @@ class BundledPluginsManagerTest {
 
             val imageSearchBridgeFile = File(tempDir, "image_search_bridge.py")
             assertTrue(imageSearchBridgeFile.exists(), "image_search_bridge.py should exist")
+
+            val geminiSearchBridgeFile = File(tempDir, "gemini_search_bridge.py")
+            assertTrue(geminiSearchBridgeFile.exists(), "gemini_search_bridge.py should exist")
 
             val readmeFile = File(tempDir, "README.md")
             assertTrue(readmeFile.exists(), "README.md should exist")

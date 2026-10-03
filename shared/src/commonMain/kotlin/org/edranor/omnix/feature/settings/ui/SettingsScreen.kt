@@ -193,6 +193,9 @@ fun SettingsScreen(
                             onUpdateBackupOnExit = {
                                 viewModel.processIntent(SettingsViewModel.Intent.UpdateBackupOnExit(it))
                             },
+                            onUpdateGeminiApiKey = {
+                                viewModel.processIntent(SettingsViewModel.Intent.UpdateGeminiApiKey(it))
+                            },
                         )
                     }
                     "Locations" -> {

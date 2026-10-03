@@ -23,6 +23,9 @@ import org.edranor.omnix.feature.referencedata.domain.CategoryModel
  * @property dynamicDetails Extracted dynamic detail field keys present among visible items.
  * @property runningToolName Name of the tool currently executing, or null if no tool is running.
  * @property visualSearchResults Visual similarity search results payload to display in dialog, or null if closed.
+ * @property activeAiIdentification Philatelic stamp identification returned by Gemini AI, or null if inactive.
+ * @property aiQueryImageBase64 Base64 data URI of the query stamp image used for AI identification.
+ * @property showAiIdentificationDialog Whether the Gemini AI stamp identification dialog is visible.
  */
 data class CatalogViewState(
     val customTools: List<CustomTool> = emptyList(),
@@ -41,4 +44,7 @@ data class CatalogViewState(
     val dynamicDetails: List<String> = emptyList(),
     val runningToolName: String? = null,
     val visualSearchResults: org.edranor.omnix.feature.catalog.domain.VisualSearchPayload? = null,
+    val activeAiIdentification: org.edranor.omnix.core.domain.tools.AiIdentificationData? = null,
+    val aiQueryImageBase64: String? = null,
+    val showAiIdentificationDialog: Boolean = false,
 )

@@ -556,4 +556,50 @@ class ExecuteToolUseCaseTest {
             assertEquals(87654321L, repeated.queryDhash)
             assertEquals("data:image/jpeg;base64,YWJj", repeated.queryImageBase64)
         }
+
+    @Test
+    fun testExecuteToolAiIdentificationReturnsResult() =
+        runTest(testDispatcher) {
+            val tempFile = java.io.File.createTempFile("test_ai_plugin", ".py")
+            tempFile.writeText(
+                """
+                import json
+                print(json.dumps({
+                    "success": True,
+                    "action": "AI_IDENTIFY",
+                    "query_image_base64": "data:image/jpeg;base64,dGVzdA==",
+                    "ai_identification": {
+                        "country": "Great Britain",
+                        "year": "1940",
+                        "denomination": "3d",
+                        "series": "Stamp Centenary Issue",
+                        "catalog_number": "SG 484",
+                        "color": "Deep violet",
+                        "confidence": "HIGH"
+                    },
+                    "displayMessage": "Identified stamp with Gemini AI: Great Britain (1940) 3d"
+                }))
+                """.trimIndent(),
+            )
+            tempFile.deleteOnExit()
+
+            val tool =
+                CustomTool(
+                    id = "gemini_tool",
+                    name = "Gemini AI Stamp Identifier",
+                    type = CustomToolType.LOCAL_PLUGIN,
+                    path = "python3",
+                    arguments = tempFile.absolutePath,
+                )
+
+            val result = useCase.executeBulk(tool, emptyList())
+
+            val ident = assertNotNull(result.aiIdentification)
+            assertEquals("Great Britain", ident.country)
+            assertEquals("1940", ident.year)
+            assertEquals("3d", ident.denomination)
+            assertEquals("SG 484", ident.catalogNumber)
+            assertEquals("data:image/jpeg;base64,dGVzdA==", result.aiQueryImageBase64)
+            assertEquals("Identified stamp with Gemini AI: Great Britain (1940) 3d", result.displayMessage)
+        }
 }

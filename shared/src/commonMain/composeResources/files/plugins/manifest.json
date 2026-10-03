@@ -66,6 +66,21 @@
     ]
   },
   {
+    "id": "builtin_gemini_search",
+    "name": "Gemini AI Stamp Identifier",
+    "description": "Identifies unknown stamps using Google Gemini Vision AI, recognizing country, year, denomination, and catalog numbers.",
+    "executable": "python3",
+    "arguments": "gemini_search_bridge.py",
+    "hook": "MANUAL",
+    "showInRowMenu": true,
+    "files": [
+      "gemini_search_bridge.py",
+      "image_search_bridge.py",
+      "mobile_bridge/omnix_bridge.py",
+      "mobile_bridge/capture_image.py"
+    ]
+  },
+  {
     "id": "builtin_image_indexer",
     "name": "Image Feature Indexer",
     "description": "Extracts perceptual hashes (pHash/dHash) and color histograms from catalog images to power fast visual search.",

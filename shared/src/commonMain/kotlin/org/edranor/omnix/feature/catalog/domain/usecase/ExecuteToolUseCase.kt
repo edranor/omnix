@@ -112,7 +112,23 @@ class ExecuteToolUseCase(
                 null
             }
 
-        return ExecuteToolResult(errorMessage, displayMessage, updatedItem, triggeredReports, visualSearchPayload)
+        val aiIdentification = response.aiIdentification
+        val aiQueryImageBase64 =
+            if (response.action == "AI_IDENTIFY" || response.aiIdentification != null) {
+                response.queryImageBase64
+            } else {
+                null
+            }
+
+        return ExecuteToolResult(
+            errorMessage = errorMessage,
+            displayMessage = displayMessage,
+            updatedItem = updatedItem,
+            triggeredReports = triggeredReports,
+            visualSearchPayload = visualSearchPayload,
+            aiIdentification = aiIdentification,
+            aiQueryImageBase64 = aiQueryImageBase64,
+        )
     }
 
     /**
@@ -181,7 +197,23 @@ class ExecuteToolUseCase(
                 null
             }
 
-        return ExecuteBulkResult(response.errorMessage, response.displayMessage, updatedCount, triggeredReports, visualSearchPayload)
+        val aiIdentification = response.aiIdentification
+        val aiQueryImageBase64 =
+            if (response.action == "AI_IDENTIFY" || response.aiIdentification != null) {
+                response.queryImageBase64
+            } else {
+                null
+            }
+
+        return ExecuteBulkResult(
+            errorMessage = response.errorMessage,
+            displayMessage = response.displayMessage,
+            updatedCount = updatedCount,
+            triggeredReports = triggeredReports,
+            visualSearchPayload = visualSearchPayload,
+            aiIdentification = aiIdentification,
+            aiQueryImageBase64 = aiQueryImageBase64,
+        )
     }
 
     /**
@@ -392,6 +424,8 @@ private fun kotlinx.serialization.json.JsonElement.toAny(): Any? =
  * @property updatedItem The updated reference item if modifications were made.
  * @property triggeredReports Names of reports triggered and executed by the plugin.
  * @property visualSearchPayload Visual similarity search results if plugin triggered an image search.
+ * @property aiIdentification Philatelic stamp identification data from Gemini AI.
+ * @property aiQueryImageBase64 Base64 data URI of the query stamp image used for AI identification.
  */
 data class ExecuteToolResult(
     val errorMessage: String?,
@@ -399,6 +433,8 @@ data class ExecuteToolResult(
     val updatedItem: ReferenceItemModel?,
     val triggeredReports: List<String> = emptyList(),
     val visualSearchPayload: org.edranor.omnix.feature.catalog.domain.VisualSearchPayload? = null,
+    val aiIdentification: org.edranor.omnix.core.domain.tools.AiIdentificationData? = null,
+    val aiQueryImageBase64: String? = null,
 )
 
 /**
@@ -409,6 +445,8 @@ data class ExecuteToolResult(
  * @property updatedCount Count of items updated by the tool.
  * @property triggeredReports Names of reports triggered and executed by the plugin.
  * @property visualSearchPayload Visual similarity search results if plugin triggered an image search.
+ * @property aiIdentification Philatelic stamp identification data from Gemini AI.
+ * @property aiQueryImageBase64 Base64 data URI of the query stamp image used for AI identification.
  */
 data class ExecuteBulkResult(
     val errorMessage: String?,
@@ -416,4 +454,6 @@ data class ExecuteBulkResult(
     val updatedCount: Int,
     val triggeredReports: List<String> = emptyList(),
     val visualSearchPayload: org.edranor.omnix.feature.catalog.domain.VisualSearchPayload? = null,
+    val aiIdentification: org.edranor.omnix.core.domain.tools.AiIdentificationData? = null,
+    val aiQueryImageBase64: String? = null,
 )

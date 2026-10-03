@@ -37,6 +37,7 @@ class CustomToolActionCoordinator(
      * @param onStatusChange Callback updating running tool status name.
      * @param onMessage Callback emitting user-facing result or error messages.
      * @param onVisualSearchResults Callback emitting visual search results.
+     * @param onAiIdentification Optional callback emitting AI stamp identification results.
      * @return True if the item was updated, false otherwise.
      */
     suspend fun executeTool(
@@ -45,6 +46,7 @@ class CustomToolActionCoordinator(
         onStatusChange: (String?) -> Unit,
         onMessage: suspend (String) -> Unit,
         onVisualSearchResults: ((org.edranor.omnix.feature.catalog.domain.VisualSearchPayload) -> Unit)? = null,
+        onAiIdentification: ((org.edranor.omnix.core.domain.tools.AiIdentificationData, String?) -> Unit)? = null,
     ): Boolean {
         onStatusChange(tool.name)
         try {
@@ -55,6 +57,7 @@ class CustomToolActionCoordinator(
                 onMessage("Triggered reports: ${result.triggeredReports.joinToString(", ")}")
             }
             result.visualSearchPayload?.let { onVisualSearchResults?.invoke(it) }
+            result.aiIdentification?.let { onAiIdentification?.invoke(it, result.aiQueryImageBase64) }
             return result.updatedItem != null
         } finally {
             onStatusChange(null)
@@ -69,6 +72,7 @@ class CustomToolActionCoordinator(
      * @param onStatusChange Callback updating running tool status name.
      * @param onMessage Callback emitting user-facing result or error messages.
      * @param onVisualSearchResults Callback emitting visual search results.
+     * @param onAiIdentification Optional callback emitting AI stamp identification results.
      * @return True if one or more items were updated, false otherwise.
      */
     suspend fun executeToolOnMultiple(
@@ -77,6 +81,7 @@ class CustomToolActionCoordinator(
         onStatusChange: (String?) -> Unit,
         onMessage: suspend (String) -> Unit,
         onVisualSearchResults: ((org.edranor.omnix.feature.catalog.domain.VisualSearchPayload) -> Unit)? = null,
+        onAiIdentification: ((org.edranor.omnix.core.domain.tools.AiIdentificationData, String?) -> Unit)? = null,
     ): Boolean {
         onStatusChange(tool.name)
         try {
@@ -87,6 +92,7 @@ class CustomToolActionCoordinator(
                 onMessage("Triggered reports: ${result.triggeredReports.joinToString(", ")}")
             }
             result.visualSearchPayload?.let { onVisualSearchResults?.invoke(it) }
+            result.aiIdentification?.let { onAiIdentification?.invoke(it, result.aiQueryImageBase64) }
             if (result.updatedCount > 0) {
                 onMessage("Updated ${result.updatedCount} items")
                 return true

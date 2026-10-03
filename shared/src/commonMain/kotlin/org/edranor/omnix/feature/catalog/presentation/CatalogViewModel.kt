@@ -363,6 +363,8 @@ class CatalogViewModel(
                     reduce(CatalogAction.SetVisualSearchResults(updatedPayload))
                 }
             }
+            is CatalogIntent.DismissAiIdentificationDialog -> reduce(CatalogAction.SetAiIdentification(null, null))
+            is CatalogIntent.SetAiIdentification -> reduce(CatalogAction.SetAiIdentification(intent.data, intent.queryImageBase64))
         }
     }
 
@@ -425,6 +427,12 @@ class CatalogViewModel(
                     currentState.copy(variantCache = currentState.variantCache + (action.key to action.list))
                 is CatalogAction.DynamicDetailsUpdated -> currentState.copy(dynamicDetails = action.keys)
                 is CatalogAction.SetVisualSearchResults -> currentState.copy(visualSearchResults = action.payload)
+                is CatalogAction.SetAiIdentification ->
+                    currentState.copy(
+                        activeAiIdentification = action.data,
+                        aiQueryImageBase64 = action.queryImageBase64,
+                        showAiIdentificationDialog = action.data != null,
+                    )
             }
         }
     }
@@ -524,6 +532,9 @@ class CatalogViewModel(
                     onStatusChange = { runningName -> _state.update { it.copy(runningToolName = runningName) } },
                     onMessage = { msg -> _uiEvents.emit(msg) },
                     onVisualSearchResults = { payload -> processIntent(CatalogIntent.SetVisualSearchResults(payload)) },
+                    onAiIdentification = { data, queryImage ->
+                        processIntent(CatalogIntent.SetAiIdentification(data, queryImage))
+                    },
                 )
             if (updated) {
                 refreshTrigger.value += 1
@@ -550,6 +561,9 @@ class CatalogViewModel(
                     onStatusChange = { runningName -> _state.update { it.copy(runningToolName = runningName) } },
                     onMessage = { msg -> _uiEvents.emit(msg) },
                     onVisualSearchResults = { payload -> processIntent(CatalogIntent.SetVisualSearchResults(payload)) },
+                    onAiIdentification = { data, queryImage ->
+                        processIntent(CatalogIntent.SetAiIdentification(data, queryImage))
+                    },
                 )
             if (updated) {
                 refreshTrigger.value += 1
@@ -562,6 +576,34 @@ class CatalogViewModel(
         tool: CustomTool,
         items: List<ReferenceItemModel>,
     ) = processIntent(CatalogIntent.ExecuteToolOnMultiple(tool, items))
+
+    /**
+     * Executes the Gemini AI stamp identification tool.
+     *
+     * @param queryImageBase64 Optional query image base64 data URI to analyze.
+     */
+    fun executeGeminiStampSearch(queryImageBase64: String? = null) {
+        val geminiTool =
+            _state.value.customTools.find {
+                it.id == "builtin_gemini_search" ||
+                    it.name.contains("gemini", ignoreCase = true) ||
+                    it.path.contains("gemini", ignoreCase = true) ||
+                    it.arguments.contains("gemini", ignoreCase = true)
+            }
+        if (geminiTool != null) {
+            val toolToRun =
+                if (!queryImageBase64.isNullOrBlank()) {
+                    geminiTool.copy(arguments = "${geminiTool.arguments} --image-base64 $queryImageBase64")
+                } else {
+                    geminiTool
+                }
+            executeToolOnMultiple(toolToRun, emptyList())
+        } else {
+            viewModelScope.launch {
+                _uiEvents.emit("Gemini AI Stamp Identifier plugin is not installed. Please install it from Settings -> External Tools.")
+            }
+        }
+    }
 
     /** Returns autocomplete field value suggestions for a query. */
     suspend fun getFieldSuggestions(

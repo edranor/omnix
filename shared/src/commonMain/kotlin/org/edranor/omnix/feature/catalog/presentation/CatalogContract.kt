@@ -170,6 +170,22 @@ sealed interface CatalogIntent {
      * Intent to repeat the visual similarity search with the current search payload.
      */
     data object RepeatVisualSearch : CatalogIntent
+
+    /**
+     * Intent to dismiss the Gemini AI stamp identification dialog.
+     */
+    data object DismissAiIdentificationDialog : CatalogIntent
+
+    /**
+     * Intent to set the active AI stamp identification data and display its dialog.
+     *
+     * @property data The identification findings returned by Gemini Vision AI.
+     * @property queryImageBase64 Optional query image base64 data URI.
+     */
+    data class SetAiIdentification(
+        val data: org.edranor.omnix.core.domain.tools.AiIdentificationData?,
+        val queryImageBase64: String? = null,
+    ) : CatalogIntent
 }
 
 /**
@@ -206,4 +222,15 @@ sealed interface CatalogAction {
      * @property payload The visual search payload, or null if dismissed.
      */
     data class SetVisualSearchResults(val payload: org.edranor.omnix.feature.catalog.domain.VisualSearchPayload?) : CatalogAction
+
+    /**
+     * Updates the Gemini AI stamp identification results in view state.
+     *
+     * @property data Identification data, or null if cleared.
+     * @property queryImageBase64 Optional query image thumbnail data URI.
+     */
+    data class SetAiIdentification(
+        val data: org.edranor.omnix.core.domain.tools.AiIdentificationData?,
+        val queryImageBase64: String? = null,
+    ) : CatalogAction
 }

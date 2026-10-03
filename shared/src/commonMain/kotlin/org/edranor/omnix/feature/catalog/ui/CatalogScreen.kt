@@ -336,13 +336,16 @@ fun CatalogScreen(
                         }
                     }
                 },
-                tools = tools,
                 onExecuteBulkTool = { tool ->
                     val isVisualSearch =
                         tool.name.contains("image search", ignoreCase = true) ||
                             tool.path.contains("image_search", ignoreCase = true) ||
                             tool.arguments.contains("image_search", ignoreCase = true)
-                    if (isVisualSearch) {
+                    val isGeminiSearch =
+                        tool.name.contains("gemini", ignoreCase = true) ||
+                            tool.path.contains("gemini", ignoreCase = true) ||
+                            tool.arguments.contains("gemini", ignoreCase = true)
+                    if (isVisualSearch || isGeminiSearch) {
                         viewModel.executeToolOnMultiple(tool, emptyList())
                     } else {
                         val currentItems = items ?: emptyList()
@@ -354,6 +357,24 @@ fun CatalogScreen(
                 collectibleSets = collectibleSets,
                 onNavigateToSets = onNavigateToSets,
                 onBack = onBack,
+                onLaunchVisualSearch = {
+                    val visualSearchTool =
+                        tools.find {
+                            it.name.contains("image search", ignoreCase = true) ||
+                                it.path.contains("image_search", ignoreCase = true) ||
+                                it.arguments.contains("image_search", ignoreCase = true)
+                        }
+                    if (visualSearchTool != null) {
+                        viewModel.executeToolOnMultiple(visualSearchTool, emptyList())
+                    } else {
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar("Visual Image Search plugin is not installed.")
+                        }
+                    }
+                },
+                onLaunchAiStampSearch = {
+                    viewModel.executeGeminiStampSearch()
+                },
             )
         },
     ) { padding ->
@@ -712,6 +733,27 @@ fun CatalogScreen(
                     onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
                     onRepeatSearch = {
                         viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.RepeatVisualSearch)
+                    },
+                    onAskGeminiAi = { queryImageBase64 ->
+                        viewModel.executeGeminiStampSearch(queryImageBase64)
+                    },
+                )
+            }
+
+            val aiData = state.activeAiIdentification
+            if (state.showAiIdentificationDialog && aiData != null) {
+                org.edranor.omnix.feature.catalog.ui.components.AiIdentificationDialog(
+                    data = aiData,
+                    queryImageBase64 = state.aiQueryImageBase64,
+                    onDismiss = {
+                        viewModel.processIntent(
+                            org.edranor.omnix.feature.catalog.presentation.CatalogIntent.DismissAiIdentificationDialog,
+                        )
+                    },
+                    onSearchInCatalog = { query ->
+                        viewModel.processIntent(
+                            org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSearchQuery(query),
+                        )
                     },
                 )
             }

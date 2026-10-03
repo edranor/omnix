@@ -23,7 +23,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Settings
@@ -41,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.settings.presentation.SettingsViewState
 import org.edranor.omnix.theme.Dimens
@@ -59,6 +62,7 @@ fun SettingsGeneralTab(
     onReapplyFormattingRules: () -> Unit,
     onUpdateTextEditorPath: (String) -> Unit,
     onUpdateBackupOnExit: (Boolean) -> Unit,
+    onUpdateGeminiApiKey: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -197,6 +201,54 @@ fun SettingsGeneralTab(
                         onCheckedChange = onUpdateBackupOnExit,
                     )
                 }
+            }
+        }
+
+        // Google Gemini AI Card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            shape = MaterialTheme.shapes.medium,
+        ) {
+            Column(
+                modifier = Modifier.padding(Dimens.paddingMedium),
+                verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.AutoAwesome,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        text = "Google Gemini AI Integration",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+
+                Text(
+                    text = "API Key",
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(top = Dimens.paddingSmall),
+                )
+                OutlinedTextField(
+                    value = state.geminiApiKey,
+                    onValueChange = onUpdateGeminiApiKey,
+                    placeholder = { Text("Enter Google Gemini API Key") },
+                    modifier = Modifier.fillMaxWidth(),
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true,
+                )
+                Text(
+                    text = "Used for stamp identification and catalog lookup. Obtain a free key at https://aistudio.google.com",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
 

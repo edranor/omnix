@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.ImageSearch
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.BookmarkAdd
@@ -96,6 +98,8 @@ fun CatalogTopAppBar(
     collectibleSets: List<CollectibleSetModel> = emptyList(),
     onNavigateToSets: (() -> Unit)? = null,
     onBack: (() -> Unit)? = null,
+    onLaunchVisualSearch: (() -> Unit)? = null,
+    onLaunchAiStampSearch: (() -> Unit)? = null,
 ) {
     var showCategoryDropdown by remember { mutableStateOf(false) }
 
@@ -234,6 +238,43 @@ fun CatalogTopAppBar(
                         imageVector = Icons.Outlined.SwapVert,
                         contentDescription = "Toggle Sort Bar",
                     )
+                }
+            }
+
+            if (onLaunchVisualSearch != null) {
+                TooltipBox(
+                    positionProvider =
+                        TooltipDefaults.rememberTooltipPositionProvider(
+                            positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                        ),
+                    tooltip = { PlainTooltip { Text("Search Catalog by Stamp Image") } },
+                    state = rememberTooltipState(),
+                ) {
+                    IconButton(onClick = onLaunchVisualSearch) {
+                        Icon(
+                            imageVector = Icons.Default.ImageSearch,
+                            contentDescription = "Search Catalog by Stamp Image",
+                        )
+                    }
+                }
+            }
+
+            if (onLaunchAiStampSearch != null) {
+                TooltipBox(
+                    positionProvider =
+                        TooltipDefaults.rememberTooltipPositionProvider(
+                            positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                        ),
+                    tooltip = { PlainTooltip { Text("Identify Stamp with Gemini AI") } },
+                    state = rememberTooltipState(),
+                ) {
+                    IconButton(onClick = onLaunchAiStampSearch) {
+                        Icon(
+                            imageVector = Icons.Default.AutoAwesome,
+                            contentDescription = "Identify Stamp with Gemini AI",
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
             }
 

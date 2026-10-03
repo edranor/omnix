@@ -1,0 +1,128 @@
+import os
+import sys
+import json
+import base64
+import unittest
+from unittest.mock import patch, MagicMock
+from pathlib import Path
+import tempfile
+
+# Add shared plugins directory to sys.path
+PLUGINS_DIR = Path(__file__).resolve().parent.parent.parent / "shared" / "src" / "commonMain" / "composeResources" / "files" / "plugins"
+sys.path.insert(0, str(PLUGINS_DIR))
+
+import gemini_search_bridge
+
+class TestGeminiSearchBridge(unittest.TestCase):
+    def setUp(self):
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.temp_path = Path(self.temp_dir.name)
+
+    def tearDown(self):
+        self.temp_dir.cleanup()
+
+    def test_prepare_image_bytes_from_base64(self):
+        # Create a tiny 10x10 dummy PNG / JPEG image
+        dummy_bytes = b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x01\x00`\x00`\x00\x00\xff\xdb\x00C\x00"
+        b64_in = f"data:image/jpeg;base64,{base64.b64encode(dummy_bytes).decode('ascii')}"
+
+        jpeg_bytes, data_uri = gemini_search_bridge.prepare_image_bytes(raw_b64=b64_in)
+        self.assertIsNotNone(jpeg_bytes)
+        self.assertTrue(data_uri.startswith("data:image/jpeg;base64,"))
+
+    def test_prepare_image_bytes_from_file(self):
+        test_file = self.temp_path / "test_stamp.jpg"
+        test_bytes = b"fake_jpeg_content"
+        test_file.write_bytes(test_bytes)
+
+        jpeg_bytes, data_uri = gemini_search_bridge.prepare_image_bytes(image_path=str(test_file))
+        self.assertEqual(jpeg_bytes, test_bytes)
+        self.assertTrue(data_uri.startswith("data:image/jpeg;base64,"))
+
+    def test_get_and_save_api_key(self):
+        config_file = self.temp_path / "gemini_api_key.txt"
+        with patch.object(gemini_search_bridge, "CONFIG_KEY_LOCATIONS", [config_file]):
+            with patch.dict(os.environ, {}, clear=True):
+                self.assertEqual(gemini_search_bridge.get_saved_api_key(), "")
+                gemini_search_bridge.save_api_key("AIzaSyTestKey123")
+                self.assertEqual(gemini_search_bridge.get_saved_api_key(), "AIzaSyTestKey123")
+
+    def test_query_gemini_vision_success_with_markdown_fence(self):
+        fake_gemini_json = {
+            "country": "Great Britain",
+            "year": "1940",
+            "denomination": "3d",
+            "series": "Stamp Centenary Issue",
+            "catalog_number": "SG 484, Scott 257",
+            "color": "Deep violet",
+            "description": "Portraits of Queen Victoria and King George VI",
+            "notes": "Centenary of the Penny Black, perf 14.5 x 14",
+            "confidence": "HIGH"
+        }
+        # Simulate Gemini returning response wrapped in ```json ... ``` markdown fence
+        model_output_text = f"```json\n{json.dumps(fake_gemini_json)}\n```"
+
+        api_response_obj = {
+            "candidates": [
+                {
+                    "content": {
+                        "parts": [
+                            {"text": model_output_text}
+                        ]
+                    }
+                }
+            ]
+        }
+        mock_response_bytes = json.dumps(api_response_obj).encode("utf-8")
+
+        mock_cm = MagicMock()
+        mock_cm.read.return_value = mock_response_bytes
+        mock_cm.__enter__.return_value = mock_cm
+
+        with patch("urllib.request.urlopen", return_value=mock_cm):
+            result = gemini_search_bridge.query_gemini_vision(b"dummy_bytes", "fake_key")
+            self.assertTrue(result["success"])
+            data = result["data"]
+            self.assertEqual(data["country"], "Great Britain")
+            self.assertEqual(data["year"], "1940")
+            self.assertEqual(data["denomination"], "3d")
+            self.assertEqual(data["catalog_number"], "SG 484, Scott 257")
+
+    def test_run_gemini_identification_end_to_end(self):
+        fake_gemini_json = {
+            "country": "Great Britain",
+            "year": "1940",
+            "denomination": "3d",
+            "series": "Stamp Centenary Issue",
+            "catalog_number": "SG 484",
+            "color": "Deep violet",
+            "description": "Portraits of Victoria and George VI",
+            "notes": "Penny Black Centenary",
+            "confidence": "HIGH"
+        }
+        test_file = self.temp_path / "test_stamp.jpg"
+        test_file.write_bytes(b"dummy_image_data")
+
+        with patch.object(gemini_search_bridge, "query_gemini_vision", return_value={"success": True, "data": fake_gemini_json}):
+            resp = gemini_search_bridge.run_gemini_identification(image_path=str(test_file), api_key="test_key")
+
+            self.assertTrue(resp["success"])
+            self.assertEqual(resp["action"], "AI_IDENTIFY")
+            self.assertIn("Great Britain (1940) 3d", resp["displayMessage"])
+            self.assertEqual(resp["aiIdentification"]["country"], "Great Britain")
+            self.assertEqual(resp["aiIdentification"]["year"], "1940")
+            self.assertEqual(resp["aiIdentification"]["denomination"], "3d")
+            self.assertEqual(resp["aiIdentification"]["catalog_number"], "SG 484")
+
+    def test_run_gemini_identification_missing_key(self):
+        test_file = self.temp_path / "test_stamp.jpg"
+        test_file.write_bytes(b"dummy_image_data")
+
+        with patch.object(gemini_search_bridge, "get_saved_api_key", return_value=""):
+            with patch.object(gemini_search_bridge, "prompt_api_key_dialog", return_value=""):
+                resp = gemini_search_bridge.run_gemini_identification(image_path=str(test_file))
+                self.assertFalse(resp["success"])
+                self.assertIn("Google Gemini API Key is required", resp["errorMessage"])
+
+if __name__ == "__main__":
+    unittest.main()

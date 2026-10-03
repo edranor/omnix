@@ -110,6 +110,7 @@ data class CustomTool(
  * @property cartouchePhash 64-bit perceptual hash of bottom value tablet / cartouche margin.
  * @property cartoucheDhash 64-bit gradient hash of top country / header margin.
  * @property queryText Detected OCR text / denomination tokens from query image.
+ * @property aiIdentification Philatelic stamp identification data from Gemini AI.
  */
 @Serializable
 data class PluginResponse(
@@ -157,4 +158,39 @@ data class PluginResponse(
     @OptIn(ExperimentalSerializationApi::class)
     @JsonNames("query_text", "queryText")
     val queryText: String? = null,
+    @OptIn(ExperimentalSerializationApi::class)
+    @JsonNames("ai_identification", "aiIdentification")
+    val aiIdentification: AiIdentificationData? = null,
+)
+
+/**
+ * Detailed philatelic identification returned by Google Gemini Vision AI.
+ *
+ * @property country Country or postal authority of issue.
+ * @property year Issue year.
+ * @property denomination Denomination and currency.
+ * @property series Stamp issue or series name.
+ * @property catalogNumber Recognized catalog identifier(s) (Stanley Gibbons, Scott, Michel).
+ * @property color Color description.
+ * @property description Visual artwork and portrait description.
+ * @property notes Historical, variety, perforation, and watermark notes.
+ * @property confidence Confidence rating (HIGH, MEDIUM, or LOW).
+ * @property rawResponse Full raw output from Gemini.
+ */
+@Serializable
+data class AiIdentificationData(
+    val country: String? = null,
+    val year: String? = null,
+    val denomination: String? = null,
+    val series: String? = null,
+    @OptIn(ExperimentalSerializationApi::class)
+    @JsonNames("catalog_number", "catalogNumber")
+    val catalogNumber: String? = null,
+    val color: String? = null,
+    val description: String? = null,
+    val notes: String? = null,
+    val confidence: String? = null,
+    @OptIn(ExperimentalSerializationApi::class)
+    @JsonNames("raw_response", "rawResponse")
+    val rawResponse: String? = null,
 )

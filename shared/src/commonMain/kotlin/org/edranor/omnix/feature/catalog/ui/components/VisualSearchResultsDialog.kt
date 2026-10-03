@@ -40,6 +40,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -100,6 +101,7 @@ import kotlin.math.roundToInt
  * @param onLoadImageBlob Optional suspended callback to retrieve raw SQLite image blob bytes by ID.
  * @param onNewSearch Optional callback to launch a new visual search with another image or photo.
  * @param onRepeatSearch Optional callback to re-run the visual search on the same image.
+ * @param onAskGeminiAi Optional callback to identify the query stamp image with Gemini AI.
  */
 @OptIn(ExperimentalEncodingApi::class)
 @Composable
@@ -112,6 +114,7 @@ fun VisualSearchResultsDialog(
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
     onNewSearch: (() -> Unit)? = null,
     onRepeatSearch: (() -> Unit)? = null,
+    onAskGeminiAi: ((String?) -> Unit)? = null,
 ) {
     var queryBitmap by remember(payload.queryImageBase64) { mutableStateOf<ImageBitmap?>(null) }
     var showLowConfidence by remember { mutableStateOf(false) }
@@ -339,6 +342,23 @@ fun VisualSearchResultsDialog(
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text("Load Another Image")
+                                }
+                            }
+
+                            if (onAskGeminiAi != null) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                OutlinedButton(
+                                    onClick = { onAskGeminiAi(payload.queryImageBase64) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.AutoAwesome,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Identify with Gemini AI")
                                 }
                             }
 
