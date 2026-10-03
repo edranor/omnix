@@ -316,5 +316,33 @@ class TestImageIndexer(unittest.TestCase):
         # Each ORB descriptor is exactly 32 bytes
         self.assertEqual(len(feats["orb_descriptors"]), feats["orb_keypoint_count"] * 32)
 
+    def test_sync_database_batch_streaming(self):
+        fd, temp_db = tempfile.mkstemp(suffix=".db")
+        os.close(fd)
+        try:
+            conn = sqlite3.connect(temp_db)
+            conn.execute("CREATE TABLE images (hash TEXT PRIMARY KEY, image_data BLOB);")
+            for i in range(5):
+                img = np.ones((80, 80, 3), dtype=np.uint8) * (40 * i)
+                cv2.circle(img, (40, 40), 20, (255, 255, 255), -1)
+                _, buf = cv2.imencode(".jpg", img)
+                conn.execute("INSERT INTO images VALUES (?, ?)", (f"batch_hash_{i}", buf.tobytes()))
+            conn.commit()
+            conn.close()
+
+            # Sync with batch_size=2 to test multiple fetch chunks and periodic commits
+            indexed_count = sync_database(temp_db, batch_size=2)
+            self.assertEqual(indexed_count, 5)
+
+            conn = sqlite3.connect(temp_db)
+            cursor = conn.cursor()
+            cursor.execute("SELECT count(*) FROM image_index")
+            total = cursor.fetchone()[0]
+            conn.close()
+            self.assertEqual(total, 5)
+        finally:
+            if os.path.exists(temp_db):
+                os.remove(temp_db)
+
 if __name__ == "__main__":
     unittest.main()

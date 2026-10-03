@@ -262,48 +262,59 @@ def get_index_stats(db_path: str) -> tuple:
     conn.close()
     return total_indexed, total_images
 
-def sync_database(db_path: str, force: bool = False) -> int:
+def sync_database(db_path: str, force: bool = False, batch_size: int = 50) -> int:
     """Indexes unindexed (or all if force=True) images from the images table into image_index."""
     conn = sqlite3.connect(db_path)
     ensure_schema(conn)
 
-    cursor = conn.cursor()
+    read_cursor = conn.cursor()
+    write_cursor = conn.cursor()
     if force:
-        cursor.execute("SELECT hash, image_data FROM images")
+        read_cursor.execute("SELECT hash, image_data FROM images")
     else:
-        cursor.execute("""
+        read_cursor.execute("""
             SELECT hash, image_data FROM images
             WHERE hash NOT IN (SELECT image_hash FROM image_index)
         """)
-    unindexed = cursor.fetchall()
+
     count = 0
+    batch_count = 0
 
-    for img_hash, img_blob in unindexed:
-        if not img_blob:
-            continue
-        try:
-            img_bgr = decode_image_bytes(img_blob)
-            features = extract_features(img_bgr)
-            cursor.execute("""
-                INSERT OR REPLACE INTO image_index
-                (image_hash, aspect_ratio, phash, dhash, color_hist, orb_descriptors, orb_keypoint_count, cartouche_phash, cartouche_dhash)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, (
-                img_hash,
-                features["aspect_ratio"],
-                features["phash"],
-                features["dhash"],
-                features["color_hist"],
-                features["orb_descriptors"],
-                features["orb_keypoint_count"],
-                features["cartouche_phash"],
-                features["cartouche_dhash"],
-            ))
-            count += 1
-        except Exception as e:
-            print(f"Warning: Failed to index image {img_hash}: {e}", file=sys.stderr)
+    while True:
+        batch = read_cursor.fetchmany(batch_size)
+        if not batch:
+            break
 
-    conn.commit()
+        for img_hash, img_blob in batch:
+            if not img_blob:
+                continue
+            try:
+                img_bgr = decode_image_bytes(img_blob)
+                features = extract_features(img_bgr)
+                write_cursor.execute("""
+                    INSERT OR REPLACE INTO image_index
+                    (image_hash, aspect_ratio, phash, dhash, color_hist, orb_descriptors, orb_keypoint_count, cartouche_phash, cartouche_dhash)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, (
+                    img_hash,
+                    features["aspect_ratio"],
+                    features["phash"],
+                    features["dhash"],
+                    features["color_hist"],
+                    features["orb_descriptors"],
+                    features["orb_keypoint_count"],
+                    features["cartouche_phash"],
+                    features["cartouche_dhash"],
+                ))
+                count += 1
+                batch_count += 1
+            except Exception as e:
+                print(f"Warning: Failed to index image {img_hash}: {e}", file=sys.stderr)
+
+        if batch_count > 0:
+            conn.commit()
+            batch_count = 0
+
     conn.close()
     return count
 
