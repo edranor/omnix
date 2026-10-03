@@ -179,7 +179,14 @@ def extract_features(img_bgr: np.ndarray) -> dict:
     phash = compute_phash(gray)
     dhash = compute_dhash(gray)
     color_hist = compute_color_histogram(img_bgr)
-    kp_count, des_bytes = compute_orb_features(gray)
+    
+    # Downscale for ORB feature extraction to match query image scale (400px max dimension)
+    if max(h, w) > 400:
+        scale_orb = 400.0 / float(max(h, w))
+        orb_gray = cv2.resize(gray, (int(w * scale_orb), int(h * scale_orb)), interpolation=cv2.INTER_AREA)
+    else:
+        orb_gray = gray
+    kp_count, des_bytes = compute_orb_features(orb_gray)
     cart_phash, cart_dhash = compute_stamp_cartouche_hashes(img_bgr)
 
     return {
