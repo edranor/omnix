@@ -62,8 +62,8 @@ To activate any of these plugins:
 1. Open **Settings > Tools**.
 2. Click **Install Built-in Plugin**.
 3. Click **Install** next to the desired tool:
-   - **Visual Image Search (`image_search_bridge.py`)**: Search the catalog visually by selecting an image file or scanning a photo with your phone via QR code bridge.
-   - **Image Feature Indexer (`image_indexer.py`)**: Extracts OpenCV perceptual hashes (pHash/dHash) and color histograms from catalog images to power fast visual search. Automatically triggered on `ON_IMAGE_CHANGED`.
+   - **Visual Image Search (`image_search_bridge.py`)**: Search the catalog visually by selecting an image file or scanning a photo with your phone via QR code bridge. Automatically extracts multi-orientation pHash/dHash, 3D HSV color histograms, denomination/cartouche hashes, and ORB descriptors with adaptive item segmentation and deskew.
+   - **Image Feature Indexer (`image_indexer.py`)**: Multi-threaded OpenCV feature extractor computing 64-bit DCT pHash, 64-bit gradient dHash, 64-bin 3D HSV color histograms, and ORB keypoint descriptors with packed 16-bit spatial coordinates (36 bytes/keypoint) stored in SQLite (`image_index`). Supports multi-core parallel extraction (`--max-workers`), chunked streaming (`--batch-size`), 480px pre-scale normalization, and adaptive Otsu background/margin segmentation. Automatically triggered on `ON_IMAGE_CHANGED`.
    - **Mobile Camera Bridge (`mobile_bridge/capture_image.py`)**: Smartphone photo capture bridge with QR code pairing, Rule of Thirds grid, and OpenCV contour deskew & crop. (Install Python packages from `mobile_bridge/requirements.txt`).
    - **Event Hook Tester (`event_hook_tester.py`)**: Tests reactive event triggers and inspects event metadata and database item records.
    - **British Penny Fixer (`british_penny_fix.py`)**: Automatically standardizes British Victorian penny denominations and catalog designations.

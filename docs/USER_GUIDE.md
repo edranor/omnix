@@ -18,6 +18,7 @@ Whether you manage a focused topical collection or a multi-volume worldwide arch
 3. [Browsing & Finding Items](#3-browsing--finding-items)
    - [View Modes: Table, Cards, and Gallery](#view-modes-table-cards-and-gallery)
    - [Searching, Filtering & Grouping](#searching-filtering--grouping)
+   - [Visual Image Search](#visual-image-search)
 4. [Adding Items to Your Catalog](#4-adding-items-to-your-catalog)
    - [Adding Items Manually](#adding-items-manually)
    - [Importing from Colnect](#importing-from-colnect)
@@ -114,6 +115,13 @@ In both the Catalog and Inventory views, you can switch between three display st
 - **Category Filter**: Select a specific category (e.g. *Stamps*, *Coins*) from the top category selector to narrow your view.
 - **Ownership Filter**: Quickly toggle between **All**, **Owned Only**, or **Want List** using the status filter chips.
 - **Column Customization**: Click the **Columns** button in Table view to choose which fields to display and reorder them to match your preference.
+
+### Visual Image Search
+Omnix includes an integrated **Visual Similarity Search** engine that lets you identify unknown items by photo:
+1. Click the **Camera / Visual Search** icon in the catalog toolbar.
+2. Choose to **Select an Image File** from your computer or use the **Mobile Camera Bridge** to snap a photo with your smartphone.
+3. Omnix automatically corrects orientation, removes dark scanner backgrounds or album pages using adaptive contour segmentation, and matches visual features (perceptual hashes, color distribution, and spatial keypoint patterns) against your catalog database in milliseconds.
+4. Review ranked candidate matches with similarity percentages, and click any match to navigate directly to the catalog item.
 
 ---
 

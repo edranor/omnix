@@ -1120,7 +1120,8 @@ The database is logically divided into distinct layers to enforce separation of 
 5. **Reporting & SSG Publishing Layer:** The Templated Reporting Engine (`report_definition` and `report_definition_view`). Stores report definitions, SQL criteria, output format (`HTML`, `CSV`, `MARKDOWN`, `JSON`), and execution mode (`SINGLE_FILE`, `DIRECTORY_BUNDLE`).
 6. **Market Valuation & Currencies Layer:** `currency_rate` (currency codes, names, symbols, base flags, and exchange rates) and `item_price_history` (historical pricing trends and valuations over time).
 7. **Sets & Series Valuation Layer:** `collectible_set`, `collectible_set_item`, and `collectible_set_valuation`. Tracks definitive series, commemorative issues, and custom sets with historical set valuations and pro-rata distribution modes.
-8. **Settings Layer (Hybrid Architecture):** Data-driven configurations (transformation rules, UI blueprints) live in `system_settings`, while device-specific preferences live in OS-native storage.
+8. **Visual Feature Indexing Layer (`image_index`):** Precomputed visual signatures for instant similarity lookup: 64-bit DCT perceptual hash (`phash`), 64-bit gradient difference hash (`dhash`), aspect ratio, 256-byte 3D HSV color histogram (`color_hist`), 36-byte packed spatial ORB descriptors with $(x, y)$ coordinates (`orb_descriptors`), and denomination/cartouche hashes.
+9. **Settings Layer (Hybrid Architecture):** Data-driven configurations (transformation rules, UI blueprints) live in `system_settings`, while device-specific preferences live in OS-native storage.
 
 ### 4. High-Performance SQL Views
 
