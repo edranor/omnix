@@ -763,7 +763,7 @@ internal fun parseTokens(text: String?): TextTokens {
         val intVal = normalized.toIntOrNull()
         if (normalized.length == 4 && normalized.all { it.isDigit() }) {
             words.add(normalized)
-        } else if (normalized.all { it.isDigit() || it == '/' || it == '.' || it == '-' }) {
+        } else if (normalized.all { it.isDigit() || it in "/.-" }) {
             // Discard multi-digit noise (barcodes, serial numbers) while keeping genuine stamp denominations
             if (intVal == null || intVal <= 500) {
                 values.add(normalized)
@@ -776,7 +776,10 @@ internal fun parseTokens(text: String?): TextTokens {
     return TextTokens(values, units, words)
 }
 
-internal fun computeOrbSimilarity(orbMatches: Int?, hasQueryOrb: Boolean): Double? {
+internal fun computeOrbSimilarity(
+    orbMatches: Int?,
+    hasQueryOrb: Boolean,
+): Double? {
     if (orbMatches == null) return if (hasQueryOrb) 0.0 else null
     return when {
         orbMatches >= 20 -> 1.0

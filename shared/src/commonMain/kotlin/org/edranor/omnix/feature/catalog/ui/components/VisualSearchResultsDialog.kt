@@ -99,6 +99,7 @@ import kotlin.math.roundToInt
  * @param onClearSearch Optional callback to clear active visual search results and dismiss dialog.
  * @param onLoadImageBlob Optional suspended callback to retrieve raw SQLite image blob bytes by ID.
  * @param onNewSearch Optional callback to launch a new visual search with another image or photo.
+ * @param onRepeatSearch Optional callback to re-run the visual search on the same image.
  */
 @OptIn(ExperimentalEncodingApi::class)
 @Composable

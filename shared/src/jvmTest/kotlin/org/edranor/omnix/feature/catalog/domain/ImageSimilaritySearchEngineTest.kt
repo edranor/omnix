@@ -1253,7 +1253,7 @@ class ImageSimilaritySearchEngineTest {
         }
         val queryHist = makeHist(0)
         val highColorHist = makeHist(0) // 100% color match
-        val lowColorHist = makeHist(1)  // 0% color match
+        val lowColorHist = makeHist(1) // 0% color match
 
         // Candidate 1: Genuine item. Strong ORB match (all 25 keypoints), lower color match
         queries.insertReferenceItem(
@@ -1322,25 +1322,27 @@ class ImageSimilaritySearchEngineTest {
             is_alt_image = 0L,
             sort_order = 0L,
         )
+        // Impostor item with 2 bits difference in hash, high color match, but no ORB keypoints
         queries.insertImageIndex(
             image_hash = "hash_imp",
             aspect_ratio = 1.25,
-            phash = basePhash xor 0x3L, // 2 bits different
-            dhash = baseDhash xor 0x3L, // 2 bits different
+            phash = basePhash xor 0x3L,
+            dhash = baseDhash xor 0x3L,
             color_hist = highColorHist,
-            orb_descriptors = null,      // No ORB keypoints
+            orb_descriptors = null,
             orb_keypoint_count = 0L,
             cartouche_phash = 0L,
             cartouche_dhash = 0L,
         )
 
-        val results = searchEngine.findSimilar(
-            queryPhash = basePhash,
-            queryDhash = baseDhash,
-            queryAspectRatio = 1.25,
-            queryColorHist = queryHist,
-            queryOrbDescriptors = queryOrbBytes,
-        )
+        val results =
+            searchEngine.findSimilar(
+                queryPhash = basePhash,
+                queryDhash = baseDhash,
+                queryAspectRatio = 1.25,
+                queryColorHist = queryHist,
+                queryOrbDescriptors = queryOrbBytes,
+            )
 
         assertEquals(2, results.size)
         // Genuine ORB match must rank #1 over the color-only imposter
@@ -1405,7 +1407,7 @@ class ImageSimilaritySearchEngineTest {
 
     @Test
     fun testHighVisualConfidenceExemptFromOcrPenalty() {
-        // High confidence visual match (composite >= 0.70)
+        // High confidence visual match (composite >= 0.70), but OCR misread caused conflict (textSim = 0.0)
         val score =
             searchEngine.calculateCompositeScore(
                 phashSim = 0.85,
@@ -1414,26 +1416,32 @@ class ImageSimilaritySearchEngineTest {
                 colorSim = 0.85,
                 orbSim = 1.0,
                 cartoucheSim = 0.75,
-                textSim = 0.0, // OCR misread caused conflict
+                textSim = 0.0,
             )
         // Must NOT be slashed by 30% down to ~0.60
-        assertTrue(score >= 0.80, "High confidence visual match (0.85+) must not be slashed by 30% OCR penalty; got $score")
+        assertTrue(
+            score >= 0.80,
+            "High confidence visual match (0.85+) must not be slashed by 30% OCR penalty; got $score",
+        )
     }
 
     @Test
     fun testColorConflictGatingPenalizesWrongColorStamps() {
-        // Candidate with 0% color similarity and 0 ORB points (e.g. red centenary or green postage due vs violet query)
+        // Candidate with 0% color similarity (e.g. Red vs Violet) and 0 ORB points
         val scoreWithWrongColor =
             searchEngine.calculateCompositeScore(
                 phashSim = 0.60,
                 dhashSim = 0.60,
                 arSim = 1.0,
-                colorSim = 0.0, // Red vs Violet
+                colorSim = 0.0,
                 orbSim = 0.0,
                 cartoucheSim = 0.60,
                 textSim = null,
             )
         // Visual baseline is ~0.50-0.55; with color conflict gate (0.65x) it must drop <= 0.38
-        assertTrue(scoreWithWrongColor <= 0.38, "0% color match with 0 ORB matches must be penalized by color gate; got $scoreWithWrongColor")
+        assertTrue(
+            scoreWithWrongColor <= 0.38,
+            "0% color match with 0 ORB matches must be penalized by color gate; got $scoreWithWrongColor",
+        )
     }
 }
