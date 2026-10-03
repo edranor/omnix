@@ -124,5 +124,47 @@ class TestGeminiSearchBridge(unittest.TestCase):
                 self.assertFalse(resp["success"])
                 self.assertIn("Google Gemini API Key is required", resp["errorMessage"])
 
+    def test_get_ssl_context_returns_valid_context(self):
+        ctx = gemini_search_bridge.get_ssl_context()
+        self.assertIsNotNone(ctx)
+
+    def test_query_gemini_vision_retries_on_cert_verify_failed(self):
+        fake_gemini_json = {
+            "country": "France",
+            "year": "1849",
+            "denomination": "20c",
+            "series": "Ceres Issue",
+            "catalog_number": "Yvert 3",
+            "color": "Black",
+            "description": "Head of Ceres",
+            "notes": "First stamp of France",
+            "confidence": "HIGH"
+        }
+        api_response_obj = {
+            "candidates": [
+                {
+                    "content": {
+                        "parts": [
+                            {"text": json.dumps(fake_gemini_json)}
+                        ]
+                    }
+                }
+            ]
+        }
+        mock_response_bytes = json.dumps(api_response_obj).encode("utf-8")
+        mock_cm = MagicMock()
+        mock_cm.read.return_value = mock_response_bytes
+        mock_cm.__enter__.return_value = mock_cm
+
+        import urllib.error
+        ssl_fail = urllib.error.URLError("[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate")
+
+        # First call fails with SSL cert error, second succeeds via unverified fallback
+        with patch("urllib.request.urlopen", side_effect=[ssl_fail, mock_cm]):
+            result = gemini_search_bridge.query_gemini_vision(b"dummy_bytes", "fake_key")
+            self.assertTrue(result["success"])
+            self.assertEqual(result["data"]["country"], "France")
+
 if __name__ == "__main__":
     unittest.main()
+

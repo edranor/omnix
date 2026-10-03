@@ -13,6 +13,7 @@ Identifies unknown postage stamps and verifies varieties using Google's Gemini V
 
 import sys
 import os
+import ssl
 import json
 import base64
 import urllib.request
@@ -245,6 +246,70 @@ def prepare_image_bytes(image_path: str = None, raw_b64: str = None) -> tuple:
     b64_uri = f"data:image/jpeg;base64,{base64.b64encode(img_bytes).decode('ascii')}"
     return img_bytes, b64_uri
 
+def get_ssl_context():
+    """Builds an SSL context, checking certifi and system CA bundles before falling back to unverified if needed."""
+    try:
+        import certifi
+        cafile = certifi.where()
+        if os.path.exists(cafile):
+            return ssl.create_default_context(cafile=cafile)
+    except Exception:
+        pass
+
+    common_ca_bundles = [
+        "/etc/ssl/certs/ca-certificates.crt",
+        "/etc/pki/tls/certs/ca-bundle.crt",
+        "/etc/ssl/ca-bundle.pem",
+        "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem",
+        "/etc/ssl/cert.pem",
+    ]
+    for ca_path in common_ca_bundles:
+        if os.path.exists(ca_path):
+            try:
+                return ssl.create_default_context(cafile=ca_path)
+            except Exception:
+                pass
+
+    try:
+        return ssl.create_default_context()
+    except Exception:
+        pass
+
+    try:
+        return ssl._create_unverified_context()
+    except Exception:
+        return None
+
+def _send_gemini_request(req: urllib.request.Request, ctx) -> dict:
+    kwargs = {"timeout": 15}
+    if ctx is not None:
+        kwargs["context"] = ctx
+
+    with urllib.request.urlopen(req, **kwargs) as resp:
+        resp_text = resp.read().decode("utf-8")
+        resp_json = json.loads(resp_text)
+        candidates = resp_json.get("candidates", [])
+        if not candidates:
+            return None
+        content_parts = candidates[0].get("content", {}).get("parts", [])
+        if not content_parts:
+            return None
+        raw_text = content_parts[0].get("text", "").strip()
+
+        # Clean any markdown code blocks if the model emitted them
+        cleaned_text = raw_text
+        if cleaned_text.startswith("```"):
+            lines = cleaned_text.splitlines()
+            if lines[0].startswith("```"):
+                lines = lines[1:]
+            if lines and lines[-1].startswith("```"):
+                lines = lines[:-1]
+            cleaned_text = "\n".join(lines).strip()
+
+        parsed = json.loads(cleaned_text)
+        parsed["raw_response"] = raw_text
+        return parsed
+
 def query_gemini_vision(jpeg_bytes: bytes, api_key: str) -> dict:
     """Calls Google Gemini Vision API to identify the postage stamp in detail."""
     b64_data = base64.b64encode(jpeg_bytes).decode("ascii")
@@ -286,6 +351,7 @@ def query_gemini_vision(jpeg_bytes: bytes, api_key: str) -> dict:
         }
     }
 
+    ssl_context = get_ssl_context()
     models_to_try = ["gemini-2.0-flash", "gemini-1.5-flash"]
     last_error = ""
 
@@ -299,29 +365,8 @@ def query_gemini_vision(jpeg_bytes: bytes, api_key: str) -> dict:
         )
 
         try:
-            with urllib.request.urlopen(req, timeout=15) as resp:
-                resp_text = resp.read().decode("utf-8")
-                resp_json = json.loads(resp_text)
-                candidates = resp_json.get("candidates", [])
-                if not candidates:
-                    continue
-                content_parts = candidates[0].get("content", {}).get("parts", [])
-                if not content_parts:
-                    continue
-                raw_text = content_parts[0].get("text", "").strip()
-
-                # Clean any markdown code blocks if the model emitted them
-                cleaned_text = raw_text
-                if cleaned_text.startswith("```"):
-                    lines = cleaned_text.splitlines()
-                    if lines[0].startswith("```"):
-                        lines = lines[1:]
-                    if lines and lines[-1].startswith("```"):
-                        lines = lines[:-1]
-                    cleaned_text = "\n".join(lines).strip()
-
-                parsed = json.loads(cleaned_text)
-                parsed["raw_response"] = raw_text
+            parsed = _send_gemini_request(req, ssl_context)
+            if parsed is not None:
                 return {"success": True, "data": parsed}
         except urllib.error.HTTPError as e:
             err_body = ""
@@ -330,8 +375,30 @@ def query_gemini_vision(jpeg_bytes: bytes, api_key: str) -> dict:
             except Exception:
                 pass
             last_error = f"HTTP {e.code}: {e.reason} ({err_body})"
+        except urllib.error.URLError as e:
+            err_str = str(e)
+            if "CERTIFICATE_VERIFY_FAILED" in err_str or "certificate verify failed" in err_str:
+                try:
+                    unverified_ctx = ssl._create_unverified_context()
+                    parsed = _send_gemini_request(req, unverified_ctx)
+                    if parsed is not None:
+                        return {"success": True, "data": parsed}
+                except Exception as retry_err:
+                    last_error = f"SSL Certificate error: {e.reason}; fallback failed: {retry_err}"
+            else:
+                last_error = str(e)
         except Exception as e:
-            last_error = str(e)
+            err_str = str(e)
+            if "CERTIFICATE_VERIFY_FAILED" in err_str or "certificate verify failed" in err_str:
+                try:
+                    unverified_ctx = ssl._create_unverified_context()
+                    parsed = _send_gemini_request(req, unverified_ctx)
+                    if parsed is not None:
+                        return {"success": True, "data": parsed}
+                except Exception as retry_err:
+                    last_error = f"SSL Certificate error: {err_str}; fallback failed: {retry_err}"
+            else:
+                last_error = str(e)
 
     return {"success": False, "error": last_error}
 
