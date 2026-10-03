@@ -1196,4 +1196,41 @@ class ImageSimilaritySearchEngineTest {
         // Candidates beyond the 25th closest should have skipped heavy ORB calculation
         assertNull(results[25].orbMatches)
     }
+
+    @Test
+    fun testSpatialGeometricConsistencyFilter() {
+        fun makePackedKeypoints(coords: List<Pair<Int, Int>>): ByteArray {
+            val buf = ByteArray(coords.size * 36)
+            for (i in coords.indices) {
+                val offset = i * 36
+                val (x, y) = coords[i]
+                buf[offset] = (x and 0xFF).toByte()
+                buf[offset + 1] = ((x shr 8) and 0xFF).toByte()
+                buf[offset + 2] = (y and 0xFF).toByte()
+                buf[offset + 3] = ((y shr 8) and 0xFF).toByte()
+                for (b in 0 until 32) {
+                    buf[offset + 4 + b] = (i * 17 + b).toByte()
+                }
+            }
+            return buf
+        }
+
+        val queryCoords = (0 until 10).map { Pair(it * 30 + 50, it * 20 + 50) }
+        val queryBytes = makePackedKeypoints(queryCoords)
+        val queryDescriptors = searchEngine.parseOrbDescriptors(queryBytes)
+
+        // Case 1: Geometrically consistent candidate (all keypoints translated by dx=10, dy=15)
+        val coherentCoords = queryCoords.map { Pair(it.first + 10, it.second + 15) }
+        val coherentBytes = makePackedKeypoints(coherentCoords)
+        val coherentMatches = searchEngine.computeOrbGoodMatches(queryDescriptors, coherentBytes)
+        // All 10 points share coherent translation (dx=10, dy=15)
+        assertEquals(10, coherentMatches)
+
+        // Case 2: Incoherent candidate (keypoints have same descriptors but completely random coordinates)
+        val scatteredCoords = (0 until 10).map { Pair((it * 137) % 450, (it * 283) % 450) }
+        val scatteredBytes = makePackedKeypoints(scatteredCoords)
+        val scatteredMatches = searchEngine.computeOrbGoodMatches(queryDescriptors, scatteredBytes)
+        // Spatial consensus filter rejects the scattered outliers
+        assertTrue(scatteredMatches!! < 5, "Scattered keypoints should have low spatial consensus score, got $scatteredMatches")
+    }
 }

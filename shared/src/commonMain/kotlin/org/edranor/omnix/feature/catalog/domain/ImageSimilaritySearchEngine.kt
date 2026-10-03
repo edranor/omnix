@@ -352,20 +352,43 @@ class ImageSimilaritySearchEngine(
         val l1: Long,
         val l2: Long,
         val l3: Long,
+        val x: Int = 0,
+        val y: Int = 0,
+        val hasCoords: Boolean = false,
     )
 
     internal fun parseOrbDescriptors(bytes: ByteArray?): List<OrbDescriptor>? {
         if (bytes == null || bytes.size < 32) return null
-        val count = bytes.size / 32
+        val is36 = (bytes.size % 36 == 0)
+        val stride = if (is36) 36 else 32
+        val count = bytes.size / stride
         val list = ArrayList<OrbDescriptor>(count)
         for (i in 0 until count) {
-            val offset = i * 32
+            val offset = i * stride
+            val x: Int
+            val y: Int
+            val desOffset: Int
+            val hasCoords: Boolean
+            if (is36) {
+                x = (bytes[offset].toInt() and 0xFF) or ((bytes[offset + 1].toInt() and 0xFF) shl 8)
+                y = (bytes[offset + 2].toInt() and 0xFF) or ((bytes[offset + 3].toInt() and 0xFF) shl 8)
+                desOffset = offset + 4
+                hasCoords = true
+            } else {
+                x = 0
+                y = 0
+                desOffset = offset
+                hasCoords = false
+            }
             list.add(
                 OrbDescriptor(
-                    readLongLe(bytes, offset),
-                    readLongLe(bytes, offset + 8),
-                    readLongLe(bytes, offset + 16),
-                    readLongLe(bytes, offset + 24),
+                    l0 = readLongLe(bytes, desOffset),
+                    l1 = readLongLe(bytes, desOffset + 8),
+                    l2 = readLongLe(bytes, desOffset + 16),
+                    l3 = readLongLe(bytes, desOffset + 24),
+                    x = x,
+                    y = y,
+                    hasCoords = hasCoords,
                 ),
             )
         }
@@ -383,6 +406,55 @@ class ImageSimilaritySearchEngine(
         return result
     }
 
+    private data class MatchRecord(val dx: Int, val dy: Int, val hasCoords: Boolean)
+
+    private fun findBestDescriptorMatch(
+        q: OrbDescriptor,
+        candidateDescriptors: List<OrbDescriptor>,
+    ): OrbDescriptor? {
+        var bestDist = Int.MAX_VALUE
+        var secondBestDist = Int.MAX_VALUE
+        var bestC: OrbDescriptor? = null
+
+        for (c in candidateDescriptors) {
+            val dist =
+                (q.l0 xor c.l0).countOneBits() +
+                    (q.l1 xor c.l1).countOneBits() +
+                    (q.l2 xor c.l2).countOneBits() +
+                    (q.l3 xor c.l3).countOneBits()
+
+            if (dist < bestDist) {
+                secondBestDist = bestDist
+                bestDist = dist
+                bestC = c
+            } else if (dist < secondBestDist) {
+                secondBestDist = dist
+            }
+        }
+
+        return if (bestDist < 50 && (bestDist.toDouble() < 0.75 * secondBestDist.toDouble())) {
+            bestC
+        } else {
+            null
+        }
+    }
+
+    private fun findMaxSpatialInliers(withCoords: List<MatchRecord>): Int {
+        var maxInliers = 0
+        for (m1 in withCoords) {
+            var inliers = 0
+            for (m2 in withCoords) {
+                if (abs(m1.dx - m2.dx) <= 35 && abs(m1.dy - m2.dy) <= 35) {
+                    inliers++
+                }
+            }
+            if (inliers > maxInliers) {
+                maxInliers = inliers
+            }
+        }
+        return maxInliers
+    }
+
     internal fun computeOrbGoodMatches(
         queryDescriptors: List<OrbDescriptor>?,
         candidateBytes: ByteArray?,
@@ -396,35 +468,24 @@ class ImageSimilaritySearchEngine(
             return null
         }
 
-        var goodMatches = 0
+        val matches = mutableListOf<MatchRecord>()
         for (q in queryDescriptors) {
-            var bestDist = Int.MAX_VALUE
-            var secondBestDist = Int.MAX_VALUE
-
-            for (c in candidateDescriptors) {
-                val dist =
-                    (q.l0 xor c.l0).countOneBits() +
-                        (q.l1 xor c.l1).countOneBits() +
-                        (q.l2 xor c.l2).countOneBits() +
-                        (q.l3 xor c.l3).countOneBits()
-
-                if (dist < bestDist) {
-                    secondBestDist = bestDist
-                    bestDist = dist
-                } else if (dist < secondBestDist) {
-                    secondBestDist = dist
-                }
-            }
-
-            // Lowe's ratio test: distance < 50 bits and distinct from second nearest neighbor
-            if (bestDist < 50 && (bestDist.toDouble() < 0.75 * secondBestDist.toDouble())) {
-                goodMatches++
-                if (goodMatches >= maxMatches) {
-                    break
-                }
+            val bestC = findBestDescriptorMatch(q, candidateDescriptors) ?: continue
+            val hasCoords = q.hasCoords && bestC.hasCoords
+            matches.add(MatchRecord(bestC.x - q.x, bestC.y - q.y, hasCoords))
+            if (matches.size >= maxMatches * 2) {
+                break
             }
         }
-        return goodMatches
+
+        if (matches.isEmpty()) return 0
+
+        val withCoords = matches.filter { it.hasCoords }
+        if (withCoords.size >= 4) {
+            return minOf(findMaxSpatialInliers(withCoords), maxMatches)
+        }
+
+        return minOf(matches.size, maxMatches)
     }
 
     private fun decodeColorHistogram(bytes: ByteArray?): FloatArray? {

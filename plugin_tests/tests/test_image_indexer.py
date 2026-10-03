@@ -253,8 +253,8 @@ class TestImageIndexer(unittest.TestCase):
             self.assertIn("orbKeypointCount", data)
             self.assertGreater(data["orbKeypointCount"], 0)
             raw_orb = base64.b64decode(data["orbDescriptorsBase64"])
-            self.assertEqual(len(raw_orb) % 32, 0)
-            self.assertEqual(len(raw_orb) // 32, data["orbKeypointCount"])
+            self.assertEqual(len(raw_orb) % 36, 0)
+            self.assertEqual(len(raw_orb) // 36, data["orbKeypointCount"])
             self.assertTrue(data.get("queryImageBase64", "").startswith("data:image/jpeg;base64,"))
             self.assertIn("queryText", data)
         finally:
@@ -313,8 +313,14 @@ class TestImageIndexer(unittest.TestCase):
         self.assertAlmostEqual(feats["aspect_ratio"], 1.5, places=2)
         self.assertGreater(feats["orb_keypoint_count"], 0)
         self.assertIsNotNone(feats["orb_descriptors"])
-        # Each ORB descriptor is exactly 32 bytes
-        self.assertEqual(len(feats["orb_descriptors"]), feats["orb_keypoint_count"] * 32)
+        # Each ORB descriptor record is packed as: uint16 x (2), uint16 y (2), descriptor (32) = 36 bytes
+        self.assertEqual(len(feats["orb_descriptors"]), feats["orb_keypoint_count"] * 36)
+        x = int.from_bytes(feats["orb_descriptors"][:2], byteorder="little")
+        y = int.from_bytes(feats["orb_descriptors"][2:4], byteorder="little")
+        self.assertGreaterEqual(x, 0)
+        self.assertLessEqual(x, 480)
+        self.assertGreaterEqual(y, 0)
+        self.assertLessEqual(y, 480)
 
     def test_sync_database_batch_streaming(self):
         fd, temp_db = tempfile.mkstemp(suffix=".db")

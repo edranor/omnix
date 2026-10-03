@@ -138,12 +138,21 @@ def compute_color_histogram(img_bgr: np.ndarray) -> bytes:
     return hist.astype(np.float32).tobytes()
 
 def compute_orb_features(img_gray: np.ndarray) -> tuple:
-    """Computes ORB keypoints and descriptors."""
+    """Computes ORB keypoints and descriptors with packed (x, y) spatial coordinates (36 bytes/keypoint)."""
     orb = cv2.ORB_create(nfeatures=500)
     kp, des = orb.detectAndCompute(img_gray, None)
-    kp_count = len(kp) if kp else 0
-    des_bytes = des.tobytes() if des is not None else None
-    return kp_count, des_bytes
+    if not kp or des is None:
+        return 0, None
+    kp_count = len(kp)
+    packed = bytearray(kp_count * 36)
+    for i, (k, d) in enumerate(zip(kp, des)):
+        offset = i * 36
+        x = max(0, min(65535, int(round(k.pt[0]))))
+        y = max(0, min(65535, int(round(k.pt[1]))))
+        packed[offset:offset + 2] = x.to_bytes(2, byteorder='little')
+        packed[offset + 2:offset + 4] = y.to_bytes(2, byteorder='little')
+        packed[offset + 4:offset + 36] = d.tobytes()
+    return kp_count, bytes(packed)
 
 def decode_image_bytes(image_bytes: bytes) -> np.ndarray:
     """Decodes raw binary image data into a BGR OpenCV numpy image."""
