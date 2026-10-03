@@ -344,5 +344,33 @@ class TestImageIndexer(unittest.TestCase):
             if os.path.exists(temp_db):
                 os.remove(temp_db)
 
+    def test_sync_database_multicore_parallel(self):
+        fd, temp_db = tempfile.mkstemp(suffix=".db")
+        os.close(fd)
+        try:
+            conn = sqlite3.connect(temp_db)
+            conn.execute("CREATE TABLE images (hash TEXT PRIMARY KEY, image_data BLOB);")
+            for i in range(8):
+                img = np.ones((100, 100, 3), dtype=np.uint8) * (25 * i)
+                cv2.rectangle(img, (10, 10), (90, 90), (i * 20, 200, 100), -1)
+                _, buf = cv2.imencode(".jpg", img)
+                conn.execute("INSERT INTO images VALUES (?, ?)", (f"parallel_hash_{i}", buf.tobytes()))
+            conn.commit()
+            conn.close()
+
+            # Sync with max_workers=4 across thread pool
+            indexed_count = sync_database(temp_db, max_workers=4)
+            self.assertEqual(indexed_count, 8)
+
+            conn = sqlite3.connect(temp_db)
+            cursor = conn.cursor()
+            cursor.execute("SELECT count(*) FROM image_index")
+            total = cursor.fetchone()[0]
+            conn.close()
+            self.assertEqual(total, 8)
+        finally:
+            if os.path.exists(temp_db):
+                os.remove(temp_db)
+
 if __name__ == "__main__":
     unittest.main()

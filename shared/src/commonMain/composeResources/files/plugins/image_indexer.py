@@ -24,6 +24,7 @@ import subprocess
 import re
 import numpy as np
 import cv2
+import concurrent.futures
 
 def bits_to_int64(bit_array) -> int:
     """Converts an array/iterable of 64 booleans into a signed 64-bit integer."""
@@ -262,8 +263,23 @@ def get_index_stats(db_path: str) -> tuple:
     conn.close()
     return total_indexed, total_images
 
-def sync_database(db_path: str, force: bool = False, batch_size: int = 50) -> int:
+def process_single_image(item: tuple) -> tuple:
+    """Extracts features for a single (img_hash, img_blob) pair, safe for multi-core thread pool execution."""
+    img_hash, img_blob = item
+    if not img_blob:
+        return img_hash, None, None
+    try:
+        img_bgr = decode_image_bytes(img_blob)
+        features = extract_features(img_bgr)
+        return img_hash, features, None
+    except Exception as e:
+        return img_hash, None, e
+
+def sync_database(db_path: str, force: bool = False, batch_size: int = 50, max_workers: int = None) -> int:
     """Indexes unindexed (or all if force=True) images from the images table into image_index."""
+    if max_workers is None:
+        max_workers = min(8, os.cpu_count() or 4)
+
     conn = sqlite3.connect(db_path)
     ensure_schema(conn)
 
@@ -285,31 +301,39 @@ def sync_database(db_path: str, force: bool = False, batch_size: int = 50) -> in
         if not batch:
             break
 
-        for img_hash, img_blob in batch:
-            if not img_blob:
+        valid_items = [item for item in batch if item[1]]
+        if not valid_items:
+            continue
+
+        if max_workers > 1 and len(valid_items) > 1:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=max_workers) as executor:
+                results = list(executor.map(process_single_image, valid_items))
+        else:
+            results = [process_single_image(item) for item in valid_items]
+
+        for img_hash, features, err in results:
+            if err:
+                print(f"Warning: Failed to index image {img_hash}: {err}", file=sys.stderr)
                 continue
-            try:
-                img_bgr = decode_image_bytes(img_blob)
-                features = extract_features(img_bgr)
-                write_cursor.execute("""
-                    INSERT OR REPLACE INTO image_index
-                    (image_hash, aspect_ratio, phash, dhash, color_hist, orb_descriptors, orb_keypoint_count, cartouche_phash, cartouche_dhash)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, (
-                    img_hash,
-                    features["aspect_ratio"],
-                    features["phash"],
-                    features["dhash"],
-                    features["color_hist"],
-                    features["orb_descriptors"],
-                    features["orb_keypoint_count"],
-                    features["cartouche_phash"],
-                    features["cartouche_dhash"],
-                ))
-                count += 1
-                batch_count += 1
-            except Exception as e:
-                print(f"Warning: Failed to index image {img_hash}: {e}", file=sys.stderr)
+            if features is None:
+                continue
+            write_cursor.execute("""
+                INSERT OR REPLACE INTO image_index
+                (image_hash, aspect_ratio, phash, dhash, color_hist, orb_descriptors, orb_keypoint_count, cartouche_phash, cartouche_dhash)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                img_hash,
+                features["aspect_ratio"],
+                features["phash"],
+                features["dhash"],
+                features["color_hist"],
+                features["orb_descriptors"],
+                features["orb_keypoint_count"],
+                features["cartouche_phash"],
+                features["cartouche_dhash"],
+            ))
+            count += 1
+            batch_count += 1
 
         if batch_count > 0:
             conn.commit()
