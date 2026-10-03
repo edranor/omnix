@@ -33,6 +33,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -50,6 +51,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -137,9 +140,24 @@ fun CatalogScreen(
     }
 
     val layoutState by layoutViewModel.state.collectAsState()
+    val clipboardManager = LocalClipboardManager.current
     LaunchedEffect(Unit) {
         viewModel.uiEvents.collect { message ->
-            snackbarHostState.showSnackbar(message)
+            val isError = message.startsWith("Error", ignoreCase = true)
+            if (isError) {
+                clipboardManager.setText(
+                    AnnotatedString(
+                        message.removePrefix("Error:").removePrefix("Error :").trim(),
+                    ),
+                )
+                snackbarHostState.showSnackbar(
+                    message = message,
+                    actionLabel = "Copied",
+                    duration = SnackbarDuration.Long,
+                )
+            } else {
+                snackbarHostState.showSnackbar(message)
+            }
         }
     }
 
@@ -355,6 +373,7 @@ fun CatalogScreen(
                     }
                 },
                 collectibleSets = collectibleSets,
+                tools = tools,
                 onNavigateToSets = onNavigateToSets,
                 onBack = onBack,
                 onLaunchVisualSearch = {

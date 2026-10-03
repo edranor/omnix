@@ -189,25 +189,29 @@ def choose_file_dialog() -> str:
         return ""
 
 def show_choice_dialog() -> str:
-    """Displays a modal dialog asking the user whether to pick a file or capture via smartphone."""
+    """Displays a modal choice dialog: [Choose Image File] or [Scan with Phone / Tablet]."""
     if shutil.which("zenity"):
         try:
             cmd = [
                 "zenity",
                 "--list",
-                "--radiolist",
                 "--modal",
                 "--title=Omnix AI Stamp Identification",
-                "--text=How would you like to provide the stamp image?",
-                "--column=Pick",
+                "--text=Choose how to provide the stamp image:",
                 "--column=Action",
-                "--column=Description",
-                "TRUE", "file", "Choose image file from computer",
-                "FALSE", "mobile", "Capture stamp with smartphone / tablet camera"
+                "--column=Method",
+                "--hide-column=1",
+                "--print-column=1",
+                "--width=440",
+                "--height=240",
+                "file", "📁  Choose Image from Computer...",
+                "mobile", "📱  Capture Photo with Phone / Tablet..."
             ]
             res = subprocess.run(cmd, env=get_dialog_env(), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
             if res.returncode == 0:
-                return res.stdout.strip()
+                val = res.stdout.strip()
+                if val in ("file", "mobile"):
+                    return val
             return "cancel"
         except Exception:
             pass
@@ -352,7 +356,14 @@ def query_gemini_vision(jpeg_bytes: bytes, api_key: str) -> dict:
     }
 
     ssl_context = get_ssl_context()
-    models_to_try = ["gemini-2.0-flash", "gemini-1.5-flash"]
+    models_to_try = [
+        "gemini-3.5-flash",
+        "gemini-3.5-flash-lite",
+        "gemini-3.8-flash",
+        "gemini-2.5-flash",
+        "gemini-2.0-flash",
+        "gemini-1.5-flash",
+    ]
     last_error = ""
 
     for model in models_to_try:
@@ -481,6 +492,21 @@ def run_gemini_identification(image_path: str = None, raw_b64: str = None, api_k
         "displayMessage": f"Identified stamp with Gemini AI: {summary}"
     }
 
+def copy_to_clipboard(text: str):
+    """Copies text to the system clipboard across Linux/macOS/Windows."""
+    if not text:
+        return
+    try:
+        if shutil.which("wl-copy"):
+            subprocess.run(["wl-copy"], input=text.encode("utf-8"), check=False)
+        elif shutil.which("xclip"):
+            p = subprocess.Popen(["xclip", "-selection", "clipboard"], stdin=subprocess.PIPE)
+            p.communicate(input=text.encode("utf-8"))
+        elif shutil.which("xsel"):
+            subprocess.run(["xsel", "-b", "-i"], input=text.encode("utf-8"), check=False)
+    except Exception:
+        pass
+
 def main():
     """CLI and JSON IPC entry point."""
     image_path = None
@@ -513,6 +539,8 @@ def main():
             pass
 
     response = run_gemini_identification(image_path=image_path, raw_b64=raw_b64, api_key=api_key)
+    if not response.get("success") and response.get("errorMessage"):
+        copy_to_clipboard(response["errorMessage"])
     print(json.dumps(response))
     if not response.get("success"):
         sys.exit(1)

@@ -241,38 +241,86 @@ fun CatalogTopAppBar(
                 }
             }
 
+            val hasVisualSearchPlugin =
+                remember(tools) {
+                    tools.any {
+                        it.name.contains("image search", ignoreCase = true) ||
+                            it.path.contains("image_search", ignoreCase = true) ||
+                            it.arguments.contains("image_search", ignoreCase = true)
+                    }
+                }
+
+            val hasGeminiSearchPlugin =
+                remember(tools) {
+                    tools.any {
+                        it.id == "builtin_gemini_search" ||
+                            it.name.contains("gemini", ignoreCase = true) ||
+                            it.path.contains("gemini", ignoreCase = true) ||
+                            it.arguments.contains("gemini", ignoreCase = true)
+                    }
+                }
+
             if (onLaunchVisualSearch != null) {
+                val tooltipText =
+                    if (hasVisualSearchPlugin) {
+                        "Search Catalog by Stamp Image"
+                    } else {
+                        "Search Catalog by Stamp Image (Plugin not installed)"
+                    }
                 TooltipBox(
                     positionProvider =
                         TooltipDefaults.rememberTooltipPositionProvider(
                             positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
                         ),
-                    tooltip = { PlainTooltip { Text("Search Catalog by Stamp Image") } },
+                    tooltip = { PlainTooltip { Text(tooltipText) } },
                     state = rememberTooltipState(),
                 ) {
-                    IconButton(onClick = onLaunchVisualSearch) {
+                    IconButton(
+                        onClick = onLaunchVisualSearch,
+                        enabled = hasVisualSearchPlugin,
+                    ) {
                         Icon(
                             imageVector = Icons.Default.ImageSearch,
                             contentDescription = "Search Catalog by Stamp Image",
+                            tint =
+                                if (hasVisualSearchPlugin) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                },
                         )
                     }
                 }
             }
 
             if (onLaunchAiStampSearch != null) {
+                val tooltipText =
+                    if (hasGeminiSearchPlugin) {
+                        "Identify Stamp with Gemini AI"
+                    } else {
+                        "Identify Stamp with Gemini AI (Plugin not installed)"
+                    }
                 TooltipBox(
                     positionProvider =
                         TooltipDefaults.rememberTooltipPositionProvider(
                             positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
                         ),
-                    tooltip = { PlainTooltip { Text("Identify Stamp with Gemini AI") } },
+                    tooltip = { PlainTooltip { Text(tooltipText) } },
                     state = rememberTooltipState(),
                 ) {
-                    IconButton(onClick = onLaunchAiStampSearch) {
+                    IconButton(
+                        onClick = onLaunchAiStampSearch,
+                        enabled = hasGeminiSearchPlugin,
+                    ) {
                         Icon(
                             imageVector = Icons.Default.AutoAwesome,
                             contentDescription = "Identify Stamp with Gemini AI",
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint =
+                                if (hasGeminiSearchPlugin) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                                },
                         )
                     }
                 }
