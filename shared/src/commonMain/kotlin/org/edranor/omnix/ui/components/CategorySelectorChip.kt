@@ -65,29 +65,57 @@ fun CategorySelectorChip(
     onSelectCategory: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (categories.size <= 1) return
+    if (categories.isEmpty()) return
 
     val activeCategory =
         remember(categories, activeCategoryId) {
             categories.find { it.id == activeCategoryId } ?: categories.firstOrNull()
         }
 
+    val isCategoryActive = activeCategory != null
     var showMenu by remember { mutableStateOf(false) }
+
+    val containerColor =
+        if (isCategoryActive) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surface
+        }
+
+    val contentColor =
+        if (isCategoryActive) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        }
+
+    val border =
+        if (isCategoryActive) {
+            BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
+        } else {
+            BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
+        }
+
+    val categoryDisplayName =
+        activeCategory?.let {
+            it.displayName?.takeIf { d -> d.isNotBlank() } ?: it.name
+        } ?: "All"
+    val labelText = "Category: $categoryDisplayName"
 
     Box(modifier = modifier) {
         Surface(
             modifier =
                 Modifier
                     .height(32.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(16.dp))
                     .clickable { showMenu = true },
-            color = MaterialTheme.colorScheme.surface,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
-            shape = RoundedCornerShape(8.dp),
+            color = containerColor,
+            contentColor = contentColor,
+            border = border,
+            shape = RoundedCornerShape(16.dp),
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 8.dp),
+                modifier = Modifier.padding(start = 10.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
@@ -95,21 +123,21 @@ fun CategorySelectorChip(
                     imageVector = Icons.Outlined.Category,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = if (isCategoryActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    text = activeCategory?.name ?: "Category",
+                    text = labelText,
                     style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = if (isCategoryActive) FontWeight.SemiBold else FontWeight.Normal,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 140.dp),
+                    modifier = Modifier.widthIn(max = 160.dp),
                 )
                 Icon(
                     imageVector = Icons.Outlined.ArrowDropDown,
                     contentDescription = "Select Category",
                     modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = if (isCategoryActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -120,10 +148,11 @@ fun CategorySelectorChip(
         ) {
             categories.forEach { cat ->
                 val isSelected = cat.id == activeCategoryId
+                val catDisplayName = cat.displayName?.takeIf { it.isNotBlank() } ?: cat.name
                 DropdownMenuItem(
                     text = {
                         Text(
-                            text = cat.name,
+                            text = catDisplayName,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                             color =
                                 if (isSelected) {

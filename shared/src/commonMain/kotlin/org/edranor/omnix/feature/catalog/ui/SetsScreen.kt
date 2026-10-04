@@ -188,15 +188,13 @@ fun SetsScreen(
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.SemiBold,
                         )
-                        if (state.categories.size > 1) {
-                            CategorySelectorChip(
-                                categories = state.categories,
-                                activeCategoryId = state.selectedCategoryId,
-                                onSelectCategory = { catId ->
-                                    viewModel.onIntent(SetsViewModel.Intent.SelectCategory(catId))
-                                },
-                            )
-                        }
+                        CategorySelectorChip(
+                            categories = state.categories,
+                            activeCategoryId = state.selectedCategoryId,
+                            onSelectCategory = { catId ->
+                                viewModel.onIntent(SetsViewModel.Intent.SelectCategory(catId))
+                            },
+                        )
                         CountrySelectorChip(
                             countries = state.countries,
                             selectedCountryId = state.selectedCountryId,

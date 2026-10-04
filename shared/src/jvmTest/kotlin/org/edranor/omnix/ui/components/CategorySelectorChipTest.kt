@@ -36,7 +36,7 @@ class CategorySelectorChipTest {
     private val cat2 = CategoryModel(id = "cat-2", name = "Coins")
 
     @Test
-    fun testCategorySelectorChip_singleCategory_hidden() {
+    fun testCategorySelectorChip_singleCategory_displaysActiveCategory() {
         composeTestRule.setContent {
             CategorySelectorChip(
                 categories = listOf(cat1),
@@ -45,7 +45,7 @@ class CategorySelectorChipTest {
             )
         }
 
-        composeTestRule.onNodeWithText("Stamps").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Category: Stamps").assertIsDisplayed()
     }
 
     @Test
@@ -60,8 +60,8 @@ class CategorySelectorChipTest {
             )
         }
 
-        composeTestRule.onNodeWithText("Stamps").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Stamps").performClick()
+        composeTestRule.onNodeWithText("Category: Stamps").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Category: Stamps").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Coins").assertIsDisplayed()

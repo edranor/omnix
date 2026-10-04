@@ -136,13 +136,11 @@ fun InventoryTopAppBar(
                     maxLines = 1,
                 )
 
-                if (categories.size > 1) {
-                    CategorySelectorChip(
-                        categories = categories,
-                        activeCategoryId = activeCategoryId,
-                        onSelectCategory = onSetActiveCategory,
-                    )
-                }
+                CategorySelectorChip(
+                    categories = categories,
+                    activeCategoryId = activeCategoryId,
+                    onSelectCategory = onSetActiveCategory,
+                )
 
                 CountrySelectorChip(
                     countries = countries,

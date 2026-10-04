@@ -78,14 +78,19 @@ fun CountrySelectorChip(
     var showMenu by remember { mutableStateOf(false) }
     var countrySearch by remember { mutableStateOf("") }
 
-    val sortedCountries = remember(countries) { countries.sortedBy { it.name } }
+    val sortedCountries =
+        remember(countries) {
+            countries.sortedBy { it.displayName?.takeIf { d -> d.isNotBlank() } ?: it.name }
+        }
     val visibleCountries =
         remember(sortedCountries, countrySearch) {
             if (countrySearch.isBlank()) {
                 sortedCountries
             } else {
                 sortedCountries.filter {
+                    val shortName = it.displayName?.takeIf { d -> d.isNotBlank() }
                     it.name.contains(countrySearch, ignoreCase = true) ||
+                        (shortName != null && shortName.contains(countrySearch, ignoreCase = true)) ||
                         it.code?.contains(countrySearch, ignoreCase = true) == true
                 }
             }
@@ -112,9 +117,11 @@ fun CountrySelectorChip(
             BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
         }
 
+    val activeCountryName =
+        activeCountry?.let { it.displayName?.takeIf { d -> d.isNotBlank() } ?: it.name }
     val labelText =
-        if (activeCountry != null) {
-            "Country: ${activeCountry.name}"
+        if (activeCountryName != null) {
+            "Country: $activeCountryName"
         } else {
             "Country: All Countries"
         }
@@ -220,10 +227,11 @@ fun CountrySelectorChip(
 
             visibleCountries.forEach { country ->
                 val isSelected = country.id == selectedCountryId
+                val displayName = country.displayName?.takeIf { it.isNotBlank() } ?: country.name
                 DropdownMenuItem(
                     text = {
                         Text(
-                            text = country.name,
+                            text = displayName,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

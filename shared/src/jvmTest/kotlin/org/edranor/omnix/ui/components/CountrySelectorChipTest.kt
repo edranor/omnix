@@ -115,4 +115,34 @@ class CountrySelectorChipTest {
 
         assertEquals(true, cleared)
     }
+
+    @Test
+    fun testCountrySelectorChip_usesShortNameWherePresent() {
+        val ukCountry =
+            CountryModel(
+                id = "c3",
+                name = "United Kingdom of Great Britain and Northern Ireland",
+                code = "GB",
+                displayName = "UK",
+            )
+        val testCountries = listOf(ukCountry, country2)
+
+        composeTestRule.setContent {
+            CountrySelectorChip(
+                countries = testCountries,
+                selectedCountryId = "c3",
+                onSelectCountry = {},
+            )
+        }
+
+        // Chip shows shortname "Country: UK"
+        composeTestRule.onNodeWithText("Country: UK").assertIsDisplayed()
+
+        // Opening dropdown displays "UK"
+        composeTestRule.onNodeWithText("Country: UK").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("UK").assertIsDisplayed()
+        composeTestRule.onNodeWithText("France").assertIsDisplayed()
+    }
 }
