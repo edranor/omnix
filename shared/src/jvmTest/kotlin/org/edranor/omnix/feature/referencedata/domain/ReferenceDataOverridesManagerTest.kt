@@ -318,28 +318,34 @@ class ReferenceDataOverridesManagerTest {
             assertEquals("Col", loadedColnect.publishers.first().code)
             assertTrue(loadedColnect.currencies.isNotEmpty(), "Currencies should fall back to default blueprint")
             kotlin.test.assertNotNull(loadedColnect.currencies.find { it.code == "GBP" })
-            assertTrue(loadedColnect.countryGroups.isNotEmpty(), "Country groups should fall back to default blueprint")
-            kotlin.test.assertNotNull(loadedColnect.countryGroups.find { it.id == "group_commonwealth" })
         } finally {
             tempDir.deleteRecursively()
         }
     }
 
     @Test
-    fun testReferenceDataIncludesDefaultCountryGroups() {
-        val loaded = manager.getOverrides("reference_data.json")
-        assertTrue(loaded.countryGroups.isNotEmpty(), "reference_data.json must define default country groups")
-        assertEquals(5, loaded.countryGroups.size)
-
-        val cw = loaded.countryGroups.find { it.id == "group_commonwealth" }
-        kotlin.test.assertNotNull(cw)
-        assertEquals("British Commonwealth & Empire", cw.name)
-        assertEquals("COMMONWEALTH", cw.code)
-        assertTrue(cw.countries.contains("Great Britain"))
-        assertTrue(cw.countries.contains("Bermuda"))
-
-        val colnect = manager.getOverrides("colnect_reference_data.json")
-        assertTrue(colnect.countryGroups.isNotEmpty(), "colnect_reference_data.json must have country groups")
-        kotlin.test.assertNotNull(colnect.countryGroups.find { it.id == "group_scandinavia" })
+    fun testUserDefinedCountryGroupsDeserialization() {
+        val jsonStr =
+            """
+            {
+              "countryGroups": [
+                {
+                  "id": "group_custom",
+                  "name": "Custom Empire",
+                  "code": "CE",
+                  "description": "Custom description",
+                  "countries": ["GB", "US"]
+                }
+              ]
+            }
+            """.trimIndent()
+        File(tempDir, "custom_reference_data.json").writeText(jsonStr)
+        val parsed = manager.getOverrides("custom_reference_data.json", tempDir.absolutePath)
+        assertEquals(1, parsed.countryGroups.size)
+        val group = parsed.countryGroups.first()
+        assertEquals("group_custom", group.id)
+        assertEquals("Custom Empire", group.name)
+        assertEquals("CE", group.code)
+        assertEquals(listOf("GB", "US"), group.countries)
     }
 }

@@ -44,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.referencedata.domain.CountryGroupModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
@@ -86,19 +87,23 @@ fun CountryGroupsEditor(
 ) {
     val columns =
         listOf(
-            CrudColumn<CountryGroupModel>("Group Name", 0.35f) { Text(it.name) },
-            CrudColumn<CountryGroupModel>("Code", 0.15f) { Text(it.code ?: "") },
-            CrudColumn<CountryGroupModel>("Members", 0.20f) {
-                val count = it.memberCountryIds.size
-                Text("$count " + if (count == 1) "country" else "countries")
+            CrudColumn<CountryGroupModel>("Group Name", 3f) {
+                Text(it.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
             },
-            CrudColumn<CountryGroupModel>("Description", 0.30f) { Text(it.description ?: "") },
+            CrudColumn<CountryGroupModel>("Code", 1f) {
+                Text(it.code ?: "-", maxLines = 1)
+            },
+            CrudColumn<CountryGroupModel>("Members", 1.5f) {
+                val count = it.memberCountryIds.size
+                Text("$count " + if (count == 1) "country" else "countries", maxLines = 1)
+            },
         )
 
     CrudListEditor(
         title = "Manage Country Groups",
         items = groups,
         columns = columns,
+        actionsWeight = 0.8f,
         onAddClick = { onSetAdding(true) },
         onEditClick = { onSetEditing(it) },
         onDeleteClick = { onAttemptDelete(it) },

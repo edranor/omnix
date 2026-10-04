@@ -19,7 +19,6 @@ package org.edranor.omnix.database
 
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
-import org.edranor.omnix.feature.referencedata.domain.SysReferenceDataDefaults
 import org.edranor.omnix.feature.reports.data.BuiltInReports
 
 /**
@@ -478,7 +477,19 @@ class DatabaseMigrationManager {
             // Ignore migration error if table doesn't exist
         }
 
-        seedDefaultCountryGroups(driver)
+        try {
+            driver.execute(
+                null,
+                """
+                DELETE FROM country_group 
+                WHERE id IN ('group_commonwealth', 'group_french_colonies', 'group_german_states', 'group_italian_states', 'group_scandinavia')
+                  AND NOT EXISTS (SELECT 1 FROM catalog_section_country_group WHERE group_id = country_group.id);
+                """.trimIndent(),
+                0,
+            )
+        } catch (_: Exception) {
+            // Ignore if table doesn't exist
+        }
 
         try {
             driver.execute(
@@ -597,37 +608,6 @@ class DatabaseMigrationManager {
                 )
                 for (eventId in report.triggerEvents) {
                     database.collectiblesQueries.insertReportTriggerEvent(report.id, eventId, 1L)
-                }
-            }
-        }
-    }
-
-    private fun seedDefaultCountryGroups(driver: SqlDriver) {
-        val database = OmnixDatabase(driver)
-        val defaultOverrides =
-            try {
-                SysReferenceDataDefaults.getDefaultOverrides("reference_data.json")
-                    ?: SysReferenceDataDefaults.getDefaultOverrides("colnect_reference_data.json")
-            } catch (_: Exception) {
-                null
-            }
-        val groups = defaultOverrides?.countryGroups ?: emptyList()
-
-        for (group in groups) {
-            val existing = database.collectiblesQueries.getCountryGroupById(group.id).executeAsOneOrNull()
-            if (existing == null) {
-                database.collectiblesQueries.insertCountryGroup(
-                    id = group.id,
-                    name = group.name,
-                    code = group.code ?: group.id.removePrefix("group_").uppercase(),
-                    description = group.description,
-                )
-            }
-            for (countryRef in group.countries) {
-                val country =
-                    database.collectiblesQueries.getCountryByName(countryRef).executeAsOneOrNull()
-                if (country != null) {
-                    database.collectiblesQueries.insertCountryGroupMember(group.id, country.id)
                 }
             }
         }
