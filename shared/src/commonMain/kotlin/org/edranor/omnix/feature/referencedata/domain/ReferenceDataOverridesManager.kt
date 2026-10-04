@@ -78,6 +78,9 @@ class ReferenceDataOverridesManager(
                 if (result.certificationServices.isEmpty() && defaultFallback != null && defaultFallback.certificationServices.isNotEmpty()) {
                     result = result.copy(certificationServices = defaultFallback.certificationServices)
                 }
+                if (result.countryGroups.isEmpty() && defaultFallback != null && defaultFallback.countryGroups.isNotEmpty()) {
+                    result = result.copy(countryGroups = defaultFallback.countryGroups)
+                }
                 return result
             } catch (e: Exception) {
                 e.printStackTrace()

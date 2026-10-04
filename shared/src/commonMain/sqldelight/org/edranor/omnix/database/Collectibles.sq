@@ -879,7 +879,7 @@ getCountryById:
 SELECT * FROM country WHERE id = ?;
 
 getCountryByName:
-SELECT * FROM country WHERE name = :nameOrDisplayName OR display_name = :nameOrDisplayName LIMIT 1;
+SELECT * FROM country WHERE name = :nameOrDisplayName OR display_name = :nameOrDisplayName OR code = :nameOrDisplayName LIMIT 1;
 
 getAllCountries:
 SELECT * FROM country ORDER BY display_name ASC, name ASC

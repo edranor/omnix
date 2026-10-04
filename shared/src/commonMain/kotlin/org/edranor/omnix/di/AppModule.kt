@@ -341,6 +341,7 @@ val appModule =
                 settingsRepository = getOrNull(),
                 currenciesRepository = get(),
                 certificationServicesRepository = getOrNull(),
+                countryGroupRepository = getOrNull(),
             )
         }
         factory {

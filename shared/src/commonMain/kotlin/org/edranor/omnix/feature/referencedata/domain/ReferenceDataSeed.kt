@@ -209,6 +209,24 @@ object PublisherSeedListSerializer : KSerializer<List<PublisherSeed>> {
 }
 
 /**
+ * Seed definition for a country group in reference data override files.
+ *
+ * @property id Unique identifier for the country group (e.g. "group_commonwealth").
+ * @property name Human-readable group name.
+ * @property code Short code.
+ * @property description Descriptive explanation of the group.
+ * @property countries List of country names or ISO/postal codes that belong to this group.
+ */
+@Serializable
+data class CountryGroupSeed(
+    val id: String,
+    val name: String,
+    val code: String? = null,
+    val description: String? = null,
+    val countries: List<String> = emptyList(),
+)
+
+/**
  * Container model for user-defined reference data overrides serialized to JSON.
  *
  * @property globalDefaultCatalog Default catalog code applied when no category-level default is set.
@@ -220,6 +238,7 @@ object PublisherSeedListSerializer : KSerializer<List<PublisherSeed>> {
  * @property catalogAliases Map of alias names to canonical catalog codes.
  * @property currencies List of seed currency rates to override or insert.
  * @property certificationServices List of seed certification services to override or insert.
+ * @property countryGroups List of seed country groups to override or insert.
  */
 @Serializable
 data class ReferenceDataOverrides(
@@ -233,6 +252,7 @@ data class ReferenceDataOverrides(
     val catalogAliases: Map<String, String> = emptyMap(),
     val currencies: List<CurrencySeed> = emptyList(),
     val certificationServices: List<CertificationServiceSeed> = emptyList(),
+    val countryGroups: List<CountryGroupSeed> = emptyList(),
 ) {
     /** Map of publisher codes to display names for convenient lookup. */
     val publishersMap: Map<String, String> get() = publishers.associate { it.code to it.name }

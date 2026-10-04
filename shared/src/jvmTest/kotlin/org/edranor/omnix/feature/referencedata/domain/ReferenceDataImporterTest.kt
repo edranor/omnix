@@ -27,6 +27,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.inventory.data.InventoryRepository
+import org.edranor.omnix.feature.referencedata.data.CountriesRepository
+import org.edranor.omnix.feature.referencedata.data.CountryGroupRepository
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -39,6 +41,8 @@ class ReferenceDataImporterTest {
     private lateinit var database: OmnixDatabase
     private lateinit var inventoryRepository: InventoryRepository
     private lateinit var publishersRepository: org.edranor.omnix.feature.catalog.data.PublishersRepository
+    private lateinit var countriesRepository: CountriesRepository
+    private lateinit var countryGroupRepository: CountryGroupRepository
     private lateinit var importer: ReferenceDataImporter
 
     private val testDispatcher = UnconfinedTestDispatcher()
@@ -55,12 +59,16 @@ class ReferenceDataImporterTest {
         val currenciesRepository = org.edranor.omnix.feature.referencedata.data.CurrenciesRepository(database, testDispatcher)
         val certificationServicesRepository =
             org.edranor.omnix.feature.referencedata.data.CertificationServicesRepositoryImpl(database, testDispatcher)
+        countriesRepository = CountriesRepository(database, testDispatcher)
+        countryGroupRepository = CountryGroupRepository(database, testDispatcher)
         importer =
             ReferenceDataImporter(
                 inventoryRepository = inventoryRepository,
                 publishersRepository = publishersRepository,
                 currenciesRepository = currenciesRepository,
                 certificationServicesRepository = certificationServicesRepository,
+                countriesRepository = countriesRepository,
+                countryGroupRepository = countryGroupRepository,
             )
     }
 
@@ -254,5 +262,38 @@ class ReferenceDataImporterTest {
         runTest {
             val locations = inventoryRepository.getAllLocations().first()
             assertEquals(0, locations.size)
+        }
+
+    @Test
+    fun testImportReferenceData_seedsCountryGroupsAndMembers() =
+        runTest {
+            database.collectiblesQueries.insertCountry("co_gb", "Great Britain", "GB", "United Kingdom")
+            database.collectiblesQueries.insertCountry("co_bm", "Bermuda", "BM", "Bermuda")
+
+            val overrides =
+                ReferenceDataOverrides(
+                    countryGroups =
+                        listOf(
+                            CountryGroupSeed(
+                                id = "grp_test",
+                                name = "Test Empire",
+                                code = "TE",
+                                description = "Test group description",
+                                countries = listOf("Great Britain", "BM"),
+                            ),
+                        ),
+                )
+
+            importer.importReferenceData(overrides)
+
+            val groups = countryGroupRepository.getAllGroups().first()
+            val created = groups.find { it.id == "grp_test" }
+            kotlin.test.assertNotNull(created)
+            assertEquals("Test Empire", created.name)
+            assertEquals("TE", created.code)
+            assertEquals("Test group description", created.description)
+            assertEquals(2, created.memberCountryIds.size)
+            assertTrue(created.memberCountryIds.contains("co_gb"))
+            assertTrue(created.memberCountryIds.contains("co_bm"))
         }
 }

@@ -18,11 +18,13 @@
 package org.edranor.omnix.feature.referencedata.domain
 
 import kotlinx.serialization.json.Json
+import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CertificationServicesRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.CountryGroupRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepository
 
 /**
@@ -36,6 +38,7 @@ import org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepos
  * @param settingsRepository Optional settings repository for locating reference data.
  * @param currenciesRepository Optional currencies repository.
  * @param certificationServicesRepository Optional certification services repository.
+ * @param countryGroupRepository Optional country group repository.
  */
 class ReferenceDataImporter(
     private val categoriesRepository: CategoriesRepository? = null,
@@ -45,6 +48,7 @@ class ReferenceDataImporter(
     settingsRepository: org.edranor.omnix.domain.repository.SettingsRepository? = null,
     private val currenciesRepository: CurrenciesRepository? = null,
     private val certificationServicesRepository: CertificationServicesRepository? = null,
+    private val countryGroupRepository: CountryGroupRepository? = null,
 ) {
     private val overridesManager = ReferenceDataOverridesManager(settingsRepository)
     private val jsonParser = Json { ignoreUnknownKeys = true }
@@ -178,6 +182,24 @@ class ReferenceDataImporter(
             }
         } else {
             certificationServicesRepository?.seedDefaultsIfEmpty()
+        }
+
+        // Seed country groups
+        overrides.countryGroups.forEach { group ->
+            val groupId = group.id.ifBlank { generateUuidString() }
+            val memberCountryIds =
+                group.countries.mapNotNull { countryRef ->
+                    countriesRepository?.getCountryByName(countryRef)?.id
+                }
+            countryGroupRepository?.saveGroup(
+                CountryGroupModel(
+                    id = groupId,
+                    name = group.name,
+                    code = group.code ?: groupId.removePrefix("group_").uppercase(),
+                    description = group.description,
+                    memberCountryIds = memberCountryIds,
+                ),
+            )
         }
     }
 
