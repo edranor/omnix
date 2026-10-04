@@ -1,0 +1,130 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.referencedata.presentation
+
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.feature.referencedata.data.CountriesRepository
+import org.edranor.omnix.feature.referencedata.data.CountryGroupRepository
+import org.edranor.omnix.feature.referencedata.domain.CountryGroupModel
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class CountryGroupsViewModelTest {
+    private lateinit var driver: JdbcSqliteDriver
+    private lateinit var database: OmnixDatabase
+    private lateinit var countryGroupRepository: CountryGroupRepository
+    private lateinit var countriesRepository: CountriesRepository
+    private lateinit var viewModel: CountryGroupsViewModel
+
+    @Before
+    fun setup() {
+        val testDispatcher = UnconfinedTestDispatcher()
+        Dispatchers.setMain(testDispatcher)
+
+        driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        OmnixDatabase.Schema.create(driver)
+        driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+        database = OmnixDatabase(driver)
+
+        countryGroupRepository = CountryGroupRepository(database, testDispatcher)
+        countriesRepository = CountriesRepository(database, testDispatcher)
+
+        database.collectiblesQueries.insertCountry("co_gb", "Great Britain", "GB", "United Kingdom")
+        database.collectiblesQueries.insertCountry("co_ca", "Canada", "CA", "Canada")
+
+        viewModel = CountryGroupsViewModel(countryGroupRepository, countriesRepository, testDispatcher)
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+        driver.close()
+    }
+
+    @Test
+    fun testInitialState() =
+        runTest {
+            val state = viewModel.state.value
+            assertNull(state.appError)
+            assertNull(state.editingGroup)
+            assertNull(state.deletingGroup)
+            assertFalse(state.isAddingGroup)
+
+            val countries = viewModel.countries.first()
+            assertEquals(2, countries.size)
+        }
+
+    @Test
+    fun testSaveGroupIntent() =
+        runTest {
+            val group =
+                CountryGroupModel(
+                    id = "grp_test",
+                    name = "Test Group",
+                    code = "TG",
+                    memberCountryIds = listOf("co_gb"),
+                )
+            viewModel.processIntent(CountryGroupsViewModel.Intent.SaveGroup(group))
+
+            val groups = viewModel.groups.first()
+            assertEquals(1, groups.size)
+            assertEquals("Test Group", groups[0].name)
+            assertEquals(listOf("co_gb"), groups[0].memberCountryIds)
+        }
+
+    @Test
+    fun testDeleteGroupWorkflow() =
+        runTest {
+            val group = CountryGroupModel(id = "grp_del", name = "Group to Delete")
+            viewModel.processIntent(CountryGroupsViewModel.Intent.SaveGroup(group))
+            assertEquals(1, viewModel.groups.first().size)
+
+            viewModel.processIntent(CountryGroupsViewModel.Intent.AttemptDeleteGroup(group))
+            assertEquals("grp_del", viewModel.state.value.deletingGroup?.id)
+
+            viewModel.processIntent(CountryGroupsViewModel.Intent.ConfirmDeleteGroup)
+            assertNull(viewModel.state.value.deletingGroup)
+            assertTrue(viewModel.groups.first().isEmpty())
+        }
+
+    @Test
+    fun testCancelDelete() =
+        runTest {
+            val group = CountryGroupModel(id = "grp_cancel", name = "Cancel Me")
+            viewModel.processIntent(CountryGroupsViewModel.Intent.AttemptDeleteGroup(group))
+            assertNotNull(viewModel.state.value.deletingGroup)
+
+            viewModel.processIntent(CountryGroupsViewModel.Intent.CancelDeleteGroup)
+            assertNull(viewModel.state.value.deletingGroup)
+        }
+}

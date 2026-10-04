@@ -45,8 +45,17 @@ class SectionResolutionEngine {
         return sections.firstOrNull { section ->
             val matchesCategory =
                 set.categoryId.isBlank() || section.categoryId.isBlank() || set.categoryId == section.categoryId
+
+            val hasCountryRestriction =
+                !section.appliesToAllCountries &&
+                    (!section.countryId.isNullOrBlank() || section.countryIds.isNotEmpty())
+
             val matchesCountry =
-                set.countryId == null || section.countryId.isBlank() || set.countryId == section.countryId
+                set.countryId == null ||
+                    !hasCountryRestriction ||
+                    (section.countryId != null && set.countryId == section.countryId) ||
+                    section.countryIds.contains(set.countryId)
+
             val isTemporal =
                 section.sectionType.isBlank() || section.sectionType == CatalogSectionModel.TYPE_TEMPORAL
             val start = section.startYear

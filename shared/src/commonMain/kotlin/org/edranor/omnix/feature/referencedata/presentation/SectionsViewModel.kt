@@ -59,12 +59,14 @@ data class SectionsViewState(
  * @param repository Repository for catalog section entities.
  * @param countriesRepository Repository for country entities.
  * @param categoriesRepository Repository for category entities.
+ * @param countryGroupRepository Repository for country groups, optional.
  * @param defaultDispatcher Coroutine dispatcher for background queries.
  */
 class SectionsViewModel(
     private val repository: CatalogSectionRepository,
     private val countriesRepository: CountriesRepository,
     private val categoriesRepository: CategoriesRepository,
+    private val countryGroupRepository: org.edranor.omnix.feature.referencedata.domain.repository.CountryGroupRepository? = null,
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     /** User intents supported by [SectionsViewModel]. */
@@ -137,6 +139,9 @@ class SectionsViewModel(
 
     /** Flow of all categories available for associating with sections. */
     val categories = categoriesRepository.getAllCategories()
+
+    /** Flow of all country groups available for associating with sections. */
+    val countryGroups = countryGroupRepository?.getAllGroups() ?: kotlinx.coroutines.flow.flowOf(emptyList())
 
     /**
      * Processes a [SectionsViewModel.Intent] to execute section operations.

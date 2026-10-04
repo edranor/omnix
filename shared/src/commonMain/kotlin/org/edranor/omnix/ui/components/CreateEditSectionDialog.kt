@@ -17,19 +17,29 @@
 
 package org.edranor.omnix.ui.components
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -38,9 +48,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
+import org.edranor.omnix.feature.referencedata.domain.CountryGroupModel
+import org.edranor.omnix.feature.referencedata.domain.CountryModel
 
 /**
  * Reusable dialog for creating or editing a catalog section.
@@ -48,6 +61,8 @@ import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
  * @param initialSection Existing section to edit, or null to create a new section.
  * @param categoryId Default category identifier when creating a new section.
  * @param countryId Default country identifier when creating a new section.
+ * @param countries List of available countries for multi-country selection.
+ * @param countryGroups List of available country groups (e.g. British Commonwealth).
  * @param onDismissRequest Callback invoked when the dialog is dismissed or cancelled.
  * @param onSave Callback invoked with the constructed [CatalogSectionModel] when confirmed.
  */
@@ -57,6 +72,8 @@ fun CreateEditSectionDialog(
     initialSection: CatalogSectionModel? = null,
     categoryId: String = "",
     countryId: String = "",
+    countries: List<CountryModel> = emptyList(),
+    countryGroups: List<CountryGroupModel> = emptyList(),
     onDismissRequest: () -> Unit,
     onSave: (CatalogSectionModel) -> Unit,
 ) {
@@ -69,6 +86,24 @@ fun CreateEditSectionDialog(
     }
     var description by remember(initialSection) { mutableStateOf(initialSection?.description ?: "") }
     var typeExpanded by remember { mutableStateOf(false) }
+
+    var appliesToAllCountries by remember(initialSection) {
+        mutableStateOf(initialSection?.appliesToAllCountries ?: (countryId.isBlank() && countries.isNotEmpty()))
+    }
+    var selectedGroupIds by remember(initialSection) {
+        mutableStateOf(initialSection?.countryGroupIds?.toSet() ?: emptySet())
+    }
+    var selectedCountryIds by remember(initialSection, countryId) {
+        val initialIds =
+            if (initialSection != null) {
+                (initialSection.countryIds + listOfNotNull(initialSection.countryId)).filter { it.isNotBlank() }
+            } else {
+                listOfNotNull(countryId.takeIf { it.isNotBlank() })
+            }
+        mutableStateOf(initialIds.toSet())
+    }
+    var showCountryPicker by remember { mutableStateOf(false) }
+    var countryFilterText by remember { mutableStateOf("") }
 
     val sectionTypes =
         listOf(
@@ -186,6 +221,145 @@ fun CreateEditSectionDialog(
                     maxLines = 3,
                     modifier = Modifier.fillMaxWidth(),
                 )
+
+                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                Text(
+                    text = "Country Scope",
+                    style = MaterialTheme.typography.titleSmall,
+                )
+
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { appliesToAllCountries = !appliesToAllCountries }
+                            .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(
+                        checked = appliesToAllCountries,
+                        onCheckedChange = { appliesToAllCountries = it },
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Applies to ALL countries in this category",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+
+                if (!appliesToAllCountries) {
+                    if (countryGroups.isNotEmpty()) {
+                        Text(
+                            text = "Country Groups (e.g. British Commonwealth)",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            countryGroups.forEach { group ->
+                                val isSelected = selectedGroupIds.contains(group.id)
+                                FilterChip(
+                                    selected = isSelected,
+                                    onClick = {
+                                        selectedGroupIds =
+                                            if (isSelected) {
+                                                selectedGroupIds - group.id
+                                            } else {
+                                                selectedGroupIds + group.id
+                                            }
+                                    },
+                                    label = { Text(group.name) },
+                                )
+                            }
+                        }
+                    }
+
+                    if (countries.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Specific Countries (${selectedCountryIds.size} selected)",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            TextButton(onClick = { showCountryPicker = !showCountryPicker }) {
+                                Text(if (showCountryPicker) "Hide Country List" else "Select Countries")
+                            }
+                        }
+
+                        if (showCountryPicker) {
+                            OutlinedTextField(
+                                value = countryFilterText,
+                                onValueChange = { countryFilterText = it },
+                                placeholder = { Text("Filter countries...") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            val displayedCountries =
+                                remember(countries, countryFilterText) {
+                                    if (countryFilterText.isBlank()) {
+                                        countries.sortedBy { it.displayName ?: it.name }
+                                    } else {
+                                        val q = countryFilterText.trim().lowercase()
+                                        countries.filter {
+                                            it.name.lowercase().contains(q) ||
+                                                (it.displayName?.lowercase()?.contains(q) == true) ||
+                                                (it.code?.lowercase()?.contains(q) == true)
+                                        }.sortedBy { it.displayName ?: it.name }
+                                    }
+                                }
+                            Column(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(max = 160.dp)
+                                        .verticalScroll(rememberScrollState()),
+                            ) {
+                                displayedCountries.forEach { country ->
+                                    val isSelected = selectedCountryIds.contains(country.id)
+                                    Row(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .clickable {
+                                                    selectedCountryIds =
+                                                        if (isSelected) {
+                                                            selectedCountryIds - country.id
+                                                        } else {
+                                                            selectedCountryIds + country.id
+                                                        }
+                                                }
+                                                .padding(vertical = 2.dp, horizontal = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Checkbox(
+                                            checked = isSelected,
+                                            onCheckedChange = { checked ->
+                                                selectedCountryIds =
+                                                    if (checked) {
+                                                        selectedCountryIds + country.id
+                                                    } else {
+                                                        selectedCountryIds - country.id
+                                                    }
+                                            },
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        val cLabel = country.displayName?.takeIf { it.isNotBlank() } ?: country.name
+                                        Text(
+                                            text = if (country.code.isNullOrBlank()) cLabel else "$cLabel (${country.code})",
+                                            style = MaterialTheme.typography.bodySmall,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
@@ -194,7 +368,7 @@ fun CreateEditSectionDialog(
                     val targetCategoryId =
                         initialSection?.categoryId?.takeIf { it.isNotBlank() } ?: categoryId
                     val targetCountryId =
-                        initialSection?.countryId?.takeIf { it.isNotBlank() } ?: countryId
+                        selectedCountryIds.firstOrNull() ?: initialSection?.countryId?.takeIf { it.isNotBlank() } ?: countryId.takeIf { it.isNotBlank() }
                     val model =
                         CatalogSectionModel(
                             id = initialSection?.id ?: "",
@@ -207,6 +381,9 @@ fun CreateEditSectionDialog(
                             sortOrder = initialSection?.sortOrder ?: 0L,
                             sectionType = sectionType,
                             description = description.trim().takeIf { it.isNotBlank() },
+                            appliesToAllCountries = appliesToAllCountries,
+                            countryIds = selectedCountryIds.toList().sorted(),
+                            countryGroupIds = selectedGroupIds.toList().sorted(),
                             createdAt = initialSection?.createdAt,
                         )
                     onSave(model)

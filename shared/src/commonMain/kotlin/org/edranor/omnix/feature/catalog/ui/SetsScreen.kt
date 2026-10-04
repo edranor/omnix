@@ -1850,8 +1850,17 @@ private fun EditSetDialog(
     val availableSectionsForSet =
         remember(allSections, selectedCountryId, selectedCategoryId) {
             allSections.filter { sec ->
-                (selectedCountryId.isBlank() || sec.countryId.isBlank() || sec.countryId == selectedCountryId) &&
-                    (selectedCategoryId.isBlank() || sec.categoryId.isBlank() || sec.categoryId == selectedCategoryId)
+                val matchesCountry =
+                    selectedCountryId.isBlank() ||
+                        sec.appliesToAllCountries ||
+                        sec.countryId.isNullOrBlank() ||
+                        sec.countryId == selectedCountryId ||
+                        sec.countryIds.contains(selectedCountryId)
+                val matchesCategory =
+                    selectedCategoryId.isBlank() ||
+                        sec.categoryId.isBlank() ||
+                        sec.categoryId == selectedCategoryId
+                matchesCountry && matchesCategory
             }
         }
 

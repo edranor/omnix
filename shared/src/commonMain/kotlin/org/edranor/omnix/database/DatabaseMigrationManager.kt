@@ -276,7 +276,43 @@ class DatabaseMigrationManager {
         }
     }
 
+    @Suppress("LongMethod")
     private fun applyCatalogSectionMigrations(driver: SqlDriver) {
+        try {
+            driver.execute(
+                null,
+                """
+                CREATE TABLE IF NOT EXISTS country_group (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL UNIQUE CHECK (length(trim(name)) > 0),
+                    code TEXT UNIQUE CHECK (code IS NULL OR length(trim(code)) > 0),
+                    description TEXT,
+                    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+                );
+                """.trimIndent(),
+                0,
+            )
+            driver.execute(
+                null,
+                """
+                CREATE TABLE IF NOT EXISTS country_group_member (
+                    group_id TEXT NOT NULL REFERENCES country_group(id) ON DELETE CASCADE,
+                    country_id TEXT NOT NULL REFERENCES country(id) ON DELETE CASCADE,
+                    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                    PRIMARY KEY (group_id, country_id)
+                );
+                """.trimIndent(),
+                0,
+            )
+            driver.execute(
+                null,
+                "CREATE INDEX IF NOT EXISTS idx_country_group_member_country ON country_group_member(country_id);",
+                0,
+            )
+        } catch (_: Exception) {
+            // Table or index already exists
+        }
+
         try {
             driver.execute(
                 null,
@@ -284,7 +320,7 @@ class DatabaseMigrationManager {
                 CREATE TABLE IF NOT EXISTS catalog_section (
                     id TEXT PRIMARY KEY,
                     category_id TEXT NOT NULL REFERENCES category_schema(id) ON DELETE CASCADE,
-                    country_id TEXT NOT NULL REFERENCES country(id) ON DELETE CASCADE,
+                    country_id TEXT REFERENCES country(id) ON DELETE SET NULL,
                     name TEXT NOT NULL CHECK (length(trim(name)) > 0),
                     code TEXT,
                     start_year INTEGER,
@@ -292,6 +328,7 @@ class DatabaseMigrationManager {
                     sort_order INTEGER NOT NULL DEFAULT 0,
                     section_type TEXT NOT NULL DEFAULT 'TEMPORAL' CHECK (section_type IN ('TEMPORAL', 'THEMATIC', 'SPECIALTY', 'CUSTOM')),
                     description TEXT,
+                    applies_to_all_countries INTEGER NOT NULL DEFAULT 0 CHECK (applies_to_all_countries IN (0, 1)),
                     created_at TEXT DEFAULT CURRENT_TIMESTAMP
                 );
                 """.trimIndent(),
@@ -305,6 +342,66 @@ class DatabaseMigrationManager {
         } catch (_: Exception) {
             // Table or index already exists
         }
+
+        try {
+            driver.execute(null, "ALTER TABLE catalog_section ADD COLUMN applies_to_all_countries INTEGER NOT NULL DEFAULT 0;", 0)
+        } catch (_: Exception) {
+            // Column already exists
+        }
+
+        try {
+            driver.execute(
+                null,
+                """
+                CREATE TABLE IF NOT EXISTS catalog_section_country (
+                    section_id TEXT NOT NULL REFERENCES catalog_section(id) ON DELETE CASCADE,
+                    country_id TEXT NOT NULL REFERENCES country(id) ON DELETE CASCADE,
+                    PRIMARY KEY (section_id, country_id)
+                );
+                """.trimIndent(),
+                0,
+            )
+            driver.execute(
+                null,
+                "CREATE INDEX IF NOT EXISTS idx_catalog_section_country_country ON catalog_section_country(country_id);",
+                0,
+            )
+        } catch (_: Exception) {
+            // Table or index already exists
+        }
+
+        try {
+            driver.execute(
+                null,
+                """
+                CREATE TABLE IF NOT EXISTS catalog_section_country_group (
+                    section_id TEXT NOT NULL REFERENCES catalog_section(id) ON DELETE CASCADE,
+                    group_id TEXT NOT NULL REFERENCES country_group(id) ON DELETE CASCADE,
+                    PRIMARY KEY (section_id, group_id)
+                );
+                """.trimIndent(),
+                0,
+            )
+            driver.execute(
+                null,
+                "CREATE INDEX IF NOT EXISTS idx_catalog_section_group_group ON catalog_section_country_group(group_id);",
+                0,
+            )
+        } catch (_: Exception) {
+            // Table or index already exists
+        }
+
+        try {
+            driver.execute(
+                null,
+                "INSERT OR IGNORE INTO catalog_section_country (section_id, country_id) SELECT id, country_id FROM catalog_section WHERE country_id IS NOT NULL AND trim(country_id) != '';",
+                0,
+            )
+        } catch (_: Exception) {
+            // Ignore if already migrated
+        }
+
+        seedDefaultCountryGroups(driver)
 
         try {
             driver.execute(
@@ -424,6 +521,30 @@ class DatabaseMigrationManager {
                 for (eventId in report.triggerEvents) {
                     database.collectiblesQueries.insertReportTriggerEvent(report.id, eventId, 1L)
                 }
+            }
+        }
+    }
+
+    private fun seedDefaultCountryGroups(driver: SqlDriver) {
+        val database = OmnixDatabase(driver)
+        val defaultGroups =
+            listOf(
+                Triple("group_commonwealth", "British Commonwealth & Empire", "Great Britain and British Commonwealth/Empire territories"),
+                Triple("group_french_colonies", "French Colonies", "French colonies and postal dependencies"),
+                Triple("group_german_states", "German States", "Pre-1871 German States (Bavaria, Prussia, Saxony, Wurttemberg, etc.)"),
+                Triple("group_italian_states", "Italian States", "Pre-1861 Italian States (Papal States, Sardinia, Tuscany, etc.)"),
+                Triple("group_scandinavia", "Scandinavia", "Nordic and Scandinavian postal territories"),
+            )
+
+        for ((id, name, desc) in defaultGroups) {
+            val existing = database.collectiblesQueries.getCountryGroupById(id).executeAsOneOrNull()
+            if (existing == null) {
+                database.collectiblesQueries.insertCountryGroup(
+                    id = id,
+                    name = name,
+                    code = id.removePrefix("group_").uppercase(),
+                    description = desc,
+                )
             }
         }
     }

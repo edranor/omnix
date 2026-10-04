@@ -51,6 +51,7 @@ import org.edranor.omnix.feature.referencedata.presentation.CategoriesViewModel
 import org.edranor.omnix.feature.referencedata.presentation.CertificationServicesViewModel
 import org.edranor.omnix.feature.referencedata.presentation.ConditionsViewModel
 import org.edranor.omnix.feature.referencedata.presentation.CountriesViewModel
+import org.edranor.omnix.feature.referencedata.presentation.CountryGroupsViewModel
 import org.edranor.omnix.feature.referencedata.presentation.CurrenciesViewModel
 import org.edranor.omnix.feature.referencedata.presentation.DataSourcesViewModel
 import org.edranor.omnix.feature.referencedata.presentation.DenominationsViewModel
@@ -79,6 +80,7 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
             "Certification Services",
             "Conditions",
             "Countries",
+            "Country Groups",
             "Currencies",
             "Data Sources",
             "Denominations",
@@ -434,11 +436,13 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                         val sections by vm.sections.collectAsState(initial = emptyList())
                         val categories by vm.categories.collectAsState(initial = emptyList())
                         val countries by vm.countries.collectAsState(initial = emptyList())
+                        val countryGroups by vm.countryGroups.collectAsState(initial = emptyList())
 
                         SectionEditor(
                             sections = sections,
                             categories = categories,
                             countries = countries,
+                            countryGroups = countryGroups,
                             editingSection = state.editingSection,
                             deletingSection = state.deletingSection,
                             isAdding = state.isAddingSection,
@@ -455,6 +459,28 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                             onSave = { vm.processIntent(SectionsViewModel.Intent.SaveSection(it)) },
                             onReorder = { sec, dir -> vm.processIntent(SectionsViewModel.Intent.ReorderSection(sec, dir)) },
                             onClearError = { vm.processIntent(SectionsViewModel.Intent.ClearError) },
+                        )
+                    }
+                    "Country Groups" -> {
+                        val vm: CountryGroupsViewModel = koinViewModel()
+                        val state by vm.state.collectAsState()
+                        val groups by vm.groups.collectAsState(initial = emptyList())
+                        val countries by vm.countries.collectAsState(initial = emptyList())
+
+                        CountryGroupsEditor(
+                            groups = groups,
+                            countries = countries,
+                            editingGroup = state.editingGroup,
+                            deletingGroup = state.deletingGroup,
+                            isAdding = state.isAddingGroup,
+                            appError = state.appError,
+                            onSetAdding = { vm.processIntent(CountryGroupsViewModel.Intent.SetAddingGroup(it)) },
+                            onSetEditing = { vm.processIntent(CountryGroupsViewModel.Intent.SetEditingGroup(it)) },
+                            onAttemptDelete = { vm.processIntent(CountryGroupsViewModel.Intent.AttemptDeleteGroup(it)) },
+                            onConfirmDelete = { vm.processIntent(CountryGroupsViewModel.Intent.ConfirmDeleteGroup) },
+                            onCancelDelete = { vm.processIntent(CountryGroupsViewModel.Intent.CancelDeleteGroup) },
+                            onSave = { vm.processIntent(CountryGroupsViewModel.Intent.SaveGroup(it)) },
+                            onClearError = { vm.processIntent(CountryGroupsViewModel.Intent.ClearError) },
                         )
                     }
                     else -> Text("Editor for $selectedTable coming soon...", style = MaterialTheme.typography.bodyLarge)

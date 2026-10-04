@@ -24,7 +24,7 @@ import kotlinx.serialization.Serializable
  *
  * @property id Unique identifier of the section.
  * @property categoryId Category identifier this section belongs to.
- * @property countryId Country identifier this section belongs to.
+ * @property countryId Optional primary country identifier this section belongs to.
  * @property name Display name of the section.
  * @property code Optional short code or reference.
  * @property startYear Starting year for temporal grouping.
@@ -32,13 +32,16 @@ import kotlinx.serialization.Serializable
  * @property sortOrder Ordering priority when displaying sections.
  * @property sectionType Classification type: TEMPORAL, THEMATIC, SPECIALTY, or CUSTOM.
  * @property description Optional descriptive text.
+ * @property appliesToAllCountries Whether this section applies universally to all countries.
+ * @property countryIds Specific country identifiers this section is associated with.
+ * @property countryGroupIds Country group identifiers this section is associated with.
  * @property createdAt Creation timestamp.
  */
 @Serializable
 data class CatalogSectionModel(
     val id: String,
     val categoryId: String,
-    val countryId: String,
+    val countryId: String? = null,
     val name: String,
     val code: String? = null,
     val startYear: Long? = null,
@@ -46,6 +49,9 @@ data class CatalogSectionModel(
     val sortOrder: Long = 0,
     val sectionType: String = TYPE_TEMPORAL,
     val description: String? = null,
+    val appliesToAllCountries: Boolean = false,
+    val countryIds: List<String> = emptyList(),
+    val countryGroupIds: List<String> = emptyList(),
     val createdAt: String? = null,
 ) {
     companion object {

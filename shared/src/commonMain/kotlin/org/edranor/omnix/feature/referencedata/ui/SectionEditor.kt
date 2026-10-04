@@ -56,6 +56,7 @@ import org.edranor.omnix.ui.components.formatSectionYears
  * @param sections All available catalog sections.
  * @param categories List of available categories.
  * @param countries List of available countries.
+ * @param countryGroups List of available country groups.
  * @param editingSection Catalog section currently being edited, or null.
  * @param deletingSection Catalog section staged for deletion, or null.
  * @param isAdding Whether the add section dialog is visible.
@@ -80,6 +81,7 @@ fun SectionEditor(
     sections: List<CatalogSectionModel>,
     categories: List<CategoryModel>,
     countries: List<CountryModel>,
+    countryGroups: List<org.edranor.omnix.feature.referencedata.domain.CountryGroupModel> = emptyList(),
     editingSection: CatalogSectionModel?,
     deletingSection: CatalogSectionModel?,
     isAdding: Boolean,
@@ -103,8 +105,13 @@ fun SectionEditor(
     val filteredSections =
         remember(sections, activeCategoryId, activeCountryId) {
             sections.filter { section ->
-                (activeCategoryId == null || section.categoryId == activeCategoryId) &&
-                    (activeCountryId == null || section.countryId == activeCountryId)
+                val matchesCat = activeCategoryId == null || section.categoryId == activeCategoryId
+                val matchesCountry =
+                    activeCountryId == null ||
+                        section.appliesToAllCountries ||
+                        section.countryId == activeCountryId ||
+                        section.countryIds.contains(activeCountryId)
+                matchesCat && matchesCountry
             }.sortedWith(compareBy({ it.sortOrder }, { it.startYear ?: Long.MAX_VALUE }, { it.name }))
         }
 
@@ -112,6 +119,26 @@ fun SectionEditor(
         listOf(
             CrudColumn<CatalogSectionModel>("Name", 2f) { Text(it.name) },
             CrudColumn<CatalogSectionModel>("Code", 1f) { Text(it.code ?: "-") },
+            CrudColumn<CatalogSectionModel>("Scope", 1.8f) { section ->
+                val scopeText =
+                    when {
+                        section.appliesToAllCountries -> "All Countries"
+                        section.countryGroupIds.isNotEmpty() -> {
+                            val names =
+                                section.countryGroupIds.mapNotNull { gId ->
+                                    countryGroups.find { it.id == gId }?.name
+                                }
+                            if (names.isNotEmpty()) names.joinToString(", ") else "Group (${section.countryGroupIds.size})"
+                        }
+                        section.countryIds.size > 1 -> "${section.countryIds.size} countries"
+                        else -> {
+                            val cId = section.countryId ?: section.countryIds.firstOrNull()
+                            val c = countries.find { it.id == cId }
+                            c?.displayName?.takeIf { it.isNotBlank() } ?: c?.name ?: "-"
+                        }
+                    }
+                Text(scopeText, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            },
             CrudColumn<CatalogSectionModel>("Years", 1.5f) { Text(formatSectionYears(it).ifBlank { "-" }) },
             CrudColumn<CatalogSectionModel>("Type", 1.2f) { Text(it.sectionType) },
             CrudColumn<CatalogSectionModel>("Order", 0.8f) { Text(it.sortOrder.toString()) },
@@ -224,6 +251,8 @@ fun SectionEditor(
                     initialSection = editingSection,
                     categoryId = activeCategoryId ?: "",
                     countryId = activeCountryId ?: "",
+                    countries = countries,
+                    countryGroups = countryGroups,
                     onDismissRequest = {
                         onSetAdding(false)
                         onSetEditing(null)

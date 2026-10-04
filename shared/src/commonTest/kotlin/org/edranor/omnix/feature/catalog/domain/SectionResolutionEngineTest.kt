@@ -382,4 +382,69 @@ class SectionResolutionEngineTest {
         val resolved = engine.resolveSectionForSet(set, listOf(brokenSection))
         assertNull(resolved, "Section with startYear > endYear should never match")
     }
+
+    @Test
+    fun testResolveSectionWithAppliesToAllCountries() {
+        val classicEra =
+            CatalogSectionModel(
+                id = "sec_classic_era",
+                categoryId = "cat_stamps",
+                countryId = null,
+                name = "Classic Philatelic Era",
+                startYear = 1840L,
+                endYear = 1900L,
+                appliesToAllCountries = true,
+            )
+
+        val frenchSet =
+            CollectibleSetModel(
+                id = "set_fr_1",
+                categoryId = "cat_stamps",
+                countryId = "co_france",
+                name = "Ceres Issue",
+                startYear = 1849L,
+            )
+
+        val resolved = engine.resolveSectionForSet(frenchSet, listOf(classicEra))
+        assertNotNull(resolved)
+        assertEquals("sec_classic_era", resolved.id)
+    }
+
+    @Test
+    fun testResolveSectionWithMultipleCountryIds() {
+        val kingGeorgeVI =
+            CatalogSectionModel(
+                id = "sec_kgvi",
+                categoryId = "cat_stamps",
+                name = "King George VI",
+                startYear = 1936L,
+                endYear = 1952L,
+                countryIds = listOf("co_gb", "co_bermuda", "co_jamaica", "co_australia"),
+            )
+
+        val bermudaSet =
+            CollectibleSetModel(
+                id = "set_bermuda_1",
+                categoryId = "cat_stamps",
+                countryId = "co_bermuda",
+                name = "Key Plate High Values",
+                startYear = 1938L,
+            )
+
+        val usSet =
+            CollectibleSetModel(
+                id = "set_us_1",
+                categoryId = "cat_stamps",
+                countryId = "co_us",
+                name = "Presidential Series",
+                startYear = 1938L,
+            )
+
+        val resolvedBermuda = engine.resolveSectionForSet(bermudaSet, listOf(kingGeorgeVI))
+        assertNotNull(resolvedBermuda)
+        assertEquals("sec_kgvi", resolvedBermuda.id)
+
+        val resolvedUs = engine.resolveSectionForSet(usSet, listOf(kingGeorgeVI))
+        assertNull(resolvedUs, "US set should not resolve to British Commonwealth King George VI section")
+    }
 }

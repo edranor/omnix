@@ -46,6 +46,23 @@ CREATE TABLE country (
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE country_group (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE CHECK (length(trim(name)) > 0),
+    code TEXT UNIQUE CHECK (code IS NULL OR length(trim(code)) > 0),
+    description TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE country_group_member (
+    group_id TEXT NOT NULL REFERENCES country_group(id) ON DELETE CASCADE,
+    country_id TEXT NOT NULL REFERENCES country(id) ON DELETE CASCADE,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (group_id, country_id)
+);
+
+CREATE INDEX idx_country_group_member_country ON country_group_member(country_id);
+
 CREATE TABLE country_default_publisher (
     country_id TEXT NOT NULL REFERENCES country(id) ON DELETE CASCADE,
     category_id TEXT NOT NULL REFERENCES category_schema(id) ON DELETE CASCADE,
@@ -1914,7 +1931,7 @@ WHERE report_id = ? AND event_id = ?;
 CREATE TABLE catalog_section (
     id TEXT PRIMARY KEY,
     category_id TEXT NOT NULL REFERENCES category_schema(id) ON DELETE CASCADE,
-    country_id TEXT NOT NULL REFERENCES country(id) ON DELETE CASCADE,
+    country_id TEXT REFERENCES country(id) ON DELETE SET NULL,
     name TEXT NOT NULL CHECK (length(trim(name)) > 0),
     code TEXT,
     start_year INTEGER,
@@ -1922,10 +1939,27 @@ CREATE TABLE catalog_section (
     sort_order INTEGER NOT NULL DEFAULT 0,
     section_type TEXT NOT NULL DEFAULT 'TEMPORAL' CHECK (section_type IN ('TEMPORAL', 'THEMATIC', 'SPECIALTY', 'CUSTOM')),
     description TEXT,
+    applies_to_all_countries INTEGER NOT NULL DEFAULT 0 CHECK (applies_to_all_countries IN (0, 1)),
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE INDEX idx_catalog_section_country_cat ON catalog_section(country_id, category_id);
+
+CREATE TABLE catalog_section_country (
+    section_id TEXT NOT NULL REFERENCES catalog_section(id) ON DELETE CASCADE,
+    country_id TEXT NOT NULL REFERENCES country(id) ON DELETE CASCADE,
+    PRIMARY KEY (section_id, country_id)
+);
+
+CREATE INDEX idx_catalog_section_country_country ON catalog_section_country(country_id);
+
+CREATE TABLE catalog_section_country_group (
+    section_id TEXT NOT NULL REFERENCES catalog_section(id) ON DELETE CASCADE,
+    group_id TEXT NOT NULL REFERENCES country_group(id) ON DELETE CASCADE,
+    PRIMARY KEY (section_id, group_id)
+);
+
+CREATE INDEX idx_catalog_section_group_group ON catalog_section_country_group(group_id);
 
 CREATE TABLE collectible_set (
     id TEXT PRIMARY KEY,
@@ -2015,9 +2049,19 @@ LEFT JOIN (
 ) latest_val ON cs.id = latest_val.set_id;
 
 getCatalogSectionsByCountryAndCategory:
-SELECT * FROM catalog_section
-WHERE category_id = :categoryId AND country_id = :countryId
-ORDER BY sort_order ASC, start_year ASC, name ASC;
+SELECT DISTINCT s.*
+FROM catalog_section s
+LEFT JOIN catalog_section_country sc ON s.id = sc.section_id
+LEFT JOIN catalog_section_country_group scg ON s.id = scg.section_id
+LEFT JOIN country_group_member cgm ON scg.group_id = cgm.group_id
+WHERE s.category_id = :categoryId
+  AND (
+    s.applies_to_all_countries = 1
+    OR s.country_id = :countryId
+    OR sc.country_id = :countryId
+    OR cgm.country_id = :countryId
+  )
+ORDER BY s.sort_order ASC, s.start_year ASC, s.name ASC;
 
 getCatalogSectionsByCategory:
 SELECT * FROM catalog_section
@@ -2032,20 +2076,83 @@ getCatalogSectionById:
 SELECT * FROM catalog_section
 WHERE id = ?;
 
+getCountriesForCatalogSection:
+SELECT country_id FROM catalog_section_country
+WHERE section_id = ?;
+
+getCountryGroupsForCatalogSection:
+SELECT group_id FROM catalog_section_country_group
+WHERE section_id = ?;
+
 insertCatalogSection:
 INSERT INTO catalog_section (
     id, category_id, country_id, name, code, start_year, end_year,
-    sort_order, section_type, description
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    sort_order, section_type, description, applies_to_all_countries
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 updateCatalogSection:
 UPDATE catalog_section
 SET category_id = ?, country_id = ?, name = ?, code = ?, start_year = ?,
-    end_year = ?, sort_order = ?, section_type = ?, description = ?
+    end_year = ?, sort_order = ?, section_type = ?, description = ?,
+    applies_to_all_countries = ?
 WHERE id = ?;
 
 deleteCatalogSection:
 DELETE FROM catalog_section WHERE id = ?;
+
+insertCatalogSectionCountry:
+INSERT OR IGNORE INTO catalog_section_country (section_id, country_id)
+VALUES (?, ?);
+
+deleteCatalogSectionCountries:
+DELETE FROM catalog_section_country WHERE section_id = ?;
+
+insertCatalogSectionCountryGroup:
+INSERT OR IGNORE INTO catalog_section_country_group (section_id, group_id)
+VALUES (?, ?);
+
+deleteCatalogSectionCountryGroups:
+DELETE FROM catalog_section_country_group WHERE section_id = ?;
+
+getAllCountryGroups:
+SELECT * FROM country_group
+ORDER BY name ASC;
+
+getCountryGroupById:
+SELECT * FROM country_group
+WHERE id = ?;
+
+insertCountryGroup:
+INSERT OR REPLACE INTO country_group (id, name, code, description)
+VALUES (?, ?, ?, ?);
+
+updateCountryGroup:
+UPDATE country_group
+SET name = ?, code = ?, description = ?
+WHERE id = ?;
+
+deleteCountryGroup:
+DELETE FROM country_group WHERE id = ?;
+
+getMembersForCountryGroup:
+SELECT country_id FROM country_group_member
+WHERE group_id = ?;
+
+getCountryGroupsForCountry:
+SELECT group_id FROM country_group_member
+WHERE country_id = ?;
+
+insertCountryGroupMember:
+INSERT OR IGNORE INTO country_group_member (group_id, country_id)
+VALUES (?, ?);
+
+deleteCountryGroupMember:
+DELETE FROM country_group_member
+WHERE group_id = ? AND country_id = ?;
+
+deleteCountryGroupMembers:
+DELETE FROM country_group_member
+WHERE group_id = ?;
 
 getAllCollectibleSets:
 SELECT * FROM collectible_set_view

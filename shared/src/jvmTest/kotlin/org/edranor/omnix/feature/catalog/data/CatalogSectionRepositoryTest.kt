@@ -325,9 +325,70 @@ class CatalogSectionRepositoryTest {
             )
             assertNotNull(sectionRepository.getSectionById("sec_cascade_country").first())
 
-            // Deleting country cascades to sections
+            // Deleting country sets countryId to null and removes from catalog_section_country
             database.collectiblesQueries.deleteCountry("co_gb")
-            assertNull(sectionRepository.getSectionById("sec_cascade_country").first())
+            val sectionAfter = sectionRepository.getSectionById("sec_cascade_country").first()
+            assertNotNull(sectionAfter)
+            assertNull(sectionAfter.countryId)
+            assertTrue(sectionAfter.countryIds.isEmpty())
+        }
+
+    @Test
+    fun testMultiCountryAndGroupSectionResolution() =
+        runTest {
+            database.collectiblesQueries.insertCountry("co_bm", "Bermuda", "BM", "Bermuda")
+            database.collectiblesQueries.insertCountry("co_jm", "Jamaica", "JM", "Jamaica")
+
+            database.collectiblesQueries.insertCountryGroup(
+                id = "grp_cw",
+                name = "Commonwealth",
+                code = "CW",
+                description = "British Commonwealth",
+            )
+            database.collectiblesQueries.insertCountryGroupMember("grp_cw", "co_gb")
+            database.collectiblesQueries.insertCountryGroupMember("grp_cw", "co_bm")
+            database.collectiblesQueries.insertCountryGroupMember("grp_cw", "co_jm")
+
+            val kgvi =
+                CatalogSectionModel(
+                    id = "sec_kgvi_shared",
+                    categoryId = "cat_stamps",
+                    name = "King George VI",
+                    code = "KGVI",
+                    startYear = 1936L,
+                    endYear = 1952L,
+                    countryGroupIds = listOf("grp_cw"),
+                )
+            sectionRepository.saveSection(kgvi)
+
+            val bmSections = sectionRepository.getSectionsByCountryAndCategory("co_bm", "cat_stamps").first()
+            assertTrue(bmSections.any { it.id == "sec_kgvi_shared" }, "Bermuda should resolve King George VI via Commonwealth group")
+
+            val jmSections = sectionRepository.getSectionsByCountryAndCategory("co_jm", "cat_stamps").first()
+            assertTrue(jmSections.any { it.id == "sec_kgvi_shared" }, "Jamaica should resolve King George VI via Commonwealth group")
+
+            val usSections = sectionRepository.getSectionsByCountryAndCategory("co_us", "cat_stamps").first()
+            assertTrue(usSections.none { it.id == "sec_kgvi_shared" }, "US should not resolve King George VI Commonwealth section")
+        }
+
+    @Test
+    fun testAppliesToAllCountriesSectionResolution() =
+        runTest {
+            val airmail =
+                CatalogSectionModel(
+                    id = "sec_airmail_global",
+                    categoryId = "cat_stamps",
+                    name = "Airmail Special Issues",
+                    code = "AIR",
+                    appliesToAllCountries = true,
+                )
+            sectionRepository.saveSection(airmail)
+
+            val gbSections = sectionRepository.getSectionsByCountryAndCategory("co_gb", "cat_stamps").first()
+            assertTrue(gbSections.any { it.id == "sec_airmail_global" }, "GB should resolve global Airmail section")
+
+            val usSections = sectionRepository.getSectionsByCountryAndCategory("co_us", "cat_stamps").first()
+            assertTrue(usSections.any { it.id == "sec_airmail_global" }, "US should resolve global Airmail section")
         }
 
     @Test

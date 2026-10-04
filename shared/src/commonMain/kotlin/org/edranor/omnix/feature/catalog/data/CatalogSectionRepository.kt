@@ -79,10 +79,13 @@ class CatalogSectionRepositoryImpl(
         withContext(dispatcher) {
             val id = if (section.id.isBlank()) generateUuidString() else section.id
             val existing = queries.getCatalogSectionById(id).executeAsOneOrNull()
+            val primaryCountryId = section.countryId ?: section.countryIds.firstOrNull()
+            val appliesAll = if (section.appliesToAllCountries) 1L else 0L
+
             if (existing != null) {
                 queries.updateCatalogSection(
                     category_id = section.categoryId,
-                    country_id = section.countryId,
+                    country_id = primaryCountryId,
                     name = section.name,
                     code = section.code,
                     start_year = section.startYear,
@@ -90,13 +93,14 @@ class CatalogSectionRepositoryImpl(
                     sort_order = section.sortOrder,
                     section_type = section.sectionType,
                     description = section.description,
+                    applies_to_all_countries = appliesAll,
                     id = id,
                 )
             } else {
                 queries.insertCatalogSection(
                     id = id,
                     category_id = section.categoryId,
-                    country_id = section.countryId,
+                    country_id = primaryCountryId,
                     name = section.name,
                     code = section.code,
                     start_year = section.startYear,
@@ -104,8 +108,21 @@ class CatalogSectionRepositoryImpl(
                     sort_order = section.sortOrder,
                     section_type = section.sectionType,
                     description = section.description,
+                    applies_to_all_countries = appliesAll,
                 )
             }
+
+            queries.deleteCatalogSectionCountries(id)
+            val allCountryIds = (section.countryIds + listOfNotNull(section.countryId)).filter { it.isNotBlank() }.distinct()
+            for (cId in allCountryIds) {
+                queries.insertCatalogSectionCountry(section_id = id, country_id = cId)
+            }
+
+            queries.deleteCatalogSectionCountryGroups(id)
+            for (gId in section.countryGroupIds.filter { it.isNotBlank() }.distinct()) {
+                queries.insertCatalogSectionCountryGroup(section_id = id, group_id = gId)
+            }
+
             id
         }
 
@@ -113,22 +130,28 @@ class CatalogSectionRepositoryImpl(
         withContext(dispatcher) {
             queries.deleteCatalogSection(id)
         }
-}
 
-private fun Catalog_section.toDomainModel() =
-    CatalogSectionModel(
-        id = id,
-        categoryId = category_id,
-        countryId = country_id,
-        name = name,
-        code = code,
-        startYear = start_year,
-        endYear = end_year,
-        sortOrder = sort_order,
-        sectionType = section_type,
-        description = description,
-        createdAt = created_at,
-    )
+    private fun Catalog_section.toDomainModel(): CatalogSectionModel {
+        val countries = queries.getCountriesForCatalogSection(id).executeAsList()
+        val groups = queries.getCountryGroupsForCatalogSection(id).executeAsList()
+        return CatalogSectionModel(
+            id = id,
+            categoryId = category_id,
+            countryId = country_id,
+            name = name,
+            code = code,
+            startYear = start_year,
+            endYear = end_year,
+            sortOrder = sort_order,
+            sectionType = section_type,
+            description = description,
+            appliesToAllCountries = applies_to_all_countries == 1L,
+            countryIds = countries,
+            countryGroupIds = groups,
+            createdAt = created_at,
+        )
+    }
+}
 
 /**
  * Factory function creating a [CatalogSectionRepository] instance.

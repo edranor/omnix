@@ -40,10 +40,12 @@ import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.CountryGroupRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.DataSourcesRepository
 import org.edranor.omnix.feature.referencedata.presentation.CategoriesViewModel
 import org.edranor.omnix.feature.referencedata.presentation.ConditionsViewModel
 import org.edranor.omnix.feature.referencedata.presentation.CountriesViewModel
+import org.edranor.omnix.feature.referencedata.presentation.CountryGroupsViewModel
 import org.edranor.omnix.feature.referencedata.presentation.DataSourcesViewModel
 import org.edranor.omnix.feature.referencedata.presentation.DenominationsViewModel
 import org.edranor.omnix.feature.referencedata.presentation.SectionsViewModel
@@ -168,7 +170,8 @@ val appModule =
         // DataSourcesViewModel and DenominationsViewModel take non-nullable params — use get()
         factory { DataSourcesViewModel(get()) }
         factory { DenominationsViewModel(get(), get(), get()) }
-        factory { SectionsViewModel(get(), get(), get()) }
+        factory { SectionsViewModel(get(), get(), get(), getOrNull()) }
+        factory { CountryGroupsViewModel(get(), get()) }
         factory { SettingsViewModel(get(), get(), get()) }
 
         factory {
@@ -404,6 +407,11 @@ val repositoryModule =
         }
         factory<CatalogSectionRepository> {
             org.edranor.omnix.feature.catalog.data.CatalogSectionRepository(
+                database = get(),
+            )
+        }
+        factory<CountryGroupRepository> {
+            org.edranor.omnix.feature.referencedata.data.CountryGroupRepository(
                 database = get(),
             )
         }
