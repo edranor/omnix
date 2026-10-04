@@ -17,30 +17,43 @@
 
 package org.edranor.omnix.feature.settings.ui.tabs
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.settings.presentation.SettingsViewState
 import org.edranor.omnix.feature.settings.ui.AlbumEasyCustomFontsSettingsPanel
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.TooltipIconButton
 
 /**
  * Settings tab for configuring AlbumEasy integration, executable and output paths,
@@ -63,108 +76,105 @@ fun SettingsAlbumEasyTab(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
     ) {
+        // AlbumEasy Integration & Paths Card
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
             shape = MaterialTheme.shapes.medium,
         ) {
-            Column(
-                modifier = Modifier.padding(Dimens.paddingMedium),
-                verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-            ) {
-                Text(
-                    text = "AlbumEasy Settings",
-                    style = MaterialTheme.typography.titleMedium,
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = "AlbumEasy Integration",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        text = "Executable binary, output destination, and template assets for AlbumEasy report generation.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                    thickness = 1.dp,
                 )
 
-                Text(
-                    text = "AlbumEasy Executable Path",
-                    style = MaterialTheme.typography.labelMedium,
-                )
-                val albumEasyPath = state.albumEasyPath
-                OutlinedTextField(
-                    value = albumEasyPath,
-                    onValueChange = onUpdateAlbumEasyPath,
-                    modifier = Modifier.fillMaxWidth(),
-                    trailingIcon = {
-                        IconButton(
-                            onClick = {
-                                onSelectFile?.invoke("Select AlbumEasy Executable", albumEasyPath) { newPath ->
-                                    onUpdateAlbumEasyPath(newPath)
-                                }
-                            },
-                        ) {
-                            Icon(
-                                Icons.Outlined.Folder,
-                                contentDescription = "Browse AlbumEasy Location",
-                            )
+                // Executable Row
+                AlbumEasyPathRow(
+                    title = "AlbumEasy Executable",
+                    path = state.albumEasyPath,
+                    defaultPath = "Not configured (Browse to locate albumeasy binary)",
+                    onBrowse = {
+                        onSelectFile?.invoke("Select AlbumEasy Executable", state.albumEasyPath) { newPath ->
+                            onUpdateAlbumEasyPath(newPath)
                         }
                     },
+                    onUpdatePath = onUpdateAlbumEasyPath,
                 )
 
-                Text(
-                    text = "AlbumEasy Output Directory",
-                    style = MaterialTheme.typography.labelMedium,
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                    thickness = 1.dp,
                 )
-                val albumEasyOutputLocation = state.albumEasyOutputLocation
-                OutlinedTextField(
-                    value = albumEasyOutputLocation,
-                    placeholder = { Text("Default (Generated Reports: Documents/Omnix/Data/Generated)") },
-                    onValueChange = onUpdateAlbumEasyOutputLocation,
-                    modifier = Modifier.fillMaxWidth(),
-                    trailingIcon = {
-                        if (onSelectDirectory != null) {
-                            IconButton(
-                                onClick = {
-                                    onSelectDirectory(
-                                        "Select AlbumEasy Output Directory",
-                                        albumEasyOutputLocation,
-                                    ) { newPath ->
-                                        onUpdateAlbumEasyOutputLocation(newPath)
-                                    }
-                                },
-                            ) {
-                                Icon(
-                                    Icons.Outlined.Folder,
-                                    contentDescription = "Browse AlbumEasy Output Directory",
-                                )
-                            }
+
+                // Output Directory Row
+                AlbumEasyPathRow(
+                    title = "Output Directory",
+                    path = state.albumEasyOutputLocation,
+                    defaultPath = "Documents/Omnix/Data/Generated",
+                    onBrowse = {
+                        onSelectDirectory?.invoke("Select AlbumEasy Output Directory", state.albumEasyOutputLocation) { newPath ->
+                            onUpdateAlbumEasyOutputLocation(newPath)
                         }
                     },
+                    onUpdatePath = onUpdateAlbumEasyOutputLocation,
                 )
 
-                Text(
-                    text = "Templates Directory",
-                    style = MaterialTheme.typography.labelMedium,
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                    thickness = 1.dp,
                 )
-                val templatesLocation = state.templatesLocation
-                val displayTemplatesPath = templatesLocation.ifEmpty { "Default (Documents/Omnix/Config/Templates)" }
+
+                // Templates Directory Link Row
                 Row(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .background(
-                                color = MaterialTheme.colorScheme.surface,
-                                shape = MaterialTheme.shapes.small,
-                            )
-                            .padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
-                    verticalAlignment = Alignment.CenterVertically,
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = "Templates Directory",
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        val templatesLocation = state.templatesLocation
+                        val displayTemplatesPath = templatesLocation.ifEmpty { "Default (Documents/Omnix/Config/Templates)" }
                         Text(
                             text = displayTemplatesPath,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Text(
-                            text = "Configured in Settings > Locations",
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
+
                     TextButton(onClick = onNavigateToLocations) {
-                        Text("Change")
+                        Text("Locations", style = MaterialTheme.typography.labelMedium)
+                        Spacer(modifier = Modifier.padding(horizontal = 2.dp))
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                            contentDescription = "Navigate to Locations",
+                            modifier = Modifier.size(16.dp),
+                        )
                     }
                 }
             }
@@ -175,6 +185,129 @@ fun SettingsAlbumEasyTab(
             onAddFont = onAddFont,
             onUpdateFont = onUpdateFont,
             onDeleteFont = onDeleteFont,
+        )
+    }
+}
+
+@Composable
+private fun AlbumEasyPathRow(
+    title: String,
+    path: String,
+    defaultPath: String,
+    onBrowse: () -> Unit,
+    onUpdatePath: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var isEditingManualPath by remember { mutableStateOf(false) }
+    var manualPathInput by remember { mutableStateOf(path) }
+
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier.weight(1f).padding(end = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+            )
+            val displayPath = path.ifEmpty { defaultPath }
+            Text(
+                text = displayPath,
+                style = MaterialTheme.typography.bodySmall,
+                color =
+                    if (path.isEmpty()) {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            TooltipIconButton(
+                text = "Edit $title path manually",
+                onClick = {
+                    manualPathInput = path
+                    isEditingManualPath = true
+                },
+                modifier = Modifier.size(32.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Edit,
+                    contentDescription = "Edit $title Path",
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+
+            TooltipIconButton(
+                text = "Browse $title",
+                onClick = onBrowse,
+                modifier = Modifier.size(32.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Folder,
+                    contentDescription = "Browse $title",
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
+
+    if (isEditingManualPath) {
+        AlertDialog(
+            onDismissRequest = { isEditingManualPath = false },
+            title = { Text("Edit $title") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Enter the path or leave blank to reset to default:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = manualPathInput,
+                        onValueChange = { manualPathInput = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        placeholder = { Text(defaultPath) },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions =
+                            KeyboardActions(
+                                onDone = {
+                                    onUpdatePath(manualPathInput.trim())
+                                    isEditingManualPath = false
+                                },
+                            ),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onUpdatePath(manualPathInput.trim())
+                        isEditingManualPath = false
+                    },
+                ) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { isEditingManualPath = false }) {
+                    Text("Cancel")
+                }
+            },
         )
     }
 }

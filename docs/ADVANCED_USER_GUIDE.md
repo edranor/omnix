@@ -851,7 +851,6 @@ From the **Reports Screen**, you can:
   - **Open in Browser**: Launches your default system browser to view and print HTML reports.
   - **Open Containing Folder**: Opens your system file manager to inspect generated files or directory bundles.
   - **Save As**: Export the generated report file or bundle directly to any location on your device.
-  - **Edit Generated File**: Open the rendered report in the built-in internal editor or launch your configured external text editor.
 - **Custom Template Authoring & Editing (`ReportTemplateEditorDialog`)**:
   - **Format-Tailored Boilerplates**: When creating a custom report, the editor offers format-aware starting code tailored to HTML, CSV, JSON, Markdown, or Plain Text via the **"Insert Boilerplate"** button.
   - **Template Variables Helper**: Click **"Template Variables"** to open an interactive cheat sheet listing all available variables grouped into Core Collectible Attributes, Financials, Grading & Media, Report Metadata, Aggregated Totals, and Control Flow logic, with one-click insertion into the editor. Both `camelCase` (e.g. `{{ item.catalogCode }}`) and `snake_case` (e.g. `{{ item.catalog_code }}`) are supported interchangeably.

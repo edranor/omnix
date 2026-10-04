@@ -330,6 +330,7 @@ class AppOrchestrator(
 
     /**
      * Opens a native directory chooser dialog and invokes the callback with the selected directory path.
+     * Uses native OS file dialogs (matching system file dialogs) with Swing fallback.
      *
      * @param title Title to display on the directory chooser dialog.
      * @param currentDir The initial directory to open.
@@ -341,6 +342,119 @@ class AppOrchestrator(
         onSelected: (String) -> Unit,
     ) {
         val initialFile = resolveInitialFile(currentDir)
+        val initialPath =
+            initialFile?.let { if (it.isDirectory) it.absolutePath else it.parentFile?.absolutePath }
+                ?: userHomeDir
+
+        val osName = System.getProperty("os.name", "").lowercase()
+        if (osName.contains("mac")) {
+            val selected = selectDirectoryViaMacNative(title, initialPath)
+            if (selected != null) {
+                onSelected(selected)
+                return
+            }
+        } else if (osName.contains("nix") || osName.contains("nux") || osName.contains("aix")) {
+            Thread {
+                val selected = selectDirectoryViaLinuxNative(title, initialPath)
+                if (selected != null) {
+                    javax.swing.SwingUtilities.invokeLater { onSelected(selected) }
+                }
+            }.start()
+            return
+        }
+
+        showSwingDirectoryChooser(title, initialFile, onSelected)
+    }
+
+    private fun selectDirectoryViaMacNative(
+        title: String,
+        initialPath: String,
+    ): String? {
+        val prev = System.getProperty("apple.awt.fileDialogForDirectories")
+        return try {
+            System.setProperty("apple.awt.fileDialogForDirectories", "true")
+            val activeWindow = findActiveWindow()
+            val dialog =
+                when (activeWindow) {
+                    is java.awt.Dialog -> FileDialog(activeWindow, title, FileDialog.LOAD)
+                    is Frame -> FileDialog(activeWindow, title, FileDialog.LOAD)
+                    else -> FileDialog(null as Frame?, title, FileDialog.LOAD)
+                }
+            dialog.directory = initialPath
+            dialog.isVisible = true
+            val selectedFile = dialog.file
+            val selectedDir = dialog.directory
+            val targetFile =
+                when {
+                    selectedFile != null && selectedDir != null -> File(selectedDir, selectedFile)
+                    selectedFile != null -> File(selectedFile)
+                    selectedDir != null -> File(selectedDir)
+                    else -> null
+                }
+            if (targetFile != null && targetFile.exists()) targetFile.absolutePath else null
+        } catch (_: Exception) {
+            null
+        } finally {
+            if (prev != null) {
+                System.setProperty("apple.awt.fileDialogForDirectories", prev)
+            } else {
+                System.clearProperty("apple.awt.fileDialogForDirectories")
+            }
+        }
+    }
+
+    private fun selectDirectoryViaLinuxNative(
+        title: String,
+        initialPath: String,
+    ): String? {
+        val initialDirWithSlash = if (initialPath.endsWith(File.separator)) initialPath else "$initialPath${File.separator}"
+        try {
+            val zenityProc =
+                ProcessBuilder(
+                    "zenity",
+                    "--file-selection",
+                    "--directory",
+                    "--title=$title",
+                    "--filename=$initialDirWithSlash",
+                ).start()
+            val output = zenityProc.inputStream.bufferedReader().readText().trim()
+            val exitCode = zenityProc.waitFor()
+            if (exitCode == 0 && output.isNotBlank() && File(output).exists()) {
+                return output
+            }
+        } catch (_: Exception) {
+            // Zenity not found or failed, try kdialog
+        }
+
+        try {
+            val kdialogProc = ProcessBuilder("kdialog", "--getexistingdirectory", initialPath, "--title", title).start()
+            val output = kdialogProc.inputStream.bufferedReader().readText().trim()
+            val exitCode = kdialogProc.waitFor()
+            if (exitCode == 0 && output.isNotBlank() && File(output).exists()) {
+                return output
+            }
+        } catch (_: Exception) {
+            // Kdialog not found or failed
+        }
+
+        // Fallback to Swing JFileChooser on EDT
+        var fallbackResult: String? = null
+        val latch = java.util.concurrent.CountDownLatch(1)
+        javax.swing.SwingUtilities.invokeLater {
+            showSwingDirectoryChooser(title, File(initialPath)) { path ->
+                fallbackResult = path
+            }
+            latch.countDown()
+        }
+        latch.await()
+        return fallbackResult
+    }
+
+    private fun showSwingDirectoryChooser(
+        title: String,
+        initialFile: File?,
+        onSelected: (String) -> Unit,
+    ) {
         val fileChooser =
             JFileChooser().apply {
                 fileSelectionMode = JFileChooser.DIRECTORIES_ONLY

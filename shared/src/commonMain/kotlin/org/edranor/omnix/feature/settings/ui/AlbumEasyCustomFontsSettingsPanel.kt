@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -35,8 +34,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -50,7 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.reports.domain.AlbumEasyCustomFont
 import org.edranor.omnix.feature.settings.ui.dialogs.EditCustomFontDialog
-import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.TooltipIconButton
 
 /**
  * Settings section for managing AlbumEasy custom TrueType font definitions.
@@ -73,20 +72,19 @@ fun AlbumEasyCustomFontsSettingsPanel(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
         shape = MaterialTheme.shapes.medium,
     ) {
-        Column(
-            modifier = Modifier.padding(Dimens.paddingMedium),
-            verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-        ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                     Text(
                         text = "AlbumEasy Custom Fonts",
                         style = MaterialTheme.typography.titleMedium,
@@ -108,18 +106,17 @@ fun AlbumEasyCustomFontsSettingsPanel(
                 }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                thickness = 1.dp,
+            )
 
             if (customFonts.isEmpty()) {
                 Box(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .background(
-                                color = MaterialTheme.colorScheme.surface,
-                                shape = MaterialTheme.shapes.small,
-                            )
-                            .padding(Dimens.paddingMedium),
+                            .padding(horizontal = 14.dp, vertical = 18.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -129,24 +126,20 @@ fun AlbumEasyCustomFontsSettingsPanel(
                     )
                 }
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    customFonts.forEach { font ->
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    customFonts.forEachIndexed { index, font ->
                         Row(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .background(
-                                        color = MaterialTheme.colorScheme.surface,
-                                        shape = MaterialTheme.shapes.small,
-                                    )
-                                    .padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
+                                    .padding(horizontal = 14.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Row(
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.weight(1f).padding(end = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 Box(
                                     modifier =
@@ -155,7 +148,7 @@ fun AlbumEasyCustomFontsSettingsPanel(
                                                 color = MaterialTheme.colorScheme.primaryContainer,
                                                 shape = MaterialTheme.shapes.extraSmall,
                                             )
-                                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                                            .padding(horizontal = 8.dp, vertical = 3.dp),
                                 ) {
                                     Text(
                                         text = font.alias,
@@ -164,7 +157,7 @@ fun AlbumEasyCustomFontsSettingsPanel(
                                     )
                                 }
 
-                                Column {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(
                                         text = font.fontName,
                                         style = MaterialTheme.typography.bodyMedium,
@@ -177,15 +170,26 @@ fun AlbumEasyCustomFontsSettingsPanel(
                                 }
                             }
 
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                IconButton(onClick = { fontToEdit = font }) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                TooltipIconButton(
+                                    text = "Edit font ${font.alias}",
+                                    onClick = { fontToEdit = font },
+                                    modifier = Modifier.padding(0.dp),
+                                ) {
                                     Icon(
                                         Icons.Outlined.Edit,
                                         contentDescription = "Edit ${font.alias}",
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                IconButton(onClick = { fontToDelete = font }) {
+                                TooltipIconButton(
+                                    text = "Delete font ${font.alias}",
+                                    onClick = { fontToDelete = font },
+                                    modifier = Modifier.padding(0.dp),
+                                ) {
                                     Icon(
                                         Icons.Outlined.Delete,
                                         contentDescription = "Delete ${font.alias}",
@@ -193,6 +197,13 @@ fun AlbumEasyCustomFontsSettingsPanel(
                                     )
                                 }
                             }
+                        }
+
+                        if (index < customFonts.size - 1) {
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                                thickness = 1.dp,
+                            )
                         }
                     }
                 }

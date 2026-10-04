@@ -35,7 +35,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -113,7 +112,6 @@ fun RunReportDialog(
         targetSetIdOverride: String?,
         sortQueryOverride: String?,
     ) -> Unit,
-    onEditFile: ((ReportExecutionResult) -> Unit)? = null,
     onOpenInBrowser: (ReportExecutionResult) -> Unit,
     onOpenFolder: (ReportExecutionResult) -> Unit,
     onDismiss: () -> Unit,
@@ -580,39 +578,13 @@ fun RunReportDialog(
                                 executionResult.generatedFilePath
                                     ?: executionResult.generatedDirectoryPath
                                     ?: "In-memory output"
-                            val canEdit = executionResult.generatedFilePath != null || executionResult.generatedDirectoryPath != null
-                            Row(
+                            Text(
+                                text = dest,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontFamily = FontFamily.Monospace,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = dest,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontFamily = FontFamily.Monospace,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                if (canEdit && onEditFile != null) {
-                                    IconButton(
-                                        onClick = { onEditFile(executionResult) },
-                                        enabled = isOutputCurrent,
-                                        modifier = Modifier.size(28.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Edit,
-                                            contentDescription = "Edit Generated File",
-                                            modifier = Modifier.size(16.dp),
-                                            tint =
-                                                if (isOutputCurrent) {
-                                                    MaterialTheme.colorScheme.primary
-                                                } else {
-                                                    MaterialTheme.colorScheme.outline
-                                                },
-                                        )
-                                    }
-                                }
-                            }
+                            )
                         }
                     }
                 }

@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -49,29 +48,34 @@ import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonColors
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -82,6 +86,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.reports.domain.ReportDefinitionModel
 import org.edranor.omnix.feature.reports.domain.ReportExecutionMode
@@ -127,7 +132,10 @@ fun ReportsScreen(
             TopAppBar(
                 title = { Text("Reports") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    ReportTooltipIconButton(
+                        tooltip = "Back",
+                        onClick = onBack,
+                    ) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
                     }
                 },
@@ -171,7 +179,10 @@ fun ReportsScreen(
                     leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = "Search") },
                     trailingIcon = {
                         if (state.searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { viewModel.setSearchQuery("") }) {
+                            ReportTooltipIconButton(
+                                tooltip = "Clear search",
+                                onClick = { viewModel.setSearchQuery("") },
+                            ) {
                                 Icon(Icons.Outlined.Close, contentDescription = "Clear search")
                             }
                         }
@@ -271,8 +282,8 @@ fun ReportsScreen(
                     }
 
                 LazyColumn(
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(0.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     groupedReports.forEach { (groupName, reportsInGroup) ->
@@ -335,7 +346,6 @@ fun ReportsScreen(
                     )
                 }
             },
-            onEditFile = { result -> viewModel.openFileInEditor(result) },
             onOpenInBrowser = { result -> viewModel.openInBrowser(result) },
             onOpenFolder = { result -> viewModel.openFolder(result) },
             onDismiss = { viewModel.dismissRunReportDialog() },
@@ -441,154 +451,180 @@ fun ReportCard(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Card(
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
         modifier = modifier.fillMaxWidth(),
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            // Header: Title, Favorite Icon
+        Column(modifier = Modifier.fillMaxWidth()) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.weight(1f),
+                // Favorite Icon
+                ReportTooltipIconButton(
+                    tooltip = if (report.isFavorite) "Remove from favorites" else "Add to favorites",
+                    onClick = onToggleFavorite,
+                    modifier = Modifier.size(32.dp),
                 ) {
-                    Text(
-                        text = report.name,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-
-                IconButton(onClick = onToggleFavorite) {
                     Icon(
                         imageVector = if (report.isFavorite) Icons.Outlined.Star else Icons.Outlined.StarBorder,
                         contentDescription = "Favorite",
                         tint = if (report.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                    )
-                }
-            }
-
-            // Badges Row
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(vertical = 6.dp),
-            ) {
-                BadgeChip(
-                    text = if (report.isSystem) "System" else "Custom",
-                    containerColor =
-                        if (report.isSystem) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.secondaryContainer
-                        },
-                    textColor =
-                        if (report.isSystem) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSecondaryContainer
-                        },
-                )
-
-                if (report.code.isNotBlank()) {
-                    BadgeChip(
-                        text = report.code,
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        textColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
 
-                BadgeChip(
-                    text = report.reportType.displayName,
-                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                    textColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                )
+                Spacer(modifier = Modifier.width(8.dp))
 
-                BadgeChip(
-                    text = report.executionMode.displayName,
-                    containerColor =
-                        if (report.executionMode == ReportExecutionMode.DIRECTORY_BUNDLE) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHighest
-                        },
-                    textColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-
-                BadgeChip(
-                    text = report.outputFormat.name,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    textColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            // Description
-            if (!report.description.isNullOrBlank()) {
-                Text(
-                    text = report.description,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
-                )
-            } else {
-                Spacer(modifier = Modifier.height(10.dp))
-            }
-
-            // Actions Row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.weight(1f, fill = false),
+                // Content Column (takes all available width between Favorite and Actions)
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.Center,
                 ) {
-                    Button(
+                    // Line 1: Title + Essential badges
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = report.name,
+                            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+
+                        BadgeChip(
+                            text = if (report.isSystem) "System" else "Custom",
+                            containerColor =
+                                if (report.isSystem) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.secondaryContainer
+                                },
+                            textColor =
+                                if (report.isSystem) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                },
+                        )
+
+                        BadgeChip(
+                            text = report.outputFormat.name,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            textColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+
+                        BadgeChip(
+                            text = report.executionMode.displayName,
+                            containerColor =
+                                if (report.executionMode == ReportExecutionMode.DIRECTORY_BUNDLE) {
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerHighest
+                                },
+                            textColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    if (!report.description.isNullOrBlank()) {
+                        Text(
+                            text = report.description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                // Actions: Clean, compact set of icon buttons (small Run button, Configure/Edit, Clone, Delete)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    ReportTooltipFilledTonalIconButton(
+                        tooltip = "Run Report...",
                         onClick = onRun,
                         enabled = !isRunning,
+                        modifier = Modifier.size(32.dp),
+                        colors =
+                            IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            ),
                     ) {
                         if (isRunning) {
-                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Running...")
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
                         } else {
-                            Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Run Report...")
+                            Icon(
+                                Icons.Outlined.PlayArrow,
+                                contentDescription = "Run Report...",
+                                modifier = Modifier.size(18.dp),
+                            )
                         }
                     }
 
-                    OutlinedButton(onClick = onEdit) {
-                        Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(if (report.isSystem) "Configure" else "Edit Report")
+                    ReportTooltipIconButton(
+                        tooltip = if (report.isSystem) "Configure" else "Edit Report",
+                        onClick = onEdit,
+                        modifier = Modifier.size(32.dp),
+                    ) {
+                        Icon(
+                            Icons.Outlined.Edit,
+                            contentDescription = if (report.isSystem) "Configure" else "Edit Report",
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
-                }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    IconButton(onClick = onClone) {
-                        Icon(Icons.Outlined.ContentCopy, contentDescription = "Clone as Custom Report")
+                    ReportTooltipIconButton(
+                        tooltip = "Clone as Custom Report",
+                        onClick = onClone,
+                        modifier = Modifier.size(32.dp),
+                    ) {
+                        Icon(
+                            Icons.Outlined.ContentCopy,
+                            contentDescription = "Clone as Custom Report",
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
+
                     if (!report.isSystem) {
-                        IconButton(onClick = onDelete) {
+                        ReportTooltipIconButton(
+                            tooltip = "Delete Report",
+                            onClick = onDelete,
+                            modifier = Modifier.size(32.dp),
+                        ) {
                             Icon(
                                 Icons.Outlined.Delete,
                                 contentDescription = "Delete Report",
                                 tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(18.dp),
                             )
                         }
                     }
                 }
             }
+
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                thickness = 0.5.dp,
+            )
         }
     }
 }
@@ -607,6 +643,8 @@ internal fun BadgeChip(
             text = text,
             style = MaterialTheme.typography.labelSmall,
             color = textColor,
+            maxLines = 1,
+            softWrap = false,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
         )
     }
@@ -640,5 +678,63 @@ internal fun ReportGroupHeader(
             modifier = Modifier.weight(1f).padding(start = 8.dp),
             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ReportTooltipIconButton(
+    tooltip: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = TooltipAnchorPosition.Above),
+        tooltip = {
+            PlainTooltip {
+                Text(tooltip)
+            }
+        },
+        state = rememberTooltipState(),
+    ) {
+        IconButton(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+        ) {
+            content()
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ReportTooltipFilledTonalIconButton(
+    tooltip: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    colors: IconButtonColors = IconButtonDefaults.filledTonalIconButtonColors(),
+    content: @Composable () -> Unit,
+) {
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = TooltipAnchorPosition.Above),
+        tooltip = {
+            PlainTooltip {
+                Text(tooltip)
+            }
+        },
+        state = rememberTooltipState(),
+    ) {
+        FilledTonalIconButton(
+            onClick = onClick,
+            modifier = modifier,
+            enabled = enabled,
+            colors = colors,
+        ) {
+            content()
+        }
     }
 }

@@ -443,8 +443,8 @@ def run_gemini_identification(image_path: str = None, raw_b64: str = None, api_k
             return {"success": False, "errorMessage": "AI identification cancelled by user."}
         elif choice == "mobile":
             try:
-                from capture_image import main as capture_main
-                captured_path = capture_main()
+                from capture_image import capture_mobile_photo_to_file
+                captured_path = capture_mobile_photo_to_file()
                 if captured_path and os.path.exists(captured_path):
                     image_path = captured_path
                 else:

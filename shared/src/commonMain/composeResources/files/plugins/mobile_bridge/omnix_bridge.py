@@ -1,4 +1,5 @@
 import os
+import sys
 import socket
 import threading
 import qrcode
@@ -19,6 +20,94 @@ except ImportError:
     tk = None
     ImageTk = None
 
+def find_tkinter_python():
+    """Returns the path to a python executable that has working tkinter, or None."""
+    candidates = [
+        sys.executable,
+        "/usr/bin/python3",
+        "/usr/local/bin/python3",
+        shutil.which("python3"),
+        shutil.which("python"),
+    ]
+    seen = set()
+    for cand in candidates:
+        if cand and cand not in seen and os.path.isfile(cand) and os.access(cand, os.X_OK):
+            seen.add(cand)
+            try:
+                res = subprocess.run(
+                    [cand, "-c", "import tkinter; tk = tkinter.Tk(); tk.destroy()"],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=2,
+                )
+                if res.returncode == 0:
+                    return cand
+            except Exception:
+                pass
+    return None
+
+TK_SUBPROCESS_SCRIPT = """
+import sys, os, tkinter as tk, threading
+
+root = tk.Tk()
+root.title("Omnix Mobile Bridge")
+root.geometry("420x540")
+try:
+    root.eval('tk::PlaceWindow . center')
+except Exception:
+    pass
+
+label_status = tk.Label(root, text="Starting Live Scanner...", font=("Arial", 16, "bold"))
+label_status.pack(pady=12)
+
+label_url = tk.Label(root, text="Connecting secure tunnel for live viewfinder & spirit level...", font=("Arial", 10), fg="#555")
+label_url.pack(pady=4)
+
+qr_label = tk.Label(root)
+qr_label.pack(pady=8)
+
+img_ref = None
+
+def update_ui(status, url, img_path):
+    global img_ref
+    if status:
+        label_status.config(text=status)
+    if url:
+        formatted_url = url.replace(" -- ", "\n")
+        label_url.config(text=formatted_url)
+    if img_path and os.path.exists(img_path):
+        try:
+            img_ref = tk.PhotoImage(file=img_path)
+            qr_label.config(image=img_ref)
+        except Exception:
+            pass
+
+def check_stdin():
+    for line in sys.stdin:
+        line = line.strip()
+        if not line:
+            continue
+        if line.startswith("QR:"):
+            parts = line[3:].split("|", 2)
+            if len(parts) == 3:
+                img_path, status, url = parts
+                root.after(0, lambda s=status, u=url, p=img_path: update_ui(s, u, p))
+        elif line.startswith("STATUS:"):
+            s = line[7:]
+            root.after(0, lambda text=s: update_ui(text, None, None))
+        elif line == "QUIT":
+            root.after(0, root.destroy)
+            return
+
+def on_close():
+    root.destroy()
+    sys.exit(0)
+
+root.protocol("WM_DELETE_WINDOW", on_close)
+threading.Thread(target=check_stdin, daemon=True).start()
+root.mainloop()
+"""
+
 class DummyBridgeRoot:
     """Provides a minimal Tk-compatible event dispatcher interface when Tkinter is absent."""
     def after(self, delay_ms, callback, *args):
@@ -32,14 +121,22 @@ class BridgeUI:
         if HAS_TKINTER:
             self._init_tk()
         else:
-            self._init_fallback()
+            py_tk = find_tkinter_python()
+            if py_tk:
+                self._init_tk_subprocess(py_tk)
+            else:
+                self._init_fallback()
 
     def _init_tk(self):
         self.is_tk = True
+        self.is_subprocess = False
         self.root = tk.Tk()
         self.root.title("Omnix Mobile Bridge")
         self.root.geometry("420x540")
-        self.root.eval('tk::PlaceWindow . center')
+        try:
+            self.root.eval('tk::PlaceWindow . center')
+        except Exception:
+            pass
         
         self.label_status = tk.Label(self.root, text="Starting Live Scanner...", font=("Arial", 16, "bold"))
         self.label_status.pack(pady=12)
@@ -52,8 +149,22 @@ class BridgeUI:
         
         self.tk_img = None
 
+    def _init_tk_subprocess(self, py_tk):
+        self.is_tk = True
+        self.is_subprocess = True
+        self.root = DummyBridgeRoot()
+        self._close_event = threading.Event()
+        self.tk_proc = subprocess.Popen([py_tk, "-c", TK_SUBPROCESS_SCRIPT], stdin=subprocess.PIPE, text=True)
+
+        def monitor_proc():
+            self.tk_proc.wait()
+            self._close_event.set()
+
+        threading.Thread(target=monitor_proc, daemon=True).start()
+
     def _init_fallback(self):
         self.is_tk = False
+        self.is_subprocess = False
         self.root = DummyBridgeRoot()
         self._close_event = threading.Event()
         self.dialog_proc = None
@@ -63,17 +174,27 @@ class BridgeUI:
     def set_qr(self, url, img_path, local_url=None):
         if self.is_tk:
             if url and url != local_url:
-                self.label_status.config(text="Scan with Phone (Live Scanner)")
+                status = "Scan with Phone (Live Scanner)"
                 disp_text = f"Live Viewfinder with Grid & Spirit Level:\n{url}"
             else:
-                self.label_status.config(text="Scan with Phone (Offline Mode)")
+                status = "Scan with Phone (Offline Mode)"
                 disp_text = f"Local Wi-Fi (Offline Cam):\n{local_url}"
-            self.label_url.config(text=disp_text)
-            
-            img = Image.open(img_path)
-            self.tk_img = ImageTk.PhotoImage(img)
-            self.qr_label.config(image=self.tk_img)
-            self.root.update_idletasks()
+
+            if self.is_subprocess:
+                try:
+                    if self.tk_proc and self.tk_proc.poll() is None:
+                        safe_disp = disp_text.replace("\n", " -- ")
+                        self.tk_proc.stdin.write(f"QR:{img_path}|{status}|{safe_disp}\n")
+                        self.tk_proc.stdin.flush()
+                except Exception:
+                    pass
+            else:
+                self.label_status.config(text=status)
+                self.label_url.config(text=disp_text)
+                img = Image.open(img_path)
+                self.tk_img = ImageTk.PhotoImage(img)
+                self.qr_label.config(image=self.tk_img)
+                self.root.update_idletasks()
         else:
             # Safely terminate any previously opened processes without triggering early close
             self._is_replacing_dialog = True
@@ -85,17 +206,11 @@ class BridgeUI:
                         pass
             try:
                 subprocess.run(["pkill", "-f", "eog.*qrcode"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                subprocess.run(["pkill", "-f", "feh.*qrcode"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             except Exception:
                 pass
 
-            # 1. Display QR code in desktop image viewer
-            if shutil.which("xdg-open"):
-                try:
-                    self.image_proc = subprocess.Popen(["xdg-open", img_path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                except Exception:
-                    pass
-
-            # 2. Display Zenity modal with instructions, local URL and cloud URL
+            # 1. Display Zenity modal with instructions, local URL and cloud URL
             if shutil.which("zenity"):
                 try:
                     tunnel_info = f"\n• <b>QR 1: Live Scanner (Grid &amp; Spirit Level) [Recommended]:</b>\n  <span foreground='blue'><u>{url}</u></span>\n\n" if (url and url != local_url) else ""
@@ -144,15 +259,49 @@ class BridgeUI:
                 except Exception:
                     pass
 
+            # 2. Display QR code in desktop image viewer AFTER dialog launch so it is in front and not concealed
+            # If feh is available, display offset in the corner so it never overlaps with the center Zenity dialog.
+            if shutil.which("feh"):
+                try:
+                    self.image_proc = subprocess.Popen(
+                        ["feh", "--title", "Omnix QR Code", "--geometry", "360x420-50+100", img_path],
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                    )
+                except Exception:
+                    pass
+            elif shutil.which("xdg-open"):
+                try:
+                    self.image_proc = subprocess.Popen(["xdg-open", img_path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                except Exception:
+                    pass
+
     def set_status(self, text):
         if self.is_tk:
-            self.label_status.config(text=text)
-            self.root.update_idletasks()
+            if self.is_subprocess:
+                try:
+                    if self.tk_proc and self.tk_proc.poll() is None:
+                        self.tk_proc.stdin.write(f"STATUS:{text}\n")
+                        self.tk_proc.stdin.flush()
+                except Exception:
+                    pass
+            else:
+                self.label_status.config(text=text)
+                self.root.update_idletasks()
 
     def close(self):
         if self.is_tk:
-            self.root.quit()
-            self.root.destroy()
+            if self.is_subprocess:
+                try:
+                    if self.tk_proc and self.tk_proc.poll() is None:
+                        self.tk_proc.stdin.write("QUIT\n")
+                        self.tk_proc.stdin.flush()
+                        self.tk_proc.terminate()
+                except Exception:
+                    pass
+                self._close_event.set()
+            else:
+                self.root.quit()
+                self.root.destroy()
         else:
             for p in (self.dialog_proc, self.image_proc):
                 if p and p.poll() is None:
@@ -162,12 +311,13 @@ class BridgeUI:
                         pass
             try:
                 subprocess.run(["pkill", "-f", "eog.*qrcode"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                subprocess.run(["pkill", "-f", "feh.*qrcode"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             except Exception:
                 pass
             self._close_event.set()
 
     def start(self):
-        if self.is_tk:
+        if self.is_tk and not self.is_subprocess:
             self.root.mainloop()
         else:
             self._close_event.wait()
@@ -266,8 +416,18 @@ def generate_dual_qr(local_url, tunnel_url=None):
     canvas.save(img_path)
     return img_path
 
+def find_available_port(start_port=8000, max_port=8050):
+    for p in range(start_port, max_port):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            try:
+                s.bind(('0.0.0.0', p))
+                return p
+            except OSError:
+                continue
+    return start_port
+
 def start_bridge(app):
-    port = 8000
+    port = find_available_port(8000)
     config = uvicorn.Config(app, host="0.0.0.0", port=port, log_level="error")
     server = uvicorn.Server(config)
     

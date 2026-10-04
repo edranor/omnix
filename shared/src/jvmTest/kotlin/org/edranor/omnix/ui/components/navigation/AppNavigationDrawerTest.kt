@@ -67,6 +67,35 @@ class AppNavigationDrawerTest {
     }
 
     @Test
+    fun testAppNavigationDrawer_logoIsToRightOfTitle() {
+        val drawerState = DrawerState(initialValue = DrawerValue.Open)
+
+        composeTestRule.setContent {
+            AppNavigationDrawer(
+                drawerState = drawerState,
+                currentDestination = AppDestination.Catalog,
+                onNavigate = {},
+                databaseActions =
+                    DrawerDatabaseActions(
+                        onImportRequested = { true },
+                        onSwitchDatabaseRequested = {},
+                        onDeleteDatabaseRequested = {},
+                    ),
+                configurationActions = DrawerConfigurationActions(),
+                onShowAboutDialog = {},
+                onExitRequested = {},
+            ) {
+                Text("Main Content")
+            }
+        }
+
+        val titleBounds = composeTestRule.onNodeWithText("Omnix Menu").fetchSemanticsNode().boundsInRoot
+        val logoBounds = composeTestRule.onNodeWithContentDescription("Omnix Logo").fetchSemanticsNode().boundsInRoot
+
+        assertTrue(logoBounds.left > titleBounds.right)
+    }
+
+    @Test
     fun testAppNavigationDrawer_navigationItemsInvokeCallbackAndCloseDrawer() {
         var navigatedDestination: AppDestination? = null
         val drawerState = DrawerState(initialValue = DrawerValue.Open)

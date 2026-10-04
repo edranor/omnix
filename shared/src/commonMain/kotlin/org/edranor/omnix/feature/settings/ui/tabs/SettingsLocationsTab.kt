@@ -19,22 +19,35 @@ package org.edranor.omnix.feature.settings.ui.tabs
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.settings.presentation.SettingsViewState
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.TooltipIconButton
 
 /**
  * Settings tab for configuring default data and configuration file paths,
@@ -55,281 +68,286 @@ fun SettingsLocationsTab(
     onUpdatePluginsLocation: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
+    Row(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
     ) {
         // Data Locations Card
         Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            modifier = Modifier.weight(1f),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
             shape = MaterialTheme.shapes.medium,
         ) {
-            Column(
-                modifier = Modifier.padding(Dimens.paddingMedium),
-                verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-            ) {
-                Text(
-                    text = "Data Locations",
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                    text = "Locations for databases, backups, import/export files, and generated reports.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = "Data Locations",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        text = "Databases, backups, import/export files, and generated reports.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                    thickness = 1.dp,
                 )
 
-                Text(
-                    text = "Databases Location",
-                    style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.padding(top = Dimens.paddingSmall),
-                )
-                val dbLocation = state.defaultDatabaseLocation
-                OutlinedTextField(
-                    value = dbLocation.ifEmpty { "Default (Documents/Omnix/Data/Databases)" },
-                    onValueChange = onUpdateDefaultDatabaseLocation,
-                    modifier = Modifier.fillMaxWidth(),
-                    trailingIcon = {
-                        IconButton(
-                            onClick = {
-                                onSelectDirectory("Select Databases Location", dbLocation) { newPath ->
-                                    onUpdateDefaultDatabaseLocation(newPath)
-                                }
-                            },
-                        ) {
-                            Icon(
-                                Icons.Outlined.Folder,
-                                contentDescription = "Browse Databases Location",
-                            )
-                        }
-                    },
+                LocationSettingRow(
+                    title = "Databases Location",
+                    path = state.defaultDatabaseLocation,
+                    defaultPath = "Documents/Omnix/Data/Databases",
+                    onSelectDirectory = onSelectDirectory,
+                    onUpdatePath = onUpdateDefaultDatabaseLocation,
                 )
 
-                Text(
-                    text = "Backups Location",
-                    style = MaterialTheme.typography.labelMedium,
-                )
-                val backupLocation = state.defaultBackupLocation
-                OutlinedTextField(
-                    value = backupLocation.ifEmpty { "Default (Documents/Omnix/Data/Backups)" },
-                    onValueChange = onUpdateDefaultBackupLocation,
-                    modifier = Modifier.fillMaxWidth(),
-                    trailingIcon = {
-                        IconButton(
-                            onClick = {
-                                onSelectDirectory("Select Backups Location", backupLocation) { newPath ->
-                                    onUpdateDefaultBackupLocation(newPath)
-                                }
-                            },
-                        ) {
-                            Icon(
-                                Icons.Outlined.Folder,
-                                contentDescription = "Browse Backups Location",
-                            )
-                        }
-                    },
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                    thickness = 1.dp,
                 )
 
-                Text(
-                    text = "Import Location (Incoming Files)",
-                    style = MaterialTheme.typography.labelMedium,
-                )
-                val importLocation = state.defaultImportLocation
-                OutlinedTextField(
-                    value = importLocation.ifEmpty { "Default (Documents/Omnix/Data/Imports)" },
-                    onValueChange = onUpdateDefaultImportLocation,
-                    modifier = Modifier.fillMaxWidth(),
-                    trailingIcon = {
-                        IconButton(
-                            onClick = {
-                                onSelectDirectory("Select Import Location", importLocation) { newPath ->
-                                    onUpdateDefaultImportLocation(newPath)
-                                }
-                            },
-                        ) {
-                            Icon(
-                                Icons.Outlined.Folder,
-                                contentDescription = "Browse Import Location",
-                            )
-                        }
-                    },
+                LocationSettingRow(
+                    title = "Backups Location",
+                    path = state.defaultBackupLocation,
+                    defaultPath = "Documents/Omnix/Data/Backups",
+                    onSelectDirectory = onSelectDirectory,
+                    onUpdatePath = onUpdateDefaultBackupLocation,
                 )
 
-                Text(
-                    text = "Export Location (Destination)",
-                    style = MaterialTheme.typography.labelMedium,
-                )
-                val exportLocation = state.defaultExportLocation
-                OutlinedTextField(
-                    value = exportLocation.ifEmpty { "Default (Documents/Omnix/Data/Exports)" },
-                    onValueChange = onUpdateDefaultExportLocation,
-                    modifier = Modifier.fillMaxWidth(),
-                    trailingIcon = {
-                        IconButton(
-                            onClick = {
-                                onSelectDirectory("Select Export Location", exportLocation) { newPath ->
-                                    onUpdateDefaultExportLocation(newPath)
-                                }
-                            },
-                        ) {
-                            Icon(
-                                Icons.Outlined.Folder,
-                                contentDescription = "Browse Export Location",
-                            )
-                        }
-                    },
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                    thickness = 1.dp,
                 )
 
-                Text(
-                    text = "Generated Reports Location",
-                    style = MaterialTheme.typography.labelMedium,
+                LocationSettingRow(
+                    title = "Incoming Imports Location",
+                    path = state.defaultImportLocation,
+                    defaultPath = "Documents/Omnix/Data/Imports",
+                    onSelectDirectory = onSelectDirectory,
+                    onUpdatePath = onUpdateDefaultImportLocation,
                 )
-                val editorDocumentsLocation = state.editorDocumentsLocation
-                OutlinedTextField(
-                    value = editorDocumentsLocation.ifEmpty { "Default (Documents/Omnix/Data/Generated)" },
-                    onValueChange = onUpdateEditorDocumentsLocation,
-                    modifier = Modifier.fillMaxWidth(),
-                    trailingIcon = {
-                        IconButton(
-                            onClick = {
-                                onSelectDirectory("Select Generated Reports Location", editorDocumentsLocation) { newPath ->
-                                    onUpdateEditorDocumentsLocation(newPath)
-                                }
-                            },
-                        ) {
-                            Icon(
-                                Icons.Outlined.Folder,
-                                contentDescription = "Browse Generated Reports Location",
-                            )
-                        }
-                    },
+
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                    thickness = 1.dp,
+                )
+
+                LocationSettingRow(
+                    title = "Destination Exports Location",
+                    path = state.defaultExportLocation,
+                    defaultPath = "Documents/Omnix/Data/Exports",
+                    onSelectDirectory = onSelectDirectory,
+                    onUpdatePath = onUpdateDefaultExportLocation,
+                )
+
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                    thickness = 1.dp,
+                )
+
+                LocationSettingRow(
+                    title = "Generated Reports Location",
+                    path = state.editorDocumentsLocation,
+                    defaultPath = "Documents/Omnix/Data/Generated",
+                    onSelectDirectory = onSelectDirectory,
+                    onUpdatePath = onUpdateEditorDocumentsLocation,
                 )
             }
         }
 
         // Configuration Locations Card
         Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            modifier = Modifier.weight(1f),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
             shape = MaterialTheme.shapes.medium,
         ) {
-            Column(
-                modifier = Modifier.padding(Dimens.paddingMedium),
-                verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-            ) {
-                Text(
-                    text = "Configuration Locations",
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                    text = "Locations for UI layouts, templates, reference data overrides, and plugins.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = "Configuration Locations",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        text = "UI layouts, templates, reference data overrides, and plugins.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                    thickness = 1.dp,
                 )
 
-                Text(
-                    text = "UI Layouts Location",
-                    style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.padding(top = Dimens.paddingSmall),
-                )
-                val defaultLayoutsLocation = state.defaultLayoutsLocation
-                OutlinedTextField(
-                    value = defaultLayoutsLocation.ifEmpty { "Default (Documents/Omnix/Config/Layouts)" },
-                    onValueChange = onUpdateDefaultLayoutsLocation,
-                    modifier = Modifier.fillMaxWidth(),
-                    trailingIcon = {
-                        IconButton(
-                            onClick = {
-                                onSelectDirectory("Select Default UI Layouts Location", defaultLayoutsLocation) { newPath ->
-                                    onUpdateDefaultLayoutsLocation(newPath)
-                                }
-                            },
-                        ) {
-                            Icon(
-                                Icons.Outlined.Folder,
-                                contentDescription = "Browse UI Layouts Location",
-                            )
-                        }
-                    },
+                LocationSettingRow(
+                    title = "UI Layouts Location",
+                    path = state.defaultLayoutsLocation,
+                    defaultPath = "Documents/Omnix/Config/Layouts",
+                    onSelectDirectory = onSelectDirectory,
+                    onUpdatePath = onUpdateDefaultLayoutsLocation,
                 )
 
-                Text(
-                    text = "Templates Location",
-                    style = MaterialTheme.typography.labelMedium,
-                )
-                val templatesLocation = state.templatesLocation
-                OutlinedTextField(
-                    value = templatesLocation.ifEmpty { "Default (Documents/Omnix/Config/Templates)" },
-                    onValueChange = onUpdateTemplatesLocation,
-                    modifier = Modifier.fillMaxWidth(),
-                    trailingIcon = {
-                        IconButton(
-                            onClick = {
-                                onSelectDirectory("Select Templates Location", templatesLocation) { newPath ->
-                                    onUpdateTemplatesLocation(newPath)
-                                }
-                            },
-                        ) {
-                            Icon(
-                                Icons.Outlined.Folder,
-                                contentDescription = "Browse Templates Location",
-                            )
-                        }
-                    },
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                    thickness = 1.dp,
                 )
 
-                Text(
-                    text = "Reference Data Location",
-                    style = MaterialTheme.typography.labelMedium,
-                )
-                val referenceDataLocation = state.referenceDataLocation
-                OutlinedTextField(
-                    value = referenceDataLocation.ifEmpty { "Default (Documents/Omnix/Config/ReferenceData)" },
-                    onValueChange = onUpdateReferenceDataLocation,
-                    modifier = Modifier.fillMaxWidth(),
-                    trailingIcon = {
-                        IconButton(
-                            onClick = {
-                                onSelectDirectory("Select Reference Data Location", referenceDataLocation) { newPath ->
-                                    onUpdateReferenceDataLocation(newPath)
-                                }
-                            },
-                        ) {
-                            Icon(
-                                Icons.Outlined.Folder,
-                                contentDescription = "Browse Reference Data Location",
-                            )
-                        }
-                    },
+                LocationSettingRow(
+                    title = "Templates Location",
+                    path = state.templatesLocation,
+                    defaultPath = "Documents/Omnix/Config/Templates",
+                    onSelectDirectory = onSelectDirectory,
+                    onUpdatePath = onUpdateTemplatesLocation,
                 )
 
-                Text(
-                    text = "Plugins Location",
-                    style = MaterialTheme.typography.labelMedium,
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                    thickness = 1.dp,
                 )
-                val pluginsLocation = state.pluginsLocation
-                OutlinedTextField(
-                    value = pluginsLocation.ifEmpty { "Default (Documents/Omnix/Config/Plugins)" },
-                    onValueChange = onUpdatePluginsLocation,
-                    modifier = Modifier.fillMaxWidth(),
-                    trailingIcon = {
-                        IconButton(
-                            onClick = {
-                                onSelectDirectory("Select Plugins Location", pluginsLocation) { newPath ->
-                                    onUpdatePluginsLocation(newPath)
-                                }
-                            },
-                        ) {
-                            Icon(
-                                Icons.Outlined.Folder,
-                                contentDescription = "Browse Plugins Location",
-                            )
-                        }
-                    },
+
+                LocationSettingRow(
+                    title = "Reference Data Location",
+                    path = state.referenceDataLocation,
+                    defaultPath = "Documents/Omnix/Config/ReferenceData",
+                    onSelectDirectory = onSelectDirectory,
+                    onUpdatePath = onUpdateReferenceDataLocation,
+                )
+
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                    thickness = 1.dp,
+                )
+
+                LocationSettingRow(
+                    title = "Plugins Location",
+                    path = state.pluginsLocation,
+                    defaultPath = "Documents/Omnix/Config/Plugins",
+                    onSelectDirectory = onSelectDirectory,
+                    onUpdatePath = onUpdatePluginsLocation,
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun LocationSettingRow(
+    title: String,
+    path: String,
+    defaultPath: String,
+    onSelectDirectory: (title: String, current: String, onSelected: (String) -> Unit) -> Unit,
+    onUpdatePath: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var isEditingManualPath by remember { mutableStateOf(false) }
+    var manualPathInput by remember { mutableStateOf(path) }
+
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier.weight(1f).padding(end = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+            )
+            val displayPath = path.ifEmpty { "Default ($defaultPath)" }
+            Text(
+                text = displayPath,
+                style = MaterialTheme.typography.bodySmall,
+                color =
+                    if (path.isEmpty()) {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            TooltipIconButton(
+                text = "Edit $title path manually",
+                onClick = {
+                    manualPathInput = path.ifEmpty { defaultPath }
+                    isEditingManualPath = true
+                },
+                modifier = Modifier.size(32.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Edit,
+                    contentDescription = "Edit $title Path",
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+
+            TooltipIconButton(
+                text = "Browse folder for $title",
+                onClick = {
+                    onSelectDirectory("Select $title Location", path.ifEmpty { defaultPath }) { newPath ->
+                        onUpdatePath(newPath)
+                    }
+                },
+                modifier = Modifier.size(32.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Folder,
+                    contentDescription = "Browse $title Location",
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
+
+    if (isEditingManualPath) {
+        AlertDialog(
+            onDismissRequest = { isEditingManualPath = false },
+            title = { Text("Edit $title Path") },
+            text = {
+                OutlinedTextField(
+                    value = manualPathInput,
+                    onValueChange = { manualPathInput = it },
+                    label = { Text("Folder Path") },
+                    placeholder = { Text(defaultPath) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onUpdatePath(manualPathInput.trim())
+                        isEditingManualPath = false
+                    },
+                ) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { isEditingManualPath = false }) {
+                    Text("Cancel")
+                }
+            },
+        )
     }
 }

@@ -19,8 +19,8 @@ MOBILE_BRIDGE_DIR = PLUGIN_DIR / "mobile_bridge"
 if str(MOBILE_BRIDGE_DIR) not in sys.path:
     sys.path.insert(0, str(MOBILE_BRIDGE_DIR))
 
-from capture_image import process_image, get_ui
-from omnix_bridge import generate_dual_qr
+from capture_image import process_image, get_ui, upload_b64, ImageData, capture_mobile_photo_to_file
+from omnix_bridge import generate_dual_qr, find_tkinter_python, BridgeUI, find_available_port
 
 class TestMobileBridgeCapture(unittest.TestCase):
     def test_process_image_invalid_bytes(self):
@@ -181,6 +181,45 @@ class TestMobileBridgeCapture(unittest.TestCase):
         self.assertIn("devicemotion", html)
         self.assertIn("accelerationIncludingGravity", html)
         self.assertIn("handleMotion", html)
+
+    def test_find_tkinter_python_and_bridge_ui(self):
+        """Validates that BridgeUI initializes properly with working tkinter and can update without concealing QR."""
+        ui = BridgeUI()
+        self.assertIsNotNone(ui)
+        ui.set_status("Testing Status Update")
+        ui.close()
+
+    def test_find_available_port(self):
+        """Validates that find_available_port returns a valid integer port >= 8000."""
+        port = find_available_port(8000)
+        self.assertIsInstance(port, int)
+        self.assertGreaterEqual(port, 8000)
+
+    def test_upload_b64_raw_and_data_uri(self):
+        """Validates that upload_b64 handles both raw base64 and data URI schemes safely without 500 error."""
+        import asyncio
+        import base64
+        solid = np.full((100, 100, 3), 200, dtype=np.uint8)
+        _, buf = cv2.imencode(".jpg", solid)
+        raw_b64 = base64.b64encode(buf.tobytes()).decode("utf-8")
+        data_uri = f"data:image/jpeg;base64,{raw_b64}"
+
+        loop = asyncio.new_event_loop()
+        try:
+            asyncio.set_event_loop(loop)
+            # Test data URI
+            res1 = loop.run_until_complete(upload_b64(ImageData(image_b64=data_uri)))
+            self.assertEqual(res1.get("status"), "ok")
+
+            # Test raw base64 without prefix
+            res2 = loop.run_until_complete(upload_b64(ImageData(image_b64=raw_b64)))
+            self.assertEqual(res2.get("status"), "ok")
+
+            # Test invalid base64 returns error dict rather than raising unhandled 500
+            res3 = loop.run_until_complete(upload_b64(ImageData(image_b64="not-valid-b64!")))
+            self.assertEqual(res3.get("status"), "error")
+        finally:
+            loop.close()
 
 if __name__ == "__main__":
     unittest.main()

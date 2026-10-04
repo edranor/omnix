@@ -65,12 +65,13 @@ class ReportsScreenTest {
         // Verify title and badges are displayed
         composeTestRule.onNodeWithText("Self-Contained Web Showcase").assertIsDisplayed()
         composeTestRule.onNodeWithText("System").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Catalog & Web Showcase").assertIsDisplayed()
         composeTestRule.onNodeWithText("Single File").assertIsDisplayed()
         composeTestRule.onNodeWithText("HTML").assertIsDisplayed()
+        // Category pill is omitted because group headers display the category
+        composeTestRule.onNodeWithText("Catalog & Web Showcase").assertDoesNotExist()
 
         // Click Run Report...
-        composeTestRule.onNodeWithText("Run Report...").assertIsDisplayed().performClick()
+        composeTestRule.onNodeWithContentDescription("Run Report...").assertIsDisplayed().performClick()
         assertTrue(runClicked)
 
         // View Template and Edit buttons should NOT exist for system report
@@ -112,7 +113,7 @@ class ReportsScreenTest {
         }
 
         // Verify Edit Report button is present and clickable
-        composeTestRule.onNodeWithText("Edit Report").assertIsDisplayed().performClick()
+        composeTestRule.onNodeWithContentDescription("Edit Report").assertIsDisplayed().performClick()
         assertTrue(editClicked)
 
         // Card should not have separate Edit Template or Edit Details buttons
@@ -138,15 +139,15 @@ class ReportsScreenTest {
         composeTestRule.onNodeWithText("Edit Report: Self-Contained Web Showcase").assertIsDisplayed()
 
         // Initially no changes made -> Save Changes must be disabled
-        composeTestRule.onNodeWithText("Save Changes").performScrollTo().assertIsNotEnabled()
+        composeTestRule.onNodeWithText("Save Changes").assertIsNotEnabled()
 
         // Modify report name -> Save Changes becomes enabled
         composeTestRule.onNodeWithText("Self-Contained Web Showcase")
             .performTextReplacement("My Modified Web Showcase")
-        composeTestRule.onNodeWithText("Save Changes").performScrollTo().assertIsEnabled()
+        composeTestRule.onNodeWithText("Save Changes").assertIsEnabled()
 
         // Verify Edit Template... button exists and opens the dedicated template editor
-        composeTestRule.onNodeWithText("Edit Template...").performScrollTo().assertIsDisplayed().performClick()
+        composeTestRule.onNodeWithText("Edit Template...").assertIsDisplayed().performClick()
 
         // Dedicated editor is displayed with Save Template initially disabled (no changes made yet)
         composeTestRule.onNodeWithText("Edit Template: My Modified Web Showcase").assertIsDisplayed()
@@ -158,7 +159,7 @@ class ReportsScreenTest {
         composeTestRule.onNodeWithText("Save Template").assertIsEnabled().performClick()
 
         // Save report
-        composeTestRule.onNodeWithText("Save Changes").performScrollTo().assertIsDisplayed().performClick()
+        composeTestRule.onNodeWithText("Save Changes").assertIsDisplayed().performClick()
 
         val resultReport = assertNotNull(savedReport)
         assertEquals("My Modified Web Showcase", resultReport.name)
@@ -239,7 +240,6 @@ class ReportsScreenTest {
 
     @Test
     fun testRunReportDialogDisplaysDetailsAndActions() {
-        var editFileClicked = false
         var dismissClicked = false
 
         val sampleResult =
@@ -264,7 +264,6 @@ class ReportsScreenTest {
                 executedDatasetOverrideId = null,
                 onSelectDatasetOverride = {},
                 onRun = { _, _, _, _, _, _ -> },
-                onEditFile = { editFileClicked = true },
                 onOpenInBrowser = {},
                 onOpenFolder = {},
                 onDismiss = { dismissClicked = true },
@@ -283,9 +282,8 @@ class ReportsScreenTest {
         composeTestRule.onNodeWithText("Preview Window").assertDoesNotExist()
         composeTestRule.onNodeWithText("Save As...").assertDoesNotExist()
 
-        // Click Edit icon next to file details
-        composeTestRule.onNodeWithContentDescription("Edit Generated File").assertIsDisplayed().assertIsEnabled().performClick()
-        assertTrue(editFileClicked)
+        // Edit generated file button should not exist
+        composeTestRule.onNodeWithContentDescription("Edit Generated File").assertDoesNotExist()
 
         // When dataset override hasn't changed, Re-run Report button is disabled, but Open in Browser is enabled
         composeTestRule.onNodeWithText("Re-run Report").assertIsDisplayed().assertIsNotEnabled()
@@ -323,7 +321,6 @@ class ReportsScreenTest {
                 executedDatasetOverrideId = null,
                 onSelectDatasetOverride = {},
                 onRun = { _, _, _, _, _, _ -> runClicked = true },
-                onEditFile = {},
                 onOpenInBrowser = {},
                 onOpenFolder = {},
                 onDismiss = {},
@@ -332,13 +329,12 @@ class ReportsScreenTest {
 
         // When dataset override changed from executed dataset override:
         // - Re-run Report button is enabled
-        // - Open in Browser and Edit Generated File buttons are disabled
+        // - Open in Browser button is disabled
         // - "Out of date" badge is displayed
         composeTestRule.onNodeWithText("Re-run Report").assertIsDisplayed().assertIsEnabled().performClick()
         assertTrue(runClicked)
 
         composeTestRule.onNodeWithText("Open in Browser").assertIsDisplayed().assertIsNotEnabled()
-        composeTestRule.onNodeWithContentDescription("Edit Generated File").assertIsDisplayed().assertIsNotEnabled()
         composeTestRule.onNodeWithText("Out of date").assertIsDisplayed()
     }
 
@@ -357,7 +353,6 @@ class ReportsScreenTest {
                 executedDatasetOverrideId = null,
                 onSelectDatasetOverride = {},
                 onRun = { _, _, _, _, _, _ -> runClicked = true },
-                onEditFile = {},
                 onOpenInBrowser = {},
                 onOpenFolder = {},
                 onDismiss = { dismissClicked = true },
@@ -703,7 +698,7 @@ class ReportsScreenTest {
         composeTestRule.onNodeWithText("Insert Boilerplate").assertDoesNotExist()
 
         // Save new report via "Create Report" with blank template
-        composeTestRule.onNodeWithText("Create Report").performScrollTo().assertIsEnabled().performClick()
+        composeTestRule.onNodeWithText("Create Report").assertIsEnabled().performClick()
 
         // Verify the saved report auto-populated the Markdown starter boilerplate
         val result = assertNotNull(savedReport)
@@ -728,13 +723,31 @@ class ReportsScreenTest {
 
         // Initially on Basic tab
         composeTestRule.onNodeWithText("Basic").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Data").assertIsDisplayed()
         composeTestRule.onNodeWithText("Triggers").assertIsDisplayed()
         composeTestRule.onNodeWithText("Report Name").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Data Scope (Target Type)").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Trigger completion hooks").assertDoesNotExist()
+
+        // Switch to Data tab
+        composeTestRule.onNodeWithText("Data").performClick()
+        composeTestRule.onNodeWithText("Data Scope (Target Type)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Report Name").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Trigger completion hooks").assertDoesNotExist()
 
         // Switch to Triggers tab
         composeTestRule.onNodeWithText("Triggers").performClick()
         composeTestRule.onNodeWithText("Automated Triggers (Run on Events)").assertIsDisplayed()
         composeTestRule.onNodeWithText("Report Name").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Data Scope (Target Type)").assertDoesNotExist()
+
+        // Switch to Permissions tab
+        composeTestRule.onNodeWithText("Permissions").performClick()
+        composeTestRule.onNodeWithText("Trigger completion hooks").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Allow execution from plugins and scripts").assertIsDisplayed()
+
+        // Switch back to Triggers tab
+        composeTestRule.onNodeWithText("Triggers").performClick()
 
         // Toggle a trigger checkbox (e.g. Catalog Item Created / Updated)
         composeTestRule.onNodeWithText("Catalog Item Created / Updated").performScrollTo().performClick()
@@ -747,7 +760,7 @@ class ReportsScreenTest {
         composeTestRule.onNodeWithText("Report Name").assertIsDisplayed()
 
         // Save Changes
-        composeTestRule.onNodeWithText("Save Changes").performScrollTo().assertIsEnabled().performClick()
+        composeTestRule.onNodeWithText("Save Changes").assertIsEnabled().performClick()
 
         val result = assertNotNull(savedReport)
         assertTrue(result.triggerEvents.contains("CATALOG_CHANGED"))
@@ -784,9 +797,45 @@ class ReportsScreenTest {
 
         // Switch to Basic tab and save changes
         composeTestRule.onNodeWithText("Basic").performClick()
-        composeTestRule.onNodeWithText("Save Changes").performScrollTo().assertIsEnabled().performClick()
+        composeTestRule.onNodeWithText("Save Changes").assertIsEnabled().performClick()
 
         val result = assertNotNull(savedReport)
         assertEquals(12, result.triggerDelaySeconds)
+    }
+
+    @Test
+    fun testReportEditorDialogTriggerCompletionHooksAndDataTab() {
+        var savedReport: org.edranor.omnix.feature.reports.domain.ReportDefinitionModel? = null
+
+        composeTestRule.setContent {
+            ReportEditorDialog(
+                report =
+                    BuiltInReports.WEB_SHOWCASE_HTML.copy(
+                        triggerCompletionHooks = false,
+                        sortQuery = "",
+                    ),
+                isNew = false,
+                categories = emptyList(),
+                savedDatasets = emptyList(),
+                onSave = { savedReport = it },
+                onDismiss = {},
+            )
+        }
+
+        // 1. Data tab has sort order and data scope
+        composeTestRule.onNodeWithText("Data").performClick()
+        composeTestRule.onNodeWithText("Default Sort Order (Optional)").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithText("Default Sort Order (Optional)").performTextReplacement("catalog_code DESC")
+
+        // 2. Permissions tab has Trigger completion hooks
+        composeTestRule.onNodeWithText("Permissions").performClick()
+        composeTestRule.onNodeWithText("Trigger completion hooks").performScrollTo().assertIsDisplayed().performClick()
+
+        // 3. Save Changes
+        composeTestRule.onNodeWithText("Save Changes").assertIsEnabled().performClick()
+
+        val result = assertNotNull(savedReport)
+        assertTrue(result.triggerCompletionHooks)
+        assertEquals("catalog_code DESC", result.sortQuery)
     }
 }

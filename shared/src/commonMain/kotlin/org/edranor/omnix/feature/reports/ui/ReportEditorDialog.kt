@@ -19,11 +19,15 @@ package org.edranor.omnix.feature.reports.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -52,6 +56,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -145,10 +150,16 @@ fun ReportEditorDialog(
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp,
-            modifier = modifier.widthIn(min = 580.dp, max = 780.dp).fillMaxWidth(0.70f).padding(16.dp),
+            modifier =
+                modifier
+                    .widthIn(min = 580.dp, max = 800.dp)
+                    .fillMaxWidth(0.72f)
+                    .heightIn(min = 680.dp, max = 880.dp)
+                    .fillMaxHeight(0.92f)
+                    .padding(8.dp),
         ) {
             Column(
-                modifier = Modifier.padding(24.dp).verticalScroll(rememberScrollState()),
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 14.dp).fillMaxSize(),
             ) {
                 // Top Bar
                 Row(
@@ -165,9 +176,9 @@ fun ReportEditorDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(6.dp))
 
-                // Tabs: Basic & Triggers
+                // Tabs: Basic, Data, Triggers & Permissions
                 PrimaryTabRow(
                     selectedTabIndex = selectedTabIndex,
                     modifier = Modifier.fillMaxWidth(),
@@ -177,6 +188,11 @@ fun ReportEditorDialog(
                         onClick = { selectedTabIndex = 0 },
                         text = { Text("Basic") },
                     )
+                    Tab(
+                        selected = selectedTabIndex == 1,
+                        onClick = { selectedTabIndex = 1 },
+                        text = { Text("Data") },
+                    )
                     val triggersTitle =
                         if (selectedTriggerEvents.isNotEmpty()) {
                             "Triggers (${selectedTriggerEvents.size})"
@@ -184,572 +200,611 @@ fun ReportEditorDialog(
                             "Triggers"
                         }
                     Tab(
-                        selected = selectedTabIndex == 1,
-                        onClick = { selectedTabIndex = 1 },
+                        selected = selectedTabIndex == 2,
+                        onClick = { selectedTabIndex = 2 },
                         text = { Text(triggersTitle) },
+                    )
+                    Tab(
+                        selected = selectedTabIndex == 3,
+                        onClick = { selectedTabIndex = 3 },
+                        text = { Text("Permissions") },
                     )
                 }
 
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
-                when (selectedTabIndex) {
-                    0 -> {
-                        // Name & Description
-                        OutlinedTextField(
-                            value = name,
-                            onValueChange = { newName ->
-                                name = newName
-                                if (isNew && !userModifiedCode) {
-                                    code = newName.uppercase().replace(Regex("[^A-Z0-9]+"), "_").trim('_')
-                                }
-                            },
-                            label = { Text("Report Name") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        OutlinedTextField(
-                            value = code,
-                            onValueChange = {
-                                userModifiedCode = true
-                                code = it.uppercase().replace(Regex("[^A-Z0-9_]"), "")
-                            },
-                            label = { Text("Report Code (Identifier)") },
-                            supportingText = {
-                                if (isDuplicateCode) {
-                                    Text("This report code is already in use.", color = MaterialTheme.colorScheme.error)
-                                } else {
-                                    Text("Unique programmatic code for trigger_reports in plugins and scripts")
-                                }
-                            },
-                            isError = isDuplicateCode,
-                            readOnly = report.isSystem,
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        OutlinedTextField(
-                            value = description,
-                            onValueChange = { description = it },
-                            label = { Text("Description") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        // Report Type (own row)
-                        ExposedDropdownMenuBox(
-                            expanded = typeMenuExpanded,
-                            onExpandedChange = { typeMenuExpanded = it },
-                            modifier = Modifier.fillMaxWidth(),
+                Box(
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                ) {
+                    key(selectedTabIndex) {
+                        val scrollState = rememberScrollState()
+                        Column(
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(scrollState),
                         ) {
-                            OutlinedTextField(
-                                value = reportType.displayName,
-                                onValueChange = {},
-                                readOnly = true,
-                                label = { Text("Report Type") },
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = typeMenuExpanded) },
-                                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
-                            )
-                            ExposedDropdownMenu(
-                                expanded = typeMenuExpanded,
-                                onDismissRequest = { typeMenuExpanded = false },
-                            ) {
-                                ReportType.entries.forEach { type ->
-                                    DropdownMenuItem(
-                                        text = { Text(type.displayName, softWrap = false) },
-                                        onClick = {
-                                            reportType = type
-                                            typeMenuExpanded = false
+                            when (selectedTabIndex) {
+                                0 -> {
+                                    // Name & Description
+                                    OutlinedTextField(
+                                        value = name,
+                                        onValueChange = { newName ->
+                                            name = newName
+                                            if (isNew && !userModifiedCode) {
+                                                code = newName.uppercase().replace(Regex("[^A-Z0-9]+"), "_").trim('_')
+                                            }
                                         },
+                                        label = { Text("Report Name") },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth(),
                                     )
-                                }
-                            }
-                        }
 
-                        Spacer(modifier = Modifier.height(12.dp))
+                                    Spacer(modifier = Modifier.height(10.dp))
 
-                        // Execution Mode & Output Format (shared row)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            // Execution Mode
-                            ExposedDropdownMenuBox(
-                                expanded = modeMenuExpanded,
-                                onExpandedChange = { modeMenuExpanded = it },
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                OutlinedTextField(
-                                    value = executionMode.displayName,
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    label = { Text("Mode") },
-                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = modeMenuExpanded) },
-                                    modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
-                                )
-                                ExposedDropdownMenu(
-                                    expanded = modeMenuExpanded,
-                                    onDismissRequest = { modeMenuExpanded = false },
-                                    modifier = Modifier.widthIn(min = 260.dp),
-                                ) {
-                                    ReportExecutionMode.entries.forEach { mode ->
-                                        DropdownMenuItem(
-                                            text = { Text(mode.displayName, softWrap = false) },
-                                            onClick = {
-                                                executionMode = mode
-                                                modeMenuExpanded = false
-                                            },
+                                    OutlinedTextField(
+                                        value = code,
+                                        onValueChange = {
+                                            userModifiedCode = true
+                                            code = it.uppercase().replace(Regex("[^A-Z0-9_]"), "")
+                                        },
+                                        label = { Text("Report Code (Identifier)") },
+                                        supportingText = {
+                                            if (isDuplicateCode) {
+                                                Text("This report code is already in use.", color = MaterialTheme.colorScheme.error)
+                                            } else {
+                                                Text("Unique programmatic code for trigger_reports in plugins and scripts")
+                                            }
+                                        },
+                                        isError = isDuplicateCode,
+                                        readOnly = report.isSystem,
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+
+                                    Spacer(modifier = Modifier.height(10.dp))
+
+                                    OutlinedTextField(
+                                        value = description,
+                                        onValueChange = { description = it },
+                                        label = { Text("Description") },
+                                        singleLine = true,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+
+                                    Spacer(modifier = Modifier.height(12.dp))
+
+                                    // Report Type (own row)
+                                    ExposedDropdownMenuBox(
+                                        expanded = typeMenuExpanded,
+                                        onExpandedChange = { typeMenuExpanded = it },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        OutlinedTextField(
+                                            value = reportType.displayName,
+                                            onValueChange = {},
+                                            readOnly = true,
+                                            label = { Text("Report Type") },
+                                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = typeMenuExpanded) },
+                                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
                                         )
+                                        ExposedDropdownMenu(
+                                            expanded = typeMenuExpanded,
+                                            onDismissRequest = { typeMenuExpanded = false },
+                                        ) {
+                                            ReportType.entries.forEach { type ->
+                                                DropdownMenuItem(
+                                                    text = { Text(type.displayName, softWrap = false) },
+                                                    onClick = {
+                                                        reportType = type
+                                                        typeMenuExpanded = false
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Spacer(modifier = Modifier.height(12.dp))
+
+                                    // Execution Mode & Output Format (shared row)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        // Execution Mode
+                                        ExposedDropdownMenuBox(
+                                            expanded = modeMenuExpanded,
+                                            onExpandedChange = { modeMenuExpanded = it },
+                                            modifier = Modifier.weight(1f),
+                                        ) {
+                                            OutlinedTextField(
+                                                value = executionMode.displayName,
+                                                onValueChange = {},
+                                                readOnly = true,
+                                                label = { Text("Mode") },
+                                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = modeMenuExpanded) },
+                                                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                                            )
+                                            ExposedDropdownMenu(
+                                                expanded = modeMenuExpanded,
+                                                onDismissRequest = { modeMenuExpanded = false },
+                                                modifier = Modifier.widthIn(min = 260.dp),
+                                            ) {
+                                                ReportExecutionMode.entries.forEach { mode ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(mode.displayName, softWrap = false) },
+                                                        onClick = {
+                                                            executionMode = mode
+                                                            modeMenuExpanded = false
+                                                        },
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        // Output Format
+                                        ExposedDropdownMenuBox(
+                                            expanded = formatMenuExpanded,
+                                            onExpandedChange = { formatMenuExpanded = it },
+                                            modifier = Modifier.weight(1f),
+                                        ) {
+                                            OutlinedTextField(
+                                                value = outputFormat.name,
+                                                onValueChange = {},
+                                                readOnly = true,
+                                                label = { Text("Format") },
+                                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = formatMenuExpanded) },
+                                                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                                            )
+                                            ExposedDropdownMenu(
+                                                expanded = formatMenuExpanded,
+                                                onDismissRequest = { formatMenuExpanded = false },
+                                                modifier = Modifier.widthIn(min = 260.dp),
+                                            ) {
+                                                ReportOutputFormat.entries.forEach { format ->
+                                                    DropdownMenuItem(
+                                                        text = { Text("${format.name} (${format.extension})", softWrap = false) },
+                                                        onClick = {
+                                                            outputFormat = format
+                                                            formatMenuExpanded = false
+                                                        },
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
                                 }
-                            }
 
-                            // Output Format
-                            ExposedDropdownMenuBox(
-                                expanded = formatMenuExpanded,
-                                onExpandedChange = { formatMenuExpanded = it },
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                OutlinedTextField(
-                                    value = outputFormat.name,
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    label = { Text("Format") },
-                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = formatMenuExpanded) },
-                                    modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
-                                )
-                                ExposedDropdownMenu(
-                                    expanded = formatMenuExpanded,
-                                    onDismissRequest = { formatMenuExpanded = false },
-                                    modifier = Modifier.widthIn(min = 260.dp),
-                                ) {
-                                    ReportOutputFormat.entries.forEach { format ->
-                                        DropdownMenuItem(
-                                            text = { Text("${format.name} (${format.extension})", softWrap = false) },
-                                            onClick = {
-                                                outputFormat = format
-                                                formatMenuExpanded = false
-                                            },
+                                1 -> {
+                                    // Category Scope (own row)
+                                    val currentCatName = categories.find { it.id == selectedCategoryId }?.name ?: "All Categories (Global)"
+                                    ExposedDropdownMenuBox(
+                                        expanded = categoryMenuExpanded,
+                                        onExpandedChange = { categoryMenuExpanded = it },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        OutlinedTextField(
+                                            value = currentCatName,
+                                            onValueChange = {},
+                                            readOnly = true,
+                                            label = { Text("Category Scope") },
+                                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryMenuExpanded) },
+                                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
                                         )
-                                    }
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        // Category Scope (own row)
-                        val currentCatName = categories.find { it.id == selectedCategoryId }?.name ?: "All Categories (Global)"
-                        ExposedDropdownMenuBox(
-                            expanded = categoryMenuExpanded,
-                            onExpandedChange = { categoryMenuExpanded = it },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            OutlinedTextField(
-                                value = currentCatName,
-                                onValueChange = {},
-                                readOnly = true,
-                                label = { Text("Category Scope") },
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryMenuExpanded) },
-                                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
-                            )
-                            ExposedDropdownMenu(
-                                expanded = categoryMenuExpanded,
-                                onDismissRequest = { categoryMenuExpanded = false },
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text("All Categories (Global)") },
-                                    onClick = {
-                                        selectedCategoryId = null
-                                        categoryMenuExpanded = false
-                                    },
-                                )
-                                categories.forEach { cat ->
-                                    DropdownMenuItem(
-                                        text = { Text(cat.name) },
-                                        onClick = {
-                                            selectedCategoryId = cat.id
-                                            categoryMenuExpanded = false
-                                        },
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        // Target Scope / Data Scope (own row)
-                        ExposedDropdownMenuBox(
-                            expanded = targetTypeMenuExpanded,
-                            onExpandedChange = { targetTypeMenuExpanded = it },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            OutlinedTextField(
-                                value = targetType.displayName,
-                                onValueChange = {},
-                                readOnly = true,
-                                label = { Text("Data Scope (Target Type)") },
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = targetTypeMenuExpanded) },
-                                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
-                            )
-                            ExposedDropdownMenu(
-                                expanded = targetTypeMenuExpanded,
-                                onDismissRequest = { targetTypeMenuExpanded = false },
-                            ) {
-                                ReportTargetType.entries.forEach { t ->
-                                    DropdownMenuItem(
-                                        text = { Text(t.displayName) },
-                                        onClick = {
-                                            targetType = t
-                                            targetTypeMenuExpanded = false
-                                        },
-                                    )
-                                }
-                            }
-                        }
-
-                        if (targetType == ReportTargetType.SET) {
-                            Spacer(modifier = Modifier.height(12.dp))
-                            val currentSetName = collectibleSets.find { it.id == selectedTargetSetId }?.name ?: "Select Set..."
-                            ExposedDropdownMenuBox(
-                                expanded = targetSetMenuExpanded,
-                                onExpandedChange = { targetSetMenuExpanded = it },
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                OutlinedTextField(
-                                    value = currentSetName,
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    label = { Text("Target Set") },
-                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = targetSetMenuExpanded) },
-                                    modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
-                                )
-                                ExposedDropdownMenu(
-                                    expanded = targetSetMenuExpanded,
-                                    onDismissRequest = { targetSetMenuExpanded = false },
-                                ) {
-                                    if (collectibleSets.isEmpty()) {
-                                        DropdownMenuItem(
-                                            text = { Text("No collectible sets available") },
-                                            onClick = { targetSetMenuExpanded = false },
-                                            enabled = false,
-                                        )
-                                    } else {
-                                        collectibleSets.forEach { set ->
+                                        ExposedDropdownMenu(
+                                            expanded = categoryMenuExpanded,
+                                            onDismissRequest = { categoryMenuExpanded = false },
+                                        ) {
                                             DropdownMenuItem(
-                                                text = { Text(set.name) },
+                                                text = { Text("All Categories (Global)") },
                                                 onClick = {
-                                                    selectedTargetSetId = set.id
-                                                    targetSetMenuExpanded = false
+                                                    selectedCategoryId = null
+                                                    categoryMenuExpanded = false
                                                 },
+                                            )
+                                            categories.forEach { cat ->
+                                                DropdownMenuItem(
+                                                    text = { Text(cat.name) },
+                                                    onClick = {
+                                                        selectedCategoryId = cat.id
+                                                        categoryMenuExpanded = false
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Spacer(modifier = Modifier.height(12.dp))
+
+                                    // Target Scope / Data Scope (own row)
+                                    ExposedDropdownMenuBox(
+                                        expanded = targetTypeMenuExpanded,
+                                        onExpandedChange = { targetTypeMenuExpanded = it },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        OutlinedTextField(
+                                            value = targetType.displayName,
+                                            onValueChange = {},
+                                            readOnly = true,
+                                            label = { Text("Data Scope (Target Type)") },
+                                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = targetTypeMenuExpanded) },
+                                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                                        )
+                                        ExposedDropdownMenu(
+                                            expanded = targetTypeMenuExpanded,
+                                            onDismissRequest = { targetTypeMenuExpanded = false },
+                                        ) {
+                                            ReportTargetType.entries.forEach { t ->
+                                                DropdownMenuItem(
+                                                    text = { Text(t.displayName) },
+                                                    onClick = {
+                                                        targetType = t
+                                                        targetTypeMenuExpanded = false
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    if (targetType == ReportTargetType.SET) {
+                                        Spacer(modifier = Modifier.height(12.dp))
+                                        val currentSetName = collectibleSets.find { it.id == selectedTargetSetId }?.name ?: "Select Set..."
+                                        ExposedDropdownMenuBox(
+                                            expanded = targetSetMenuExpanded,
+                                            onExpandedChange = { targetSetMenuExpanded = it },
+                                            modifier = Modifier.fillMaxWidth(),
+                                        ) {
+                                            OutlinedTextField(
+                                                value = currentSetName,
+                                                onValueChange = {},
+                                                readOnly = true,
+                                                label = { Text("Target Set") },
+                                                trailingIcon = {
+                                                    ExposedDropdownMenuDefaults.TrailingIcon(
+                                                        expanded = targetSetMenuExpanded,
+                                                    )
+                                                },
+                                                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                                            )
+                                            ExposedDropdownMenu(
+                                                expanded = targetSetMenuExpanded,
+                                                onDismissRequest = { targetSetMenuExpanded = false },
+                                            ) {
+                                                if (collectibleSets.isEmpty()) {
+                                                    DropdownMenuItem(
+                                                        text = { Text("No collectible sets available") },
+                                                        onClick = { targetSetMenuExpanded = false },
+                                                        enabled = false,
+                                                    )
+                                                } else {
+                                                    collectibleSets.forEach { set ->
+                                                        DropdownMenuItem(
+                                                            text = { Text(set.name) },
+                                                            onClick = {
+                                                                selectedTargetSetId = set.id
+                                                                targetSetMenuExpanded = false
+                                                            },
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    Spacer(modifier = Modifier.height(12.dp))
+
+                                    // Saved Filter (Optional)
+                                    val currentDatasetName = savedDatasets.find { it.id == selectedDatasetId }?.name ?: "None (All Items)"
+                                    ExposedDropdownMenuBox(
+                                        expanded = datasetMenuExpanded,
+                                        onExpandedChange = { datasetMenuExpanded = it },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        OutlinedTextField(
+                                            value = currentDatasetName,
+                                            onValueChange = {},
+                                            readOnly = true,
+                                            label = { Text("Saved Filter (Optional)") },
+                                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = datasetMenuExpanded) },
+                                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                                        )
+                                        ExposedDropdownMenu(
+                                            expanded = datasetMenuExpanded,
+                                            onDismissRequest = { datasetMenuExpanded = false },
+                                        ) {
+                                            DropdownMenuItem(
+                                                text = { Text("None (All Items)") },
+                                                onClick = {
+                                                    selectedDatasetId = null
+                                                    datasetMenuExpanded = false
+                                                },
+                                            )
+                                            savedDatasets.forEach { ds ->
+                                                DropdownMenuItem(
+                                                    text = { Text(ds.name) },
+                                                    onClick = {
+                                                        selectedDatasetId = ds.id
+                                                        datasetMenuExpanded = false
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Spacer(modifier = Modifier.height(12.dp))
+
+                                    // Default Sort Order
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        OutlinedTextField(
+                                            value = sortQuery,
+                                            onValueChange = { sortQuery = it },
+                                            label = { Text("Default Sort Order (Optional)") },
+                                            placeholder = { Text("e.g. location ASC, catalog_code ASC") },
+                                            modifier = Modifier.weight(1f),
+                                            singleLine = true,
+                                        )
+                                        OutlinedButton(
+                                            onClick = { showSortBuilder = true },
+                                            modifier = Modifier.padding(top = 8.dp),
+                                        ) {
+                                            Text("Sort Builder")
+                                        }
+                                    }
+                                }
+
+                                2 -> {
+                                    Text(
+                                        text = "Automated Triggers (Run on Events)",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                    Text(
+                                        text = "Automatically execute this report in the background when collection events occur.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+
+                                    ReportTriggerEvents.ALL.forEach { eventDef ->
+                                        val isChecked = selectedTriggerEvents.contains(eventDef.id)
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .clickable {
+                                                        selectedTriggerEvents =
+                                                            if (isChecked) {
+                                                                selectedTriggerEvents - eventDef.id
+                                                            } else {
+                                                                selectedTriggerEvents + eventDef.id
+                                                            }
+                                                    }
+                                                    .padding(vertical = 4.dp),
+                                        ) {
+                                            Checkbox(
+                                                checked = isChecked,
+                                                onCheckedChange = { checked ->
+                                                    selectedTriggerEvents =
+                                                        if (checked) {
+                                                            selectedTriggerEvents + eventDef.id
+                                                        } else {
+                                                            selectedTriggerEvents - eventDef.id
+                                                        }
+                                                },
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            Column {
+                                                Text(
+                                                    text = eventDef.name,
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                )
+                                                Text(
+                                                    text = eventDef.description,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    Spacer(modifier = Modifier.height(16.dp))
+
+                                    Text(
+                                        text = "Trigger Delay",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                    Text(
+                                        text = "Wait period after collection changes pause before automatically executing.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Spacer(modifier = Modifier.height(8.dp))
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        val selectedOptionLabel =
+                                            when {
+                                                isCustomDelay -> "Custom..."
+                                                triggerDelaySeconds == 0 -> "Immediate (0s)"
+                                                triggerDelaySeconds == 2 -> "2 seconds (Default)"
+                                                triggerDelaySeconds == 5 -> "5 seconds"
+                                                triggerDelaySeconds == 10 -> "10 seconds"
+                                                triggerDelaySeconds == 30 -> "30 seconds"
+                                                triggerDelaySeconds == 60 -> "60 seconds (1 min)"
+                                                else -> "Custom ($triggerDelaySeconds s)"
+                                            }
+
+                                        ExposedDropdownMenuBox(
+                                            expanded = delayMenuExpanded,
+                                            onExpandedChange = { delayMenuExpanded = it },
+                                            modifier = Modifier.weight(if (isCustomDelay) 1.2f else 2f),
+                                        ) {
+                                            OutlinedTextField(
+                                                value = selectedOptionLabel,
+                                                onValueChange = {},
+                                                readOnly = true,
+                                                label = { Text("Trigger Delay") },
+                                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = delayMenuExpanded) },
+                                                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                                            )
+                                            ExposedDropdownMenu(
+                                                expanded = delayMenuExpanded,
+                                                onDismissRequest = { delayMenuExpanded = false },
+                                            ) {
+                                                DropdownMenuItem(
+                                                    text = { Text("Immediate (0s)") },
+                                                    onClick = {
+                                                        triggerDelaySeconds = 0
+                                                        isCustomDelay = false
+                                                        delayMenuExpanded = false
+                                                    },
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text("2 seconds (Default)") },
+                                                    onClick = {
+                                                        triggerDelaySeconds = 2
+                                                        isCustomDelay = false
+                                                        delayMenuExpanded = false
+                                                    },
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text("5 seconds") },
+                                                    onClick = {
+                                                        triggerDelaySeconds = 5
+                                                        isCustomDelay = false
+                                                        delayMenuExpanded = false
+                                                    },
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text("10 seconds") },
+                                                    onClick = {
+                                                        triggerDelaySeconds = 10
+                                                        isCustomDelay = false
+                                                        delayMenuExpanded = false
+                                                    },
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text("30 seconds") },
+                                                    onClick = {
+                                                        triggerDelaySeconds = 30
+                                                        isCustomDelay = false
+                                                        delayMenuExpanded = false
+                                                    },
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text("60 seconds (1 min)") },
+                                                    onClick = {
+                                                        triggerDelaySeconds = 60
+                                                        isCustomDelay = false
+                                                        delayMenuExpanded = false
+                                                    },
+                                                )
+                                                DropdownMenuItem(
+                                                    text = { Text("Custom...") },
+                                                    onClick = {
+                                                        isCustomDelay = true
+                                                        customDelayText.toIntOrNull()?.let { triggerDelaySeconds = it }
+                                                        delayMenuExpanded = false
+                                                    },
+                                                )
+                                            }
+                                        }
+
+                                        if (isCustomDelay) {
+                                            OutlinedTextField(
+                                                value = customDelayText,
+                                                onValueChange = { input ->
+                                                    if (input.all { it.isDigit() } && input.length <= 5) {
+                                                        customDelayText = input
+                                                        input.toIntOrNull()?.let { triggerDelaySeconds = it }
+                                                    }
+                                                },
+                                                label = { Text("Seconds") },
+                                                singleLine = true,
+                                                modifier = Modifier.weight(0.8f),
+                                            )
+                                        }
+                                    }
+                                }
+
+                                3 -> {
+                                    Text(
+                                        text = "Execution & Lifecycle Permissions",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                    Text(
+                                        text = "Configure how external plugins, tools, and scripts interact with this report.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+
+                                    Spacer(modifier = Modifier.height(14.dp))
+
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.fillMaxWidth().clickable { allowPluginTrigger = !allowPluginTrigger },
+                                    ) {
+                                        Checkbox(
+                                            checked = allowPluginTrigger,
+                                            onCheckedChange = { allowPluginTrigger = it },
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Column {
+                                            Text(
+                                                text = "Allow execution from plugins and scripts",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                            )
+                                            Text(
+                                                text = "Permits external plugins and lifecycle hooks to run this report via trigger_reports.",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+
+                                    Spacer(modifier = Modifier.height(12.dp))
+
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.fillMaxWidth().clickable { triggerCompletionHooks = !triggerCompletionHooks },
+                                    ) {
+                                        Checkbox(
+                                            checked = triggerCompletionHooks,
+                                            onCheckedChange = { triggerCompletionHooks = it },
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Column {
+                                            Text(
+                                                text = "Trigger completion hooks",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                            )
+                                            Text(
+                                                text = "Fires the \"On Report Completed\" lifecycle hook event for custom tools and plugins.",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
                                         }
                                     }
                                 }
                             }
                         }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        // Saved Filter (Optional)
-                        val currentDatasetName = savedDatasets.find { it.id == selectedDatasetId }?.name ?: "None (All Items)"
-                        ExposedDropdownMenuBox(
-                            expanded = datasetMenuExpanded,
-                            onExpandedChange = { datasetMenuExpanded = it },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            OutlinedTextField(
-                                value = currentDatasetName,
-                                onValueChange = {},
-                                readOnly = true,
-                                label = { Text("Saved Filter (Optional)") },
-                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = datasetMenuExpanded) },
-                                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
-                            )
-                            ExposedDropdownMenu(
-                                expanded = datasetMenuExpanded,
-                                onDismissRequest = { datasetMenuExpanded = false },
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text("None (All Items)") },
-                                    onClick = {
-                                        selectedDatasetId = null
-                                        datasetMenuExpanded = false
-                                    },
-                                )
-                                savedDatasets.forEach { ds ->
-                                    DropdownMenuItem(
-                                        text = { Text(ds.name) },
-                                        onClick = {
-                                            selectedDatasetId = ds.id
-                                            datasetMenuExpanded = false
-                                        },
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        // Default Sort Order
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            OutlinedTextField(
-                                value = sortQuery,
-                                onValueChange = { sortQuery = it },
-                                label = { Text("Default Sort Order (Optional)") },
-                                placeholder = { Text("e.g. location ASC, catalog_code ASC") },
-                                modifier = Modifier.weight(1f),
-                                singleLine = true,
-                            )
-                            OutlinedButton(
-                                onClick = { showSortBuilder = true },
-                                modifier = Modifier.padding(top = 8.dp),
-                            ) {
-                                Text("Sort Builder")
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth().clickable { triggerCompletionHooks = !triggerCompletionHooks },
-                        ) {
-                            Checkbox(
-                                checked = triggerCompletionHooks,
-                                onCheckedChange = { triggerCompletionHooks = it },
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Column {
-                                Text(
-                                    text = "Trigger completion hooks",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                                Text(
-                                    text = "Fires the \"On Report Completed\" lifecycle hook event for custom tools and plugins",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-
-                    1 -> {
-                        Text(
-                            text = "Automated Triggers (Run on Events)",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        Text(
-                            text = "Automatically execute this report in the background when collection events occur.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        ReportTriggerEvents.ALL.forEach { eventDef ->
-                            val isChecked = selectedTriggerEvents.contains(eventDef.id)
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            selectedTriggerEvents =
-                                                if (isChecked) {
-                                                    selectedTriggerEvents - eventDef.id
-                                                } else {
-                                                    selectedTriggerEvents + eventDef.id
-                                                }
-                                        }
-                                        .padding(vertical = 4.dp),
-                            ) {
-                                Checkbox(
-                                    checked = isChecked,
-                                    onCheckedChange = { checked ->
-                                        selectedTriggerEvents =
-                                            if (checked) {
-                                                selectedTriggerEvents + eventDef.id
-                                            } else {
-                                                selectedTriggerEvents - eventDef.id
-                                            }
-                                    },
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Column {
-                                    Text(
-                                        text = eventDef.name,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                    )
-                                    Text(
-                                        text = eventDef.description,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        Text(
-                            text = "Trigger Delay",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        Text(
-                            text = "Wait period after collection changes pause before automatically executing.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            val selectedOptionLabel =
-                                when {
-                                    isCustomDelay -> "Custom..."
-                                    triggerDelaySeconds == 0 -> "Immediate (0s)"
-                                    triggerDelaySeconds == 2 -> "2 seconds (Default)"
-                                    triggerDelaySeconds == 5 -> "5 seconds"
-                                    triggerDelaySeconds == 10 -> "10 seconds"
-                                    triggerDelaySeconds == 30 -> "30 seconds"
-                                    triggerDelaySeconds == 60 -> "60 seconds (1 min)"
-                                    else -> "Custom ($triggerDelaySeconds s)"
-                                }
-
-                            ExposedDropdownMenuBox(
-                                expanded = delayMenuExpanded,
-                                onExpandedChange = { delayMenuExpanded = it },
-                                modifier = Modifier.weight(if (isCustomDelay) 1.2f else 2f),
-                            ) {
-                                OutlinedTextField(
-                                    value = selectedOptionLabel,
-                                    onValueChange = {},
-                                    readOnly = true,
-                                    label = { Text("Trigger Delay") },
-                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = delayMenuExpanded) },
-                                    modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
-                                )
-                                ExposedDropdownMenu(
-                                    expanded = delayMenuExpanded,
-                                    onDismissRequest = { delayMenuExpanded = false },
-                                ) {
-                                    DropdownMenuItem(
-                                        text = { Text("Immediate (0s)") },
-                                        onClick = {
-                                            triggerDelaySeconds = 0
-                                            isCustomDelay = false
-                                            delayMenuExpanded = false
-                                        },
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("2 seconds (Default)") },
-                                        onClick = {
-                                            triggerDelaySeconds = 2
-                                            isCustomDelay = false
-                                            delayMenuExpanded = false
-                                        },
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("5 seconds") },
-                                        onClick = {
-                                            triggerDelaySeconds = 5
-                                            isCustomDelay = false
-                                            delayMenuExpanded = false
-                                        },
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("10 seconds") },
-                                        onClick = {
-                                            triggerDelaySeconds = 10
-                                            isCustomDelay = false
-                                            delayMenuExpanded = false
-                                        },
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("30 seconds") },
-                                        onClick = {
-                                            triggerDelaySeconds = 30
-                                            isCustomDelay = false
-                                            delayMenuExpanded = false
-                                        },
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("60 seconds (1 min)") },
-                                        onClick = {
-                                            triggerDelaySeconds = 60
-                                            isCustomDelay = false
-                                            delayMenuExpanded = false
-                                        },
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("Custom...") },
-                                        onClick = {
-                                            isCustomDelay = true
-                                            customDelayText.toIntOrNull()?.let { triggerDelaySeconds = it }
-                                            delayMenuExpanded = false
-                                        },
-                                    )
-                                }
-                            }
-
-                            if (isCustomDelay) {
-                                OutlinedTextField(
-                                    value = customDelayText,
-                                    onValueChange = { input ->
-                                        if (input.all { it.isDigit() } && input.length <= 5) {
-                                            customDelayText = input
-                                            input.toIntOrNull()?.let { triggerDelaySeconds = it }
-                                        }
-                                    },
-                                    label = { Text("Seconds") },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(0.8f),
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth().clickable { allowPluginTrigger = !allowPluginTrigger },
-                        ) {
-                            Checkbox(
-                                checked = allowPluginTrigger,
-                                onCheckedChange = { allowPluginTrigger = it },
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Column {
-                                Text(
-                                    text = "Allow execution from plugins and scripts",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                                Text(
-                                    text = "Permits external plugins and lifecycle hooks to run this report via trigger_reports.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 // Bottom Action Buttons: Edit Template on left, Cancel and Save on right
                 Row(

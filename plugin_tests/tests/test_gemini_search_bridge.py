@@ -261,6 +261,33 @@ class TestGeminiSearchBridge(unittest.TestCase):
         self.assertEqual(output["action"], "AI_IDENTIFY")
         self.assertEqual(output["aiIdentification"]["country"], "Great Britain")
 
+    def test_run_gemini_identification_mobile_choice_success(self):
+        fake_gemini_json = {
+            "country": "France",
+            "year": "1849",
+            "denomination": "20c",
+            "series": "Ceres",
+            "catalog_number": "Yvert 3",
+            "confidence": "HIGH"
+        }
+        test_file = self.temp_path / "captured_mobile_stamp.jpg"
+        test_file.write_bytes(b"dummy_mobile_stamp_bytes")
+
+        with patch.object(gemini_search_bridge, "show_choice_dialog", return_value="mobile"):
+            with patch("capture_image.capture_mobile_photo_to_file", return_value=str(test_file)):
+                with patch.object(gemini_search_bridge, "query_gemini_vision", return_value={"success": True, "data": fake_gemini_json}):
+                    resp = gemini_search_bridge.run_gemini_identification(api_key="test_key")
+                    self.assertTrue(resp["success"])
+                    self.assertEqual(resp["action"], "AI_IDENTIFY")
+                    self.assertEqual(resp["aiIdentification"]["country"], "France")
+
+    def test_run_gemini_identification_mobile_choice_cancelled(self):
+        with patch.object(gemini_search_bridge, "show_choice_dialog", return_value="mobile"):
+            with patch("capture_image.capture_mobile_photo_to_file", return_value=None):
+                resp = gemini_search_bridge.run_gemini_identification(api_key="test_key")
+                self.assertFalse(resp["success"])
+                self.assertEqual(resp["errorMessage"], "No image captured from mobile device.")
+
 if __name__ == "__main__":
     unittest.main()
 

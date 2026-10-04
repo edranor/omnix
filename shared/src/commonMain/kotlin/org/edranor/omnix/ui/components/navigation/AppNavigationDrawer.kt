@@ -124,7 +124,15 @@ fun AppNavigationDrawer(
                 modifier = Modifier.width(Dimens.menuWidth).verticalScroll(rememberScrollState()),
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(Dimens.paddingMedium),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                start = Dimens.paddingMedium,
+                                top = Dimens.paddingMedium,
+                                bottom = Dimens.paddingMedium,
+                                end = Dimens.paddingLarge,
+                            ),
                     horizontalArrangement = Arrangement.Start,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -132,14 +140,14 @@ fun AppNavigationDrawer(
                         Icon(Icons.Filled.Close, contentDescription = "Close Menu")
                     }
                     Spacer(modifier = Modifier.width(Dimens.paddingSmall))
+                    Text("Omnix Menu", style = MaterialTheme.typography.titleLarge)
+                    Spacer(modifier = Modifier.weight(1f))
                     Icon(
                         painter = omnixLogoPainter(),
                         contentDescription = "Omnix Logo",
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(28.dp),
                     )
-                    Spacer(modifier = Modifier.width(Dimens.paddingSmall))
-                    Text("Omnix Menu", style = MaterialTheme.typography.titleLarge)
                 }
                 HorizontalDivider()
                 NavigationDrawerItem(

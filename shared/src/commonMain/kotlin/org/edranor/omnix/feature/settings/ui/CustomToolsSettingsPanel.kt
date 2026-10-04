@@ -5,27 +5,25 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.core.domain.tools.CustomToolType
 import org.edranor.omnix.core.domain.tools.LifecycleHookRegistry
 import org.edranor.omnix.core.domain.tools.ToolHook
 import org.edranor.omnix.feature.reports.data.ReportsRepository
-import org.edranor.omnix.feature.reports.domain.ReportTriggerEvents
 import org.edranor.omnix.feature.settings.presentation.CustomToolsIntent
 import org.edranor.omnix.feature.settings.presentation.CustomToolsViewModel
+import org.edranor.omnix.ui.components.TooltipIconButton
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.uuid.ExperimentalUuidApi
@@ -54,53 +52,6 @@ fun CustomToolsSettingsPanel(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        // Google Gemini AI Card
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-            shape = MaterialTheme.shapes.medium,
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.AutoAwesome,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Text(
-                        text = "Google Gemini AI Integration",
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
-
-                Text(
-                    text = "API Key",
-                    style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-                OutlinedTextField(
-                    value = geminiApiKey,
-                    onValueChange = onUpdateGeminiApiKey,
-                    placeholder = { Text("Enter Google Gemini API Key") },
-                    modifier = Modifier.fillMaxWidth(),
-                    visualTransformation = PasswordVisualTransformation(),
-                    singleLine = true,
-                )
-                Text(
-                    text = "Used for stamp identification and catalog lookup. Obtain a free key at https://aistudio.google.com",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -116,7 +67,9 @@ fun CustomToolsSettingsPanel(
                     OutlinedButton(
                         onClick = { showBuiltInDialog = true },
                     ) {
-                        Text("Install Built-in Plugin")
+                        Icon(Icons.Outlined.Extension, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Plugin Library")
                     }
                 }
                 Button(
@@ -162,49 +115,72 @@ fun CustomToolsSettingsPanel(
         )
 
         if (tools.isEmpty()) {
-            Text(
-                text = "No tools configured.",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(vertical = 16.dp),
-            )
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)),
+                shape = MaterialTheme.shapes.medium,
+            ) {
+                Text(
+                    text = "No tools configured.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(16.dp),
+                )
+            }
         } else {
-            tools.forEach { tool ->
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(text = tool.name, style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                text = "${tool.type}: ${tool.path} • Hook: ${LifecycleHookRegistry.getDisplayName(tool.hook)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
+                shape = MaterialTheme.shapes.medium,
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    tools.forEachIndexed { index, tool ->
+                        if (index > 0) {
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                                thickness = 1.dp,
                             )
                         }
-                        Row {
-                            IconButton(onClick = {
-                                editingTool = tool
-                                isEditing = true
-                            }) {
-                                Icon(Icons.Outlined.Edit, contentDescription = "Edit")
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(text = tool.name, style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    text = "${tool.type}: ${tool.path} • Hook: ${LifecycleHookRegistry.getDisplayName(tool.hook)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
                             }
-                            IconButton(onClick = { viewModel.processIntent(CustomToolsIntent.RemoveTool(tool.id)) }) {
-                                Icon(Icons.Outlined.Delete, contentDescription = "Delete")
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TooltipIconButton(
+                                    text = "Edit tool",
+                                    onClick = {
+                                        editingTool = tool
+                                        isEditing = true
+                                    },
+                                    modifier = Modifier.size(32.dp),
+                                ) {
+                                    Icon(Icons.Outlined.Edit, contentDescription = "Edit", modifier = Modifier.size(18.dp))
+                                }
+                                TooltipIconButton(
+                                    text = "Delete tool",
+                                    onClick = { viewModel.processIntent(CustomToolsIntent.RemoveTool(tool.id)) },
+                                    modifier = Modifier.size(32.dp),
+                                ) {
+                                    Icon(Icons.Outlined.Delete, contentDescription = "Delete", modifier = Modifier.size(18.dp))
+                                }
                             }
                         }
                     }
                 }
             }
         }
-
-        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-        AutomatedReportTriggersSection()
     }
 
     if (isEditing && editingTool != null) {
@@ -404,10 +380,13 @@ fun CustomToolEditorDialog(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        IconButton(onClick = { placeholdersMenuExpanded = true }) {
+                        TooltipIconButton(
+                            text = "Insert placeholder variable",
+                            onClick = { placeholdersMenuExpanded = true },
+                        ) {
                             Icon(
                                 Icons.Outlined.Add,
-                                contentDescription = "Placeholders",
+                                contentDescription = "Insert placeholder variable",
                                 modifier = Modifier.size(20.dp),
                             )
                         }
@@ -466,156 +445,18 @@ fun CustomToolEditorDialog(
 /**
  * Settings section for managing automated report triggers mapped to application lifecycle events.
  *
+ * @param modifier The layout modifier for this section.
  * @param reportsRepository Injected repository for querying and associating report triggers.
  */
 @Composable
-fun AutomatedReportTriggersSection(reportsRepository: ReportsRepository = koinInject()) {
-    val allReports by reportsRepository.getAllReportDefinitions().collectAsState(initial = emptyList())
-    val scope = rememberCoroutineScope()
-    var attachingEventId by remember { mutableStateOf<String?>(null) }
-
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Text(
-            text = "Automated Report Triggers",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Text(
-            text = "Configure reports to automatically run when domain events occur. Each event can trigger multiple reports.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
-        ReportTriggerEvents.ALL.forEach { eventDef ->
-            val matchingReports = allReports.filter { it.triggerEvents.contains(eventDef.id) }
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            ) {
-                Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(text = eventDef.name, style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                text = eventDef.description,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Button(
-                            onClick = { attachingEventId = eventDef.id },
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        ) {
-                            Icon(Icons.Outlined.Add, contentDescription = "Add Report", modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Add Report", style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    if (matchingReports.isEmpty()) {
-                        Text(
-                            text = "No reports configured for this event.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(vertical = 4.dp),
-                        )
-                    } else {
-                        matchingReports.forEach { report ->
-                            Row(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 4.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = "▶",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.primary,
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = report.name,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                    )
-                                }
-                                IconButton(
-                                    onClick = {
-                                        scope.launch {
-                                            val newEvents = report.triggerEvents - eventDef.id
-                                            reportsRepository.setTriggerEventsForReport(report.id, newEvents)
-                                        }
-                                    },
-                                    modifier = Modifier.size(28.dp),
-                                ) {
-                                    Icon(
-                                        Icons.Outlined.Close,
-                                        contentDescription = "Remove from event",
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    if (attachingEventId != null) {
-        val targetEventId = attachingEventId!!
-        val availableReports = allReports.filter { !it.triggerEvents.contains(targetEventId) }
-        AlertDialog(
-            onDismissRequest = { attachingEventId = null },
-            title = { Text("Select Report to Trigger") },
-            text = {
-                if (availableReports.isEmpty()) {
-                    Text("All reports are already configured for this event.")
-                } else {
-                    Column(
-                        modifier = Modifier.verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        availableReports.forEach { report ->
-                            TextButton(
-                                onClick = {
-                                    scope.launch {
-                                        val newEvents = report.triggerEvents + targetEventId
-                                        reportsRepository.setTriggerEventsForReport(report.id, newEvents)
-                                        attachingEventId = null
-                                    }
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(
-                                    report.name,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Start,
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { attachingEventId = null }) {
-                    Text("Close")
-                }
-            },
-        )
-    }
+fun AutomatedReportTriggersSection(
+    modifier: Modifier = Modifier,
+    reportsRepository: ReportsRepository = koinInject(),
+) {
+    org.edranor.omnix.feature.settings.ui.tabs.SettingsReportTriggersTab(
+        modifier = modifier,
+        reportsRepository = reportsRepository,
+    )
 }
 
 @Composable
@@ -628,14 +469,14 @@ private fun BuiltInPluginsDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Install Built-in Plugins") },
+        title = { Text("Bundled Plugin Library") },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    text = "The following core plugins are bundled directly with Omnix. Click Install to activate them.",
+                    text = "Official plugins bundled with Omnix. Click Enable to activate a plugin in your tools menu.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -669,7 +510,7 @@ private fun BuiltInPluginsDialog(
                                 )
                                 if (isInstalled) {
                                     Text(
-                                        text = "Installed",
+                                        text = "Active",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.primary,
                                     )
@@ -678,7 +519,7 @@ private fun BuiltInPluginsDialog(
                                         onClick = { onInstall(plugin) },
                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                                     ) {
-                                        Text("Install")
+                                        Text("Enable")
                                     }
                                 }
                             }
@@ -706,7 +547,7 @@ private fun BuiltInPluginsDialog(
         },
         dismissButton = {
             TextButton(onClick = onRestoreFiles) {
-                Text("Restore Plugin Files")
+                Text("Restore Default Files")
             }
         },
     )

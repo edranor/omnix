@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.settings.domain.CustomScriptModel
 import org.edranor.omnix.feature.settings.presentation.CustomScriptsIntent
 import org.edranor.omnix.feature.settings.presentation.CustomScriptsViewModel
+import org.edranor.omnix.ui.components.TooltipIconButton
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -66,34 +67,65 @@ fun CustomScriptsSettingsPanel(
         )
 
         if (scripts.isEmpty()) {
-            Text(
-                text = "No scripts configured.",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(vertical = 16.dp),
-            )
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)),
+                shape = MaterialTheme.shapes.medium,
+            ) {
+                Text(
+                    text = "No scripts configured.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(16.dp),
+                )
+            }
         } else {
-            scripts.forEach { script ->
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(text = script.name, style = MaterialTheme.typography.titleSmall)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
+                shape = MaterialTheme.shapes.medium,
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    scripts.forEachIndexed { index, script ->
+                        if (index > 0) {
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                                thickness = 1.dp,
+                            )
                         }
-                        Row {
-                            IconButton(onClick = {
-                                editingScript = script
-                                isEditing = true
-                            }) {
-                                Icon(Icons.Outlined.Edit, contentDescription = "Edit", tint = Color.Black)
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(text = script.name, style = MaterialTheme.typography.titleSmall)
                             }
-                            IconButton(onClick = { viewModel.processIntent(CustomScriptsIntent.RemoveScript(script.id)) }) {
-                                Icon(Icons.Outlined.Delete, contentDescription = "Delete", tint = Color.Black)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TooltipIconButton(
+                                    text = "Edit ${script.name}",
+                                    onClick = {
+                                        editingScript = script
+                                        isEditing = true
+                                    },
+                                    modifier = Modifier.size(32.dp),
+                                ) {
+                                    Icon(Icons.Outlined.Edit, contentDescription = "Edit ${script.name}", modifier = Modifier.size(18.dp))
+                                }
+                                TooltipIconButton(
+                                    text = "Delete ${script.name}",
+                                    onClick = { viewModel.processIntent(CustomScriptsIntent.RemoveScript(script.id)) },
+                                    modifier = Modifier.size(32.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Outlined.Delete,
+                                        contentDescription = "Delete ${script.name}",
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
                             }
                         }
                     }
@@ -203,7 +235,8 @@ fun CustomScriptEditorDialog(
                         trailingIcon =
                             if (onSelectFile != null) {
                                 {
-                                    IconButton(
+                                    TooltipIconButton(
+                                        text = "Browse script file",
                                         onClick = {
                                             onSelectFile("Select Script File", filePath) { selectedPath ->
                                                 handleFileLoaded(selectedPath)

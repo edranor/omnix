@@ -20,17 +20,21 @@ package org.edranor.omnix.feature.settings.ui.tabs
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -38,12 +42,20 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.settings.presentation.SettingsViewState
 import org.edranor.omnix.theme.Dimens
+import org.edranor.omnix.ui.components.TooltipIconButton
 import kotlin.math.roundToInt
 
 /**
@@ -65,126 +77,115 @@ fun SettingsGeneralTab(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
     ) {
-        // Font Scale Card
+        // Application & System Card
         Card(
             modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
             shape = MaterialTheme.shapes.medium,
         ) {
-            Column(
-                modifier = Modifier.padding(Dimens.paddingMedium),
-                verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-            ) {
-                Text(
-                    text = "Font Scale",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(top = Dimens.paddingSmall),
-                )
-
-                val fontScale = state.fontScaleMultiplier
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Text("A", style = MaterialTheme.typography.bodySmall)
-                    Slider(
-                        value = fontScale,
-                        onValueChange = onUpdateFontScale,
-                        valueRange = 0.8f..1.5f,
-                        steps = 6,
-                        modifier = Modifier.weight(1f).padding(horizontal = Dimens.paddingMedium),
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = "Application & System",
+                        style = MaterialTheme.typography.titleMedium,
                     )
-                    Text("A", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        text = "Display scaling, external editor integration, and data safety backups.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-                Text(
-                    text = "Current Scale: ${((fontScale * 10).roundToInt()) / 10f}x",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                    thickness = 1.dp,
                 )
 
-                Spacer(modifier = Modifier.padding(Dimens.paddingSmall))
-
-                if (state.isMigrating || state.migrationProgress > 0f) {
-                    LinearProgressIndicator(
-                        progress = { state.migrationProgress },
+                // Font Scale Row
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    val fontScale = state.fontScaleMultiplier
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-        }
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Display Font Scale",
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Text(
+                            text = "${((fontScale * 10).roundToInt()) / 10f}x",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
 
-        // Data Transformation Card
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-            shape = MaterialTheme.shapes.medium,
-        ) {
-            Column(
-                modifier = Modifier.padding(Dimens.paddingMedium),
-                verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-            ) {
-                Text(
-                    text = "Data Formatting",
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                    text =
-                        "Retroactively re-calculate computed fields (like Size) for all items " +
-                            "in the database based on current import rules.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-
-                OutlinedButton(
-                    onClick = onManageRules,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Icon(
-                        Icons.Outlined.Settings,
-                        contentDescription = "Manage Transformation Rules",
-                        modifier = Modifier.padding(end = Dimens.paddingSmall),
-                    )
-                    Text("Manage Transformation Rules")
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("A", style = MaterialTheme.typography.bodySmall)
+                        Slider(
+                            value = fontScale,
+                            onValueChange = onUpdateFontScale,
+                            valueRange = 0.8f..1.5f,
+                            steps = 6,
+                            modifier =
+                                Modifier
+                                    .weight(1f)
+                                    .padding(horizontal = Dimens.paddingMedium),
+                        )
+                        Text("A", style = MaterialTheme.typography.titleLarge)
+                    }
                 }
 
-                OutlinedButton(
-                    onClick = onReapplyFormattingRules,
-                    enabled = !state.isMigrating,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Icon(
-                        Icons.Outlined.Refresh,
-                        contentDescription = "Re-apply Formatting Rules",
-                        modifier = Modifier.padding(end = Dimens.paddingSmall),
+                if (onSelectFile != null) {
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                        thickness = 1.dp,
                     )
-                    Text("Re-apply Formatting Rules")
-                }
-            }
-        }
 
-        // Backup & Data Safety Card
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-            shape = MaterialTheme.shapes.medium,
-        ) {
-            Column(
-                modifier = Modifier.padding(Dimens.paddingMedium),
-                verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-            ) {
-                Text(
-                    text = "Backup & Data Safety",
-                    style = MaterialTheme.typography.titleMedium,
+                    // External Text Editor Path Row
+                    GeneralPathSettingRow(
+                        title = "Text Editor Executable",
+                        path = state.textEditorPath,
+                        defaultPath = "Default system text editor",
+                        onBrowse = {
+                            onSelectFile("Select Text Editor Executable", state.textEditorPath) { newPath ->
+                                onUpdateTextEditorPath(newPath)
+                            }
+                        },
+                        onUpdatePath = onUpdateTextEditorPath,
+                    )
+                }
+
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                    thickness = 1.dp,
                 )
+
+                // Backup on Exit Row
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = Dimens.paddingSmall),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = Dimens.paddingMedium)) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                         Text(
                             text = "Backup on Exit",
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.titleSmall,
                         )
                         Text(
                             text = "Automatically create a timestamped backup copy whenever the application closes.",
@@ -200,50 +201,186 @@ fun SettingsGeneralTab(
             }
         }
 
-        // External Editors Card
-        if (onSelectFile != null) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                shape = MaterialTheme.shapes.medium,
+        // Data Formatting Card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
+            shape = MaterialTheme.shapes.medium,
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Column(
-                    modifier = Modifier.padding(Dimens.paddingMedium),
-                    verticalArrangement = Arrangement.spacedBy(Dimens.spacingSmall),
-                ) {
-                    Text(
-                        text = "External Editors",
-                        style = MaterialTheme.typography.titleMedium,
-                    )
+                Text(
+                    text = "Data Formatting & Migrations",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    text = "Retroactively re-calculate computed fields (like Size) for all items in the database based on current import rules.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
 
-                    Text(
-                        text = "Text Editor Executable Path",
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.padding(top = Dimens.paddingSmall),
-                    )
-                    val textEditorPath = state.textEditorPath
-                    OutlinedTextField(
-                        value = textEditorPath,
-                        onValueChange = onUpdateTextEditorPath,
+                if (state.isMigrating || state.migrationProgress > 0f) {
+                    LinearProgressIndicator(
+                        progress = { state.migrationProgress },
                         modifier = Modifier.fillMaxWidth(),
-                        trailingIcon = {
-                            IconButton(
-                                onClick = {
-                                    onSelectFile("Select Text Editor Executable", textEditorPath) { newPath ->
-                                        onUpdateTextEditorPath(newPath)
-                                    }
-                                },
-                            ) {
-                                Icon(
-                                    Icons.Outlined.Folder,
-                                    contentDescription = "Browse Text Editor Location",
-                                )
-                            }
-                        },
                     )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+                ) {
+                    OutlinedButton(
+                        onClick = onManageRules,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(
+                            Icons.Outlined.Settings,
+                            contentDescription = "Manage Transformation Rules",
+                            modifier = Modifier.padding(end = Dimens.paddingSmall),
+                        )
+                        Text("Manage Transformation Rules")
+                    }
+
+                    OutlinedButton(
+                        onClick = onReapplyFormattingRules,
+                        enabled = !state.isMigrating,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(
+                            Icons.Outlined.Refresh,
+                            contentDescription = "Re-apply Formatting Rules",
+                            modifier = Modifier.padding(end = Dimens.paddingSmall),
+                        )
+                        Text("Re-apply Formatting Rules")
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun GeneralPathSettingRow(
+    title: String,
+    path: String,
+    defaultPath: String,
+    onBrowse: () -> Unit,
+    onUpdatePath: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var isEditingManualPath by remember { mutableStateOf(false) }
+    var manualPathInput by remember { mutableStateOf(path) }
+
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier.weight(1f).padding(end = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+            )
+            val displayPath = path.ifEmpty { defaultPath }
+            Text(
+                text = displayPath,
+                style = MaterialTheme.typography.bodySmall,
+                color =
+                    if (path.isEmpty()) {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            TooltipIconButton(
+                text = "Edit $title path manually",
+                onClick = {
+                    manualPathInput = path
+                    isEditingManualPath = true
+                },
+                modifier = Modifier.size(32.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Edit,
+                    contentDescription = "Edit $title Path",
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+
+            TooltipIconButton(
+                text = "Browse $title",
+                onClick = onBrowse,
+                modifier = Modifier.size(32.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Folder,
+                    contentDescription = "Browse $title",
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
+
+    if (isEditingManualPath) {
+        AlertDialog(
+            onDismissRequest = { isEditingManualPath = false },
+            title = { Text("Edit $title") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Enter executable path or leave blank for default system editor:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = manualPathInput,
+                        onValueChange = { manualPathInput = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        placeholder = { Text(defaultPath) },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions =
+                            KeyboardActions(
+                                onDone = {
+                                    onUpdatePath(manualPathInput.trim())
+                                    isEditingManualPath = false
+                                },
+                            ),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onUpdatePath(manualPathInput.trim())
+                        isEditingManualPath = false
+                    },
+                ) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { isEditingManualPath = false }) {
+                    Text("Cancel")
+                }
+            },
+        )
     }
 }

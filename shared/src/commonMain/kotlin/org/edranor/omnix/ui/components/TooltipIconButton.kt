@@ -31,6 +31,8 @@ import androidx.compose.runtime.Composable
  *
  * @param text The text to display inside the tooltip.
  * @param onClick Callback invoked when the button is clicked.
+ * @param modifier Modifier applied to the button composable.
+ * @param enabled Whether the button is enabled for interaction.
  * @param icon The composable content for the icon.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -40,6 +42,7 @@ fun TooltipIconButton(
     text: String,
     onClick: () -> Unit,
     modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier,
+    enabled: Boolean = true,
     icon: @Composable () -> Unit,
 ) {
     TooltipBox(
@@ -50,7 +53,7 @@ fun TooltipIconButton(
         tooltip = { PlainTooltip { Text(text) } },
         state = rememberTooltipState(),
     ) {
-        IconButton(onClick = onClick, modifier = modifier) {
+        IconButton(onClick = onClick, modifier = modifier, enabled = enabled) {
             icon()
         }
     }

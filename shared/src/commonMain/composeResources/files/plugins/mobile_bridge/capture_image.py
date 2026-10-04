@@ -695,44 +695,110 @@ def get_tunnel_url():
 @app.post("/upload_b64")
 async def upload_b64(data: ImageData):
     global result_image_base64, result_is_alt_image, ui_instance
-    
-    if ui_instance:
-        ui_instance.root.after(0, lambda: ui_instance.set_status("Processing Image..."))
-    
-    header, encoded = data.image_b64.split(",", 1)
-    image_bytes = base64.b64decode(encoded)
-    
-    processed_img = process_image(image_bytes)
-    if processed_img is None:
-        import numpy as np
-        nparr = np.frombuffer(image_bytes, np.uint8)
-        processed_img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
-    if processed_img is None:
-        raise ValueError("Could not decode image")
-    
-    import numpy as np
-    b, g, r = cv2.split(processed_img)
-    rgb_min = np.minimum(np.minimum(r, g), b)
-    rgb_max = np.maximum(np.maximum(r, g), b)
-    diff = rgb_max.astype(np.int16) - rgb_min.astype(np.int16)
-    color_pixels = np.sum(diff > 20)
-    total_pixels = processed_img.shape[0] * processed_img.shape[1]
-    color_ratio = color_pixels / total_pixels
-    result_is_alt_image = bool(color_ratio < 0.1)
-    
-    _, buffer = cv2.imencode('.jpg', processed_img)
-    result_image_base64 = base64.b64encode(buffer).decode('utf-8')
-    
-    if ui_instance:
-        ui_instance.root.after(0, lambda: ui_instance.set_status("Done! Saving..."))
-        # Close UI after a brief delay
-        ui_instance.root.after(500, ui_instance.close)
+    try:
+        if ui_instance:
+            ui_instance.root.after(0, lambda: ui_instance.set_status("Processing Image..."))
         
-    return {"status": "ok"}
+        raw_str = data.image_b64.strip()
+        if "," in raw_str:
+            _, encoded = raw_str.split(",", 1)
+        else:
+            encoded = raw_str
+        image_bytes = base64.b64decode(encoded)
+        
+        processed_img = process_image(image_bytes)
+        if processed_img is None:
+            import numpy as np
+            nparr = np.frombuffer(image_bytes, np.uint8)
+            processed_img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+        if processed_img is None:
+            try:
+                from PIL import Image
+                import io
+                pil_img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+                processed_img = cv2.cvtColor(np.array(pil_img), cv2.COLOR_RGB2BGR)
+            except Exception:
+                pass
+        if processed_img is None:
+            raise ValueError("Could not decode image bytes")
+        
+        try:
+            import numpy as np
+            b, g, r = cv2.split(processed_img)
+            rgb_min = np.minimum(np.minimum(r, g), b)
+            rgb_max = np.maximum(np.maximum(r, g), b)
+            diff = rgb_max.astype(np.int16) - rgb_min.astype(np.int16)
+            color_pixels = np.sum(diff > 20)
+            total_pixels = processed_img.shape[0] * processed_img.shape[1]
+            color_ratio = color_pixels / total_pixels
+            result_is_alt_image = bool(color_ratio < 0.1)
+        except Exception:
+            result_is_alt_image = False
+        
+        _, buffer = cv2.imencode('.jpg', processed_img)
+        result_image_base64 = base64.b64encode(buffer).decode('utf-8')
+        
+        if ui_instance:
+            ui_instance.root.after(0, lambda: ui_instance.set_status("Done! Saving..."))
+            # Close UI after a brief delay
+            ui_instance.root.after(500, ui_instance.close)
+            
+        return {"status": "ok"}
+    except Exception as e:
+        print(f"Error handling upload: {e}", file=sys.stderr)
+        return {"status": "error", "message": str(e)}
+
+def capture_mobile_photo_to_file():
+    """
+    Launches the Omnix mobile camera bridge, displays the QR code pairing UI,
+    waits for the mobile device to capture and upload a photo, and returns
+    the file path to the saved temporary image file (or None if cancelled).
+    Does NOT read stdin and does NOT print JSON to stdout.
+    """
+    global server_instance, tunnel_process, ui_instance, result_image_base64, result_is_alt_image
+    result_image_base64 = None
+    result_is_alt_image = False
+
+    server_instance, thread, tunnel_process, ui_instance = start_bridge(app)
+    
+    # Run the UI (blocks until photo received or closed by user)
+    ui_instance.start()
+    
+    server_instance.should_exit = True
+    thread.join()
+    
+    if isinstance(tunnel_process, list):
+        if len(tunnel_process) > 0 and tunnel_process[0]:
+            try:
+                tunnel_process[0].kill()
+            except Exception:
+                pass
+    elif tunnel_process:
+        try:
+            tunnel_process.kill()
+        except Exception:
+            pass
+    
+    temp_capture_path = None
+    if result_image_base64:
+        try:
+            import tempfile, time
+            temp_capture_path = os.path.join(tempfile.gettempdir(), f"omnix_mobile_{int(time.time())}.jpg")
+            with open(temp_capture_path, "wb") as f:
+                f.write(base64.b64decode(result_image_base64))
+        except Exception:
+            pass
+            
+    return temp_capture_path
 
 def main():
-    global server_instance, tunnel_process, ui_instance
-    input_data = sys.stdin.read().strip()
+    global result_image_base64, result_is_alt_image
+    input_data = ""
+    if not sys.stdin.isatty():
+        try:
+            input_data = sys.stdin.read().strip()
+        except Exception:
+            pass
     
     try:
         parsed_data = json.loads(input_data) if input_data else {}
@@ -744,31 +810,8 @@ def main():
             items = []
     except Exception:
         items = []
-        
-    server_instance, thread, tunnel_process, ui_instance = start_bridge(app)
-    
-    # Run the Tkinter mainloop (blocks until closed)
-    ui_instance.start()
-    
-    server_instance.should_exit = True
-    thread.join()
-    
-    # tunnel_process is now a list container so we can pass it from background thread
-    if isinstance(tunnel_process, list):
-        if len(tunnel_process) > 0 and tunnel_process[0]:
-            tunnel_process[0].kill()
-    elif tunnel_process:
-        tunnel_process.kill()
-    
-    temp_capture_path = None
-    if result_image_base64:
-        try:
-            import tempfile, time
-            temp_capture_path = os.path.join(tempfile.gettempdir(), f"omnix_mobile_{int(time.time())}.jpg")
-            with open(temp_capture_path, "wb") as f:
-                f.write(base64.b64decode(result_image_base64))
-        except Exception:
-            pass
+
+    temp_capture_path = capture_mobile_photo_to_file()
 
     if not result_image_base64:
         response = {
