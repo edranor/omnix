@@ -138,4 +138,32 @@ class CustomToolsManagerTest {
         assertEquals("tool_2", manager.getTools()[0].id)
         assertEquals(1, manager.tools.value.size)
     }
+
+    @Test
+    fun testMobileBridgeRowMenuMigration() {
+        val mapSettings = MapSettings()
+        val oldJson =
+            """
+            [
+                {
+                    "id": "builtin_mobile_bridge",
+                    "name": "Mobile Camera Bridge",
+                    "type": "LOCAL_PLUGIN",
+                    "path": "/path/to/python",
+                    "arguments": "capture_image.py",
+                    "showInToolbar": true,
+                    "showInRowMenu": true
+                }
+            ]
+            """.trimIndent()
+        mapSettings.putString("custom_tools_json", oldJson)
+        val settingsRepo = SettingsRepository(mapSettings)
+
+        val manager = CustomToolsManager(settingsRepo)
+
+        val tools = manager.getTools()
+        assertEquals(1, tools.size)
+        assertEquals(false, tools[0].showInRowMenu)
+        assertEquals("true", settingsRepo.getSetting("custom_tools_capture_image_row_menu_migrated", "false"))
+    }
 }

@@ -448,9 +448,27 @@ def run_gemini_identification(image_path: str = None, raw_b64: str = None, api_k
                 if captured_path and os.path.exists(captured_path):
                     image_path = captured_path
                 else:
-                    return {"success": False, "errorMessage": "No image captured from mobile device."}
+                    try:
+                        from image_search_bridge import capture_mobile_photo
+                        img = capture_mobile_photo()
+                        if img is not None:
+                            _, buffer = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 90])
+                            raw_b64 = "data:image/jpeg;base64," + base64.b64encode(buffer).decode("ascii")
+                        else:
+                            return {"success": False, "errorMessage": "No image captured from mobile device."}
+                    except Exception:
+                        return {"success": False, "errorMessage": "No image captured from mobile device."}
             except Exception as e:
-                return {"success": False, "errorMessage": f"Mobile capture failed: {e}"}
+                try:
+                    from image_search_bridge import capture_mobile_photo
+                    img = capture_mobile_photo()
+                    if img is not None:
+                        _, buffer = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 90])
+                        raw_b64 = "data:image/jpeg;base64," + base64.b64encode(buffer).decode("ascii")
+                    else:
+                        return {"success": False, "errorMessage": f"Mobile capture failed: {e}"}
+                except Exception as inner_e:
+                    return {"success": False, "errorMessage": f"Mobile capture failed: {e}; {inner_e}"}
         else:
             selected_path = choose_file_dialog()
             if selected_path and os.path.exists(selected_path):

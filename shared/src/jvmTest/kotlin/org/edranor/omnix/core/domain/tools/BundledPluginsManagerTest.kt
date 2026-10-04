@@ -225,6 +225,11 @@ class BundledPluginsManagerTest {
             // Check isPluginInstalled
             assertFalse(manager.isPluginInstalled(eventHook, emptyList()))
             assertTrue(manager.isPluginInstalled(eventHook, listOf(customTool)))
+
+            val mobileBridge = plugins.first { it.id == "builtin_mobile_bridge" }
+            assertFalse(mobileBridge.showInRowMenu, "Mobile Camera Bridge must not show in row context menu")
+            val customMobileTool = manager.createCustomTool(mobileBridge)
+            assertFalse(customMobileTool.showInRowMenu)
         }
 
     @Test

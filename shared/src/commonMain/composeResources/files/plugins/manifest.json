@@ -6,7 +6,7 @@
     "executable": "python3",
     "arguments": "mobile_bridge/capture_image.py",
     "hook": "MANUAL",
-    "showInRowMenu": true,
+    "showInRowMenu": false,
     "files": [
       "mobile_bridge/capture_image.py",
       "mobile_bridge/omnix_bridge.py",

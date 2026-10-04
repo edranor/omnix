@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import org.edranor.omnix.core.domain.tools.AiIdentificationData
@@ -337,53 +338,30 @@ fun AiIdentificationDialog(
                         Text("Close")
                     }
 
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    Button(
+                        onClick = {
+                            if (defaultQuery.isNotBlank()) {
+                                onSearchInCatalog(defaultQuery)
+                            }
+                            onDismiss()
+                        },
                     ) {
-                        val alternativeOptions =
-                            remember(searchOptions, defaultQuery) {
-                                searchOptions.filter { it.query != defaultQuery }
-                            }
-                        for (opt in alternativeOptions.take(2)) {
-                            OutlinedButton(
-                                onClick = {
-                                    onSearchInCatalog(opt.query)
-                                    onDismiss()
-                                },
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Search,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(opt.label)
-                            }
-                        }
-
-                        Button(
-                            onClick = {
-                                if (defaultQuery.isNotBlank()) {
-                                    onSearchInCatalog(defaultQuery)
-                                }
-                                onDismiss()
-                            },
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Search,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
+                        Icon(
+                            imageVector = Icons.Outlined.Search,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text =
                                 if (defaultQuery.isNotBlank()) {
                                     "Search ($defaultQuery)"
                                 } else {
                                     "Search in Catalog"
                                 },
-                            )
-                        }
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }

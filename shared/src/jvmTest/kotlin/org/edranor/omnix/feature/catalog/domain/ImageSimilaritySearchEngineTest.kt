@@ -1444,4 +1444,85 @@ class ImageSimilaritySearchEngineTest {
             "0% color match with 0 ORB matches must be penalized by color gate; got $scoreWithWrongColor",
         )
     }
+
+    @Test
+    fun testDeduplicatesMultipleImagesForSameItem() {
+        val queryPhash = 0x5555555555555555L
+        val queryDhash = 0x3333333333333333L
+
+        queries.insertReferenceItem(
+            id = "stamp_multi_img",
+            category_id = "stamps",
+            country_id = null,
+            title = "Multi Image Stamp",
+            issue_year = 1948,
+            issue_date = "1948-04-26",
+            issue_date_num = 19480426L,
+            face_value = "2 1/2d",
+            face_value_num = 2.5,
+            denomination_id = null,
+            data_source_id = "colnect",
+            data_source_item_id = "multi_1",
+            details = "{}",
+        )
+
+        // Image 1: High similarity (identical phash)
+        queries.insertImageBlob(hash = "hash_img_1", image_data = byteArrayOf(1, 2, 3))
+        queries.insertReferenceItemImage(
+            id = "rel_img_1",
+            reference_item_id = "stamp_multi_img",
+            image_hash = "hash_img_1",
+            original_filename = "front1.jpg",
+            caption = null,
+            is_primary = 1L,
+            is_alt_image = 0L,
+            sort_order = 0L,
+        )
+        queries.insertImageIndex(
+            image_hash = "hash_img_1",
+            aspect_ratio = 1.0,
+            phash = queryPhash,
+            dhash = queryDhash,
+            color_hist = ByteArray(256),
+            orb_descriptors = null,
+            orb_keypoint_count = 0L,
+            cartouche_phash = 0L,
+            cartouche_dhash = 0L,
+        )
+
+        // Image 2: Moderate similarity (distance = 4)
+        val image2Phash = queryPhash xor 0x000000000000000FL
+        queries.insertImageBlob(hash = "hash_img_2", image_data = byteArrayOf(4, 5, 6))
+        queries.insertReferenceItemImage(
+            id = "rel_img_2",
+            reference_item_id = "stamp_multi_img",
+            image_hash = "hash_img_2",
+            original_filename = "front2.jpg",
+            caption = null,
+            is_primary = 0L,
+            is_alt_image = 1L,
+            sort_order = 1L,
+        )
+        queries.insertImageIndex(
+            image_hash = "hash_img_2",
+            aspect_ratio = 1.0,
+            phash = image2Phash,
+            dhash = queryDhash,
+            color_hist = ByteArray(256),
+            orb_descriptors = null,
+            orb_keypoint_count = 0L,
+            cartouche_phash = 0L,
+            cartouche_dhash = 0L,
+        )
+
+        val results =
+            searchEngine.findSimilar(
+                queryPhash = queryPhash,
+                queryDhash = queryDhash,
+            )
+
+        assertEquals(1, results.size, "Must return exactly 1 result for the item, not duplicate per image")
+        assertEquals("stamp_multi_img", results[0].itemId)
+        assertEquals("hash_img_1", results[0].imageHash, "Must select the highest-scoring image")
+    }
 }

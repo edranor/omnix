@@ -30,11 +30,32 @@ class CustomToolsManager(
 
     private fun getToolsInternal(): List<CustomTool> {
         val jsonString = settingsRepository.getSetting("custom_tools_json", "[]")
-        return try {
-            json.decodeFromString<List<CustomTool>>(jsonString)
-        } catch (e: Exception) {
-            emptyList()
+        val list =
+            try {
+                json.decodeFromString<List<CustomTool>>(jsonString)
+            } catch (_: Exception) {
+                emptyList()
+            }
+
+        val migratedKey = "custom_tools_capture_image_row_menu_migrated"
+        if (list.isNotEmpty() && settingsRepository.getSetting(migratedKey, "false") != "true") {
+            var changed = false
+            val updated =
+                list.map { tool ->
+                    if ((tool.id == "builtin_mobile_bridge" || tool.arguments.contains("capture_image.py")) && tool.showInRowMenu) {
+                        changed = true
+                        tool.copy(showInRowMenu = false)
+                    } else {
+                        tool
+                    }
+                }
+            if (changed) {
+                saveTools(updated)
+            }
+            settingsRepository.upsertSetting(migratedKey, "true")
+            return updated
         }
+        return list
     }
 
     /**

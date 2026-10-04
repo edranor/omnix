@@ -97,11 +97,17 @@ class BundledPluginsManager(
         overwrite: Boolean,
     ): Boolean =
         withContext(dispatcher) {
+            val bytes = Res.readBytes("files/plugins/$relPath")
             if (!overwrite && fileSystemManager.fileExists(targetDir, relPath)) {
-                return@withContext false
+                if (relPath.startsWith("samples/")) {
+                    return@withContext false
+                }
+                val existingText = fileSystemManager.readTextFile(targetDir, relPath)
+                if (existingText != null && existingText == bytes.decodeToString()) {
+                    return@withContext false
+                }
             }
             try {
-                val bytes = Res.readBytes("files/plugins/$relPath")
                 val success = fileSystemManager.writeBinaryFile(targetDir, relPath, bytes)
                 if (!success) {
                     println("BundledPluginsManager: Failed to write $relPath to $targetDir")

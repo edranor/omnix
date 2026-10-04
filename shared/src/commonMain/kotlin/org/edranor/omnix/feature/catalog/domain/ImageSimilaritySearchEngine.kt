@@ -212,6 +212,7 @@ class ImageSimilaritySearchEngine(
 
         return candidateMatches
             .sortedByDescending { it.similarityScore }
+            .distinctBy { it.detail.id }
             .take(limit)
             .map { match ->
                 VisualMatchResult(
