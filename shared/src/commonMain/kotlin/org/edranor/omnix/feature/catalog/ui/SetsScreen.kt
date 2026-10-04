@@ -204,11 +204,14 @@ fun SetsScreen(
                                 viewModel.onIntent(SetsViewModel.Intent.SelectCountry(country))
                             },
                         )
+                        val activeCat = state.categories.find { it.id == state.selectedCategoryId }
+                        val activeCatName = activeCat?.displayName?.takeIf { it.isNotBlank() } ?: activeCat?.name
                         SectionSelectorChip(
                             catalogSections = state.catalogSections,
                             selectedCountryId = state.selectedCountryId,
                             selectedSectionId = state.selectedSectionId,
                             categoryId = state.selectedCategoryId,
+                            categoryName = activeCatName,
                             countries = state.countries,
                             countryGroups = state.countryGroups,
                             onSelectSection = { section ->
@@ -351,10 +354,16 @@ fun SetsScreen(
             }
 
             if (editingSection != null) {
+                val activeCat = state.categories.find { it.id == (editingSection?.categoryId ?: state.selectedCategoryId) }
+                val activeCatName = activeCat?.displayName?.takeIf { it.isNotBlank() } ?: activeCat?.name
                 CreateEditSectionDialog(
                     initialSection = editingSection,
                     categoryId = state.selectedCategoryId ?: "",
+                    categoryName = activeCatName,
                     countryId = state.selectedCountryId ?: "",
+                    countries = state.countries,
+                    countryGroups = state.countryGroups,
+                    categories = state.categories,
                     onDismissRequest = { editingSection = null },
                     onSave = { updatedSection ->
                         viewModel.saveSection(updatedSection)

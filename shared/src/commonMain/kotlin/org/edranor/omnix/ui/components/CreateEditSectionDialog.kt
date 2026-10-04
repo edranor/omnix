@@ -52,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
+import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 import org.edranor.omnix.feature.referencedata.domain.CountryGroupModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
 
@@ -60,9 +61,11 @@ import org.edranor.omnix.feature.referencedata.domain.CountryModel
  *
  * @param initialSection Existing section to edit, or null to create a new section.
  * @param categoryId Default category identifier when creating a new section.
+ * @param categoryName Display name of the active category (e.g. "Stamps").
  * @param countryId Default country identifier when creating a new section.
  * @param countries List of available countries for multi-country selection.
  * @param countryGroups List of available country groups (e.g. British Commonwealth).
+ * @param categories List of available categories for display name lookup.
  * @param onDismissRequest Callback invoked when the dialog is dismissed or cancelled.
  * @param onSave Callback invoked with the constructed [CatalogSectionModel] when confirmed.
  */
@@ -71,14 +74,33 @@ import org.edranor.omnix.feature.referencedata.domain.CountryModel
 fun CreateEditSectionDialog(
     initialSection: CatalogSectionModel? = null,
     categoryId: String = "",
+    categoryName: String? = null,
     countryId: String = "",
     countries: List<CountryModel> = emptyList(),
     countryGroups: List<CountryGroupModel> = emptyList(),
+    categories: List<CategoryModel> = emptyList(),
     onDismissRequest: () -> Unit,
     onSave: (CatalogSectionModel) -> Unit,
 ) {
     val availableCountryGroups = countryGroups
     val availableCountries = countries
+
+    val targetCatId = initialSection?.categoryId?.takeIf { it.isNotBlank() } ?: categoryId
+    val matchedCat = categories.find { it.id == targetCatId }
+    val effectiveCategoryName =
+        categoryName?.takeIf { it.isNotBlank() }
+            ?: matchedCat?.displayName?.takeIf { it.isNotBlank() }
+            ?: matchedCat?.name?.takeIf { it.isNotBlank() }
+            ?: targetCatId.takeIf { it.isNotBlank() }?.let { id ->
+                id.removePrefix("cat_")
+                    .replace('_', ' ')
+                    .split(" ")
+                    .filter { it.isNotBlank() }
+                    .joinToString(" ") { word ->
+                        word.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+                    }
+            }
+            ?: "Category"
 
     var name by remember(initialSection) { mutableStateOf(initialSection?.name ?: "") }
     var code by remember(initialSection) { mutableStateOf(initialSection?.code ?: "") }
@@ -91,7 +113,7 @@ fun CreateEditSectionDialog(
     var typeExpanded by remember { mutableStateOf(false) }
 
     var appliesToAllCountries by remember(initialSection) {
-        mutableStateOf(initialSection?.appliesToAllCountries ?: (countryId.isBlank()))
+        mutableStateOf(initialSection?.appliesToAllCountries ?: false)
     }
     var selectedGroupIds by remember(initialSection) {
         mutableStateOf(initialSection?.countryGroupIds?.toSet() ?: emptySet())
@@ -133,6 +155,13 @@ fun CreateEditSectionDialog(
                         .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                Text(
+                    text = "Category: $effectiveCategoryName",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(bottom = 2.dp),
+                )
+
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -245,7 +274,7 @@ fun CreateEditSectionDialog(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Applies to ALL countries in this category",
+                        text = "Applies to ALL countries in $effectiveCategoryName",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }

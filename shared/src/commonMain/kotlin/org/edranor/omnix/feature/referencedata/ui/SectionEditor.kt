@@ -270,12 +270,16 @@ fun SectionEditor(
         },
         dialogContent = {
             if (isAdding || editingSection != null) {
+                val activeCat = categories.find { it.id == (editingSection?.categoryId ?: activeCategoryId) }
+                val activeCatName = activeCat?.displayName?.takeIf { it.isNotBlank() } ?: activeCat?.name
                 CreateEditSectionDialog(
                     initialSection = editingSection,
                     categoryId = activeCategoryId ?: categories.firstOrNull()?.id ?: "",
+                    categoryName = activeCatName,
                     countryId = activeCountryId ?: "",
                     countries = countries,
                     countryGroups = countryGroups,
+                    categories = categories,
                     onDismissRequest = {
                         onSetAdding(false)
                         onSetEditing(null)

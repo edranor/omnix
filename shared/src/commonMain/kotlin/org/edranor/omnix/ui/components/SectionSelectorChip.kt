@@ -70,6 +70,7 @@ import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
  * @param onSelectSection Callback invoked when a catalog section is selected or cleared.
  * @param modifier Optional modifier for the component.
  * @param categoryId Active category identifier for associating newly created sections.
+ * @param categoryName Display name of the active category (e.g. "Stamps").
  * @param countries List of available countries for section scope association.
  * @param countryGroups List of available country groups for section scope association.
  * @param onSaveSection Callback invoked when a new section is saved via the quick-add dialog.
@@ -83,6 +84,7 @@ fun SectionSelectorChip(
     onSelectSection: (CatalogSectionModel?) -> Unit,
     modifier: Modifier = Modifier,
     categoryId: String? = null,
+    categoryName: String? = null,
     countries: List<org.edranor.omnix.feature.referencedata.domain.CountryModel> = emptyList(),
     countryGroups: List<org.edranor.omnix.feature.referencedata.domain.CountryGroupModel> = emptyList(),
     onSaveSection: ((CatalogSectionModel) -> Unit)? = null,
@@ -339,6 +341,7 @@ fun SectionSelectorChip(
         if (showAddDialog) {
             CreateEditSectionDialog(
                 categoryId = categoryId ?: "",
+                categoryName = categoryName,
                 countryId = selectedCountryId ?: "",
                 countries = countries,
                 countryGroups = countryGroups,

@@ -150,11 +150,14 @@ fun InventoryTopAppBar(
                     onSelectCountry = onSelectCountry,
                 )
 
+                val activeCat = categories.find { it.id == activeCategoryId }
+                val activeCatName = activeCat?.displayName?.takeIf { it.isNotBlank() } ?: activeCat?.name
                 SectionSelectorChip(
                     catalogSections = catalogSections,
                     selectedSectionId = selectedSectionId,
                     selectedCountryId = selectedCountryId,
                     categoryId = activeCategoryId,
+                    categoryName = activeCatName,
                     countries = countries,
                     countryGroups = countryGroups,
                     onSelectSection = onSelectSection,

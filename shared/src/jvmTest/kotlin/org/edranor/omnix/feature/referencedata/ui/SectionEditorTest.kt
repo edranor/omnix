@@ -171,12 +171,13 @@ class SectionEditorTest {
         }
 
         composeTestRule.onNodeWithText("New Section").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Category: Stamps").assertIsDisplayed()
         composeTestRule.onNodeWithText("Section Name *").performTextInput("King George VI")
-        // Uncheck applies to all countries
-        composeTestRule.onNodeWithText("Applies to ALL countries in this category").performClick()
-        composeTestRule.waitForIdle()
 
-        // Country Group chip is displayed
+        // Applies to ALL countries in Stamps is displayed and unchecked by default
+        composeTestRule.onNodeWithText("Applies to ALL countries in Stamps").assertIsDisplayed()
+
+        // Country Group chip is displayed immediately since applies to all countries defaults to off
         composeTestRule.onNodeWithText("British Commonwealth (2)").assertIsDisplayed()
         composeTestRule.onNodeWithText("British Commonwealth (2)").performClick()
         composeTestRule.waitForIdle()
@@ -186,6 +187,7 @@ class SectionEditorTest {
 
         assertEquals("King George VI", savedSection?.name)
         assertEquals(listOf("group_commonwealth"), savedSection?.countryGroupIds)
+        assertEquals(false, savedSection?.appliesToAllCountries)
         assertNull(savedSection?.countryId)
         assertTrue(savedSection?.countryIds?.isEmpty() == true)
     }
