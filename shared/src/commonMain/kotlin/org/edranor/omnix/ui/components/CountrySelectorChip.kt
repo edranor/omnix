@@ -31,7 +31,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.DropdownMenuItem
@@ -58,29 +57,40 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import org.edranor.omnix.feature.referencedata.domain.CountryGroupModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
 
 /**
- * Visual chip and dropdown selector for filtering catalog and inventory items by country.
+ * Visual chip and dropdown selector for filtering catalog and inventory items by country or country group.
  *
  * @param countries List of available countries.
+ * @param countryGroups List of available country groups.
  * @param selectedCountryId Active country identifier filter, or null for all countries.
+ * @param selectedCountryGroupId Active country group identifier filter, or null for all country groups.
  * @param onSelectCountry Callback invoked when a country is selected or cleared.
+ * @param onSelectCountryGroup Callback invoked when a country group is selected or cleared.
  * @param modifier Optional modifier for the component.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CountrySelectorChip(
     countries: List<CountryModel>,
+    countryGroups: List<CountryGroupModel> = emptyList(),
     selectedCountryId: String?,
+    selectedCountryGroupId: String? = null,
     onSelectCountry: (CountryModel?) -> Unit,
+    onSelectCountryGroup: (CountryGroupModel?) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val activeCountry =
         remember(countries, selectedCountryId) {
             countries.find { it.id == selectedCountryId }
         }
-    val isCountryActive = activeCountry != null
+    val activeGroup =
+        remember(countryGroups, selectedCountryGroupId) {
+            countryGroups.find { it.id == selectedCountryGroupId }
+        }
+    val isCountryActive = activeCountry != null || activeGroup != null
 
     var showMenu by remember { mutableStateOf(false) }
     var countrySearch by remember { mutableStateOf("") }
@@ -95,6 +105,24 @@ fun CountrySelectorChip(
                 sortedCountries
             } else {
                 sortedCountries.filter {
+                    val shortName = it.displayName?.takeIf { d -> d.isNotBlank() }
+                    it.name.contains(countrySearch, ignoreCase = true) ||
+                        (shortName != null && shortName.contains(countrySearch, ignoreCase = true)) ||
+                        it.code?.contains(countrySearch, ignoreCase = true) == true
+                }
+            }
+        }
+
+    val sortedGroups =
+        remember(countryGroups) {
+            countryGroups.sortedBy { it.displayName?.takeIf { d -> d.isNotBlank() } ?: it.name }
+        }
+    val visibleGroups =
+        remember(sortedGroups, countrySearch) {
+            if (countrySearch.isBlank()) {
+                sortedGroups
+            } else {
+                sortedGroups.filter {
                     val shortName = it.displayName?.takeIf { d -> d.isNotBlank() }
                     it.name.contains(countrySearch, ignoreCase = true) ||
                         (shortName != null && shortName.contains(countrySearch, ignoreCase = true)) ||
@@ -124,20 +152,16 @@ fun CountrySelectorChip(
             BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
         }
 
-    val activeCountryName =
+    val activeDisplayName =
         activeCountry?.let { it.displayName?.takeIf { d -> d.isNotBlank() } ?: it.name }
-    val labelText =
-        if (activeCountryName != null) {
-            "Country: $activeCountryName"
-        } else {
-            "Country: All Countries"
-        }
+            ?: activeGroup?.let { it.displayName?.takeIf { d -> d.isNotBlank() } ?: it.name }
+    val labelText = activeDisplayName ?: "All Countries"
 
     val tooltipText =
-        if (activeCountry != null) {
-            "Country: ${activeCountry.name} (Click to change)"
-        } else {
-            "Select country (All Countries)"
+        when {
+            activeCountry != null -> "Country: ${activeCountry.name} (Click to change)"
+            activeGroup != null -> "Country Group: ${activeGroup.name} (Click to change)"
+            else -> "Select country or group (All Countries)"
         }
 
     Box(modifier = modifier) {
@@ -163,7 +187,7 @@ fun CountrySelectorChip(
                         Modifier
                             .clip(RoundedCornerShape(16.dp))
                             .clickable { showMenu = true }
-                            .padding(start = 10.dp, end = if (isCountryActive) 4.dp else 8.dp),
+                            .padding(start = 10.dp, end = 8.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Public,
@@ -178,22 +202,6 @@ fun CountrySelectorChip(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
-                    if (isCountryActive) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .size(20.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { onSelectCountry(null) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Close,
-                                contentDescription = "Clear country filter",
-                                modifier = Modifier.size(14.dp),
-                            )
-                        }
-                    }
                     Icon(
                         imageVector = Icons.Outlined.ArrowDropDown,
                         contentDescription = "Select country",
@@ -229,14 +237,15 @@ fun CountrySelectorChip(
                     showMenu = false
                     countrySearch = ""
                     onSelectCountry(null)
+                    onSelectCountryGroup(null)
                 },
             )
 
-            if (countries.size > 7) {
+            if (countries.size + countryGroups.size > 7) {
                 OutlinedTextField(
                     value = countrySearch,
                     onValueChange = { countrySearch = it },
-                    placeholder = { Text("Search countries...", style = MaterialTheme.typography.bodySmall) },
+                    placeholder = { Text("Search countries and groups...", style = MaterialTheme.typography.bodySmall) },
                     leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(16.dp)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
@@ -244,54 +253,114 @@ fun CountrySelectorChip(
                 )
             }
 
-            if (countries.isNotEmpty()) {
+            if (visibleGroups.isNotEmpty()) {
                 HorizontalDivider()
+                Text(
+                    text = "Country Groups",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                )
+                visibleGroups.forEach { group ->
+                    val isSelected = group.id == selectedCountryGroupId
+                    val displayName = group.displayName?.takeIf { it.isNotBlank() } ?: group.name
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = displayName,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        trailingIcon = {
+                            if (group.memberCountryIds.isNotEmpty()) {
+                                Text(
+                                    text = "${group.memberCountryIds.size}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        },
+                        leadingIcon = {
+                            if (isSelected) {
+                                Icon(imageVector = Icons.Outlined.Check, contentDescription = null)
+                            } else {
+                                Icon(imageVector = Icons.Outlined.Public, contentDescription = null)
+                            }
+                        },
+                        onClick = {
+                            showMenu = false
+                            countrySearch = ""
+                            onSelectCountryGroup(group)
+                        },
+                    )
+                }
             }
 
-            visibleCountries.forEach { country ->
-                val isSelected = country.id == selectedCountryId
-                val displayName = country.displayName?.takeIf { it.isNotBlank() } ?: country.name
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = displayName,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    leadingIcon = {
-                        if (isSelected) {
-                            Icon(imageVector = Icons.Outlined.Check, contentDescription = null)
-                        } else {
-                            Icon(imageVector = Icons.Outlined.Public, contentDescription = null)
-                        }
-                    },
-                    onClick = {
-                        showMenu = false
-                        countrySearch = ""
-                        onSelectCountry(country)
-                    },
-                )
+            if (visibleCountries.isNotEmpty()) {
+                HorizontalDivider()
+                if (visibleGroups.isNotEmpty()) {
+                    Text(
+                        text = "Countries",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                    )
+                }
+                visibleCountries.forEach { country ->
+                    val isSelected = country.id == selectedCountryId
+                    val displayName = country.displayName?.takeIf { it.isNotBlank() } ?: country.name
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = displayName,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                        leadingIcon = {
+                            if (isSelected) {
+                                Icon(imageVector = Icons.Outlined.Check, contentDescription = null)
+                            } else {
+                                Icon(imageVector = Icons.Outlined.Public, contentDescription = null)
+                            }
+                        },
+                        onClick = {
+                            showMenu = false
+                            countrySearch = ""
+                            onSelectCountry(country)
+                        },
+                    )
+                }
             }
         }
     }
 }
 
 /**
- * Extracts a country or country_id filter token from a query string.
+ * Extracts a country, country_id, country_group, or country_group_id filter token from a query string.
  */
 fun extractCountryToken(query: String): String? {
-    val countryRegex = Regex("(country|country_id):\\s*(\"[^\"]*\"|\\S+)", RegexOption.IGNORE_CASE)
+    val countryRegex =
+        Regex(
+            "(country|country_name|country\\.name|country_id|country\\.id|country_group|country_group_name|country_group\\.name|country_group_id|country_group\\.id)\\s*[:=]\\s*(\"[^\"]*\"|'[^']*'|\\S+)",
+            RegexOption.IGNORE_CASE,
+        )
     return countryRegex.find(query)?.value
 }
 
 /**
- * Removes country and country_id filter clauses from a search query string.
+ * Removes country and country_group filter clauses from a search query string.
  */
 fun removeCountryFilter(query: String): String {
     if (query.isBlank()) return ""
-    val countryRegex = Regex("(country|country_id):\\s*(\"[^\"]*\"|\\S+)", RegexOption.IGNORE_CASE)
+    val countryRegex =
+        Regex(
+            "(country|country_name|country\\.name|country_id|country\\.id|country_group|country_group_name|country_group\\.name|country_group_id|country_group\\.id)\\s*[:=]\\s*(\"[^\"]*\"|'[^']*'|\\S+)",
+            RegexOption.IGNORE_CASE,
+        )
     var updated = query.replace(countryRegex, "").trim()
     var prev: String
     do {
@@ -325,6 +394,22 @@ fun findActiveCountry(
                         searchQuery.contains("country.code:${country.code}", ignoreCase = true)
                 )
             )
+    }
+}
+
+/**
+ * Finds the active country group from a search query string.
+ */
+fun findActiveCountryGroup(
+    countryGroups: List<CountryGroupModel>,
+    searchQuery: String,
+): CountryGroupModel? {
+    if (searchQuery.isBlank()) return null
+    return countryGroups.find { group ->
+        searchQuery.contains("country_group:\"${group.name}\"", ignoreCase = true) ||
+            searchQuery.contains("country_group:${group.name}", ignoreCase = true) ||
+            searchQuery.contains("country_group_id:\"${group.id}\"", ignoreCase = true) ||
+            searchQuery.contains("country_group_id:${group.id}", ignoreCase = true)
     }
 }
 

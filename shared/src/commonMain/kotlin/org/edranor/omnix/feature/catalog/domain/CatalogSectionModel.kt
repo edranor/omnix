@@ -25,7 +25,8 @@ import kotlinx.serialization.Serializable
  * @property id Unique identifier of the section.
  * @property categoryId Category identifier this section belongs to.
  * @property countryId Optional primary country identifier this section belongs to.
- * @property name Display name of the section.
+ * @property name Full name of the section.
+ * @property displayName Optional short display name for status bar and compact displays.
  * @property code Optional short code or reference.
  * @property startYear Starting year for temporal grouping.
  * @property endYear Ending year for temporal grouping (null indicates open-ended/present).
@@ -43,6 +44,7 @@ data class CatalogSectionModel(
     val categoryId: String,
     val countryId: String? = null,
     val name: String,
+    val displayName: String? = null,
     val code: String? = null,
     val startYear: Long? = null,
     val endYear: Long? = null,

@@ -41,7 +41,6 @@ import kotlinx.coroutines.launch
 import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.core.domain.tools.CustomToolsManager
 import org.edranor.omnix.data.repository.DatabaseSettingsEventBus
-import org.edranor.omnix.domain.query.SortQueryState
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
@@ -65,14 +64,12 @@ import org.edranor.omnix.feature.catalog.domain.usecase.SearchUseCases
 import org.edranor.omnix.feature.inventory.domain.LocationModel
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 import org.edranor.omnix.feature.referencedata.domain.ConditionModel
+import org.edranor.omnix.feature.referencedata.domain.CountryGroupModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository
-import org.edranor.omnix.ui.components.extractCountryToken
-import org.edranor.omnix.ui.components.extractSectionToken
-import org.edranor.omnix.ui.components.findActiveCountry
-import org.edranor.omnix.ui.components.findActiveSection
+import org.edranor.omnix.feature.referencedata.domain.repository.CountryGroupRepository
 import org.edranor.omnix.ui.components.removeCountryFilter
 import org.edranor.omnix.ui.components.removeSectionFilter
 import org.edranor.omnix.ui.components.removeSetFilter
@@ -99,8 +96,12 @@ import org.edranor.omnix.ui.components.table.LayoutMode
  * @param bulkInventoryOperationsUseCase Use case managing bulk addition to inventory or wishlist.
  * @param customToolActionCoordinator Coordinator managing custom tool execution workflows.
  * @param setRepository Optional repository for loading collectible sets.
+ * @param countriesRepository Optional repository for loading countries.
+ * @param catalogSectionRepository Optional repository for loading catalog sections.
+ * @param sectionResolutionEngine Engine for resolving sections for sets.
+ * @param countryGroupRepository Optional repository for loading country groups.
  */
-@Suppress("TooManyFunctions")
+@Suppress("TooManyFunctions", "LargeClass")
 class CatalogViewModel(
     private val repository: ReferenceItemsRepository,
     private val categoriesRepository: CategoriesRepository,
@@ -126,6 +127,7 @@ class CatalogViewModel(
     private val countriesRepository: CountriesRepository? = null,
     private val catalogSectionRepository: CatalogSectionRepository? = null,
     private val sectionResolutionEngine: SectionResolutionEngine = SectionResolutionEngine(),
+    private val countryGroupRepository: CountryGroupRepository? = null,
 ) : ViewModel() {
     private val variantsRepository: VariantsRepository? = variantsRepository
     private val imageRepository: ImageRepository? = imageRepository
@@ -213,43 +215,94 @@ class CatalogViewModel(
                 reduce(CatalogAction.CustomToolsUpdated(tools))
             }
         }
-        viewModelScope.launch {
-            categoriesRepository.getAllCategories().collect { cats ->
-                reduce(CatalogAction.CategoriesUpdated(cats))
-                val currentCat = _state.value.activeCategoryId
-                if (currentCat != null && cats.isNotEmpty() && cats.none { it.id == currentCat }) {
-                    handleSetActiveCategory(cats.firstOrNull()?.id)
-                } else if (currentCat == null && cats.isNotEmpty()) {
-                    val restoredCat = queryFilterCoordinator.restoreFilters().activeCategoryId
-                    val targetCat =
-                        if (restoredCat != null && cats.any { it.id == restoredCat }) {
-                            restoredCat
-                        } else {
-                            cats.first().id
-                        }
-                    handleSetActiveCategory(targetCat)
-                }
-            }
-        }
+        observeCategories()
         viewModelScope.launch {
             settingsRepository.activeDatabaseName.collect { dbName ->
                 reduce(CatalogAction.ActiveDatabaseNameUpdated(dbName.removeSuffix(".db")))
             }
         }
+        observeCountriesAndGroups()
+        observeCatalogSections()
+        observeCollectibleSets()
+        observeItemCountsAndEvents()
+    }
+
+    private fun observeCategories() {
         viewModelScope.launch {
-            countriesRepository?.getAllCountries(limit = 1000, offset = 0)?.collect { countryList ->
-                reduce(CatalogAction.CountriesUpdated(countryList))
+            categoriesRepository.getAllCategories().collect { cats ->
+                reduce(CatalogAction.CategoriesUpdated(cats))
+                val currentCat = _state.value.activeCategoryId
+                if (cats.size == 1) {
+                    val singleCat = cats.first().id
+                    if (currentCat != singleCat) {
+                        handleSetActiveCategory(singleCat)
+                    }
+                } else if (cats.isEmpty()) {
+                    if (currentCat != null) {
+                        handleSetActiveCategory(null)
+                    }
+                } else {
+                    if (currentCat != null && cats.none { it.id == currentCat }) {
+                        handleSetActiveCategory(cats.firstOrNull()?.id)
+                    } else if (currentCat == null) {
+                        val restoredCat = queryFilterCoordinator.restoreFilters().activeCategoryId
+                        val targetCat =
+                            if (restoredCat != null && cats.any { it.id == restoredCat }) {
+                                restoredCat
+                            } else {
+                                cats.first().id
+                            }
+                        handleSetActiveCategory(targetCat)
+                    }
+                }
             }
         }
+    }
+
+    private fun observeCountriesAndGroups() {
+        viewModelScope.launch {
+            combine(
+                countriesRepository?.getAllCountries(limit = 1000, offset = 0) ?: flowOf(emptyList()),
+                countryGroupRepository?.getAllGroups() ?: flowOf(emptyList()),
+            ) { countryList, groupList ->
+                Pair(countryList, groupList)
+            }.collect { (countryList, groupList) ->
+                reduce(CatalogAction.CountriesUpdated(countryList))
+                reduce(CatalogAction.CountryGroupsUpdated(groupList))
+                if (countryList.size == 1 && groupList.isEmpty()) {
+                    val single = countryList.first()
+                    if (_state.value.selectedCountryId != single.id && _state.value.selectedCountryGroupId == null) {
+                        handleSelectCountry(single)
+                    }
+                } else if (countryList.isEmpty() && groupList.isEmpty()) {
+                    if (_state.value.selectedCountryId != null || _state.value.selectedCountryGroupId != null) {
+                        handleSelectCountry(null)
+                    }
+                } else {
+                    if (_state.value.selectedCountryId != null && countryList.none { it.id == _state.value.selectedCountryId }) {
+                        handleSelectCountry(null)
+                    }
+                    if (_state.value.selectedCountryGroupId != null && groupList.none { it.id == _state.value.selectedCountryGroupId }) {
+                        handleSelectCountryGroup(null)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun observeCatalogSections() {
         viewModelScope.launch {
             combine(
                 _state.map { it.activeCategoryId }.distinctUntilChanged(),
                 _state.map { it.selectedCountryId }.distinctUntilChanged(),
-            ) { catId, countryId -> catId to countryId }
-                .flatMapLatest { (catId, countryId) ->
+                _state.map { it.selectedCountryGroupId }.distinctUntilChanged(),
+            ) { catId, countryId, groupId -> Triple(catId, countryId, groupId) }
+                .flatMapLatest { (catId, countryId, groupId) ->
                     when {
                         countryId != null && catId != null ->
                             catalogSectionRepository?.getSectionsByCountryAndCategory(countryId, catId) ?: flowOf(emptyList())
+                        groupId != null && catId != null ->
+                            catalogSectionRepository?.getSectionsByCountryGroupAndCategory(groupId, catId) ?: flowOf(emptyList())
                         catId != null ->
                             catalogSectionRepository?.getSectionsByCategory(catId) ?: flowOf(emptyList())
                         else ->
@@ -257,8 +310,36 @@ class CatalogViewModel(
                     }
                 }.collect { sections ->
                     reduce(CatalogAction.CatalogSectionsUpdated(sections))
+                    if (sections.size == 1) {
+                        val singleSection = sections.first()
+                        if (_state.value.selectedSectionId != singleSection.id) {
+                            handleSelectSection(singleSection)
+                        }
+                    } else if (sections.isEmpty()) {
+                        if (_state.value.selectedSectionId != null) {
+                            handleSelectSection(null)
+                        }
+                    } else {
+                        if (_state.value.selectedSectionId != null && sections.none { it.id == _state.value.selectedSectionId }) {
+                            handleSelectSection(null)
+                        }
+                    }
                 }
         }
+    }
+
+    private fun observeCollectibleSets() {
+        viewModelScope.launch {
+            collectibleSets.collect { sets ->
+                val currentSetId = _state.value.selectedSetId
+                if (currentSetId != null && sets.none { it.id == currentSetId }) {
+                    handleSelectSet(null)
+                }
+            }
+        }
+    }
+
+    private fun observeItemCountsAndEvents() {
         viewModelScope.launch {
             DatabaseSettingsEventBus.referenceItemEvents.collect {
                 refreshTrigger.value += 1
@@ -282,9 +363,9 @@ class CatalogViewModel(
 
     private fun setupSearchPipeline() {
         viewModelScope.launch {
-            _state.map { Pair(it.searchQuery, it.activeCategoryId) }.distinctUntilChanged()
-                .flatMapLatest { (query, categoryId) ->
-                    repository.searchReferenceItemsCount(query, categoryId)
+            _state.map { it.toEffectiveScope() }.distinctUntilChanged()
+                .flatMapLatest { scope ->
+                    repository.searchReferenceItemsCount(scope.toEffectiveQuery(), scope.categoryId)
                 }.collect { count ->
                     reduce(CatalogAction.TotalItemsUpdated(count))
                 }
@@ -292,23 +373,17 @@ class CatalogViewModel(
 
         viewModelScope.launch {
             combine(
-                _state.map {
-                    SortQueryState(
-                        it.searchQuery,
-                        0,
-                        it.activeCategoryId,
-                        it.sortQuery,
-                    )
-                }.distinctUntilChanged(),
+                _state.map { Pair(it.toEffectiveScope(), it.sortQuery) }.distinctUntilChanged(),
                 _state.map { it.totalItems }.distinctUntilChanged(),
                 refreshTrigger,
-            ) { searchState, _, _ -> searchState }.flatMapLatest { searchState ->
+            ) { searchState, _, _ -> searchState }.flatMapLatest { (scope, sortQuery) ->
                 reduce(CatalogAction.PageSet(0))
+                val effectiveQuery = scope.toEffectiveQuery()
                 _state.map { it.currentPage }.distinctUntilChanged().map { page ->
                     val offset = page * pageSize
                     val newItems =
                         repository.searchReferenceItemsPaged(
-                            searchState.query, pageSize, offset, searchState.categoryId, searchState.sortQuery,
+                            effectiveQuery, pageSize, offset, scope.categoryId, sortQuery,
                         ).firstOrNull() ?: emptyList()
                     Pair(page, newItems)
                 }.scan(emptyList<ReferenceItemModel>()) { acc, (page, newItems) ->
@@ -329,7 +404,9 @@ class CatalogViewModel(
         when (intent) {
             is CatalogIntent.SetActiveCategory -> handleSetActiveCategory(intent.categoryId)
             is CatalogIntent.SelectCountry -> handleSelectCountry(intent.country)
+            is CatalogIntent.SelectCountryGroup -> handleSelectCountryGroup(intent.countryGroup)
             is CatalogIntent.SelectSection -> handleSelectSection(intent.section)
+            is CatalogIntent.SelectSet -> handleSelectSet(intent.set)
             is CatalogIntent.SetSortQuery -> {
                 settingsRepository.updateLastSortQuery(intent.query)
                 reduce(CatalogAction.SortQuerySet(intent.query))
@@ -445,10 +522,29 @@ class CatalogViewModel(
                         )
                     currentState.applyQueryFilter(filter)
                 }
-                is CatalogAction.CountrySelected -> currentState.copy(selectedCountryId = action.countryId)
-                is CatalogAction.SectionSelected -> currentState.copy(selectedSectionId = action.sectionId)
+                is CatalogAction.CountrySelected ->
+                    currentState.copy(
+                        selectedCountryId = action.countryId,
+                        selectedCountryGroupId = null,
+                        selectedSectionId = null,
+                        selectedSetId = null,
+                    )
+                is CatalogAction.CountryGroupSelected ->
+                    currentState.copy(
+                        selectedCountryGroupId = action.countryGroupId,
+                        selectedCountryId = null,
+                        selectedSectionId = null,
+                        selectedSetId = null,
+                    )
+                is CatalogAction.SectionSelected ->
+                    currentState.copy(
+                        selectedSectionId = action.sectionId,
+                        selectedSetId = null,
+                    )
+                is CatalogAction.SetSelected -> currentState.copy(selectedSetId = action.setId)
                 is CatalogAction.CatalogSectionsUpdated -> currentState.copy(catalogSections = action.sections)
                 is CatalogAction.CountriesUpdated -> currentState.copy(countries = action.countries)
+                is CatalogAction.CountryGroupsUpdated -> currentState.copy(countryGroups = action.countryGroups)
                 is CatalogAction.SearchQuerySet -> {
                     resetScrollPositions()
                     val filter =
@@ -457,12 +553,7 @@ class CatalogViewModel(
                             action.query,
                             persist = false,
                         )
-                    val activeCountry = findActiveCountry(currentState.countries, action.query)
-                    val activeSection = findActiveSection(currentState.catalogSections, action.query)
-                    currentState.applyQueryFilter(filter).copy(
-                        selectedCountryId = activeCountry?.id ?: (if (extractCountryToken(action.query) == null) null else currentState.selectedCountryId),
-                        selectedSectionId = activeSection?.id ?: (if (extractSectionToken(action.query) == null) null else currentState.selectedSectionId),
-                    )
+                    currentState.applyQueryFilter(filter)
                 }
                 is CatalogAction.PageSet -> {
                     val filter =
@@ -548,8 +639,14 @@ class CatalogViewModel(
     /** Sets the active country filter, resetting section and set cascading selections. */
     fun selectCountry(country: CountryModel?) = processIntent(CatalogIntent.SelectCountry(country))
 
+    /** Sets the active country group filter, resetting section and set cascading selections. */
+    fun selectCountryGroup(countryGroup: CountryGroupModel?) = processIntent(CatalogIntent.SelectCountryGroup(countryGroup))
+
     /** Sets the active catalog section filter, resetting set cascading selections. */
     fun selectSection(section: CatalogSectionModel?) = processIntent(CatalogIntent.SelectSection(section))
+
+    /** Sets the active collectible set filter. */
+    fun selectSet(set: CollectibleSetModel?) = processIntent(CatalogIntent.SelectSet(set))
 
     /** Persists a catalog section and selects it. */
     fun saveSection(section: CatalogSectionModel) {
@@ -561,28 +658,20 @@ class CatalogViewModel(
     }
 
     private fun handleSelectCountry(country: CountryModel?) {
-        val newCountryId = country?.id
-        val currentQuery = _state.value.searchQuery
-        var newQuery = removeSetFilter(removeSectionFilter(removeCountryFilter(currentQuery)))
-        if (country != null) {
-            val countryToken = "country:\"${country.name}\""
-            newQuery = if (newQuery.isBlank()) countryToken else "$newQuery AND $countryToken"
-        }
-        reduce(CatalogAction.CountrySelected(newCountryId))
-        reduce(CatalogAction.SectionSelected(null))
-        setSearchQuery(newQuery)
+        reduce(CatalogAction.CountrySelected(country?.id))
+    }
+
+    private fun handleSelectCountryGroup(countryGroup: CountryGroupModel?) {
+        reduce(CatalogAction.CountryGroupSelected(countryGroup?.id))
     }
 
     private fun handleSelectSection(section: CatalogSectionModel?) {
-        val newSectionId = section?.id
-        val currentQuery = _state.value.searchQuery
-        var newQuery = removeSetFilter(removeSectionFilter(currentQuery))
-        if (section != null) {
-            val sectionToken = "section:\"${section.name}\""
-            newQuery = if (newQuery.isBlank()) sectionToken else "$newQuery AND $sectionToken"
-        }
-        reduce(CatalogAction.SectionSelected(newSectionId))
-        setSearchQuery(newQuery)
+        reduce(CatalogAction.SectionSelected(section?.id))
+    }
+
+    private fun handleSelectSet(set: CollectibleSetModel?) {
+        val newSetId = set?.id
+        reduce(CatalogAction.SetSelected(newSetId))
     }
 
     private fun handleSetActiveCategory(categoryId: String?) {
@@ -590,12 +679,9 @@ class CatalogViewModel(
             settingsRepository.updateLastActiveCategoryId(categoryId ?: "")
             reduce(CatalogAction.ActiveCategorySet(categoryId))
             reduce(CatalogAction.CountrySelected(null))
+            reduce(CatalogAction.CountryGroupSelected(null))
             reduce(CatalogAction.SectionSelected(null))
-            val currentQuery = _state.value.searchQuery
-            val cleanedQuery = removeSetFilter(removeSectionFilter(removeCountryFilter(currentQuery)))
-            if (cleanedQuery != currentQuery) {
-                setSearchQuery(cleanedQuery)
-            }
+            reduce(CatalogAction.SetSelected(null))
         }
     }
 
@@ -609,10 +695,73 @@ class CatalogViewModel(
         }
     }
 
-    /** Returns total matching items count for the query within the active category. */
+    /**
+     * Scoping parameters combined with free-text search to form the effective query for the catalog repository.
+     */
+    internal data class CatalogEffectiveScope(
+        val query: String,
+        val categoryId: String?,
+        val countryId: String?,
+        val countryGroupId: String?,
+        val sectionId: String?,
+        val setId: String?,
+    ) {
+        fun toEffectiveQuery(): String {
+            var baseQuery = query.trim()
+            val tokens = mutableListOf<String>()
+
+            if (countryId != null) {
+                baseQuery = org.edranor.omnix.ui.components.removeCountryFilter(baseQuery)
+                tokens.add("country_id:\"$countryId\"")
+            } else if (countryGroupId != null) {
+                baseQuery = org.edranor.omnix.ui.components.removeCountryFilter(baseQuery)
+                tokens.add("country_group_id:\"$countryGroupId\"")
+            }
+
+            if (sectionId != null) {
+                baseQuery = org.edranor.omnix.ui.components.removeSectionFilter(baseQuery)
+                tokens.add("section_id:\"$sectionId\"")
+            }
+
+            if (setId != null) {
+                baseQuery = org.edranor.omnix.ui.components.removeSetFilter(baseQuery)
+                tokens.add("set_id:\"$setId\"")
+            }
+
+            if (baseQuery.isNotBlank()) {
+                tokens.add(0, if (tokens.isEmpty()) baseQuery else "($baseQuery)")
+            }
+
+            return tokens.joinToString(" AND ")
+        }
+    }
+
+    internal fun CatalogViewState.toEffectiveScope(): CatalogEffectiveScope =
+        CatalogEffectiveScope(
+            query = searchQuery,
+            categoryId = activeCategoryId,
+            countryId = selectedCountryId,
+            countryGroupId = selectedCountryGroupId,
+            sectionId = selectedSectionId,
+            setId = selectedSetId,
+        )
+
+    /** Returns effective scoped search query combining ad-hoc query with active cascading filters. */
+    fun getEffectiveSearchQuery(): String = _state.value.toEffectiveScope().toEffectiveQuery()
+
+    /** Returns total matching items count for the query within the active category and cascading scopes. */
     suspend fun getMatchCount(query: String): Long {
-        val categoryId = _state.value.activeCategoryId
-        return repository.searchReferenceItemsCount(query, categoryId).firstOrNull() ?: 0L
+        val s = _state.value
+        val effective =
+            CatalogEffectiveScope(
+                query,
+                s.activeCategoryId,
+                s.selectedCountryId,
+                s.selectedCountryGroupId,
+                s.selectedSectionId,
+                s.selectedSetId,
+            ).toEffectiveQuery()
+        return repository.searchReferenceItemsCount(effective, s.activeCategoryId).firstOrNull() ?: 0L
     }
 
     private fun handleExecuteTool(
@@ -755,7 +904,7 @@ class CatalogViewModel(
         onError: ((String) -> Unit)?,
     ) {
         val catId = _state.value.activeCategoryId ?: return
-        val query = _state.value.searchQuery
+        val query = getEffectiveSearchQuery()
         viewModelScope.launch {
             try {
                 deleteCatalogItemsUseCase.deleteAllMatching(catId, query)
@@ -781,7 +930,7 @@ class CatalogViewModel(
         onError: ((String) -> Unit)?,
     ) {
         val catId = _state.value.activeCategoryId ?: return
-        val query = _state.value.searchQuery
+        val query = getEffectiveSearchQuery()
         val bulkOps = bulkInventoryOperationsUseCase ?: return
         viewModelScope.launch {
             try {
@@ -801,7 +950,7 @@ class CatalogViewModel(
         onError: ((String) -> Unit)?,
     ) {
         val catId = _state.value.activeCategoryId ?: return
-        val query = _state.value.searchQuery
+        val query = getEffectiveSearchQuery()
         val bulkOps = bulkInventoryOperationsUseCase ?: return
         viewModelScope.launch {
             try {
@@ -839,7 +988,7 @@ class CatalogViewModel(
     /** Exports current catalog search results to CSV format. */
     suspend fun exportCsv(): String? {
         val catId = _state.value.activeCategoryId ?: return null
-        return exportUseCases?.exportCsv(catId, _state.value.searchQuery, _state.value.sortQuery)
+        return exportUseCases?.exportCsv(catId, getEffectiveSearchQuery(), _state.value.sortQuery)
     }
 
     /** Exports current catalog search results to JSON format. */
@@ -848,7 +997,7 @@ class CatalogViewModel(
         datasetIds: Set<String>? = null,
     ): String? {
         val catId = _state.value.activeCategoryId ?: return null
-        return exportUseCases?.exportJson(catId, _state.value.searchQuery, _state.value.sortQuery, includeImages, datasetIds)
+        return exportUseCases?.exportJson(catId, getEffectiveSearchQuery(), _state.value.sortQuery, includeImages, datasetIds)
     }
 
     private fun handleSaveImage(

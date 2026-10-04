@@ -148,6 +148,7 @@ class SectionsViewModelTest {
                     categoryId = "cat_stamps",
                     countryId = "co_gb",
                     name = "Definitives",
+                    displayName = "Defs",
                     startYear = 1900,
                     endYear = 1950,
                 )
@@ -159,6 +160,7 @@ class SectionsViewModelTest {
             val sections = viewModel.sections.first { it.isNotEmpty() }
             assertEquals(1, sections.size)
             assertEquals("Definitives", sections[0].name)
+            assertEquals("Defs", sections[0].displayName)
             assertEquals("cat_stamps", sections[0].categoryId)
             assertEquals("co_gb", sections[0].countryId)
             assertEquals(1900L, sections[0].startYear)

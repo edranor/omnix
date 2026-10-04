@@ -16,6 +16,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,19 +66,34 @@ fun ItemDetailsBottomAppBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // LHS
-            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                val leftText =
-                    buildString {
-                        append("Data: $activeDatabaseName")
-                        if (!activeCategoryName.isNullOrBlank() && hasMultipleCategories) append(" | $activeCategoryName")
-                        if (!activeSetName.isNullOrBlank()) append(" | $activeSetName")
-                        if (!currentDatasetName.isNullOrBlank()) append(" | $currentDatasetName")
-                    }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val breadcrumbs = mutableListOf<String>()
+                if (!activeCategoryName.isNullOrBlank() && hasMultipleCategories) breadcrumbs.add(activeCategoryName)
+                if (!activeSetName.isNullOrBlank()) breadcrumbs.add(activeSetName)
+                if (!currentDatasetName.isNullOrBlank()) breadcrumbs.add(currentDatasetName)
+
                 Text(
-                    text = leftText,
+                    text = "Database:$activeDatabaseName",
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.SemiBold,
                 )
+                if (breadcrumbs.isNotEmpty()) {
+                    VerticalDivider(
+                        modifier = Modifier.height(16.dp).padding(horizontal = 8.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                    )
+                    Text(
+                        text = breadcrumbs.joinToString(" › "),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    VerticalDivider(
+                        modifier = Modifier.height(16.dp).padding(horizontal = 8.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                    )
+                }
             }
 
             // Center (Navigation / Running tool status)
@@ -126,7 +142,13 @@ fun ItemDetailsBottomAppBar(
             }
 
             // RHS
-            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                VerticalDivider(
+                    modifier = Modifier.height(16.dp).padding(horizontal = 8.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                )
                 Text(
                     text =
                         if (searchQuery.isNotBlank() || !currentDatasetName.isNullOrBlank()) {

@@ -128,7 +128,7 @@ fun DataTableRow(
     val textStyle = if (isHeader) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium
     val color = if (isHeader) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
 
-    val verticalPadding = Dimens.paddingSmall
+    val verticalPadding = if (isHeader) Dimens.paddingExtraSmall else Dimens.paddingSmall
 
     var isDraggingOver by remember { mutableStateOf(false) }
     val dragModifier =

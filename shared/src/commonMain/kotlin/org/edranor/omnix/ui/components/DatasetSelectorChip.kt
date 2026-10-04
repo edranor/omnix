@@ -80,10 +80,12 @@ fun DatasetSelectorChip(
     modifier: Modifier = Modifier,
     onSetSortQuery: ((String) -> Unit)? = null,
 ) {
-    val nonSetQuery = removeSetFilter(searchQuery)
+    val nonCascadingQuery = removeCascadingFilters(searchQuery)
     val setToken = extractSetToken(searchQuery)
-    val currentDataset = savedDatasets.find { it.queryString == nonSetQuery && nonSetQuery.isNotEmpty() }
-    val isFilterActive = nonSetQuery.isNotBlank()
+    val countryToken = extractCountryToken(searchQuery)
+    val sectionToken = extractSectionToken(searchQuery)
+    val currentDataset = savedDatasets.find { it.queryString == nonCascadingQuery && nonCascadingQuery.isNotEmpty() }
+    val isFilterActive = nonCascadingQuery.isNotBlank()
 
     var showMenu by remember { mutableStateOf(false) }
 
@@ -180,11 +182,8 @@ fun DatasetSelectorChip(
                 },
                 onClick = {
                     showMenu = false
-                    if (setToken != null) {
-                        onSetSearchQuery(setToken)
-                    } else {
-                        onSetSearchQuery("")
-                    }
+                    val composite = combineQueryWithCascadingFilters("", countryToken, sectionToken, setToken)
+                    onSetSearchQuery(composite)
                 },
             )
 
@@ -210,12 +209,7 @@ fun DatasetSelectorChip(
                     },
                     onClick = {
                         showMenu = false
-                        val newQuery =
-                            if (setToken != null) {
-                                if (dataset.queryString.isNotBlank()) "${dataset.queryString} AND $setToken" else setToken
-                            } else {
-                                dataset.queryString
-                            }
+                        val newQuery = combineQueryWithCascadingFilters(dataset.queryString, countryToken, sectionToken, setToken)
                         onSetSearchQuery(newQuery)
                         if (dataset.sortQuery != null) {
                             onSetSortQuery?.invoke(dataset.sortQuery)

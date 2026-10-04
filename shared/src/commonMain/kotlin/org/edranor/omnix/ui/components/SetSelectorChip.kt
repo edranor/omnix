@@ -33,7 +33,6 @@ import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.AutoAwesomeMosaic
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.DropdownMenuItem
@@ -74,6 +73,8 @@ import org.edranor.omnix.feature.catalog.domain.SectionResolutionEngine
  * @param searchQuery Current search query filter string.
  * @param totalCount Current total count of items matching the active search/filters.
  * @param onSetSearchQuery Callback to update or clear the search query filter.
+ * @param selectedSetId Optional explicit active set identifier.
+ * @param onSelectSet Optional callback invoked when a set is selected or cleared.
  * @param onShowSaveSet Callback to save the current selection as a new or existing set.
  * @param modifier Optional modifier for the component.
  * @param onNavigateToSets Optional callback to navigate to the Sets management screen.
@@ -88,7 +89,9 @@ fun SetSelectorChip(
     collectibleSets: List<CollectibleSetModel>,
     searchQuery: String,
     totalCount: Long = 0L,
-    onSetSearchQuery: (String) -> Unit,
+    onSetSearchQuery: (String) -> Unit = {},
+    selectedSetId: String? = null,
+    onSelectSet: ((CollectibleSetModel?) -> Unit)? = null,
     onShowSaveSet: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     onNavigateToSets: (() -> Unit)? = null,
@@ -97,7 +100,11 @@ fun SetSelectorChip(
     availableSections: List<CatalogSectionModel> = emptyList(),
     sectionResolutionEngine: SectionResolutionEngine = SectionResolutionEngine(),
 ) {
-    val currentSet = findActiveSet(collectibleSets, searchQuery)
+    val currentSet =
+        remember(collectibleSets, selectedSetId, searchQuery) {
+            collectibleSets.find { it.id == selectedSetId }
+                ?: findActiveSet(collectibleSets, searchQuery)
+        }
     val isSetActive = currentSet != null
 
     val filteredSets =
@@ -153,12 +160,7 @@ fun SetSelectorChip(
             BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
         }
 
-    val labelText =
-        if (currentSet != null) {
-            "Set: ${currentSet.name} (${currentSet.memberItemsCount})"
-        } else {
-            "All Sets"
-        }
+    val labelText = currentSet?.name ?: "All Sets"
 
     val tooltipText =
         if (currentSet != null) {
@@ -190,7 +192,7 @@ fun SetSelectorChip(
                         Modifier
                             .clip(RoundedCornerShape(16.dp))
                             .clickable { showMenu = true }
-                            .padding(start = 10.dp, end = if (isSetActive) 4.dp else 8.dp),
+                            .padding(start = 10.dp, end = 8.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Folder,
@@ -205,22 +207,6 @@ fun SetSelectorChip(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
-                    if (isSetActive) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .size(20.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { clearSetFilter(searchQuery, currentSet, onSetSearchQuery) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Close,
-                                contentDescription = "Clear set filter",
-                                modifier = Modifier.size(14.dp),
-                            )
-                        }
-                    }
                     Icon(
                         imageVector = Icons.Outlined.ArrowDropDown,
                         contentDescription = "Select set",
@@ -255,7 +241,11 @@ fun SetSelectorChip(
                 onClick = {
                     showMenu = false
                     searchFilter = ""
-                    clearSetFilter(searchQuery, currentSet, onSetSearchQuery)
+                    if (onSelectSet != null) {
+                        onSelectSet(null)
+                    } else {
+                        clearSetFilter(searchQuery, currentSet, onSetSearchQuery)
+                    }
                 },
             )
 
@@ -307,7 +297,11 @@ fun SetSelectorChip(
                     onClick = {
                         showMenu = false
                         searchFilter = ""
-                        applySetFilter(searchQuery, set.name, onSetSearchQuery)
+                        if (onSelectSet != null) {
+                            onSelectSet(set)
+                        } else {
+                            applySetFilter(searchQuery, set.name, onSetSearchQuery)
+                        }
                     },
                 )
             }
@@ -350,13 +344,15 @@ fun SetSelectorChip(
 }
 
 internal fun extractSetToken(query: String): String? {
-    val setRegex = Regex("(set|set_id):\\s*(\"[^\"]*\"|\\S+)", RegexOption.IGNORE_CASE)
+    val setRegex =
+        Regex("(set|set_name|set\\.name|set_id|set\\.id)\\s*[:=]\\s*(\"[^\"]*\"|'[^']*'|\\S+)", RegexOption.IGNORE_CASE)
     return setRegex.find(query)?.value
 }
 
 internal fun removeSetFilter(query: String): String {
     if (query.isBlank()) return ""
-    val setRegex = Regex("(set|set_id):\\s*(\"[^\"]*\"|\\S+)", RegexOption.IGNORE_CASE)
+    val setRegex =
+        Regex("(set|set_name|set\\.name|set_id|set\\.id)\\s*[:=]\\s*(\"[^\"]*\"|'[^']*'|\\S+)", RegexOption.IGNORE_CASE)
     var updated = query.replace(setRegex, "").trim()
     var prev: String
     do {

@@ -91,6 +91,7 @@ class CountryGroupsViewModelTest {
                 CountryGroupModel(
                     id = "grp_test",
                     name = "Test Group",
+                    displayName = "TG",
                     code = "TG",
                     memberCountryIds = listOf("co_gb"),
                 )
@@ -99,6 +100,7 @@ class CountryGroupsViewModelTest {
             val groups = viewModel.groups.first()
             assertEquals(1, groups.size)
             assertEquals("Test Group", groups[0].name)
+            assertEquals("TG", groups[0].displayName)
             assertEquals(listOf("co_gb"), groups[0].memberCountryIds)
         }
 

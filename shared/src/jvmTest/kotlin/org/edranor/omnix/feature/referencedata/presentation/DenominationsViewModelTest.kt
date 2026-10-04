@@ -123,6 +123,151 @@ class DenominationsViewModelTest {
         }
 
     @Test
+    fun testCreateDenomination() =
+        runTest {
+            val ukId = countriesRepository.getOrCreateCountry("Great Britain", "GB", "UK")
+            viewModel.processIntent(DenominationsViewModel.Intent.SetAddingDenomination(true))
+            assertEquals(true, viewModel.state.value.isAddingDenomination)
+
+            viewModel.processIntent(
+                DenominationsViewModel.Intent.CreateDenomination(
+                    countryId = ukId,
+                    name = "d - British penny (old)",
+                    symbol = "d",
+                    displayName = "Penny",
+                    isSymbolPrefix = false,
+                    baseMultiplier = 1.0,
+                ),
+            )
+            advanceUntilIdle()
+
+            assertEquals(false, viewModel.state.value.isAddingDenomination)
+            val denoms = viewModel.denominations.first { it.isNotEmpty() }
+            val created = denoms.find { it.name == "d - British penny (old)" }
+            assertNotNull(created)
+            assertEquals(ukId, created.countryId)
+            assertEquals("d", created.symbol)
+            assertEquals("Penny", created.displayName)
+        }
+
+    @Test
+    fun testUpdateDetails_withCountryChange() =
+        runTest {
+            val maId = countriesRepository.getOrCreateCountry("Morocco Agencies", "MA", "Morocco")
+            val gbId = countriesRepository.getOrCreateCountry("Great Britain", "GB", "UK")
+
+            // Denomination initially assigned to Morocco Agencies
+            val dId = countriesRepository.getOrCreateDenomination(maId, "d - British penny (old)", "d")
+            advanceUntilIdle()
+
+            val initial = viewModel.denominations.first { it.isNotEmpty() }[0]
+            assertEquals(maId, initial.countryId)
+
+            // User edits country to Great Britain
+            viewModel.processIntent(
+                DenominationsViewModel.Intent.UpdateDetails(
+                    denominationId = dId,
+                    symbol = "d",
+                    displayName = "Penny",
+                    isSymbolPrefix = false,
+                    baseMultiplier = 1.0,
+                    countryId = gbId,
+                ),
+            )
+            advanceUntilIdle()
+
+            val updated = viewModel.denominations.first { it.isNotEmpty() && it[0].countryId == gbId }[0]
+            assertEquals(gbId, updated.countryId)
+            assertEquals("Penny", updated.displayName)
+        }
+
+    @Test
+    fun testUpdateDetails_withConflictingDisplayName_showsFriendlyErrorMessage() =
+        runTest {
+            val maId = countriesRepository.getOrCreateCountry("Morocco Agencies", "MA", "Morocco")
+            val gbId = countriesRepository.getOrCreateCountry("Great Britain", "GB", "UK")
+
+            // Existing denomination in Great Britain with displayName "pence"
+            val gbDenomId = countriesRepository.getOrCreateDenomination(gbId, "p - British penny", "p")
+            countriesRepository.updateDenominationDetails(gbDenomId, "p", "pence", false, 1.0)
+
+            // Denomination in Morocco Agencies with displayName "pence"
+            val maDenomId = countriesRepository.getOrCreateDenomination(maId, "d - British penny (old)", "d")
+            countriesRepository.updateDenominationDetails(maDenomId, "d", "pence", false, 1.0)
+            advanceUntilIdle()
+
+            // Attempt to move Morocco Agencies' denomination to Great Britain while keeping displayName "pence"
+            viewModel.processIntent(
+                DenominationsViewModel.Intent.UpdateDetails(
+                    denominationId = maDenomId,
+                    symbol = "d",
+                    displayName = "pence",
+                    isSymbolPrefix = false,
+                    baseMultiplier = 1.0,
+                    countryId = gbId,
+                ),
+            )
+            advanceUntilIdle()
+
+            val error = viewModel.state.value.appError
+            assertNotNull(error)
+            assertEquals(
+                "Cannot save: a denomination with display name 'pence' already exists for the selected country.",
+                error,
+            )
+        }
+
+    @Test
+    fun testCreateDenomination_withConflictingDisplayName_showsFriendlyErrorMessage() =
+        runTest {
+            val gbId = countriesRepository.getOrCreateCountry("Great Britain", "GB", "UK")
+            val gbDenomId = countriesRepository.getOrCreateDenomination(gbId, "d - British penny (old)", "d")
+            countriesRepository.updateDenominationDetails(gbDenomId, "d", "pence", false, 1.0)
+            advanceUntilIdle()
+
+            // Attempt to create another denomination for Great Britain with the same displayName "pence"
+            viewModel.processIntent(
+                DenominationsViewModel.Intent.CreateDenomination(
+                    countryId = gbId,
+                    name = "p - British penny",
+                    symbol = "p",
+                    displayName = "pence",
+                    isSymbolPrefix = false,
+                    baseMultiplier = 1.0,
+                ),
+            )
+            advanceUntilIdle()
+
+            val error = viewModel.state.value.appError
+            assertNotNull(error)
+            assertEquals(
+                "Cannot create: a denomination with display name 'pence' already exists for this country.",
+                error,
+            )
+        }
+
+    @Test
+    fun testDeleteDenomination() =
+        runTest {
+            val usId = countriesRepository.getOrCreateCountry("United States", "US", "US")
+            val d1Id = countriesRepository.getOrCreateDenomination(usId, "Cent", "c")
+            advanceUntilIdle()
+
+            val denoms = viewModel.denominations.first { it.isNotEmpty() }
+            val denom = denoms[0]
+
+            viewModel.processIntent(DenominationsViewModel.Intent.SetDeletingDenomination(denom))
+            assertEquals(denom, viewModel.state.value.deletingDenomination)
+
+            viewModel.processIntent(DenominationsViewModel.Intent.DeleteDenomination(d1Id))
+            advanceUntilIdle()
+
+            assertNull(viewModel.state.value.deletingDenomination)
+            val afterDelete = viewModel.denominations.first { it.isEmpty() }
+            assertEquals(0, afterDelete.size)
+        }
+
+    @Test
     fun testErrorHandlingFlow() =
         runTest {
             viewModel.processIntent(DenominationsViewModel.Intent.ClearError)

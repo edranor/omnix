@@ -49,6 +49,7 @@ CREATE TABLE country (
 CREATE TABLE country_group (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL UNIQUE CHECK (length(trim(name)) > 0),
+    display_name TEXT CHECK (display_name IS NULL OR length(trim(display_name)) > 0),
     code TEXT UNIQUE CHECK (code IS NULL OR length(trim(code)) > 0),
     description TEXT,
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
@@ -930,7 +931,13 @@ SELECT * FROM country_denomination ORDER BY display_name ASC, name ASC
 LIMIT :limit OFFSET :offset;
 
 updateCountryDenomination:
-UPDATE country_denomination SET symbol = ?, display_name = ?, is_symbol_prefix = ?, base_multiplier = ? WHERE id = ?;
+UPDATE country_denomination
+SET country_id = coalesce(:countryId, country_id),
+    symbol = :symbol,
+    display_name = :displayName,
+    is_symbol_prefix = :isSymbolPrefix,
+    base_multiplier = :baseMultiplier
+WHERE id = :id;
 
 getDenominationByNameAndCountry:
 SELECT * FROM country_denomination WHERE name = ? AND country_id = ? LIMIT 1;
@@ -1932,6 +1939,7 @@ CREATE TABLE catalog_section (
     id TEXT PRIMARY KEY,
     category_id TEXT NOT NULL REFERENCES category_schema(id) ON DELETE CASCADE,
     name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+    display_name TEXT CHECK (display_name IS NULL OR length(trim(display_name)) > 0),
     code TEXT,
     start_year INTEGER,
     end_year INTEGER,
@@ -2026,6 +2034,7 @@ SELECT
     co.name AS country_name,
     co.code AS country_code,
     sec.name AS section_name,
+    sec.display_name AS section_display_name,
     (SELECT COUNT(*) FROM collectible_set_item WHERE set_id = cs.id) AS member_items_count,
     (
         SELECT COUNT(DISTINCT csi.reference_item_id)
@@ -2061,6 +2070,20 @@ WHERE s.category_id = :categoryId
   )
 ORDER BY s.sort_order ASC, s.start_year ASC, s.name ASC;
 
+getCatalogSectionsByCountryGroupAndCategory:
+SELECT DISTINCT s.*
+FROM catalog_section s
+LEFT JOIN catalog_section_country sc ON s.id = sc.section_id
+LEFT JOIN catalog_section_country_group scg ON s.id = scg.section_id
+LEFT JOIN country_group_member cgm ON sc.country_id = cgm.country_id
+WHERE s.category_id = :categoryId
+  AND (
+    s.applies_to_all_countries = 1
+    OR scg.group_id = :groupId
+    OR cgm.group_id = :groupId
+  )
+ORDER BY s.sort_order ASC, s.start_year ASC, s.name ASC;
+
 getCatalogSectionsByCategory:
 SELECT * FROM catalog_section
 WHERE category_id = :categoryId
@@ -2084,13 +2107,13 @@ WHERE section_id = ?;
 
 insertCatalogSection:
 INSERT INTO catalog_section (
-    id, category_id, name, code, start_year, end_year,
+    id, category_id, name, display_name, code, start_year, end_year,
     sort_order, section_type, description, applies_to_all_countries
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 updateCatalogSection:
 UPDATE catalog_section
-SET category_id = ?, name = ?, code = ?, start_year = ?,
+SET category_id = ?, name = ?, display_name = ?, code = ?, start_year = ?,
     end_year = ?, sort_order = ?, section_type = ?, description = ?,
     applies_to_all_countries = ?
 WHERE id = ?;
@@ -2121,12 +2144,12 @@ SELECT * FROM country_group
 WHERE id = ?;
 
 insertCountryGroup:
-INSERT OR REPLACE INTO country_group (id, name, code, description)
-VALUES (?, ?, ?, ?);
+INSERT OR REPLACE INTO country_group (id, name, display_name, code, description)
+VALUES (?, ?, ?, ?, ?);
 
 updateCountryGroup:
 UPDATE country_group
-SET name = ?, code = ?, description = ?
+SET name = ?, display_name = ?, code = ?, description = ?
 WHERE id = ?;
 
 deleteCountryGroup:

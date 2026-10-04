@@ -41,6 +41,17 @@ interface CatalogSectionRepository {
     ): Flow<List<CatalogSectionModel>>
 
     /**
+     * Observes catalog sections for a specific country group and category.
+     *
+     * @param groupId Country group identifier.
+     * @param categoryId Category identifier.
+     */
+    fun getSectionsByCountryGroupAndCategory(
+        groupId: String,
+        categoryId: String,
+    ): Flow<List<CatalogSectionModel>>
+
+    /**
      * Observes catalog sections for a specific category.
      *
      * @param categoryId Category identifier.

@@ -234,19 +234,19 @@ fun ReferenceItemDetailsScreen(
 
     Scaffold(
         bottomBar = {
-            val nonSetQuery = org.edranor.omnix.ui.components.removeSetFilter(searchQuery)
+            val nonCascadingQuery = org.edranor.omnix.ui.components.removeCascadingFilters(searchQuery)
             val currentDataset =
                 savedDatasets.find { dataset ->
-                    if (nonSetQuery.isNotEmpty()) {
-                        dataset.queryString == nonSetQuery && (dataset.sortQuery.isNullOrEmpty() || dataset.sortQuery == sortQuery)
+                    if (nonCascadingQuery.isNotEmpty()) {
+                        dataset.queryString == nonCascadingQuery && (dataset.sortQuery.isNullOrEmpty() || dataset.sortQuery == sortQuery)
                     } else if (sortQuery.isNotEmpty()) {
                         dataset.queryString.isEmpty() && dataset.sortQuery == sortQuery
                     } else {
                         false
                     }
                 } ?: savedDatasets.find { dataset ->
-                    if (nonSetQuery.isNotEmpty()) {
-                        dataset.queryString == nonSetQuery
+                    if (nonCascadingQuery.isNotEmpty()) {
+                        dataset.queryString == nonCascadingQuery
                     } else {
                         false
                     }

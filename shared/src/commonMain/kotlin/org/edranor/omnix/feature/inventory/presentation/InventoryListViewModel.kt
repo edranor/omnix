@@ -47,13 +47,11 @@ import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.inventory.domain.LocationModel
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
+import org.edranor.omnix.feature.referencedata.domain.CountryGroupModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository
-import org.edranor.omnix.ui.components.extractCountryToken
-import org.edranor.omnix.ui.components.extractSectionToken
-import org.edranor.omnix.ui.components.findActiveCountry
-import org.edranor.omnix.ui.components.findActiveSection
+import org.edranor.omnix.feature.referencedata.domain.repository.CountryGroupRepository
 import org.edranor.omnix.ui.components.removeCountryFilter
 import org.edranor.omnix.ui.components.removeSectionFilter
 import org.edranor.omnix.ui.components.removeSetFilter
@@ -66,9 +64,12 @@ import org.edranor.omnix.ui.components.removeSetFilter
  * @property categories All available category definitions.
  * @property activeCategoryId ID of the currently active category filter.
  * @property selectedCountryId ID of the currently active country filter, or null if all countries.
+ * @property selectedCountryGroupId ID of the currently active country group filter, or null if all groups.
  * @property selectedSectionId ID of the currently active catalog section filter, or null if all sections.
+ * @property selectedSetId Identifier of the currently selected set filter, or null if all sets.
  * @property catalogSections Available catalog sections for the active category and country.
  * @property countries Available countries for filtering.
+ * @property countryGroups Available country groups for filtering.
  * @property sortQuery Order-by clause for sorting results.
  * @property refreshTrigger Monotonically increasing counter to trigger query re-executions.
  * @property dynamicDetails Discovered dynamic schema attribute keys across items in the active category.
@@ -84,9 +85,12 @@ data class InventoryListViewState(
     val categories: List<CategoryModel> = emptyList(),
     val activeCategoryId: String? = null,
     val selectedCountryId: String? = null,
+    val selectedCountryGroupId: String? = null,
     val selectedSectionId: String? = null,
+    val selectedSetId: String? = null,
     val catalogSections: List<CatalogSectionModel> = emptyList(),
     val countries: List<CountryModel> = emptyList(),
+    val countryGroups: List<CountryGroupModel> = emptyList(),
     val sortQuery: String = "",
     val refreshTrigger: Int = 0,
     val dynamicDetails: List<String> = emptyList(),
@@ -116,7 +120,9 @@ data class InventoryListViewState(
  * @param countriesRepository Optional repository for querying countries.
  * @param catalogSectionRepository Optional repository for querying catalog sections.
  * @param sectionResolutionEngine Engine for resolving collectible set section memberships.
+ * @param countryGroupRepository Optional repository for querying country groups.
  */
+@Suppress("TooManyFunctions")
 class InventoryListViewModel(
     private val repository: InventoryRepository,
     private val categoriesRepository: CategoriesRepository,
@@ -136,6 +142,7 @@ class InventoryListViewModel(
     private val countriesRepository: CountriesRepository? = null,
     private val catalogSectionRepository: CatalogSectionRepository? = null,
     private val sectionResolutionEngine: SectionResolutionEngine = SectionResolutionEngine(),
+    private val countryGroupRepository: CountryGroupRepository? = null,
 ) : ViewModel() {
     private val imageRepository: ImageRepository? = imageRepository
     private val savedDatasetsRepository: SavedDatasetsRepository? = savedDatasetsRepository
@@ -204,28 +211,67 @@ class InventoryListViewModel(
     init {
         viewModelScope.launch {
             categoriesRepository.getAllCategories().collect { cats ->
-                _state.value = _state.value.copy(categories = cats)
-                if (_state.value.activeCategoryId == null && cats.isNotEmpty()) {
+                _state.update { it.copy(categories = cats) }
+                val currentCat = _state.value.activeCategoryId
+                if (cats.size == 1) {
+                    val singleCat = cats.first().id
+                    if (currentCat != singleCat) {
+                        processIntent(
+                            InventoryListViewModel.Intent.SetActiveCategory(singleCat),
+                        )
+                    }
+                } else if (cats.isEmpty()) {
+                    if (currentCat != null) {
+                        processIntent(
+                            InventoryListViewModel.Intent.SetActiveCategory(null),
+                        )
+                    }
+                } else if (currentCat == null) {
                     processIntent(
-                        org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel.Intent.SetActiveCategory(cats.first().id),
+                        InventoryListViewModel.Intent.SetActiveCategory(cats.first().id),
                     )
                 }
             }
         }
         viewModelScope.launch {
-            countriesRepository?.getAllCountries(limit = 1000, offset = 0)?.collect { countryList ->
-                _state.update { it.copy(countries = countryList) }
+            combine(
+                countriesRepository?.getAllCountries(limit = 1000, offset = 0) ?: flowOf(emptyList()),
+                countryGroupRepository?.getAllGroups() ?: flowOf(emptyList()),
+            ) { countryList, groupList ->
+                Pair(countryList, groupList)
+            }.collect { (countryList, groupList) ->
+                _state.update { it.copy(countries = countryList, countryGroups = groupList) }
+                if (countryList.size == 1 && groupList.isEmpty()) {
+                    val single = countryList.first()
+                    if (_state.value.selectedCountryId != single.id && _state.value.selectedCountryGroupId == null) {
+                        processIntent(InventoryListViewModel.Intent.SelectCountry(single))
+                    }
+                } else if (countryList.isEmpty() && groupList.isEmpty()) {
+                    if (_state.value.selectedCountryId != null || _state.value.selectedCountryGroupId != null) {
+                        processIntent(InventoryListViewModel.Intent.SelectCountry(null))
+                    }
+                } else {
+                    if (_state.value.selectedCountryId != null && countryList.none { it.id == _state.value.selectedCountryId }) {
+                        processIntent(InventoryListViewModel.Intent.SelectCountry(null))
+                    }
+                    if (_state.value.selectedCountryGroupId != null && groupList.none { it.id == _state.value.selectedCountryGroupId }) {
+                        processIntent(InventoryListViewModel.Intent.SelectCountryGroup(null))
+                    }
+                }
             }
         }
         viewModelScope.launch {
             combine(
                 _state.map { it.activeCategoryId }.distinctUntilChanged(),
                 _state.map { it.selectedCountryId }.distinctUntilChanged(),
-            ) { catId, countryId -> catId to countryId }
-                .flatMapLatest { (catId, countryId) ->
+                _state.map { it.selectedCountryGroupId }.distinctUntilChanged(),
+            ) { catId, countryId, groupId -> Triple(catId, countryId, groupId) }
+                .flatMapLatest { (catId, countryId, groupId) ->
                     when {
                         countryId != null && catId != null ->
                             catalogSectionRepository?.getSectionsByCountryAndCategory(countryId, catId) ?: flowOf(emptyList())
+                        groupId != null && catId != null ->
+                            catalogSectionRepository?.getSectionsByCountryGroupAndCategory(groupId, catId) ?: flowOf(emptyList())
                         catId != null ->
                             catalogSectionRepository?.getSectionsByCategory(catId) ?: flowOf(emptyList())
                         else ->
@@ -233,7 +279,29 @@ class InventoryListViewModel(
                     }
                 }.collect { sections ->
                     _state.update { it.copy(catalogSections = sections) }
+                    if (sections.size == 1) {
+                        val singleSection = sections.first()
+                        if (_state.value.selectedSectionId != singleSection.id) {
+                            processIntent(InventoryListViewModel.Intent.SelectSection(singleSection))
+                        }
+                    } else if (sections.isEmpty()) {
+                        if (_state.value.selectedSectionId != null) {
+                            processIntent(InventoryListViewModel.Intent.SelectSection(null))
+                        }
+                    } else {
+                        if (_state.value.selectedSectionId != null && sections.none { it.id == _state.value.selectedSectionId }) {
+                            processIntent(InventoryListViewModel.Intent.SelectSection(null))
+                        }
+                    }
                 }
+        }
+        viewModelScope.launch {
+            collectibleSets.collect { sets ->
+                val currentSetId = _state.value.selectedSetId
+                if (currentSetId != null && sets.none { it.id == currentSetId }) {
+                    processIntent(InventoryListViewModel.Intent.SelectSet(null))
+                }
+            }
         }
         viewModelScope.launch {
             settingsRepository.activeDatabaseName.collect { dbName ->
@@ -397,12 +465,12 @@ class InventoryListViewModel(
      * Observable state flow representing the total number of inventory items matching current filters.
      */
     val totalItems: StateFlow<Long> =
-        _state.map { Pair(it.searchQuery, it.activeCategoryId) to it.refreshTrigger }
+        _state.map { it.toEffectiveScope() to it.refreshTrigger }
             .distinctUntilChanged()
             .map { it.first }
-            .flatMapLatest { (query, categoryId) ->
+            .flatMapLatest { scope ->
                 flow {
-                    val count = getMatchCount(query, categoryId)
+                    val count = getMatchCount(scope.toEffectiveQuery(), scope.categoryId)
                     emit(count)
                 }
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0L)
@@ -413,20 +481,21 @@ class InventoryListViewModel(
     @OptIn(ExperimentalCoroutinesApi::class)
     val items: kotlinx.coroutines.flow.Flow<List<InventoryItemDetailsModel>> =
         _state.map {
-            org.edranor.omnix.domain.query.SortQueryState(it.searchQuery, 0, it.activeCategoryId, it.sortQuery) to it.refreshTrigger
-        }.distinctUntilChanged().map { it.first }.flatMapLatest { queryState ->
+            Triple(it.toEffectiveScope(), it.sortQuery, it.refreshTrigger)
+        }.distinctUntilChanged().flatMapLatest { (scope, sortQuery, _) ->
             _state.value = _state.value.copy(currentPage = 0)
+            val effectiveQuery = scope.toEffectiveQuery()
             _state.map { it.currentPage }.distinctUntilChanged().map { page ->
                 val offset = page * pageSize
 
                 val newItems =
                     try {
                         repository.searchInventoryItemsPaged(
-                            queryState.query,
+                            effectiveQuery,
                             pageSize,
                             offset,
-                            queryState.categoryId,
-                            queryState.sortQuery,
+                            scope.categoryId,
+                            sortQuery,
                         )
                     } catch (e: kotlinx.coroutines.CancellationException) {
                         throw e
@@ -453,6 +522,75 @@ class InventoryListViewModel(
             0L
         }
     }
+
+    /** Returns total matching items count for the query within the active category and cascading scopes. */
+    suspend fun getMatchCount(query: String): Long {
+        val s = _state.value
+        val effective =
+            InventoryEffectiveScope(
+                query,
+                s.activeCategoryId,
+                s.selectedCountryId,
+                s.selectedCountryGroupId,
+                s.selectedSectionId,
+                s.selectedSetId,
+            ).toEffectiveQuery()
+        return getMatchCount(effective, s.activeCategoryId)
+    }
+
+    /**
+     * Scoping parameters combined with free-text search to form the effective query for the inventory repository.
+     */
+    internal data class InventoryEffectiveScope(
+        val query: String,
+        val categoryId: String?,
+        val countryId: String?,
+        val countryGroupId: String?,
+        val sectionId: String?,
+        val setId: String?,
+    ) {
+        fun toEffectiveQuery(): String {
+            var baseQuery = query.trim()
+            val tokens = mutableListOf<String>()
+
+            if (countryId != null) {
+                baseQuery = org.edranor.omnix.ui.components.removeCountryFilter(baseQuery)
+                tokens.add("country_id:\"$countryId\"")
+            } else if (countryGroupId != null) {
+                baseQuery = org.edranor.omnix.ui.components.removeCountryFilter(baseQuery)
+                tokens.add("country_group_id:\"$countryGroupId\"")
+            }
+
+            if (sectionId != null) {
+                baseQuery = org.edranor.omnix.ui.components.removeSectionFilter(baseQuery)
+                tokens.add("section_id:\"$sectionId\"")
+            }
+
+            if (setId != null) {
+                baseQuery = org.edranor.omnix.ui.components.removeSetFilter(baseQuery)
+                tokens.add("set_id:\"$setId\"")
+            }
+
+            if (baseQuery.isNotBlank()) {
+                tokens.add(0, if (tokens.isEmpty()) baseQuery else "($baseQuery)")
+            }
+
+            return tokens.joinToString(" AND ")
+        }
+    }
+
+    internal fun InventoryListViewState.toEffectiveScope(): InventoryEffectiveScope =
+        InventoryEffectiveScope(
+            query = searchQuery,
+            categoryId = activeCategoryId,
+            countryId = selectedCountryId,
+            countryGroupId = selectedCountryGroupId,
+            sectionId = selectedSectionId,
+            setId = selectedSetId,
+        )
+
+    /** Returns effective scoped search query combining ad-hoc query with active cascading filters. */
+    fun getEffectiveSearchQuery(): String = _state.value.toEffectiveScope().toEffectiveQuery()
 
     /**
      * User intents supported by [InventoryListViewModel].
@@ -506,8 +644,14 @@ class InventoryListViewModel(
         /** Sets the active country filter. */
         data class SelectCountry(val country: CountryModel?) : Intent
 
+        /** Sets the active country group filter. */
+        data class SelectCountryGroup(val countryGroup: CountryGroupModel?) : Intent
+
         /** Sets the active catalog section filter. */
         data class SelectSection(val section: CatalogSectionModel?) : Intent
+
+        /** Sets the active collectible set filter. */
+        data class SelectSet(val set: CollectibleSetModel?) : Intent
 
         /** Deletes an individual inventory item by ID. */
         data class DeleteInventoryItem(
@@ -577,8 +721,14 @@ class InventoryListViewModel(
         /** Updates selected country ID in state. */
         data class CountrySelected(val countryId: String?) : Action
 
+        /** Updates selected country group ID in state. */
+        data class CountryGroupSelected(val countryGroupId: String?) : Action
+
         /** Updates selected section ID in state. */
         data class SectionSelected(val sectionId: String?) : Action
+
+        /** Updates selected set ID in state. */
+        data class SetSelected(val setId: String?) : Action
     }
 
     /**
@@ -587,9 +737,19 @@ class InventoryListViewModel(
     fun selectCountry(country: CountryModel?) = processIntent(Intent.SelectCountry(country))
 
     /**
+     * Sets the active country group filter, resetting country, section, and set cascading selections.
+     */
+    fun selectCountryGroup(countryGroup: CountryGroupModel?) = processIntent(Intent.SelectCountryGroup(countryGroup))
+
+    /**
      * Sets the active catalog section filter, resetting set cascading selections.
      */
     fun selectSection(section: CatalogSectionModel?) = processIntent(Intent.SelectSection(section))
+
+    /**
+     * Sets the active collectible set filter.
+     */
+    fun selectSet(set: CollectibleSetModel?) = processIntent(Intent.SelectSet(set))
 
     /** Persists a catalog section and selects it. */
     fun saveSection(section: CatalogSectionModel) {
@@ -601,42 +761,31 @@ class InventoryListViewModel(
     }
 
     private fun handleSelectCountry(country: CountryModel?) {
-        val newCountryId = country?.id
-        val currentQuery = _state.value.searchQuery
-        var newQuery = removeSetFilter(removeSectionFilter(removeCountryFilter(currentQuery)))
-        if (country != null) {
-            val countryToken = "country:\"${country.name}\""
-            newQuery = if (newQuery.isBlank()) countryToken else "$newQuery AND $countryToken"
-        }
-        _state.value = reduce(_state.value, Action.CountrySelected(newCountryId))
-        _state.value = reduce(_state.value, Action.SectionSelected(null))
-        processIntent(Intent.SetSearchQuery(newQuery))
+        _state.value = reduce(_state.value, Action.CountrySelected(country?.id))
+    }
+
+    private fun handleSelectCountryGroup(countryGroup: CountryGroupModel?) {
+        _state.value = reduce(_state.value, Action.CountryGroupSelected(countryGroup?.id))
     }
 
     private fun handleSelectSection(section: CatalogSectionModel?) {
-        val newSectionId = section?.id
-        val currentQuery = _state.value.searchQuery
-        var newQuery = removeSetFilter(removeSectionFilter(currentQuery))
-        if (section != null) {
-            val sectionToken = "section:\"${section.name}\""
-            newQuery = if (newQuery.isBlank()) sectionToken else "$newQuery AND $sectionToken"
-        }
-        _state.value = reduce(_state.value, Action.SectionSelected(newSectionId))
-        processIntent(Intent.SetSearchQuery(newQuery))
+        _state.value = reduce(_state.value, Action.SectionSelected(section?.id))
+    }
+
+    private fun handleSelectSet(set: CollectibleSetModel?) {
+        val newSetId = set?.id
+        _state.value = reduce(_state.value, Action.SetSelected(newSetId))
     }
 
     private fun handleSetActiveCategory(categoryId: String?) {
         if (_state.value.activeCategoryId != categoryId) {
-            val currentQuery = _state.value.searchQuery
-            val cleanedQuery = removeSetFilter(removeSectionFilter(removeCountryFilter(currentQuery)))
             _state.value =
                 reduce(_state.value, Action.ActiveCategoryUpdated(categoryId)).copy(
                     selectedCountryId = null,
+                    selectedCountryGroupId = null,
                     selectedSectionId = null,
+                    selectedSetId = null,
                 )
-            if (cleanedQuery != currentQuery) {
-                processIntent(Intent.SetSearchQuery(cleanedQuery))
-            }
         }
     }
 
@@ -651,7 +800,9 @@ class InventoryListViewModel(
             is Intent.SetPage -> _state.value = reduce(_state.value, Action.PageUpdated(intent.page))
             is Intent.SetActiveCategory -> handleSetActiveCategory(intent.categoryId)
             is Intent.SelectCountry -> handleSelectCountry(intent.country)
+            is Intent.SelectCountryGroup -> handleSelectCountryGroup(intent.countryGroup)
             is Intent.SelectSection -> handleSelectSection(intent.section)
+            is Intent.SelectSet -> handleSelectSet(intent.set)
             is Intent.SetSortQuery -> _state.value = reduce(_state.value, Action.SortQueryUpdated(intent.query))
             is Intent.Refresh -> _state.value = reduce(_state.value, Action.Refreshed)
             is Intent.SaveDataset -> saveDataset(intent.name, intent.query, intent.sortQuery)
@@ -717,12 +868,7 @@ class InventoryListViewModel(
                         action.query,
                         persist = false,
                     )
-                val activeCountry = findActiveCountry(state.countries, action.query)
-                val activeSection = findActiveSection(state.catalogSections, action.query)
-                state.applyQueryFilter(filter).copy(
-                    selectedCountryId = activeCountry?.id ?: (if (extractCountryToken(action.query) == null) null else state.selectedCountryId),
-                    selectedSectionId = activeSection?.id ?: (if (extractSectionToken(action.query) == null) null else state.selectedSectionId),
-                )
+                state.applyQueryFilter(filter)
             }
             is Action.PageUpdated -> {
                 val filter =
@@ -752,8 +898,26 @@ class InventoryListViewModel(
             }
             is Action.Refreshed -> state.copy(refreshTrigger = state.refreshTrigger + 1)
             is Action.DynamicDetailsDiscovered -> state.copy(dynamicDetails = action.keys)
-            is Action.CountrySelected -> state.copy(selectedCountryId = action.countryId)
-            is Action.SectionSelected -> state.copy(selectedSectionId = action.sectionId)
+            is Action.CountrySelected ->
+                state.copy(
+                    selectedCountryId = action.countryId,
+                    selectedCountryGroupId = null,
+                    selectedSectionId = null,
+                    selectedSetId = null,
+                )
+            is Action.CountryGroupSelected ->
+                state.copy(
+                    selectedCountryGroupId = action.countryGroupId,
+                    selectedCountryId = null,
+                    selectedSectionId = null,
+                    selectedSetId = null,
+                )
+            is Action.SectionSelected ->
+                state.copy(
+                    selectedSectionId = action.sectionId,
+                    selectedSetId = null,
+                )
+            is Action.SetSelected -> state.copy(selectedSetId = action.setId)
         }
     }
 
@@ -769,7 +933,7 @@ class InventoryListViewModel(
 
     private suspend fun getAllItemsForExport(): List<InventoryItemDetailsModel> {
         val catId = _state.value.activeCategoryId ?: return emptyList()
-        val query = _state.value.searchQuery
+        val query = getEffectiveSearchQuery()
         val sort = _state.value.sortQuery
         val limit = Long.MAX_VALUE
 

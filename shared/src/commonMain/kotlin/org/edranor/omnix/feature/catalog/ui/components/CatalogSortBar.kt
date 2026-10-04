@@ -110,7 +110,7 @@ fun CatalogSortBar(
         OutlinedTextField(
             value = sortQuery,
             onValueChange = onSortQueryChange,
-            modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium),
+            modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
             placeholder = { Text("Sort by field (e.g. Title ASC, Year DESC)") },
             singleLine = true,
             trailingIcon = sortTrailingIcons,
@@ -119,7 +119,7 @@ fun CatalogSortBar(
         OutlinedTextField(
             value = "",
             onValueChange = {},
-            modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium).clickable { onShowAdvancedSort() },
+            modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall).clickable { onShowAdvancedSort() },
             readOnly = true,
             enabled = false,
             colors =

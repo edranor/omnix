@@ -292,7 +292,8 @@ class ReferenceItemDetailsScreenTest {
         }
 
         // Verify dataset and category name displayed in bottom app bar
-        composeTestRule.onNodeWithText("Data: Philately | Stamps | Rare Stamps").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Database:Philately").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Stamps › Rare Stamps").assertIsDisplayed()
 
         // Verify navigation status text
         composeTestRule.onNodeWithText("2 of 5").assertIsDisplayed()
@@ -396,6 +397,7 @@ class ReferenceItemDetailsScreenTest {
         }
 
         // Verify it matches datasetDesc ("Silver Coins Descending") rather than the first matching query string datasetAsc
-        composeTestRule.onNodeWithText("Data: Numismatics | Coins | Silver Coins Descending").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Database:Numismatics").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Coins › Silver Coins Descending").assertIsDisplayed()
     }
 }

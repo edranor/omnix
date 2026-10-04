@@ -18,10 +18,12 @@
 package org.edranor.omnix.ui.components
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -96,8 +98,8 @@ class SectionSelectorChipTest {
             )
         }
 
-        composeTestRule.onNodeWithText("Section: All Sections").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Section: All Sections").performClick()
+        composeTestRule.onNodeWithText("All Sections").assertIsDisplayed()
+        composeTestRule.onNodeWithText("All Sections").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Select a country to view sections").assertIsDisplayed()
@@ -116,11 +118,11 @@ class SectionSelectorChipTest {
             )
         }
 
-        composeTestRule.onNodeWithText("Section: All Sections").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Section: All Sections").performClick()
+        composeTestRule.onNodeWithText("All Sections").assertIsDisplayed()
+        composeTestRule.onNodeWithText("All Sections").performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("All Sections").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("All Sections").assertCountEquals(2)
         composeTestRule.onNodeWithText("Definitives").assertIsDisplayed()
         composeTestRule.onNodeWithText("Commemoratives").assertIsDisplayed()
 
@@ -131,7 +133,7 @@ class SectionSelectorChipTest {
     }
 
     @Test
-    fun testSectionSelectorChip_active_showsInlineClear() {
+    fun testSectionSelectorChip_active_displaysSectionAndNoInlineClear() {
         var cleared = false
 
         composeTestRule.setContent {
@@ -143,13 +145,32 @@ class SectionSelectorChipTest {
             )
         }
 
-        composeTestRule.onNodeWithText("Section: Definitives").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("Clear section filter").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Definitives").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Clear section filter").assertDoesNotExist()
 
-        composeTestRule.onNodeWithContentDescription("Clear section filter").performClick()
+        // Clearing is done via dropdown "All Sections"
+        composeTestRule.onNodeWithText("Definitives").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("All Sections").performClick()
         composeTestRule.waitForIdle()
 
         assertEquals(true, cleared)
+    }
+
+    @Test
+    fun testSectionSelectorChip_usesDisplayNameWhenAvailable() {
+        val sectionWithDisplayName = section1.copy(displayName = "Defs")
+        composeTestRule.setContent {
+            SectionSelectorChip(
+                catalogSections = listOf(sectionWithDisplayName),
+                selectedSectionId = "sec-1",
+                selectedCountryId = "c1",
+                onSelectSection = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("Defs").assertIsDisplayed()
     }
 
     @Test
@@ -165,7 +186,7 @@ class SectionSelectorChipTest {
             )
         }
 
-        composeTestRule.onNodeWithText("Section: All Sections").performClick()
+        composeTestRule.onNodeWithText("All Sections").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Add Section...").assertIsDisplayed()
@@ -184,7 +205,7 @@ class SectionSelectorChipTest {
             )
         }
 
-        composeTestRule.onNodeWithText("Section: All Sections").performClick()
+        composeTestRule.onNodeWithText("All Sections").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Add Section...").assertDoesNotExist()
@@ -205,7 +226,7 @@ class SectionSelectorChipTest {
             )
         }
 
-        composeTestRule.onNodeWithText("Section: All Sections").performClick()
+        composeTestRule.onNodeWithText("All Sections").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Add Section...").performClick()
@@ -236,7 +257,7 @@ class SectionSelectorChipTest {
             )
         }
 
-        composeTestRule.onNodeWithText("Section: All Sections").performClick()
+        composeTestRule.onNodeWithText("All Sections").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Add Section...").performClick()
@@ -267,7 +288,7 @@ class SectionSelectorChipTest {
             )
         }
 
-        composeTestRule.onNodeWithText("Section: All Sections").performClick()
+        composeTestRule.onNodeWithText("All Sections").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Add Section...").performClick()
@@ -311,7 +332,7 @@ class SectionSelectorChipTest {
             )
         }
 
-        composeTestRule.onNodeWithText("Section: All Sections").performClick()
+        composeTestRule.onNodeWithText("All Sections").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Add Section...").performClick()

@@ -142,6 +142,7 @@ val appModule =
                 countriesRepository = getOrNull<CountriesRepository>(),
                 catalogSectionRepository = getOrNull<CatalogSectionRepository>(),
                 sectionResolutionEngine = get(),
+                countryGroupRepository = getOrNull(),
             )
         }
         factory {
@@ -246,6 +247,7 @@ val appModule =
                 countriesRepository = getOrNull<CountriesRepository>(),
                 catalogSectionRepository = getOrNull<CatalogSectionRepository>(),
                 sectionResolutionEngine = get(),
+                countryGroupRepository = getOrNull(),
             )
         }
         factory {

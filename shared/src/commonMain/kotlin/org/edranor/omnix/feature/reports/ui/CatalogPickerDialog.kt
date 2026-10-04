@@ -48,11 +48,13 @@ import org.edranor.omnix.feature.catalog.ui.components.CatalogSearchBar
 import org.edranor.omnix.feature.catalog.ui.components.CatalogSortBar
 import org.edranor.omnix.ui.components.applySetFilter
 import org.edranor.omnix.ui.components.clearSetFilter
-import org.edranor.omnix.ui.components.combineQueryWithSet
+import org.edranor.omnix.ui.components.combineQueryWithCascadingFilters
+import org.edranor.omnix.ui.components.extractCountryToken
+import org.edranor.omnix.ui.components.extractSectionToken
 import org.edranor.omnix.ui.components.extractSetToken
 import org.edranor.omnix.ui.components.findActiveSet
 import org.edranor.omnix.ui.components.pageUpDownScroll
-import org.edranor.omnix.ui.components.removeSetFilter
+import org.edranor.omnix.ui.components.removeCascadingFilters
 
 /**
  * Dialog allowing users to select items from their catalog or saved datasets to add to a report or page.
@@ -103,8 +105,13 @@ fun CatalogPickerDialog(
     val selectedIds = remember { mutableStateListOf<String>() }
     var expanded by remember { mutableStateOf(false) }
     var setExpanded by remember { mutableStateOf(false) }
-    val nonSetQuery = removeSetFilter(searchQuery)
-    val currentDataset = (if (nonSetQuery.isNotEmpty()) savedDatasets.find { it.queryString == nonSetQuery } else null) ?: selectedDataset
+    val nonCascadingQuery = removeCascadingFilters(searchQuery)
+    val currentDataset =
+        if (nonCascadingQuery.isNotEmpty()) {
+            savedDatasets.find { it.queryString == nonCascadingQuery }
+        } else {
+            null
+        } ?: selectedDataset
     val currentDatasetName = currentDataset?.name ?: "All Items"
     val currentSet = findActiveSet(collectibleSets, searchQuery)
     val currentSetName = currentSet?.name ?: "All Sets"
@@ -117,8 +124,8 @@ fun CatalogPickerDialog(
     var showAdvancedSort by remember { mutableStateOf(false) }
     val searchChips =
         remember(searchQuery) {
-            val nonSetQuery = removeSetFilter(searchQuery)
-            QueryChipHelper.parseSearchChips(nonSetQuery)
+            val cleanQuery = removeCascadingFilters(searchQuery)
+            QueryChipHelper.parseSearchChips(cleanQuery)
         }
     val sortChips =
         remember(sortQuery) {
@@ -287,15 +294,23 @@ fun CatalogPickerDialog(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 AnimatedVisibility(visible = showSearchBar) {
-                    val filterSearchQuery = removeSetFilter(searchQuery)
+                    val filterSearchQuery = removeCascadingFilters(searchQuery)
                     val setToken = extractSetToken(searchQuery)
+                    val countryToken = extractCountryToken(searchQuery)
+                    val sectionToken = extractSectionToken(searchQuery)
                     CatalogSearchBar(
                         searchQuery = filterSearchQuery,
                         searchChips = searchChips,
                         searchModeRawText = searchModeRawText,
                         onSearchModeRawTextChange = { searchModeRawText = it },
                         onSearchQueryChange = { newFilterQuery ->
-                            val compositeQuery = combineQueryWithSet(newFilterQuery, setToken)
+                            val compositeQuery =
+                                combineQueryWithCascadingFilters(
+                                    filterQuery = newFilterQuery,
+                                    countryToken = countryToken,
+                                    sectionToken = sectionToken,
+                                    setToken = setToken,
+                                )
                             onSearchQueryChange(compositeQuery)
                         },
                         onShowAdvancedSearch = { showAdvancedSearch = true },
@@ -316,19 +331,33 @@ fun CatalogPickerDialog(
                 }
 
                 if (showAdvancedSearch) {
-                    val nonSetQuery = removeSetFilter(searchQuery)
+                    val nonCascadingQuery = removeCascadingFilters(searchQuery)
                     val setToken = extractSetToken(searchQuery)
+                    val countryToken = extractCountryToken(searchQuery)
+                    val sectionToken = extractSectionToken(searchQuery)
                     AdvancedSearchDialog(
-                        initialQuery = nonSetQuery,
+                        initialQuery = nonCascadingQuery,
                         onDismissRequest = { showAdvancedSearch = false },
                         onApplyQuery = { queryStr ->
-                            val compositeQuery = combineQueryWithSet(queryStr, setToken)
+                            val compositeQuery =
+                                combineQueryWithCascadingFilters(
+                                    filterQuery = queryStr,
+                                    countryToken = countryToken,
+                                    sectionToken = sectionToken,
+                                    setToken = setToken,
+                                )
                             onSearchQueryChange(compositeQuery)
                             showAdvancedSearch = false
                         },
                         fetchSuggestions = fetchSuggestions,
                         fetchMatchCount = { query ->
-                            val compositeQuery = combineQueryWithSet(query, setToken)
+                            val compositeQuery =
+                                combineQueryWithCascadingFilters(
+                                    filterQuery = query,
+                                    countryToken = countryToken,
+                                    sectionToken = sectionToken,
+                                    setToken = setToken,
+                                )
                             fetchMatchCount?.invoke(compositeQuery) ?: 0L
                         },
                         dynamicDetailFields = effectiveDynamicDetails,

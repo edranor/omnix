@@ -109,21 +109,33 @@ class CategorySelectorChipTest {
     }
 
     @Test
-    fun testCategorySelectorChip_clearButtonClick() {
-        var selectedCatId: String? = "cat-1"
-
+    fun testCategorySelectorChip_noInlineClearButton() {
         composeTestRule.setContent {
             CategorySelectorChip(
                 categories = listOf(cat1, cat2),
                 activeCategoryId = "cat-1",
-                onSelectCategory = { selectedCatId = it },
+                onSelectCategory = {},
             )
         }
 
-        composeTestRule.onNodeWithContentDescription("Clear category filter").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("Clear category filter").performClick()
+        composeTestRule.onNodeWithContentDescription("Clear category filter").assertDoesNotExist()
+    }
+
+    @Test
+    fun testCategorySelectorChip_moreThanSevenCategories_showsSearch() {
+        val manyCats = (1..10).map { i -> CategoryModel(id = "cat-$i", name = "Category $i") }
+
+        composeTestRule.setContent {
+            CategorySelectorChip(
+                categories = manyCats,
+                activeCategoryId = null,
+                onSelectCategory = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("All Categories").performClick()
         composeTestRule.waitForIdle()
 
-        assertNull(selectedCatId)
+        composeTestRule.onNodeWithText("Search categories...").assertIsDisplayed()
     }
 }

@@ -114,7 +114,7 @@ fun CatalogSearchBar(
         OutlinedTextField(
             value = searchQuery,
             onValueChange = onSearchQueryChange,
-            modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium),
+            modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
             placeholder = { Text(stringResource(Res.string.search_by_title_or_year)) },
             singleLine = true,
             trailingIcon = trailingIcons,
@@ -123,7 +123,7 @@ fun CatalogSearchBar(
         OutlinedTextField(
             value = "",
             onValueChange = {},
-            modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingMedium).clickable { onShowAdvancedSearch() },
+            modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall).clickable { onShowAdvancedSearch() },
             readOnly = true,
             enabled = false,
             colors =

@@ -103,6 +103,7 @@ fun CreateEditSectionDialog(
             ?: "Category"
 
     var name by remember(initialSection) { mutableStateOf(initialSection?.name ?: "") }
+    var displayName by remember(initialSection) { mutableStateOf(initialSection?.displayName ?: "") }
     var code by remember(initialSection) { mutableStateOf(initialSection?.code ?: "") }
     var startYear by remember(initialSection) { mutableStateOf(initialSection?.startYear?.toString() ?: "") }
     var endYear by remember(initialSection) { mutableStateOf(initialSection?.endYear?.toString() ?: "") }
@@ -166,6 +167,14 @@ fun CreateEditSectionDialog(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text("Section Name *") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                OutlinedTextField(
+                    value = displayName,
+                    onValueChange = { displayName = it },
+                    label = { Text("Display Name (Short Name)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -293,7 +302,8 @@ fun CreateEditSectionDialog(
                             availableCountryGroups.forEach { group ->
                                 val isSelected = selectedGroupIds.contains(group.id)
                                 val count = group.memberCountryIds.size
-                                val label = if (count > 0) "${group.name} ($count)" else group.name
+                                val gName = group.displayName?.takeIf { it.isNotBlank() } ?: group.name
+                                val label = if (count > 0) "$gName ($count)" else gName
                                 FilterChip(
                                     selected = isSelected,
                                     onClick = {
@@ -413,6 +423,7 @@ fun CreateEditSectionDialog(
                             categoryId = targetCategoryId,
                             countryId = targetCountryId,
                             name = name.trim(),
+                            displayName = displayName.trim().takeIf { it.isNotBlank() },
                             code = code.trim().takeIf { it.isNotBlank() },
                             startYear = startYear.toLongOrNull(),
                             endYear = endYear.toLongOrNull(),

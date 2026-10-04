@@ -99,6 +99,14 @@ class DynamicQueryBuilder(
                     buildSectionCondition(expr.operator, expr.value, isId = true)
                     return
                 }
+                if (isCountryGroupField(expr.field)) {
+                    buildCountryGroupCondition(expr.operator, expr.value, isId = false)
+                    return
+                }
+                if (isCountryGroupIdField(expr.field)) {
+                    buildCountryGroupCondition(expr.operator, expr.value, isId = true)
+                    return
+                }
 
                 val column = mapFieldToColumn(expr.field)
                 if (column == null) {
@@ -522,6 +530,47 @@ class DynamicQueryBuilder(
         )
         binds.add(value)
         binds.add(value)
+    }
+
+    private fun isCountryGroupField(field: String): Boolean =
+        field.equals("country_group", ignoreCase = true) ||
+            field.equals("countrygroup", ignoreCase = true) ||
+            field.equals("country_group.name", ignoreCase = true) ||
+            field.equals("country_group_name", ignoreCase = true)
+
+    private fun isCountryGroupIdField(field: String): Boolean =
+        field.equals("country_group_id", ignoreCase = true) ||
+            field.equals("countrygroup_id", ignoreCase = true) ||
+            field.equals("country_group.id", ignoreCase = true)
+
+    private fun buildCountryGroupCondition(
+        operator: String,
+        value: Any,
+        isId: Boolean,
+    ) {
+        val targetCountryId =
+            if (isInventoryQuery) {
+                "(SELECT country_id FROM reference_item WHERE id = reference_item_id)"
+            } else {
+                "country_id"
+            }
+        val isNegated = operator == "!=" || operator == "<>" || operator.equals("NOT LIKE", ignoreCase = true)
+        val notClause = if (isNegated) " NOT" else ""
+        val subquery =
+            if (isId) {
+                "SELECT country_id FROM country_group_member WHERE group_id = ?"
+            } else {
+                "SELECT cgm.country_id FROM country_group_member cgm JOIN country_group cg ON cgm.group_id = cg.id WHERE cg.name = ? OR cg.display_name = ?"
+            }
+        if (isNegated) {
+            sql.append("($targetCountryId$notClause IN ($subquery) OR $targetCountryId IS NULL)")
+        } else {
+            sql.append("$targetCountryId IN ($subquery)")
+        }
+        binds.add(value)
+        if (!isId) {
+            binds.add(value)
+        }
     }
 
     private fun appendStandardCondition(

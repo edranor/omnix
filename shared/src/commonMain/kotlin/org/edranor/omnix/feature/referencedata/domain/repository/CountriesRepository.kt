@@ -192,13 +192,14 @@ interface CountriesRepository {
     ): Flow<List<DenominationModel>>
 
     /**
-     * Updates display details and multipliers for a denomination.
+     * Updates display details, optional country, and multipliers for a denomination.
      *
      * @param id Denomination ID.
      * @param symbol Currency symbol.
      * @param displayName Display format name.
      * @param isSymbolPrefix Whether symbol appears before value.
      * @param baseMultiplier Base conversion multiplier.
+     * @param countryId Optional new country ID.
      */
     fun updateDenominationDetails(
         id: String,
@@ -206,7 +207,35 @@ interface CountriesRepository {
         displayName: String?,
         isSymbolPrefix: Boolean,
         baseMultiplier: Double,
+        countryId: String? = null,
     )
+
+    /**
+     * Creates and stores a new denomination.
+     *
+     * @param countryId Country ID.
+     * @param name Original denomination name.
+     * @param symbol Currency symbol.
+     * @param displayName Display format name.
+     * @param isSymbolPrefix Whether symbol appears before value.
+     * @param baseMultiplier Base conversion multiplier.
+     * @return Created denomination model.
+     */
+    fun createDenomination(
+        countryId: String,
+        name: String,
+        symbol: String?,
+        displayName: String?,
+        isSymbolPrefix: Boolean,
+        baseMultiplier: Double,
+    ): DenominationModel
+
+    /**
+     * Deletes a denomination by ID.
+     *
+     * @param id Denomination ID.
+     */
+    fun deleteDenomination(id: String)
 
     /**
      * Creates a denomination mapping rule for imports.

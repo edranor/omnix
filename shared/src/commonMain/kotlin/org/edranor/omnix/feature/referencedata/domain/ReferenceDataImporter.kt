@@ -195,6 +195,7 @@ class ReferenceDataImporter(
                 CountryGroupModel(
                     id = groupId,
                     name = group.name,
+                    displayName = group.displayName,
                     code = group.code ?: groupId.removePrefix("group_").uppercase(),
                     description = group.description,
                     memberCountryIds = memberCountryIds,

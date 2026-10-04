@@ -22,6 +22,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,12 +32,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -83,6 +85,24 @@ fun CategorySelectorChip(
 
     val isCategoryActive = activeCategory != null
     var showMenu by remember { mutableStateOf(false) }
+    var categorySearch by remember { mutableStateOf("") }
+
+    val sortedCategories =
+        remember(categories) {
+            categories.sortedBy { it.displayName?.takeIf { d -> d.isNotBlank() } ?: it.name }
+        }
+    val visibleCategories =
+        remember(sortedCategories, categorySearch) {
+            if (categorySearch.isBlank()) {
+                sortedCategories
+            } else {
+                sortedCategories.filter {
+                    val dName = it.displayName?.takeIf { d -> d.isNotBlank() }
+                    it.name.contains(categorySearch, ignoreCase = true) ||
+                        (dName != null && dName.contains(categorySearch, ignoreCase = true))
+                }
+            }
+        }
 
     val containerColor =
         if (isCategoryActive) {
@@ -127,18 +147,18 @@ fun CategorySelectorChip(
             state = rememberTooltipState(),
         ) {
             Surface(
-                modifier =
-                    Modifier
-                        .height(32.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable { showMenu = true },
+                modifier = Modifier.height(32.dp),
                 color = containerColor,
                 contentColor = contentColor,
                 border = border,
                 shape = RoundedCornerShape(16.dp),
             ) {
                 Row(
-                    modifier = Modifier.padding(start = 10.dp, end = if (isCategoryActive) 4.dp else 8.dp),
+                    modifier =
+                        Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable { showMenu = true }
+                            .padding(start = 10.dp, end = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
@@ -154,28 +174,12 @@ fun CategorySelectorChip(
                         fontWeight = if (isCategoryActive) FontWeight.SemiBold else FontWeight.Normal,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = 160.dp),
+                        modifier = Modifier.weight(1f, fill = false),
                     )
-                    if (isCategoryActive) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .size(20.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { onSelectCategory(null) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Close,
-                                contentDescription = "Clear category filter",
-                                modifier = Modifier.size(14.dp),
-                            )
-                        }
-                    }
                     Icon(
                         imageVector = Icons.Outlined.ArrowDropDown,
                         contentDescription = "Select Category",
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(18.dp),
                         tint = if (isCategoryActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -184,7 +188,11 @@ fun CategorySelectorChip(
 
         OmnixDropdownMenu(
             expanded = showMenu,
-            onDismissRequest = { showMenu = false },
+            onDismissRequest = {
+                showMenu = false
+                categorySearch = ""
+            },
+            modifier = Modifier.widthIn(min = 240.dp, max = 360.dp),
         ) {
             DropdownMenuItem(
                 text = {
@@ -208,15 +216,28 @@ fun CategorySelectorChip(
                 },
                 onClick = {
                     showMenu = false
+                    categorySearch = ""
                     onSelectCategory(null)
                 },
             )
 
-            if (categories.isNotEmpty()) {
+            if (categories.size > 7) {
+                OutlinedTextField(
+                    value = categorySearch,
+                    onValueChange = { categorySearch = it },
+                    placeholder = { Text("Search categories...", style = MaterialTheme.typography.bodySmall) },
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                    textStyle = MaterialTheme.typography.bodySmall,
+                )
+            }
+
+            if (visibleCategories.isNotEmpty()) {
                 HorizontalDivider()
             }
 
-            categories.forEach { cat ->
+            visibleCategories.forEach { cat ->
                 val isSelected = cat.id == activeCategoryId
                 val catDisplayName = cat.displayName?.takeIf { it.isNotBlank() } ?: cat.name
                 DropdownMenuItem(
@@ -241,6 +262,7 @@ fun CategorySelectorChip(
                     },
                     onClick = {
                         showMenu = false
+                        categorySearch = ""
                         onSelectCategory(cat.id)
                     },
                 )

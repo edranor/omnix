@@ -60,6 +60,7 @@ class SectionEditorTest {
             CountryGroupModel(
                 id = "group_commonwealth",
                 name = "British Commonwealth",
+                displayName = "Commonwealth",
                 memberCountryIds = listOf("co_gb", "co_au"),
             ),
         )
@@ -71,6 +72,7 @@ class SectionEditorTest {
                 categoryId = "cat_stamps",
                 countryId = null,
                 name = "Universal Era",
+                displayName = "Universal",
                 appliesToAllCountries = true,
                 startYear = 1900,
                 endYear = 2000,
@@ -128,9 +130,11 @@ class SectionEditorTest {
         assertTrue(addClicked)
 
         // Sections and scopes are displayed
+        composeTestRule.onNodeWithText("Display Name").assertIsDisplayed()
         composeTestRule.onNodeWithText("Universal Era").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Universal").assertIsDisplayed()
         composeTestRule.onNodeWithText("KGVI Commonwealth").assertIsDisplayed()
-        composeTestRule.onNodeWithText("British Commonwealth").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Commonwealth").assertIsDisplayed()
 
         // Edit and Delete buttons are visible and functional
         composeTestRule.onAllNodesWithContentDescription("Edit").onFirst().performClick()
@@ -178,8 +182,8 @@ class SectionEditorTest {
         composeTestRule.onNodeWithText("Applies to ALL countries in Stamps").assertIsDisplayed()
 
         // Country Group chip is displayed immediately since applies to all countries defaults to off
-        composeTestRule.onNodeWithText("British Commonwealth (2)").assertIsDisplayed()
-        composeTestRule.onNodeWithText("British Commonwealth (2)").performClick()
+        composeTestRule.onNodeWithText("Commonwealth (2)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Commonwealth (2)").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Save").performClick()

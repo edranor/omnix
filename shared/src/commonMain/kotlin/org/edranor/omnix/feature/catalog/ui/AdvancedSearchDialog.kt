@@ -40,7 +40,7 @@ import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.ui.components.pageUpDownScroll
-import org.edranor.omnix.ui.components.removeSetFilter
+import org.edranor.omnix.ui.components.removeCascadingFilters
 
 /**
  * Represents a single search condition in the advanced search builder.
@@ -306,7 +306,7 @@ fun AdvancedSearchDialog(
                                             text = {
                                                 Column {
                                                     Text(filter.name, style = MaterialTheme.typography.bodyMedium)
-                                                    val cleanQuery = removeSetFilter(filter.queryString).trim()
+                                                    val cleanQuery = removeCascadingFilters(filter.queryString).trim()
                                                     if (cleanQuery.isNotBlank() && cleanQuery != filter.name) {
                                                         Text(
                                                             cleanQuery,
@@ -319,7 +319,7 @@ fun AdvancedSearchDialog(
                                             },
                                             onClick = {
                                                 filterMenuExpanded = false
-                                                val cleanQuery = removeSetFilter(filter.queryString)
+                                                val cleanQuery = removeCascadingFilters(filter.queryString)
                                                 val parsed = SearchBuilderHelper.parseQueryToConditions(cleanQuery, fieldGroups)
                                                 conditions = SearchBuilderHelper.appendConditions(conditions, parsed)
                                             },

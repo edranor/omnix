@@ -26,6 +26,7 @@ import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -838,25 +839,252 @@ class CatalogViewModelTest {
             viewModel.selectCountry(uk)
             assertEquals("c-uk", viewModel.state.value.selectedCountryId)
             kotlin.test.assertNull(viewModel.state.value.selectedSectionId)
-            assertEquals("country:\"United Kingdom\"", viewModel.state.value.searchQuery)
+            assertEquals("", viewModel.state.value.searchQuery)
+            assertEquals("country_id:\"c-uk\"", viewModel.getEffectiveSearchQuery())
+            assertTrue(viewModel.state.value.searchChips.isEmpty())
 
             // Select Section
             viewModel.selectSection(section)
             assertEquals("c-uk", viewModel.state.value.selectedCountryId)
             assertEquals("sec-1", viewModel.state.value.selectedSectionId)
-            assertTrue(viewModel.state.value.searchQuery.contains("country:\"United Kingdom\""))
-            assertTrue(viewModel.state.value.searchQuery.contains("section:\"Definitives\""))
+            assertEquals("", viewModel.state.value.searchQuery)
+            assertEquals("country_id:\"c-uk\" AND section_id:\"sec-1\"", viewModel.getEffectiveSearchQuery())
+            assertTrue(viewModel.state.value.searchChips.isEmpty())
 
             // Switching to France cascades and resets section & set
             viewModel.selectCountry(france)
             assertEquals("c-fr", viewModel.state.value.selectedCountryId)
             kotlin.test.assertNull(viewModel.state.value.selectedSectionId)
-            assertEquals("country:\"France\"", viewModel.state.value.searchQuery)
+            assertEquals("", viewModel.state.value.searchQuery)
+            assertEquals("country_id:\"c-fr\"", viewModel.getEffectiveSearchQuery())
 
             // Clearing country resets country
             viewModel.selectCountry(null)
             kotlin.test.assertNull(viewModel.state.value.selectedCountryId)
             kotlin.test.assertNull(viewModel.state.value.selectedSectionId)
             assertEquals("", viewModel.state.value.searchQuery)
+            assertEquals("", viewModel.getEffectiveSearchQuery())
+        }
+
+    @Test
+    fun testCatalogViewModel_countryGroupSelectionAndCascading() =
+        runTest(testDispatcher) {
+            val viewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    exportUseCases = null,
+                    searchUseCases = null,
+                    imageManagementUseCases = null,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
+                )
+
+            val commonwealth =
+                org.edranor.omnix.feature.referencedata.domain.CountryGroupModel(
+                    id = "g-cw",
+                    name = "British Commonwealth",
+                    displayName = "Commonwealth",
+                )
+            val uk = org.edranor.omnix.feature.referencedata.domain.CountryModel("c-uk", "United Kingdom", "GB", "United Kingdom")
+
+            // Select country group
+            viewModel.selectCountryGroup(commonwealth)
+            assertEquals("g-cw", viewModel.state.value.selectedCountryGroupId)
+            kotlin.test.assertNull(viewModel.state.value.selectedCountryId)
+            kotlin.test.assertNull(viewModel.state.value.selectedSectionId)
+            assertEquals("", viewModel.state.value.searchQuery)
+            assertEquals("country_group_id:\"g-cw\"", viewModel.getEffectiveSearchQuery())
+
+            // Selecting a country clears the group and sets the country
+            viewModel.selectCountry(uk)
+            assertEquals("c-uk", viewModel.state.value.selectedCountryId)
+            kotlin.test.assertNull(viewModel.state.value.selectedCountryGroupId)
+            assertEquals("", viewModel.state.value.searchQuery)
+            assertEquals("country_id:\"c-uk\"", viewModel.getEffectiveSearchQuery())
+
+            // Selecting group again clears the country
+            viewModel.selectCountryGroup(commonwealth)
+            assertEquals("g-cw", viewModel.state.value.selectedCountryGroupId)
+            kotlin.test.assertNull(viewModel.state.value.selectedCountryId)
+            assertEquals("", viewModel.state.value.searchQuery)
+            assertEquals("country_group_id:\"g-cw\"", viewModel.getEffectiveSearchQuery())
+
+            // Clearing group resets
+            viewModel.selectCountryGroup(null)
+            kotlin.test.assertNull(viewModel.state.value.selectedCountryGroupId)
+            assertEquals("", viewModel.state.value.searchQuery)
+            assertEquals("", viewModel.getEffectiveSearchQuery())
+        }
+
+    @Test
+    fun testCatalogViewModel_autoSelectionWhenCountIsOne() =
+        runTest(testDispatcher) {
+            database.collectiblesQueries.insertCategory("cat_stamps", "stamps", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co_gb", "Great Britain", "GB", "United Kingdom")
+            database.collectiblesQueries.insertReferenceItem(
+                id = "item_1",
+                category_id = "cat_stamps",
+                country_id = "co_gb",
+                title = "Penny Black",
+                issue_year = 1840,
+                issue_date = "1840-05-06",
+                issue_date_num = 18400506,
+                face_value = "1d",
+                face_value_num = 1.0,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = "{}",
+            )
+            database.collectiblesQueries.insertCollectibleSet(
+                id = "set_1",
+                category_id = "cat_stamps",
+                country_id = "co_gb",
+                section_id = "sec_1",
+                name = "1935 Jubilee",
+                code = null,
+                set_type = "DEFINITIVE",
+                description = null,
+                start_year = 1935L,
+                end_year = 1935L,
+                expected_items_count = 4L,
+                is_auto_discovered = 0L,
+            )
+
+            val countriesRepo = org.edranor.omnix.feature.referencedata.data.CountriesRepository(database, testDispatcher)
+            val sectionRepo = org.edranor.omnix.feature.catalog.data.CatalogSectionRepositoryImpl(database, testDispatcher)
+            val setRepo = org.edranor.omnix.feature.catalog.data.CollectibleSetRepository(database, testDispatcher)
+
+            sectionRepo.saveSection(
+                org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(
+                    id = "sec_1",
+                    categoryId = "cat_stamps",
+                    countryId = "co_gb",
+                    name = "KGVI",
+                    sortOrder = 0L,
+                ),
+            )
+
+            val viewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    countriesRepository = countriesRepo,
+                    catalogSectionRepository = sectionRepo,
+                    setRepository = setRepo,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
+                )
+            advanceUntilIdle()
+
+            assertEquals("cat_stamps", viewModel.state.value.activeCategoryId)
+            assertEquals("co_gb", viewModel.state.value.selectedCountryId)
+            assertEquals("sec_1", viewModel.state.value.selectedSectionId)
+            assertEquals("", viewModel.state.value.searchQuery)
+            assertTrue(viewModel.state.value.searchChips.isEmpty())
+            assertEquals("country_id:\"co_gb\" AND section_id:\"sec_1\"", viewModel.getEffectiveSearchQuery())
+        }
+
+    @Test
+    fun testCatalogViewModel_selectingCountryFiltersListAndCount() =
+        runTest(testDispatcher) {
+            database.collectiblesQueries.insertCategory("cat_stamps", "stamps", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co_gb", "Great Britain", "GB", "United Kingdom")
+            database.collectiblesQueries.insertCountry("co_rh", "Southern Rhodesia", "SR", "Southern Rhodesia")
+
+            database.collectiblesQueries.insertReferenceItem(
+                id = "item_gb_1",
+                category_id = "cat_stamps",
+                country_id = "co_gb",
+                title = "Penny Black",
+                issue_year = 1840,
+                issue_date = "1840-05-06",
+                issue_date_num = 18400506,
+                face_value = "1d",
+                face_value_num = 1.0,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = "{}",
+            )
+            database.collectiblesQueries.insertReferenceItem(
+                id = "item_rh_1",
+                category_id = "cat_stamps",
+                country_id = "co_rh",
+                title = "Rhodesia Victoria Falls",
+                issue_year = 1905,
+                issue_date = "1905-01-01",
+                issue_date_num = 19050101,
+                face_value = "1d",
+                face_value_num = 1.0,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = "{}",
+            )
+
+            val countriesRepo = org.edranor.omnix.feature.referencedata.data.CountriesRepository(database, testDispatcher)
+            val sectionRepo = org.edranor.omnix.feature.catalog.data.CatalogSectionRepositoryImpl(database, testDispatcher)
+
+            sectionRepo.saveSection(
+                org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(
+                    id = "sec_kgvi",
+                    categoryId = "cat_stamps",
+                    name = "King George VI",
+                    code = "KGVI",
+                    startYear = 1936L,
+                    endYear = 1952L,
+                    appliesToAllCountries = true,
+                ),
+            )
+
+            val viewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    countriesRepository = countriesRepo,
+                    catalogSectionRepository = sectionRepo,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
+                )
+            advanceUntilIdle()
+
+            // Initially both items in category are present
+            assertEquals("cat_stamps", viewModel.state.value.activeCategoryId)
+
+            val testSections = sectionRepo.getSectionsByCountryAndCategory("co_rh", "cat_stamps")
+            val directList = testSections.first()
+            assertEquals(1, directList.size)
+            assertEquals("sec_kgvi", directList.first().id)
+
+            // Select Southern Rhodesia
+            val rhodesia =
+                org.edranor.omnix.feature.referencedata.domain.CountryModel(
+                    id = "co_rh",
+                    name = "Southern Rhodesia",
+                    code = "SR",
+                )
+            viewModel.selectCountry(rhodesia)
+            advanceUntilIdle()
+
+            assertEquals("co_rh", viewModel.state.value.selectedCountryId)
+            assertEquals(1, viewModel.state.value.catalogSections.size)
+            assertEquals("sec_kgvi", viewModel.state.value.selectedSectionId)
+            // Rhodesia item is 1905, but KGVI section is 1936-1952, so 0 items should match!
+            assertEquals(0L, viewModel.state.value.totalItems)
+            assertEquals(0, viewModel.state.value.items?.size)
         }
 }

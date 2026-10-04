@@ -286,7 +286,24 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                             categories = categories,
                             editingSymbolDenomination = state.editingSymbolDenomination,
                             editingDenomination = state.editingDenomination,
+                            isAdding = state.isAddingDenomination,
+                            deletingDenomination = state.deletingDenomination,
                             appError = state.appError,
+                            onSetAdding = { vm.processIntent(DenominationsViewModel.Intent.SetAddingDenomination(it)) },
+                            onSetDeleting = { vm.processIntent(DenominationsViewModel.Intent.SetDeletingDenomination(it)) },
+                            onSaveNewDenomination = { name, countryId, symbol, displayName, prefix, mult ->
+                                vm.processIntent(
+                                    DenominationsViewModel.Intent.CreateDenomination(
+                                        countryId = countryId,
+                                        name = name,
+                                        symbol = symbol,
+                                        displayName = displayName,
+                                        isSymbolPrefix = prefix,
+                                        baseMultiplier = mult,
+                                    ),
+                                )
+                            },
+                            onConfirmDelete = { vm.processIntent(DenominationsViewModel.Intent.DeleteDenomination(it)) },
                             onSetEditingSymbol = { vm.processIntent(DenominationsViewModel.Intent.SetEditingSymbolDenomination(it)) },
                             onSetEditingDenomination = { vm.processIntent(DenominationsViewModel.Intent.SetEditingDenomination(it)) },
                             onUpdateDetails = {
@@ -295,8 +312,18 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                                     name,
                                     prefix,
                                     mult,
+                                    countryId,
                                 ->
-                                vm.processIntent(DenominationsViewModel.Intent.UpdateDetails(id, symbol, name, prefix, mult))
+                                vm.processIntent(
+                                    DenominationsViewModel.Intent.UpdateDetails(
+                                        denominationId = id,
+                                        symbol = symbol,
+                                        displayName = name,
+                                        isSymbolPrefix = prefix,
+                                        baseMultiplier = mult,
+                                        countryId = countryId,
+                                    ),
+                                )
                             },
                             onCreateMappingRule = { sourceId, targetId, categoryId, multiplier, asFraction ->
                                 val source = denominations.find { it.id == sourceId }

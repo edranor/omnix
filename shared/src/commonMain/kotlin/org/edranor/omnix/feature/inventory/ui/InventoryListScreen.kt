@@ -227,6 +227,13 @@ fun InventoryListScreen(
                 databaseTotalItems = databaseTotalItems,
                 runningToolName = viewState.runningToolName,
                 collectibleSets = collectibleSets,
+                selectedSetId = viewState.selectedSetId,
+                countries = viewState.countries,
+                countryGroups = viewState.countryGroups,
+                selectedCountryId = viewState.selectedCountryId,
+                selectedCountryGroupId = viewState.selectedCountryGroupId,
+                catalogSections = viewState.catalogSections,
+                selectedSectionId = viewState.selectedSectionId,
             )
         },
         topBar = {
@@ -313,11 +320,16 @@ fun InventoryListScreen(
                 onShowBulkDelete = { showBulkDeleteDialog = true },
                 onBack = onBack,
                 collectibleSets = collectibleSets,
+                selectedSetId = viewState.selectedSetId,
+                onSelectSet = { viewModel.selectSet(it) },
                 countries = viewState.countries,
+                countryGroups = viewState.countryGroups,
                 selectedCountryId = viewState.selectedCountryId,
+                selectedCountryGroupId = viewState.selectedCountryGroupId,
                 catalogSections = viewState.catalogSections,
                 selectedSectionId = viewState.selectedSectionId,
                 onSelectCountry = { viewModel.selectCountry(it) },
+                onSelectCountryGroup = { viewModel.selectCountryGroup(it) },
                 onSelectSection = { viewModel.selectSection(it) },
                 onSaveSection = { viewModel.saveSection(it) },
                 onNavigateToSets = onNavigateToSets,
@@ -328,29 +340,21 @@ fun InventoryListScreen(
             val layoutMode = layoutState.layoutMode
 
             Column(
-                modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 AnimatedVisibility(visible = showSearchBar) {
-                    val filterSearchQuery = org.edranor.omnix.ui.components.removeCascadingFilters(searchQuery)
-                    val setToken = org.edranor.omnix.ui.components.extractSetToken(searchQuery)
-                    val countryToken = org.edranor.omnix.ui.components.extractCountryToken(searchQuery)
-                    val sectionToken = org.edranor.omnix.ui.components.extractSectionToken(searchQuery)
                     CatalogSearchBar(
-                        searchQuery = filterSearchQuery,
+                        searchQuery = searchQuery,
                         searchChips = viewState.searchChips,
                         searchModeRawText = searchModeRawText,
                         onSearchModeRawTextChange = { searchModeRawText = it },
                         onSearchQueryChange = { newFilterQuery ->
-                            val compositeQuery =
-                                org.edranor.omnix.ui.components.combineQueryWithCascadingFilters(
-                                    filterQuery = newFilterQuery,
-                                    countryToken = countryToken,
-                                    sectionToken = sectionToken,
-                                    setToken = setToken,
-                                )
                             viewModel.processIntent(
-                                InventoryListViewModel.Intent.SetSearchQuery(compositeQuery),
+                                InventoryListViewModel.Intent.SetSearchQuery(newFilterQuery),
                             )
                         },
                         onShowAdvancedSearch = { showAdvancedSearch = true },

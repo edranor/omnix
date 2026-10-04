@@ -731,4 +731,44 @@ class SetsViewModelTest {
             assertTrue(state.sets.any { it.set.id == "set_explicit_sec" })
             assertFalse(state.sets.any { it.set.id == "set_unassigned" })
         }
+
+    @Test
+    fun testSectionSelectionRetainedWhenSingleSectionExists() =
+        runTest {
+            val secGeorge =
+                org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(
+                    id = "sec_kg6_single",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    name = "King George VI",
+                    startYear = 1936,
+                    endYear = 1952,
+                )
+            catalogSectionRepository.saveSection(secGeorge)
+
+            val gbSet =
+                CollectibleSetModel(
+                    id = "set_arms",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    sectionId = "sec_kg6_single",
+                    name = "Arms",
+                )
+            viewModel.onIntent(SetsViewModel.Intent.SaveSet(gbSet))
+
+            val gbCountry =
+                org.edranor.omnix.feature.referencedata.domain.CountryModel(
+                    id = "co_gb",
+                    name = "Great Britain",
+                    code = "GB",
+                    displayName = "United Kingdom",
+                )
+            viewModel.selectCountry(gbCountry)
+            viewModel.selectSection(secGeorge)
+
+            val state = viewModel.state.value
+            assertEquals("sec_kg6_single", state.selectedSectionId)
+            assertEquals(1, state.sets.size)
+            assertEquals("Arms", state.sets[0].set.name)
+        }
 }

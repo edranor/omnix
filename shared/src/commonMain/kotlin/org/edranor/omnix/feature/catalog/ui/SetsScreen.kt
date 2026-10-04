@@ -190,37 +190,48 @@ fun SetsScreen(
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.SemiBold,
                         )
-                        CategorySelectorChip(
-                            categories = state.categories,
-                            activeCategoryId = state.selectedCategoryId,
-                            onSelectCategory = { catId ->
-                                viewModel.onIntent(SetsViewModel.Intent.SelectCategory(catId))
-                            },
-                        )
-                        CountrySelectorChip(
-                            countries = state.countries,
-                            selectedCountryId = state.selectedCountryId,
-                            onSelectCountry = { country ->
-                                viewModel.onIntent(SetsViewModel.Intent.SelectCountry(country))
-                            },
-                        )
-                        val activeCat = state.categories.find { it.id == state.selectedCategoryId }
-                        val activeCatName = activeCat?.displayName?.takeIf { it.isNotBlank() } ?: activeCat?.name
-                        SectionSelectorChip(
-                            catalogSections = state.catalogSections,
-                            selectedCountryId = state.selectedCountryId,
-                            selectedSectionId = state.selectedSectionId,
-                            categoryId = state.selectedCategoryId,
-                            categoryName = activeCatName,
-                            countries = state.countries,
-                            countryGroups = state.countryGroups,
-                            onSelectSection = { section ->
-                                viewModel.onIntent(SetsViewModel.Intent.SelectSection(section))
-                            },
-                            onSaveSection = { section ->
-                                viewModel.saveSection(section)
-                            },
-                        )
+                        if (state.categories.size > 1) {
+                            CategorySelectorChip(
+                                categories = state.categories,
+                                activeCategoryId = state.selectedCategoryId,
+                                onSelectCategory = { catId ->
+                                    viewModel.onIntent(SetsViewModel.Intent.SelectCategory(catId))
+                                },
+                            )
+                        }
+                        if (state.countries.size + state.countryGroups.size > 1) {
+                            CountrySelectorChip(
+                                countries = state.countries,
+                                countryGroups = state.countryGroups,
+                                selectedCountryId = state.selectedCountryId,
+                                selectedCountryGroupId = state.selectedCountryGroupId,
+                                onSelectCountry = { country ->
+                                    viewModel.onIntent(SetsViewModel.Intent.SelectCountry(country))
+                                },
+                                onSelectCountryGroup = { group ->
+                                    viewModel.onIntent(SetsViewModel.Intent.SelectCountryGroup(group))
+                                },
+                            )
+                        }
+                        if (state.catalogSections.size > 1) {
+                            val activeCat = state.categories.find { it.id == state.selectedCategoryId }
+                            val activeCatName = activeCat?.displayName?.takeIf { it.isNotBlank() } ?: activeCat?.name
+                            SectionSelectorChip(
+                                catalogSections = state.catalogSections,
+                                selectedCountryId = state.selectedCountryId,
+                                selectedSectionId = state.selectedSectionId,
+                                categoryId = state.selectedCategoryId,
+                                categoryName = activeCatName,
+                                countries = state.countries,
+                                countryGroups = state.countryGroups,
+                                onSelectSection = { section ->
+                                    viewModel.onIntent(SetsViewModel.Intent.SelectSection(section))
+                                },
+                                onSaveSection = { section ->
+                                    viewModel.saveSection(section)
+                                },
+                            )
+                        }
                     }
                 },
                 navigationIcon = {
@@ -257,6 +268,8 @@ fun SetsScreen(
                                     CollectibleSetModel(
                                         id = "",
                                         categoryId = state.selectedCategoryId ?: state.categories.firstOrNull()?.id ?: "",
+                                        countryId = state.selectedCountryId,
+                                        sectionId = state.selectedSectionId,
                                         name = "",
                                     ),
                                 ),
@@ -303,6 +316,19 @@ fun SetsScreen(
                                         expandedSections[sectionKey] = !isExpanded
                                     },
                                     onEditSection = { sec -> editingSection = sec },
+                                    onAddSetToSection = { sec ->
+                                        viewModel.onIntent(
+                                            SetsViewModel.Intent.SetEditingSet(
+                                                CollectibleSetModel(
+                                                    id = "",
+                                                    categoryId = sec.categoryId.ifBlank { state.selectedCategoryId ?: "" },
+                                                    countryId = sec.countryId.takeIf { !it.isNullOrBlank() } ?: state.selectedCountryId,
+                                                    sectionId = sec.id,
+                                                    name = "",
+                                                ),
+                                            ),
+                                        )
+                                    },
                                 )
                             }
                             if (isExpanded) {
@@ -562,6 +588,7 @@ private fun SetCard(
                     buildList {
                         set.categoryName?.let { add(it) }
                         set.countryName?.let { add(it) }
+                        set.sectionName?.let { add(it) }
                         if (set.startYear != null && set.endYear != null) {
                             add("${set.startYear}–${set.endYear}")
                         } else if (set.startYear != null) {
@@ -770,6 +797,7 @@ private fun SectionHeader(
     isExpanded: Boolean = true,
     onToggleExpand: (() -> Unit)? = null,
     onEditSection: ((CatalogSectionModel) -> Unit)? = null,
+    onAddSetToSection: ((CatalogSectionModel) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -824,6 +852,19 @@ private fun SectionHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                if (section != null && onAddSetToSection != null) {
+                    IconButton(
+                        onClick = { onAddSetToSection(section) },
+                        modifier = Modifier.size(24.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Add,
+                            contentDescription = "Add set to section",
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
                 if (section != null && onEditSection != null) {
                     IconButton(
                         onClick = { onEditSection(section) },

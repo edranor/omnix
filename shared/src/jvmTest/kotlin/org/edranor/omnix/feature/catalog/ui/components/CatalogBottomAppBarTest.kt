@@ -21,9 +21,12 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
+import org.edranor.omnix.feature.referencedata.domain.CountryGroupModel
+import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.junit.Rule
 import kotlin.test.Test
 
@@ -31,6 +34,35 @@ import kotlin.test.Test
 class CatalogBottomAppBarTest {
     @get:Rule
     val composeTestRule = createComposeRule()
+
+    @Test
+    fun testCatalogBottomAppBar_displaysFullHierarchy() {
+        val categories = listOf(CategoryModel(id = "cat-1", name = "Stamps"))
+        val countries = listOf(CountryModel(id = "c-1", name = "Great Britain", code = "GB"))
+        val sections = listOf(CatalogSectionModel(id = "sec-1", categoryId = "cat-1", countryId = "c-1", name = "King George VI"))
+        val sets = listOf(CollectibleSetModel(id = "set-1", categoryId = "cat-1", name = "Arms"))
+
+        composeTestRule.setContent {
+            CatalogBottomAppBar(
+                savedDatasets = emptyList(),
+                searchQuery = "set:\"Arms\"",
+                categories = categories,
+                activeCategoryId = "cat-1",
+                activeDatabaseName = "omnix",
+                totalCount = 10L,
+                databaseTotalItems = 100L,
+                collectibleSets = sets,
+                countries = countries,
+                selectedCountryId = "c-1",
+                catalogSections = sections,
+                selectedSectionId = "sec-1",
+            )
+        }
+
+        composeTestRule.onNodeWithText("Database:omnix").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Stamps › Great Britain › King George VI › Arms").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Dataset: 10  Total: 100").assertIsDisplayed()
+    }
 
     @Test
     fun testCatalogBottomAppBar_displaysDatabaseCategorySetAndFilterWhenMultipleCategories() {
@@ -68,11 +100,13 @@ class CatalogBottomAppBarTest {
             )
         }
 
-        composeTestRule.onNodeWithText("Data: omnix | Stamps | KGVI Definitives | Low Values").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Database:omnix").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Stamps › KGVI Definitives › Low Values").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Dataset: 10  Total: 100").assertIsDisplayed()
     }
 
     @Test
-    fun testCatalogBottomAppBar_omitsCategoryWhenOnlyOneCategoryInDatabase() {
+    fun testCatalogBottomAppBar_displaysCategoryWhenOnlyOneCategoryInDatabase() {
         val categories =
             listOf(
                 CategoryModel(id = "cat-1", name = "Stamps", code = "stamps", schemaDefinition = "[]", defaultCatalogId = null),
@@ -95,7 +129,9 @@ class CatalogBottomAppBarTest {
             )
         }
 
-        composeTestRule.onNodeWithText("Data: stamps | KGVI Definitives").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Database:stamps").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Stamps › KGVI Definitives").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Dataset: 15  Total: 100").assertIsDisplayed()
     }
 
     @Test
@@ -118,6 +154,70 @@ class CatalogBottomAppBarTest {
             )
         }
 
-        composeTestRule.onNodeWithText("Data: omnix | Coins").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Database:omnix").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Coins").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Total: 50").assertIsDisplayed()
+    }
+
+    @Test
+    fun testCatalogBottomAppBar_displaysCountryGroupAndShortNames() {
+        val categories = listOf(CategoryModel(id = "cat-1", name = "Postage Stamps", displayName = "Stamps"))
+        val groups = listOf(CountryGroupModel(id = "g-1", name = "British Commonwealth", displayName = "Commonwealth"))
+        val sections = listOf(CatalogSectionModel(id = "sec-1", categoryId = "cat-1", name = "King George VI Era", displayName = "KGVI"))
+        val sets = listOf(CollectibleSetModel(id = "set-1", categoryId = "cat-1", name = "Arms"))
+
+        composeTestRule.setContent {
+            CatalogBottomAppBar(
+                savedDatasets = emptyList(),
+                searchQuery = "country_group:\"British Commonwealth\" AND set:\"Arms\"",
+                categories = categories,
+                activeCategoryId = "cat-1",
+                activeDatabaseName = "omnix",
+                totalCount = 10L,
+                databaseTotalItems = 100L,
+                collectibleSets = sets,
+                countryGroups = groups,
+                selectedCountryGroupId = "g-1",
+                catalogSections = sections,
+                selectedSectionId = "sec-1",
+            )
+        }
+
+        composeTestRule.onNodeWithText("Database:omnix").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Stamps › Commonwealth › KGVI › Arms").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Dataset: 10  Total: 100").assertIsDisplayed()
+    }
+
+    @Test
+    fun testCatalogBottomAppBar_displaysSelectedIdsWithoutSearchQuery() {
+        val categories = listOf(CategoryModel(id = "cat-1", name = "Postage Stamps", displayName = "Stamps"))
+        val countries = listOf(CountryModel(id = "c-1", name = "Great Britain", code = "GB"))
+        val sections =
+            listOf(
+                CatalogSectionModel(id = "sec-1", categoryId = "cat-1", countryId = "c-1", name = "King George VI", displayName = "KGVI"),
+            )
+        val sets = listOf(CollectibleSetModel(id = "set-1", categoryId = "cat-1", name = "Arms"))
+
+        composeTestRule.setContent {
+            CatalogBottomAppBar(
+                savedDatasets = emptyList(),
+                searchQuery = "",
+                categories = categories,
+                activeCategoryId = "cat-1",
+                activeDatabaseName = "omnix",
+                totalCount = 10L,
+                databaseTotalItems = 100L,
+                collectibleSets = sets,
+                selectedSetId = "set-1",
+                countries = countries,
+                selectedCountryId = "c-1",
+                catalogSections = sections,
+                selectedSectionId = "sec-1",
+            )
+        }
+
+        composeTestRule.onNodeWithText("Database:omnix").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Stamps › Great Britain › KGVI › Arms").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Dataset: 10  Total: 100").assertIsDisplayed()
     }
 }

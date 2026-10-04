@@ -101,12 +101,16 @@ fun CatalogTopAppBar(
     tools: List<org.edranor.omnix.core.domain.tools.CustomTool> = emptyList(),
     onExecuteBulkTool: (org.edranor.omnix.core.domain.tools.CustomTool) -> Unit = {},
     collectibleSets: List<CollectibleSetModel> = emptyList(),
+    selectedSetId: String? = null,
+    onSelectSet: ((CollectibleSetModel?) -> Unit)? = null,
     countries: List<CountryModel> = emptyList(),
     countryGroups: List<org.edranor.omnix.feature.referencedata.domain.CountryGroupModel> = emptyList(),
     selectedCountryId: String? = null,
+    selectedCountryGroupId: String? = null,
     catalogSections: List<CatalogSectionModel> = emptyList(),
     selectedSectionId: String? = null,
     onSelectCountry: (CountryModel?) -> Unit = {},
+    onSelectCountryGroup: (org.edranor.omnix.feature.referencedata.domain.CountryGroupModel?) -> Unit = {},
     onSelectSection: (CatalogSectionModel?) -> Unit = {},
     onSaveSection: ((CatalogSectionModel) -> Unit)? = null,
     sectionResolutionEngine: SectionResolutionEngine = SectionResolutionEngine(),
@@ -130,44 +134,57 @@ fun CatalogTopAppBar(
                     maxLines = 1,
                 )
 
-                CategorySelectorChip(
-                    categories = categories,
-                    activeCategoryId = activeCategoryId,
-                    onSelectCategory = onSetActiveCategory,
-                )
+                if (categories.size > 1) {
+                    CategorySelectorChip(
+                        categories = categories,
+                        activeCategoryId = activeCategoryId,
+                        onSelectCategory = onSetActiveCategory,
+                    )
+                }
 
-                CountrySelectorChip(
-                    countries = countries,
-                    selectedCountryId = selectedCountryId,
-                    onSelectCountry = onSelectCountry,
-                )
+                if (countries.size + countryGroups.size > 1) {
+                    CountrySelectorChip(
+                        countries = countries,
+                        countryGroups = countryGroups,
+                        selectedCountryId = selectedCountryId,
+                        selectedCountryGroupId = selectedCountryGroupId,
+                        onSelectCountry = onSelectCountry,
+                        onSelectCountryGroup = onSelectCountryGroup,
+                    )
+                }
 
-                val activeCat = categories.find { it.id == activeCategoryId }
-                val activeCatName = activeCat?.displayName?.takeIf { it.isNotBlank() } ?: activeCat?.name
-                SectionSelectorChip(
-                    catalogSections = catalogSections,
-                    selectedSectionId = selectedSectionId,
-                    selectedCountryId = selectedCountryId,
-                    categoryId = activeCategoryId,
-                    categoryName = activeCatName,
-                    countries = countries,
-                    countryGroups = countryGroups,
-                    onSelectSection = onSelectSection,
-                    onSaveSection = onSaveSection,
-                )
+                if (catalogSections.size > 1) {
+                    val activeCat = categories.find { it.id == activeCategoryId }
+                    val activeCatName = activeCat?.displayName?.takeIf { it.isNotBlank() } ?: activeCat?.name
+                    SectionSelectorChip(
+                        catalogSections = catalogSections,
+                        selectedSectionId = selectedSectionId,
+                        selectedCountryId = selectedCountryId,
+                        categoryId = activeCategoryId,
+                        categoryName = activeCatName,
+                        countries = countries,
+                        countryGroups = countryGroups,
+                        onSelectSection = onSelectSection,
+                        onSaveSection = onSaveSection,
+                    )
+                }
 
-                SetSelectorChip(
-                    collectibleSets = collectibleSets,
-                    searchQuery = searchQuery,
-                    totalCount = totalCount,
-                    onSetSearchQuery = onSetSearchQuery,
-                    onShowSaveSet = onShowBulkAddToSetDialog,
-                    onNavigateToSets = onNavigateToSets,
-                    countryId = selectedCountryId,
-                    sectionId = selectedSectionId,
-                    availableSections = catalogSections,
-                    sectionResolutionEngine = sectionResolutionEngine,
-                )
+                if (collectibleSets.size > 1) {
+                    SetSelectorChip(
+                        collectibleSets = collectibleSets,
+                        selectedSetId = selectedSetId,
+                        onSelectSet = onSelectSet,
+                        searchQuery = searchQuery,
+                        totalCount = totalCount,
+                        onSetSearchQuery = onSetSearchQuery,
+                        onShowSaveSet = onShowBulkAddToSetDialog,
+                        onNavigateToSets = onNavigateToSets,
+                        countryId = selectedCountryId,
+                        sectionId = selectedSectionId,
+                        availableSections = catalogSections,
+                        sectionResolutionEngine = sectionResolutionEngine,
+                    )
+                }
             }
         },
         navigationIcon = {
@@ -194,16 +211,18 @@ fun CatalogTopAppBar(
             }
         },
         actions = {
-            DatasetSelectorChip(
-                savedDatasets = savedDatasets,
-                searchQuery = searchQuery,
-                totalCount = totalCount,
-                onSetSearchQuery = onSetSearchQuery,
-                onSetSortQuery = onSetSortQuery,
-                onShowSaveDataset = onShowSaveDatasetDialog,
-                onShowManageDatasets = onShowManageDatasetsDialog,
-                modifier = Modifier.padding(end = 4.dp),
-            )
+            if (savedDatasets.size > 1) {
+                DatasetSelectorChip(
+                    savedDatasets = savedDatasets,
+                    searchQuery = searchQuery,
+                    totalCount = totalCount,
+                    onSetSearchQuery = onSetSearchQuery,
+                    onSetSortQuery = onSetSortQuery,
+                    onShowSaveDataset = onShowSaveDatasetDialog,
+                    onShowManageDatasets = onShowManageDatasetsDialog,
+                    modifier = Modifier.padding(end = 4.dp),
+                )
+            }
 
             var showMoreActionsMenu by remember { mutableStateOf(false) }
 
@@ -269,72 +288,6 @@ fun CatalogTopAppBar(
                             it.arguments.contains("gemini", ignoreCase = true)
                     }
                 }
-
-            if (onLaunchVisualSearch != null) {
-                val tooltipText =
-                    if (hasVisualSearchPlugin) {
-                        "Search Catalog by Stamp Image"
-                    } else {
-                        "Search Catalog by Stamp Image (Plugin not installed)"
-                    }
-                TooltipBox(
-                    positionProvider =
-                        TooltipDefaults.rememberTooltipPositionProvider(
-                            positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
-                        ),
-                    tooltip = { PlainTooltip { Text(tooltipText) } },
-                    state = rememberTooltipState(),
-                ) {
-                    IconButton(
-                        onClick = onLaunchVisualSearch,
-                        enabled = hasVisualSearchPlugin,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.ImageSearch,
-                            contentDescription = "Search Catalog by Stamp Image",
-                            tint =
-                                if (hasVisualSearchPlugin) {
-                                    MaterialTheme.colorScheme.onSurface
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                                },
-                        )
-                    }
-                }
-            }
-
-            if (onLaunchAiStampSearch != null) {
-                val tooltipText =
-                    if (hasGeminiSearchPlugin) {
-                        "Identify Stamp with Gemini AI"
-                    } else {
-                        "Identify Stamp with Gemini AI (Plugin not installed)"
-                    }
-                TooltipBox(
-                    positionProvider =
-                        TooltipDefaults.rememberTooltipPositionProvider(
-                            positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
-                        ),
-                    tooltip = { PlainTooltip { Text(tooltipText) } },
-                    state = rememberTooltipState(),
-                ) {
-                    IconButton(
-                        onClick = onLaunchAiStampSearch,
-                        enabled = hasGeminiSearchPlugin,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.AutoAwesome,
-                            contentDescription = "Identify Stamp with Gemini AI",
-                            tint =
-                                if (hasGeminiSearchPlugin) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                                },
-                        )
-                    }
-                }
-            }
 
             TooltipBox(
                 positionProvider =
@@ -465,6 +418,41 @@ fun CatalogTopAppBar(
                         },
                         enabled = activeCategoryId != null,
                     )
+                    if (onLaunchVisualSearch != null || onLaunchAiStampSearch != null) {
+                        HorizontalDivider()
+                        if (onLaunchVisualSearch != null) {
+                            DropdownMenuItem(
+                                text = { Text("Search Catalog by Stamp Image") },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.ImageSearch,
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    showMoreActionsMenu = false
+                                    onLaunchVisualSearch()
+                                },
+                                enabled = hasVisualSearchPlugin,
+                            )
+                        }
+                        if (onLaunchAiStampSearch != null) {
+                            DropdownMenuItem(
+                                text = { Text("Identify Stamp with Gemini AI") },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.AutoAwesome,
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    showMoreActionsMenu = false
+                                    onLaunchAiStampSearch()
+                                },
+                                enabled = hasGeminiSearchPlugin,
+                            )
+                        }
+                    }
                     if (totalCount > 0) {
                         HorizontalDivider()
                         DropdownMenuItem(

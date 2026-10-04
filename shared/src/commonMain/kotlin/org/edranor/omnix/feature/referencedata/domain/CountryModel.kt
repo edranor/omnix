@@ -31,8 +31,8 @@ import kotlinx.serialization.Serializable
 data class CountryModel(
     val id: String,
     val name: String,
-    val code: String?,
-    val displayName: String?,
+    val code: String? = null,
+    val displayName: String? = null,
 )
 
 /**

@@ -79,6 +79,7 @@ class CountryGroupRepositoryImpl(
             if (existing != null) {
                 queries.updateCountryGroup(
                     name = group.name,
+                    display_name = group.displayName?.takeIf { it.isNotBlank() },
                     code = group.code,
                     description = group.description,
                     id = id,
@@ -87,6 +88,7 @@ class CountryGroupRepositoryImpl(
                 queries.insertCountryGroup(
                     id = id,
                     name = group.name,
+                    display_name = group.displayName?.takeIf { it.isNotBlank() },
                     code = group.code,
                     description = group.description,
                 )
@@ -123,6 +125,7 @@ private fun Country_group.toDomainModel(members: List<String>) =
     CountryGroupModel(
         id = id,
         name = name,
+        displayName = display_name,
         code = code,
         description = description,
         memberCountryIds = members,

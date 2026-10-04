@@ -72,6 +72,7 @@ class CatalogSectionRepositoryTest {
                     categoryId = "cat_stamps",
                     countryId = "co_gb",
                     name = "King George VI",
+                    displayName = "KGVI",
                     code = "KGVI",
                     startYear = 1936L,
                     endYear = 1952L,
@@ -86,6 +87,7 @@ class CatalogSectionRepositoryTest {
             val fetched = sectionRepository.getSectionById("sec_kgvi").first()
             assertNotNull(fetched)
             assertEquals("King George VI", fetched.name)
+            assertEquals("KGVI", fetched.displayName)
             assertEquals("KGVI", fetched.code)
             assertEquals(1936L, fetched.startYear)
             assertEquals(1952L, fetched.endYear)
@@ -109,12 +111,13 @@ class CatalogSectionRepositoryTest {
                 )
             sectionRepository.saveSection(section)
 
-            val updated = section.copy(name = "Victorian Era", endYear = 1901L, sortOrder = 1L)
+            val updated = section.copy(name = "Victorian Era", displayName = "Victoria", endYear = 1901L, sortOrder = 1L)
             sectionRepository.saveSection(updated)
 
             val fetched = sectionRepository.getSectionById("sec_vic").first()
             assertNotNull(fetched)
             assertEquals("Victorian Era", fetched.name)
+            assertEquals("Victoria", fetched.displayName)
             assertEquals(1901L, fetched.endYear)
             assertEquals(1L, fetched.sortOrder)
         }
@@ -221,6 +224,7 @@ class CatalogSectionRepositoryTest {
                     categoryId = "cat_stamps",
                     countryId = "co_gb",
                     name = "King George VI",
+                    displayName = "KGVI",
                     startYear = 1936L,
                     endYear = 1952L,
                 )
@@ -241,6 +245,7 @@ class CatalogSectionRepositoryTest {
             assertNotNull(loadedSet)
             assertEquals("sec_kgvi", loadedSet.sectionId)
             assertEquals("King George VI", loadedSet.sectionName)
+            assertEquals("KGVI", loadedSet.sectionDisplayName)
 
             // When section is deleted, section_id on the set should be SET NULL
             sectionRepository.deleteSection("sec_kgvi")
@@ -249,6 +254,7 @@ class CatalogSectionRepositoryTest {
             assertNotNull(setAfterDelete)
             assertNull(setAfterDelete.sectionId)
             assertNull(setAfterDelete.sectionName)
+            assertNull(setAfterDelete.sectionDisplayName)
         }
 
     @Test
@@ -342,6 +348,7 @@ class CatalogSectionRepositoryTest {
             database.collectiblesQueries.insertCountryGroup(
                 id = "grp_cw",
                 name = "Commonwealth",
+                display_name = "Commonwealth",
                 code = "CW",
                 description = "British Commonwealth",
             )

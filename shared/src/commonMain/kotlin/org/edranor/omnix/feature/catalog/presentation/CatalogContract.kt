@@ -19,6 +19,7 @@ package org.edranor.omnix.feature.catalog.presentation
 
 import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.VariantType
@@ -66,8 +67,14 @@ sealed interface CatalogIntent {
     /** Sets the active country filter. */
     data class SelectCountry(val country: CountryModel?) : CatalogIntent
 
+    /** Sets the active country group filter. */
+    data class SelectCountryGroup(val countryGroup: org.edranor.omnix.feature.referencedata.domain.CountryGroupModel?) : CatalogIntent
+
     /** Sets the active catalog section filter. */
     data class SelectSection(val section: CatalogSectionModel?) : CatalogIntent
+
+    /** Sets the active collectible set filter. */
+    data class SelectSet(val set: CollectibleSetModel?) : CatalogIntent
 
     data class SetSortQuery(val query: String) : CatalogIntent
 
@@ -245,12 +252,23 @@ sealed interface CatalogAction {
     /** Updates the selected country ID filter. */
     data class CountrySelected(val countryId: String?) : CatalogAction
 
+    /** Updates the selected country group ID filter. */
+    data class CountryGroupSelected(val countryGroupId: String?) : CatalogAction
+
     /** Updates the selected catalog section ID filter. */
     data class SectionSelected(val sectionId: String?) : CatalogAction
+
+    /** Updates the selected collectible set ID filter. */
+    data class SetSelected(val setId: String?) : CatalogAction
 
     /** Updates the list of available catalog sections for the active country and category. */
     data class CatalogSectionsUpdated(val sections: List<CatalogSectionModel>) : CatalogAction
 
     /** Updates the list of available countries. */
     data class CountriesUpdated(val countries: List<CountryModel>) : CatalogAction
+
+    /** Updates the list of available country groups. */
+    data class CountryGroupsUpdated(
+        val countryGroups: List<org.edranor.omnix.feature.referencedata.domain.CountryGroupModel>,
+    ) : CatalogAction
 }

@@ -71,13 +71,20 @@ import org.jetbrains.compose.resources.stringResource
  * @param categories The list of categories, used when creating a mapping rule.
  * @param editingSymbolDenomination The denomination whose symbol/details are being edited, or null.
  * @param editingDenomination The denomination being mapped to another denomination, or null.
+ * @param isAdding Whether the add denomination dialog is visible.
+ * @param deletingDenomination The denomination staged for deletion, or null.
  * @param appError An optional error message to display in a dialog.
+ * @param onSetAdding Callback to toggle the add denomination dialog visibility.
+ * @param onSetDeleting Callback to set or clear the denomination staged for deletion.
+ * @param onSaveNewDenomination Callback to create a new denomination.
+ * @param onConfirmDelete Callback to execute denomination deletion.
  * @param onSetEditingSymbol Callback to set or clear the denomination being edited for symbol details.
  * @param onSetEditingDenomination Callback to set or clear the denomination being edited for mapping rules.
- * @param onUpdateDetails Callback to save changes to a denomination's symbol and display details.
+ * @param onUpdateDetails Callback to save changes to a denomination's symbol, country, and display details.
  * @param onCreateMappingRule Callback to create a rule mapping one denomination to another with a multiplier.
  * @param onClearError Callback to dismiss the error dialog.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Suppress("FunctionName", "ktlint:standard:function-naming")
 @Composable
 fun DenominationEditor(
@@ -86,7 +93,20 @@ fun DenominationEditor(
     categories: List<CategoryModel>,
     editingSymbolDenomination: DenominationModel?,
     editingDenomination: DenominationModel?,
+    isAdding: Boolean = false,
+    deletingDenomination: DenominationModel? = null,
     appError: String?,
+    onSetAdding: (Boolean) -> Unit = {},
+    onSetDeleting: (DenominationModel?) -> Unit = {},
+    onSaveNewDenomination: (
+        name: String,
+        countryId: String,
+        symbol: String?,
+        displayName: String?,
+        isSymbolPrefix: Boolean,
+        baseMultiplier: Double,
+    ) -> Unit = { _, _, _, _, _, _ -> },
+    onConfirmDelete: (String) -> Unit = {},
     onSetEditingSymbol: (DenominationModel?) -> Unit,
     onSetEditingDenomination: (DenominationModel?) -> Unit,
     onUpdateDetails: (
@@ -95,6 +115,7 @@ fun DenominationEditor(
         displayName: String?,
         isSymbolPrefix: Boolean,
         baseMultiplier: Double,
+        countryId: String?,
     ) -> Unit,
     onCreateMappingRule: (
         originalId: String,
@@ -121,9 +142,9 @@ fun DenominationEditor(
         title = "Manage Denominations",
         items = denominations,
         columns = columns,
-        onAddClick = null,
+        onAddClick = { onSetAdding(true) },
         onEditClick = null,
-        onDeleteClick = null,
+        onDeleteClick = { onSetDeleting(it) },
         customActions = { denomination ->
             TooltipIconButton(
                 text = stringResource(Res.string.edit_details),
@@ -135,11 +156,126 @@ fun DenominationEditor(
             ) { Icon(Icons.Outlined.Add, contentDescription = "Create Rule") }
         },
         dialogContent = {
+            if (isAdding) {
+                var name by remember { mutableStateOf("") }
+                var selectedCountryId by remember { mutableStateOf(countries.firstOrNull()?.id ?: "") }
+                var displayName by remember { mutableStateOf("") }
+                var symbol by remember { mutableStateOf("") }
+                var baseMultiplierStr by remember { mutableStateOf("1.0") }
+                var isSymbolPrefix by remember { mutableStateOf(false) }
+                var countryDropdownExpanded by remember { mutableStateOf(false) }
+
+                AlertDialog(
+                    onDismissRequest = { onSetAdding(false) },
+                    title = { Text("Add Denomination") },
+                    text = {
+                        Column {
+                            OutlinedTextField(
+                                value = name,
+                                onValueChange = { name = it },
+                                label = { Text("Original Name *") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
+                            )
+                            val selectedCountry = countries.find { it.id == selectedCountryId }
+                            val countryDisplay = selectedCountry?.displayName?.takeIf { it.isNotBlank() } ?: selectedCountry?.name ?: "Select Country"
+                            androidx.compose.material3.ExposedDropdownMenuBox(
+                                expanded = countryDropdownExpanded,
+                                onExpandedChange = { countryDropdownExpanded = !countryDropdownExpanded },
+                                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
+                            ) {
+                                OutlinedTextField(
+                                    value = countryDisplay,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("Country *") },
+                                    trailingIcon = {
+                                        androidx.compose.material3.ExposedDropdownMenuDefaults.TrailingIcon(
+                                            expanded = countryDropdownExpanded,
+                                        )
+                                    },
+                                    colors = androidx.compose.material3.ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                                    modifier =
+                                        Modifier.fillMaxWidth().menuAnchor(
+                                            type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                        ),
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = countryDropdownExpanded,
+                                    onDismissRequest = { countryDropdownExpanded = false },
+                                ) {
+                                    countries.forEach { c ->
+                                        val cName = c.displayName?.takeIf { it.isNotBlank() } ?: c.name
+                                        DropdownMenuItem(
+                                            text = { Text(cName) },
+                                            onClick = {
+                                                selectedCountryId = c.id
+                                                countryDropdownExpanded = false
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                            OutlinedTextField(
+                                value = displayName,
+                                onValueChange = { displayName = it },
+                                label = { Text("Display Name") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
+                            )
+                            OutlinedTextField(
+                                value = symbol,
+                                onValueChange = { symbol = it },
+                                label = { Text("Symbol (e.g. £, $, d)") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
+                            )
+                            OutlinedTextField(
+                                value = baseMultiplierStr,
+                                onValueChange = { baseMultiplierStr = it },
+                                label = { Text("Base Multiplier") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                androidx.compose.material3.Checkbox(
+                                    checked = isSymbolPrefix,
+                                    onCheckedChange = { isSymbolPrefix = it },
+                                )
+                                Text("Symbol is a prefix (e.g. $1 vs 1d)")
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        val parsedMult = baseMultiplierStr.toDoubleOrNull() ?: 1.0
+                        Button(
+                            onClick = {
+                                onSaveNewDenomination(
+                                    name.trim(),
+                                    selectedCountryId,
+                                    symbol.trim().takeIf { it.isNotBlank() },
+                                    displayName.trim().takeIf { it.isNotBlank() },
+                                    isSymbolPrefix,
+                                    parsedMult,
+                                )
+                                onSetAdding(false)
+                            },
+                            enabled = name.isNotBlank() && selectedCountryId.isNotBlank(),
+                        ) { Text(stringResource(Res.string.save)) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { onSetAdding(false) }) { Text(stringResource(Res.string.cancel)) }
+                    },
+                )
+            }
+
             if (editingSymbolDenomination != null) {
                 var symbol by remember { mutableStateOf(editingSymbolDenomination.symbol ?: "") }
                 var displayName by remember { mutableStateOf(editingSymbolDenomination.displayName ?: "") }
                 var isSymbolPrefix by remember { mutableStateOf(editingSymbolDenomination.isSymbolPrefix) }
                 var baseMultiplierStr by remember { mutableStateOf(editingSymbolDenomination.baseMultiplier.toString()) }
+                var selectedCountryId by remember { mutableStateOf(editingSymbolDenomination.countryId) }
+                var countryDropdownExpanded by remember { mutableStateOf(false) }
 
                 val focusRequester = remember { FocusRequester() }
                 LaunchedEffect(Unit) {
@@ -150,6 +286,45 @@ fun DenominationEditor(
                     title = { Text("Edit Details for '${editingSymbolDenomination.name}'") },
                     text = {
                         Column {
+                            val selectedCountry = countries.find { it.id == selectedCountryId }
+                            val countryDisplay = selectedCountry?.displayName?.takeIf { it.isNotBlank() } ?: selectedCountry?.name ?: "Select Country"
+                            androidx.compose.material3.ExposedDropdownMenuBox(
+                                expanded = countryDropdownExpanded,
+                                onExpandedChange = { countryDropdownExpanded = !countryDropdownExpanded },
+                                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
+                            ) {
+                                OutlinedTextField(
+                                    value = countryDisplay,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("Country") },
+                                    trailingIcon = {
+                                        androidx.compose.material3.ExposedDropdownMenuDefaults.TrailingIcon(
+                                            expanded = countryDropdownExpanded,
+                                        )
+                                    },
+                                    colors = androidx.compose.material3.ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                                    modifier =
+                                        Modifier.fillMaxWidth().menuAnchor(
+                                            type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                        ),
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = countryDropdownExpanded,
+                                    onDismissRequest = { countryDropdownExpanded = false },
+                                ) {
+                                    countries.forEach { c ->
+                                        val cName = c.displayName?.takeIf { it.isNotBlank() } ?: c.name
+                                        DropdownMenuItem(
+                                            text = { Text(cName) },
+                                            onClick = {
+                                                selectedCountryId = c.id
+                                                countryDropdownExpanded = false
+                                            },
+                                        )
+                                    }
+                                }
+                            }
                             OutlinedTextField(
                                 value = displayName,
                                 onValueChange = { displayName = it },
@@ -183,6 +358,7 @@ fun DenominationEditor(
                                                 displayName.takeIf { s -> s.isNotBlank() },
                                                 isSymbolPrefix,
                                                 mult,
+                                                selectedCountryId,
                                             )
                                             true
                                         } else {
@@ -207,11 +383,31 @@ fun DenominationEditor(
                                 displayName.takeIf { it.isNotBlank() },
                                 isSymbolPrefix,
                                 baseMultiplierStr.toDoubleOrNull() ?: 1.0,
+                                selectedCountryId,
                             )
                         }) { Text(stringResource(Res.string.save)) }
                     },
                     dismissButton = {
                         TextButton(onClick = { onSetEditingSymbol(null) }) { Text(stringResource(Res.string.cancel)) }
+                    },
+                )
+            }
+
+            if (deletingDenomination != null) {
+                AlertDialog(
+                    onDismissRequest = { onSetDeleting(null) },
+                    title = { Text("Delete Denomination") },
+                    text = { Text("Are you sure you want to delete '${deletingDenomination.name}'?") },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                onConfirmDelete(deletingDenomination.id)
+                                onSetDeleting(null)
+                            },
+                        ) { Text(stringResource(Res.string.delete)) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { onSetDeleting(null) }) { Text(stringResource(Res.string.cancel)) }
                     },
                 )
             }

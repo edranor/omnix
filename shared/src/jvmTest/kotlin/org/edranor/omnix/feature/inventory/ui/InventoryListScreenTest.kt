@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -372,7 +373,8 @@ class InventoryListScreenTest {
             composeTestRule.waitForIdle()
 
             // Verify status bar displays the database name and category
-            composeTestRule.onNodeWithText("Data: test_db | Coins").assertIsDisplayed()
+            composeTestRule.onNodeWithText("Database:test_db").assertIsDisplayed()
+            composeTestRule.onAllNodesWithText("Coins")[1].assertIsDisplayed()
             // Verify total item count in status bar
             composeTestRule.onNodeWithText("Total: 1").assertIsDisplayed()
         }

@@ -98,13 +98,16 @@ class SetSelectorChipTest {
             )
         }
 
-        // Pill should show set name with count, clear button, and dropdown arrow
-        composeTestRule.onNodeWithText("Set: 1935 Silver Jubilee (4)").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("Clear set filter").assertIsDisplayed()
+        // Pill should show set name without count, no clear button, and dropdown arrow
+        composeTestRule.onNodeWithText("1935 Silver Jubilee").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Clear set filter").assertDoesNotExist()
         composeTestRule.onNodeWithContentDescription("Select set").assertIsDisplayed()
 
-        // Clicking the clear button clears the filter
-        composeTestRule.onNodeWithContentDescription("Clear set filter").performClick()
+        // Clicking the pill opens dropdown, selecting "All sets" clears the filter
+        composeTestRule.onNodeWithText("1935 Silver Jubilee").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("All sets").performClick()
         composeTestRule.waitForIdle()
 
         assertEquals("", queryResult)
@@ -123,7 +126,7 @@ class SetSelectorChipTest {
         }
 
         // Click to open dropdown
-        composeTestRule.onNodeWithText("Set: 1935 Silver Jubilee (4)").performClick()
+        composeTestRule.onNodeWithText("1935 Silver Jubilee").performClick()
         composeTestRule.waitForIdle()
 
         // Select Wilding Definitives
@@ -146,7 +149,7 @@ class SetSelectorChipTest {
         }
 
         // Click to open dropdown
-        composeTestRule.onNodeWithText("Set: 1935 Silver Jubilee (4)").performClick()
+        composeTestRule.onNodeWithText("1935 Silver Jubilee").performClick()
         composeTestRule.waitForIdle()
 
         // Select All sets

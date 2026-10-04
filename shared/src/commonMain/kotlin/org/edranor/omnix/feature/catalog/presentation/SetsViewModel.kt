@@ -27,6 +27,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
@@ -62,6 +63,7 @@ import org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepos
 data class SetsViewState(
     val selectedCategoryId: String? = null,
     val selectedCountryId: String? = null,
+    val selectedCountryGroupId: String? = null,
     val selectedSectionId: String? = null,
     val catalogSections: List<CatalogSectionModel> = emptyList(),
     val allSections: List<CatalogSectionModel> = emptyList(),
@@ -132,6 +134,9 @@ class SetsViewModel(
 
         /** Select country to filter sets by, or null for all countries. */
         data class SelectCountry(val country: CountryModel?) : Intent
+
+        /** Select country group to filter sets by, or null for all country groups. */
+        data class SelectCountryGroup(val countryGroup: CountryGroupModel?) : Intent
 
         /** Select catalog section to filter sets by, or null for all sections. */
         data class SelectSection(val section: CatalogSectionModel?) : Intent
@@ -256,6 +261,7 @@ class SetsViewModel(
     private fun observeSections(
         categoryId: String?,
         countryId: String?,
+        groupId: String? = null,
     ) {
         observeSectionsJob?.cancel()
         observeSectionsJob =
@@ -264,6 +270,8 @@ class SetsViewModel(
                     when {
                         countryId != null && categoryId != null ->
                             catalogSectionRepository?.getSectionsByCountryAndCategory(countryId, categoryId)
+                        groupId != null && categoryId != null ->
+                            catalogSectionRepository?.getSectionsByCountryGroupAndCategory(groupId, categoryId)
                         categoryId != null ->
                             catalogSectionRepository?.getSectionsByCategory(categoryId)
                         else ->
@@ -276,6 +284,7 @@ class SetsViewModel(
                             filterAndGroupSets(
                                 current.allSets,
                                 current.selectedCountryId,
+                                current.selectedCountryGroupId,
                                 current.selectedSectionId,
                                 sections,
                             )
@@ -285,6 +294,13 @@ class SetsViewModel(
                             setsBySection = grouped,
                         )
                     }
+                    val currentSectionId = _state.value.selectedSectionId
+                    if (currentSectionId != null &&
+                        sections.none { it.id == currentSectionId } &&
+                        _state.value.allSections.none { it.id == currentSectionId }
+                    ) {
+                        handleSelectSection(null)
+                    }
                 }
             }
     }
@@ -292,9 +308,16 @@ class SetsViewModel(
     private fun filterAndGroupSets(
         allEvaluated: List<SetCompletenessResult>,
         countryId: String?,
+        groupId: String?,
         sectionId: String?,
         sections: List<CatalogSectionModel>,
     ): Pair<List<SetCompletenessResult>, Map<CatalogSectionModel?, List<SetCompletenessResult>>> {
+        val effectiveSections =
+            if (_state.value.allSections.isNotEmpty()) {
+                _state.value.allSections
+            } else {
+                sections
+            }
         var filtered = allEvaluated
         if (countryId != null) {
             filtered =
@@ -302,9 +325,21 @@ class SetsViewModel(
                     it.set.countryId == countryId ||
                         (
                             it.set.countryId == null && it.set.sectionId != null &&
-                                sections.any {
-                                        s ->
+                                effectiveSections.any { s ->
                                     s.id == it.set.sectionId && s.countryId == countryId
+                                }
+                        )
+                }
+        } else if (groupId != null) {
+            val group = _state.value.countryGroups.find { it.id == groupId }
+            val memberIds = group?.memberCountryIds?.toSet() ?: emptySet()
+            filtered =
+                filtered.filter {
+                    it.set.countryId in memberIds ||
+                        (
+                            it.set.countryId == null && it.set.sectionId != null &&
+                                effectiveSections.any { s ->
+                                    s.id == it.set.sectionId && s.countryId in memberIds
                                 }
                         )
                 }
@@ -318,7 +353,7 @@ class SetsViewModel(
         }
 
         val grouped =
-            if (countryId != null && sectionId == null) {
+            if ((countryId != null || groupId != null) && sectionId == null) {
                 val rawGrouped =
                     filtered.groupBy { result ->
                         sectionResolutionEngine.resolveSectionForSet(result.set, sections)
@@ -347,12 +382,13 @@ class SetsViewModel(
             it.copy(
                 selectedCategoryId = categoryId,
                 selectedCountryId = null,
+                selectedCountryGroupId = null,
                 selectedSectionId = null,
                 selectedSet = null,
             )
         }
         loadSets(categoryId)
-        observeSections(categoryId, null)
+        observeSections(categoryId, null, null)
     }
 
     private fun handleSelectCountry(country: CountryModel?) {
@@ -363,16 +399,40 @@ class SetsViewModel(
                     current.allSets,
                     newCountryId,
                     null,
+                    null,
                     current.catalogSections,
                 )
             current.copy(
                 selectedCountryId = newCountryId,
+                selectedCountryGroupId = null,
                 selectedSectionId = null,
                 sets = filtered,
                 setsBySection = grouped,
             )
         }
-        observeSections(_state.value.selectedCategoryId, newCountryId)
+        observeSections(_state.value.selectedCategoryId, newCountryId, null)
+    }
+
+    private fun handleSelectCountryGroup(countryGroup: CountryGroupModel?) {
+        val newGroupId = countryGroup?.id
+        _state.update { current ->
+            val (filtered, grouped) =
+                filterAndGroupSets(
+                    current.allSets,
+                    null,
+                    newGroupId,
+                    null,
+                    current.catalogSections,
+                )
+            current.copy(
+                selectedCountryId = null,
+                selectedCountryGroupId = newGroupId,
+                selectedSectionId = null,
+                sets = filtered,
+                setsBySection = grouped,
+            )
+        }
+        observeSections(_state.value.selectedCategoryId, null, newGroupId)
     }
 
     private fun handleSelectSection(section: CatalogSectionModel?) {
@@ -382,6 +442,7 @@ class SetsViewModel(
                 filterAndGroupSets(
                     current.allSets,
                     current.selectedCountryId,
+                    current.selectedCountryGroupId,
                     newSectionId,
                     current.catalogSections,
                 )
@@ -418,6 +479,11 @@ class SetsViewModel(
     fun selectCountry(country: CountryModel?) = onIntent(Intent.SelectCountry(country))
 
     /**
+     * Sets the active country group filter, resetting section selection.
+     */
+    fun selectCountryGroup(countryGroup: CountryGroupModel?) = onIntent(Intent.SelectCountryGroup(countryGroup))
+
+    /**
      * Sets the active catalog section filter.
      */
     fun selectSection(section: CatalogSectionModel?) = onIntent(Intent.SelectSection(section))
@@ -439,24 +505,32 @@ class SetsViewModel(
 
     private fun loadMetadata() {
         loadCategories()
-        loadCountries()
-        loadCountryGroups()
+        loadCountriesAndGroups()
         loadSavedDatasets()
         loadCurrencies()
     }
 
-    private fun loadCountryGroups() {
-        countryGroupRepository?.let { repo ->
-            viewModelScope.launch(defaultDispatcher) {
-                try {
-                    repo.getAllGroups().collect { groups ->
-                        _state.update { it.copy(countryGroups = groups) }
+    private fun loadCountriesAndGroups() {
+        viewModelScope.launch(defaultDispatcher) {
+            try {
+                combine(
+                    countriesRepository.getAllCountries(),
+                    countryGroupRepository?.getAllGroups() ?: flowOf(emptyList()),
+                ) { countries, groups ->
+                    Pair(countries, groups)
+                }.collect { (countries, groups) ->
+                    _state.update { it.copy(countries = countries, countryGroups = groups) }
+                    val total = countries.size + groups.size
+                    if (total <= 1) {
+                        if (_state.value.selectedCountryId != null || _state.value.selectedCountryGroupId != null) {
+                            handleSelectCountry(null)
+                        }
                     }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    // Non-critical metadata
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(appError = "Failed to load countries: ${e.message}") }
             }
         }
     }
@@ -486,25 +560,22 @@ class SetsViewModel(
             try {
                 categoriesRepository.getAllCategories().collect { cats ->
                     _state.update { it.copy(categories = cats) }
+                    val currentCat = _state.value.selectedCategoryId
+                    if (cats.size == 1) {
+                        val singleCat = cats.first().id
+                        if (currentCat != singleCat) {
+                            handleSelectCategory(singleCat)
+                        }
+                    } else if (cats.isEmpty()) {
+                        if (currentCat != null) {
+                            handleSelectCategory(null)
+                        }
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 _state.update { it.copy(appError = "Failed to load categories: ${e.message}") }
-            }
-        }
-    }
-
-    private fun loadCountries() {
-        viewModelScope.launch(defaultDispatcher) {
-            try {
-                countriesRepository.getAllCountries().collect { countries ->
-                    _state.update { it.copy(countries = countries) }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _state.update { it.copy(appError = "Failed to load countries: ${e.message}") }
             }
         }
     }
@@ -533,6 +604,7 @@ class SetsViewModel(
         when (intent) {
             is Intent.SelectCategory -> handleSelectCategory(intent.categoryId)
             is Intent.SelectCountry -> handleSelectCountry(intent.country)
+            is Intent.SelectCountryGroup -> handleSelectCountryGroup(intent.countryGroup)
             is Intent.SelectSection -> handleSelectSection(intent.section)
             is Intent.SaveSection -> handleSaveSection(intent.section)
             is Intent.DeleteSection -> handleDeleteSection(intent.sectionId)
@@ -598,6 +670,7 @@ class SetsViewModel(
                                 filterAndGroupSets(
                                     evaluated,
                                     current.selectedCountryId,
+                                    current.selectedCountryGroupId,
                                     current.selectedSectionId,
                                     current.catalogSections,
                                 )
@@ -689,6 +762,7 @@ class SetsViewModel(
                         filterAndGroupSets(
                             updatedAllSets,
                             currentState.selectedCountryId,
+                            currentState.selectedCountryGroupId,
                             currentState.selectedSectionId,
                             currentState.catalogSections,
                         )
@@ -727,6 +801,7 @@ class SetsViewModel(
                             filterAndGroupSets(
                                 updatedAllSets,
                                 currentState.selectedCountryId,
+                                currentState.selectedCountryGroupId,
                                 currentState.selectedSectionId,
                                 currentState.catalogSections,
                             )

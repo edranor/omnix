@@ -63,6 +63,18 @@ class CatalogSectionRepositoryImpl(
             .mapToList(dispatcher)
             .map { list -> list.map { it.toDomainModel() } }
 
+    override fun getSectionsByCountryGroupAndCategory(
+        groupId: String,
+        categoryId: String,
+    ): Flow<List<CatalogSectionModel>> =
+        queries.getCatalogSectionsByCountryGroupAndCategory(
+            categoryId = categoryId,
+            groupId = groupId,
+        )
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list -> list.map { it.toDomainModel() } }
+
     override fun getSectionsByCategory(categoryId: String): Flow<List<CatalogSectionModel>> =
         queries.getCatalogSectionsByCategory(categoryId)
             .asFlow()
@@ -85,6 +97,7 @@ class CatalogSectionRepositoryImpl(
                 queries.updateCatalogSection(
                     category_id = section.categoryId,
                     name = section.name,
+                    display_name = section.displayName?.takeIf { it.isNotBlank() },
                     code = section.code,
                     start_year = section.startYear,
                     end_year = section.endYear,
@@ -99,6 +112,7 @@ class CatalogSectionRepositoryImpl(
                     id = id,
                     category_id = section.categoryId,
                     name = section.name,
+                    display_name = section.displayName?.takeIf { it.isNotBlank() },
                     code = section.code,
                     start_year = section.startYear,
                     end_year = section.endYear,
@@ -136,6 +150,7 @@ class CatalogSectionRepositoryImpl(
             categoryId = category_id,
             countryId = countries.firstOrNull(),
             name = name,
+            displayName = display_name,
             code = code,
             startYear = start_year,
             endYear = end_year,

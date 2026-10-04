@@ -64,6 +64,7 @@ class CountryGroupRepositoryTest {
                 CountryGroupModel(
                     id = "grp_cw",
                     name = "British Commonwealth",
+                    displayName = "Commonwealth",
                     code = "COMMONWEALTH",
                     description = "Commonwealth territories",
                     memberCountryIds = listOf("co_gb", "co_ca", "co_au"),
@@ -75,6 +76,7 @@ class CountryGroupRepositoryTest {
             val fetched = repository.getGroupById("grp_cw").first()
             assertNotNull(fetched)
             assertEquals("British Commonwealth", fetched.name)
+            assertEquals("Commonwealth", fetched.displayName)
             assertEquals("COMMONWEALTH", fetched.code)
             assertEquals(3, fetched.memberCountryIds.size)
             assertTrue(fetched.memberCountryIds.contains("co_gb"))
@@ -84,6 +86,7 @@ class CountryGroupRepositoryTest {
             val allGroups = repository.getAllGroups().first()
             assertEquals(1, allGroups.size)
             assertEquals("British Commonwealth", allGroups[0].name)
+            assertEquals("Commonwealth", allGroups[0].displayName)
         }
 
     @Test
@@ -100,6 +103,7 @@ class CountryGroupRepositoryTest {
             val updated =
                 initial.copy(
                     name = "Updated Group 1",
+                    displayName = "G1",
                     memberCountryIds = listOf("co_au"),
                 )
             repository.saveGroup(updated)
@@ -107,6 +111,7 @@ class CountryGroupRepositoryTest {
             val fetched = repository.getGroupById("grp_1").first()
             assertNotNull(fetched)
             assertEquals("Updated Group 1", fetched.name)
+            assertEquals("G1", fetched.displayName)
             assertEquals(listOf("co_au"), fetched.memberCountryIds)
         }
 

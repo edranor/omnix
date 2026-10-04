@@ -87,8 +87,11 @@ fun CountryGroupsEditor(
 ) {
     val columns =
         listOf(
-            CrudColumn<CountryGroupModel>("Group Name", 3f) {
+            CrudColumn<CountryGroupModel>("Group Name", 2.5f) {
                 Text(it.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            },
+            CrudColumn<CountryGroupModel>("Display Name", 2f) {
+                Text(it.displayName ?: "-", maxLines = 1, overflow = TextOverflow.Ellipsis)
             },
             CrudColumn<CountryGroupModel>("Code", 1f) {
                 Text(it.code ?: "-", maxLines = 1)
@@ -161,6 +164,7 @@ private fun CreateEditCountryGroupDialog(
     onSave: (CountryGroupModel) -> Unit,
 ) {
     var name by remember(initialGroup) { mutableStateOf(initialGroup?.name ?: "") }
+    var displayName by remember(initialGroup) { mutableStateOf(initialGroup?.displayName ?: "") }
     var code by remember(initialGroup) { mutableStateOf(initialGroup?.code ?: "") }
     var description by remember(initialGroup) { mutableStateOf(initialGroup?.description ?: "") }
     var selectedCountryIds by remember(initialGroup) {
@@ -196,6 +200,14 @@ private fun CreateEditCountryGroupDialog(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text("Group Name *") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                OutlinedTextField(
+                    value = displayName,
+                    onValueChange = { displayName = it },
+                    label = { Text("Display Name (Short Name)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -309,6 +321,7 @@ private fun CreateEditCountryGroupDialog(
                         CountryGroupModel(
                             id = initialGroup?.id ?: "",
                             name = name.trim(),
+                            displayName = displayName.trim().takeIf { it.isNotBlank() },
                             code = code.trim().takeIf { it.isNotBlank() },
                             description = description.trim().takeIf { it.isNotBlank() },
                             memberCountryIds = selectedCountryIds.toList().sorted(),

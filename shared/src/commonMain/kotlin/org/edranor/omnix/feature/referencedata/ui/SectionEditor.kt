@@ -126,6 +126,7 @@ fun SectionEditor(
     val columns =
         listOf(
             CrudColumn<CatalogSectionModel>("Name", 2f) { Text(it.name) },
+            CrudColumn<CatalogSectionModel>("Display Name", 1.5f) { Text(it.displayName ?: "-") },
             CrudColumn<CatalogSectionModel>("Code", 1f) { Text(it.code ?: "-") },
             CrudColumn<CatalogSectionModel>("Scope", 1.8f) { section ->
                 val scopeText =
@@ -134,7 +135,8 @@ fun SectionEditor(
                         section.countryGroupIds.isNotEmpty() -> {
                             val names =
                                 section.countryGroupIds.mapNotNull { gId ->
-                                    countryGroups.find { it.id == gId }?.name
+                                    val group = countryGroups.find { it.id == gId }
+                                    group?.displayName?.takeIf { it.isNotBlank() } ?: group?.name
                                 }
                             if (names.isNotEmpty()) names.joinToString(", ") else "Group (${section.countryGroupIds.size})"
                         }

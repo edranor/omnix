@@ -41,6 +41,7 @@ import org.edranor.omnix.core.utils.AlphanumericComparator
  * @property countryName Display name of the country.
  * @property countryCode Country code (e.g. ISO).
  * @property sectionName Display name of the assigned catalog section.
+ * @property sectionDisplayName Short display name of the assigned catalog section.
  * @property memberItemsCount Current count of reference items linked to this set.
  * @property ownedItemsCount Current count of distinct reference items owned in inventory.
  * @property latestValuationPrice Latest recorded valuation price for the whole set.
@@ -68,6 +69,7 @@ data class CollectibleSetModel(
     val countryName: String? = null,
     val countryCode: String? = null,
     val sectionName: String? = null,
+    val sectionDisplayName: String? = null,
     val memberItemsCount: Long = 0,
     val ownedItemsCount: Long = 0,
     val latestValuationPrice: Double? = null,

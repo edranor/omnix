@@ -19,11 +19,15 @@ import org.edranor.omnix.feature.referencedata.domain.repository.CountriesReposi
  * @property appError Error feedback message, if any.
  * @property editingDenomination Denomination currently open in the rule/details editor dialog.
  * @property editingSymbolDenomination Denomination currently open in the symbol editing dialog.
+ * @property isAddingDenomination Whether the add denomination dialog is visible.
+ * @property deletingDenomination Denomination staged for deletion, or null.
  */
 data class DenominationsViewState(
     val appError: String? = null,
     val editingDenomination: DenominationModel? = null,
     val editingSymbolDenomination: DenominationModel? = null,
+    val isAddingDenomination: Boolean = false,
+    val deletingDenomination: DenominationModel? = null,
 )
 
 /**
@@ -49,19 +53,39 @@ class DenominationsViewModel(
         /** Clears the active error message. */
         data object ClearError : Intent
 
+        /** Sets whether the add denomination dialog is visible. */
+        data class SetAddingDenomination(val isAdding: Boolean) : Intent
+
+        /** Sets the denomination staged for deletion, or null to cancel. */
+        data class SetDeletingDenomination(val denomination: DenominationModel?) : Intent
+
+        /** Creates a new denomination. */
+        data class CreateDenomination(
+            val countryId: String,
+            val name: String,
+            val symbol: String?,
+            val displayName: String?,
+            val isSymbolPrefix: Boolean,
+            val baseMultiplier: Double,
+        ) : Intent
+
+        /** Deletes a denomination by its ID. */
+        data class DeleteDenomination(val id: String) : Intent
+
         /** Sets the denomination being edited. */
         data class SetEditingDenomination(val denomination: DenominationModel?) : Intent
 
         /** Sets the denomination whose symbol is being edited. */
         data class SetEditingSymbolDenomination(val denomination: DenominationModel?) : Intent
 
-        /** Updates denomination symbol, display name, prefix formatting, and base multiplier. */
+        /** Updates denomination symbol, display name, prefix formatting, base multiplier, and optional country. */
         data class UpdateDetails(
             val denominationId: String,
             val symbol: String?,
             val displayName: String?,
             val isSymbolPrefix: Boolean,
             val baseMultiplier: Double,
+            val countryId: String? = null,
         ) : Intent
 
         /** Applies a denomination conversion rule across catalog items of a category. */
@@ -80,6 +104,12 @@ class DenominationsViewModel(
     sealed interface Action {
         /** Clears the error in state. */
         data object ClearError : Action
+
+        /** Updates the adding dialog visibility. */
+        data class SetAddingDenomination(val isAdding: Boolean) : Action
+
+        /** Updates the denomination staged for deletion. */
+        data class SetDeletingDenomination(val denomination: DenominationModel?) : Action
 
         /** Updates the denomination being edited in state. */
         data class SetEditingDenomination(val denomination: DenominationModel?) : Action
@@ -121,6 +151,18 @@ class DenominationsViewModel(
     fun processIntent(intent: Intent) {
         when (intent) {
             is Intent.ClearError -> clearError()
+            is Intent.SetAddingDenomination -> setAddingDenomination(intent.isAdding)
+            is Intent.SetDeletingDenomination -> setDeletingDenomination(intent.denomination)
+            is Intent.CreateDenomination ->
+                createDenomination(
+                    intent.countryId,
+                    intent.name,
+                    intent.symbol,
+                    intent.displayName,
+                    intent.isSymbolPrefix,
+                    intent.baseMultiplier,
+                )
+            is Intent.DeleteDenomination -> deleteDenomination(intent.id)
             is Intent.SetEditingDenomination -> setEditingDenomination(intent.denomination)
             is Intent.SetEditingSymbolDenomination -> setEditingSymbolDenomination(intent.denomination)
             is Intent.UpdateDetails ->
@@ -130,6 +172,7 @@ class DenominationsViewModel(
                     intent.displayName,
                     intent.isSymbolPrefix,
                     intent.baseMultiplier,
+                    intent.countryId,
                 )
             is Intent.ApplyRule ->
                 applyRule(
@@ -148,6 +191,8 @@ class DenominationsViewModel(
     ): DenominationsViewState {
         return when (action) {
             is Action.ClearError -> state.copy(appError = null)
+            is Action.SetAddingDenomination -> state.copy(isAddingDenomination = action.isAdding)
+            is Action.SetDeletingDenomination -> state.copy(deletingDenomination = action.denomination)
             is Action.SetEditingDenomination -> state.copy(editingDenomination = action.denomination)
             is Action.SetEditingSymbolDenomination -> state.copy(editingSymbolDenomination = action.denomination)
             is Action.SetAppError -> state.copy(appError = action.error)
@@ -156,6 +201,71 @@ class DenominationsViewModel(
 
     private fun updateState(action: Action) {
         _state.update { reduce(it, action) }
+    }
+
+    private fun setAddingDenomination(isAdding: Boolean) {
+        updateState(Action.SetAddingDenomination(isAdding))
+    }
+
+    private fun setDeletingDenomination(denomination: DenominationModel?) {
+        updateState(Action.SetDeletingDenomination(denomination))
+    }
+
+    private fun createDenomination(
+        countryId: String,
+        name: String,
+        symbol: String?,
+        displayName: String?,
+        isSymbolPrefix: Boolean,
+        baseMultiplier: Double,
+    ) {
+        viewModelScope.launch {
+            try {
+                kotlinx.coroutines.withContext(defaultDispatcher) {
+                    countriesRepository.createDenomination(
+                        countryId = countryId,
+                        name = name,
+                        symbol = symbol,
+                        displayName = displayName,
+                        isSymbolPrefix = isSymbolPrefix,
+                        baseMultiplier = baseMultiplier,
+                    )
+                }
+                updateState(Action.SetAddingDenomination(false))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val message = e.message ?: "Unknown error"
+                val friendlyMessage =
+                    when {
+                        message.contains("display name", ignoreCase = true) ||
+                            message.contains("country_denomination.country_id, country_denomination.display_name", ignoreCase = true) ->
+                            "Cannot create: a denomination with display name '$displayName' already exists for this country."
+                        message.contains("already exists", ignoreCase = true) ||
+                            message.contains("country_denomination.country_id, country_denomination.name", ignoreCase = true) ->
+                            "Cannot create: a denomination named '$name' already exists for this country."
+                        message.contains("UNIQUE constraint failed", ignoreCase = true) ->
+                            "Cannot create: a conflicting denomination already exists for this country."
+                        else -> "Failed to create denomination: $message"
+                    }
+                updateState(Action.SetAppError(friendlyMessage))
+            }
+        }
+    }
+
+    private fun deleteDenomination(id: String) {
+        viewModelScope.launch {
+            try {
+                kotlinx.coroutines.withContext(defaultDispatcher) {
+                    countriesRepository.deleteDenomination(id)
+                }
+                updateState(Action.SetDeletingDenomination(null))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                updateState(Action.SetAppError("Failed to delete denomination: ${e.message}"))
+            }
+        }
     }
 
     private fun setEditingDenomination(denomination: DenominationModel?) {
@@ -172,17 +282,36 @@ class DenominationsViewModel(
         displayName: String?,
         isSymbolPrefix: Boolean,
         baseMultiplier: Double,
+        countryId: String?,
     ) {
         viewModelScope.launch {
             try {
                 kotlinx.coroutines.withContext(defaultDispatcher) {
-                    countriesRepository.updateDenominationDetails(denominationId, symbol, displayName, isSymbolPrefix, baseMultiplier)
+                    countriesRepository.updateDenominationDetails(
+                        id = denominationId,
+                        symbol = symbol,
+                        displayName = displayName,
+                        isSymbolPrefix = isSymbolPrefix,
+                        baseMultiplier = baseMultiplier,
+                        countryId = countryId,
+                    )
                 }
                 updateState(Action.SetEditingSymbolDenomination(null))
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                updateState(Action.SetAppError("Failed to update details: ${e.message}"))
+                val message = e.message ?: "Unknown error"
+                val friendlyMessage =
+                    when {
+                        message.contains("country_denomination.country_id, country_denomination.display_name", ignoreCase = true) ->
+                            "Cannot save: a denomination with display name '$displayName' already exists for the selected country."
+                        message.contains("country_denomination.country_id, country_denomination.name", ignoreCase = true) ->
+                            "Cannot save: a denomination with this name already exists for the selected country."
+                        message.contains("UNIQUE constraint failed", ignoreCase = true) ->
+                            "Cannot save: a conflicting denomination already exists for the selected country."
+                        else -> "Failed to update details: $message"
+                    }
+                updateState(Action.SetAppError(friendlyMessage))
             }
         }
     }

@@ -24,6 +24,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.feature.referencedata.domain.DenominationImportRuleModel
@@ -246,7 +247,14 @@ class CountriesRepositoryImpl(
                 val newDisplayName = if (shouldUpdateDisplayName) finalDisplayName else existing.display_name
                 val newPrefix = if (shouldUpdatePrefix) (if (isPrefix) 1L else 0L) else existing.is_symbol_prefix
                 val newMultiplier = if (shouldUpdateMultiplier) multiplier else existing.base_multiplier
-                queries.updateCountryDenomination(newSymbol, newDisplayName, newPrefix, newMultiplier, existing.id)
+                queries.updateCountryDenomination(
+                    countryId = null,
+                    symbol = newSymbol,
+                    displayName = newDisplayName,
+                    isSymbolPrefix = newPrefix,
+                    baseMultiplier = newMultiplier,
+                    id = existing.id,
+                )
             }
             return existing.id
         }
@@ -288,8 +296,51 @@ class CountriesRepositoryImpl(
         displayName: String?,
         isSymbolPrefix: Boolean,
         baseMultiplier: Double,
+        countryId: String?,
     ) {
-        queries.updateCountryDenomination(symbol, displayName, if (isSymbolPrefix) 1L else 0L, baseMultiplier, id)
+        queries.updateCountryDenomination(
+            countryId = countryId,
+            symbol = symbol,
+            displayName = displayName,
+            isSymbolPrefix = if (isSymbolPrefix) 1L else 0L,
+            baseMultiplier = baseMultiplier,
+            id = id,
+        )
+    }
+
+    override fun createDenomination(
+        countryId: String,
+        name: String,
+        symbol: String?,
+        displayName: String?,
+        isSymbolPrefix: Boolean,
+        baseMultiplier: Double,
+    ): DenominationModel {
+        val existingByName = queries.getDenominationByNameAndCountry(name, countryId).executeAsOneOrNull()
+        require(existingByName == null) { "A denomination named '$name' already exists for this country." }
+        if (!displayName.isNullOrBlank()) {
+            val existingByDisplay = queries.getDenominationByNameOrDisplayNameAndCountry(displayName, countryId).executeAsOneOrNull()
+            require(existingByDisplay == null) {
+                "A denomination with display name '$displayName' already exists for this country."
+            }
+        }
+        val newId = "den_${countryId}_${generateUuidString().take(8)}"
+        val model =
+            DenominationModel(
+                id = newId,
+                countryId = countryId,
+                name = name,
+                symbol = symbol,
+                displayName = displayName,
+                isSymbolPrefix = isSymbolPrefix,
+                baseMultiplier = baseMultiplier,
+            )
+        upsertDenomination(model)
+        return model
+    }
+
+    override fun deleteDenomination(id: String) {
+        queries.deleteCountryDenomination(id)
     }
 
     override fun createDenominationRule(

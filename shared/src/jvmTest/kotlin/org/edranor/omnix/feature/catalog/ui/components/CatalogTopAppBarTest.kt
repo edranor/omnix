@@ -203,6 +203,15 @@ class CatalogTopAppBarTest {
                 sortQuery = null,
                 createdAt = "2026-01-01T00:00:00Z",
             )
+        val sampleDataset2 =
+            SavedDatasetModel(
+                id = "ds-2",
+                categoryId = "cat-1",
+                name = "Definitives",
+                queryString = "title:Definitive",
+                sortQuery = null,
+                createdAt = "2026-01-02T00:00:00Z",
+            )
 
         composeTestRule.setContent {
             CatalogTopAppBar(
@@ -211,7 +220,7 @@ class CatalogTopAppBarTest {
                         CategoryModel(id = "cat-1", name = "Coins", code = "coins", schemaDefinition = "[]", defaultCatalogId = null),
                     ),
                 activeCategoryId = "cat-1",
-                savedDatasets = listOf(sampleDataset),
+                savedDatasets = listOf(sampleDataset, sampleDataset2),
                 searchQuery = "title:Penny Black",
                 sortQuery = "",
                 layoutMode = LayoutMode.TABLE,
@@ -259,6 +268,13 @@ class CatalogTopAppBarTest {
                 name = "1935 Jubilee",
                 memberItemsCount = 4,
             )
+        val sampleSet2 =
+            CollectibleSetModel(
+                id = "set-2",
+                categoryId = "cat-1",
+                name = "1937 Coronation",
+                memberItemsCount = 3,
+            )
 
         composeTestRule.setContent {
             CatalogTopAppBar(
@@ -288,7 +304,7 @@ class CatalogTopAppBarTest {
                 onSetShowSearchBar = {},
                 onSetShowSortBar = {},
                 onExportCsvClick = {},
-                collectibleSets = listOf(sampleSet),
+                collectibleSets = listOf(sampleSet, sampleSet2),
             )
         }
 
@@ -302,5 +318,112 @@ class CatalogTopAppBarTest {
         composeTestRule.waitForIdle()
 
         assertEquals("set:\"1935 Jubilee\"", querySet)
+    }
+
+    @Test
+    fun testCatalogTopAppBar_hidesChips_whenEmpty() {
+        val sampleCategory =
+            CategoryModel(id = "cat-1", name = "Stamps", code = "stamps", schemaDefinition = "[]", defaultCatalogId = null)
+        val sampleDataset =
+            SavedDatasetModel(
+                id = "ds-1",
+                categoryId = "cat-1",
+                name = "Penny Black Study",
+                queryString = "title:Penny Black",
+                sortQuery = null,
+                createdAt = "2026-01-01T00:00:00Z",
+            )
+
+        composeTestRule.setContent {
+            CatalogTopAppBar(
+                categories = listOf(sampleCategory),
+                activeCategoryId = "cat-1",
+                savedDatasets = listOf(sampleDataset),
+                searchQuery = "",
+                sortQuery = "",
+                layoutMode = LayoutMode.TABLE,
+                totalCount = 10L,
+                showSettingsPanel = false,
+                showSearchBar = false,
+                showSortBar = false,
+                onOpenDrawer = {},
+                onQuickSwitch = {},
+                onSetActiveCategory = {},
+                onSetSearchQuery = {},
+                onSetSortQuery = {},
+                onSetLayoutMode = {},
+                onShowManageDatasetsDialog = {},
+                onShowSaveDatasetDialog = {},
+                onShowBulkDeleteDialog = {},
+                onSetShowSettingsPanel = {},
+                onSetShowSearchBar = {},
+                onSetShowSortBar = {},
+                onExportCsvClick = {},
+                countries = emptyList(),
+                catalogSections = emptyList(),
+                collectibleSets = emptyList(),
+            )
+        }
+
+        // Screen title is visible
+        composeTestRule.onNodeWithText("Catalog").assertIsDisplayed()
+
+        // None of the empty dropdown pills are rendered
+        composeTestRule.onNodeWithText("Stamps").assertDoesNotExist()
+        composeTestRule.onNodeWithText("All Countries").assertDoesNotExist()
+        composeTestRule.onNodeWithText("All Sections").assertDoesNotExist()
+        composeTestRule.onNodeWithText("All Sets").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Filter: Penny Black Study").assertDoesNotExist()
+    }
+
+    @Test
+    fun testCatalogTopAppBar_hidesChips_whenLessThanTwoSelectableItems() {
+        val sampleCategory =
+            CategoryModel(id = "cat-1", name = "Stamps", code = "stamps", schemaDefinition = "[]", defaultCatalogId = null)
+        val sampleCountry =
+            org.edranor.omnix.feature.referencedata.domain.CountryModel(id = "c-1", name = "Great Britain", code = "GB")
+        val sampleSection =
+            org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(id = "sec-1", categoryId = "cat-1", name = "KGVI", sortOrder = 0)
+        val sampleSet =
+            CollectibleSetModel(id = "set-1", categoryId = "cat-1", name = "1935 Jubilee", memberItemsCount = 4)
+
+        composeTestRule.setContent {
+            CatalogTopAppBar(
+                categories = listOf(sampleCategory),
+                activeCategoryId = "cat-1",
+                savedDatasets = emptyList(),
+                searchQuery = "",
+                sortQuery = "",
+                layoutMode = LayoutMode.TABLE,
+                totalCount = 10L,
+                showSettingsPanel = false,
+                showSearchBar = false,
+                showSortBar = false,
+                onOpenDrawer = {},
+                onQuickSwitch = {},
+                onSetActiveCategory = {},
+                onSetSearchQuery = {},
+                onSetSortQuery = {},
+                onSetLayoutMode = {},
+                onShowManageDatasetsDialog = {},
+                onShowSaveDatasetDialog = {},
+                onShowBulkDeleteDialog = {},
+                onSetShowSettingsPanel = {},
+                onSetShowSearchBar = {},
+                onSetShowSortBar = {},
+                onExportCsvClick = {},
+                countries = listOf(sampleCountry),
+                selectedCountryId = "c-1",
+                catalogSections = listOf(sampleSection),
+                selectedSectionId = "sec-1",
+                collectibleSets = listOf(sampleSet),
+                selectedSetId = "set-1",
+            )
+        }
+
+        composeTestRule.onNodeWithText("Catalog").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Great Britain").assertDoesNotExist()
+        composeTestRule.onNodeWithText("KGVI").assertDoesNotExist()
+        composeTestRule.onNodeWithText("1935 Jubilee").assertDoesNotExist()
     }
 }

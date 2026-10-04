@@ -637,25 +637,113 @@ class InventoryListViewModelTest {
             viewModel.selectCountry(uk)
             assertEquals("c-uk", viewModel.state.value.selectedCountryId)
             kotlin.test.assertNull(viewModel.state.value.selectedSectionId)
-            assertEquals("country:\"United Kingdom\"", viewModel.state.value.searchQuery)
+            assertEquals("", viewModel.state.value.searchQuery)
+            assertTrue(viewModel.state.value.searchChips.isEmpty())
+            assertEquals("country_id:\"c-uk\"", viewModel.getEffectiveSearchQuery())
 
             // Select Section
             viewModel.selectSection(section)
             assertEquals("c-uk", viewModel.state.value.selectedCountryId)
             assertEquals("sec-1", viewModel.state.value.selectedSectionId)
-            assertTrue(viewModel.state.value.searchQuery.contains("country:\"United Kingdom\""))
-            assertTrue(viewModel.state.value.searchQuery.contains("section:\"Definitives\""))
+            assertEquals("", viewModel.state.value.searchQuery)
+            assertTrue(viewModel.state.value.searchChips.isEmpty())
+            assertEquals("country_id:\"c-uk\" AND section_id:\"sec-1\"", viewModel.getEffectiveSearchQuery())
 
             // Switching to France cascades and resets section & set
             viewModel.selectCountry(france)
             assertEquals("c-fr", viewModel.state.value.selectedCountryId)
             kotlin.test.assertNull(viewModel.state.value.selectedSectionId)
-            assertEquals("country:\"France\"", viewModel.state.value.searchQuery)
+            assertEquals("", viewModel.state.value.searchQuery)
+            assertEquals("country_id:\"c-fr\"", viewModel.getEffectiveSearchQuery())
 
             // Clearing country resets country
             viewModel.selectCountry(null)
             kotlin.test.assertNull(viewModel.state.value.selectedCountryId)
             kotlin.test.assertNull(viewModel.state.value.selectedSectionId)
             assertEquals("", viewModel.state.value.searchQuery)
+            assertEquals("", viewModel.getEffectiveSearchQuery())
+        }
+
+    @Test
+    fun testInventoryListViewModel_countryGroupSelectionAndCascading() =
+        runTest {
+            val viewModel = createViewModel()
+
+            val commonwealth =
+                org.edranor.omnix.feature.referencedata.domain.CountryGroupModel(
+                    id = "g-cw",
+                    name = "British Commonwealth",
+                    displayName = "Commonwealth",
+                )
+            val uk = org.edranor.omnix.feature.referencedata.domain.CountryModel("c-uk", "United Kingdom", "GB", "United Kingdom")
+
+            // Select country group
+            viewModel.selectCountryGroup(commonwealth)
+            assertEquals("g-cw", viewModel.state.value.selectedCountryGroupId)
+            kotlin.test.assertNull(viewModel.state.value.selectedCountryId)
+            kotlin.test.assertNull(viewModel.state.value.selectedSectionId)
+            assertEquals("", viewModel.state.value.searchQuery)
+            assertEquals("country_group_id:\"g-cw\"", viewModel.getEffectiveSearchQuery())
+
+            // Selecting a country clears the group and sets the country
+            viewModel.selectCountry(uk)
+            assertEquals("c-uk", viewModel.state.value.selectedCountryId)
+            kotlin.test.assertNull(viewModel.state.value.selectedCountryGroupId)
+            assertEquals("", viewModel.state.value.searchQuery)
+            assertEquals("country_id:\"c-uk\"", viewModel.getEffectiveSearchQuery())
+
+            // Selecting group again clears the country
+            viewModel.selectCountryGroup(commonwealth)
+            assertEquals("g-cw", viewModel.state.value.selectedCountryGroupId)
+            kotlin.test.assertNull(viewModel.state.value.selectedCountryId)
+            assertEquals("", viewModel.state.value.searchQuery)
+            assertEquals("country_group_id:\"g-cw\"", viewModel.getEffectiveSearchQuery())
+
+            // Clearing group resets
+            viewModel.selectCountryGroup(null)
+            kotlin.test.assertNull(viewModel.state.value.selectedCountryGroupId)
+            assertEquals("", viewModel.state.value.searchQuery)
+            assertEquals("", viewModel.getEffectiveSearchQuery())
+        }
+
+    @Test
+    fun testInventoryListViewModel_autoSelectionWhenCountIsOne() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_stamps", "stamps", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co_gb", "Great Britain", "GB", "United Kingdom")
+            val dispatcher = kotlinx.coroutines.test.StandardTestDispatcher(testScheduler)
+            val countriesRepo = org.edranor.omnix.feature.referencedata.data.CountriesRepository(database, dispatcher)
+            val sectionRepo = org.edranor.omnix.feature.catalog.data.CatalogSectionRepositoryImpl(database, dispatcher)
+            val setRepo = org.edranor.omnix.feature.catalog.data.CollectibleSetRepository(database, dispatcher)
+
+            sectionRepo.saveSection(
+                org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(
+                    id = "sec_1",
+                    categoryId = "cat_stamps",
+                    countryId = "co_gb",
+                    name = "KGVI",
+                    sortOrder = 0L,
+                ),
+            )
+
+            val viewModel =
+                InventoryListViewModel(
+                    repository = inventoryRepository,
+                    categoriesRepository = categoriesRepository,
+                    referenceItemsRepository = referenceItemsRepository,
+                    settingsRepository = settingsRepository,
+                    coreSchemaManager = coreSchemaManager,
+                    countriesRepository = countriesRepo,
+                    catalogSectionRepository = sectionRepo,
+                    setRepository = setRepo,
+                )
+            advanceUntilIdle()
+
+            assertEquals("cat_stamps", viewModel.state.value.activeCategoryId)
+            assertEquals("co_gb", viewModel.state.value.selectedCountryId)
+            assertEquals("sec_1", viewModel.state.value.selectedSectionId)
+            assertEquals("", viewModel.state.value.searchQuery)
+            assertTrue(viewModel.state.value.searchChips.isEmpty())
+            assertEquals("country_id:\"co_gb\" AND section_id:\"sec_1\"", viewModel.getEffectiveSearchQuery())
         }
 }

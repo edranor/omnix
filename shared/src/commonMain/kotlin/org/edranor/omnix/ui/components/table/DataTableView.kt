@@ -179,7 +179,15 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> DataTableView(
             elevation = CardDefaults.cardElevation(Dimens.cardElevation),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         ) {
-            Column(modifier = Modifier.padding(Dimens.paddingMedium)) {
+            Column(
+                modifier =
+                    Modifier.padding(
+                        start = Dimens.paddingMedium,
+                        end = Dimens.paddingMedium,
+                        top = Dimens.paddingSmall,
+                        bottom = Dimens.paddingSmall,
+                    ),
+            ) {
                 val defaultCatNames = items.mapNotNull { it.referenceItem?.defaultCatalogName }.distinct()
                 val isMixed = defaultCatNames.size > 1
                 val catalogColumn =
@@ -233,7 +241,7 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> DataTableView(
                     resolvedColumns = resolvedColumns,
                     columnSpacing = tableColumnSpacing,
                 )
-                HorizontalDivider(modifier = Modifier.padding(top = Dimens.paddingSmall))
+                HorizontalDivider(modifier = Modifier.padding(top = Dimens.paddingExtraSmall))
 
                 Box(
                     modifier =
@@ -246,7 +254,6 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> DataTableView(
                         modifier =
                             Modifier
                                 .fillMaxSize()
-                                .padding(top = Dimens.paddingSmall)
                                 .pageUpDownScroll(listState, autoFocus = autoFocus),
                     ) {
                         groupedItems.forEachIndexed { groupIndex, (titleText, groupItems) ->

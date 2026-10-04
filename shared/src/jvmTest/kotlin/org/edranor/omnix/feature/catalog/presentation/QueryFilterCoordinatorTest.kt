@@ -48,7 +48,7 @@ class QueryFilterCoordinatorTest {
     }
 
     @Test
-    fun testOnSearchQueryUpdated_excludesSetFromSearchChips() {
+    fun testOnSearchQueryUpdated_excludesCascadingFiltersFromSearchChips() {
         val initial = QueryFilterState(currentPage = 3)
 
         // Only set filter: chips should be empty
@@ -56,9 +56,22 @@ class QueryFilterCoordinatorTest {
         assertEquals("set:\"KGVI Definitives\"", updatedSetOnly.searchQuery)
         assertTrue(updatedSetOnly.searchChips.isEmpty())
 
-        // Set + condition: only condition should be in searchChips
-        val updatedCombined = coordinator.onSearchQueryUpdated(initial, "set:\"KGVI Definitives\" AND year = 1950")
-        assertEquals("set:\"KGVI Definitives\" AND year = 1950", updatedCombined.searchQuery)
+        // Only country filter: chips should be empty
+        val updatedCountryOnly = coordinator.onSearchQueryUpdated(initial, "country:\"United Kingdom\"")
+        assertEquals("country:\"United Kingdom\"", updatedCountryOnly.searchQuery)
+        assertTrue(updatedCountryOnly.searchChips.isEmpty())
+
+        // Only section filter: chips should be empty
+        val updatedSectionOnly = coordinator.onSearchQueryUpdated(initial, "section:\"Definitives\"")
+        assertEquals("section:\"Definitives\"", updatedSectionOnly.searchQuery)
+        assertTrue(updatedSectionOnly.searchChips.isEmpty())
+
+        // Cascading tokens + condition: only condition should be in searchChips
+        val updatedCombined =
+            coordinator.onSearchQueryUpdated(
+                initial,
+                "country:\"United Kingdom\" AND section:\"Definitives\" AND set:\"KGVI Definitives\" AND year = 1950",
+            )
         assertEquals(1, updatedCombined.searchChips.size)
     }
 

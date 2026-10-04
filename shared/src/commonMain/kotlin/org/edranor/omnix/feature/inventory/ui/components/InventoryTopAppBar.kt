@@ -112,12 +112,16 @@ fun InventoryTopAppBar(
     onShowBulkDelete: () -> Unit,
     onBack: (() -> Unit)? = null,
     collectibleSets: List<CollectibleSetModel> = emptyList(),
+    selectedSetId: String? = null,
+    onSelectSet: ((CollectibleSetModel?) -> Unit)? = null,
     countries: List<CountryModel> = emptyList(),
     countryGroups: List<org.edranor.omnix.feature.referencedata.domain.CountryGroupModel> = emptyList(),
     selectedCountryId: String? = null,
+    selectedCountryGroupId: String? = null,
     catalogSections: List<CatalogSectionModel> = emptyList(),
     selectedSectionId: String? = null,
     onSelectCountry: (CountryModel?) -> Unit = {},
+    onSelectCountryGroup: (org.edranor.omnix.feature.referencedata.domain.CountryGroupModel?) -> Unit = {},
     onSelectSection: (CatalogSectionModel?) -> Unit = {},
     onSaveSection: ((CatalogSectionModel) -> Unit)? = null,
     sectionResolutionEngine: SectionResolutionEngine = SectionResolutionEngine(),
@@ -138,43 +142,56 @@ fun InventoryTopAppBar(
                     maxLines = 1,
                 )
 
-                CategorySelectorChip(
-                    categories = categories,
-                    activeCategoryId = activeCategoryId,
-                    onSelectCategory = onSetActiveCategory,
-                )
+                if (categories.size > 1) {
+                    CategorySelectorChip(
+                        categories = categories,
+                        activeCategoryId = activeCategoryId,
+                        onSelectCategory = onSetActiveCategory,
+                    )
+                }
 
-                CountrySelectorChip(
-                    countries = countries,
-                    selectedCountryId = selectedCountryId,
-                    onSelectCountry = onSelectCountry,
-                )
+                if (countries.size + countryGroups.size > 1) {
+                    CountrySelectorChip(
+                        countries = countries,
+                        countryGroups = countryGroups,
+                        selectedCountryId = selectedCountryId,
+                        selectedCountryGroupId = selectedCountryGroupId,
+                        onSelectCountry = onSelectCountry,
+                        onSelectCountryGroup = onSelectCountryGroup,
+                    )
+                }
 
-                val activeCat = categories.find { it.id == activeCategoryId }
-                val activeCatName = activeCat?.displayName?.takeIf { it.isNotBlank() } ?: activeCat?.name
-                SectionSelectorChip(
-                    catalogSections = catalogSections,
-                    selectedSectionId = selectedSectionId,
-                    selectedCountryId = selectedCountryId,
-                    categoryId = activeCategoryId,
-                    categoryName = activeCatName,
-                    countries = countries,
-                    countryGroups = countryGroups,
-                    onSelectSection = onSelectSection,
-                    onSaveSection = onSaveSection,
-                )
+                if (catalogSections.size > 1) {
+                    val activeCat = categories.find { it.id == activeCategoryId }
+                    val activeCatName = activeCat?.displayName?.takeIf { it.isNotBlank() } ?: activeCat?.name
+                    SectionSelectorChip(
+                        catalogSections = catalogSections,
+                        selectedSectionId = selectedSectionId,
+                        selectedCountryId = selectedCountryId,
+                        categoryId = activeCategoryId,
+                        categoryName = activeCatName,
+                        countries = countries,
+                        countryGroups = countryGroups,
+                        onSelectSection = onSelectSection,
+                        onSaveSection = onSaveSection,
+                    )
+                }
 
-                SetSelectorChip(
-                    collectibleSets = collectibleSets,
-                    searchQuery = searchQuery,
-                    totalCount = totalCount,
-                    onSetSearchQuery = onSetSearchQuery,
-                    onNavigateToSets = onNavigateToSets,
-                    countryId = selectedCountryId,
-                    sectionId = selectedSectionId,
-                    availableSections = catalogSections,
-                    sectionResolutionEngine = sectionResolutionEngine,
-                )
+                if (collectibleSets.size > 1) {
+                    SetSelectorChip(
+                        collectibleSets = collectibleSets,
+                        selectedSetId = selectedSetId,
+                        onSelectSet = onSelectSet,
+                        searchQuery = searchQuery,
+                        totalCount = totalCount,
+                        onSetSearchQuery = onSetSearchQuery,
+                        onNavigateToSets = onNavigateToSets,
+                        countryId = selectedCountryId,
+                        sectionId = selectedSectionId,
+                        availableSections = catalogSections,
+                        sectionResolutionEngine = sectionResolutionEngine,
+                    )
+                }
             }
         },
         modifier =
@@ -215,16 +232,18 @@ fun InventoryTopAppBar(
             }
         },
         actions = {
-            DatasetSelectorChip(
-                savedDatasets = savedDatasets,
-                searchQuery = searchQuery,
-                totalCount = totalCount,
-                onSetSearchQuery = onSetSearchQuery,
-                onSetSortQuery = onSetSortQuery,
-                onShowSaveDataset = onShowSaveDataset,
-                onShowManageDatasets = onShowManageDatasets,
-                modifier = Modifier.padding(end = 4.dp),
-            )
+            if (savedDatasets.size > 1) {
+                DatasetSelectorChip(
+                    savedDatasets = savedDatasets,
+                    searchQuery = searchQuery,
+                    totalCount = totalCount,
+                    onSetSearchQuery = onSetSearchQuery,
+                    onSetSortQuery = onSetSortQuery,
+                    onShowSaveDataset = onShowSaveDataset,
+                    onShowManageDatasets = onShowManageDatasets,
+                    modifier = Modifier.padding(end = 4.dp),
+                )
+            }
 
             TooltipBox(
                 positionProvider = TooltipDefaults.rememberTooltipPositionProvider(positioning = TooltipAnchorPosition.Above),

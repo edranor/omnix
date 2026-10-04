@@ -319,6 +319,7 @@ private fun Collectible_set_view.toDomainModel() =
         countryName = country_name,
         countryCode = country_code,
         sectionName = section_name,
+        sectionDisplayName = section_display_name,
         memberItemsCount = member_items_count,
         ownedItemsCount = owned_items_count ?: 0L,
         latestValuationPrice = latest_valuation_price,

@@ -280,6 +280,13 @@ fun CatalogScreen(
                 databaseTotalItems = databaseTotalItems,
                 runningToolName = state.runningToolName,
                 collectibleSets = collectibleSets,
+                selectedSetId = state.selectedSetId,
+                countries = state.countries,
+                countryGroups = state.countryGroups,
+                selectedCountryId = state.selectedCountryId,
+                selectedCountryGroupId = state.selectedCountryGroupId,
+                catalogSections = state.catalogSections,
+                selectedSectionId = state.selectedSectionId,
             )
         },
         topBar = {
@@ -335,10 +342,10 @@ fun CatalogScreen(
                         if (csvContent != null) {
                             val catName = categories.find { it.id == activeCategoryId }?.name ?: "export"
                             val timestamp = org.edranor.omnix.core.utils.getFormattedTimestamp()
-                            val nonSetQuery = org.edranor.omnix.ui.components.removeSetFilter(searchQuery)
+                            val nonCascadingQuery = org.edranor.omnix.ui.components.removeCascadingFilters(searchQuery)
                             val currentDataset =
                                 savedDatasets.find {
-                                    it.queryString == nonSetQuery && nonSetQuery.isNotEmpty()
+                                    it.queryString == nonCascadingQuery && nonCascadingQuery.isNotEmpty()
                                 }
                             val fileName =
                                 if (currentDataset != null) {
@@ -373,11 +380,16 @@ fun CatalogScreen(
                     }
                 },
                 collectibleSets = collectibleSets,
+                selectedSetId = state.selectedSetId,
+                onSelectSet = { viewModel.selectSet(it) },
                 countries = state.countries,
+                countryGroups = state.countryGroups,
                 selectedCountryId = state.selectedCountryId,
+                selectedCountryGroupId = state.selectedCountryGroupId,
                 catalogSections = state.catalogSections,
                 selectedSectionId = state.selectedSectionId,
                 onSelectCountry = { viewModel.selectCountry(it) },
+                onSelectCountryGroup = { viewModel.selectCountryGroup(it) },
                 onSelectSection = { viewModel.selectSection(it) },
                 onSaveSection = { viewModel.saveSection(it) },
                 tools = tools,
@@ -406,29 +418,21 @@ fun CatalogScreen(
     ) { padding ->
         Box(modifier = Modifier.padding(padding).fillMaxSize()) {
             Column(
-                modifier = Modifier.fillMaxSize().padding(Dimens.paddingMedium),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 androidx.compose.animation.AnimatedVisibility(visible = showSearchBar) {
-                    val filterSearchQuery = org.edranor.omnix.ui.components.removeCascadingFilters(searchQuery)
-                    val setToken = org.edranor.omnix.ui.components.extractSetToken(searchQuery)
-                    val countryToken = org.edranor.omnix.ui.components.extractCountryToken(searchQuery)
-                    val sectionToken = org.edranor.omnix.ui.components.extractSectionToken(searchQuery)
                     org.edranor.omnix.feature.catalog.ui.components.CatalogSearchBar(
-                        searchQuery = filterSearchQuery,
+                        searchQuery = searchQuery,
                         searchChips = state.searchChips,
                         searchModeRawText = searchModeRawText,
                         onSearchModeRawTextChange = { searchModeRawText = it },
                         onSearchQueryChange = { newFilterQuery ->
-                            val compositeQuery =
-                                org.edranor.omnix.ui.components.combineQueryWithCascadingFilters(
-                                    filterQuery = newFilterQuery,
-                                    countryToken = countryToken,
-                                    sectionToken = sectionToken,
-                                    setToken = setToken,
-                                )
                             viewModel.processIntent(
-                                org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSearchQuery(compositeQuery),
+                                org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSearchQuery(newFilterQuery),
                             )
                         },
                         onShowAdvancedSearch = { showAdvancedSearch = true },

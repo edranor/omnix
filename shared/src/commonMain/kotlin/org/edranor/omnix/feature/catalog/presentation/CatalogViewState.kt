@@ -29,9 +29,12 @@ import org.edranor.omnix.feature.referencedata.domain.CountryModel
  * @property aiQueryImageBase64 Base64 data URI of the query stamp image used for AI identification.
  * @property showAiIdentificationDialog Whether the Gemini AI stamp identification dialog is visible.
  * @property selectedCountryId Active country identifier filter, or null for all countries.
+ * @property selectedCountryGroupId Active country group identifier filter, or null for all country groups.
  * @property selectedSectionId Active catalog section identifier filter, or null for all sections.
+ * @property selectedSetId Active collectible set identifier filter, or null for all sets.
  * @property catalogSections Available catalog sections for the active category and country.
  * @property countries Available countries for filtering.
+ * @property countryGroups Available country groups for filtering.
  */
 data class CatalogViewState(
     val customTools: List<CustomTool> = emptyList(),
@@ -54,7 +57,10 @@ data class CatalogViewState(
     val aiQueryImageBase64: String? = null,
     val showAiIdentificationDialog: Boolean = false,
     val selectedCountryId: String? = null,
+    val selectedCountryGroupId: String? = null,
     val selectedSectionId: String? = null,
+    val selectedSetId: String? = null,
     val catalogSections: List<CatalogSectionModel> = emptyList(),
     val countries: List<CountryModel> = emptyList(),
+    val countryGroups: List<org.edranor.omnix.feature.referencedata.domain.CountryGroupModel> = emptyList(),
 )

@@ -5,19 +5,24 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
+import org.edranor.omnix.feature.referencedata.domain.CountryGroupModel
+import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.theme.Dimens
 
 /**
@@ -32,6 +37,13 @@ import org.edranor.omnix.theme.Dimens
  * @param databaseTotalItems Total number of items in the database.
  * @param runningToolName Optional name of the currently running tool.
  * @param collectibleSets Available collectible sets for active set identification.
+ * @param selectedSetId Currently selected collectible set ID.
+ * @param countries Available countries.
+ * @param countryGroups Available country groups.
+ * @param selectedCountryId Currently selected country ID.
+ * @param selectedCountryGroupId Currently selected country group ID.
+ * @param catalogSections Available catalog sections.
+ * @param selectedSectionId Currently selected catalog section ID.
  */
 @Composable
 fun CatalogBottomAppBar(
@@ -44,6 +56,13 @@ fun CatalogBottomAppBar(
     databaseTotalItems: Long,
     runningToolName: String? = null,
     collectibleSets: List<org.edranor.omnix.feature.catalog.domain.CollectibleSetModel> = emptyList(),
+    selectedSetId: String? = null,
+    countries: List<CountryModel> = emptyList(),
+    countryGroups: List<CountryGroupModel> = emptyList(),
+    selectedCountryId: String? = null,
+    selectedCountryGroupId: String? = null,
+    catalogSections: List<CatalogSectionModel> = emptyList(),
+    selectedSectionId: String? = null,
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -55,30 +74,69 @@ fun CatalogBottomAppBar(
             modifier = Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp).padding(horizontal = Dimens.paddingMedium),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val nonSetQuery = org.edranor.omnix.ui.components.removeSetFilter(searchQuery)
-            val currentDataset = savedDatasets.find { it.queryString == nonSetQuery && nonSetQuery.isNotEmpty() }
+            val nonCascadingQuery = org.edranor.omnix.ui.components.removeCascadingFilters(searchQuery)
+            val currentDataset = savedDatasets.find { it.queryString == nonCascadingQuery && nonCascadingQuery.isNotEmpty() }
             val activeCat = categories.find { it.id == activeCategoryId }
-            val activeSet = org.edranor.omnix.ui.components.findActiveSet(collectibleSets, searchQuery)
-            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                val leftText =
-                    buildString {
-                        append("Data: $activeDatabaseName")
-                        if (activeCat != null && categories.size > 1) {
-                            append(" | ${activeCat.name}")
-                        }
-                        if (activeSet != null) {
-                            append(" | ${activeSet.name}")
-                        }
-                        if (currentDataset != null) {
-                            append(" | ${currentDataset.name}")
-                        }
-                    }
+            val activeCountry =
+                countries.find { it.id == selectedCountryId }
+                    ?: org.edranor.omnix.ui.components.findActiveCountry(countries, searchQuery)
+            val activeCountryGroup =
+                countryGroups.find { it.id == selectedCountryGroupId }
+                    ?: org.edranor.omnix.ui.components.findActiveCountryGroup(countryGroups, searchQuery)
+            val activeSection =
+                catalogSections.find { it.id == selectedSectionId }
+                    ?: org.edranor.omnix.ui.components.findActiveSection(catalogSections, searchQuery)
+            val activeSet =
+                collectibleSets.find { it.id == selectedSetId }
+                    ?: org.edranor.omnix.ui.components.findActiveSet(collectibleSets, searchQuery)
+            val breadcrumbs = mutableListOf<String>()
+            if (activeCat != null) {
+                val catName = activeCat.displayName?.takeIf { it.isNotBlank() } ?: activeCat.name
+                breadcrumbs.add(catName)
+            }
+            if (activeCountry != null) {
+                val countryName = activeCountry.displayName?.takeIf { it.isNotBlank() } ?: activeCountry.name
+                breadcrumbs.add(countryName)
+            } else if (activeCountryGroup != null) {
+                val groupName = activeCountryGroup.displayName?.takeIf { it.isNotBlank() } ?: activeCountryGroup.name
+                breadcrumbs.add(groupName)
+            }
+            if (activeSection != null) {
+                val sectionName = activeSection.displayName?.takeIf { it.isNotBlank() } ?: activeSection.name
+                breadcrumbs.add(sectionName)
+            }
+            if (activeSet != null) {
+                breadcrumbs.add(activeSet.name)
+            }
+            if (currentDataset != null) {
+                breadcrumbs.add(currentDataset.name)
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
-                    text = leftText,
+                    text = "Database:$activeDatabaseName",
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.SemiBold,
                 )
+                if (breadcrumbs.isNotEmpty()) {
+                    VerticalDivider(
+                        modifier = Modifier.height(16.dp).padding(horizontal = 8.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                    )
+                    Text(
+                        text = breadcrumbs.joinToString(" › "),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    VerticalDivider(
+                        modifier = Modifier.height(16.dp).padding(horizontal = 8.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                    )
+                }
             }
+
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 if (runningToolName != null) {
                     Row(
@@ -99,10 +157,19 @@ fun CatalogBottomAppBar(
                     }
                 }
             }
-            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                VerticalDivider(
+                    modifier = Modifier.height(16.dp).padding(horizontal = 8.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                )
+                val isScoped = listOf(selectedCountryId, selectedCountryGroupId, selectedSectionId, selectedSetId).any { it != null }
+                val isFiltered = searchQuery.isNotBlank() || currentDataset != null || isScoped
                 Text(
                     text =
-                        if (searchQuery.isNotBlank() || currentDataset != null) {
+                        if (isFiltered) {
                             "Dataset: $totalCount  Total: $databaseTotalItems"
                         } else {
                             "Total: $databaseTotalItems"

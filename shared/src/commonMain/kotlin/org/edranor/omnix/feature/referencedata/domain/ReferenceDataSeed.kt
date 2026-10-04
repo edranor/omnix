@@ -213,6 +213,7 @@ object PublisherSeedListSerializer : KSerializer<List<PublisherSeed>> {
  *
  * @property id Unique identifier for the country group (e.g. "group_commonwealth").
  * @property name Human-readable group name.
+ * @property displayName Optional short display name for status bar and compact displays.
  * @property code Short code.
  * @property description Descriptive explanation of the group.
  * @property countries List of country names or ISO/postal codes that belong to this group.
@@ -221,6 +222,7 @@ object PublisherSeedListSerializer : KSerializer<List<PublisherSeed>> {
 data class CountryGroupSeed(
     val id: String,
     val name: String,
+    val displayName: String? = null,
     val code: String? = null,
     val description: String? = null,
     val countries: List<String> = emptyList(),

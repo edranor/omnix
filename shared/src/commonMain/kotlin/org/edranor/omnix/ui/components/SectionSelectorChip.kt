@@ -32,7 +32,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.ViewTimeline
 import androidx.compose.material3.DropdownMenuItem
@@ -131,12 +130,7 @@ fun SectionSelectorChip(
             BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
         }
 
-    val labelText =
-        if (activeSection != null) {
-            "Section: ${activeSection.name}"
-        } else {
-            "Section: All Sections"
-        }
+    val labelText = activeSection?.let { it.displayName?.takeIf { d -> d.isNotBlank() } ?: it.name } ?: "All Sections"
 
     val tooltipText =
         if (activeSection != null) {
@@ -173,7 +167,7 @@ fun SectionSelectorChip(
                         Modifier
                             .clip(RoundedCornerShape(16.dp))
                             .clickable { showMenu = true }
-                            .padding(start = 10.dp, end = if (isSectionActive) 4.dp else 8.dp),
+                            .padding(start = 10.dp, end = 8.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.ViewTimeline,
@@ -188,22 +182,6 @@ fun SectionSelectorChip(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
-                    if (isSectionActive) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .size(20.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { onSelectSection(null) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Close,
-                                contentDescription = "Clear section filter",
-                                modifier = Modifier.size(14.dp),
-                            )
-                        }
-                    }
                     Icon(
                         imageVector = Icons.Outlined.ArrowDropDown,
                         contentDescription = "Select section",
@@ -369,14 +347,16 @@ fun formatSectionYears(section: CatalogSectionModel): String {
 
 /** Extracts a section or section_id filter token from a query string. */
 fun extractSectionToken(query: String): String? {
-    val sectionRegex = Regex("(section|section_id):\\s*(\"[^\"]*\"|\\S+)", RegexOption.IGNORE_CASE)
+    val sectionRegex =
+        Regex("(section|section_name|section\\.name|section_id|section\\.id)\\s*[:=]\\s*(\"[^\"]*\"|'[^']*'|\\S+)", RegexOption.IGNORE_CASE)
     return sectionRegex.find(query)?.value
 }
 
 /** Removes section and section_id filter clauses from a search query string. */
 fun removeSectionFilter(query: String): String {
     if (query.isBlank()) return ""
-    val sectionRegex = Regex("(section|section_id):\\s*(\"[^\"]*\"|\\S+)", RegexOption.IGNORE_CASE)
+    val sectionRegex =
+        Regex("(section|section_name|section\\.name|section_id|section\\.id)\\s*[:=]\\s*(\"[^\"]*\"|'[^']*'|\\S+)", RegexOption.IGNORE_CASE)
     var updated = query.replace(sectionRegex, "").trim()
     var prev: String
     do {

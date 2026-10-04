@@ -18,11 +18,14 @@
 package org.edranor.omnix.ui.components
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import org.edranor.omnix.feature.referencedata.domain.CountryGroupModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.junit.Rule
 import kotlin.test.Test
@@ -78,12 +81,12 @@ class CountrySelectorChipTest {
             )
         }
 
-        // Chip shows "Country: All Countries"
-        composeTestRule.onNodeWithText("Country: All Countries").assertIsDisplayed()
+        // Chip shows "All Countries"
+        composeTestRule.onNodeWithText("All Countries").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Clear country filter").assertDoesNotExist()
 
         // Clicking chip opens dropdown
-        composeTestRule.onNodeWithText("Country: All Countries").performClick()
+        composeTestRule.onNodeWithText("All Countries").performClick()
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("France").assertIsDisplayed()
@@ -96,7 +99,7 @@ class CountrySelectorChipTest {
     }
 
     @Test
-    fun testCountrySelectorChip_active_showsInlineClear() {
+    fun testCountrySelectorChip_active_displaysCountryAndNoInlineClear() {
         var cleared = false
 
         composeTestRule.setContent {
@@ -107,10 +110,14 @@ class CountrySelectorChipTest {
             )
         }
 
-        composeTestRule.onNodeWithText("Country: France").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("Clear country filter").assertIsDisplayed()
+        composeTestRule.onNodeWithText("France").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Clear country filter").assertDoesNotExist()
 
-        composeTestRule.onNodeWithContentDescription("Clear country filter").performClick()
+        // Clearing is done via dropdown "All Countries"
+        composeTestRule.onNodeWithText("France").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("All Countries").performClick()
         composeTestRule.waitForIdle()
 
         assertEquals(true, cleared)
@@ -135,14 +142,70 @@ class CountrySelectorChipTest {
             )
         }
 
-        // Chip shows shortname "Country: UK"
-        composeTestRule.onNodeWithText("Country: UK").assertIsDisplayed()
+        // Chip shows shortname "UK"
+        composeTestRule.onNodeWithText("UK").assertIsDisplayed()
 
         // Opening dropdown displays "UK"
-        composeTestRule.onNodeWithText("Country: UK").performClick()
+        composeTestRule.onNodeWithText("UK").performClick()
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText("UK").assertIsDisplayed()
+        composeTestRule.onAllNodesWithText("UK").assertCountEquals(2)
         composeTestRule.onNodeWithText("France").assertIsDisplayed()
+    }
+
+    @Test
+    fun testCountrySelectorChip_withCountryGroups() {
+        val group1 =
+            CountryGroupModel(id = "g1", name = "British Commonwealth", displayName = "Commonwealth", memberCountryIds = listOf("c1"))
+        var selectedGroup: CountryGroupModel? = null
+
+        composeTestRule.setContent {
+            CountrySelectorChip(
+                countries = countries,
+                countryGroups = listOf(group1),
+                selectedCountryId = null,
+                selectedCountryGroupId = null,
+                onSelectCountry = {},
+                onSelectCountryGroup = { selectedGroup = it },
+            )
+        }
+
+        composeTestRule.onNodeWithText("All Countries").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Country Groups").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Commonwealth").assertIsDisplayed()
+
+        composeTestRule.onNodeWithText("Commonwealth").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("g1", selectedGroup?.id)
+    }
+
+    @Test
+    fun testCountrySelectorChip_activeGroup_displaysGroupName() {
+        val group1 =
+            CountryGroupModel(id = "g1", name = "British Commonwealth", displayName = "Commonwealth", memberCountryIds = listOf("c1"))
+
+        composeTestRule.setContent {
+            CountrySelectorChip(
+                countries = countries,
+                countryGroups = listOf(group1),
+                selectedCountryId = null,
+                selectedCountryGroupId = "g1",
+                onSelectCountry = {},
+                onSelectCountryGroup = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("Commonwealth").assertIsDisplayed()
+    }
+
+    @Test
+    fun testFindActiveCountryGroup() {
+        val group = CountryGroupModel(id = "g1", name = "Commonwealth", memberCountryIds = listOf("c1"))
+        assertEquals(group, findActiveCountryGroup(listOf(group), "country_group:\"Commonwealth\""))
+        assertEquals(group, findActiveCountryGroup(listOf(group), "country_group_id:g1"))
+        assertNull(findActiveCountryGroup(listOf(group), "country:\"France\""))
     }
 }

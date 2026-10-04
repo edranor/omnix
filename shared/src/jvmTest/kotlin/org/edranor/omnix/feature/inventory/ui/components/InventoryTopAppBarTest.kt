@@ -47,6 +47,15 @@ class InventoryTopAppBarTest {
                 sortQuery = null,
                 createdAt = "2026-01-01T00:00:00Z",
             )
+        val sampleDataset2 =
+            SavedDatasetModel(
+                id = "ds-inv-2",
+                categoryId = "cat-1",
+                name = "Used Condition",
+                queryString = "condition:USED",
+                sortQuery = null,
+                createdAt = "2026-01-01T00:00:00Z",
+            )
 
         composeTestRule.setContent {
             InventoryTopAppBar(
@@ -55,7 +64,7 @@ class InventoryTopAppBarTest {
                         CategoryModel(id = "cat-1", name = "Stamps", code = "stamps", schemaDefinition = "[]", defaultCatalogId = null),
                     ),
                 activeCategoryId = "cat-1",
-                savedDatasets = listOf(sampleDataset),
+                savedDatasets = listOf(sampleDataset, sampleDataset2),
                 searchQuery = "condition:MNH",
                 sortQuery = "",
                 totalCount = 28L,
@@ -103,6 +112,13 @@ class InventoryTopAppBarTest {
                 name = "Wilding Definitives",
                 memberItemsCount = 18,
             )
+        val sampleSet2 =
+            CollectibleSetModel(
+                id = "set-2",
+                categoryId = "cat-1",
+                name = "Castles",
+                memberItemsCount = 10,
+            )
 
         composeTestRule.setContent {
             InventoryTopAppBar(
@@ -132,7 +148,7 @@ class InventoryTopAppBarTest {
                 onBulkAddToPageSet = {},
                 onExecuteBulkTool = {},
                 onShowBulkDelete = {},
-                collectibleSets = listOf(sampleSet),
+                collectibleSets = listOf(sampleSet, sampleSet2),
             )
         }
 
@@ -146,5 +162,108 @@ class InventoryTopAppBarTest {
         composeTestRule.waitForIdle()
 
         assertEquals("set:\"Wilding Definitives\"", querySet)
+    }
+
+    @Test
+    fun testInventoryTopAppBar_hidesChips_whenEmpty() {
+        val sampleDataset =
+            SavedDatasetModel(
+                id = "ds-1",
+                categoryId = "cat-1",
+                name = "Mint",
+                queryString = "q=1",
+                sortQuery = null,
+                createdAt = null,
+            )
+
+        composeTestRule.setContent {
+            InventoryTopAppBar(
+                categories = listOf(CategoryModel(id = "cat-1", name = "Stamps")),
+                activeCategoryId = "cat-1",
+                savedDatasets = listOf(sampleDataset),
+                searchQuery = "",
+                sortQuery = "",
+                totalCount = 10L,
+                customTools = emptyList(),
+                onOpenDrawer = {},
+                onQuickSwitch = {},
+                onSetActiveCategory = {},
+                onSetSearchQuery = {},
+                onSetSortQuery = {},
+                onShowManageDatasets = {},
+                onShowSaveDataset = {},
+                onToggleSearchBar = {},
+                onToggleSortBar = {},
+                onToggleSettingsPanel = {},
+                onSetLayoutMode = {},
+                onShowBulkStatus = {},
+                onShowBulkTransferLocation = {},
+                onBulkAddToPageSet = {},
+                onExecuteBulkTool = {},
+                onShowBulkDelete = {},
+                collectibleSets = emptyList(),
+                countries = emptyList(),
+                catalogSections = emptyList(),
+            )
+        }
+
+        composeTestRule.onNodeWithText("Inventory").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Stamps").assertDoesNotExist()
+        composeTestRule.onNodeWithText("All Countries").assertDoesNotExist()
+        composeTestRule.onNodeWithText("All Sections").assertDoesNotExist()
+        composeTestRule.onNodeWithText("All Sets").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Filter: Mint").assertDoesNotExist()
+    }
+
+    @Test
+    fun testInventoryTopAppBar_hidesChips_whenLessThanTwoSelectableItems() {
+        val sampleSet = CollectibleSetModel(id = "set-1", categoryId = "cat-1", name = "Wilding Definitives")
+        val sampleCountry = org.edranor.omnix.feature.referencedata.domain.CountryModel(id = "c1", name = "Great Britain", code = "GB")
+        val sampleSection =
+            org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(
+                id = "sec1",
+                categoryId = "cat-1",
+                countryId = "c1",
+                name = "KGVI",
+            )
+
+        composeTestRule.setContent {
+            InventoryTopAppBar(
+                categories = listOf(CategoryModel(id = "cat-1", name = "Stamps")),
+                activeCategoryId = "cat-1",
+                savedDatasets = emptyList(),
+                searchQuery = "",
+                sortQuery = "",
+                totalCount = 10L,
+                customTools = emptyList(),
+                onOpenDrawer = {},
+                onQuickSwitch = {},
+                onSetActiveCategory = {},
+                onSetSearchQuery = {},
+                onSetSortQuery = {},
+                onShowManageDatasets = {},
+                onShowSaveDataset = {},
+                onToggleSearchBar = {},
+                onToggleSortBar = {},
+                onToggleSettingsPanel = {},
+                onSetLayoutMode = {},
+                onShowBulkStatus = {},
+                onShowBulkTransferLocation = {},
+                onBulkAddToPageSet = {},
+                onExecuteBulkTool = {},
+                onShowBulkDelete = {},
+                collectibleSets = listOf(sampleSet),
+                selectedSetId = "set-1",
+                countries = listOf(sampleCountry),
+                selectedCountryId = "c1",
+                catalogSections = listOf(sampleSection),
+                selectedSectionId = "sec1",
+            )
+        }
+
+        composeTestRule.onNodeWithText("Inventory").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Great Britain").assertDoesNotExist()
+        composeTestRule.onNodeWithText("KGVI").assertDoesNotExist()
+        composeTestRule.onNodeWithText("Wilding Definitives").assertDoesNotExist()
     }
 }

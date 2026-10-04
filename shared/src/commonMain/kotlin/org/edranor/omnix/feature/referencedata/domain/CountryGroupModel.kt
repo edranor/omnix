@@ -23,7 +23,8 @@ import kotlinx.serialization.Serializable
  * Domain model representing a grouping of countries (e.g. British Commonwealth, French Colonies, German States).
  *
  * @property id Unique identifier of the country group.
- * @property name Display name of the country group.
+ * @property name Full name of the country group.
+ * @property displayName Optional short display name for status bar and compact displays.
  * @property code Optional short reference code.
  * @property description Optional descriptive text.
  * @property memberCountryIds List of country identifiers belonging to this group.
@@ -33,6 +34,7 @@ import kotlinx.serialization.Serializable
 data class CountryGroupModel(
     val id: String,
     val name: String,
+    val displayName: String? = null,
     val code: String? = null,
     val description: String? = null,
     val memberCountryIds: List<String> = emptyList(),

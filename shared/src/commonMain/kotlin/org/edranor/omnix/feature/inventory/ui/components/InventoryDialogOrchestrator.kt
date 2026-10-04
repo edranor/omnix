@@ -59,9 +59,7 @@ import org.edranor.omnix.feature.inventory.domain.LocationModel
 import org.edranor.omnix.feature.inventory.presentation.InventoryAllocationViewModel
 import org.edranor.omnix.feature.inventory.presentation.InventoryListViewModel
 import org.edranor.omnix.feature.inventory.ui.InventoryAllocationDialog
-import org.edranor.omnix.ui.components.combineQueryWithSet
-import org.edranor.omnix.ui.components.extractSetToken
-import org.edranor.omnix.ui.components.removeSetFilter
+import org.edranor.omnix.ui.components.removeCascadingFilters
 
 /**
  * Orchestrates dialog presentation and event handling for [InventoryListScreen].
@@ -115,13 +113,13 @@ fun InventoryDialogOrchestrator(
             hasActiveSort = sortQuery.isNotBlank(),
             onDismiss = { onShowSaveDatasetDialogChange(false) },
             onSaveNew = { name, includeSort ->
-                val filterQuery = removeSetFilter(searchQuery)
+                val filterQuery = removeCascadingFilters(searchQuery)
                 viewModel.saveDataset(name, filterQuery, if (includeSort) sortQuery else null)
                 coroutineScope.launch { snackbarHostState.showSnackbar("Filter '$name' saved successfully") }
                 onShowSaveDatasetDialogChange(false)
             },
             onUpdateExisting = { datasetId, includeSort ->
-                val filterQuery = removeSetFilter(searchQuery)
+                val filterQuery = removeCascadingFilters(searchQuery)
                 viewModel.updateDataset(datasetId, filterQuery, if (includeSort) sortQuery else null)
                 val name = savedDatasets.find { it.id == datasetId }?.name ?: "Filter"
                 coroutineScope.launch { snackbarHostState.showSnackbar("Filter '$name' updated successfully") }
@@ -241,20 +239,18 @@ fun InventoryDialogOrchestrator(
     )
 
     if (showAdvancedSearch) {
-        val nonSetQuery = removeSetFilter(searchQuery)
-        val setToken = extractSetToken(searchQuery)
+        val nonCascadingQuery = removeCascadingFilters(searchQuery)
         AdvancedSearchDialog(
-            initialQuery = nonSetQuery,
+            initialQuery = nonCascadingQuery,
             onDismissRequest = { onShowAdvancedSearchChange(false) },
             onApplyQuery = { queryStr ->
-                val compositeQuery = combineQueryWithSet(queryStr, setToken)
                 viewModel.processIntent(
-                    InventoryListViewModel.Intent.SetSearchQuery(compositeQuery),
+                    InventoryListViewModel.Intent.SetSearchQuery(queryStr),
                 )
                 onShowSearchBarChange(true)
             },
             fetchSuggestions = { field, query -> viewModel.getFieldSuggestions(field, query) },
-            fetchMatchCount = { 0L },
+            fetchMatchCount = { query -> viewModel.getMatchCount(query) },
             dynamicDetailFields = dynamicDetails,
             showInventoryFields = true,
             savedFilters = savedDatasets,

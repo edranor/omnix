@@ -285,6 +285,7 @@ class DatabaseMigrationManager {
                 CREATE TABLE IF NOT EXISTS country_group (
                     id TEXT PRIMARY KEY,
                     name TEXT NOT NULL UNIQUE CHECK (length(trim(name)) > 0),
+                    display_name TEXT CHECK (display_name IS NULL OR length(trim(display_name)) > 0),
                     code TEXT UNIQUE CHECK (code IS NULL OR length(trim(code)) > 0),
                     description TEXT,
                     created_at TEXT DEFAULT CURRENT_TIMESTAMP
@@ -321,6 +322,7 @@ class DatabaseMigrationManager {
                     id TEXT PRIMARY KEY,
                     category_id TEXT NOT NULL REFERENCES category_schema(id) ON DELETE CASCADE,
                     name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+                    display_name TEXT CHECK (display_name IS NULL OR length(trim(display_name)) > 0),
                     code TEXT,
                     start_year INTEGER,
                     end_year INTEGER,
@@ -386,6 +388,26 @@ class DatabaseMigrationManager {
 
         try {
             driver.execute(null, "ALTER TABLE catalog_section ADD COLUMN applies_to_all_countries INTEGER NOT NULL DEFAULT 0;", 0)
+        } catch (_: Exception) {
+            // Column already exists
+        }
+
+        try {
+            driver.execute(
+                null,
+                "ALTER TABLE country_group ADD COLUMN display_name TEXT CHECK (display_name IS NULL OR length(trim(display_name)) > 0);",
+                0,
+            )
+        } catch (_: Exception) {
+            // Column already exists
+        }
+
+        try {
+            driver.execute(
+                null,
+                "ALTER TABLE catalog_section ADD COLUMN display_name TEXT CHECK (display_name IS NULL OR length(trim(display_name)) > 0);",
+                0,
+            )
         } catch (_: Exception) {
             // Column already exists
         }
@@ -536,6 +558,7 @@ class DatabaseMigrationManager {
                     co.name AS country_name,
                     co.code AS country_code,
                     sec.name AS section_name,
+                    sec.display_name AS section_display_name,
                     (SELECT COUNT(*) FROM collectible_set_item WHERE set_id = cs.id) AS member_items_count,
                     (
                         SELECT COUNT(DISTINCT csi.reference_item_id)

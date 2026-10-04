@@ -499,4 +499,71 @@ class DatabaseSchemaTest {
 
         existingDriver.close()
     }
+
+    @Test
+    fun testDisplayNameColumnsInCountryGroupAndCatalogSection() {
+        val manager = DatabaseMigrationManager()
+        manager.migrateIfNeeded(driver)
+
+        val hasCountryGroupDisplayName =
+            driver.executeQuery(
+                null,
+                "SELECT COUNT(*) FROM pragma_table_info('country_group') WHERE name = 'display_name';",
+                { cursor ->
+                    app.cash.sqldelight.db.QueryResult.Value(if (cursor.next().value) cursor.getLong(0) ?: 0L else 0L)
+                },
+                0,
+            ).value
+        assertEquals(1L, hasCountryGroupDisplayName, "country_group should have display_name column")
+
+        val hasCatalogSectionDisplayName =
+            driver.executeQuery(
+                null,
+                "SELECT COUNT(*) FROM pragma_table_info('catalog_section') WHERE name = 'display_name';",
+                { cursor ->
+                    app.cash.sqldelight.db.QueryResult.Value(if (cursor.next().value) cursor.getLong(0) ?: 0L else 0L)
+                },
+                0,
+            ).value
+        assertEquals(1L, hasCatalogSectionDisplayName, "catalog_section should have display_name column")
+    }
+
+    @Test
+    fun testMigrationAddsDisplayNameColumns() {
+        val existingDriver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        OmnixDatabase.Schema.create(existingDriver)
+        existingDriver.execute(null, "PRAGMA user_version = 1;", 0)
+
+        // Drop collectible_set_view and display_name from country_group and catalog_section to simulate older schema
+        existingDriver.execute(null, "DROP VIEW IF EXISTS collectible_set_view;", 0)
+        existingDriver.execute(null, "ALTER TABLE country_group DROP COLUMN display_name;", 0)
+        existingDriver.execute(null, "ALTER TABLE catalog_section DROP COLUMN display_name;", 0)
+
+        val manager = DatabaseMigrationManager()
+        manager.migrateIfNeeded(existingDriver)
+
+        val hasCountryGroupDisplayName =
+            existingDriver.executeQuery(
+                null,
+                "SELECT COUNT(*) FROM pragma_table_info('country_group') WHERE name = 'display_name';",
+                { cursor ->
+                    app.cash.sqldelight.db.QueryResult.Value(if (cursor.next().value) cursor.getLong(0) ?: 0L else 0L)
+                },
+                0,
+            ).value
+        assertEquals(1L, hasCountryGroupDisplayName)
+
+        val hasCatalogSectionDisplayName =
+            existingDriver.executeQuery(
+                null,
+                "SELECT COUNT(*) FROM pragma_table_info('catalog_section') WHERE name = 'display_name';",
+                { cursor ->
+                    app.cash.sqldelight.db.QueryResult.Value(if (cursor.next().value) cursor.getLong(0) ?: 0L else 0L)
+                },
+                0,
+            ).value
+        assertEquals(1L, hasCatalogSectionDisplayName)
+
+        existingDriver.close()
+    }
 }

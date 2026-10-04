@@ -14,9 +14,7 @@ import org.edranor.omnix.feature.catalog.ui.AdvancedSearchDialog
 import org.edranor.omnix.feature.catalog.ui.AdvancedSortDialog
 import org.edranor.omnix.feature.catalog.ui.SaveDatasetDialog
 import org.edranor.omnix.feature.catalog.ui.dialogs.*
-import org.edranor.omnix.ui.components.combineQueryWithSet
-import org.edranor.omnix.ui.components.extractSetToken
-import org.edranor.omnix.ui.components.removeSetFilter
+import org.edranor.omnix.ui.components.removeCascadingFilters
 
 /**
  * Orchestrates dialog presentation and state management for the catalog screen.
@@ -52,20 +50,17 @@ fun CatalogDialogOrchestrator(
     val totalCount = state.totalItems
 
     if (showAdvancedSearch) {
-        val nonSetQuery = removeSetFilter(searchQuery)
-        val setToken = extractSetToken(searchQuery)
+        val nonCascadingQuery = removeCascadingFilters(searchQuery)
         AdvancedSearchDialog(
-            initialQuery = nonSetQuery,
+            initialQuery = nonCascadingQuery,
             onDismissRequest = { onShowAdvancedSearchChange(false) },
             onApplyQuery = { queryStr ->
-                val compositeQuery = combineQueryWithSet(queryStr, setToken)
-                viewModel.setSearchQuery(compositeQuery)
+                viewModel.setSearchQuery(queryStr)
                 onShowSearchBarChange(true)
             },
             fetchSuggestions = { field, query -> viewModel.getFieldSuggestions(field, query) },
             fetchMatchCount = { query ->
-                val compositeQuery = combineQueryWithSet(query, setToken)
-                viewModel.getMatchCount(compositeQuery)
+                viewModel.getMatchCount(query)
             },
             dynamicDetailFields = dynamicDetails,
             savedFilters = savedDatasets,
@@ -90,7 +85,7 @@ fun CatalogDialogOrchestrator(
             hasActiveSort = sortQuery.isNotBlank(),
             onDismiss = { onShowSaveDatasetDialogChange(false) },
             onSaveNew = { name, includeSort ->
-                val filterQuery = removeSetFilter(searchQuery)
+                val filterQuery = removeCascadingFilters(searchQuery)
                 datasetsViewModel.processIntent(
                     org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel.Intent.SaveDataset(
                         name,
@@ -102,7 +97,7 @@ fun CatalogDialogOrchestrator(
                 onShowSaveDatasetDialogChange(false)
             },
             onUpdateExisting = { datasetId, includeSort ->
-                val filterQuery = removeSetFilter(searchQuery)
+                val filterQuery = removeCascadingFilters(searchQuery)
                 datasetsViewModel.processIntent(
                     org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel.Intent.UpdateDataset(
                         datasetId,
