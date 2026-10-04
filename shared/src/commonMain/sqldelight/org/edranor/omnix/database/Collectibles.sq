@@ -1931,7 +1931,6 @@ WHERE report_id = ? AND event_id = ?;
 CREATE TABLE catalog_section (
     id TEXT PRIMARY KEY,
     category_id TEXT NOT NULL REFERENCES category_schema(id) ON DELETE CASCADE,
-    country_id TEXT REFERENCES country(id) ON DELETE SET NULL,
     name TEXT NOT NULL CHECK (length(trim(name)) > 0),
     code TEXT,
     start_year INTEGER,
@@ -1943,7 +1942,7 @@ CREATE TABLE catalog_section (
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE INDEX idx_catalog_section_country_cat ON catalog_section(country_id, category_id);
+CREATE INDEX idx_catalog_section_category ON catalog_section(category_id);
 
 CREATE TABLE catalog_section_country (
     section_id TEXT NOT NULL REFERENCES catalog_section(id) ON DELETE CASCADE,
@@ -2057,7 +2056,6 @@ LEFT JOIN country_group_member cgm ON scg.group_id = cgm.group_id
 WHERE s.category_id = :categoryId
   AND (
     s.applies_to_all_countries = 1
-    OR s.country_id = :countryId
     OR sc.country_id = :countryId
     OR cgm.country_id = :countryId
   )
@@ -2086,13 +2084,13 @@ WHERE section_id = ?;
 
 insertCatalogSection:
 INSERT INTO catalog_section (
-    id, category_id, country_id, name, code, start_year, end_year,
+    id, category_id, name, code, start_year, end_year,
     sort_order, section_type, description, applies_to_all_countries
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 updateCatalogSection:
 UPDATE catalog_section
-SET category_id = ?, country_id = ?, name = ?, code = ?, start_year = ?,
+SET category_id = ?, name = ?, code = ?, start_year = ?,
     end_year = ?, sort_order = ?, section_type = ?, description = ?,
     applies_to_all_countries = ?
 WHERE id = ?;

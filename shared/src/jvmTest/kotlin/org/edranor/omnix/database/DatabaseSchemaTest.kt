@@ -380,4 +380,123 @@ class DatabaseSchemaTest {
 
         existingDriver.close()
     }
+
+    @Test
+    fun testMigrationRemovesCountryIdFromCatalogSectionAndPopulatesJunctionTable() {
+        val existingDriver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        OmnixDatabase.Schema.create(existingDriver)
+        existingDriver.execute(null, "PRAGMA user_version = 1;", 0)
+
+        // Set up category and country
+        existingDriver.execute(
+            null,
+            "INSERT INTO category_schema (id, code, name) VALUES ('cat_stamps', 'stamps', 'Stamps');",
+            0,
+        )
+        existingDriver.execute(
+            null,
+            "INSERT INTO country (id, name) VALUES ('c_gb', 'Great Britain');",
+            0,
+        )
+
+        // Recreate catalog_section with legacy schema where country_id was NOT NULL
+        existingDriver.execute(null, "PRAGMA foreign_keys = OFF;", 0)
+        existingDriver.execute(null, "DROP TABLE IF EXISTS catalog_section;", 0)
+        existingDriver.execute(
+            null,
+            """
+            CREATE TABLE catalog_section (
+                id TEXT PRIMARY KEY,
+                category_id TEXT NOT NULL REFERENCES category_schema(id) ON DELETE CASCADE,
+                country_id TEXT NOT NULL REFERENCES country(id) ON DELETE CASCADE,
+                name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+                code TEXT,
+                start_year INTEGER,
+                end_year INTEGER,
+                sort_order INTEGER NOT NULL DEFAULT 0,
+                section_type TEXT NOT NULL DEFAULT 'TEMPORAL' CHECK (section_type IN ('TEMPORAL', 'THEMATIC', 'SPECIALTY', 'CUSTOM')),
+                description TEXT,
+                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+            );
+            """.trimIndent(),
+            0,
+        )
+        existingDriver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+
+        // Insert legacy section with country_id
+        existingDriver.execute(
+            null,
+            """
+            INSERT INTO catalog_section (
+                id, category_id, country_id, name, code, start_year, end_year, sort_order, section_type, description
+            ) VALUES ('sec_legacy', 'cat_stamps', 'c_gb', 'King George VI', 'KGVI', 1936, 1952, 0, 'TEMPORAL', NULL);
+            """.trimIndent(),
+            0,
+        )
+
+        // Verify country_id column exists initially
+        val initialHasCol =
+            existingDriver.executeQuery(
+                null,
+                "SELECT COUNT(*) FROM pragma_table_info('catalog_section') WHERE name = 'country_id';",
+                { cursor ->
+                    app.cash.sqldelight.db.QueryResult.Value(if (cursor.next().value) cursor.getLong(0) ?: 0L else 0L)
+                },
+                0,
+            ).value
+        assertEquals(1L, initialHasCol)
+
+        // Run migration manager
+        val manager = DatabaseMigrationManager()
+        manager.migrateIfNeeded(existingDriver)
+
+        // Verify country_id column has been removed from catalog_section
+        val migratedHasCol =
+            existingDriver.executeQuery(
+                null,
+                "SELECT COUNT(*) FROM pragma_table_info('catalog_section') WHERE name = 'country_id';",
+                { cursor ->
+                    app.cash.sqldelight.db.QueryResult.Value(if (cursor.next().value) cursor.getLong(0) ?: 0L else 0L)
+                },
+                0,
+            ).value
+        assertEquals(0L, migratedHasCol)
+
+        // Verify legacy country_id was migrated into catalog_section_country
+        val migratedJunctionCount =
+            existingDriver.executeQuery(
+                null,
+                "SELECT COUNT(*) FROM catalog_section_country WHERE section_id = 'sec_legacy' AND country_id = 'c_gb';",
+                { cursor ->
+                    app.cash.sqldelight.db.QueryResult.Value(if (cursor.next().value) cursor.getLong(0) ?: 0L else 0L)
+                },
+                0,
+            ).value
+        assertEquals(1L, migratedJunctionCount)
+
+        // Verify inserting a section into catalog_section without country_id column succeeds
+        existingDriver.execute(
+            null,
+            """
+            INSERT INTO catalog_section (
+                id, category_id, name, code, start_year, end_year,
+                sort_order, section_type, description, applies_to_all_countries
+            ) VALUES ('sec_test', 'cat_stamps', 'Commonwealth Era', 'CW', 1936, 1952, 0, 'TEMPORAL', NULL, 0);
+            """.trimIndent(),
+            0,
+        )
+
+        val insertedCount =
+            existingDriver.executeQuery(
+                null,
+                "SELECT COUNT(*) FROM catalog_section WHERE id = 'sec_test';",
+                { cursor ->
+                    app.cash.sqldelight.db.QueryResult.Value(if (cursor.next().value) cursor.getLong(0) ?: 0L else 0L)
+                },
+                0,
+            ).value
+        assertEquals(1L, insertedCount)
+
+        existingDriver.close()
+    }
 }

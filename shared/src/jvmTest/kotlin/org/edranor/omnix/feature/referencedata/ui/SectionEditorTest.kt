@@ -27,6 +27,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 import org.edranor.omnix.feature.referencedata.domain.CountryGroupModel
@@ -34,6 +35,7 @@ import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.junit.Rule
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
@@ -141,6 +143,7 @@ class SectionEditorTest {
     @Test
     fun testSectionEditor_showsCountryGroupsInCreateDialog() {
         var isAdding = true
+        var savedSection: CatalogSectionModel? = null
 
         composeTestRule.setContent {
             SectionEditor(
@@ -161,18 +164,29 @@ class SectionEditorTest {
                 onAttemptDelete = {},
                 onConfirmDelete = {},
                 onCancelDelete = {},
-                onSave = {},
+                onSave = { savedSection = it },
                 onReorder = { _, _ -> },
                 onClearError = {},
             )
         }
 
         composeTestRule.onNodeWithText("New Section").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Section Name *").performTextInput("King George VI")
         // Uncheck applies to all countries
         composeTestRule.onNodeWithText("Applies to ALL countries in this category").performClick()
         composeTestRule.waitForIdle()
 
         // Country Group chip is displayed
         composeTestRule.onNodeWithText("British Commonwealth (2)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("British Commonwealth (2)").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("King George VI", savedSection?.name)
+        assertEquals(listOf("group_commonwealth"), savedSection?.countryGroupIds)
+        assertNull(savedSection?.countryId)
+        assertTrue(savedSection?.countryIds?.isEmpty() == true)
     }
 }

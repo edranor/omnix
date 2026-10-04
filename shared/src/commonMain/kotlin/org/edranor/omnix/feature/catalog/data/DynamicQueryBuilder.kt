@@ -515,7 +515,10 @@ class DynamicQueryBuilder(
     ) {
         sql.append(
             "($targetRefId IN (SELECT csi.reference_item_id FROM collectible_set_item csi JOIN collectible_set s ON csi.set_id = s.id $setJoinClause WHERE $setMatchClause = ?) " +
-                "OR EXISTS (SELECT 1 FROM catalog_section cs WHERE $matchCol = ? AND cs.start_year IS NOT NULL AND $targetYear >= cs.start_year AND (cs.end_year IS NULL OR $targetYear <= cs.end_year) AND (cs.country_id = $targetCountryId OR cs.country_id IS NULL)))",
+                "OR EXISTS (SELECT 1 FROM catalog_section cs WHERE $matchCol = ? AND cs.start_year IS NOT NULL AND $targetYear >= cs.start_year AND (cs.end_year IS NULL OR $targetYear <= cs.end_year) " +
+                "AND (cs.applies_to_all_countries = 1 OR $targetCountryId IS NULL " +
+                "OR EXISTS (SELECT 1 FROM catalog_section_country csc WHERE csc.section_id = cs.id AND csc.country_id = $targetCountryId) " +
+                "OR EXISTS (SELECT 1 FROM catalog_section_country_group cscg JOIN country_group_member cgm ON cscg.group_id = cgm.group_id WHERE cscg.section_id = cs.id AND cgm.country_id = $targetCountryId))))",
         )
         binds.add(value)
         binds.add(value)

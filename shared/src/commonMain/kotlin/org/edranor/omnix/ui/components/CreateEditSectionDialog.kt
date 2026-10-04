@@ -373,7 +373,11 @@ fun CreateEditSectionDialog(
                     val targetCategoryId =
                         initialSection?.categoryId?.takeIf { it.isNotBlank() } ?: categoryId
                     val targetCountryId =
-                        selectedCountryIds.firstOrNull() ?: initialSection?.countryId?.takeIf { it.isNotBlank() } ?: countryId.takeIf { it.isNotBlank() }
+                        if (appliesToAllCountries || selectedGroupIds.isNotEmpty()) {
+                            selectedCountryIds.firstOrNull()
+                        } else {
+                            selectedCountryIds.firstOrNull() ?: initialSection?.countryId?.takeIf { it.isNotBlank() } ?: countryId.takeIf { it.isNotBlank() }
+                        }
                     val model =
                         CatalogSectionModel(
                             id = initialSection?.id ?: "",

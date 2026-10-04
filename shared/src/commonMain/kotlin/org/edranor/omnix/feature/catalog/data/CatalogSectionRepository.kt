@@ -79,13 +79,11 @@ class CatalogSectionRepositoryImpl(
         withContext(dispatcher) {
             val id = if (section.id.isBlank()) generateUuidString() else section.id
             val existing = queries.getCatalogSectionById(id).executeAsOneOrNull()
-            val primaryCountryId = section.countryId ?: section.countryIds.firstOrNull()
             val appliesAll = if (section.appliesToAllCountries) 1L else 0L
 
             if (existing != null) {
                 queries.updateCatalogSection(
                     category_id = section.categoryId,
-                    country_id = primaryCountryId,
                     name = section.name,
                     code = section.code,
                     start_year = section.startYear,
@@ -100,7 +98,6 @@ class CatalogSectionRepositoryImpl(
                 queries.insertCatalogSection(
                     id = id,
                     category_id = section.categoryId,
-                    country_id = primaryCountryId,
                     name = section.name,
                     code = section.code,
                     start_year = section.startYear,
@@ -137,7 +134,7 @@ class CatalogSectionRepositoryImpl(
         return CatalogSectionModel(
             id = id,
             categoryId = category_id,
-            countryId = country_id,
+            countryId = countries.firstOrNull(),
             name = name,
             code = code,
             startYear = start_year,

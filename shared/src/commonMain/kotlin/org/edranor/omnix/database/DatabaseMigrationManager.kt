@@ -320,7 +320,6 @@ class DatabaseMigrationManager {
                 CREATE TABLE IF NOT EXISTS catalog_section (
                     id TEXT PRIMARY KEY,
                     category_id TEXT NOT NULL REFERENCES category_schema(id) ON DELETE CASCADE,
-                    country_id TEXT REFERENCES country(id) ON DELETE SET NULL,
                     name TEXT NOT NULL CHECK (length(trim(name)) > 0),
                     code TEXT,
                     start_year INTEGER,
@@ -336,17 +335,11 @@ class DatabaseMigrationManager {
             )
             driver.execute(
                 null,
-                "CREATE INDEX IF NOT EXISTS idx_catalog_section_country_cat ON catalog_section(country_id, category_id);",
+                "CREATE INDEX IF NOT EXISTS idx_catalog_section_category ON catalog_section(category_id);",
                 0,
             )
         } catch (_: Exception) {
             // Table or index already exists
-        }
-
-        try {
-            driver.execute(null, "ALTER TABLE catalog_section ADD COLUMN applies_to_all_countries INTEGER NOT NULL DEFAULT 0;", 0)
-        } catch (_: Exception) {
-            // Column already exists
         }
 
         try {
@@ -392,13 +385,96 @@ class DatabaseMigrationManager {
         }
 
         try {
-            driver.execute(
+            driver.execute(null, "ALTER TABLE catalog_section ADD COLUMN applies_to_all_countries INTEGER NOT NULL DEFAULT 0;", 0)
+        } catch (_: Exception) {
+            // Column already exists
+        }
+
+        try {
+            var hasCountryId = false
+            driver.executeQuery(
                 null,
-                "INSERT OR IGNORE INTO catalog_section_country (section_id, country_id) SELECT id, country_id FROM catalog_section WHERE country_id IS NOT NULL AND trim(country_id) != '';",
+                "PRAGMA table_info(catalog_section);",
+                { cursor ->
+                    while (cursor.next().value) {
+                        val colName = cursor.getString(1)
+                        if (colName == "country_id") {
+                            hasCountryId = true
+                        }
+                    }
+                    QueryResult.Unit
+                },
                 0,
             )
+            if (hasCountryId) {
+                // Copy any existing country_id values to catalog_section_country before rebuilding
+                try {
+                    driver.execute(
+                        null,
+                        "INSERT OR IGNORE INTO catalog_section_country (section_id, country_id) SELECT id, country_id FROM catalog_section WHERE country_id IS NOT NULL AND trim(country_id) != '';",
+                        0,
+                    )
+                } catch (_: Exception) {
+                    // Ignore copy error
+                }
+
+                driver.execute(null, "PRAGMA foreign_keys = OFF;", 0)
+                try {
+                    driver.execute(null, "DROP TABLE IF EXISTS catalog_section_migration_temp;", 0)
+                    driver.execute(
+                        null,
+                        """
+                        CREATE TABLE catalog_section_migration_temp (
+                            id TEXT PRIMARY KEY,
+                            category_id TEXT NOT NULL REFERENCES category_schema(id) ON DELETE CASCADE,
+                            name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+                            code TEXT,
+                            start_year INTEGER,
+                            end_year INTEGER,
+                            sort_order INTEGER NOT NULL DEFAULT 0,
+                            section_type TEXT NOT NULL DEFAULT 'TEMPORAL' CHECK (section_type IN ('TEMPORAL', 'THEMATIC', 'SPECIALTY', 'CUSTOM')),
+                            description TEXT,
+                            applies_to_all_countries INTEGER NOT NULL DEFAULT 0 CHECK (applies_to_all_countries IN (0, 1)),
+                            created_at TEXT DEFAULT CURRENT_TIMESTAMP
+                        );
+                        """.trimIndent(),
+                        0,
+                    )
+                    driver.execute(
+                        null,
+                        """
+                        INSERT INTO catalog_section_migration_temp (
+                            id, category_id, name, code, start_year, end_year,
+                            sort_order, section_type, description, applies_to_all_countries, created_at
+                        )
+                        SELECT 
+                            id, category_id, name, code, start_year, end_year,
+                            sort_order, section_type, description,
+                            COALESCE(applies_to_all_countries, 0),
+                            created_at
+                        FROM catalog_section;
+                        """.trimIndent(),
+                        0,
+                    )
+                    driver.execute(null, "DROP VIEW IF EXISTS collectible_set_view;", 0)
+                    driver.execute(null, "DROP TABLE catalog_section;", 0)
+                    driver.execute(
+                        null,
+                        "ALTER TABLE catalog_section_migration_temp RENAME TO catalog_section;",
+                        0,
+                    )
+                    driver.execute(null, "DROP INDEX IF EXISTS idx_catalog_section_country_cat;", 0)
+                    driver.execute(
+                        null,
+                        "CREATE INDEX IF NOT EXISTS idx_catalog_section_category ON catalog_section(category_id);",
+                        0,
+                    )
+                } finally {
+                    driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+                }
+            }
         } catch (_: Exception) {
-            // Ignore if already migrated
+            // Ignore migration error if table doesn't exist
         }
 
         seedDefaultCountryGroups(driver)

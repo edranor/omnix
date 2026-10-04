@@ -330,5 +330,7 @@ class SectionSelectorChipTest {
 
         assertEquals("King George VI", savedSection?.name)
         assertEquals(listOf("group-commonwealth"), savedSection?.countryGroupIds)
+        assertEquals("c1", savedSection?.countryId)
+        assertEquals(listOf("c1"), savedSection?.countryIds)
     }
 }
