@@ -24,6 +24,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -107,7 +108,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -118,6 +118,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
+import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetItemModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetValuationModel
@@ -131,6 +132,10 @@ import org.edranor.omnix.feature.catalog.presentation.SetsViewModel
 import org.edranor.omnix.feature.catalog.ui.components.CatalogSearchBar
 import org.edranor.omnix.feature.catalog.ui.components.CatalogSortBar
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
+import org.edranor.omnix.feature.referencedata.domain.CountryModel
+import org.edranor.omnix.ui.components.CategorySelectorChip
+import org.edranor.omnix.ui.components.CountrySelectorChip
+import org.edranor.omnix.ui.components.SectionSelectorChip
 import org.edranor.omnix.ui.components.pageUpDownScroll
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -174,14 +179,38 @@ fun SetsScreen(
             TopAppBar(
                 title = {
                     Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text("Sets")
-                        CategoryFilterSelector(
-                            categories = state.categories,
-                            selectedCategoryId = state.selectedCategoryId,
-                            onCategorySelected = { viewModel.onIntent(SetsViewModel.Intent.SelectCategory(it)) },
+                        Text(
+                            text = "Sets",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        if (state.categories.size > 1) {
+                            CategorySelectorChip(
+                                categories = state.categories,
+                                activeCategoryId = state.selectedCategoryId,
+                                onSelectCategory = { catId ->
+                                    viewModel.onIntent(SetsViewModel.Intent.SelectCategory(catId))
+                                },
+                            )
+                        }
+                        CountrySelectorChip(
+                            countries = state.countries,
+                            selectedCountryId = state.selectedCountryId,
+                            onSelectCountry = { country ->
+                                viewModel.onIntent(SetsViewModel.Intent.SelectCountry(country))
+                            },
+                        )
+                        SectionSelectorChip(
+                            catalogSections = state.catalogSections,
+                            selectedCountryId = state.selectedCountryId,
+                            selectedSectionId = state.selectedSectionId,
+                            onSelectSection = { section ->
+                                viewModel.onIntent(SetsViewModel.Intent.SelectSection(section))
+                            },
                         )
                     }
                 },
@@ -251,18 +280,39 @@ fun SetsScreen(
                     modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(state.sets, key = { it.set.id }) { completenessResult ->
-                        SetCard(
-                            result = completenessResult,
-                            onClick = { viewModel.onIntent(SetsViewModel.Intent.SelectSet(completenessResult.set.id)) },
-                            onManageMembers = {
-                                viewModel.onIntent(SetsViewModel.Intent.SelectSet(completenessResult.set.id))
-                            },
-                            onViewInCatalog = onViewInCatalog,
-                            onViewInInventory = onViewInInventory,
-                            onEdit = { viewModel.onIntent(SetsViewModel.Intent.SetEditingSet(completenessResult.set)) },
-                            onDelete = { setToDelete = completenessResult.set },
-                        )
+                    if (state.selectedCountryId != null && state.selectedSectionId == null && state.setsBySection.isNotEmpty()) {
+                        state.setsBySection.forEach { (section, setsInSection) ->
+                            item(key = "section_header_${section?.id ?: "unassigned"}") {
+                                SectionHeader(section = section, count = setsInSection.size)
+                            }
+                            items(setsInSection, key = { it.set.id }) { completenessResult ->
+                                SetCard(
+                                    result = completenessResult,
+                                    onClick = { viewModel.onIntent(SetsViewModel.Intent.SelectSet(completenessResult.set.id)) },
+                                    onManageMembers = {
+                                        viewModel.onIntent(SetsViewModel.Intent.SelectSet(completenessResult.set.id))
+                                    },
+                                    onViewInCatalog = onViewInCatalog,
+                                    onViewInInventory = onViewInInventory,
+                                    onEdit = { viewModel.onIntent(SetsViewModel.Intent.SetEditingSet(completenessResult.set)) },
+                                    onDelete = { setToDelete = completenessResult.set },
+                                )
+                            }
+                        }
+                    } else {
+                        items(state.sets, key = { it.set.id }) { completenessResult ->
+                            SetCard(
+                                result = completenessResult,
+                                onClick = { viewModel.onIntent(SetsViewModel.Intent.SelectSet(completenessResult.set.id)) },
+                                onManageMembers = {
+                                    viewModel.onIntent(SetsViewModel.Intent.SelectSet(completenessResult.set.id))
+                                },
+                                onViewInCatalog = onViewInCatalog,
+                                onViewInInventory = onViewInInventory,
+                                onEdit = { viewModel.onIntent(SetsViewModel.Intent.SetEditingSet(completenessResult.set)) },
+                                onDelete = { setToDelete = completenessResult.set },
+                            )
+                        }
                     }
                 }
             }
@@ -352,6 +402,7 @@ fun SetsScreen(
                     set = state.editingSet!!,
                     categories = state.categories,
                     countries = state.countries,
+                    allSections = state.allSections,
                     onSave = { updatedSet, openMembers ->
                         viewModel.onIntent(
                             SetsViewModel.Intent.SaveSet(
@@ -671,56 +722,54 @@ private fun EmptySetsPlaceholder(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CategoryFilterSelector(
-    categories: List<CategoryModel>,
-    selectedCategoryId: String?,
-    onCategorySelected: (String?) -> Unit,
+private fun SectionHeader(
+    section: CatalogSectionModel?,
+    count: Int,
+    modifier: Modifier = Modifier,
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    val selectedName = categories.firstOrNull { it.id == selectedCategoryId }?.name ?: "All Categories"
-
-    ExposedDropdownMenuBox(
-        expanded = expanded,
-        onExpandedChange = { expanded = it },
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+        shape = RoundedCornerShape(8.dp),
+        modifier = modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
     ) {
-        OutlinedTextField(
-            value = selectedName,
-            onValueChange = {},
-            readOnly = true,
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-            modifier = Modifier.width(180.dp).menuAnchor(MenuAnchorType.PrimaryNotEditable),
-            textStyle = MaterialTheme.typography.bodyMedium,
-        )
-        ExposedDropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            modifier =
-                Modifier
-                    .shadow(8.dp, RoundedCornerShape(8.dp))
-                    .border(
-                        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
-                        shape = RoundedCornerShape(8.dp),
-                    ),
-            containerColor = MaterialTheme.colorScheme.surface,
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            DropdownMenuItem(
-                text = { Text("All Categories") },
-                onClick = {
-                    onCategorySelected(null)
-                    expanded = false
-                },
-            )
-            categories.forEach { cat ->
-                DropdownMenuItem(
-                    text = { Text(cat.name) },
-                    onClick = {
-                        onCategorySelected(cat.id)
-                        expanded = false
-                    },
+            val title = section?.name ?: "Other Sets"
+            val subtitle =
+                when {
+                    section?.startYear != null && section.endYear != null ->
+                        "${section.startYear} - ${section.endYear}"
+                    section?.startYear != null ->
+                        "From ${section.startYear}"
+                    else -> null
+                }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (subtitle != null) {
+                    Text(
+                        text = "($subtitle)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                    )
+                }
             }
+            Text(
+                text = "$count ${if (count == 1) "set" else "sets"}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+            )
         }
     }
 }
@@ -1703,11 +1752,13 @@ private fun AddItemsToSetDialog(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EditSetDialog(
     set: CollectibleSetModel,
     categories: List<CategoryModel>,
-    countries: List<org.edranor.omnix.feature.referencedata.domain.CountryModel>,
+    countries: List<CountryModel>,
+    allSections: List<CatalogSectionModel> = emptyList(),
     onSave: (CollectibleSetModel, Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -1715,11 +1766,24 @@ private fun EditSetDialog(
     var code by remember { mutableStateOf(set.code ?: "") }
     var selectedCategoryId by remember { mutableStateOf(set.categoryId.ifBlank { categories.firstOrNull()?.id ?: "" }) }
     var selectedCountryId by remember { mutableStateOf(set.countryId ?: "") }
+    var selectedSectionId by remember { mutableStateOf(set.sectionId) }
     var setType by remember { mutableStateOf(set.setType) }
     var description by remember { mutableStateOf(set.description ?: "") }
     var startYearText by remember { mutableStateOf(set.startYear?.toString() ?: "") }
     var endYearText by remember { mutableStateOf(set.endYear?.toString() ?: "") }
     var expectedCountText by remember { mutableStateOf(set.expectedItemsCount?.toString() ?: "") }
+
+    var categoryDropdownExpanded by remember { mutableStateOf(false) }
+    var countryDropdownExpanded by remember { mutableStateOf(false) }
+    var sectionDropdownExpanded by remember { mutableStateOf(false) }
+
+    val availableSectionsForSet =
+        remember(allSections, selectedCountryId, selectedCategoryId) {
+            allSections.filter { sec ->
+                (selectedCountryId.isBlank() || sec.countryId.isBlank() || sec.countryId == selectedCountryId) &&
+                    (selectedCategoryId.isBlank() || sec.categoryId.isBlank() || sec.categoryId == selectedCategoryId)
+            }
+        }
 
     val buildUpdatedSet = {
         set.copy(
@@ -1727,6 +1791,7 @@ private fun EditSetDialog(
             code = code.takeIf { it.isNotBlank() },
             categoryId = selectedCategoryId,
             countryId = selectedCountryId.takeIf { it.isNotBlank() },
+            sectionId = selectedSectionId,
             setType = setType,
             description = description.takeIf { it.isNotBlank() },
             startYear = startYearText.toLongOrNull(),
@@ -1758,6 +1823,137 @@ private fun EditSetDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(8.dp))
+
+                // Category selector
+                if (categories.isNotEmpty()) {
+                    val selectedCategory = categories.firstOrNull { it.id == selectedCategoryId }
+                    ExposedDropdownMenuBox(
+                        expanded = categoryDropdownExpanded,
+                        onExpandedChange = { categoryDropdownExpanded = it },
+                    ) {
+                        OutlinedTextField(
+                            value = selectedCategory?.name ?: "Select Category",
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Category") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryDropdownExpanded) },
+                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                        )
+                        ExposedDropdownMenu(
+                            expanded = categoryDropdownExpanded,
+                            onDismissRequest = { categoryDropdownExpanded = false },
+                        ) {
+                            categories.forEach { cat ->
+                                DropdownMenuItem(
+                                    text = { Text(cat.name) },
+                                    onClick = {
+                                        selectedCategoryId = cat.id
+                                        categoryDropdownExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+
+                // Country selector
+                val selectedCountry = countries.firstOrNull { it.id == selectedCountryId }
+                ExposedDropdownMenuBox(
+                    expanded = countryDropdownExpanded,
+                    onExpandedChange = { countryDropdownExpanded = it },
+                ) {
+                    OutlinedTextField(
+                        value = selectedCountry?.name ?: "None / Unassigned",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Country") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = countryDropdownExpanded) },
+                        modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                    )
+                    ExposedDropdownMenu(
+                        expanded = countryDropdownExpanded,
+                        onDismissRequest = { countryDropdownExpanded = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("None / Unassigned") },
+                            onClick = {
+                                selectedCountryId = ""
+                                selectedSectionId = null
+                                countryDropdownExpanded = false
+                            },
+                        )
+                        countries.forEach { country ->
+                            DropdownMenuItem(
+                                text = { Text(country.name) },
+                                onClick = {
+                                    if (selectedCountryId != country.id) {
+                                        selectedCountryId = country.id
+                                        selectedSectionId = null
+                                    }
+                                    countryDropdownExpanded = false
+                                },
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+
+                // Section selector
+                val selectedSection = availableSectionsForSet.firstOrNull { it.id == selectedSectionId }
+                val sectionDisplayTitle =
+                    when {
+                        selectedSectionId == null -> "Auto-resolve by year"
+                        selectedSection != null -> selectedSection.name
+                        else -> "Auto-resolve by year"
+                    }
+                ExposedDropdownMenuBox(
+                    expanded = sectionDropdownExpanded,
+                    onExpandedChange = { if (selectedCountryId.isNotBlank()) sectionDropdownExpanded = it },
+                ) {
+                    OutlinedTextField(
+                        value = if (selectedCountryId.isBlank()) "Select Country first" else sectionDisplayTitle,
+                        onValueChange = {},
+                        readOnly = true,
+                        enabled = selectedCountryId.isNotBlank(),
+                        label = { Text("Catalog Section") },
+                        trailingIcon = {
+                            if (selectedCountryId.isNotBlank()) {
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = sectionDropdownExpanded)
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                    )
+                    ExposedDropdownMenu(
+                        expanded = sectionDropdownExpanded,
+                        onDismissRequest = { sectionDropdownExpanded = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Auto-resolve by year") },
+                            onClick = {
+                                selectedSectionId = null
+                                sectionDropdownExpanded = false
+                            },
+                        )
+                        availableSectionsForSet.forEach { sec ->
+                            val range =
+                                when {
+                                    sec.startYear != null && sec.endYear != null -> " (${sec.startYear} - ${sec.endYear})"
+                                    sec.startYear != null -> " (From ${sec.startYear})"
+                                    else -> ""
+                                }
+                            DropdownMenuItem(
+                                text = { Text("${sec.name}$range") },
+                                onClick = {
+                                    selectedSectionId = sec.id
+                                    sectionDropdownExpanded = false
+                                },
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+
                 OutlinedTextField(
                     value = setType,
                     onValueChange = { setType = it },

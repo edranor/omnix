@@ -50,6 +50,7 @@ class SetsViewModelTest {
     private lateinit var savedDatasetsRepository: org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository
     private lateinit var referenceItemsRepository: org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
     private lateinit var currenciesRepository: org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepository
+    private lateinit var catalogSectionRepository: org.edranor.omnix.feature.catalog.domain.repository.CatalogSectionRepository
     private lateinit var viewModel: SetsViewModel
 
     private val testDispatcher = UnconfinedTestDispatcher()
@@ -67,6 +68,7 @@ class SetsViewModelTest {
         savedDatasetsRepository = org.edranor.omnix.feature.catalog.data.SavedDatasetsRepository(database, testDispatcher)
         referenceItemsRepository = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver, testDispatcher)
         currenciesRepository = org.edranor.omnix.feature.referencedata.data.CurrenciesRepository(database, testDispatcher)
+        catalogSectionRepository = org.edranor.omnix.feature.catalog.data.CatalogSectionRepositoryImpl(database, testDispatcher)
 
         database.collectiblesQueries.insertCategory("cat1", "stamps", "Stamps", "[]", "[]", null)
         database.collectiblesQueries.insertCountry("co_gb", "Great Britain", "GB", "United Kingdom")
@@ -113,6 +115,8 @@ class SetsViewModelTest {
                 savedDatasetsRepository = savedDatasetsRepository,
                 referenceItemsRepository = referenceItemsRepository,
                 currenciesRepository = currenciesRepository,
+                catalogSectionRepository = catalogSectionRepository,
+                sectionResolutionEngine = org.edranor.omnix.feature.catalog.domain.SectionResolutionEngine(),
                 defaultDispatcher = testDispatcher,
             )
     }
@@ -493,5 +497,179 @@ class SetsViewModelTest {
             assertEquals(selectedIds.size, state.selectedSetItems.size)
             assertNotNull(state.statusMessage)
             assertTrue(state.statusMessage.contains("Added ${selectedIds.size} item(s)"))
+        }
+
+    @Test
+    fun testCountryAndSectionFilteringAndAutoGrouping() =
+        runTest {
+            val secElizabeth =
+                org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(
+                    id = "sec_e2",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    name = "Elizabeth II",
+                    startYear = 1952,
+                    endYear = 2022,
+                )
+            val secGeorge =
+                org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(
+                    id = "sec_g6",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    name = "George VI",
+                    startYear = 1936,
+                    endYear = 1952,
+                )
+            val secFrance =
+                org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(
+                    id = "sec_fr",
+                    categoryId = "cat1",
+                    countryId = "co_fr",
+                    name = "Fifth Republic",
+                    startYear = 1958,
+                    endYear = 2026,
+                )
+            catalogSectionRepository.saveSection(secElizabeth)
+            catalogSectionRepository.saveSection(secGeorge)
+            catalogSectionRepository.saveSection(secFrance)
+
+            database.collectiblesQueries.insertCountry("co_fr", "France", "FR", "French Republic")
+
+            val set1 =
+                CollectibleSetModel(
+                    id = "set_wilding",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    name = "Wilding Definitives",
+                    startYear = 1953,
+                )
+            val set2 =
+                CollectibleSetModel(
+                    id = "set_coronation",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    name = "Coronation 1937",
+                    startYear = 1937,
+                )
+            val set3 =
+                CollectibleSetModel(
+                    id = "set_marianne",
+                    categoryId = "cat1",
+                    countryId = "co_fr",
+                    name = "Marianne",
+                    startYear = 1960,
+                )
+
+            viewModel.onIntent(SetsViewModel.Intent.SaveSet(set1))
+            viewModel.onIntent(SetsViewModel.Intent.SaveSet(set2))
+            viewModel.onIntent(SetsViewModel.Intent.SaveSet(set3))
+
+            // Initial: all 3 sets
+            assertEquals(3, viewModel.state.value.sets.size)
+
+            // Select Great Britain
+            val gbCountry =
+                org.edranor.omnix.feature.referencedata.domain.CountryModel(
+                    id = "co_gb",
+                    name = "Great Britain",
+                    code = "GB",
+                    displayName = "United Kingdom",
+                )
+            viewModel.selectCountry(gbCountry)
+
+            val gbState = viewModel.state.value
+            assertEquals("co_gb", gbState.selectedCountryId)
+            assertNull(gbState.selectedSectionId)
+            assertEquals(2, gbState.sets.size)
+            assertTrue(gbState.sets.any { it.set.id == "set_wilding" })
+            assertTrue(gbState.sets.any { it.set.id == "set_coronation" })
+
+            // Auto-grouping by section
+            assertEquals(2, gbState.setsBySection.size)
+            val elizabethGroup = gbState.setsBySection.entries.firstOrNull { it.key?.name == "Elizabeth II" }
+            assertNotNull(elizabethGroup)
+            assertEquals(1, elizabethGroup.value.size)
+            assertEquals("Wilding Definitives", elizabethGroup.value[0].set.name)
+
+            val georgeGroup = gbState.setsBySection.entries.firstOrNull { it.key?.name == "George VI" }
+            assertNotNull(georgeGroup)
+            assertEquals(1, georgeGroup.value.size)
+            assertEquals("Coronation 1937", georgeGroup.value[0].set.name)
+
+            // Select Section "Elizabeth II"
+            viewModel.selectSection(secElizabeth)
+            val secState = viewModel.state.value
+            assertEquals("sec_e2", secState.selectedSectionId)
+            assertEquals(1, secState.sets.size)
+            assertEquals("Wilding Definitives", secState.sets[0].set.name)
+
+            // Clear section (select null)
+            viewModel.selectSection(null)
+            assertEquals(2, viewModel.state.value.sets.size)
+            assertEquals(2, viewModel.state.value.setsBySection.size)
+
+            // Switch country to France resets section
+            val frCountry =
+                org.edranor.omnix.feature.referencedata.domain.CountryModel(
+                    id = "co_fr",
+                    name = "France",
+                    code = "FR",
+                    displayName = "French Republic",
+                )
+            viewModel.selectCountry(frCountry)
+            val frState = viewModel.state.value
+            assertEquals("co_fr", frState.selectedCountryId)
+            assertNull(frState.selectedSectionId)
+            assertEquals(1, frState.sets.size)
+            assertEquals("Marianne", frState.sets[0].set.name)
+
+            // Switch category resets country and section
+            viewModel.selectCategory(null)
+            val allCatState = viewModel.state.value
+            assertNull(allCatState.selectedCategoryId)
+            assertNull(allCatState.selectedCountryId)
+            assertNull(allCatState.selectedSectionId)
+        }
+
+    @Test
+    fun testExplicitSectionIdPrecedenceOverStartYear() =
+        runTest {
+            val secElizabeth =
+                org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(
+                    id = "sec_e2_override",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    name = "Elizabeth II Override",
+                    startYear = 1952,
+                    endYear = 2022,
+                )
+            catalogSectionRepository.saveSection(secElizabeth)
+
+            // Set with startYear 1930 (which wouldn't match Elizabeth II by year),
+            // but explicitly assigned sectionId = "sec_e2_override"
+            val explicitSet =
+                CollectibleSetModel(
+                    id = "set_explicit",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    sectionId = "sec_e2_override",
+                    name = "Special Retrospective",
+                    startYear = 1930,
+                )
+            viewModel.onIntent(SetsViewModel.Intent.SaveSet(explicitSet))
+
+            val gbCountry =
+                org.edranor.omnix.feature.referencedata.domain.CountryModel(
+                    id = "co_gb",
+                    name = "Great Britain",
+                    code = "GB",
+                    displayName = "United Kingdom",
+                )
+            viewModel.selectCountry(gbCountry)
+            viewModel.selectSection(secElizabeth)
+
+            val state = viewModel.state.value
+            assertEquals(1, state.sets.size)
+            assertEquals("Special Retrospective", state.sets[0].set.name)
         }
 }

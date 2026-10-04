@@ -28,17 +28,21 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetItemModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetValuationModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
+import org.edranor.omnix.feature.catalog.domain.SectionResolutionEngine
 import org.edranor.omnix.feature.catalog.domain.SetCompletenessEvaluator
 import org.edranor.omnix.feature.catalog.domain.SetCompletenessResult
 import org.edranor.omnix.feature.catalog.domain.SetValuationEngine
 import org.edranor.omnix.feature.catalog.domain.SuggestedSetCandidate
+import org.edranor.omnix.feature.catalog.domain.repository.CatalogSectionRepository
 import org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
@@ -55,7 +59,13 @@ import org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepos
  */
 data class SetsViewState(
     val selectedCategoryId: String? = null,
+    val selectedCountryId: String? = null,
+    val selectedSectionId: String? = null,
+    val catalogSections: List<CatalogSectionModel> = emptyList(),
+    val allSections: List<CatalogSectionModel> = emptyList(),
     val sets: List<SetCompletenessResult> = emptyList(),
+    val allSets: List<SetCompletenessResult> = emptyList(),
+    val setsBySection: Map<CatalogSectionModel?, List<SetCompletenessResult>> = emptyMap(),
     val categories: List<CategoryModel> = emptyList(),
     val countries: List<CountryModel> = emptyList(),
     val isLoading: Boolean = false,
@@ -84,6 +94,7 @@ data class SetsViewState(
  * ViewModel managing collectible set cataloging, auto-discovery review queue,
  * completeness calculation, and pro-rata set valuation distributions.
  */
+@Suppress("LargeClass")
 class SetsViewModel(
     private val setRepository: CollectibleSetRepository,
     private val categoriesRepository: CategoriesRepository,
@@ -92,6 +103,8 @@ class SetsViewModel(
     private val referenceItemsRepository: ReferenceItemsRepository? = null,
     private val currenciesRepository: CurrenciesRepository? = null,
     private val imageRepository: ImageRepository? = null,
+    private val catalogSectionRepository: CatalogSectionRepository? = null,
+    private val sectionResolutionEngine: SectionResolutionEngine = SectionResolutionEngine(),
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     /**
@@ -100,6 +113,12 @@ class SetsViewModel(
     sealed interface Intent {
         /** Select category to filter sets by, or null for all categories. */
         data class SelectCategory(val categoryId: String?) : Intent
+
+        /** Select country to filter sets by, or null for all countries. */
+        data class SelectCountry(val country: CountryModel?) : Intent
+
+        /** Select catalog section to filter sets by, or null for all sections. */
+        data class SelectSection(val section: CatalogSectionModel?) : Intent
 
         /** Select a specific set by ID to view details, or null to deselect. */
         data class SelectSet(val setId: String?) : Intent
@@ -189,7 +208,173 @@ class SetsViewModel(
     init {
         loadMetadata()
         loadSets(null)
+        observeSections(null, null)
+        loadAllSections()
     }
+
+    private var observeSectionsJob: Job? = null
+    private var loadAllSectionsJob: Job? = null
+
+    private fun loadAllSections() {
+        loadAllSectionsJob?.cancel()
+        loadAllSectionsJob =
+            viewModelScope.launch(defaultDispatcher) {
+                try {
+                    catalogSectionRepository?.getAllSections()?.collect { sections ->
+                        _state.update { it.copy(allSections = sections) }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Non-critical metadata
+                }
+            }
+    }
+
+    private fun observeSections(
+        categoryId: String?,
+        countryId: String?,
+    ) {
+        observeSectionsJob?.cancel()
+        observeSectionsJob =
+            viewModelScope.launch(defaultDispatcher) {
+                val flow =
+                    when {
+                        countryId != null && categoryId != null ->
+                            catalogSectionRepository?.getSectionsByCountryAndCategory(countryId, categoryId)
+                        categoryId != null ->
+                            catalogSectionRepository?.getSectionsByCategory(categoryId)
+                        else ->
+                            catalogSectionRepository?.getAllSections()
+                    } ?: flowOf(emptyList())
+
+                flow.collect { sections ->
+                    _state.update { current ->
+                        val (filtered, grouped) =
+                            filterAndGroupSets(
+                                current.allSets,
+                                current.selectedCountryId,
+                                current.selectedSectionId,
+                                sections,
+                            )
+                        current.copy(
+                            catalogSections = sections,
+                            sets = filtered,
+                            setsBySection = grouped,
+                        )
+                    }
+                }
+            }
+    }
+
+    private fun filterAndGroupSets(
+        allEvaluated: List<SetCompletenessResult>,
+        countryId: String?,
+        sectionId: String?,
+        sections: List<CatalogSectionModel>,
+    ): Pair<List<SetCompletenessResult>, Map<CatalogSectionModel?, List<SetCompletenessResult>>> {
+        var filtered = allEvaluated
+        if (countryId != null) {
+            filtered = filtered.filter { it.set.countryId == countryId }
+        }
+        if (sectionId != null) {
+            filtered =
+                filtered.filter { result ->
+                    val resolved = sectionResolutionEngine.resolveSectionForSet(result.set, sections)
+                    resolved?.id == sectionId
+                }
+        }
+
+        val grouped =
+            if (countryId != null && sectionId == null) {
+                val rawGrouped =
+                    filtered.groupBy { result ->
+                        sectionResolutionEngine.resolveSectionForSet(result.set, sections)
+                    }
+                val sortedGrouped = LinkedHashMap<CatalogSectionModel?, List<SetCompletenessResult>>()
+                for (sec in sections) {
+                    val list = rawGrouped[sec]
+                    if (!list.isNullOrEmpty()) {
+                        sortedGrouped[sec] = list
+                    }
+                }
+                val unassigned = rawGrouped[null]
+                if (!unassigned.isNullOrEmpty()) {
+                    sortedGrouped[null] = unassigned
+                }
+                sortedGrouped
+            } else {
+                emptyMap()
+            }
+
+        return Pair(filtered, grouped)
+    }
+
+    private fun handleSelectCategory(categoryId: String?) {
+        _state.update {
+            it.copy(
+                selectedCategoryId = categoryId,
+                selectedCountryId = null,
+                selectedSectionId = null,
+                selectedSet = null,
+            )
+        }
+        loadSets(categoryId)
+        observeSections(categoryId, null)
+    }
+
+    private fun handleSelectCountry(country: CountryModel?) {
+        val newCountryId = country?.id
+        _state.update { current ->
+            val (filtered, grouped) =
+                filterAndGroupSets(
+                    current.allSets,
+                    newCountryId,
+                    null,
+                    current.catalogSections,
+                )
+            current.copy(
+                selectedCountryId = newCountryId,
+                selectedSectionId = null,
+                sets = filtered,
+                setsBySection = grouped,
+            )
+        }
+        observeSections(_state.value.selectedCategoryId, newCountryId)
+    }
+
+    private fun handleSelectSection(section: CatalogSectionModel?) {
+        val newSectionId = section?.id
+        _state.update { current ->
+            val (filtered, grouped) =
+                filterAndGroupSets(
+                    current.allSets,
+                    current.selectedCountryId,
+                    newSectionId,
+                    current.catalogSections,
+                )
+            current.copy(
+                selectedSectionId = newSectionId,
+                sets = filtered,
+                setsBySection = grouped,
+            )
+        }
+    }
+
+    /**
+     * Sets the active country filter, resetting section selection.
+     */
+    fun selectCountry(country: CountryModel?) = onIntent(Intent.SelectCountry(country))
+
+    /**
+     * Sets the active catalog section filter.
+     */
+    fun selectSection(section: CatalogSectionModel?) = onIntent(Intent.SelectSection(section))
+
+    /**
+     * Sets the active category filter, resetting country and section selections.
+     */
+    fun selectCategory(categoryId: String?) = onIntent(Intent.SelectCategory(categoryId))
 
     private fun loadMetadata() {
         loadCategories()
@@ -268,10 +453,9 @@ class SetsViewModel(
      */
     fun onIntent(intent: Intent) {
         when (intent) {
-            is Intent.SelectCategory -> {
-                _state.update { it.copy(selectedCategoryId = intent.categoryId, selectedSet = null) }
-                loadSets(intent.categoryId)
-            }
+            is Intent.SelectCategory -> handleSelectCategory(intent.categoryId)
+            is Intent.SelectCountry -> handleSelectCountry(intent.country)
+            is Intent.SelectSection -> handleSelectSection(intent.section)
             is Intent.SelectSet -> selectSet(intent.setId)
             is Intent.RunDiscovery -> runDiscovery()
             is Intent.CloseDiscoveryQueue -> _state.update { it.copy(isDiscoveryQueueOpen = false) }
@@ -329,7 +513,21 @@ class SetsViewModel(
                                 val items = setRepository.getSetItems(set.id).firstOrNull() ?: emptyList()
                                 SetCompletenessEvaluator.evaluate(set, items)
                             }
-                        _state.update { it.copy(sets = evaluated, isLoading = false) }
+                        _state.update { current ->
+                            val (filtered, grouped) =
+                                filterAndGroupSets(
+                                    evaluated,
+                                    current.selectedCountryId,
+                                    current.selectedSectionId,
+                                    current.catalogSections,
+                                )
+                            current.copy(
+                                allSets = evaluated,
+                                sets = filtered,
+                                setsBySection = grouped,
+                                isLoading = false,
+                            )
+                        }
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -403,12 +601,21 @@ class SetsViewModel(
                     }
                 val evaluated = SetCompletenessEvaluator.evaluate(currentSet, items)
                 _state.update { currentState ->
-                    val updatedSets =
-                        currentState.sets.map { res ->
+                    val updatedAllSets =
+                        currentState.allSets.map { res ->
                             if (res.set.id == setId) evaluated else res
                         }
+                    val (filtered, grouped) =
+                        filterAndGroupSets(
+                            updatedAllSets,
+                            currentState.selectedCountryId,
+                            currentState.selectedSectionId,
+                            currentState.catalogSections,
+                        )
                     currentState.copy(
-                        sets = updatedSets,
+                        allSets = updatedAllSets,
+                        sets = filtered,
+                        setsBySection = grouped,
                         selectedSet = currentSet,
                         selectedSetItems = items,
                         allocatedValues = allocated,
@@ -432,12 +639,21 @@ class SetsViewModel(
                         }
                     val evaluated = SetCompletenessEvaluator.evaluate(updatedSet, currentItems)
                     _state.update { currentState ->
-                        val updatedSets =
-                            currentState.sets.map { res ->
+                        val updatedAllSets =
+                            currentState.allSets.map { res ->
                                 if (res.set.id == setId) evaluated else res
                             }
+                        val (filtered, grouped) =
+                            filterAndGroupSets(
+                                updatedAllSets,
+                                currentState.selectedCountryId,
+                                currentState.selectedSectionId,
+                                currentState.catalogSections,
+                            )
                         currentState.copy(
-                            sets = updatedSets,
+                            allSets = updatedAllSets,
+                            sets = filtered,
+                            setsBySection = grouped,
                             selectedSet = updatedSet,
                             allocatedValues = allocated,
                         )
