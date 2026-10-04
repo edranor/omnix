@@ -1,0 +1,150 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.ui.components
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
+import org.junit.Rule
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+@OptIn(ExperimentalTestApi::class)
+class SectionSelectorChipTest {
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    private val section1 =
+        CatalogSectionModel(
+            id = "sec-1",
+            categoryId = "cat-1",
+            countryId = "c1",
+            name = "Definitives",
+            startYear = 1900,
+            endYear = 1950,
+        )
+
+    private val section2 =
+        CatalogSectionModel(
+            id = "sec-2",
+            categoryId = "cat-1",
+            countryId = "c1",
+            name = "Commemoratives",
+            startYear = 1951,
+            endYear = null,
+        )
+
+    private val sections = listOf(section1, section2)
+
+    @Test
+    fun testExtractAndRemoveSectionFilter() {
+        val query = "type:stamp AND section:\"Definitives\" AND year:1920"
+        assertEquals("section:\"Definitives\"", extractSectionToken(query))
+        assertEquals("type:stamp AND year:1920", removeSectionFilter(query))
+
+        val idQuery = "section_id:sec-1"
+        assertEquals("section_id:sec-1", extractSectionToken(idQuery))
+        assertEquals("", removeSectionFilter(idQuery))
+    }
+
+    @Test
+    fun testFindActiveSection() {
+        assertEquals(section1, findActiveSection(sections, "section:\"Definitives\""))
+        assertEquals(section2, findActiveSection(sections, "section_id:sec-2"))
+        assertNull(findActiveSection(sections, "section:\"Airmail\""))
+    }
+
+    @Test
+    fun testFormatSectionYears() {
+        assertEquals("1900–1950", formatSectionYears(section1))
+        assertEquals("1951–present", formatSectionYears(section2))
+        assertEquals("", formatSectionYears(CatalogSectionModel("s3", "cat", "c", "General", null, null)))
+    }
+
+    @Test
+    fun testSectionSelectorChip_noCountrySelected_displaysPromptInDropdown() {
+        composeTestRule.setContent {
+            SectionSelectorChip(
+                catalogSections = emptyList(),
+                selectedSectionId = null,
+                selectedCountryId = null,
+                onSelectSection = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("Section: All Sections").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Section: All Sections").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Select a country to view sections").assertIsDisplayed()
+    }
+
+    @Test
+    fun testSectionSelectorChip_countrySelected_displaysAllSections() {
+        var selectedSection: CatalogSectionModel? = null
+
+        composeTestRule.setContent {
+            SectionSelectorChip(
+                catalogSections = sections,
+                selectedSectionId = null,
+                selectedCountryId = "c1",
+                onSelectSection = { selectedSection = it },
+            )
+        }
+
+        composeTestRule.onNodeWithText("Section: All Sections").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Section: All Sections").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("All Sections").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Definitives").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Commemoratives").assertIsDisplayed()
+
+        composeTestRule.onNodeWithText("Definitives").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("sec-1", selectedSection?.id)
+    }
+
+    @Test
+    fun testSectionSelectorChip_active_showsInlineClear() {
+        var cleared = false
+
+        composeTestRule.setContent {
+            SectionSelectorChip(
+                catalogSections = sections,
+                selectedSectionId = "sec-1",
+                selectedCountryId = "c1",
+                onSelectSection = { if (it == null) cleared = true },
+            )
+        }
+
+        composeTestRule.onNodeWithText("Section: Definitives").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Clear section filter").assertIsDisplayed()
+
+        composeTestRule.onNodeWithContentDescription("Clear section filter").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(true, cleared)
+    }
+}

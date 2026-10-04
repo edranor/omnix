@@ -235,8 +235,8 @@ class CatalogTopAppBarTest {
             )
         }
 
-        // Title displays clean category name
-        composeTestRule.onNodeWithText("Catalog - Coins").assertIsDisplayed()
+        // Title displays clean screen name
+        composeTestRule.onNodeWithText("Catalog").assertIsDisplayed()
 
         // Dataset chip displays name and count
         composeTestRule.onNodeWithText("Filter: Penny Black Study").assertIsDisplayed()

@@ -231,6 +231,15 @@ object QueryColumnRegistry {
                 true,
             ),
             SearchFieldDefinition(
+                "Country",
+                "ID",
+                "country.id",
+                "country_id",
+                listOf("country.id", "country_id", "country id"),
+                QueryFieldScope.ITEM,
+                true,
+            ),
+            SearchFieldDefinition(
                 "Source",
                 "Name",
                 "source.name",

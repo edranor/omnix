@@ -1,0 +1,315 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowDropDown
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ViewTimeline
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
+
+/**
+ * Visual chip and dropdown selector for filtering catalog and inventory items by catalog section.
+ *
+ * @param catalogSections List of catalog sections for the active category and country.
+ * @param selectedSectionId Active catalog section identifier filter, or null for all sections.
+ * @param selectedCountryId Active country identifier, used to display appropriate guidance when no country is selected.
+ * @param onSelectSection Callback invoked when a catalog section is selected or cleared.
+ * @param modifier Optional modifier for the component.
+ */
+@Composable
+fun SectionSelectorChip(
+    catalogSections: List<CatalogSectionModel>,
+    selectedSectionId: String?,
+    selectedCountryId: String? = null,
+    onSelectSection: (CatalogSectionModel?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val activeSection =
+        remember(catalogSections, selectedSectionId) {
+            catalogSections.find { it.id == selectedSectionId }
+        }
+    val isSectionActive = activeSection != null
+
+    var showMenu by remember { mutableStateOf(false) }
+
+    val containerColor =
+        if (isSectionActive) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surface
+        }
+
+    val contentColor =
+        if (isSectionActive) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        }
+
+    val border =
+        if (isSectionActive) {
+            BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
+        } else {
+            BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant)
+        }
+
+    val labelText =
+        if (activeSection != null) {
+            "Section: ${activeSection.name}"
+        } else {
+            "Section: All Sections"
+        }
+
+    Box(modifier = modifier) {
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = containerColor,
+            contentColor = contentColor,
+            border = border,
+            modifier = Modifier.height(32.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier =
+                    Modifier
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { showMenu = true }
+                        .padding(start = 10.dp, end = if (isSectionActive) 4.dp else 8.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.ViewTimeline,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = labelText,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (isSectionActive) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (isSectionActive) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .size(20.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { onSelectSection(null) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "Clear section filter",
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                }
+                Icon(
+                    imageVector = Icons.Outlined.ArrowDropDown,
+                    contentDescription = "Select section",
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+
+        OmnixDropdownMenu(
+            expanded = showMenu,
+            onDismissRequest = { showMenu = false },
+            modifier = Modifier.widthIn(min = 260.dp, max = 380.dp),
+        ) {
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        text = "All Sections",
+                        fontWeight = if (!isSectionActive) FontWeight.Bold else FontWeight.Normal,
+                    )
+                },
+                leadingIcon = {
+                    if (!isSectionActive) {
+                        Icon(imageVector = Icons.Outlined.Check, contentDescription = null)
+                    } else {
+                        Icon(imageVector = Icons.Outlined.ViewTimeline, contentDescription = null)
+                    }
+                },
+                onClick = {
+                    showMenu = false
+                    onSelectSection(null)
+                },
+            )
+
+            if (catalogSections.isNotEmpty()) {
+                HorizontalDivider()
+            }
+
+            if (selectedCountryId == null && catalogSections.isEmpty()) {
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = "Select a country to view sections",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    enabled = false,
+                    onClick = {},
+                )
+            }
+
+            catalogSections.forEach { section ->
+                val isSelected = section.id == selectedSectionId
+                val yearRange = formatSectionYears(section)
+                DropdownMenuItem(
+                    text = {
+                        Row(
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = section.name,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            if (yearRange.isNotBlank()) {
+                                Text(
+                                    text = " ($yearRange)",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    },
+                    leadingIcon = {
+                        if (isSelected) {
+                            Icon(imageVector = Icons.Outlined.Check, contentDescription = null)
+                        } else {
+                            Icon(imageVector = Icons.Outlined.ViewTimeline, contentDescription = null)
+                        }
+                    },
+                    onClick = {
+                        showMenu = false
+                        onSelectSection(section)
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** Formats the start and end years of a section into a human-readable display string. */
+fun formatSectionYears(section: CatalogSectionModel): String {
+    val start = section.startYear
+    val end = section.endYear
+    return when {
+        start != null && end != null -> "$start–$end"
+        start != null -> "$start–present"
+        end != null -> "until $end"
+        else -> ""
+    }
+}
+
+/** Extracts a section or section_id filter token from a query string. */
+fun extractSectionToken(query: String): String? {
+    val sectionRegex = Regex("(section|section_id):\\s*(\"[^\"]*\"|\\S+)", RegexOption.IGNORE_CASE)
+    return sectionRegex.find(query)?.value
+}
+
+/** Removes section and section_id filter clauses from a search query string. */
+fun removeSectionFilter(query: String): String {
+    if (query.isBlank()) return ""
+    val sectionRegex = Regex("(section|section_id):\\s*(\"[^\"]*\"|\\S+)", RegexOption.IGNORE_CASE)
+    var updated = query.replace(sectionRegex, "").trim()
+    var prev: String
+    do {
+        prev = updated
+        updated = updated.replace(Regex("\\(\\s*\\)"), "").trim()
+        updated = updated.replace(Regex("^\\s*(AND|OR)\\s+", RegexOption.IGNORE_CASE), "")
+        updated = updated.replace(Regex("\\s+(AND|OR)\\s*$", RegexOption.IGNORE_CASE), "")
+        updated = updated.replace(Regex("\\s+(AND|OR)\\s+(AND|OR)\\s+", RegexOption.IGNORE_CASE), " AND ")
+    } while (updated != prev)
+    return updated.trim()
+}
+
+/** Finds the active catalog section from a search query string. */
+fun findActiveSection(
+    sections: List<CatalogSectionModel>,
+    searchQuery: String,
+): CatalogSectionModel? {
+    if (searchQuery.isBlank()) return null
+    return sections.find { section ->
+        searchQuery.contains("section:\"${section.name}\"", ignoreCase = true) ||
+            searchQuery.contains("section:${section.name}", ignoreCase = true) ||
+            searchQuery.contains("section_id:\"${section.id}\"", ignoreCase = true) ||
+            searchQuery.contains("section_id:${section.id}", ignoreCase = true)
+    }
+}
+
+/** Applies a section filter token to an existing query string. */
+fun applySectionFilter(
+    currentQuery: String,
+    sectionName: String,
+    onSetSearchQuery: (String) -> Unit,
+) {
+    val token = "section:\"$sectionName\""
+    val clean = removeSectionFilter(currentQuery)
+    if (clean.isBlank()) {
+        onSetSearchQuery(token)
+    } else {
+        onSetSearchQuery("$clean AND $token")
+    }
+}
+
+/** Clears the section filter clause from a search query. */
+fun clearSectionFilter(
+    currentQuery: String,
+    onSetSearchQuery: (String) -> Unit,
+) {
+    onSetSearchQuery(removeSectionFilter(currentQuery))
+}

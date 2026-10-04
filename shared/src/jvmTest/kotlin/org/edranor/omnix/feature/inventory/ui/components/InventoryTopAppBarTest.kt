@@ -79,8 +79,8 @@ class InventoryTopAppBarTest {
             )
         }
 
-        // Title displays clean category name
-        composeTestRule.onNodeWithText("Inventory - Stamps").assertIsDisplayed()
+        // Title displays clean screen name
+        composeTestRule.onNodeWithText("Inventory").assertIsDisplayed()
 
         // Dataset chip displays name and count
         composeTestRule.onNodeWithText("Filter: Mint Condition").assertIsDisplayed()

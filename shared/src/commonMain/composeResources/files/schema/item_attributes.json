@@ -1175,6 +1175,25 @@
     "in_reports": false
   },
   {
+    "external_name": "country_id",
+    "internal_name": "countryId",
+    "display_label": "Country ID",
+    "canonical_field": "country.id",
+    "type": "string",
+    "scope": "ITEM",
+    "entity_group": "Country",
+    "section": "Core Collectible Attributes",
+    "sql_expression": "country_id",
+    "table_name": "reference_item_view",
+    "aliases": [
+      "country.id",
+      "country_id",
+      "country id"
+    ],
+    "user_facing": false,
+    "in_reports": false
+  },
+  {
     "external_name": "denomination_name",
     "internal_name": "denominationName",
     "display_label": "Denomination Name",

@@ -1,10 +1,12 @@
 package org.edranor.omnix.feature.catalog.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -30,7 +32,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.TopAppBar
@@ -46,17 +47,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import omnix.shared.generated.resources.Res
-import omnix.shared.generated.resources.str
 import omnix.shared.generated.resources.str_1
+import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
+import org.edranor.omnix.feature.catalog.domain.SectionResolutionEngine
 import org.edranor.omnix.feature.catalog.ui.WishlistAddIcon
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
+import org.edranor.omnix.feature.referencedata.domain.CountryModel
+import org.edranor.omnix.ui.components.CategorySelectorChip
+import org.edranor.omnix.ui.components.CountrySelectorChip
 import org.edranor.omnix.ui.components.DatasetSelectorChip
 import org.edranor.omnix.ui.components.OmnixDropdownMenu
+import org.edranor.omnix.ui.components.SectionSelectorChip
 import org.edranor.omnix.ui.components.SetSelectorChip
 import org.edranor.omnix.ui.components.table.LayoutMode
 import org.jetbrains.compose.resources.stringResource
@@ -96,59 +101,53 @@ fun CatalogTopAppBar(
     tools: List<org.edranor.omnix.core.domain.tools.CustomTool> = emptyList(),
     onExecuteBulkTool: (org.edranor.omnix.core.domain.tools.CustomTool) -> Unit = {},
     collectibleSets: List<CollectibleSetModel> = emptyList(),
+    countries: List<CountryModel> = emptyList(),
+    selectedCountryId: String? = null,
+    catalogSections: List<CatalogSectionModel> = emptyList(),
+    selectedSectionId: String? = null,
+    onSelectCountry: (CountryModel?) -> Unit = {},
+    onSelectSection: (CatalogSectionModel?) -> Unit = {},
+    sectionResolutionEngine: SectionResolutionEngine = SectionResolutionEngine(),
     onNavigateToSets: (() -> Unit)? = null,
     onBack: (() -> Unit)? = null,
     onLaunchVisualSearch: (() -> Unit)? = null,
     onLaunchAiStampSearch: (() -> Unit)? = null,
 ) {
-    var showCategoryDropdown by remember { mutableStateOf(false) }
-
     TopAppBar(
         title = {
-            val activeCat = categories.find { it.id == activeCategoryId }
-            val titleText = activeCat?.let { "Catalog - ${it.name}" } ?: "Catalog"
-
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
             ) {
-                Box {
-                    TextButton(onClick = { showCategoryDropdown = true }) {
-                        Text(
-                            titleText,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(stringResource(Res.string.str), color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    }
+                Text(
+                    text = "Catalog",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    maxLines = 1,
+                )
 
-                    OmnixDropdownMenu(
-                        expanded = showCategoryDropdown,
-                        onDismissRequest = { showCategoryDropdown = false },
-                    ) {
-                        categories.forEach { cat ->
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = cat.name,
-                                        fontWeight =
-                                            if (cat.id == activeCategoryId) {
-                                                FontWeight.Bold
-                                            } else {
-                                                null
-                                            },
-                                    )
-                                },
-                                onClick = {
-                                    onSetActiveCategory(cat.id)
-                                    showCategoryDropdown = false
-                                },
-                            )
-                        }
-                    }
+                if (categories.size > 1) {
+                    CategorySelectorChip(
+                        categories = categories,
+                        activeCategoryId = activeCategoryId,
+                        onSelectCategory = onSetActiveCategory,
+                    )
                 }
+
+                CountrySelectorChip(
+                    countries = countries,
+                    selectedCountryId = selectedCountryId,
+                    onSelectCountry = onSelectCountry,
+                )
+
+                SectionSelectorChip(
+                    catalogSections = catalogSections,
+                    selectedSectionId = selectedSectionId,
+                    selectedCountryId = selectedCountryId,
+                    onSelectSection = onSelectSection,
+                )
 
                 SetSelectorChip(
                     collectibleSets = collectibleSets,
@@ -157,6 +156,10 @@ fun CatalogTopAppBar(
                     onSetSearchQuery = onSetSearchQuery,
                     onShowSaveSet = onShowBulkAddToSetDialog,
                     onNavigateToSets = onNavigateToSets,
+                    countryId = selectedCountryId,
+                    sectionId = selectedSectionId,
+                    availableSections = catalogSections,
+                    sectionResolutionEngine = sectionResolutionEngine,
                 )
             }
         },

@@ -803,4 +803,60 @@ class CatalogViewModelTest {
             assertTrue(allInvItems.all { it.status == org.edranor.omnix.feature.inventory.domain.InventoryStatus.WANTED })
             assertTrue(allInvItems.all { it.locationQuantities.isEmpty() })
         }
+
+    @Test
+    fun testCatalogViewModel_cascadingCountryAndSectionSelectors() =
+        runTest(testDispatcher) {
+            val viewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    exportUseCases = null,
+                    searchUseCases = null,
+                    imageManagementUseCases = null,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
+                )
+
+            val uk = org.edranor.omnix.feature.referencedata.domain.CountryModel("c-uk", "United Kingdom", "GB", "United Kingdom")
+            val france = org.edranor.omnix.feature.referencedata.domain.CountryModel("c-fr", "France", "FR", "France")
+            val section =
+                org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(
+                    id = "sec-1",
+                    categoryId = "cat-1",
+                    countryId = "c-uk",
+                    name = "Definitives",
+                    startYear = 1900,
+                    endYear = 1950,
+                )
+
+            // Select UK
+            viewModel.selectCountry(uk)
+            assertEquals("c-uk", viewModel.state.value.selectedCountryId)
+            kotlin.test.assertNull(viewModel.state.value.selectedSectionId)
+            assertEquals("country:\"United Kingdom\"", viewModel.state.value.searchQuery)
+
+            // Select Section
+            viewModel.selectSection(section)
+            assertEquals("c-uk", viewModel.state.value.selectedCountryId)
+            assertEquals("sec-1", viewModel.state.value.selectedSectionId)
+            assertTrue(viewModel.state.value.searchQuery.contains("country:\"United Kingdom\""))
+            assertTrue(viewModel.state.value.searchQuery.contains("section:\"Definitives\""))
+
+            // Switching to France cascades and resets section & set
+            viewModel.selectCountry(france)
+            assertEquals("c-fr", viewModel.state.value.selectedCountryId)
+            kotlin.test.assertNull(viewModel.state.value.selectedSectionId)
+            assertEquals("country:\"France\"", viewModel.state.value.searchQuery)
+
+            // Clearing country resets country
+            viewModel.selectCountry(null)
+            kotlin.test.assertNull(viewModel.state.value.selectedCountryId)
+            kotlin.test.assertNull(viewModel.state.value.selectedSectionId)
+            assertEquals("", viewModel.state.value.searchQuery)
+        }
 }

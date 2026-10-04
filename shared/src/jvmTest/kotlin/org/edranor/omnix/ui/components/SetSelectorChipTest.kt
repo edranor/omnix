@@ -247,4 +247,55 @@ class SetSelectorChipTest {
             combineQueryWithSet("", null),
         )
     }
+
+    @Test
+    fun testSetSelectorChip_filtersByCountryAndSection() {
+        val sec1 =
+            org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(
+                id = "sec-1",
+                categoryId = "cat-1",
+                countryId = "c1",
+                name = "Definitives",
+                startYear = 1950,
+                endYear = 1960,
+            )
+        val sec2 =
+            org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(
+                id = "sec-2",
+                categoryId = "cat-1",
+                countryId = "c1",
+                name = "Commemoratives",
+                startYear = 1930,
+                endYear = 1940,
+            )
+
+        val setDefinitive =
+            sampleSet2.copy(
+                sectionId = "sec-1",
+                countryId = "c1",
+            )
+        val setCommemorative =
+            sampleSet1.copy(
+                sectionId = "sec-2",
+                countryId = "c1",
+            )
+
+        composeTestRule.setContent {
+            SetSelectorChip(
+                collectibleSets = listOf(setDefinitive, setCommemorative),
+                searchQuery = "",
+                onSetSearchQuery = {},
+                countryId = "c1",
+                sectionId = "sec-1",
+                availableSections = listOf(sec1, sec2),
+                sectionResolutionEngine = org.edranor.omnix.feature.catalog.domain.SectionResolutionEngine(),
+            )
+        }
+
+        composeTestRule.onNodeWithText("All Sets").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Wilding Definitives").assertIsDisplayed()
+        composeTestRule.onNodeWithText("1935 Silver Jubilee").assertDoesNotExist()
+    }
 }

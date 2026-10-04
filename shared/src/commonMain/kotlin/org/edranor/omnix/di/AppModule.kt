@@ -136,6 +136,9 @@ val appModule =
                 bulkInventoryOperationsUseCase = get(),
                 customToolActionCoordinator = get(),
                 setRepository = getOrNull(),
+                countriesRepository = getOrNull<CountriesRepository>(),
+                catalogSectionRepository = getOrNull<CatalogSectionRepository>(),
+                sectionResolutionEngine = get(),
             )
         }
         factory {
@@ -232,6 +235,9 @@ val appModule =
                 customToolActionCoordinator = get(),
                 savedDatasetsRepository = get(),
                 setRepository = getOrNull(),
+                countriesRepository = getOrNull<CountriesRepository>(),
+                catalogSectionRepository = getOrNull<CatalogSectionRepository>(),
+                sectionResolutionEngine = get(),
             )
         }
         factory {
@@ -395,7 +401,6 @@ val repositoryModule =
         factory<CatalogSectionRepository> {
             org.edranor.omnix.feature.catalog.data.CatalogSectionRepository(
                 database = get(),
-                dispatcher = get(),
             )
         }
         single { SectionResolutionEngine() }

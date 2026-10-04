@@ -43,11 +43,14 @@ import org.edranor.omnix.core.domain.tools.CustomToolsManager
 import org.edranor.omnix.data.repository.DatabaseSettingsEventBus
 import org.edranor.omnix.domain.query.SortQueryState
 import org.edranor.omnix.domain.repository.SettingsRepository
+import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.CoreSchemaManager
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.catalog.domain.SectionResolutionEngine
 import org.edranor.omnix.feature.catalog.domain.VariantType
+import org.edranor.omnix.feature.catalog.domain.repository.CatalogSectionRepository
 import org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
@@ -62,8 +65,17 @@ import org.edranor.omnix.feature.catalog.domain.usecase.SearchUseCases
 import org.edranor.omnix.feature.inventory.domain.LocationModel
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 import org.edranor.omnix.feature.referencedata.domain.ConditionModel
+import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.ConditionsRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository
+import org.edranor.omnix.ui.components.extractCountryToken
+import org.edranor.omnix.ui.components.extractSectionToken
+import org.edranor.omnix.ui.components.findActiveCountry
+import org.edranor.omnix.ui.components.findActiveSection
+import org.edranor.omnix.ui.components.removeCountryFilter
+import org.edranor.omnix.ui.components.removeSectionFilter
+import org.edranor.omnix.ui.components.removeSetFilter
 import org.edranor.omnix.ui.components.table.LayoutMode
 
 /**
@@ -111,6 +123,9 @@ class CatalogViewModel(
     private val bulkInventoryOperationsUseCase: BulkInventoryOperationsUseCase? = null,
     private val customToolActionCoordinator: CustomToolActionCoordinator? = null,
     private val setRepository: CollectibleSetRepository? = null,
+    private val countriesRepository: CountriesRepository? = null,
+    private val catalogSectionRepository: CatalogSectionRepository? = null,
+    private val sectionResolutionEngine: SectionResolutionEngine = SectionResolutionEngine(),
 ) : ViewModel() {
     private val variantsRepository: VariantsRepository? = variantsRepository
     private val imageRepository: ImageRepository? = imageRepository
@@ -222,6 +237,29 @@ class CatalogViewModel(
             }
         }
         viewModelScope.launch {
+            countriesRepository?.getAllCountries(limit = 1000, offset = 0)?.collect { countryList ->
+                reduce(CatalogAction.CountriesUpdated(countryList))
+            }
+        }
+        viewModelScope.launch {
+            combine(
+                _state.map { it.activeCategoryId }.distinctUntilChanged(),
+                _state.map { it.selectedCountryId }.distinctUntilChanged(),
+            ) { catId, countryId -> catId to countryId }
+                .flatMapLatest { (catId, countryId) ->
+                    when {
+                        countryId != null && catId != null ->
+                            catalogSectionRepository?.getSectionsByCountryAndCategory(countryId, catId) ?: flowOf(emptyList())
+                        catId != null ->
+                            catalogSectionRepository?.getSectionsByCategory(catId) ?: flowOf(emptyList())
+                        else ->
+                            catalogSectionRepository?.getAllSections() ?: flowOf(emptyList())
+                    }
+                }.collect { sections ->
+                    reduce(CatalogAction.CatalogSectionsUpdated(sections))
+                }
+        }
+        viewModelScope.launch {
             DatabaseSettingsEventBus.referenceItemEvents.collect {
                 refreshTrigger.value += 1
             }
@@ -290,6 +328,8 @@ class CatalogViewModel(
     fun processIntent(intent: CatalogIntent) {
         when (intent) {
             is CatalogIntent.SetActiveCategory -> handleSetActiveCategory(intent.categoryId)
+            is CatalogIntent.SelectCountry -> handleSelectCountry(intent.country)
+            is CatalogIntent.SelectSection -> handleSelectSection(intent.section)
             is CatalogIntent.SetSortQuery -> {
                 settingsRepository.updateLastSortQuery(intent.query)
                 reduce(CatalogAction.SortQuerySet(intent.query))
@@ -405,6 +445,10 @@ class CatalogViewModel(
                         )
                     currentState.applyQueryFilter(filter)
                 }
+                is CatalogAction.CountrySelected -> currentState.copy(selectedCountryId = action.countryId)
+                is CatalogAction.SectionSelected -> currentState.copy(selectedSectionId = action.sectionId)
+                is CatalogAction.CatalogSectionsUpdated -> currentState.copy(catalogSections = action.sections)
+                is CatalogAction.CountriesUpdated -> currentState.copy(countries = action.countries)
                 is CatalogAction.SearchQuerySet -> {
                     resetScrollPositions()
                     val filter =
@@ -413,7 +457,12 @@ class CatalogViewModel(
                             action.query,
                             persist = false,
                         )
-                    currentState.applyQueryFilter(filter)
+                    val activeCountry = findActiveCountry(currentState.countries, action.query)
+                    val activeSection = findActiveSection(currentState.catalogSections, action.query)
+                    currentState.applyQueryFilter(filter).copy(
+                        selectedCountryId = activeCountry?.id ?: (if (extractCountryToken(action.query) == null) null else currentState.selectedCountryId),
+                        selectedSectionId = activeSection?.id ?: (if (extractSectionToken(action.query) == null) null else currentState.selectedSectionId),
+                    )
                 }
                 is CatalogAction.PageSet -> {
                     val filter =
@@ -496,10 +545,48 @@ class CatalogViewModel(
     /** Navigates to the specified zero-based page index. */
     fun setPage(page: Int) = processIntent(CatalogIntent.SetPage(page))
 
+    /** Sets the active country filter, resetting section and set cascading selections. */
+    fun selectCountry(country: CountryModel?) = processIntent(CatalogIntent.SelectCountry(country))
+
+    /** Sets the active catalog section filter, resetting set cascading selections. */
+    fun selectSection(section: CatalogSectionModel?) = processIntent(CatalogIntent.SelectSection(section))
+
+    private fun handleSelectCountry(country: CountryModel?) {
+        val newCountryId = country?.id
+        val currentQuery = _state.value.searchQuery
+        var newQuery = removeSetFilter(removeSectionFilter(removeCountryFilter(currentQuery)))
+        if (country != null) {
+            val countryToken = "country:\"${country.name}\""
+            newQuery = if (newQuery.isBlank()) countryToken else "$newQuery AND $countryToken"
+        }
+        reduce(CatalogAction.CountrySelected(newCountryId))
+        reduce(CatalogAction.SectionSelected(null))
+        setSearchQuery(newQuery)
+    }
+
+    private fun handleSelectSection(section: CatalogSectionModel?) {
+        val newSectionId = section?.id
+        val currentQuery = _state.value.searchQuery
+        var newQuery = removeSetFilter(removeSectionFilter(currentQuery))
+        if (section != null) {
+            val sectionToken = "section:\"${section.name}\""
+            newQuery = if (newQuery.isBlank()) sectionToken else "$newQuery AND $sectionToken"
+        }
+        reduce(CatalogAction.SectionSelected(newSectionId))
+        setSearchQuery(newQuery)
+    }
+
     private fun handleSetActiveCategory(categoryId: String?) {
         if (_state.value.activeCategoryId != categoryId) {
             settingsRepository.updateLastActiveCategoryId(categoryId ?: "")
             reduce(CatalogAction.ActiveCategorySet(categoryId))
+            reduce(CatalogAction.CountrySelected(null))
+            reduce(CatalogAction.SectionSelected(null))
+            val currentQuery = _state.value.searchQuery
+            val cleanedQuery = removeSetFilter(removeSectionFilter(removeCountryFilter(currentQuery)))
+            if (cleanedQuery != currentQuery) {
+                setSearchQuery(cleanedQuery)
+            }
         }
     }
 

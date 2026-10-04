@@ -395,4 +395,49 @@ class DynamicQueryBuilderTest {
             "id NOT IN (SELECT reference_item_id FROM collectible_set_item)"
         assertTrue(sql.contains(expectedSubquery))
     }
+
+    @Test
+    fun testBuildWhereClauseSectionName() {
+        val builder = DynamicQueryBuilder(isInventoryQuery = false)
+        val ast = org.edranor.omnix.domain.query.QueryParser("section = \"Definitives\"").parse()
+        val sql = builder.buildWhereClause(ast, null)
+
+        assertTrue(sql.contains("collectible_set_item csi"))
+        assertTrue(sql.contains("JOIN catalog_section sec ON s.section_id = sec.id"))
+        assertTrue(sql.contains("cs.start_year IS NOT NULL"))
+        assertEquals("Definitives", builder.binds[0])
+        assertEquals("Definitives", builder.binds[1])
+    }
+
+    @Test
+    fun testBuildWhereClauseSectionId() {
+        val builder = DynamicQueryBuilder(isInventoryQuery = false)
+        val ast = org.edranor.omnix.domain.query.QueryParser("section_id = \"sec-123\"").parse()
+        val sql = builder.buildWhereClause(ast, null)
+
+        assertTrue(sql.contains("s.section_id = ?"))
+        assertTrue(sql.contains("cs.id = ?"))
+        assertEquals("sec-123", builder.binds[0])
+        assertEquals("sec-123", builder.binds[1])
+    }
+
+    @Test
+    fun testBuildWhereClauseCountryIdCatalog() {
+        val builder = DynamicQueryBuilder(isInventoryQuery = false)
+        val ast = org.edranor.omnix.domain.query.QueryParser("country_id = \"c-gb\"").parse()
+        val sql = builder.buildWhereClause(ast, null)
+
+        assertTrue(sql.contains("country_id = ?"))
+        assertEquals("c-gb", builder.binds[0])
+    }
+
+    @Test
+    fun testBuildWhereClauseCountryIdInventory() {
+        val builder = DynamicQueryBuilder(isInventoryQuery = true)
+        val ast = org.edranor.omnix.domain.query.QueryParser("country_id = \"c-fr\"").parse()
+        val sql = builder.buildWhereClause(ast, null)
+
+        assertTrue(sql.contains("(SELECT country_id FROM reference_item WHERE id = reference_item_id) = ?"))
+        assertEquals("c-fr", builder.binds[0])
+    }
 }

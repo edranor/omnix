@@ -27,10 +27,13 @@ import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.core.domain.tools.CustomToolsManager
 import org.edranor.omnix.domain.query.SortExpr
 import org.edranor.omnix.domain.repository.SettingsRepository
+import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.CoreSchemaManager
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.catalog.domain.SectionResolutionEngine
+import org.edranor.omnix.feature.catalog.domain.repository.CatalogSectionRepository
 import org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
@@ -44,7 +47,16 @@ import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.inventory.domain.LocationModel
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
+import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository
+import org.edranor.omnix.ui.components.extractCountryToken
+import org.edranor.omnix.ui.components.extractSectionToken
+import org.edranor.omnix.ui.components.findActiveCountry
+import org.edranor.omnix.ui.components.findActiveSection
+import org.edranor.omnix.ui.components.removeCountryFilter
+import org.edranor.omnix.ui.components.removeSectionFilter
+import org.edranor.omnix.ui.components.removeSetFilter
 
 /**
  * UI state for the inventory item list screen.
@@ -53,6 +65,10 @@ import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepos
  * @property currentPage Active pagination page offset (0-indexed).
  * @property categories All available category definitions.
  * @property activeCategoryId ID of the currently active category filter.
+ * @property selectedCountryId ID of the currently active country filter, or null if all countries.
+ * @property selectedSectionId ID of the currently active catalog section filter, or null if all sections.
+ * @property catalogSections Available catalog sections for the active category and country.
+ * @property countries Available countries for filtering.
  * @property sortQuery Order-by clause for sorting results.
  * @property refreshTrigger Monotonically increasing counter to trigger query re-executions.
  * @property dynamicDetails Discovered dynamic schema attribute keys across items in the active category.
@@ -67,6 +83,10 @@ data class InventoryListViewState(
     val currentPage: Int = 0,
     val categories: List<CategoryModel> = emptyList(),
     val activeCategoryId: String? = null,
+    val selectedCountryId: String? = null,
+    val selectedSectionId: String? = null,
+    val catalogSections: List<CatalogSectionModel> = emptyList(),
+    val countries: List<CountryModel> = emptyList(),
     val sortQuery: String = "",
     val refreshTrigger: Int = 0,
     val dynamicDetails: List<String> = emptyList(),
@@ -93,6 +113,9 @@ data class InventoryListViewState(
  * @param customToolActionCoordinator Coordinator managing custom tool execution workflows.
  * @param savedDatasetsRepository Optional repository for managing saved datasets.
  * @param setRepository Optional repository for querying collectible sets.
+ * @param countriesRepository Optional repository for querying countries.
+ * @param catalogSectionRepository Optional repository for querying catalog sections.
+ * @param sectionResolutionEngine Engine for resolving collectible set section memberships.
  */
 class InventoryListViewModel(
     private val repository: InventoryRepository,
@@ -110,6 +133,9 @@ class InventoryListViewModel(
     private val customToolActionCoordinator: CustomToolActionCoordinator? = null,
     savedDatasetsRepository: SavedDatasetsRepository? = null,
     setRepository: CollectibleSetRepository? = null,
+    private val countriesRepository: CountriesRepository? = null,
+    private val catalogSectionRepository: CatalogSectionRepository? = null,
+    private val sectionResolutionEngine: SectionResolutionEngine = SectionResolutionEngine(),
 ) : ViewModel() {
     private val imageRepository: ImageRepository? = imageRepository
     private val savedDatasetsRepository: SavedDatasetsRepository? = savedDatasetsRepository
@@ -185,6 +211,29 @@ class InventoryListViewModel(
                     )
                 }
             }
+        }
+        viewModelScope.launch {
+            countriesRepository?.getAllCountries(limit = 1000, offset = 0)?.collect { countryList ->
+                _state.update { it.copy(countries = countryList) }
+            }
+        }
+        viewModelScope.launch {
+            combine(
+                _state.map { it.activeCategoryId }.distinctUntilChanged(),
+                _state.map { it.selectedCountryId }.distinctUntilChanged(),
+            ) { catId, countryId -> catId to countryId }
+                .flatMapLatest { (catId, countryId) ->
+                    when {
+                        countryId != null && catId != null ->
+                            catalogSectionRepository?.getSectionsByCountryAndCategory(countryId, catId) ?: flowOf(emptyList())
+                        catId != null ->
+                            catalogSectionRepository?.getSectionsByCategory(catId) ?: flowOf(emptyList())
+                        else ->
+                            catalogSectionRepository?.getAllSections() ?: flowOf(emptyList())
+                    }
+                }.collect { sections ->
+                    _state.update { it.copy(catalogSections = sections) }
+                }
         }
         viewModelScope.launch {
             settingsRepository.activeDatabaseName.collect { dbName ->
@@ -454,6 +503,12 @@ class InventoryListViewModel(
         /** Reapplies the current category schema across existing items. */
         data object TriggerReapplySchema : Intent
 
+        /** Sets the active country filter. */
+        data class SelectCountry(val country: CountryModel?) : Intent
+
+        /** Sets the active catalog section filter. */
+        data class SelectSection(val section: CatalogSectionModel?) : Intent
+
         /** Deletes an individual inventory item by ID. */
         data class DeleteInventoryItem(
             val id: String,
@@ -518,6 +573,62 @@ class InventoryListViewModel(
 
         /** Updates dynamic detail keys in state. */
         data class DynamicDetailsDiscovered(val keys: List<String>) : Action
+
+        /** Updates selected country ID in state. */
+        data class CountrySelected(val countryId: String?) : Action
+
+        /** Updates selected section ID in state. */
+        data class SectionSelected(val sectionId: String?) : Action
+    }
+
+    /**
+     * Sets the active country filter, resetting section and set cascading selections.
+     */
+    fun selectCountry(country: CountryModel?) = processIntent(Intent.SelectCountry(country))
+
+    /**
+     * Sets the active catalog section filter, resetting set cascading selections.
+     */
+    fun selectSection(section: CatalogSectionModel?) = processIntent(Intent.SelectSection(section))
+
+    private fun handleSelectCountry(country: CountryModel?) {
+        val newCountryId = country?.id
+        val currentQuery = _state.value.searchQuery
+        var newQuery = removeSetFilter(removeSectionFilter(removeCountryFilter(currentQuery)))
+        if (country != null) {
+            val countryToken = "country:\"${country.name}\""
+            newQuery = if (newQuery.isBlank()) countryToken else "$newQuery AND $countryToken"
+        }
+        _state.value = reduce(_state.value, Action.CountrySelected(newCountryId))
+        _state.value = reduce(_state.value, Action.SectionSelected(null))
+        processIntent(Intent.SetSearchQuery(newQuery))
+    }
+
+    private fun handleSelectSection(section: CatalogSectionModel?) {
+        val newSectionId = section?.id
+        val currentQuery = _state.value.searchQuery
+        var newQuery = removeSetFilter(removeSectionFilter(currentQuery))
+        if (section != null) {
+            val sectionToken = "section:\"${section.name}\""
+            newQuery = if (newQuery.isBlank()) sectionToken else "$newQuery AND $sectionToken"
+        }
+        _state.value = reduce(_state.value, Action.SectionSelected(newSectionId))
+        processIntent(Intent.SetSearchQuery(newQuery))
+    }
+
+    private fun handleSetActiveCategory(categoryId: String?) {
+        if (_state.value.activeCategoryId != categoryId) {
+            val currentQuery = _state.value.searchQuery
+            val cleanedQuery = removeSetFilter(removeSectionFilter(removeCountryFilter(currentQuery)))
+            _state.value =
+                reduce(_state.value, Action.ActiveCategoryUpdated(categoryId)).copy(
+                    selectedCountryId = null,
+                    selectedSectionId = null,
+                )
+            if (cleanedQuery != currentQuery) {
+                processIntent(Intent.SetSearchQuery(cleanedQuery))
+            }
+        }
     }
 
     /**
@@ -529,7 +640,9 @@ class InventoryListViewModel(
         when (intent) {
             is Intent.SetSearchQuery -> _state.value = reduce(_state.value, Action.SearchQueryUpdated(intent.query))
             is Intent.SetPage -> _state.value = reduce(_state.value, Action.PageUpdated(intent.page))
-            is Intent.SetActiveCategory -> _state.value = reduce(_state.value, Action.ActiveCategoryUpdated(intent.categoryId))
+            is Intent.SetActiveCategory -> handleSetActiveCategory(intent.categoryId)
+            is Intent.SelectCountry -> handleSelectCountry(intent.country)
+            is Intent.SelectSection -> handleSelectSection(intent.section)
             is Intent.SetSortQuery -> _state.value = reduce(_state.value, Action.SortQueryUpdated(intent.query))
             is Intent.Refresh -> _state.value = reduce(_state.value, Action.Refreshed)
             is Intent.SaveDataset -> saveDataset(intent.name, intent.query, intent.sortQuery)
@@ -595,7 +708,12 @@ class InventoryListViewModel(
                         action.query,
                         persist = false,
                     )
-                state.applyQueryFilter(filter)
+                val activeCountry = findActiveCountry(state.countries, action.query)
+                val activeSection = findActiveSection(state.catalogSections, action.query)
+                state.applyQueryFilter(filter).copy(
+                    selectedCountryId = activeCountry?.id ?: (if (extractCountryToken(action.query) == null) null else state.selectedCountryId),
+                    selectedSectionId = activeSection?.id ?: (if (extractSectionToken(action.query) == null) null else state.selectedSectionId),
+                )
             }
             is Action.PageUpdated -> {
                 val filter =
@@ -625,6 +743,8 @@ class InventoryListViewModel(
             }
             is Action.Refreshed -> state.copy(refreshTrigger = state.refreshTrigger + 1)
             is Action.DynamicDetailsDiscovered -> state.copy(dynamicDetails = action.keys)
+            is Action.CountrySelected -> state.copy(selectedCountryId = action.countryId)
+            is Action.SectionSelected -> state.copy(selectedSectionId = action.sectionId)
         }
     }
 

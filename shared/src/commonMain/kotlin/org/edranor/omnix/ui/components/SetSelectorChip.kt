@@ -50,7 +50,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
+import org.edranor.omnix.feature.catalog.domain.SectionResolutionEngine
 
 /**
  * Visual pill and dropdown selector for filtering items by collectible sets in the top app bar.
@@ -65,6 +67,10 @@ import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
  * @param onShowSaveSet Callback to save the current selection as a new or existing set.
  * @param modifier Optional modifier for the component.
  * @param onNavigateToSets Optional callback to navigate to the Sets management screen.
+ * @param countryId Optional active country identifier for filtering available sets.
+ * @param sectionId Optional active section identifier for filtering available sets.
+ * @param availableSections Available catalog sections for resolving set sections.
+ * @param sectionResolutionEngine Engine for resolving sections for sets.
  */
 @Composable
 fun SetSelectorChip(
@@ -75,9 +81,27 @@ fun SetSelectorChip(
     onShowSaveSet: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     onNavigateToSets: (() -> Unit)? = null,
+    countryId: String? = null,
+    sectionId: String? = null,
+    availableSections: List<CatalogSectionModel> = emptyList(),
+    sectionResolutionEngine: SectionResolutionEngine = SectionResolutionEngine(),
 ) {
     val currentSet = findActiveSet(collectibleSets, searchQuery)
     val isSetActive = currentSet != null
+
+    val filteredSets =
+        remember(collectibleSets, countryId, sectionId, availableSections) {
+            collectibleSets.filter { set ->
+                val matchesCountry = countryId == null || set.countryId == null || set.countryId == countryId
+                val matchesSection =
+                    sectionId == null ||
+                        run {
+                            val resolved = sectionResolutionEngine.resolveSectionForSet(set, availableSections)
+                            resolved?.id == sectionId || set.sectionId == sectionId
+                        }
+                matchesCountry && matchesSection
+            }
+        }
 
     var showMenu by remember { mutableStateOf(false) }
 
@@ -172,11 +196,11 @@ fun SetSelectorChip(
                 },
             )
 
-            if (collectibleSets.isNotEmpty()) {
+            if (filteredSets.isNotEmpty()) {
                 HorizontalDivider()
             }
 
-            collectibleSets.forEach { set ->
+            filteredSets.forEach { set ->
                 val isSelected = set.id == currentSet?.id
                 DropdownMenuItem(
                     text = {

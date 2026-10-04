@@ -373,6 +373,12 @@ fun CatalogScreen(
                     }
                 },
                 collectibleSets = collectibleSets,
+                countries = state.countries,
+                selectedCountryId = state.selectedCountryId,
+                catalogSections = state.catalogSections,
+                selectedSectionId = state.selectedSectionId,
+                onSelectCountry = { viewModel.selectCountry(it) },
+                onSelectSection = { viewModel.selectSection(it) },
                 tools = tools,
                 onNavigateToSets = onNavigateToSets,
                 onBack = onBack,
@@ -403,15 +409,23 @@ fun CatalogScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 androidx.compose.animation.AnimatedVisibility(visible = showSearchBar) {
-                    val filterSearchQuery = org.edranor.omnix.ui.components.removeSetFilter(searchQuery)
+                    val filterSearchQuery = org.edranor.omnix.ui.components.removeCascadingFilters(searchQuery)
                     val setToken = org.edranor.omnix.ui.components.extractSetToken(searchQuery)
+                    val countryToken = org.edranor.omnix.ui.components.extractCountryToken(searchQuery)
+                    val sectionToken = org.edranor.omnix.ui.components.extractSectionToken(searchQuery)
                     org.edranor.omnix.feature.catalog.ui.components.CatalogSearchBar(
                         searchQuery = filterSearchQuery,
                         searchChips = state.searchChips,
                         searchModeRawText = searchModeRawText,
                         onSearchModeRawTextChange = { searchModeRawText = it },
                         onSearchQueryChange = { newFilterQuery ->
-                            val compositeQuery = org.edranor.omnix.ui.components.combineQueryWithSet(newFilterQuery, setToken)
+                            val compositeQuery =
+                                org.edranor.omnix.ui.components.combineQueryWithCascadingFilters(
+                                    filterQuery = newFilterQuery,
+                                    countryToken = countryToken,
+                                    sectionToken = sectionToken,
+                                    setToken = setToken,
+                                )
                             viewModel.processIntent(
                                 org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSearchQuery(compositeQuery),
                             )

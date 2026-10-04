@@ -18,11 +18,13 @@
 package org.edranor.omnix.feature.catalog.presentation
 
 import org.edranor.omnix.core.domain.tools.CustomTool
+import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.VariantType
 import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
+import org.edranor.omnix.feature.referencedata.domain.CountryModel
 
 /**
  * Represents the scroll position (first visible item index and offset) for a catalog presentation mode.
@@ -60,6 +62,12 @@ data class BulkAddToInventoryOptions(
  */
 sealed interface CatalogIntent {
     data class SetActiveCategory(val categoryId: String?) : CatalogIntent
+
+    /** Sets the active country filter. */
+    data class SelectCountry(val country: CountryModel?) : CatalogIntent
+
+    /** Sets the active catalog section filter. */
+    data class SelectSection(val section: CatalogSectionModel?) : CatalogIntent
 
     data class SetSortQuery(val query: String) : CatalogIntent
 
@@ -233,4 +241,16 @@ sealed interface CatalogAction {
         val data: org.edranor.omnix.core.domain.tools.AiIdentificationData?,
         val queryImageBase64: String? = null,
     ) : CatalogAction
+
+    /** Updates the selected country ID filter. */
+    data class CountrySelected(val countryId: String?) : CatalogAction
+
+    /** Updates the selected catalog section ID filter. */
+    data class SectionSelected(val sectionId: String?) : CatalogAction
+
+    /** Updates the list of available catalog sections for the active country and category. */
+    data class CatalogSectionsUpdated(val sections: List<CatalogSectionModel>) : CatalogAction
+
+    /** Updates the list of available countries. */
+    data class CountriesUpdated(val countries: List<CountryModel>) : CatalogAction
 }
