@@ -93,9 +93,8 @@ fun CountryGroupsEditor(
             CrudColumn<CountryGroupModel>("Code", 1f) {
                 Text(it.code ?: "-", maxLines = 1)
             },
-            CrudColumn<CountryGroupModel>("Members", 1.5f) {
-                val count = it.memberCountryIds.size
-                Text("$count " + if (count == 1) "country" else "countries", maxLines = 1)
+            CrudColumn<CountryGroupModel>("Members", 1f) {
+                Text(it.memberCountryIds.size.toString(), maxLines = 1)
             },
         )
 
