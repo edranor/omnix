@@ -1,8 +1,10 @@
 package org.edranor.omnix.feature.settings.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -14,6 +16,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.core.domain.tools.CustomTool
@@ -334,14 +337,20 @@ fun CustomToolEditorDialog(
                 }
 
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .clickable { showInRowMenu = !showInRowMenu },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Checkbox(
                         checked = showInRowMenu,
                         onCheckedChange = { showInRowMenu = it },
                     )
-                    Text("Show in Row Context Menu")
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Show in Table / List Context Menu")
                 }
 
                 var placeholdersMenuExpanded by remember { mutableStateOf(false) }
