@@ -48,10 +48,12 @@ import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
+import org.edranor.omnix.feature.referencedata.domain.CountryGroupModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.feature.referencedata.domain.CurrencyModel
 import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CountriesRepository
+import org.edranor.omnix.feature.referencedata.domain.repository.CountryGroupRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepository
 
 /**
@@ -88,11 +90,24 @@ data class SetsViewState(
     val statusMessage: String? = null,
     val baseCurrency: String = "USD",
     val currencies: List<CurrencyModel> = emptyList(),
+    val countryGroups: List<CountryGroupModel> = emptyList(),
 )
 
 /**
  * ViewModel managing collectible set cataloging, auto-discovery review queue,
  * completeness calculation, and pro-rata set valuation distributions.
+ *
+ * @param setRepository Repository for collectible sets.
+ * @param categoriesRepository Repository for category entities.
+ * @param countriesRepository Repository for country entities.
+ * @param savedDatasetsRepository Optional repository for saved datasets.
+ * @param referenceItemsRepository Optional repository for reference items.
+ * @param currenciesRepository Optional repository for currencies.
+ * @param imageRepository Optional repository for item images.
+ * @param catalogSectionRepository Optional repository for catalog sections.
+ * @param sectionResolutionEngine Engine for resolving sections for collectible sets.
+ * @param countryGroupRepository Optional repository for country groups.
+ * @param defaultDispatcher Coroutine dispatcher for background queries.
  */
 @Suppress("LargeClass")
 class SetsViewModel(
@@ -105,6 +120,7 @@ class SetsViewModel(
     private val imageRepository: ImageRepository? = null,
     private val catalogSectionRepository: CatalogSectionRepository? = null,
     private val sectionResolutionEngine: SectionResolutionEngine = SectionResolutionEngine(),
+    private val countryGroupRepository: CountryGroupRepository? = null,
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     /**
@@ -424,8 +440,25 @@ class SetsViewModel(
     private fun loadMetadata() {
         loadCategories()
         loadCountries()
+        loadCountryGroups()
         loadSavedDatasets()
         loadCurrencies()
+    }
+
+    private fun loadCountryGroups() {
+        countryGroupRepository?.let { repo ->
+            viewModelScope.launch(defaultDispatcher) {
+                try {
+                    repo.getAllGroups().collect { groups ->
+                        _state.update { it.copy(countryGroups = groups) }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Non-critical metadata
+                }
+            }
+        }
     }
 
     private fun loadCurrencies() {

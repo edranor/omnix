@@ -70,6 +70,7 @@ fun <T> CrudListEditor(
     title: String,
     items: List<T>,
     columns: List<CrudColumn<T>>,
+    actionsWeight: Float = 1f,
     onAddClick: (() -> Unit)? = null,
     onEditClick: ((T) -> Unit)? = null,
     onDeleteClick: ((T) -> Unit)? = null,
@@ -84,10 +85,13 @@ fun <T> CrudListEditor(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.weight(1f, fill = false),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(title, style = MaterialTheme.typography.headlineSmall)
                     if (headerContent != null) {
-                        androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(Dimens.spacingMedium))
+                        Spacer(modifier = Modifier.width(Dimens.spacingMedium))
                         headerContent()
                     }
                 }
@@ -123,7 +127,7 @@ fun <T> CrudListEditor(
                                 Text(
                                     stringResource(Res.string.actions),
                                     style = MaterialTheme.typography.titleMedium,
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier.weight(actionsWeight),
                                     textAlign = TextAlign.End,
                                 )
                             }
@@ -141,7 +145,7 @@ fun <T> CrudListEditor(
                                 }
                             }
                             if (onEditClick != null || onDeleteClick != null || customActions != null) {
-                                Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
+                                Row(modifier = Modifier.weight(actionsWeight), horizontalArrangement = Arrangement.End) {
                                     customActions?.invoke(this, item)
                                     if (onEditClick != null) {
                                         TooltipIconButton(

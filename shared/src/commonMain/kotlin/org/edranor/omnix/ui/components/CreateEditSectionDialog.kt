@@ -77,6 +77,9 @@ fun CreateEditSectionDialog(
     onDismissRequest: () -> Unit,
     onSave: (CatalogSectionModel) -> Unit,
 ) {
+    val availableCountryGroups = countryGroups
+    val availableCountries = countries
+
     var name by remember(initialSection) { mutableStateOf(initialSection?.name ?: "") }
     var code by remember(initialSection) { mutableStateOf(initialSection?.code ?: "") }
     var startYear by remember(initialSection) { mutableStateOf(initialSection?.startYear?.toString() ?: "") }
@@ -88,7 +91,7 @@ fun CreateEditSectionDialog(
     var typeExpanded by remember { mutableStateOf(false) }
 
     var appliesToAllCountries by remember(initialSection) {
-        mutableStateOf(initialSection?.appliesToAllCountries ?: (countryId.isBlank() && countries.isNotEmpty()))
+        mutableStateOf(initialSection?.appliesToAllCountries ?: (countryId.isBlank()))
     }
     var selectedGroupIds by remember(initialSection) {
         mutableStateOf(initialSection?.countryGroupIds?.toSet() ?: emptySet())
@@ -248,7 +251,7 @@ fun CreateEditSectionDialog(
                 }
 
                 if (!appliesToAllCountries) {
-                    if (countryGroups.isNotEmpty()) {
+                    if (availableCountryGroups.isNotEmpty()) {
                         Text(
                             text = "Country Groups (e.g. British Commonwealth)",
                             style = MaterialTheme.typography.labelMedium,
@@ -258,8 +261,10 @@ fun CreateEditSectionDialog(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            countryGroups.forEach { group ->
+                            availableCountryGroups.forEach { group ->
                                 val isSelected = selectedGroupIds.contains(group.id)
+                                val count = group.memberCountryIds.size
+                                val label = if (count > 0) "${group.name} ($count)" else group.name
                                 FilterChip(
                                     selected = isSelected,
                                     onClick = {
@@ -270,13 +275,13 @@ fun CreateEditSectionDialog(
                                                 selectedGroupIds + group.id
                                             }
                                     },
-                                    label = { Text(group.name) },
+                                    label = { Text(label) },
                                 )
                             }
                         }
                     }
 
-                    if (countries.isNotEmpty()) {
+                    if (availableCountries.isNotEmpty()) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -301,12 +306,12 @@ fun CreateEditSectionDialog(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             val displayedCountries =
-                                remember(countries, countryFilterText) {
+                                remember(availableCountries, countryFilterText) {
                                     if (countryFilterText.isBlank()) {
-                                        countries.sortedBy { it.displayName ?: it.name }
+                                        availableCountries.sortedBy { it.displayName ?: it.name }
                                     } else {
                                         val q = countryFilterText.trim().lowercase()
-                                        countries.filter {
+                                        availableCountries.filter {
                                             it.name.lowercase().contains(q) ||
                                                 (it.displayName?.lowercase()?.contains(q) == true) ||
                                                 (it.code?.lowercase()?.contains(q) == true)

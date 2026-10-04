@@ -209,6 +209,8 @@ fun SetsScreen(
                             selectedCountryId = state.selectedCountryId,
                             selectedSectionId = state.selectedSectionId,
                             categoryId = state.selectedCategoryId,
+                            countries = state.countries,
+                            countryGroups = state.countryGroups,
                             onSelectSection = { section ->
                                 viewModel.onIntent(SetsViewModel.Intent.SelectSection(section))
                             },

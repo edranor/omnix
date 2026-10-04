@@ -1,0 +1,178 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.referencedata.ui
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
+import org.edranor.omnix.feature.referencedata.domain.CategoryModel
+import org.edranor.omnix.feature.referencedata.domain.CountryGroupModel
+import org.edranor.omnix.feature.referencedata.domain.CountryModel
+import org.junit.Rule
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalTestApi::class)
+class SectionEditorTest {
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    private val categories =
+        listOf(
+            CategoryModel(id = "cat_stamps", name = "Stamps", displayName = "Stamps"),
+            CategoryModel(id = "cat_coins", name = "Coins", displayName = "Coins"),
+        )
+
+    private val countries =
+        listOf(
+            CountryModel(id = "co_gb", name = "Great Britain", code = "GB", displayName = "United Kingdom"),
+            CountryModel(id = "co_au", name = "Australia", code = "AU", displayName = "Australia"),
+        )
+
+    private val countryGroups =
+        listOf(
+            CountryGroupModel(
+                id = "group_commonwealth",
+                name = "British Commonwealth",
+                memberCountryIds = listOf("co_gb", "co_au"),
+            ),
+        )
+
+    private val sections =
+        listOf(
+            CatalogSectionModel(
+                id = "sec_1",
+                categoryId = "cat_stamps",
+                countryId = null,
+                name = "Universal Era",
+                appliesToAllCountries = true,
+                startYear = 1900,
+                endYear = 2000,
+            ),
+            CatalogSectionModel(
+                id = "sec_2",
+                categoryId = "cat_stamps",
+                countryId = null,
+                name = "KGVI Commonwealth",
+                countryGroupIds = listOf("group_commonwealth"),
+                startYear = 1936,
+                endYear = 1952,
+            ),
+        )
+
+    @Test
+    fun testSectionEditor_displaysAddButtonAndAllSectionsInitially() {
+        var addClicked = false
+        var editTarget: CatalogSectionModel? = null
+        var deleteTarget: CatalogSectionModel? = null
+
+        composeTestRule.setContent {
+            SectionEditor(
+                sections = sections,
+                categories = categories,
+                countries = countries,
+                countryGroups = countryGroups,
+                editingSection = null,
+                deletingSection = null,
+                isAdding = false,
+                appError = null,
+                selectedCategoryId = null,
+                selectedCountryId = null,
+                onSelectCategory = {},
+                onSelectCountry = {},
+                onSetAdding = { addClicked = it },
+                onSetEditing = { editTarget = it },
+                onAttemptDelete = { deleteTarget = it },
+                onConfirmDelete = {},
+                onCancelDelete = {},
+                onSave = {},
+                onReorder = { _, _ -> },
+                onClearError = {},
+            )
+        }
+
+        // Title and default filters
+        composeTestRule.onNodeWithText("Manage Sections").assertIsDisplayed()
+        composeTestRule.onNodeWithText("All Categories").assertIsDisplayed()
+        composeTestRule.onAllNodes(hasText("All Countries")).assertCountEquals(2)
+
+        // Add button is visible and clickable
+        composeTestRule.onNodeWithContentDescription("Add").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Add").performClick()
+        assertTrue(addClicked)
+
+        // Sections and scopes are displayed
+        composeTestRule.onNodeWithText("Universal Era").assertIsDisplayed()
+        composeTestRule.onNodeWithText("KGVI Commonwealth").assertIsDisplayed()
+        composeTestRule.onNodeWithText("British Commonwealth").assertIsDisplayed()
+
+        // Edit and Delete buttons are visible and functional
+        composeTestRule.onAllNodesWithContentDescription("Edit").onFirst().performClick()
+        assertEquals("sec_1", editTarget?.id)
+
+        composeTestRule.onAllNodesWithContentDescription("Delete").onFirst().performClick()
+        assertEquals("sec_1", deleteTarget?.id)
+    }
+
+    @Test
+    fun testSectionEditor_showsCountryGroupsInCreateDialog() {
+        var isAdding = true
+
+        composeTestRule.setContent {
+            SectionEditor(
+                sections = sections,
+                categories = categories,
+                countries = countries,
+                countryGroups = countryGroups,
+                editingSection = null,
+                deletingSection = null,
+                isAdding = isAdding,
+                appError = null,
+                selectedCategoryId = "cat_stamps",
+                selectedCountryId = null,
+                onSelectCategory = {},
+                onSelectCountry = {},
+                onSetAdding = { isAdding = it },
+                onSetEditing = {},
+                onAttemptDelete = {},
+                onConfirmDelete = {},
+                onCancelDelete = {},
+                onSave = {},
+                onReorder = { _, _ -> },
+                onClearError = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("New Section").assertIsDisplayed()
+        // Uncheck applies to all countries
+        composeTestRule.onNodeWithText("Applies to ALL countries in this category").performClick()
+        composeTestRule.waitForIdle()
+
+        // Country Group chip is displayed
+        composeTestRule.onNodeWithText("British Commonwealth (2)").assertIsDisplayed()
+    }
+}

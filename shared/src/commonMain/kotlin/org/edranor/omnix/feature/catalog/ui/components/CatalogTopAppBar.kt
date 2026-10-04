@@ -102,6 +102,7 @@ fun CatalogTopAppBar(
     onExecuteBulkTool: (org.edranor.omnix.core.domain.tools.CustomTool) -> Unit = {},
     collectibleSets: List<CollectibleSetModel> = emptyList(),
     countries: List<CountryModel> = emptyList(),
+    countryGroups: List<org.edranor.omnix.feature.referencedata.domain.CountryGroupModel> = emptyList(),
     selectedCountryId: String? = null,
     catalogSections: List<CatalogSectionModel> = emptyList(),
     selectedSectionId: String? = null,
@@ -146,6 +147,8 @@ fun CatalogTopAppBar(
                     selectedSectionId = selectedSectionId,
                     selectedCountryId = selectedCountryId,
                     categoryId = activeCategoryId,
+                    countries = countries,
+                    countryGroups = countryGroups,
                     onSelectSection = onSelectSection,
                     onSaveSection = onSaveSection,
                 )

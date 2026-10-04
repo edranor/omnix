@@ -20,6 +20,7 @@ package org.edranor.omnix.feature.referencedata.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
@@ -39,10 +40,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
+import org.edranor.omnix.feature.referencedata.domain.CountryGroupModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.ui.components.CreateEditSectionDialog
 import org.edranor.omnix.ui.components.CrudColumn
@@ -81,7 +85,7 @@ fun SectionEditor(
     sections: List<CatalogSectionModel>,
     categories: List<CategoryModel>,
     countries: List<CountryModel>,
-    countryGroups: List<org.edranor.omnix.feature.referencedata.domain.CountryGroupModel> = emptyList(),
+    countryGroups: List<CountryGroupModel> = emptyList(),
     editingSection: CatalogSectionModel?,
     deletingSection: CatalogSectionModel?,
     isAdding: Boolean,
@@ -99,18 +103,22 @@ fun SectionEditor(
     onReorder: (CatalogSectionModel, Int) -> Unit,
     onClearError: () -> Unit,
 ) {
-    val activeCategoryId = selectedCategoryId ?: categories.firstOrNull()?.id
-    val activeCountryId = selectedCountryId ?: countries.firstOrNull()?.id
+    val activeCategoryId = selectedCategoryId
+    val activeCountryId = selectedCountryId
 
     val filteredSections =
-        remember(sections, activeCategoryId, activeCountryId) {
+        remember(sections, activeCategoryId, activeCountryId, countryGroups) {
             sections.filter { section ->
                 val matchesCat = activeCategoryId == null || section.categoryId == activeCategoryId
                 val matchesCountry =
                     activeCountryId == null ||
                         section.appliesToAllCountries ||
                         section.countryId == activeCountryId ||
-                        section.countryIds.contains(activeCountryId)
+                        section.countryIds.contains(activeCountryId) ||
+                        section.countryGroupIds.any { gId ->
+                            val group = countryGroups.find { it.id == gId }
+                            group?.memberCountryIds?.contains(activeCountryId) == true
+                        }
                 matchesCat && matchesCountry
             }.sortedWith(compareBy({ it.sortOrder }, { it.startYear ?: Long.MAX_VALUE }, { it.name }))
         }
@@ -137,7 +145,7 @@ fun SectionEditor(
                             c?.displayName?.takeIf { it.isNotBlank() } ?: c?.name ?: "-"
                         }
                     }
-                Text(scopeText, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text(scopeText, maxLines = 1, overflow = TextOverflow.Ellipsis)
             },
             CrudColumn<CatalogSectionModel>("Years", 1.5f) { Text(formatSectionYears(it).ifBlank { "-" }) },
             CrudColumn<CatalogSectionModel>("Type", 1.2f) { Text(it.sectionType) },
@@ -148,19 +156,20 @@ fun SectionEditor(
         title = "Manage Sections",
         items = filteredSections,
         columns = columns,
+        actionsWeight = 2.2f,
         headerContent = {
             Row(
-                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 var categoryExpanded by remember { mutableStateOf(false) }
                 ExposedDropdownMenuBox(
                     expanded = categoryExpanded,
                     onExpandedChange = { categoryExpanded = !categoryExpanded },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.width(220.dp),
                 ) {
                     val activeCat = categories.find { it.id == activeCategoryId }
-                    val catName = activeCat?.displayName?.takeIf { it.isNotBlank() } ?: activeCat?.name ?: "Select Category"
+                    val catName = activeCat?.displayName?.takeIf { it.isNotBlank() } ?: activeCat?.name ?: "All Categories"
                     OutlinedTextField(
                         value = catName,
                         onValueChange = {},
@@ -174,6 +183,13 @@ fun SectionEditor(
                         expanded = categoryExpanded,
                         onDismissRequest = { categoryExpanded = false },
                     ) {
+                        DropdownMenuItem(
+                            text = { Text("All Categories") },
+                            onClick = {
+                                onSelectCategory(null)
+                                categoryExpanded = false
+                            },
+                        )
                         categories.forEach { cat ->
                             val displayName = cat.displayName?.takeIf { it.isNotBlank() } ?: cat.name
                             DropdownMenuItem(
@@ -191,11 +207,11 @@ fun SectionEditor(
                 ExposedDropdownMenuBox(
                     expanded = countryExpanded,
                     onExpandedChange = { countryExpanded = !countryExpanded },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.width(220.dp),
                 ) {
                     val activeCountry = countries.find { it.id == activeCountryId }
                     val countryName =
-                        activeCountry?.displayName?.takeIf { it.isNotBlank() } ?: activeCountry?.name ?: "Select Country"
+                        activeCountry?.displayName?.takeIf { it.isNotBlank() } ?: activeCountry?.name ?: "All Countries"
                     OutlinedTextField(
                         value = countryName,
                         onValueChange = {},
@@ -209,6 +225,13 @@ fun SectionEditor(
                         expanded = countryExpanded,
                         onDismissRequest = { countryExpanded = false },
                     ) {
+                        DropdownMenuItem(
+                            text = { Text("All Countries") },
+                            onClick = {
+                                onSelectCountry(null)
+                                countryExpanded = false
+                            },
+                        )
                         countries.forEach { c ->
                             val displayName = c.displayName?.takeIf { it.isNotBlank() } ?: c.name
                             DropdownMenuItem(
@@ -249,7 +272,7 @@ fun SectionEditor(
             if (isAdding || editingSection != null) {
                 CreateEditSectionDialog(
                     initialSection = editingSection,
-                    categoryId = activeCategoryId ?: "",
+                    categoryId = activeCategoryId ?: categories.firstOrNull()?.id ?: "",
                     countryId = activeCountryId ?: "",
                     countries = countries,
                     countryGroups = countryGroups,
@@ -259,6 +282,8 @@ fun SectionEditor(
                     },
                     onSave = { saved ->
                         onSave(saved)
+                        onSetAdding(false)
+                        onSetEditing(null)
                     },
                 )
             }

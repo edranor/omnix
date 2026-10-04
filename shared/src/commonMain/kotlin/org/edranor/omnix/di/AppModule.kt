@@ -155,6 +155,7 @@ val appModule =
                 imageRepository = getOrNull(),
                 catalogSectionRepository = getOrNull<CatalogSectionRepository>(),
                 sectionResolutionEngine = get(),
+                countryGroupRepository = getOrNull(),
             )
         }
         factory { org.edranor.omnix.feature.catalog.presentation.CategorySchemaViewModel(get()) }
