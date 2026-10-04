@@ -22,6 +22,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,10 +33,12 @@ import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -73,6 +76,20 @@ fun CountrySelectorChip(
     val isCountryActive = activeCountry != null
 
     var showMenu by remember { mutableStateOf(false) }
+    var countrySearch by remember { mutableStateOf("") }
+
+    val sortedCountries = remember(countries) { countries.sortedBy { it.name } }
+    val visibleCountries =
+        remember(sortedCountries, countrySearch) {
+            if (countrySearch.isBlank()) {
+                sortedCountries
+            } else {
+                sortedCountries.filter {
+                    it.name.contains(countrySearch, ignoreCase = true) ||
+                        it.code?.contains(countrySearch, ignoreCase = true) == true
+                }
+            }
+        }
 
     val containerColor =
         if (isCountryActive) {
@@ -158,7 +175,10 @@ fun CountrySelectorChip(
 
         OmnixDropdownMenu(
             expanded = showMenu,
-            onDismissRequest = { showMenu = false },
+            onDismissRequest = {
+                showMenu = false
+                countrySearch = ""
+            },
             modifier = Modifier.widthIn(min = 240.dp, max = 360.dp),
         ) {
             DropdownMenuItem(
@@ -177,16 +197,28 @@ fun CountrySelectorChip(
                 },
                 onClick = {
                     showMenu = false
+                    countrySearch = ""
                     onSelectCountry(null)
                 },
             )
+
+            if (countries.size > 7) {
+                OutlinedTextField(
+                    value = countrySearch,
+                    onValueChange = { countrySearch = it },
+                    placeholder = { Text("Search countries...", style = MaterialTheme.typography.bodySmall) },
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                    textStyle = MaterialTheme.typography.bodySmall,
+                )
+            }
 
             if (countries.isNotEmpty()) {
                 HorizontalDivider()
             }
 
-            val sortedCountries = remember(countries) { countries.sortedBy { it.name } }
-            sortedCountries.forEach { country ->
+            visibleCountries.forEach { country ->
                 val isSelected = country.id == selectedCountryId
                 DropdownMenuItem(
                     text = {
@@ -206,6 +238,7 @@ fun CountrySelectorChip(
                     },
                     onClick = {
                         showMenu = false
+                        countrySearch = ""
                         onSelectCountry(country)
                     },
                 )

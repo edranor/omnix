@@ -672,4 +672,63 @@ class SetsViewModelTest {
             assertEquals(1, state.sets.size)
             assertEquals("Special Retrospective", state.sets[0].set.name)
         }
+
+    @Test
+    fun testCountryFilteringWithUnassignedAndExplicitSectionSets() =
+        runTest {
+            val secElizabeth =
+                org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(
+                    id = "sec_e2_country_test",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    name = "Elizabeth II Test",
+                    startYear = 1952,
+                    endYear = 2022,
+                )
+            catalogSectionRepository.saveSection(secElizabeth)
+
+            val unassignedSet =
+                CollectibleSetModel(
+                    id = "set_unassigned",
+                    categoryId = "cat1",
+                    countryId = null,
+                    sectionId = null,
+                    name = "Global Generic Set",
+                )
+            val explicitSecSet =
+                CollectibleSetModel(
+                    id = "set_explicit_sec",
+                    categoryId = "cat1",
+                    countryId = null,
+                    sectionId = "sec_e2_country_test",
+                    name = "Explicit GB Section Set",
+                )
+            val gbSet =
+                CollectibleSetModel(
+                    id = "set_gb",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    name = "Regular GB Set",
+                )
+
+            viewModel.onIntent(SetsViewModel.Intent.SaveSet(unassignedSet))
+            viewModel.onIntent(SetsViewModel.Intent.SaveSet(explicitSecSet))
+            viewModel.onIntent(SetsViewModel.Intent.SaveSet(gbSet))
+
+            val gbCountry =
+                org.edranor.omnix.feature.referencedata.domain.CountryModel(
+                    id = "co_gb",
+                    name = "Great Britain",
+                    code = "GB",
+                    displayName = "United Kingdom",
+                )
+            viewModel.selectCountry(gbCountry)
+
+            val state = viewModel.state.value
+            // Only GB set and the set with explicit GB section should appear
+            assertEquals(2, state.sets.size)
+            assertTrue(state.sets.any { it.set.id == "set_gb" })
+            assertTrue(state.sets.any { it.set.id == "set_explicit_sec" })
+            assertFalse(state.sets.any { it.set.id == "set_unassigned" })
+        }
 }

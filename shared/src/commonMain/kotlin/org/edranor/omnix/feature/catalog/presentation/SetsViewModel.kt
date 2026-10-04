@@ -275,13 +275,23 @@ class SetsViewModel(
     ): Pair<List<SetCompletenessResult>, Map<CatalogSectionModel?, List<SetCompletenessResult>>> {
         var filtered = allEvaluated
         if (countryId != null) {
-            filtered = filtered.filter { it.set.countryId == countryId }
+            filtered =
+                filtered.filter {
+                    it.set.countryId == countryId ||
+                        (
+                            it.set.countryId == null && it.set.sectionId != null &&
+                                sections.any {
+                                        s ->
+                                    s.id == it.set.sectionId && s.countryId == countryId
+                                }
+                        )
+                }
         }
         if (sectionId != null) {
             filtered =
                 filtered.filter { result ->
                     val resolved = sectionResolutionEngine.resolveSectionForSet(result.set, sections)
-                    resolved?.id == sectionId
+                    resolved?.id == sectionId || result.set.sectionId == sectionId
                 }
         }
 

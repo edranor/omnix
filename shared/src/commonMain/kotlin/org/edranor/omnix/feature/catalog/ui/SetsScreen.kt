@@ -276,27 +276,39 @@ fun SetsScreen(
                     modifier = Modifier.align(Alignment.Center),
                 )
             } else {
+                val expandedSections = remember { mutableStateMapOf<String, Boolean>() }
                 LazyColumn(
                     modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (state.selectedCountryId != null && state.selectedSectionId == null && state.setsBySection.isNotEmpty()) {
                         state.setsBySection.forEach { (section, setsInSection) ->
-                            item(key = "section_header_${section?.id ?: "unassigned"}") {
-                                SectionHeader(section = section, count = setsInSection.size)
-                            }
-                            items(setsInSection, key = { it.set.id }) { completenessResult ->
-                                SetCard(
-                                    result = completenessResult,
-                                    onClick = { viewModel.onIntent(SetsViewModel.Intent.SelectSet(completenessResult.set.id)) },
-                                    onManageMembers = {
-                                        viewModel.onIntent(SetsViewModel.Intent.SelectSet(completenessResult.set.id))
+                            val sectionKey = section?.id ?: "unassigned"
+                            val isExpanded = expandedSections[sectionKey] ?: true
+                            item(key = "section_header_$sectionKey") {
+                                SectionHeader(
+                                    section = section,
+                                    count = setsInSection.size,
+                                    isExpanded = isExpanded,
+                                    onToggleExpand = {
+                                        expandedSections[sectionKey] = !isExpanded
                                     },
-                                    onViewInCatalog = onViewInCatalog,
-                                    onViewInInventory = onViewInInventory,
-                                    onEdit = { viewModel.onIntent(SetsViewModel.Intent.SetEditingSet(completenessResult.set)) },
-                                    onDelete = { setToDelete = completenessResult.set },
                                 )
+                            }
+                            if (isExpanded) {
+                                items(setsInSection, key = { it.set.id }) { completenessResult ->
+                                    SetCard(
+                                        result = completenessResult,
+                                        onClick = { viewModel.onIntent(SetsViewModel.Intent.SelectSet(completenessResult.set.id)) },
+                                        onManageMembers = {
+                                            viewModel.onIntent(SetsViewModel.Intent.SelectSet(completenessResult.set.id))
+                                        },
+                                        onViewInCatalog = onViewInCatalog,
+                                        onViewInInventory = onViewInInventory,
+                                        onEdit = { viewModel.onIntent(SetsViewModel.Intent.SetEditingSet(completenessResult.set)) },
+                                        onDelete = { setToDelete = completenessResult.set },
+                                    )
+                                }
                             }
                         }
                     } else {
@@ -726,12 +738,24 @@ private fun EmptySetsPlaceholder(
 private fun SectionHeader(
     section: CatalogSectionModel?,
     count: Int,
+    isExpanded: Boolean = true,
+    onToggleExpand: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
         shape = RoundedCornerShape(8.dp),
-        modifier = modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp, bottom = 4.dp)
+                .then(
+                    if (onToggleExpand != null) {
+                        Modifier.clickable { onToggleExpand() }
+                    } else {
+                        Modifier
+                    },
+                ),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -742,7 +766,7 @@ private fun SectionHeader(
             val subtitle =
                 when {
                     section?.startYear != null && section.endYear != null ->
-                        "${section.startYear} - ${section.endYear}"
+                        "${section.startYear}–${section.endYear}"
                     section?.startYear != null ->
                         "From ${section.startYear}"
                     else -> null
@@ -750,6 +774,7 @@ private fun SectionHeader(
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f, fill = false),
             ) {
                 Text(
                     text = title,
@@ -765,11 +790,24 @@ private fun SectionHeader(
                     )
                 }
             }
-            Text(
-                text = "$count ${if (count == 1) "set" else "sets"}",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = "$count ${if (count == 1) "set" else "sets"}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                )
+                if (onToggleExpand != null) {
+                    Icon(
+                        imageVector = if (isExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                        contentDescription = if (isExpanded) "Collapse section" else "Expand section",
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                    )
+                }
+            }
         }
     }
 }

@@ -22,6 +22,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,11 +33,14 @@ import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.AutoAwesomeMosaic
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -92,7 +96,10 @@ fun SetSelectorChip(
     val filteredSets =
         remember(collectibleSets, countryId, sectionId, availableSections) {
             collectibleSets.filter { set ->
-                val matchesCountry = countryId == null || set.countryId == null || set.countryId == countryId
+                val matchesCountry =
+                    countryId == null ||
+                        set.countryId == countryId ||
+                        (set.countryId == null && set.sectionId != null && availableSections.any { it.id == set.sectionId && it.countryId == countryId })
                 val matchesSection =
                     sectionId == null ||
                         run {
@@ -104,6 +111,19 @@ fun SetSelectorChip(
         }
 
     var showMenu by remember { mutableStateOf(false) }
+    var searchFilter by remember { mutableStateOf("") }
+
+    val displayedSets =
+        remember(filteredSets, searchFilter) {
+            if (searchFilter.isBlank()) {
+                filteredSets
+            } else {
+                filteredSets.filter {
+                    it.name.contains(searchFilter, ignoreCase = true) ||
+                        it.code?.contains(searchFilter, ignoreCase = true) == true
+                }
+            }
+        }
 
     val containerColor =
         if (isSetActive) {
@@ -148,7 +168,7 @@ fun SetSelectorChip(
                     Modifier
                         .clip(RoundedCornerShape(16.dp))
                         .clickable { showMenu = true }
-                        .padding(start = 10.dp, end = 8.dp),
+                        .padding(start = 10.dp, end = if (isSetActive) 4.dp else 8.dp),
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Folder,
@@ -163,6 +183,22 @@ fun SetSelectorChip(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
+                if (isSetActive) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .size(20.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { clearSetFilter(searchQuery, currentSet, onSetSearchQuery) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "Clear set filter",
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                }
                 Icon(
                     imageVector = Icons.Outlined.ArrowDropDown,
                     contentDescription = "Select set",
@@ -173,7 +209,10 @@ fun SetSelectorChip(
 
         OmnixDropdownMenu(
             expanded = showMenu,
-            onDismissRequest = { showMenu = false },
+            onDismissRequest = {
+                showMenu = false
+                searchFilter = ""
+            },
             modifier = Modifier.widthIn(min = 280.dp, max = 400.dp),
         ) {
             DropdownMenuItem(
@@ -192,15 +231,28 @@ fun SetSelectorChip(
                 },
                 onClick = {
                     showMenu = false
+                    searchFilter = ""
                     clearSetFilter(searchQuery, currentSet, onSetSearchQuery)
                 },
             )
+
+            if (filteredSets.size > 7) {
+                OutlinedTextField(
+                    value = searchFilter,
+                    onValueChange = { searchFilter = it },
+                    placeholder = { Text("Search sets...", style = MaterialTheme.typography.bodySmall) },
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                    textStyle = MaterialTheme.typography.bodySmall,
+                )
+            }
 
             if (filteredSets.isNotEmpty()) {
                 HorizontalDivider()
             }
 
-            filteredSets.forEach { set ->
+            displayedSets.forEach { set ->
                 val isSelected = set.id == currentSet?.id
                 DropdownMenuItem(
                     text = {
@@ -231,6 +283,7 @@ fun SetSelectorChip(
                     },
                     onClick = {
                         showMenu = false
+                        searchFilter = ""
                         applySetFilter(searchQuery, set.name, onSetSearchQuery)
                     },
                 )

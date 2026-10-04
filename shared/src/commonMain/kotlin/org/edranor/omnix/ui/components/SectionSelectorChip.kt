@@ -22,6 +22,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,11 +32,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.ViewTimeline
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,7 +67,7 @@ import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 fun SectionSelectorChip(
     catalogSections: List<CatalogSectionModel>,
     selectedSectionId: String?,
-    selectedCountryId: String? = null,
+    selectedCountryId: String?,
     onSelectSection: (CatalogSectionModel?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -75,6 +78,18 @@ fun SectionSelectorChip(
     val isSectionActive = activeSection != null
 
     var showMenu by remember { mutableStateOf(false) }
+    var sectionSearch by remember { mutableStateOf("") }
+
+    val visibleSections =
+        remember(catalogSections, sectionSearch) {
+            if (sectionSearch.isBlank()) {
+                catalogSections
+            } else {
+                catalogSections.filter {
+                    it.name.contains(sectionSearch, ignoreCase = true)
+                }
+            }
+        }
 
     val containerColor =
         if (isSectionActive) {
@@ -160,7 +175,10 @@ fun SectionSelectorChip(
 
         OmnixDropdownMenu(
             expanded = showMenu,
-            onDismissRequest = { showMenu = false },
+            onDismissRequest = {
+                showMenu = false
+                sectionSearch = ""
+            },
             modifier = Modifier.widthIn(min = 260.dp, max = 380.dp),
         ) {
             DropdownMenuItem(
@@ -179,9 +197,22 @@ fun SectionSelectorChip(
                 },
                 onClick = {
                     showMenu = false
+                    sectionSearch = ""
                     onSelectSection(null)
                 },
             )
+
+            if (catalogSections.size > 7) {
+                OutlinedTextField(
+                    value = sectionSearch,
+                    onValueChange = { sectionSearch = it },
+                    placeholder = { Text("Search sections...", style = MaterialTheme.typography.bodySmall) },
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                    textStyle = MaterialTheme.typography.bodySmall,
+                )
+            }
 
             if (catalogSections.isNotEmpty()) {
                 HorizontalDivider()
@@ -201,7 +232,7 @@ fun SectionSelectorChip(
                 )
             }
 
-            catalogSections.forEach { section ->
+            visibleSections.forEach { section ->
                 val isSelected = section.id == selectedSectionId
                 val yearRange = formatSectionYears(section)
                 DropdownMenuItem(
@@ -235,6 +266,7 @@ fun SectionSelectorChip(
                     },
                     onClick = {
                         showMenu = false
+                        sectionSearch = ""
                         onSelectSection(section)
                     },
                 )

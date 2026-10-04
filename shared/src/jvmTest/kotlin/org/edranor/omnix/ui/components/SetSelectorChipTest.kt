@@ -98,16 +98,13 @@ class SetSelectorChipTest {
             )
         }
 
-        // Pill should show set name with count and dropdown arrow (no X icon)
+        // Pill should show set name with count, clear button, and dropdown arrow
         composeTestRule.onNodeWithText("Set: 1935 Silver Jubilee (4)").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("Clear set filter").assertDoesNotExist()
+        composeTestRule.onNodeWithContentDescription("Clear set filter").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Select set").assertIsDisplayed()
 
-        // Opening dropdown and selecting "All sets" clears the filter
-        composeTestRule.onNodeWithText("Set: 1935 Silver Jubilee (4)").performClick()
-        composeTestRule.waitForIdle()
-
-        composeTestRule.onNodeWithText("All sets").performClick()
+        // Clicking the clear button clears the filter
+        composeTestRule.onNodeWithContentDescription("Clear set filter").performClick()
         composeTestRule.waitForIdle()
 
         assertEquals("", queryResult)
@@ -297,5 +294,65 @@ class SetSelectorChipTest {
 
         composeTestRule.onNodeWithText("Wilding Definitives").assertIsDisplayed()
         composeTestRule.onNodeWithText("1935 Silver Jubilee").assertDoesNotExist()
+    }
+
+    @Test
+    fun testSetSelectorChip_unassignedCountryFilteredOutWhenCountrySelected() {
+        val sec1 =
+            org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(
+                id = "sec-1",
+                categoryId = "cat-1",
+                countryId = "c1",
+                name = "Definitives",
+                startYear = 1950,
+                endYear = 1960,
+            )
+
+        // Set with no country and no section
+        val setUnassigned =
+            sampleSet1.copy(
+                id = "set-unassigned",
+                name = "Unassigned Stamp Set",
+                countryId = null,
+                sectionId = null,
+            )
+        // Set with no country but explicit section belonging to c1
+        val setExplicitSec =
+            sampleSet2.copy(
+                id = "set-explicit-sec",
+                name = "Explicit Section Set",
+                countryId = null,
+                sectionId = "sec-1",
+            )
+        // Set explicitly belonging to c1
+        val setC1 =
+            sampleSet1.copy(
+                id = "set-c1",
+                name = "C1 Stamp Set",
+                countryId = "c1",
+                sectionId = null,
+            )
+
+        composeTestRule.setContent {
+            SetSelectorChip(
+                collectibleSets = listOf(setUnassigned, setExplicitSec, setC1),
+                searchQuery = "",
+                onSetSearchQuery = {},
+                countryId = "c1",
+                sectionId = null,
+                availableSections = listOf(sec1),
+                sectionResolutionEngine = org.edranor.omnix.feature.catalog.domain.SectionResolutionEngine(),
+            )
+        }
+
+        composeTestRule.onNodeWithText("All Sets").performClick()
+        composeTestRule.waitForIdle()
+
+        // C1 set and explicit section set in c1 should be visible
+        composeTestRule.onNodeWithText("C1 Stamp Set").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Explicit Section Set").assertIsDisplayed()
+
+        // Unassigned set with no connection to c1 should NOT be displayed
+        composeTestRule.onNodeWithText("Unassigned Stamp Set").assertDoesNotExist()
     }
 }
