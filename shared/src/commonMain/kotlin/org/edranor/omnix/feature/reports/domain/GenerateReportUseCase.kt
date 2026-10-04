@@ -30,13 +30,17 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import org.edranor.omnix.core.events.OmnixEvent
 import org.edranor.omnix.core.events.OmnixEventBus
+import org.edranor.omnix.core.utils.AlphanumericComparator
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.core.utils.TemplateEngine
 import org.edranor.omnix.core.utils.withDualCaseAliases
+import org.edranor.omnix.feature.catalog.domain.SetCompletenessEvaluator
+import org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository
 import org.edranor.omnix.feature.inventory.domain.InventoryItemDetailsModel
+import org.edranor.omnix.feature.inventory.domain.InventoryStatus
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
 import org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepository
 import org.edranor.omnix.feature.reports.data.BuiltInReports
@@ -59,6 +63,7 @@ open class GenerateReportUseCase(
     private val currenciesRepository: CurrenciesRepository? = null,
     private val imageRepository: ImageRepository? = null,
     private val pageSetRepository: org.edranor.omnix.feature.reports.domain.repository.PageSetRepository? = null,
+    private val collectibleSetRepository: org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository? = null,
     private val templateEngine: TemplateEngine,
     private val externalToolsLauncher: ExternalToolsLauncher = ExternalToolsLauncher(),
     private val eventBus: OmnixEventBus? = null,
@@ -73,9 +78,12 @@ open class GenerateReportUseCase(
      * @param customParameters Optional parameter overrides.
      * @param datasetIdOverride Optional dataset ID override to use instead of template dataset.
      * @param triggerCompletionHooksOverride Optional boolean override to enable or disable completion lifecycle hooks.
+     * @param targetTypeOverride Optional scope/target type override (GLOBAL, SET, ALL_SETS, PAGE_SET).
+     * @param targetSetIdOverride Optional target set ID override for SET reports.
+     * @param sortQueryOverride Optional runtime sort clause override.
      * @return [Result] containing [ReportExecutionResult] on success.
      */
-    @Suppress("LongMethod")
+    @Suppress("LongMethod", "ComplexMethod")
     open suspend operator fun invoke(
         report: ReportDefinitionModel,
         categoryId: String? = null,
@@ -83,6 +91,9 @@ open class GenerateReportUseCase(
         customParameters: Map<String, Any?> = emptyMap(),
         datasetIdOverride: String? = null,
         triggerCompletionHooksOverride: Boolean? = null,
+        targetTypeOverride: ReportTargetType? = null,
+        targetSetIdOverride: String? = null,
+        sortQueryOverride: String? = null,
     ): Result<ReportExecutionResult> =
         withContext(dispatcher) {
             runCatching {
@@ -105,19 +116,75 @@ open class GenerateReportUseCase(
                 val redactPrivateNotes = effectiveParams["redact_private_notes"] as? Boolean ?: false
 
                 val effectiveCategory = categoryId ?: effectiveReport.categoryId
-                val (query, sortQuery) = resolveQueryAndSort(effectiveReport, datasetIdOverride)
+                val effectiveTargetType = targetTypeOverride ?: effectiveReport.targetType
+                val effectiveTargetSetId = targetSetIdOverride ?: effectiveReport.targetSetId
+                val effectiveTargetPageSetId = targetPageSetId ?: effectiveReport.targetPageSetId
+
+                val (query, effectiveSortQuery) = resolveQueryAndSort(effectiveReport, datasetIdOverride, sortQueryOverride)
+
+                val extraContext = mutableMapOf<String, Any?>()
 
                 val items =
-                    fetchReportItems(
-                        report = effectiveReport,
-                        effectiveCategory = effectiveCategory,
-                        query = query,
-                        sortQuery = sortQuery,
-                        redactFinancials = redactFinancials,
-                        redactLocations = redactLocations,
-                        redactCertNumbers = redactCertNumbers,
-                        redactPrivateNotes = redactPrivateNotes,
-                    )
+                    when (effectiveTargetType) {
+                        ReportTargetType.PAGE_SET -> {
+                            extraContext.putAll(buildPageSetContext(effectiveTargetPageSetId))
+                            fetchReportItems(
+                                report = effectiveReport,
+                                effectiveCategory = effectiveCategory,
+                                query = query,
+                                sortQuery = effectiveSortQuery,
+                                redactFinancials = redactFinancials,
+                                redactLocations = redactLocations,
+                                redactCertNumbers = redactCertNumbers,
+                                redactPrivateNotes = redactPrivateNotes,
+                            )
+                        }
+                        ReportTargetType.SET -> {
+                            val (setItems, setCtx) =
+                                fetchSetReportItems(
+                                    report = effectiveReport,
+                                    targetSetId = effectiveTargetSetId,
+                                    effectiveCategory = effectiveCategory,
+                                    query = query,
+                                    sortQuery = effectiveSortQuery,
+                                    redactFinancials = redactFinancials,
+                                    redactLocations = redactLocations,
+                                    redactCertNumbers = redactCertNumbers,
+                                    redactPrivateNotes = redactPrivateNotes,
+                                )
+                            if (setCtx != null) {
+                                extraContext["set"] = setCtx
+                            }
+                            setItems
+                        }
+                        ReportTargetType.ALL_SETS -> {
+                            val (allSetsItems, setsCtx) =
+                                fetchAllSetsReportItems(
+                                    report = effectiveReport,
+                                    effectiveCategory = effectiveCategory,
+                                    query = query,
+                                    sortQuery = effectiveSortQuery,
+                                    redactFinancials = redactFinancials,
+                                    redactLocations = redactLocations,
+                                    redactCertNumbers = redactCertNumbers,
+                                    redactPrivateNotes = redactPrivateNotes,
+                                )
+                            extraContext["sets"] = setsCtx
+                            allSetsItems
+                        }
+                        ReportTargetType.GLOBAL -> {
+                            fetchReportItems(
+                                report = effectiveReport,
+                                effectiveCategory = effectiveCategory,
+                                query = query,
+                                sortQuery = effectiveSortQuery,
+                                redactFinancials = redactFinancials,
+                                redactLocations = redactLocations,
+                                redactCertNumbers = redactCertNumbers,
+                                redactPrivateNotes = redactPrivateNotes,
+                            )
+                        }
+                    }
 
                 if (effectiveReport.executionMode == ReportExecutionMode.SINGLE_FILE && effectiveReport.outputFormat == ReportOutputFormat.HTML) {
                     resolveSingleFileImages(items)
@@ -143,6 +210,7 @@ open class GenerateReportUseCase(
                         "type" to effectiveReport.reportType.name,
                         "format" to effectiveReport.outputFormat.name,
                         "executionMode" to effectiveReport.executionMode.name,
+                        "targetType" to effectiveTargetType.name,
                         "generatedAt" to humanTimestamp,
                     ).withDualCaseAliases()
 
@@ -151,11 +219,6 @@ open class GenerateReportUseCase(
                         "code" to currencyCode,
                         "symbol" to currencySymbol,
                     )
-
-                val extraContext = mutableMapOf<String, Any?>()
-                if (effectiveReport.reportType == ReportType.PAGE_SET) {
-                    extraContext.putAll(buildPageSetContext(targetPageSetId))
-                }
 
                 when (effectiveReport.executionMode) {
                     ReportExecutionMode.SINGLE_FILE ->
@@ -245,15 +308,21 @@ open class GenerateReportUseCase(
             )
 
         if (rawInventoryItems.isNotEmpty()) {
-            return rawInventoryItems.map { details ->
-                mapInventoryItemToContext(
-                    details = details,
-                    defaultCategoryName = report.categoryName,
-                    redactFinancials = redactFinancials,
-                    redactLocations = redactLocations,
-                    redactCertNumbers = redactCertNumbers,
-                    redactPrivateNotes = redactPrivateNotes,
-                )
+            val mapped =
+                rawInventoryItems.map { details ->
+                    mapInventoryItemToContext(
+                        details = details,
+                        defaultCategoryName = report.categoryName,
+                        redactFinancials = redactFinancials,
+                        redactLocations = redactLocations,
+                        redactCertNumbers = redactCertNumbers,
+                        redactPrivateNotes = redactPrivateNotes,
+                    )
+                }
+            return if (!sortQuery.isNullOrBlank()) {
+                sortMappedItems(mapped, sortQuery)
+            } else {
+                mapped
             }
         }
 
@@ -270,7 +339,12 @@ open class GenerateReportUseCase(
                 sortQuery = sortQuery,
             ).firstOrNull() ?: emptyList()
 
-        return refItems.map { ref -> mapReferenceItemToContext(ref, report.categoryName) }
+        val mappedRefs = refItems.map { ref -> mapReferenceItemToContext(ref, report.categoryName) }
+        return if (!sortQuery.isNullOrBlank()) {
+            sortMappedItems(mappedRefs, sortQuery)
+        } else {
+            mappedRefs
+        }
     }
 
     private suspend fun fetchChecklistItems(
@@ -302,15 +376,21 @@ open class GenerateReportUseCase(
             )
 
         if (refItems.isEmpty()) {
-            return rawInventoryItems.map { details ->
-                mapInventoryItemToContext(
-                    details = details,
-                    defaultCategoryName = report.categoryName,
-                    redactFinancials = redactFinancials,
-                    redactLocations = redactLocations,
-                    redactCertNumbers = redactCertNumbers,
-                    redactPrivateNotes = redactPrivateNotes,
-                )
+            val mapped =
+                rawInventoryItems.map { details ->
+                    mapInventoryItemToContext(
+                        details = details,
+                        defaultCategoryName = report.categoryName,
+                        redactFinancials = redactFinancials,
+                        redactLocations = redactLocations,
+                        redactCertNumbers = redactCertNumbers,
+                        redactPrivateNotes = redactPrivateNotes,
+                    )
+                }
+            return if (!sortQuery.isNullOrBlank()) {
+                sortMappedItems(mapped, sortQuery)
+            } else {
+                mapped
             }
         }
 
@@ -372,7 +452,11 @@ open class GenerateReportUseCase(
             }
         }
 
-        return result
+        return if (!sortQuery.isNullOrBlank()) {
+            sortMappedItems(result, sortQuery)
+        } else {
+            result
+        }
     }
 
     internal fun mapReferenceItemToContext(
@@ -787,9 +871,281 @@ open class GenerateReportUseCase(
         return mapOf("page_set" to mapOf("id" to pageSet.id, "name" to pageSet.name), "pages" to pagesWithElements)
     }
 
+    @Suppress("LongMethod")
+    private suspend fun fetchSetReportItems(
+        report: ReportDefinitionModel,
+        targetSetId: String?,
+        effectiveCategory: String?,
+        query: String,
+        sortQuery: String?,
+        redactFinancials: Boolean,
+        redactLocations: Boolean,
+        redactCertNumbers: Boolean,
+        redactPrivateNotes: Boolean,
+    ): Pair<List<MutableMap<String, Any?>>, Map<String, Any?>?> {
+        val repo = collectibleSetRepository
+        if (repo == null || targetSetId.isNullOrBlank()) {
+            val items =
+                fetchReportItems(
+                    report = report,
+                    effectiveCategory = effectiveCategory,
+                    query = query,
+                    sortQuery = sortQuery,
+                    redactFinancials = redactFinancials,
+                    redactLocations = redactLocations,
+                    redactCertNumbers = redactCertNumbers,
+                    redactPrivateNotes = redactPrivateNotes,
+                )
+            return Pair(items, null)
+        }
+
+        val set = repo.getSetById(targetSetId).firstOrNull()
+        if (set == null) {
+            val items =
+                fetchReportItems(
+                    report = report,
+                    effectiveCategory = effectiveCategory,
+                    query = query,
+                    sortQuery = sortQuery,
+                    redactFinancials = redactFinancials,
+                    redactLocations = redactLocations,
+                    redactCertNumbers = redactCertNumbers,
+                    redactPrivateNotes = redactPrivateNotes,
+                )
+            return Pair(items, null)
+        }
+
+        val setItems = repo.getSetItems(targetSetId).firstOrNull() ?: emptyList()
+        val completeness = SetCompletenessEvaluator.evaluate(set, setItems)
+        val setContext =
+            mapOf(
+                "id" to set.id,
+                "name" to set.name,
+                "description" to (set.description ?: ""),
+                "categoryName" to (set.categoryName ?: ""),
+                "countryName" to (set.countryName ?: ""),
+                "setType" to set.setType,
+                "totalItemsCount" to completeness.totalItemsCount,
+                "totalCount" to completeness.totalItemsCount,
+                "ownedItemsCount" to completeness.ownedItemsCount,
+                "ownedCount" to completeness.ownedItemsCount,
+                "missingItemsCount" to (completeness.totalItemsCount - completeness.ownedItemsCount),
+                "missingCount" to (completeness.totalItemsCount - completeness.ownedItemsCount),
+                "completenessPercentage" to completeness.completenessPercentage,
+                "isComplete" to completeness.isComplete,
+                "setValuation" to completeness.setValuation,
+                "effectiveValuation" to completeness.effectiveValuation,
+                "currency" to completeness.currency,
+            ).withDualCaseAliases()
+
+        val rawInventoryItems =
+            inventoryRepository.searchInventoryItemsPaged(
+                query = if (query.contains("status =", ignoreCase = true)) "" else query,
+                limit = 100000L,
+                offset = 0L,
+                categoryId = effectiveCategory,
+                sortQuery = null,
+            )
+
+        val invByRef =
+            rawInventoryItems.filter { !it.inventoryItem.referenceItemId.isNullOrBlank() }
+                .groupBy { it.inventoryItem.referenceItemId!! }
+
+        val mappedItems = mutableListOf<MutableMap<String, Any?>>()
+        for (setItem in setItems) {
+            val matchingInvs = invByRef[setItem.referenceItemId] ?: emptyList()
+            val owned =
+                matchingInvs.firstOrNull {
+                    it.inventoryItem.status == InventoryStatus.OWNED ||
+                        it.inventoryItem.status == InventoryStatus.TRADED ||
+                        it.inventoryItem.status == InventoryStatus.IN_TRANSIT
+                }
+            val bestInv =
+                owned ?: matchingInvs.firstOrNull {
+                    it.inventoryItem.status == InventoryStatus.WANTED
+                } ?: matchingInvs.firstOrNull()
+
+            val itemCtx =
+                if (bestInv != null) {
+                    val ctx =
+                        mapInventoryItemToContext(
+                            details = bestInv,
+                            defaultCategoryName = set.categoryName ?: report.categoryName,
+                            redactFinancials = redactFinancials,
+                            redactLocations = redactLocations,
+                            redactCertNumbers = redactCertNumbers,
+                            redactPrivateNotes = redactPrivateNotes,
+                        )
+                    if (owned != null) {
+                        ctx["status"] = "OWNED"
+                    }
+                    ctx
+                } else {
+                    val refCtx =
+                        mapReferenceItemToContext(
+                            ref = setItem.toReferenceItemModel(),
+                            defaultCategoryName = set.categoryName ?: report.categoryName,
+                        )
+                    refCtx["status"] = "MISSING"
+                    refCtx
+                }
+
+            itemCtx["sequenceOrder"] = setItem.sequenceOrder
+            itemCtx["sequence_order"] = setItem.sequenceOrder
+            mappedItems.add(itemCtx)
+        }
+
+        val filteredItems =
+            when {
+                query.contains("status = WANTED", ignoreCase = true) || report.id == "sys_rep_wantlist" || report.reportType == ReportType.WANTLIST -> {
+                    mappedItems.filter { it["status"] == "WANTED" || it["status"] == "MISSING" }
+                }
+                query.contains("status = OWNED", ignoreCase = true) -> {
+                    mappedItems.filter { it["status"] == "OWNED" }
+                }
+                query.contains("status = SOLD", ignoreCase = true) -> {
+                    mappedItems.filter { it["status"] == "SOLD" }
+                }
+                else -> mappedItems
+            }
+
+        val finalItems =
+            if (!sortQuery.isNullOrBlank()) {
+                sortMappedItems(filteredItems, sortQuery)
+            } else {
+                filteredItems
+            }
+
+        return Pair(finalItems, setContext)
+    }
+
+    private suspend fun fetchAllSetsReportItems(
+        report: ReportDefinitionModel,
+        effectiveCategory: String?,
+        query: String,
+        sortQuery: String?,
+        redactFinancials: Boolean,
+        redactLocations: Boolean,
+        redactCertNumbers: Boolean,
+        redactPrivateNotes: Boolean,
+    ): Pair<List<MutableMap<String, Any?>>, List<Map<String, Any?>>> {
+        val repo = collectibleSetRepository
+        if (repo == null) {
+            val items =
+                fetchReportItems(
+                    report = report,
+                    effectiveCategory = effectiveCategory,
+                    query = query,
+                    sortQuery = sortQuery,
+                    redactFinancials = redactFinancials,
+                    redactLocations = redactLocations,
+                    redactCertNumbers = redactCertNumbers,
+                    redactPrivateNotes = redactPrivateNotes,
+                )
+            return Pair(items, emptyList())
+        }
+
+        val allSets =
+            if (!effectiveCategory.isNullOrBlank()) {
+                repo.getSetsByCategory(effectiveCategory).firstOrNull() ?: emptyList()
+            } else {
+                repo.getAllSets().firstOrNull() ?: emptyList()
+            }
+
+        val setsContext = mutableListOf<Map<String, Any?>>()
+        val allMappedItems = mutableListOf<MutableMap<String, Any?>>()
+
+        for (set in allSets) {
+            val (items, setCtx) =
+                fetchSetReportItems(
+                    report = report,
+                    targetSetId = set.id,
+                    effectiveCategory = effectiveCategory,
+                    query = query,
+                    sortQuery = sortQuery,
+                    redactFinancials = redactFinancials,
+                    redactLocations = redactLocations,
+                    redactCertNumbers = redactCertNumbers,
+                    redactPrivateNotes = redactPrivateNotes,
+                )
+            allMappedItems.addAll(items)
+            if (setCtx != null) {
+                val fullSetCtx = setCtx.toMutableMap()
+                fullSetCtx["items"] = items
+                setsContext.add(fullSetCtx)
+            }
+        }
+
+        val finalItems =
+            if (!sortQuery.isNullOrBlank()) {
+                sortMappedItems(allMappedItems, sortQuery)
+            } else {
+                allMappedItems
+            }
+
+        return Pair(finalItems, setsContext)
+    }
+
+    internal fun sortMappedItems(
+        items: List<MutableMap<String, Any?>>,
+        sortQuery: String,
+    ): List<MutableMap<String, Any?>> {
+        val clauses = sortQuery.split(",").map { it.trim() }.filter { it.isNotBlank() }
+        if (clauses.isEmpty()) return items
+
+        val comparators =
+            clauses.mapNotNull { clause ->
+                val parts = clause.split(Regex("\\s+"))
+                val rawField = parts[0].trim()
+                val isDesc = parts.getOrNull(1)?.equals("DESC", ignoreCase = true) == true
+
+                val fieldKey =
+                    when (rawField.lowercase()) {
+                        "location", "location_name", "locationname" -> "locationName"
+                        "catalog_code", "catalogcode", "catalog_number" -> "catalogCode"
+                        "title", "name" -> "title"
+                        "country", "country_name", "countryname" -> "countryName"
+                        "year", "issue_year", "issueyear" -> "issueYear"
+                        "face_value", "facevalue", "face_value_num" -> "faceValue"
+                        "current_value", "currentvalue", "value" -> "currentValue"
+                        "purchase_price", "purchaseprice", "price", "cost" -> "purchasePrice"
+                        "sold_date", "solddate", "i.sold_date" -> "soldDate"
+                        "sold_price", "soldprice", "i.sold_price" -> "soldPrice"
+                        "sequence_order", "sequenceorder" -> "sequenceOrder"
+                        "status" -> "status"
+                        "condition", "condition_code", "condition_name" -> "conditionCode"
+                        else -> rawField
+                    }
+
+                Comparator<Map<String, Any?>> { a, b ->
+                    val valA = a[fieldKey] ?: a[rawField]
+                    val valB = b[fieldKey] ?: b[rawField]
+
+                    val cmp =
+                        when {
+                            valA == null && valB == null -> 0
+                            valA == null -> 1
+                            valB == null -> -1
+                            valA is Number && valB is Number -> valA.toDouble().compareTo(valB.toDouble())
+                            valA is Number && valB is String -> (valA.toDouble()).compareTo(valB.toDoubleOrNull() ?: Double.MIN_VALUE)
+                            valA is String && valB is Number -> (valA.toDoubleOrNull() ?: Double.MIN_VALUE).compareTo(valB.toDouble())
+                            fieldKey == "catalogCode" -> AlphanumericComparator.compare(valA.toString(), valB.toString())
+                            else -> valA.toString().compareTo(valB.toString(), ignoreCase = true)
+                        }
+                    if (isDesc) -cmp else cmp
+                }
+            }
+
+        if (comparators.isEmpty()) return items
+
+        val combinedComparator = comparators.reduce { acc, cmp -> acc.then(cmp) }
+        return items.sortedWith(combinedComparator)
+    }
+
     private suspend fun resolveQueryAndSort(
         report: ReportDefinitionModel,
         datasetIdOverride: String? = null,
+        sortQueryOverride: String? = null,
     ): Pair<String, String?> {
         val targetDatasetId =
             if (datasetIdOverride != null) {
@@ -798,44 +1154,46 @@ open class GenerateReportUseCase(
                 report.datasetId
             }
 
+        var query = ""
+        var filterSortQuery: String? = null
+
         if (datasetIdOverride != null) {
             if (datasetIdOverride.isNotBlank() && savedDatasetsRepository != null) {
                 val datasets = savedDatasetsRepository.getAllSavedDatasetViews().firstOrNull()
                 val match = datasets?.find { it.id == datasetIdOverride }
                 if (match != null) {
-                    return Pair(match.queryString, match.sortQuery)
+                    query = match.queryString
+                    filterSortQuery = match.sortQuery
                 }
             } else if (datasetIdOverride.isBlank()) {
-                val defaultSort = getDefaultSort(report)
-                val defaultQuery = getDefaultQuery(report)
-                return Pair(defaultQuery, defaultSort)
+                query = getDefaultQuery(report)
             }
-        }
-
-        if (!report.queryOverride.isNullOrBlank()) {
-            return Pair(report.queryOverride, null)
-        }
-        if (!targetDatasetId.isNullOrBlank() && savedDatasetsRepository != null) {
+        } else if (!report.queryOverride.isNullOrBlank()) {
+            query = report.queryOverride
+        } else if (!targetDatasetId.isNullOrBlank() && savedDatasetsRepository != null) {
             val datasets = savedDatasetsRepository.getAllSavedDatasetViews().firstOrNull()
             val match = datasets?.find { it.id == targetDatasetId }
             if (match != null) {
-                return Pair(match.queryString, match.sortQuery)
+                query = match.queryString
+                filterSortQuery = match.sortQuery
             }
+        } else {
+            query = getDefaultQuery(report)
         }
-        val defaultSort = getDefaultSort(report)
-        val defaultQuery = getDefaultQuery(report)
-        return Pair(defaultQuery, defaultSort)
-    }
 
-    private fun getDefaultSort(report: ReportDefinitionModel): String? =
-        when (report.id) {
-            "sys_rep_location_audit" -> "location ASC, catalog_code ASC"
-            "sys_rep_location_index_sheet" -> "location ASC, catalog_code ASC"
-            "sys_rep_wantlist" -> "country ASC, catalog_code ASC"
-            "sys_rep_completion_checklist" -> "country ASC, issue_year ASC, catalog_code ASC"
-            "sys_rep_tax_disposition" -> "i.sold_date DESC, catalog_code ASC"
-            else -> null
-        }
+        val effectiveSort: String? =
+            if (sortQueryOverride != null) {
+                sortQueryOverride.trim().ifBlank { null }
+            } else if (!report.sortQuery.isNullOrBlank()) {
+                report.sortQuery.trim()
+            } else if (!filterSortQuery.isNullOrBlank()) {
+                filterSortQuery.trim()
+            } else {
+                null
+            }
+
+        return Pair(query, effectiveSort)
+    }
 
     private fun getDefaultQuery(report: ReportDefinitionModel): String =
         when {

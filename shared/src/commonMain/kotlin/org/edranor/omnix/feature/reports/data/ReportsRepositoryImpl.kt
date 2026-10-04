@@ -109,8 +109,12 @@ class ReportsRepositoryImpl(
                     description = report.description,
                     report_type = report.reportType.name,
                     execution_mode = report.executionMode.name,
+                    target_type = report.targetType.name,
+                    target_set_id = report.targetSetId,
+                    target_page_set_id = report.targetPageSetId,
                     filter_id = report.filterId ?: report.datasetId,
                     query_override = report.queryOverride,
+                    sort_query = report.sortQuery,
                     output_format = report.outputFormat.name,
                     template_content = report.templateContent,
                     parameters_schema = report.parametersSchema.ifBlank { "{}" },
@@ -178,8 +182,12 @@ class ReportsRepositoryImpl(
                 description = existing.description,
                 report_type = existing.report_type,
                 execution_mode = existing.execution_mode,
+                target_type = existing.target_type,
+                target_set_id = existing.target_set_id,
+                target_page_set_id = existing.target_page_set_id,
                 filter_id = existing.filter_id,
                 query_override = existing.query_override,
+                sort_query = existing.sort_query,
                 output_format = existing.output_format,
                 template_content = existing.template_content,
                 parameters_schema = existing.parameters_schema ?: "{}",
@@ -207,8 +215,12 @@ class ReportsRepositoryImpl(
                         description = report.description,
                         report_type = report.reportType.name,
                         execution_mode = report.executionMode.name,
+                        target_type = report.targetType.name,
+                        target_set_id = report.targetSetId,
+                        target_page_set_id = report.targetPageSetId,
                         filter_id = report.filterId ?: report.datasetId,
                         query_override = report.queryOverride,
+                        sort_query = report.sortQuery,
                         output_format = report.outputFormat.name,
                         template_content = report.templateContent,
                         parameters_schema = report.parametersSchema.ifBlank { "{}" },
@@ -226,8 +238,12 @@ class ReportsRepositoryImpl(
                             existing.description != report.description ||
                             existing.report_type != report.reportType.name ||
                             existing.execution_mode != report.executionMode.name ||
+                            existing.target_type != report.targetType.name ||
+                            existing.target_set_id != report.targetSetId ||
+                            existing.target_page_set_id != report.targetPageSetId ||
                             existing.filter_id != (report.filterId ?: report.datasetId) ||
                             existing.query_override != report.queryOverride ||
+                            existing.sort_query != report.sortQuery ||
                             existing.output_format != report.outputFormat.name ||
                             existing.template_content != report.templateContent ||
                             existing.parameters_schema != report.parametersSchema.ifBlank { "{}" } ||
@@ -242,8 +258,12 @@ class ReportsRepositoryImpl(
                             description = report.description,
                             report_type = report.reportType.name,
                             execution_mode = report.executionMode.name,
+                            target_type = report.targetType.name,
+                            target_set_id = report.targetSetId,
+                            target_page_set_id = report.targetPageSetId,
                             filter_id = report.filterId ?: report.datasetId,
                             query_override = report.queryOverride,
+                            sort_query = report.sortQuery,
                             output_format = report.outputFormat.name,
                             template_content = report.templateContent,
                             parameters_schema = report.parametersSchema.ifBlank { "{}" },
@@ -279,6 +299,12 @@ fun Report_definition_view.toDomainModel(triggerEvents: List<String> = emptyList
         } catch (_: Exception) {
             ReportExecutionMode.SINGLE_FILE
         }
+    val target =
+        try {
+            org.edranor.omnix.feature.reports.domain.ReportTargetType.valueOf(target_type)
+        } catch (_: Exception) {
+            org.edranor.omnix.feature.reports.domain.ReportTargetType.GLOBAL
+        }
     val format =
         try {
             ReportOutputFormat.valueOf(output_format)
@@ -296,11 +322,17 @@ fun Report_definition_view.toDomainModel(triggerEvents: List<String> = emptyList
         description = description,
         reportType = type,
         executionMode = mode,
+        targetType = target,
+        targetSetId = target_set_id,
+        targetSetName = target_set_name,
+        targetPageSetId = target_page_set_id,
+        targetPageSetName = target_page_set_name,
         filterId = filter_id,
         filterName = filter_name,
         datasetId = filter_id,
         datasetName = filter_name,
         queryOverride = query_override,
+        sortQuery = sort_query,
         outputFormat = format,
         templateContent = template_content,
         parametersSchema = parameters_schema ?: "{}",

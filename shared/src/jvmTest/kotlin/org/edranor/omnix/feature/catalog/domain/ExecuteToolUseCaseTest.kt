@@ -207,6 +207,9 @@ class ExecuteToolUseCaseTest {
                         customParameters: Map<String, Any?>,
                         datasetIdOverride: String?,
                         triggerCompletionHooksOverride: Boolean?,
+                        targetTypeOverride: org.edranor.omnix.feature.reports.domain.ReportTargetType?,
+                        targetSetIdOverride: String?,
+                        sortQueryOverride: String?,
                     ): Result<org.edranor.omnix.feature.reports.domain.ReportExecutionResult> {
                         triggeredReportIds.add(report.id)
                         capturedCustomParameters.add(customParameters)

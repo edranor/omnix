@@ -335,6 +335,7 @@ val appModule =
                 currenciesRepository = getOrNull(),
                 imageRepository = getOrNull(),
                 pageSetRepository = getOrNull(),
+                collectibleSetRepository = getOrNull(),
                 templateEngine = get(),
                 externalToolsLauncher = get(),
                 eventBus = getOrNull<org.edranor.omnix.core.events.OmnixEventBus>(),
@@ -348,6 +349,7 @@ val appModule =
                 externalToolsLauncher = get(),
                 savedDatasetsRepository = getOrNull(),
                 pageSetRepository = getOrNull(),
+                collectibleSetRepository = getOrNull(),
                 settingsRepository = getOrNull(),
             )
         }

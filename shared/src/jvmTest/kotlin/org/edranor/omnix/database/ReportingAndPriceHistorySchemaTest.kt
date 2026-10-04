@@ -421,8 +421,12 @@ class ReportingAndPriceHistorySchemaTest {
             description = "Detailed insurance appraisal for all owned items",
             report_type = "VALUATION",
             execution_mode = "SINGLE_FILE",
+            target_type = "GLOBAL",
+            target_set_id = null,
+            target_page_set_id = null,
             filter_id = null,
             query_override = null,
+            sort_query = "location ASC",
             output_format = "HTML",
             template_content = "<html><body><h1>Insurance Report</h1></body></html>",
             parameters_schema = "{}",
@@ -443,6 +447,8 @@ class ReportingAndPriceHistorySchemaTest {
         assertEquals("Insurance Valuation Report", rep.name)
         assertEquals("Report Cat", rep.category_name)
         assertEquals("SINGLE_FILE", rep.execution_mode)
+        assertEquals("GLOBAL", rep.target_type)
+        assertEquals("location ASC", rep.sort_query)
         assertEquals(1L, rep.is_favorite)
         assertEquals(1L, rep.allow_plugin_trigger)
         assertEquals(1L, rep.trigger_completion_hooks)
@@ -463,8 +469,12 @@ class ReportingAndPriceHistorySchemaTest {
             description = "Static site directory bundle with Markdown & images",
             report_type = "CATALOG",
             execution_mode = "DIRECTORY_BUNDLE",
+            target_type = "GLOBAL",
+            target_set_id = null,
+            target_page_set_id = null,
             filter_id = null,
             query_override = null,
+            sort_query = null,
             output_format = "MARKDOWN",
             template_content = "---\ntitle: {{ item.title }}\n---",
             parameters_schema = "{}",
@@ -493,8 +503,12 @@ class ReportingAndPriceHistorySchemaTest {
                 description = null,
                 report_type = "CUSTOM",
                 execution_mode = "INVALID_MODE",
+                target_type = "GLOBAL",
+                target_set_id = null,
+                target_page_set_id = null,
                 filter_id = null,
                 query_override = null,
+                sort_query = null,
                 output_format = "TEXT",
                 template_content = "test",
                 parameters_schema = "{}",
@@ -524,8 +538,12 @@ class ReportingAndPriceHistorySchemaTest {
             description = null,
             report_type = "CUSTOM",
             execution_mode = "SINGLE_FILE",
+            target_type = "GLOBAL",
+            target_set_id = null,
+            target_page_set_id = null,
             filter_id = null,
             query_override = null,
+            sort_query = null,
             output_format = "HTML",
             template_content = "<h1>Test</h1>",
             parameters_schema = "{}",

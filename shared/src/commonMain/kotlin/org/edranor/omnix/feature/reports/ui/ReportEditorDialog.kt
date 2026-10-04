@@ -61,11 +61,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 import org.edranor.omnix.feature.reports.domain.ReportDefinitionModel
 import org.edranor.omnix.feature.reports.domain.ReportExecutionMode
 import org.edranor.omnix.feature.reports.domain.ReportOutputFormat
+import org.edranor.omnix.feature.reports.domain.ReportTargetType
 import org.edranor.omnix.feature.reports.domain.ReportTriggerEvents
 import org.edranor.omnix.feature.reports.domain.ReportType
 import org.edranor.omnix.feature.reports.domain.StarterReportTemplates
@@ -83,6 +85,7 @@ fun ReportEditorDialog(
     onSave: (ReportDefinitionModel) -> Unit,
     onDismiss: () -> Unit,
     existingReports: List<ReportDefinitionModel> = emptyList(),
+    collectibleSets: List<CollectibleSetModel> = emptyList(),
     externalEditorPath: String? = null,
     onOpenExternalEditor: ((String) -> String?)? = null,
     onReloadExternalEditor: ((String) -> String?)? = null,
@@ -100,12 +103,16 @@ fun ReportEditorDialog(
     var reportType by remember { mutableStateOf(report.reportType) }
     var executionMode by remember { mutableStateOf(report.executionMode) }
     var outputFormat by remember { mutableStateOf(report.outputFormat) }
+    var targetType by remember { mutableStateOf(report.targetType) }
+    var selectedTargetSetId by remember { mutableStateOf(report.targetSetId) }
+    var sortQuery by remember { mutableStateOf(report.sortQuery ?: "") }
     var selectedCategoryId by remember { mutableStateOf(report.categoryId) }
     var selectedDatasetId by remember { mutableStateOf(report.datasetId) }
     var triggerCompletionHooks by remember { mutableStateOf(report.triggerCompletionHooks) }
     var selectedTriggerEvents by remember { mutableStateOf(report.triggerEvents.toSet()) }
     var templateContent by remember { mutableStateOf(report.templateContent) }
     var showTemplateEditor by remember { mutableStateOf(false) }
+    var showSortBuilder by remember { mutableStateOf(false) }
     var selectedTabIndex by remember { mutableIntStateOf(0) }
     var triggerDelaySeconds by remember { mutableIntStateOf(report.triggerDelaySeconds) }
     var allowPluginTrigger by remember { mutableStateOf(report.allowPluginTrigger) }
@@ -125,6 +132,8 @@ fun ReportEditorDialog(
     var typeMenuExpanded by remember { mutableStateOf(false) }
     var modeMenuExpanded by remember { mutableStateOf(false) }
     var formatMenuExpanded by remember { mutableStateOf(false) }
+    var targetTypeMenuExpanded by remember { mutableStateOf(false) }
+    var targetSetMenuExpanded by remember { mutableStateOf(false) }
     var categoryMenuExpanded by remember { mutableStateOf(false) }
     var datasetMenuExpanded by remember { mutableStateOf(false) }
 
@@ -375,7 +384,80 @@ fun ReportEditorDialog(
 
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        // Saved Dataset (own row)
+                        // Target Scope / Data Scope (own row)
+                        ExposedDropdownMenuBox(
+                            expanded = targetTypeMenuExpanded,
+                            onExpandedChange = { targetTypeMenuExpanded = it },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            OutlinedTextField(
+                                value = targetType.displayName,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("Data Scope (Target Type)") },
+                                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = targetTypeMenuExpanded) },
+                                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                            )
+                            ExposedDropdownMenu(
+                                expanded = targetTypeMenuExpanded,
+                                onDismissRequest = { targetTypeMenuExpanded = false },
+                            ) {
+                                ReportTargetType.entries.forEach { t ->
+                                    DropdownMenuItem(
+                                        text = { Text(t.displayName) },
+                                        onClick = {
+                                            targetType = t
+                                            targetTypeMenuExpanded = false
+                                        },
+                                    )
+                                }
+                            }
+                        }
+
+                        if (targetType == ReportTargetType.SET) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            val currentSetName = collectibleSets.find { it.id == selectedTargetSetId }?.name ?: "Select Set..."
+                            ExposedDropdownMenuBox(
+                                expanded = targetSetMenuExpanded,
+                                onExpandedChange = { targetSetMenuExpanded = it },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                OutlinedTextField(
+                                    value = currentSetName,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    label = { Text("Target Set") },
+                                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = targetSetMenuExpanded) },
+                                    modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                                )
+                                ExposedDropdownMenu(
+                                    expanded = targetSetMenuExpanded,
+                                    onDismissRequest = { targetSetMenuExpanded = false },
+                                ) {
+                                    if (collectibleSets.isEmpty()) {
+                                        DropdownMenuItem(
+                                            text = { Text("No collectible sets available") },
+                                            onClick = { targetSetMenuExpanded = false },
+                                            enabled = false,
+                                        )
+                                    } else {
+                                        collectibleSets.forEach { set ->
+                                            DropdownMenuItem(
+                                                text = { Text(set.name) },
+                                                onClick = {
+                                                    selectedTargetSetId = set.id
+                                                    targetSetMenuExpanded = false
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        // Saved Filter (Optional)
                         val currentDatasetName = savedDatasets.find { it.id == selectedDatasetId }?.name ?: "None (All Items)"
                         ExposedDropdownMenuBox(
                             expanded = datasetMenuExpanded,
@@ -386,7 +468,7 @@ fun ReportEditorDialog(
                                 value = currentDatasetName,
                                 onValueChange = {},
                                 readOnly = true,
-                                label = { Text("Saved Filter Query") },
+                                label = { Text("Saved Filter (Optional)") },
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = datasetMenuExpanded) },
                                 modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
                             )
@@ -410,6 +492,30 @@ fun ReportEditorDialog(
                                         },
                                     )
                                 }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        // Default Sort Order
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            OutlinedTextField(
+                                value = sortQuery,
+                                onValueChange = { sortQuery = it },
+                                label = { Text("Default Sort Order (Optional)") },
+                                placeholder = { Text("e.g. location ASC, catalog_code ASC") },
+                                modifier = Modifier.weight(1f),
+                                singleLine = true,
+                            )
+                            OutlinedButton(
+                                onClick = { showSortBuilder = true },
+                                modifier = Modifier.padding(top = 8.dp),
+                            ) {
+                                Text("Sort Builder")
                             }
                         }
 
@@ -665,6 +771,9 @@ fun ReportEditorDialog(
                             reportType != report.reportType ||
                             executionMode != report.executionMode ||
                             outputFormat != report.outputFormat ||
+                            targetType != report.targetType ||
+                            selectedTargetSetId != report.targetSetId ||
+                            (sortQuery.trim().ifBlank { null }) != report.sortQuery ||
                             selectedCategoryId != report.categoryId ||
                             selectedDatasetId != report.datasetId ||
                             triggerCompletionHooks != report.triggerCompletionHooks ||
@@ -696,6 +805,9 @@ fun ReportEditorDialog(
                                             reportType = reportType,
                                             executionMode = executionMode,
                                             outputFormat = outputFormat,
+                                            targetType = targetType,
+                                            targetSetId = if (targetType == ReportTargetType.SET) selectedTargetSetId else null,
+                                            sortQuery = sortQuery.trim().ifBlank { null },
                                             categoryId = selectedCategoryId,
                                             datasetId = selectedDatasetId,
                                             triggerCompletionHooks = triggerCompletionHooks,
@@ -715,6 +827,18 @@ fun ReportEditorDialog(
                 }
             }
         }
+    }
+
+    if (showSortBuilder) {
+        org.edranor.omnix.feature.catalog.ui.AdvancedSortDialog(
+            initialSortQuery = sortQuery,
+            onDismissRequest = { showSortBuilder = false },
+            onApplySort = { newSort ->
+                sortQuery = newSort
+                showSortBuilder = false
+            },
+            showInventoryFields = true,
+        )
     }
 
     if (showTemplateEditor) {

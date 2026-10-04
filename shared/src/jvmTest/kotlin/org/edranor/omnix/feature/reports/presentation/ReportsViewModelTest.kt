@@ -42,6 +42,7 @@ import org.edranor.omnix.feature.reports.domain.ReportDefinitionModel
 import org.edranor.omnix.feature.reports.domain.ReportExecutionMode
 import org.edranor.omnix.feature.reports.domain.ReportExecutionResult
 import org.edranor.omnix.feature.reports.domain.ReportOutputFormat
+import org.edranor.omnix.feature.reports.domain.ReportTargetType
 import org.edranor.omnix.feature.reports.domain.ReportType
 import org.junit.After
 import org.junit.Before
@@ -62,6 +63,7 @@ class ReportsViewModelTest {
     private lateinit var categoriesRepository: CategoriesRepository
     private lateinit var generateReportUseCase: GenerateReportUseCase
     private lateinit var savedDatasetsRepository: org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository
+    private lateinit var collectibleSetRepository: org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
     private lateinit var viewModel: ReportsViewModel
 
     @Before
@@ -89,12 +91,20 @@ class ReportsViewModelTest {
         val inventoryRepo = InventoryRepositoryImpl(database, testDispatcher, driver)
         val refItemsRepo = ReferenceItemsRepository(database, driver, testDispatcher)
         savedDatasetsRepository = org.edranor.omnix.feature.catalog.data.SavedDatasetsRepository(database, testDispatcher)
+        collectibleSetRepository =
+            org.edranor.omnix.feature.catalog.data.CollectibleSetRepository(
+                database = database,
+                dispatcher = testDispatcher,
+                savedDatasetsRepository = savedDatasetsRepository,
+                referenceItemsRepository = refItemsRepo,
+            )
 
         generateReportUseCase =
             GenerateReportUseCase(
                 inventoryRepository = inventoryRepo,
                 referenceItemsRepository = refItemsRepo,
                 savedDatasetsRepository = savedDatasetsRepository,
+                collectibleSetRepository = collectibleSetRepository,
                 currenciesRepository = null,
                 imageRepository = null,
                 templateEngine = PebbleTemplateEngine(),
@@ -109,6 +119,7 @@ class ReportsViewModelTest {
                 categoriesRepository = categoriesRepository,
                 externalToolsLauncher = ExternalToolsLauncher(),
                 savedDatasetsRepository = savedDatasetsRepository,
+                collectibleSetRepository = collectibleSetRepository,
             )
     }
 
@@ -461,5 +472,88 @@ class ReportsViewModelTest {
             val valuationNames = filtered.filter { it.reportType == ReportType.VALUATION }.map { it.name }
             assertEquals("Executive Collection KPI Dashboard", valuationNames.first())
             assertEquals("Portfolio Valuation & Insurance Schedule", valuationNames.last())
+        }
+
+    @Test
+    fun testOpenRunReportInitializesTargetScopeAndSortQueryFromReport() =
+        runTest(testDispatcher) {
+            advanceUntilIdle()
+
+            val setModel =
+                org.edranor.omnix.feature.catalog.domain.CollectibleSetModel(
+                    id = "set_123",
+                    categoryId = "cat_stamps",
+                    name = "Test Set 123",
+                )
+            collectibleSetRepository.saveSet(setModel)
+
+            val customReport =
+                ReportDefinitionModel(
+                    id = "custom_set_report",
+                    name = "Set Audit",
+                    reportType = ReportType.CUSTOM,
+                    executionMode = ReportExecutionMode.SINGLE_FILE,
+                    outputFormat = ReportOutputFormat.CSV,
+                    templateContent = "Header",
+                    targetType = ReportTargetType.SET,
+                    targetSetId = "set_123",
+                    sortQuery = "title ASC",
+                )
+            reportsRepository.saveReportDefinition(customReport)
+            advanceUntilIdle()
+
+            viewModel.openRunReport(customReport)
+            advanceUntilIdle()
+
+            val state = viewModel.state.value
+            assertEquals(customReport.id, state.runReportDialog?.id)
+            assertEquals(ReportTargetType.SET, state.selectedTargetTypeOverride)
+            assertEquals("set_123", state.selectedTargetSetIdOverride)
+            assertEquals("title ASC", state.selectedSortQueryOverride)
+            assertNull(state.selectedDatasetOverrideId)
+        }
+
+    @Test
+    fun testSelectTargetScopeAndSortOverrides() =
+        runTest(testDispatcher) {
+            advanceUntilIdle()
+
+            viewModel.selectTargetTypeOverride(ReportTargetType.ALL_SETS)
+            assertEquals(ReportTargetType.ALL_SETS, viewModel.state.value.selectedTargetTypeOverride)
+
+            viewModel.selectTargetSetIdOverride("set_alpha")
+            assertEquals("set_alpha", viewModel.state.value.selectedTargetSetIdOverride)
+
+            viewModel.selectSortQueryOverride("current_value DESC")
+            assertEquals("current_value DESC", viewModel.state.value.selectedSortQueryOverride)
+
+            viewModel.dismissRunReportDialog()
+            advanceUntilIdle()
+
+            assertNull(viewModel.state.value.runReportDialog)
+            assertNull(viewModel.state.value.selectedTargetTypeOverride)
+            assertNull(viewModel.state.value.selectedTargetSetIdOverride)
+            assertNull(viewModel.state.value.selectedSortQueryOverride)
+        }
+
+    @Test
+    fun testRunReportPassesTargetAndSortOverrides() =
+        runTest(testDispatcher) {
+            advanceUntilIdle()
+
+            val report = viewModel.state.value.allReports.first { it.id == "sys_rep_web_showcase" }
+            viewModel.runReport(
+                report = report,
+                targetTypeOverride = ReportTargetType.GLOBAL,
+                targetSetIdOverride = "set_none",
+                sortQueryOverride = "title DESC",
+            )
+            advanceUntilIdle()
+
+            val state = viewModel.state.value
+            assertEquals(ReportTargetType.GLOBAL, state.executedTargetTypeOverride)
+            assertEquals("set_none", state.executedTargetSetIdOverride)
+            assertEquals("title DESC", state.executedSortQueryOverride)
+            assertNotNull(state.executionResult)
         }
 }

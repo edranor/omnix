@@ -63,6 +63,7 @@ class GenerateReportUseCaseTest {
     private lateinit var externalToolsLauncher: ExternalToolsLauncher
     private lateinit var templateEngine: PebbleTemplateEngine
     private lateinit var savedDatasetsRepository: org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository
+    private lateinit var collectibleSetRepository: org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
     private lateinit var useCase: GenerateReportUseCase
 
     @Before
@@ -76,6 +77,13 @@ class GenerateReportUseCaseTest {
         inventoryRepository = InventoryRepositoryImpl(database, dispatcher, driver)
         referenceItemsRepository = ReferenceItemsRepository(database, driver, dispatcher)
         savedDatasetsRepository = org.edranor.omnix.feature.catalog.data.SavedDatasetsRepository(database, dispatcher)
+        collectibleSetRepository =
+            org.edranor.omnix.feature.catalog.data.CollectibleSetRepository(
+                database = database,
+                dispatcher = dispatcher,
+                savedDatasetsRepository = savedDatasetsRepository,
+                referenceItemsRepository = referenceItemsRepository,
+            )
         currenciesRepository = CurrenciesRepository(database, dispatcher)
         imageRepository = ImageRepository(database, dispatcher)
         externalToolsLauncher = ExternalToolsLauncher()
@@ -88,6 +96,7 @@ class GenerateReportUseCaseTest {
                 inventoryRepository = inventoryRepository,
                 referenceItemsRepository = referenceItemsRepository,
                 savedDatasetsRepository = savedDatasetsRepository,
+                collectibleSetRepository = collectibleSetRepository,
                 currenciesRepository = currenciesRepository,
                 imageRepository = imageRepository,
                 pageSetRepository = pageSetRepository,
@@ -1522,5 +1531,217 @@ class GenerateReportUseCaseTest {
             assertTrue(emitted.none { it is org.edranor.omnix.core.events.OmnixEvent.ReportCompleted })
 
             job.cancel()
+        }
+
+    @Test
+    fun testSortResolutionHierarchy() =
+        runTest {
+            seedSampleInventoryItem(
+                invId = "inv_sort_a",
+                refId = "ref_sort_a",
+                title = "Alpha Stamp",
+                catalogCode = "SG 10",
+                currentValue = 100.0,
+            )
+            seedSampleInventoryItem(
+                invId = "inv_sort_b",
+                refId = "ref_sort_b",
+                title = "Beta Stamp",
+                catalogCode = "SG 05",
+                currentValue = 300.0,
+            )
+            seedSampleInventoryItem(
+                invId = "inv_sort_c",
+                refId = "ref_sort_c",
+                title = "Gamma Stamp",
+                catalogCode = "SG 01",
+                currentValue = 200.0,
+            )
+
+            savedDatasetsRepository.saveDataset(
+                categoryId = "cat_stamps",
+                name = "Catalog Sorted Filter",
+                queryString = "title != ''",
+                sortQuery = "catalog_code ASC",
+            )
+            val filterId = savedDatasetsRepository.getSavedDatasets("cat_stamps").first().first().id
+
+            val template = "{% for item in items %}{{ item.title }};{% endfor %}"
+
+            // 1. Template default sortQuery ("title DESC") beats Filter sortQuery ("catalog_code ASC")
+            val reportWithSort =
+                ReportDefinitionModel(
+                    id = "rep_sort_hierarchy_1",
+                    name = "Sort Hierarchy Template",
+                    reportType = ReportType.CUSTOM,
+                    executionMode = ReportExecutionMode.SINGLE_FILE,
+                    outputFormat = ReportOutputFormat.CSV,
+                    templateContent = template,
+                    datasetId = filterId,
+                    sortQuery = "title DESC",
+                )
+
+            val res1 = useCase(reportWithSort)
+            assertTrue(res1.isSuccess)
+            val exec1 = res1.getOrThrow()
+            assertEquals("Gamma Stamp;Beta Stamp;Alpha Stamp;", exec1.renderedContent.trim())
+            exec1.generatedFilePath?.let { File(it).delete() }
+
+            // 2. Runtime override ("current_value DESC") beats Template default ("title DESC")
+            val res2 = useCase(reportWithSort, sortQueryOverride = "current_value DESC")
+            assertTrue(res2.isSuccess)
+            val exec2 = res2.getOrThrow()
+            assertEquals("Beta Stamp;Gamma Stamp;Alpha Stamp;", exec2.renderedContent.trim())
+            exec2.generatedFilePath?.let { File(it).delete() }
+
+            // 3. Filter sortQuery is used when Report sortQuery is null
+            val reportWithoutSort =
+                ReportDefinitionModel(
+                    id = "rep_sort_hierarchy_2",
+                    name = "Sort Hierarchy Filter",
+                    reportType = ReportType.CUSTOM,
+                    executionMode = ReportExecutionMode.SINGLE_FILE,
+                    outputFormat = ReportOutputFormat.CSV,
+                    templateContent = template,
+                    datasetId = filterId,
+                    sortQuery = null,
+                )
+
+            val res3 = useCase(reportWithoutSort)
+            assertTrue(res3.isSuccess)
+            val exec3 = res3.getOrThrow()
+            assertEquals("Gamma Stamp;Beta Stamp;Alpha Stamp;", exec3.renderedContent.trim())
+            exec3.generatedFilePath?.let { File(it).delete() }
+
+            // 4. Runtime sortQueryOverride = "catalog_code DESC" overrides both
+            val res4 = useCase(reportWithoutSort, sortQueryOverride = "catalog_code DESC")
+            assertTrue(res4.isSuccess)
+            val exec4 = res4.getOrThrow()
+            assertEquals("Alpha Stamp;Beta Stamp;Gamma Stamp;", exec4.renderedContent.trim())
+            exec4.generatedFilePath?.let { File(it).delete() }
+        }
+
+    @Test
+    fun testSetReportTargetScopeAndCompletionContext() =
+        runTest {
+            seedSampleReferenceItem(
+                refId = "ref_wilding_1",
+                title = "Wilding 1d",
+                catalogCode = "SG W1",
+            )
+            seedSampleReferenceItem(
+                refId = "ref_wilding_2",
+                title = "Wilding 2d",
+                catalogCode = "SG W2",
+            )
+
+            // ref_wilding_1 is OWNED in inventory
+            seedSampleInventoryItem(
+                invId = "inv_wilding_1",
+                refId = "ref_wilding_1",
+                title = "Wilding 1d",
+                catalogCode = "SG W1",
+                currentValue = 50.0,
+            )
+            // ref_wilding_2 has NO inventory item -> will be MISSING
+
+            val setModel =
+                org.edranor.omnix.feature.catalog.domain.CollectibleSetModel(
+                    id = "set_wilding_test",
+                    categoryId = "cat_stamps",
+                    name = "Wilding Series",
+                    setType = "SERIES",
+                    expectedItemsCount = 2,
+                )
+            collectibleSetRepository.saveSet(setModel)
+            collectibleSetRepository.setItems("set_wilding_test", listOf("ref_wilding_1", "ref_wilding_2"))
+
+            val template =
+                "SET:{{ set.name }}|PCT:{{ set.completenessPercentage }}|OWNED:{{ set.ownedCount }}|MISSING:{{ set.missingCount }}|ITEMS:{% for item in items %}{{ item.title }}:{{ item.status }};{% endfor %}"
+
+            val setReport =
+                ReportDefinitionModel(
+                    id = "rep_set_scope",
+                    name = "Set Checklist",
+                    reportType = ReportType.CUSTOM,
+                    executionMode = ReportExecutionMode.SINGLE_FILE,
+                    outputFormat = ReportOutputFormat.CSV,
+                    templateContent = template,
+                    targetType = ReportTargetType.SET,
+                    targetSetId = "set_wilding_test",
+                )
+
+            val result = useCase(setReport)
+            assertTrue(result.isSuccess)
+            val execResult = result.getOrThrow()
+            assertEquals(
+                "SET:Wilding Series|PCT:50|OWNED:1|MISSING:1|ITEMS:Wilding 1d:OWNED;Wilding 2d:MISSING;",
+                execResult.renderedContent.trim(),
+            )
+            execResult.generatedFilePath?.let { File(it).delete() }
+
+            // Runtime sort override should re-order items in the set
+            val sortedResult = useCase(setReport, sortQueryOverride = "title DESC")
+            assertTrue(sortedResult.isSuccess)
+            val sortedExec = sortedResult.getOrThrow()
+            assertEquals(
+                "SET:Wilding Series|PCT:50|OWNED:1|MISSING:1|ITEMS:Wilding 2d:MISSING;Wilding 1d:OWNED;",
+                sortedExec.renderedContent.trim(),
+            )
+            sortedExec.generatedFilePath?.let { File(it).delete() }
+        }
+
+    @Test
+    fun testAllSetsReportTargetScope() =
+        runTest {
+            seedSampleReferenceItem(
+                refId = "ref_all_1",
+                title = "Set 1 Item",
+                catalogCode = "A1",
+            )
+            seedSampleReferenceItem(
+                refId = "ref_all_2",
+                title = "Set 2 Item",
+                catalogCode = "B1",
+            )
+
+            val set1 =
+                org.edranor.omnix.feature.catalog.domain.CollectibleSetModel(
+                    id = "set_all_1",
+                    categoryId = "cat_stamps",
+                    name = "First Set",
+                )
+            val set2 =
+                org.edranor.omnix.feature.catalog.domain.CollectibleSetModel(
+                    id = "set_all_2",
+                    categoryId = "cat_stamps",
+                    name = "Second Set",
+                )
+            collectibleSetRepository.saveSet(set1)
+            collectibleSetRepository.saveSet(set2)
+            collectibleSetRepository.setItems("set_all_1", listOf("ref_all_1"))
+            collectibleSetRepository.setItems("set_all_2", listOf("ref_all_2"))
+
+            val template =
+                "SETS:{% for s in sets %}{{ s.name }};{% endfor %}|ITEMS:{% for item in items %}{{ item.title }};{% endfor %}"
+
+            val allSetsReport =
+                ReportDefinitionModel(
+                    id = "rep_all_sets_scope",
+                    name = "All Sets Overview",
+                    reportType = ReportType.CUSTOM,
+                    executionMode = ReportExecutionMode.SINGLE_FILE,
+                    outputFormat = ReportOutputFormat.CSV,
+                    templateContent = template,
+                    targetType = ReportTargetType.ALL_SETS,
+                )
+
+            val result = useCase(allSetsReport)
+            assertTrue(result.isSuccess)
+            val execResult = result.getOrThrow()
+            val rendered = execResult.renderedContent.trim()
+            assertTrue(rendered.contains("SETS:First Set;Second Set;"))
+            assertTrue(rendered.contains("Set 1 Item") && rendered.contains("Set 2 Item"))
+            execResult.generatedFilePath?.let { File(it).delete() }
         }
 }

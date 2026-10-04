@@ -67,17 +67,19 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.reports.domain.PageSetModel
 import org.edranor.omnix.feature.reports.domain.ReportDefinitionModel
 import org.edranor.omnix.feature.reports.domain.ReportExecutionMode
 import org.edranor.omnix.feature.reports.domain.ReportExecutionResult
 import org.edranor.omnix.feature.reports.domain.ReportOutputFormat
+import org.edranor.omnix.feature.reports.domain.ReportTargetType
 import org.edranor.omnix.feature.reports.domain.ReportType
 
 /**
- * Dialog for configuring and running a report, selecting an override dataset,
- * inspecting a truncated short output preview, and launching the full output preview window.
+ * Dialog for configuring and running a report, selecting scope/target, override filter,
+ * custom sort order, inspecting output preview, and launching the full output preview.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -87,13 +89,30 @@ fun RunReportDialog(
     executionResult: ReportExecutionResult?,
     savedDatasets: List<SavedDatasetModel>,
     selectedDatasetOverrideId: String?,
+    collectibleSets: List<CollectibleSetModel> = emptyList(),
+    selectedTargetTypeOverride: ReportTargetType? = null,
+    selectedTargetSetIdOverride: String? = null,
+    selectedSortQueryOverride: String? = null,
     pageSets: List<PageSetModel> = emptyList(),
     selectedPageSetId: String? = null,
     onSelectDatasetOverride: (String?) -> Unit,
+    onSelectTargetTypeOverride: ((ReportTargetType?) -> Unit)? = null,
+    onSelectTargetSetIdOverride: ((String?) -> Unit)? = null,
+    onSelectSortQueryOverride: ((String?) -> Unit)? = null,
     onSelectPageSet: ((String) -> Unit)? = null,
     executedDatasetOverrideId: String? = null,
     executedPageSetId: String? = null,
-    onRun: (datasetIdOverride: String?, pageSetId: String?, triggerCompletionHooks: Boolean) -> Unit,
+    executedTargetTypeOverride: ReportTargetType? = null,
+    executedTargetSetIdOverride: String? = null,
+    executedSortQueryOverride: String? = null,
+    onRun: (
+        datasetIdOverride: String?,
+        pageSetId: String?,
+        triggerCompletionHooks: Boolean,
+        targetTypeOverride: ReportTargetType?,
+        targetSetIdOverride: String?,
+        sortQueryOverride: String?,
+    ) -> Unit,
     onEditFile: ((ReportExecutionResult) -> Unit)? = null,
     onOpenInBrowser: (ReportExecutionResult) -> Unit,
     onOpenFolder: (ReportExecutionResult) -> Unit,
@@ -101,7 +120,20 @@ fun RunReportDialog(
     modifier: Modifier = Modifier,
 ) {
     var datasetMenuExpanded by remember { mutableStateOf(false) }
+    var targetTypeMenuExpanded by remember { mutableStateOf(false) }
+    var targetSetMenuExpanded by remember { mutableStateOf(false) }
     var pageSetMenuExpanded by remember { mutableStateOf(false) }
+    var showSortBuilder by remember { mutableStateOf(false) }
+
+    var activeTargetType by remember(selectedTargetTypeOverride, report) {
+        mutableStateOf(selectedTargetTypeOverride ?: report.targetType)
+    }
+    var activeTargetSetId by remember(selectedTargetSetIdOverride, report) {
+        mutableStateOf(selectedTargetSetIdOverride ?: report.targetSetId)
+    }
+    var activeSortQuery by remember(selectedSortQueryOverride, report) {
+        mutableStateOf(selectedSortQueryOverride ?: report.sortQuery ?: "")
+    }
     var activePageSetId by remember { mutableStateOf(selectedPageSetId ?: pageSets.firstOrNull()?.id) }
     var triggerCompletionHooks by remember(report) { mutableStateOf(report.triggerCompletionHooks) }
 
@@ -121,9 +153,12 @@ fun RunReportDialog(
         }
 
     val hasDatasetChanged = selectedDatasetOverrideId != executedDatasetOverrideId
-    val hasPageSetChanged = (report.reportType == ReportType.PAGE_SET) && (activePageSetId != executedPageSetId)
+    val hasTargetTypeChanged = activeTargetType != (executedTargetTypeOverride ?: report.targetType)
+    val hasTargetSetChanged = (activeTargetType == ReportTargetType.SET) && (activeTargetSetId != executedTargetSetIdOverride)
+    val hasSortChanged = activeSortQuery.trim() != (executedSortQueryOverride ?: report.sortQuery ?: "").trim()
+    val hasPageSetChanged = (activeTargetType == ReportTargetType.PAGE_SET) && (activePageSetId != executedPageSetId)
     val hasHooksChanged = triggerCompletionHooks != report.triggerCompletionHooks
-    val hasParametersChanged = hasDatasetChanged || hasPageSetChanged || hasHooksChanged
+    val hasParametersChanged = hasDatasetChanged || hasTargetTypeChanged || hasTargetSetChanged || hasSortChanged || hasPageSetChanged || hasHooksChanged
     val canRun = executionResult == null || hasParametersChanged
     val isOutputCurrent = executionResult != null && !hasParametersChanged && !isRunning
 
@@ -190,20 +225,130 @@ fun RunReportDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Dataset Override Selector
+                // 1. Data Target Scope Selector
+                Text(
+                    text = "Data Scope (Target)",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                ExposedDropdownMenuBox(
+                    expanded = targetTypeMenuExpanded,
+                    onExpandedChange = { targetTypeMenuExpanded = it },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    OutlinedTextField(
+                        value = activeTargetType.displayName,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Scope") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = targetTypeMenuExpanded) },
+                        modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                    )
+                    ExposedDropdownMenu(
+                        expanded = targetTypeMenuExpanded,
+                        onDismissRequest = { targetTypeMenuExpanded = false },
+                    ) {
+                        ReportTargetType.entries.forEach { target ->
+                            DropdownMenuItem(
+                                text = { Text(target.displayName) },
+                                onClick = {
+                                    activeTargetType = target
+                                    onSelectTargetTypeOverride?.invoke(target)
+                                    targetTypeMenuExpanded = false
+                                },
+                            )
+                        }
+                    }
+                }
+
+                // If Scope is SET, show set picker
+                if (activeTargetType == ReportTargetType.SET) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    val selectedSetName = collectibleSets.find { it.id == activeTargetSetId }?.name ?: "Select Set..."
+                    ExposedDropdownMenuBox(
+                        expanded = targetSetMenuExpanded,
+                        onExpandedChange = { targetSetMenuExpanded = it },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        OutlinedTextField(
+                            value = selectedSetName,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Target Set") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = targetSetMenuExpanded) },
+                            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                        )
+                        ExposedDropdownMenu(
+                            expanded = targetSetMenuExpanded,
+                            onDismissRequest = { targetSetMenuExpanded = false },
+                        ) {
+                            if (collectibleSets.isEmpty()) {
+                                DropdownMenuItem(
+                                    text = { Text("No collectible sets found") },
+                                    onClick = { targetSetMenuExpanded = false },
+                                    enabled = false,
+                                )
+                            } else {
+                                collectibleSets.forEach { set ->
+                                    DropdownMenuItem(
+                                        text = { Text(set.name) },
+                                        onClick = {
+                                            activeTargetSetId = set.id
+                                            onSelectTargetSetIdOverride?.invoke(set.id)
+                                            targetSetMenuExpanded = false
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // If Scope is PAGE_SET, show page set picker
+                if (activeTargetType == ReportTargetType.PAGE_SET) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    val selectedPageSetName = pageSets.find { it.id == activePageSetId }?.name ?: "Select Exhibit..."
+                    ExposedDropdownMenuBox(
+                        expanded = pageSetMenuExpanded,
+                        onExpandedChange = { pageSetMenuExpanded = it },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        OutlinedTextField(
+                            value = selectedPageSetName,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Digital Exhibit (Page Set)") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = pageSetMenuExpanded) },
+                            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                        )
+                        ExposedDropdownMenu(
+                            expanded = pageSetMenuExpanded,
+                            onDismissRequest = { pageSetMenuExpanded = false },
+                        ) {
+                            pageSets.forEach { ps ->
+                                DropdownMenuItem(
+                                    text = { Text(ps.name) },
+                                    onClick = {
+                                        activePageSetId = ps.id
+                                        onSelectPageSet?.invoke(ps.id)
+                                        pageSetMenuExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // 2. Filter Selector
                 Text(
                     text = "Dataset Override",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "Override the dataset query configured on the template, or keep template default.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-
                 ExposedDropdownMenuBox(
                     expanded = datasetMenuExpanded,
                     onExpandedChange = { datasetMenuExpanded = it },
@@ -213,7 +358,7 @@ fun RunReportDialog(
                         value = currentDatasetDisplay,
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("Target Filter") },
+                        label = { Text("Saved Filter Query") },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = datasetMenuExpanded) },
                         modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
                     )
@@ -246,6 +391,87 @@ fun RunReportDialog(
                                 },
                             )
                         }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // 3. Sort Order Section
+                Text(
+                    text = "Sort Order",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedTextField(
+                        value = activeSortQuery,
+                        onValueChange = {
+                            activeSortQuery = it
+                            onSelectSortQueryOverride?.invoke(it)
+                        },
+                        label = { Text("Item Sort Order") },
+                        placeholder = { Text("Natural sequence / template default") },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                    )
+                    OutlinedButton(
+                        onClick = { showSortBuilder = true },
+                        modifier = Modifier.padding(top = 8.dp),
+                    ) {
+                        Text("Sort Builder")
+                    }
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    val defaultLabel = report.sortQuery?.ifBlank { null } ?: "Natural Sequence"
+                    OutlinedButton(
+                        onClick = {
+                            val reset = report.sortQuery ?: ""
+                            activeSortQuery = reset
+                            onSelectSortQueryOverride?.invoke(reset)
+                        },
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                        modifier = Modifier.height(28.dp),
+                    ) {
+                        Text("Reset: $defaultLabel", style = MaterialTheme.typography.labelSmall)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            activeSortQuery = "catalog_code ASC"
+                            onSelectSortQueryOverride?.invoke("catalog_code ASC")
+                        },
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                        modifier = Modifier.height(28.dp),
+                    ) {
+                        Text("Catalog Code", style = MaterialTheme.typography.labelSmall)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            activeSortQuery = "issue_year ASC, catalog_code ASC"
+                            onSelectSortQueryOverride?.invoke("issue_year ASC, catalog_code ASC")
+                        },
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                        modifier = Modifier.height(28.dp),
+                    ) {
+                        Text("Year", style = MaterialTheme.typography.labelSmall)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            activeSortQuery = "current_value DESC"
+                            onSelectSortQueryOverride?.invoke("current_value DESC")
+                        },
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                        modifier = Modifier.height(28.dp),
+                    ) {
+                        Text("Valuation DESC", style = MaterialTheme.typography.labelSmall)
                     }
                 }
 
@@ -439,7 +665,16 @@ fun RunReportDialog(
                         }
 
                         Button(
-                            onClick = { onRun(selectedDatasetOverrideId, activePageSetId, triggerCompletionHooks) },
+                            onClick = {
+                                onRun(
+                                    selectedDatasetOverrideId,
+                                    activePageSetId,
+                                    triggerCompletionHooks,
+                                    activeTargetType,
+                                    if (activeTargetType == ReportTargetType.SET) activeTargetSetId else null,
+                                    activeSortQuery.trim(),
+                                )
+                            },
                             enabled = !isRunning && canRun,
                         ) {
                             if (isRunning) {
@@ -456,5 +691,18 @@ fun RunReportDialog(
                 }
             }
         }
+    }
+
+    if (showSortBuilder) {
+        org.edranor.omnix.feature.catalog.ui.AdvancedSortDialog(
+            initialSortQuery = activeSortQuery,
+            onDismissRequest = { showSortBuilder = false },
+            onApplySort = { newSort ->
+                activeSortQuery = newSort
+                onSelectSortQueryOverride?.invoke(newSort)
+                showSortBuilder = false
+            },
+            showInventoryFields = true,
+        )
     }
 }

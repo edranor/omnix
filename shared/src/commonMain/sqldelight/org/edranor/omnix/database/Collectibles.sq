@@ -663,8 +663,12 @@ CREATE TABLE report_definition (
     description TEXT,
     report_type TEXT NOT NULL DEFAULT 'INVENTORY' CHECK (report_type IN ('INVENTORY', 'VALUATION', 'FINANCIAL', 'CATALOG', 'WANTLIST', 'PRICE_TREND', 'CUSTOM', 'PAGE_SET')),
     execution_mode TEXT NOT NULL DEFAULT 'SINGLE_FILE' CHECK (execution_mode IN ('SINGLE_FILE', 'DIRECTORY_BUNDLE')),
+    target_type TEXT NOT NULL DEFAULT 'GLOBAL' CHECK (target_type IN ('GLOBAL', 'SET', 'ALL_SETS', 'PAGE_SET')),
+    target_set_id TEXT REFERENCES collectible_set(id) ON DELETE SET NULL,
+    target_page_set_id TEXT REFERENCES page_set(id) ON DELETE SET NULL,
     filter_id TEXT REFERENCES saved_filter(id) ON DELETE SET NULL,
     query_override TEXT,
+    sort_query TEXT,
     output_format TEXT NOT NULL DEFAULT 'HTML' CHECK (output_format IN ('HTML', 'MARKDOWN', 'CSV', 'JSON', 'TEXT')),
     template_content TEXT NOT NULL CHECK (length(trim(template_content)) > 0),
     parameters_schema TEXT DEFAULT '{}' CHECK (parameters_schema IS NULL OR json_valid(parameters_schema)),
@@ -705,9 +709,15 @@ SELECT
     rd.description,
     rd.report_type,
     rd.execution_mode,
+    rd.target_type,
+    rd.target_set_id,
+    cset.name AS target_set_name,
+    rd.target_page_set_id,
+    ps.name AS target_page_set_name,
     rd.filter_id,
     sf.name AS filter_name,
     rd.query_override,
+    rd.sort_query,
     rd.output_format,
     rd.template_content,
     rd.parameters_schema,
@@ -721,7 +731,9 @@ SELECT
     rd.updated_at
 FROM report_definition rd
 LEFT JOIN category_schema cs ON rd.category_id = cs.id
-LEFT JOIN saved_filter sf ON rd.filter_id = sf.id;
+LEFT JOIN saved_filter sf ON rd.filter_id = sf.id
+LEFT JOIN collectible_set cset ON rd.target_set_id = cset.id
+LEFT JOIN page_set ps ON rd.target_page_set_id = ps.id;
 
 CREATE VIEW reference_item_latest_price_view AS
 SELECT 
@@ -1854,11 +1866,12 @@ LIMIT 1;
 
 insertReportDefinition:
 INSERT OR REPLACE INTO report_definition (
-    id, code, category_id, name, description, report_type, execution_mode, filter_id,
-    query_override, output_format, template_content, parameters_schema,
+    id, code, category_id, name, description, report_type, execution_mode,
+    target_type, target_set_id, target_page_set_id, filter_id,
+    query_override, sort_query, output_format, template_content, parameters_schema,
     is_system, is_favorite, sort_order, trigger_completion_hooks, trigger_delay_seconds,
     allow_plugin_trigger
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 deleteReportDefinition:
 DELETE FROM report_definition WHERE id = ?;

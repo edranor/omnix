@@ -50,6 +50,18 @@ enum class ReportExecutionMode(val displayName: String) {
 }
 
 /**
+ * Data target scope determining where the report data originates.
+ *
+ * @property displayName User-facing name describing the data target.
+ */
+enum class ReportTargetType(val displayName: String) {
+    GLOBAL("Global / All Items"),
+    SET("Specific Set"),
+    ALL_SETS("All Sets (Grouped)"),
+    PAGE_SET("Digital Exhibit (Page Set)"),
+}
+
+/**
  * File format produced by a report execution.
  *
  * @property extension File extension including leading dot.
@@ -75,11 +87,17 @@ enum class ReportOutputFormat(val extension: String, val mimeType: String) {
  * @property description Descriptive summary of what the report generates.
  * @property reportType Functional classification of the report.
  * @property executionMode Whether output is a single file or a directory bundle.
+ * @property targetType The structural data scope (GLOBAL, SET, ALL_SETS, PAGE_SET).
+ * @property targetSetId Optional reference to a specific collectible set.
+ * @property targetSetName Display name of the referenced collectible set.
+ * @property targetPageSetId Optional reference to a page set (for digital exhibits).
+ * @property targetPageSetName Display name of the referenced page set.
  * @property filterId Optional reference to a saved filter.
  * @property filterName Display name of the referenced filter.
  * @property datasetId Optional legacy reference to a saved dataset filter.
  * @property datasetName Optional legacy display name of the referenced dataset.
  * @property queryOverride Optional custom SQL/filter query override.
+ * @property sortQuery Optional default sorting clause for report items.
  * @property outputFormat Target file format produced.
  * @property templateContent Jinja/Pebble template markup.
  * @property parametersSchema JSON schema defining supported configuration parameters.
@@ -103,11 +121,17 @@ data class ReportDefinitionModel(
     val description: String? = null,
     val reportType: ReportType = ReportType.INVENTORY,
     val executionMode: ReportExecutionMode = ReportExecutionMode.SINGLE_FILE,
+    val targetType: ReportTargetType = ReportTargetType.GLOBAL,
+    val targetSetId: String? = null,
+    val targetSetName: String? = null,
+    val targetPageSetId: String? = null,
+    val targetPageSetName: String? = null,
     val filterId: String? = null,
     val filterName: String? = null,
     val datasetId: String? = filterId,
     val datasetName: String? = filterName,
     val queryOverride: String? = null,
+    val sortQuery: String? = null,
     val outputFormat: ReportOutputFormat = ReportOutputFormat.HTML,
     val templateContent: String,
     val parametersSchema: String = "{}",

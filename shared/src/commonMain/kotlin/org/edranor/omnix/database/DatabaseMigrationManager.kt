@@ -70,6 +70,34 @@ class DatabaseMigrationManager {
             // Column already exists
         }
         try {
+            driver.execute(null, "ALTER TABLE report_definition ADD COLUMN target_type TEXT NOT NULL DEFAULT 'GLOBAL';", 0)
+        } catch (_: Exception) {
+            // Column already exists
+        }
+        try {
+            driver.execute(
+                null,
+                "ALTER TABLE report_definition ADD COLUMN target_set_id TEXT REFERENCES collectible_set(id) ON DELETE SET NULL;",
+                0,
+            )
+        } catch (_: Exception) {
+            // Column already exists
+        }
+        try {
+            driver.execute(
+                null,
+                "ALTER TABLE report_definition ADD COLUMN target_page_set_id TEXT REFERENCES page_set(id) ON DELETE SET NULL;",
+                0,
+            )
+        } catch (_: Exception) {
+            // Column already exists
+        }
+        try {
+            driver.execute(null, "ALTER TABLE report_definition ADD COLUMN sort_query TEXT;", 0)
+        } catch (_: Exception) {
+            // Column already exists
+        }
+        try {
             driver.execute(null, "ALTER TABLE report_definition ADD COLUMN code TEXT;", 0)
             driver.execute(
                 null,
@@ -161,9 +189,15 @@ class DatabaseMigrationManager {
                     rd.description,
                     rd.report_type,
                     rd.execution_mode,
+                    rd.target_type,
+                    rd.target_set_id,
+                    cset.name AS target_set_name,
+                    rd.target_page_set_id,
+                    ps.name AS target_page_set_name,
                     rd.filter_id,
                     sf.name AS filter_name,
                     rd.query_override,
+                    rd.sort_query,
                     rd.output_format,
                     rd.template_content,
                     rd.parameters_schema,
@@ -177,7 +211,9 @@ class DatabaseMigrationManager {
                     rd.updated_at
                 FROM report_definition rd
                 LEFT JOIN category_schema cs ON rd.category_id = cs.id
-                LEFT JOIN saved_filter sf ON rd.filter_id = sf.id;
+                LEFT JOIN saved_filter sf ON rd.filter_id = sf.id
+                LEFT JOIN collectible_set cset ON rd.target_set_id = cset.id
+                LEFT JOIN page_set ps ON rd.target_page_set_id = ps.id;
                 """.trimIndent(),
                 0,
             )
@@ -265,8 +301,12 @@ class DatabaseMigrationManager {
                     description = report.description,
                     report_type = report.reportType.name,
                     execution_mode = report.executionMode.name,
+                    target_type = report.targetType.name,
+                    target_set_id = report.targetSetId,
+                    target_page_set_id = report.targetPageSetId,
                     filter_id = report.datasetId,
                     query_override = report.queryOverride,
+                    sort_query = report.sortQuery,
                     output_format = report.outputFormat.name,
                     template_content = report.templateContent,
                     parameters_schema = report.parametersSchema.ifBlank { "{}" },

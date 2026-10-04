@@ -391,4 +391,43 @@ class ReportsRepositoryTest {
             assertNotNull(fetchedByAutoRef)
             assertEquals("rep_code_auto", fetchedByAutoRef.id)
         }
+
+    @Test
+    fun testSaveAndRetrieveTargetScopeAndSortQuery() =
+        runTest {
+            // Seed sample set
+            database.collectiblesQueries.insertCollectibleSet(
+                id = "set_jubilee",
+                category_id = "cat_stamps",
+                country_id = null,
+                name = "1935 Silver Jubilee",
+                code = "SJ1935",
+                set_type = "COMMEMORATIVE",
+                description = "Silver Jubilee series",
+                start_year = 1935L,
+                end_year = 1935L,
+                expected_items_count = 4L,
+                is_auto_discovered = 0L,
+            )
+
+            val report =
+                ReportDefinitionModel(
+                    id = "rep_set_scoped",
+                    code = "SET_JUBILEE_CHECKLIST",
+                    categoryId = "cat_stamps",
+                    name = "Silver Jubilee Checklist",
+                    targetType = org.edranor.omnix.feature.reports.domain.ReportTargetType.SET,
+                    targetSetId = "set_jubilee",
+                    sortQuery = "sequence_order ASC, catalog_code ASC",
+                    templateContent = "<h1>{{ set.name }}</h1>",
+                )
+            repository.saveReportDefinition(report)
+
+            val fetched = repository.getReportDefinitionById("rep_set_scoped")
+            assertNotNull(fetched)
+            assertEquals(org.edranor.omnix.feature.reports.domain.ReportTargetType.SET, fetched.targetType)
+            assertEquals("set_jubilee", fetched.targetSetId)
+            assertEquals("1935 Silver Jubilee", fetched.targetSetName)
+            assertEquals("sequence_order ASC, catalog_code ASC", fetched.sortQuery)
+        }
 }

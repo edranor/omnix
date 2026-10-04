@@ -40,6 +40,7 @@ import org.edranor.omnix.feature.reports.domain.ReportDefinitionModel
 import org.edranor.omnix.feature.reports.domain.ReportExecutionMode
 import org.edranor.omnix.feature.reports.domain.ReportExecutionResult
 import org.edranor.omnix.feature.reports.domain.ReportOutputFormat
+import org.edranor.omnix.feature.reports.domain.ReportTargetType
 import org.edranor.omnix.feature.reports.domain.ReportType
 
 /**
@@ -49,6 +50,7 @@ import org.edranor.omnix.feature.reports.domain.ReportType
  * @property filteredReports Reports filtered by active category, search query, and report type.
  * @property categories List of available categories for filtering.
  * @property savedDatasets List of available saved datasets for template configuration.
+ * @property collectibleSets List of available collectible sets for scope configuration.
  * @property selectedCategoryId Currently selected category ID filter (or null for all).
  * @property selectedReportType Currently selected report type filter (or null for all).
  * @property searchQuery Active textual search query.
@@ -62,8 +64,14 @@ import org.edranor.omnix.feature.reports.domain.ReportType
  * @property pageSets List of available page sets.
  * @property runReportDialog Currently active report definition in the Run Report dialog.
  * @property selectedDatasetOverrideId Dataset ID override for running the active report.
+ * @property selectedTargetTypeOverride Target scope override for running the active report.
+ * @property selectedTargetSetIdOverride Target set ID override for running the active report.
+ * @property selectedSortQueryOverride Sort query override for running the active report.
  * @property executedDatasetOverrideId Dataset ID used during the most recent report execution.
  * @property executedPageSetId PageSet ID used during the most recent report execution.
+ * @property executedTargetTypeOverride Target scope override used during the most recent report execution.
+ * @property executedTargetSetIdOverride Target set ID used during the most recent report execution.
+ * @property executedSortQueryOverride Sort query override used during the most recent report execution.
  * @property editingFileResult The report execution result currently open in the internal file editor.
  * @property editingFileContent The text content currently being edited in the internal file editor.
  * @property editingTemplateReport The report definition currently open in the dedicated template editor dialog.
@@ -74,6 +82,7 @@ data class ReportsViewState(
     val filteredReports: List<ReportDefinitionModel> = emptyList(),
     val categories: List<CategoryModel> = emptyList(),
     val savedDatasets: List<SavedDatasetModel> = emptyList(),
+    val collectibleSets: List<org.edranor.omnix.feature.catalog.domain.CollectibleSetModel> = emptyList(),
     val selectedCategoryId: String? = null,
     val selectedReportType: ReportType? = null,
     val searchQuery: String = "",
@@ -87,8 +96,14 @@ data class ReportsViewState(
     val pageSets: List<org.edranor.omnix.feature.reports.domain.PageSetModel> = emptyList(),
     val runReportDialog: ReportDefinitionModel? = null,
     val selectedDatasetOverrideId: String? = null,
+    val selectedTargetTypeOverride: ReportTargetType? = null,
+    val selectedTargetSetIdOverride: String? = null,
+    val selectedSortQueryOverride: String? = null,
     val executedDatasetOverrideId: String? = null,
     val executedPageSetId: String? = null,
+    val executedTargetTypeOverride: ReportTargetType? = null,
+    val executedTargetSetIdOverride: String? = null,
+    val executedSortQueryOverride: String? = null,
     val editingFileResult: ReportExecutionResult? = null,
     val editingFileContent: String? = null,
     val editingTemplateReport: ReportDefinitionModel? = null,
@@ -105,6 +120,7 @@ class ReportsViewModel(
     private val externalToolsLauncher: ExternalToolsLauncher = ExternalToolsLauncher(),
     private val savedDatasetsRepository: SavedDatasetsRepository? = null,
     private val pageSetRepository: org.edranor.omnix.feature.reports.domain.repository.PageSetRepository? = null,
+    private val collectibleSetRepository: org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository? = null,
     private val settingsRepository: SettingsRepository? = null,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ReportsViewState())
@@ -138,6 +154,12 @@ class ReportsViewModel(
                 }
             }
             .launchIn(viewModelScope)
+
+        collectibleSetRepository?.getAllSets()
+            ?.onEach { sets ->
+                _state.update { it.copy(collectibleSets = sets) }
+            }
+            ?.launchIn(viewModelScope)
 
         savedDatasetsRepository?.getAllSavedDatasetViews()
             ?.onEach { datasets ->
@@ -195,37 +217,76 @@ class ReportsViewModel(
     }
 
     /** Opens the Run Report dialog in configuration mode without executing immediately. */
-    fun openRunReport(report: ReportDefinitionModel) {
+    fun openRunReport(
+        report: ReportDefinitionModel,
+        targetTypeOverride: ReportTargetType? = null,
+        targetSetIdOverride: String? = null,
+    ) {
         _state.update {
             it.copy(
                 runReportDialog = report,
                 selectedDatasetOverrideId = null,
+                selectedTargetTypeOverride = targetTypeOverride ?: report.targetType,
+                selectedTargetSetIdOverride = targetSetIdOverride ?: report.targetSetId,
+                selectedSortQueryOverride = report.sortQuery,
                 executionResult = null,
                 executedDatasetOverrideId = null,
                 executedPageSetId = null,
+                executedTargetTypeOverride = null,
+                executedTargetSetIdOverride = null,
+                executedSortQueryOverride = null,
             )
         }
     }
 
-    /** Selects or clears a dataset override for report execution. */
+    /** Selects or clears a dataset/filter override for report execution. */
     fun selectDatasetOverride(datasetId: String?) {
         _state.update { it.copy(selectedDatasetOverrideId = datasetId) }
     }
 
-    /** Runs the specified report definition with optional dataset override and page set ID. */
+    /** Selects or clears a target scope type override for report execution. */
+    fun selectTargetTypeOverride(targetType: ReportTargetType?) {
+        _state.update { it.copy(selectedTargetTypeOverride = targetType) }
+    }
+
+    /** Selects or clears a target set ID override for report execution. */
+    fun selectTargetSetIdOverride(setId: String?) {
+        _state.update { it.copy(selectedTargetSetIdOverride = setId) }
+    }
+
+    /** Selects or clears a sort query override for report execution. */
+    fun selectSortQueryOverride(sortQuery: String?) {
+        _state.update { it.copy(selectedSortQueryOverride = sortQuery) }
+    }
+
+    /** Runs the specified report definition with optional overrides. */
     fun runReport(
         report: ReportDefinitionModel,
         datasetIdOverride: String? = _state.value.selectedDatasetOverrideId,
         targetPageSetId: String? = null,
         triggerCompletionHooksOverride: Boolean? = null,
+        targetTypeOverride: ReportTargetType? = _state.value.selectedTargetTypeOverride,
+        targetSetIdOverride: String? = _state.value.selectedTargetSetIdOverride,
+        sortQueryOverride: String? = _state.value.selectedSortQueryOverride,
     ) {
         _state.update {
             it.copy(
                 runReportDialog = report,
                 selectedDatasetOverrideId = datasetIdOverride,
+                selectedTargetTypeOverride = targetTypeOverride,
+                selectedTargetSetIdOverride = targetSetIdOverride,
+                selectedSortQueryOverride = sortQueryOverride,
             )
         }
-        executeReport(report, targetPageSetId, datasetIdOverride, triggerCompletionHooksOverride)
+        executeReport(
+            report = report,
+            targetPageSetId = targetPageSetId,
+            datasetIdOverride = datasetIdOverride,
+            triggerCompletionHooksOverride = triggerCompletionHooksOverride,
+            targetTypeOverride = targetTypeOverride,
+            targetSetIdOverride = targetSetIdOverride,
+            sortQueryOverride = sortQueryOverride,
+        )
     }
 
     /** Closes the Run Report dialog and clears the active execution result. */
@@ -234,9 +295,15 @@ class ReportsViewModel(
             it.copy(
                 runReportDialog = null,
                 selectedDatasetOverrideId = null,
+                selectedTargetTypeOverride = null,
+                selectedTargetSetIdOverride = null,
+                selectedSortQueryOverride = null,
                 executionResult = null,
                 executedDatasetOverrideId = null,
                 executedPageSetId = null,
+                executedTargetTypeOverride = null,
+                executedTargetSetIdOverride = null,
+                executedSortQueryOverride = null,
             )
         }
     }
@@ -253,7 +320,15 @@ class ReportsViewModel(
         triggerCompletionHooksOverride: Boolean? = null,
     ) {
         _state.update { it.copy(showSelectPageSetDialogForReport = null) }
-        executeReport(report, pageSetId, _state.value.selectedDatasetOverrideId, triggerCompletionHooksOverride)
+        executeReport(
+            report = report,
+            targetPageSetId = pageSetId,
+            datasetIdOverride = _state.value.selectedDatasetOverrideId,
+            triggerCompletionHooksOverride = triggerCompletionHooksOverride,
+            targetTypeOverride = _state.value.selectedTargetTypeOverride,
+            targetSetIdOverride = _state.value.selectedTargetSetIdOverride,
+            sortQueryOverride = _state.value.selectedSortQueryOverride,
+        )
     }
 
     private fun executeReport(
@@ -261,6 +336,9 @@ class ReportsViewModel(
         targetPageSetId: String?,
         datasetIdOverride: String? = null,
         triggerCompletionHooksOverride: Boolean? = null,
+        targetTypeOverride: ReportTargetType? = null,
+        targetSetIdOverride: String? = null,
+        sortQueryOverride: String? = null,
     ) {
         viewModelScope.launch {
             _state.update { it.copy(isRunningReport = true, runningReportName = report.name, errorMessage = null) }
@@ -271,6 +349,9 @@ class ReportsViewModel(
                     targetPageSetId = targetPageSetId,
                     datasetIdOverride = datasetIdOverride,
                     triggerCompletionHooksOverride = triggerCompletionHooksOverride,
+                    targetTypeOverride = targetTypeOverride,
+                    targetSetIdOverride = targetSetIdOverride,
+                    sortQueryOverride = sortQueryOverride,
                 )
             result.fold(
                 onSuccess = { execResult ->
@@ -281,6 +362,9 @@ class ReportsViewModel(
                             executionResult = execResult,
                             executedDatasetOverrideId = datasetIdOverride,
                             executedPageSetId = targetPageSetId,
+                            executedTargetTypeOverride = targetTypeOverride,
+                            executedTargetSetIdOverride = targetSetIdOverride,
+                            executedSortQueryOverride = sortQueryOverride,
                         )
                     }
                 },

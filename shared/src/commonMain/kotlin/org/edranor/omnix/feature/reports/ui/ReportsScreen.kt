@@ -85,6 +85,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.reports.domain.ReportDefinitionModel
 import org.edranor.omnix.feature.reports.domain.ReportExecutionMode
+import org.edranor.omnix.feature.reports.domain.ReportTargetType
 import org.edranor.omnix.feature.reports.domain.ReportType
 import org.edranor.omnix.feature.reports.presentation.ReportsViewModel
 import org.edranor.omnix.feature.reports.ui.dialogs.TemplateEditorDialog
@@ -306,15 +307,32 @@ fun ReportsScreen(
             executionResult = state.executionResult,
             savedDatasets = state.savedDatasets,
             selectedDatasetOverrideId = state.selectedDatasetOverrideId,
+            collectibleSets = state.collectibleSets,
+            selectedTargetTypeOverride = state.selectedTargetTypeOverride,
+            selectedTargetSetIdOverride = state.selectedTargetSetIdOverride,
+            selectedSortQueryOverride = state.selectedSortQueryOverride,
             executedDatasetOverrideId = state.executedDatasetOverrideId,
             executedPageSetId = state.executedPageSetId,
+            executedTargetTypeOverride = state.executedTargetTypeOverride,
+            executedTargetSetIdOverride = state.executedTargetSetIdOverride,
+            executedSortQueryOverride = state.executedSortQueryOverride,
             pageSets = state.pageSets,
             onSelectDatasetOverride = { viewModel.selectDatasetOverride(it) },
-            onRun = { overrideId, pageSetId, triggerHooks ->
-                if (activeReport.reportType == ReportType.PAGE_SET && pageSetId != null) {
+            onSelectTargetTypeOverride = { viewModel.selectTargetTypeOverride(it) },
+            onSelectTargetSetIdOverride = { viewModel.selectTargetSetIdOverride(it) },
+            onSelectSortQueryOverride = { viewModel.selectSortQueryOverride(it) },
+            onRun = { overrideId, pageSetId, triggerHooks, targetType, targetSetId, sortQuery ->
+                if ((targetType ?: activeReport.targetType) == ReportTargetType.PAGE_SET && pageSetId != null) {
                     viewModel.executePageSetReport(activeReport, pageSetId, triggerHooks)
                 } else {
-                    viewModel.runReport(activeReport, overrideId, triggerCompletionHooksOverride = triggerHooks)
+                    viewModel.runReport(
+                        report = activeReport,
+                        datasetIdOverride = overrideId,
+                        triggerCompletionHooksOverride = triggerHooks,
+                        targetTypeOverride = targetType,
+                        targetSetIdOverride = targetSetId,
+                        sortQueryOverride = sortQuery,
+                    )
                 }
             },
             onEditFile = { result -> viewModel.openFileInEditor(result) },
@@ -356,6 +374,7 @@ fun ReportsScreen(
             categories = state.categories,
             savedDatasets = state.savedDatasets,
             existingReports = state.allReports,
+            collectibleSets = state.collectibleSets,
             onSave = { updated -> viewModel.saveReport(updated) },
             onDismiss = { viewModel.dismissEdit() },
             externalEditorPath = state.externalEditorPath,
