@@ -101,7 +101,7 @@ fun CountryEditor(
     val columns =
         listOf(
             CrudColumn<CountryModel>("Name", 2f) { Text(it.name) },
-            CrudColumn<CountryModel>("ISO Code", 1f) { Text(it.code ?: "-") },
+            CrudColumn<CountryModel>("Code", 1f) { Text(it.code ?: "-") },
             CrudColumn<CountryModel>("Display Name", 1f) { Text(it.displayName ?: "-") },
         )
 

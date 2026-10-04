@@ -551,6 +551,15 @@ class CatalogViewModel(
     /** Sets the active catalog section filter, resetting set cascading selections. */
     fun selectSection(section: CatalogSectionModel?) = processIntent(CatalogIntent.SelectSection(section))
 
+    /** Persists a catalog section and selects it. */
+    fun saveSection(section: CatalogSectionModel) {
+        viewModelScope.launch {
+            val repo = catalogSectionRepository ?: return@launch
+            val savedId = repo.saveSection(section)
+            selectSection(section.copy(id = savedId))
+        }
+    }
+
     private fun handleSelectCountry(country: CountryModel?) {
         val newCountryId = country?.id
         val currentQuery = _state.value.searchQuery

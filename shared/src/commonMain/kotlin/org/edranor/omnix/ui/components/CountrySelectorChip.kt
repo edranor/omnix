@@ -35,12 +35,18 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +68,7 @@ import org.edranor.omnix.feature.referencedata.domain.CountryModel
  * @param onSelectCountry Callback invoked when a country is selected or cleared.
  * @param modifier Optional modifier for the component.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CountrySelectorChip(
     countries: List<CountryModel>,
@@ -126,57 +133,73 @@ fun CountrySelectorChip(
             "Country: All Countries"
         }
 
+    val tooltipText =
+        if (activeCountry != null) {
+            "Country: ${activeCountry.name} (Click to change)"
+        } else {
+            "Select country (All Countries)"
+        }
+
     Box(modifier = modifier) {
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = containerColor,
-            contentColor = contentColor,
-            border = border,
-            modifier = Modifier.height(32.dp),
+        TooltipBox(
+            positionProvider =
+                TooltipDefaults.rememberTooltipPositionProvider(
+                    positioning = TooltipAnchorPosition.Above,
+                ),
+            tooltip = { PlainTooltip { Text(tooltipText) } },
+            state = rememberTooltipState(),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                modifier =
-                    Modifier
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable { showMenu = true }
-                        .padding(start = 10.dp, end = if (isCountryActive) 4.dp else 8.dp),
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = containerColor,
+                contentColor = contentColor,
+                border = border,
+                modifier = Modifier.height(32.dp),
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.Public,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = labelText,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (isCountryActive) FontWeight.SemiBold else FontWeight.Normal,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (isCountryActive) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(20.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { onSelectCountry(null) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Close,
-                            contentDescription = "Clear country filter",
-                            modifier = Modifier.size(14.dp),
-                        )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier =
+                        Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable { showMenu = true }
+                            .padding(start = 10.dp, end = if (isCountryActive) 4.dp else 8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Public,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = labelText,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (isCountryActive) FontWeight.SemiBold else FontWeight.Normal,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (isCountryActive) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .size(20.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { onSelectCountry(null) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = "Clear country filter",
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
                     }
+                    Icon(
+                        imageVector = Icons.Outlined.ArrowDropDown,
+                        contentDescription = "Select country",
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
-                Icon(
-                    imageVector = Icons.Outlined.ArrowDropDown,
-                    contentDescription = "Select country",
-                    modifier = Modifier.size(18.dp),
-                )
             }
         }
 

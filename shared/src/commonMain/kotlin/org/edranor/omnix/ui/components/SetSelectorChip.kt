@@ -37,12 +37,18 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -76,6 +82,7 @@ import org.edranor.omnix.feature.catalog.domain.SectionResolutionEngine
  * @param availableSections Available catalog sections for resolving set sections.
  * @param sectionResolutionEngine Engine for resolving sections for sets.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SetSelectorChip(
     collectibleSets: List<CollectibleSetModel>,
@@ -153,57 +160,73 @@ fun SetSelectorChip(
             "All Sets"
         }
 
+    val tooltipText =
+        if (currentSet != null) {
+            "Set: ${currentSet.name} (${currentSet.memberItemsCount} items) (Click to change)"
+        } else {
+            "Select collectible set (All Sets)"
+        }
+
     Box(modifier = modifier) {
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = containerColor,
-            contentColor = contentColor,
-            border = border,
-            modifier = Modifier.height(32.dp),
+        TooltipBox(
+            positionProvider =
+                TooltipDefaults.rememberTooltipPositionProvider(
+                    positioning = TooltipAnchorPosition.Above,
+                ),
+            tooltip = { PlainTooltip { Text(tooltipText) } },
+            state = rememberTooltipState(),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                modifier =
-                    Modifier
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable { showMenu = true }
-                        .padding(start = 10.dp, end = if (isSetActive) 4.dp else 8.dp),
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = containerColor,
+                contentColor = contentColor,
+                border = border,
+                modifier = Modifier.height(32.dp),
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.Folder,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = labelText,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (isSetActive) FontWeight.SemiBold else FontWeight.Normal,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (isSetActive) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(20.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { clearSetFilter(searchQuery, currentSet, onSetSearchQuery) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Close,
-                            contentDescription = "Clear set filter",
-                            modifier = Modifier.size(14.dp),
-                        )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier =
+                        Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable { showMenu = true }
+                            .padding(start = 10.dp, end = if (isSetActive) 4.dp else 8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Folder,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = labelText,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (isSetActive) FontWeight.SemiBold else FontWeight.Normal,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (isSetActive) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .size(20.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { clearSetFilter(searchQuery, currentSet, onSetSearchQuery) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = "Clear set filter",
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
                     }
+                    Icon(
+                        imageVector = Icons.Outlined.ArrowDropDown,
+                        contentDescription = "Select set",
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
-                Icon(
-                    imageVector = Icons.Outlined.ArrowDropDown,
-                    contentDescription = "Select set",
-                    modifier = Modifier.size(18.dp),
-                )
             }
         }
 

@@ -135,6 +135,7 @@ import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.ui.components.CategorySelectorChip
 import org.edranor.omnix.ui.components.CountrySelectorChip
+import org.edranor.omnix.ui.components.CreateEditSectionDialog
 import org.edranor.omnix.ui.components.SectionSelectorChip
 import org.edranor.omnix.ui.components.pageUpDownScroll
 import org.koin.compose.viewmodel.koinViewModel
@@ -159,6 +160,7 @@ fun SetsScreen(
     viewModel: SetsViewModel = koinViewModel(),
 ) {
     val state by viewModel.state.collectAsState()
+    var editingSection by remember { mutableStateOf<CatalogSectionModel?>(null) }
     val onLoadImageBlob: suspend (String) -> ByteArray? =
         remember(viewModel) {
             { id -> viewModel.loadImageBlob(id) }
@@ -206,8 +208,12 @@ fun SetsScreen(
                             catalogSections = state.catalogSections,
                             selectedCountryId = state.selectedCountryId,
                             selectedSectionId = state.selectedSectionId,
+                            categoryId = state.selectedCategoryId,
                             onSelectSection = { section ->
                                 viewModel.onIntent(SetsViewModel.Intent.SelectSection(section))
+                            },
+                            onSaveSection = { section ->
+                                viewModel.saveSection(section)
                             },
                         )
                     }
@@ -291,6 +297,7 @@ fun SetsScreen(
                                     onToggleExpand = {
                                         expandedSections[sectionKey] = !isExpanded
                                     },
+                                    onEditSection = { sec -> editingSection = sec },
                                 )
                             }
                             if (isExpanded) {
@@ -337,6 +344,19 @@ fun SetsScreen(
                         TextButton(onClick = { viewModel.onIntent(SetsViewModel.Intent.ClearError) }) {
                             Text("OK")
                         }
+                    },
+                )
+            }
+
+            if (editingSection != null) {
+                CreateEditSectionDialog(
+                    initialSection = editingSection,
+                    categoryId = state.selectedCategoryId ?: "",
+                    countryId = state.selectedCountryId ?: "",
+                    onDismissRequest = { editingSection = null },
+                    onSave = { updatedSection ->
+                        viewModel.saveSection(updatedSection)
+                        editingSection = null
                     },
                 )
             }
@@ -738,6 +758,7 @@ private fun SectionHeader(
     count: Int,
     isExpanded: Boolean = true,
     onToggleExpand: (() -> Unit)? = null,
+    onEditSection: ((CatalogSectionModel) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -792,6 +813,19 @@ private fun SectionHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                if (section != null && onEditSection != null) {
+                    IconButton(
+                        onClick = { onEditSection(section) },
+                        modifier = Modifier.size(24.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Edit,
+                            contentDescription = "Edit section",
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
                 Text(
                     text = "$count ${if (count == 1) "set" else "sets"}",
                     style = MaterialTheme.typography.labelMedium,

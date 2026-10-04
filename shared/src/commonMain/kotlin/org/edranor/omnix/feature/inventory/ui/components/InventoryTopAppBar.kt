@@ -96,7 +96,7 @@ fun InventoryTopAppBar(
     customTools: List<CustomTool>,
     onOpenDrawer: () -> Unit,
     onQuickSwitch: () -> Unit,
-    onSetActiveCategory: (String) -> Unit,
+    onSetActiveCategory: (String?) -> Unit,
     onSetSearchQuery: (String) -> Unit,
     onSetSortQuery: (String) -> Unit,
     onShowManageDatasets: () -> Unit,
@@ -118,6 +118,7 @@ fun InventoryTopAppBar(
     selectedSectionId: String? = null,
     onSelectCountry: (CountryModel?) -> Unit = {},
     onSelectSection: (CatalogSectionModel?) -> Unit = {},
+    onSaveSection: ((CatalogSectionModel) -> Unit)? = null,
     sectionResolutionEngine: SectionResolutionEngine = SectionResolutionEngine(),
     onNavigateToSets: (() -> Unit)? = null,
 ) {
@@ -152,7 +153,9 @@ fun InventoryTopAppBar(
                     catalogSections = catalogSections,
                     selectedSectionId = selectedSectionId,
                     selectedCountryId = selectedCountryId,
+                    categoryId = activeCategoryId,
                     onSelectSection = onSelectSection,
+                    onSaveSection = onSaveSection,
                 )
 
                 SetSelectorChip(

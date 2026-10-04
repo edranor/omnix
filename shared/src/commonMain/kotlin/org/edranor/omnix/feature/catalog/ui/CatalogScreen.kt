@@ -379,6 +379,7 @@ fun CatalogScreen(
                 selectedSectionId = state.selectedSectionId,
                 onSelectCountry = { viewModel.selectCountry(it) },
                 onSelectSection = { viewModel.selectSection(it) },
+                onSaveSection = { viewModel.saveSection(it) },
                 tools = tools,
                 onNavigateToSets = onNavigateToSets,
                 onBack = onBack,

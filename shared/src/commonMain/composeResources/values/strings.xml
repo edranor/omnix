@@ -21,7 +21,7 @@
     <string name="none">None</string>
     <string name="delete_category">Delete Category</string>
     <string name="full_name_e_g_united_kingdom">Full Name (e.g. United Kingdom)</string>
-    <string name="iso_code_e_g_gb">ISO Code (e.g. GB)</string>
+    <string name="iso_code_e_g_gb">Code (e.g. GB)</string>
     <string name="short_name_e_g_uk">Display Name (e.g. UK)</string>
     <string name="display_name_e_g_uk">Display Name (e.g. UK)</string>
     <string name="delete_country">Delete Country</string>

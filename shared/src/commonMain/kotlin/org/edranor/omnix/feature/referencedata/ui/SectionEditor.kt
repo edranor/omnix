@@ -1,0 +1,263 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.referencedata.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowDownward
+import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
+import org.edranor.omnix.feature.referencedata.domain.CategoryModel
+import org.edranor.omnix.feature.referencedata.domain.CountryModel
+import org.edranor.omnix.ui.components.CreateEditSectionDialog
+import org.edranor.omnix.ui.components.CrudColumn
+import org.edranor.omnix.ui.components.CrudListEditor
+import org.edranor.omnix.ui.components.TooltipIconButton
+import org.edranor.omnix.ui.components.formatSectionYears
+
+/**
+ * UI for viewing, editing, adding, and reordering catalog sections by category and country.
+ *
+ * @param sections All available catalog sections.
+ * @param categories List of available categories.
+ * @param countries List of available countries.
+ * @param editingSection Catalog section currently being edited, or null.
+ * @param deletingSection Catalog section staged for deletion, or null.
+ * @param isAdding Whether the add section dialog is visible.
+ * @param appError Optional error message to display in a dialog.
+ * @param selectedCategoryId Currently selected category identifier filter.
+ * @param selectedCountryId Currently selected country identifier filter.
+ * @param onSelectCategory Callback invoked when the category filter changes.
+ * @param onSelectCountry Callback invoked when the country filter changes.
+ * @param onSetAdding Callback to toggle the adding state.
+ * @param onSetEditing Callback to set or clear the section being edited.
+ * @param onAttemptDelete Callback to initiate deletion confirmation.
+ * @param onConfirmDelete Callback to execute section deletion.
+ * @param onCancelDelete Callback to cancel section deletion.
+ * @param onSave Callback to persist a section model.
+ * @param onReorder Callback to reorder a section (-1 for up, 1 for down).
+ * @param onClearError Callback to dismiss the error dialog.
+ */
+@Suppress("FunctionName", "ktlint:standard:function-naming")
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SectionEditor(
+    sections: List<CatalogSectionModel>,
+    categories: List<CategoryModel>,
+    countries: List<CountryModel>,
+    editingSection: CatalogSectionModel?,
+    deletingSection: CatalogSectionModel?,
+    isAdding: Boolean,
+    appError: String?,
+    selectedCategoryId: String?,
+    selectedCountryId: String?,
+    onSelectCategory: (String?) -> Unit,
+    onSelectCountry: (String?) -> Unit,
+    onSetAdding: (Boolean) -> Unit,
+    onSetEditing: (CatalogSectionModel?) -> Unit,
+    onAttemptDelete: (CatalogSectionModel) -> Unit,
+    onConfirmDelete: () -> Unit,
+    onCancelDelete: () -> Unit,
+    onSave: (CatalogSectionModel) -> Unit,
+    onReorder: (CatalogSectionModel, Int) -> Unit,
+    onClearError: () -> Unit,
+) {
+    val activeCategoryId = selectedCategoryId ?: categories.firstOrNull()?.id
+    val activeCountryId = selectedCountryId ?: countries.firstOrNull()?.id
+
+    val filteredSections =
+        remember(sections, activeCategoryId, activeCountryId) {
+            sections.filter { section ->
+                (activeCategoryId == null || section.categoryId == activeCategoryId) &&
+                    (activeCountryId == null || section.countryId == activeCountryId)
+            }.sortedWith(compareBy({ it.sortOrder }, { it.startYear ?: Long.MAX_VALUE }, { it.name }))
+        }
+
+    val columns =
+        listOf(
+            CrudColumn<CatalogSectionModel>("Name", 2f) { Text(it.name) },
+            CrudColumn<CatalogSectionModel>("Code", 1f) { Text(it.code ?: "-") },
+            CrudColumn<CatalogSectionModel>("Years", 1.5f) { Text(formatSectionYears(it).ifBlank { "-" }) },
+            CrudColumn<CatalogSectionModel>("Type", 1.2f) { Text(it.sectionType) },
+            CrudColumn<CatalogSectionModel>("Order", 0.8f) { Text(it.sortOrder.toString()) },
+        )
+
+    CrudListEditor(
+        title = "Manage Sections",
+        items = filteredSections,
+        columns = columns,
+        headerContent = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                var categoryExpanded by remember { mutableStateOf(false) }
+                ExposedDropdownMenuBox(
+                    expanded = categoryExpanded,
+                    onExpandedChange = { categoryExpanded = !categoryExpanded },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    val activeCat = categories.find { it.id == activeCategoryId }
+                    val catName = activeCat?.displayName?.takeIf { it.isNotBlank() } ?: activeCat?.name ?: "Select Category"
+                    OutlinedTextField(
+                        value = catName,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Category") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded) },
+                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                        modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                    )
+                    ExposedDropdownMenu(
+                        expanded = categoryExpanded,
+                        onDismissRequest = { categoryExpanded = false },
+                    ) {
+                        categories.forEach { cat ->
+                            val displayName = cat.displayName?.takeIf { it.isNotBlank() } ?: cat.name
+                            DropdownMenuItem(
+                                text = { Text(displayName) },
+                                onClick = {
+                                    onSelectCategory(cat.id)
+                                    categoryExpanded = false
+                                },
+                            )
+                        }
+                    }
+                }
+
+                var countryExpanded by remember { mutableStateOf(false) }
+                ExposedDropdownMenuBox(
+                    expanded = countryExpanded,
+                    onExpandedChange = { countryExpanded = !countryExpanded },
+                    modifier = Modifier.weight(1f),
+                ) {
+                    val activeCountry = countries.find { it.id == activeCountryId }
+                    val countryName =
+                        activeCountry?.displayName?.takeIf { it.isNotBlank() } ?: activeCountry?.name ?: "Select Country"
+                    OutlinedTextField(
+                        value = countryName,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Country") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = countryExpanded) },
+                        colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                        modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                    )
+                    ExposedDropdownMenu(
+                        expanded = countryExpanded,
+                        onDismissRequest = { countryExpanded = false },
+                    ) {
+                        countries.forEach { c ->
+                            val displayName = c.displayName?.takeIf { it.isNotBlank() } ?: c.name
+                            DropdownMenuItem(
+                                text = { Text(displayName) },
+                                onClick = {
+                                    onSelectCountry(c.id)
+                                    countryExpanded = false
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        onAddClick = { onSetAdding(true) },
+        onEditClick = { onSetEditing(it) },
+        onDeleteClick = { onAttemptDelete(it) },
+        customActions = { section ->
+            val index = filteredSections.indexOf(section)
+            val canMoveUp = index > 0
+            val canMoveDown = index in 0 until filteredSections.lastIndex
+            TooltipIconButton(
+                text = "Move Up",
+                enabled = canMoveUp,
+                onClick = { onReorder(section, -1) },
+            ) {
+                Icon(Icons.Outlined.ArrowUpward, contentDescription = "Move Up")
+            }
+            TooltipIconButton(
+                text = "Move Down",
+                enabled = canMoveDown,
+                onClick = { onReorder(section, 1) },
+            ) {
+                Icon(Icons.Outlined.ArrowDownward, contentDescription = "Move Down")
+            }
+        },
+        dialogContent = {
+            if (isAdding || editingSection != null) {
+                CreateEditSectionDialog(
+                    initialSection = editingSection,
+                    categoryId = activeCategoryId ?: "",
+                    countryId = activeCountryId ?: "",
+                    onDismissRequest = {
+                        onSetAdding(false)
+                        onSetEditing(null)
+                    },
+                    onSave = { saved ->
+                        onSave(saved)
+                    },
+                )
+            }
+
+            if (deletingSection != null) {
+                AlertDialog(
+                    onDismissRequest = onCancelDelete,
+                    title = { Text("Delete Section") },
+                    text = { Text("Are you sure you want to delete '${deletingSection.name}'?") },
+                    confirmButton = {
+                        Button(onClick = onConfirmDelete) { Text("Delete") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = onCancelDelete) { Text("Cancel") }
+                    },
+                )
+            }
+
+            if (appError != null) {
+                AlertDialog(
+                    onDismissRequest = onClearError,
+                    title = { Text("Error") },
+                    text = { Text(appError) },
+                    confirmButton = {
+                        TextButton(onClick = onClearError) { Text("OK") }
+                    },
+                )
+            }
+        },
+    )
+}

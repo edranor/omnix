@@ -319,6 +319,7 @@ fun InventoryListScreen(
                 selectedSectionId = viewState.selectedSectionId,
                 onSelectCountry = { viewModel.selectCountry(it) },
                 onSelectSection = { viewModel.selectSection(it) },
+                onSaveSection = { viewModel.saveSection(it) },
                 onNavigateToSets = onNavigateToSets,
             )
         },

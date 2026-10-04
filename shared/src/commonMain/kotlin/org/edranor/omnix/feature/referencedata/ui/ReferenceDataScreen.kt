@@ -54,6 +54,7 @@ import org.edranor.omnix.feature.referencedata.presentation.CountriesViewModel
 import org.edranor.omnix.feature.referencedata.presentation.CurrenciesViewModel
 import org.edranor.omnix.feature.referencedata.presentation.DataSourcesViewModel
 import org.edranor.omnix.feature.referencedata.presentation.DenominationsViewModel
+import org.edranor.omnix.feature.referencedata.presentation.SectionsViewModel
 import org.edranor.omnix.theme.Dimens
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
@@ -82,6 +83,7 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
             "Data Sources",
             "Denominations",
             "Locations",
+            "Sections",
         ).sorted()
     var selectedTable by remember { mutableStateOf(tables.first()) }
 
@@ -424,6 +426,35 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                                     org.edranor.omnix.feature.inventory.presentation.LocationManagementViewModel.Intent.DeleteLocation(id),
                                 )
                             },
+                        )
+                    }
+                    "Sections" -> {
+                        val vm: SectionsViewModel = koinViewModel()
+                        val state by vm.state.collectAsState()
+                        val sections by vm.sections.collectAsState(initial = emptyList())
+                        val categories by vm.categories.collectAsState(initial = emptyList())
+                        val countries by vm.countries.collectAsState(initial = emptyList())
+
+                        SectionEditor(
+                            sections = sections,
+                            categories = categories,
+                            countries = countries,
+                            editingSection = state.editingSection,
+                            deletingSection = state.deletingSection,
+                            isAdding = state.isAddingSection,
+                            appError = state.appError,
+                            selectedCategoryId = state.selectedCategoryId,
+                            selectedCountryId = state.selectedCountryId,
+                            onSelectCategory = { vm.processIntent(SectionsViewModel.Intent.SelectCategory(it)) },
+                            onSelectCountry = { vm.processIntent(SectionsViewModel.Intent.SelectCountry(it)) },
+                            onSetAdding = { vm.processIntent(SectionsViewModel.Intent.SetAddingSection(it)) },
+                            onSetEditing = { vm.processIntent(SectionsViewModel.Intent.SetEditingSection(it)) },
+                            onAttemptDelete = { vm.processIntent(SectionsViewModel.Intent.AttemptDeleteSection(it)) },
+                            onConfirmDelete = { vm.processIntent(SectionsViewModel.Intent.ConfirmDeleteSection) },
+                            onCancelDelete = { vm.processIntent(SectionsViewModel.Intent.CancelDeleteSection) },
+                            onSave = { vm.processIntent(SectionsViewModel.Intent.SaveSection(it)) },
+                            onReorder = { sec, dir -> vm.processIntent(SectionsViewModel.Intent.ReorderSection(sec, dir)) },
+                            onClearError = { vm.processIntent(SectionsViewModel.Intent.ClearError) },
                         )
                     }
                     else -> Text("Editor for $selectedTable coming soon...", style = MaterialTheme.typography.bodyLarge)

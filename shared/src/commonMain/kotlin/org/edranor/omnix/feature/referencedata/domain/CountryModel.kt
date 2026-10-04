@@ -24,7 +24,7 @@ import kotlinx.serialization.Serializable
  *
  * @property id The unique identifier of the country.
  * @property name The external source match name of the country.
- * @property code The ISO code or other code of the country.
+ * @property code The code of the country.
  * @property displayName The application-wide display name for the country.
  */
 @Serializable

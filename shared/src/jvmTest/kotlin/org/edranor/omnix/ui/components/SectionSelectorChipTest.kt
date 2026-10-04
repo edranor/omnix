@@ -19,10 +19,13 @@ package org.edranor.omnix.ui.components
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.junit.Rule
 import kotlin.test.Test
@@ -146,5 +149,140 @@ class SectionSelectorChipTest {
         composeTestRule.waitForIdle()
 
         assertEquals(true, cleared)
+    }
+
+    @Test
+    fun testSectionSelectorChip_addSectionMenuItem_displayedWhenCountryAndCallbackPresent() {
+        composeTestRule.setContent {
+            SectionSelectorChip(
+                catalogSections = sections,
+                selectedSectionId = null,
+                selectedCountryId = "c1",
+                categoryId = "cat-1",
+                onSelectSection = {},
+                onSaveSection = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("Section: All Sections").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Add Section...").assertIsDisplayed()
+    }
+
+    @Test
+    fun testSectionSelectorChip_addSectionMenuItem_notDisplayedWhenNoCountry() {
+        composeTestRule.setContent {
+            SectionSelectorChip(
+                catalogSections = emptyList(),
+                selectedSectionId = null,
+                selectedCountryId = null,
+                categoryId = "cat-1",
+                onSelectSection = {},
+                onSaveSection = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("Section: All Sections").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Add Section...").assertDoesNotExist()
+    }
+
+    @Test
+    fun testSectionSelectorChip_addSectionDialog_savesNewSection() {
+        var savedSection: CatalogSectionModel? = null
+
+        composeTestRule.setContent {
+            SectionSelectorChip(
+                catalogSections = sections,
+                selectedSectionId = null,
+                selectedCountryId = "c1",
+                categoryId = "cat-1",
+                onSelectSection = {},
+                onSaveSection = { savedSection = it },
+            )
+        }
+
+        composeTestRule.onNodeWithText("Section: All Sections").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Add Section...").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("New Section").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Section Name *").performTextInput("Airmail")
+        composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("Airmail", savedSection?.name)
+        assertEquals("cat-1", savedSection?.categoryId)
+        assertEquals("c1", savedSection?.countryId)
+    }
+
+    @Test
+    fun testSectionSelectorChip_addSectionDialog_validatesYearRange() {
+        var savedSection: CatalogSectionModel? = null
+
+        composeTestRule.setContent {
+            SectionSelectorChip(
+                catalogSections = sections,
+                selectedSectionId = null,
+                selectedCountryId = "c1",
+                categoryId = "cat-1",
+                onSelectSection = {},
+                onSaveSection = { savedSection = it },
+            )
+        }
+
+        composeTestRule.onNodeWithText("Section: All Sections").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Add Section...").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Section Name *").performTextInput("Invalid Range")
+        composeTestRule.onNodeWithText("Start Year").performTextInput("2000")
+        composeTestRule.onNodeWithText("End Year").performTextInput("1900")
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Must be >= start year").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Save").assertIsNotEnabled()
+        assertNull(savedSection)
+    }
+
+    @Test
+    fun testSectionSelectorChip_addSectionDialog_supportsBceYears() {
+        var savedSection: CatalogSectionModel? = null
+
+        composeTestRule.setContent {
+            SectionSelectorChip(
+                catalogSections = sections,
+                selectedSectionId = null,
+                selectedCountryId = "c1",
+                categoryId = "cat-1",
+                onSelectSection = {},
+                onSaveSection = { savedSection = it },
+            )
+        }
+
+        composeTestRule.onNodeWithText("Section: All Sections").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Add Section...").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Section Name *").performTextInput("Roman Republic")
+        composeTestRule.onNodeWithText("Start Year").performTextInput("-509")
+        composeTestRule.onNodeWithText("End Year").performTextInput("-27")
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Save").assertIsEnabled()
+        composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("Roman Republic", savedSection?.name)
+        assertEquals(-509L, savedSection?.startYear)
+        assertEquals(-27L, savedSection?.endYear)
     }
 }

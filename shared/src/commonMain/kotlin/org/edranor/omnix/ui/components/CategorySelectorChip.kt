@@ -31,11 +31,19 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,22 +62,23 @@ import org.edranor.omnix.feature.referencedata.domain.CategoryModel
  * If only one or zero categories exist, this component remains hidden to avoid visual clutter.
  *
  * @param categories List of available categories.
- * @param activeCategoryId ID of the currently active category.
- * @param onSelectCategory Callback invoked when a category is selected.
+ * @param activeCategoryId ID of the currently active category, or null for all categories.
+ * @param onSelectCategory Callback invoked when a category is selected or cleared.
  * @param modifier Optional modifier for the component.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CategorySelectorChip(
     categories: List<CategoryModel>,
     activeCategoryId: String?,
-    onSelectCategory: (String) -> Unit,
+    onSelectCategory: (String?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (categories.isEmpty()) return
 
     val activeCategory =
         remember(categories, activeCategoryId) {
-            categories.find { it.id == activeCategoryId } ?: categories.firstOrNull()
+            categories.find { it.id == activeCategoryId }
         }
 
     val isCategoryActive = activeCategory != null
@@ -99,46 +108,77 @@ fun CategorySelectorChip(
     val categoryDisplayName =
         activeCategory?.let {
             it.displayName?.takeIf { d -> d.isNotBlank() } ?: it.name
-        } ?: "All"
-    val labelText = "Category: $categoryDisplayName"
+        }
+    val labelText = categoryDisplayName ?: "All Categories"
+    val tooltipText =
+        if (isCategoryActive) {
+            "Category: $categoryDisplayName (Click to change)"
+        } else {
+            "Select category (All Categories)"
+        }
 
     Box(modifier = modifier) {
-        Surface(
-            modifier =
-                Modifier
-                    .height(32.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .clickable { showMenu = true },
-            color = containerColor,
-            contentColor = contentColor,
-            border = border,
-            shape = RoundedCornerShape(16.dp),
+        TooltipBox(
+            positionProvider =
+                TooltipDefaults.rememberTooltipPositionProvider(
+                    positioning = TooltipAnchorPosition.Above,
+                ),
+            tooltip = { PlainTooltip { Text(tooltipText) } },
+            state = rememberTooltipState(),
         ) {
-            Row(
-                modifier = Modifier.padding(start = 10.dp, end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            Surface(
+                modifier =
+                    Modifier
+                        .height(32.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { showMenu = true },
+                color = containerColor,
+                contentColor = contentColor,
+                border = border,
+                shape = RoundedCornerShape(16.dp),
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.Category,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = if (isCategoryActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    text = labelText,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (isCategoryActive) FontWeight.SemiBold else FontWeight.Normal,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.widthIn(max = 160.dp),
-                )
-                Icon(
-                    imageVector = Icons.Outlined.ArrowDropDown,
-                    contentDescription = "Select Category",
-                    modifier = Modifier.size(16.dp),
-                    tint = if (isCategoryActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Row(
+                    modifier = Modifier.padding(start = 10.dp, end = if (isCategoryActive) 4.dp else 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Category,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = if (isCategoryActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = labelText,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (isCategoryActive) FontWeight.SemiBold else FontWeight.Normal,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 160.dp),
+                    )
+                    if (isCategoryActive) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .size(20.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { onSelectCategory(null) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = "Clear category filter",
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                    }
+                    Icon(
+                        imageVector = Icons.Outlined.ArrowDropDown,
+                        contentDescription = "Select Category",
+                        modifier = Modifier.size(16.dp),
+                        tint = if (isCategoryActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
 
@@ -146,6 +186,36 @@ fun CategorySelectorChip(
             expanded = showMenu,
             onDismissRequest = { showMenu = false },
         ) {
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        text = "All Categories",
+                        fontWeight = if (!isCategoryActive) FontWeight.Bold else FontWeight.Normal,
+                        color =
+                            if (!isCategoryActive) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                    )
+                },
+                leadingIcon = {
+                    if (!isCategoryActive) {
+                        Icon(imageVector = Icons.Outlined.Check, contentDescription = null)
+                    } else {
+                        Icon(imageVector = Icons.Outlined.Category, contentDescription = null)
+                    }
+                },
+                onClick = {
+                    showMenu = false
+                    onSelectCategory(null)
+                },
+            )
+
+            if (categories.isNotEmpty()) {
+                HorizontalDivider()
+            }
+
             categories.forEach { cat ->
                 val isSelected = cat.id == activeCategoryId
                 val catDisplayName = cat.displayName?.takeIf { it.isNotBlank() } ?: cat.name

@@ -120,6 +120,12 @@ class SetsViewModel(
         /** Select catalog section to filter sets by, or null for all sections. */
         data class SelectSection(val section: CatalogSectionModel?) : Intent
 
+        /** Persist a new or modified catalog section. */
+        data class SaveSection(val section: CatalogSectionModel) : Intent
+
+        /** Delete a catalog section by its ID. */
+        data class DeleteSection(val sectionId: String) : Intent
+
         /** Select a specific set by ID to view details, or null to deselect. */
         data class SelectSet(val setId: String?) : Intent
 
@@ -371,6 +377,25 @@ class SetsViewModel(
         }
     }
 
+    private fun handleSaveSection(section: CatalogSectionModel) {
+        viewModelScope.launch {
+            val repo = catalogSectionRepository ?: return@launch
+            val savedId = repo.saveSection(section)
+            val savedSection = section.copy(id = savedId)
+            handleSelectSection(savedSection)
+        }
+    }
+
+    private fun handleDeleteSection(sectionId: String) {
+        viewModelScope.launch {
+            val repo = catalogSectionRepository ?: return@launch
+            repo.deleteSection(sectionId)
+            if (_state.value.selectedSectionId == sectionId) {
+                handleSelectSection(null)
+            }
+        }
+    }
+
     /**
      * Sets the active country filter, resetting section selection.
      */
@@ -380,6 +405,16 @@ class SetsViewModel(
      * Sets the active catalog section filter.
      */
     fun selectSection(section: CatalogSectionModel?) = onIntent(Intent.SelectSection(section))
+
+    /**
+     * Persists a catalog section and selects it.
+     */
+    fun saveSection(section: CatalogSectionModel) = onIntent(Intent.SaveSection(section))
+
+    /**
+     * Deletes a catalog section by its ID.
+     */
+    fun deleteSection(sectionId: String) = onIntent(Intent.DeleteSection(sectionId))
 
     /**
      * Sets the active category filter, resetting country and section selections.
@@ -466,6 +501,8 @@ class SetsViewModel(
             is Intent.SelectCategory -> handleSelectCategory(intent.categoryId)
             is Intent.SelectCountry -> handleSelectCountry(intent.country)
             is Intent.SelectSection -> handleSelectSection(intent.section)
+            is Intent.SaveSection -> handleSaveSection(intent.section)
+            is Intent.DeleteSection -> handleDeleteSection(intent.sectionId)
             is Intent.SelectSet -> selectSet(intent.setId)
             is Intent.RunDiscovery -> runDiscovery()
             is Intent.CloseDiscoveryQueue -> _state.update { it.copy(isDiscoveryQueueOpen = false) }

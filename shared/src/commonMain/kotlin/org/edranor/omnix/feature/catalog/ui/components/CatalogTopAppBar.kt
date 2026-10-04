@@ -84,7 +84,7 @@ fun CatalogTopAppBar(
     showSortBar: Boolean,
     onOpenDrawer: () -> Unit,
     onQuickSwitch: () -> Unit,
-    onSetActiveCategory: (String) -> Unit,
+    onSetActiveCategory: (String?) -> Unit,
     onSetSearchQuery: (String) -> Unit,
     onSetSortQuery: (String) -> Unit,
     onSetLayoutMode: (LayoutMode) -> Unit,
@@ -107,6 +107,7 @@ fun CatalogTopAppBar(
     selectedSectionId: String? = null,
     onSelectCountry: (CountryModel?) -> Unit = {},
     onSelectSection: (CatalogSectionModel?) -> Unit = {},
+    onSaveSection: ((CatalogSectionModel) -> Unit)? = null,
     sectionResolutionEngine: SectionResolutionEngine = SectionResolutionEngine(),
     onNavigateToSets: (() -> Unit)? = null,
     onBack: (() -> Unit)? = null,
@@ -144,7 +145,9 @@ fun CatalogTopAppBar(
                     catalogSections = catalogSections,
                     selectedSectionId = selectedSectionId,
                     selectedCountryId = selectedCountryId,
+                    categoryId = activeCategoryId,
                     onSelectSection = onSelectSection,
+                    onSaveSection = onSaveSection,
                 )
 
                 SetSelectorChip(

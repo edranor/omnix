@@ -46,6 +46,7 @@ import org.edranor.omnix.feature.referencedata.presentation.ConditionsViewModel
 import org.edranor.omnix.feature.referencedata.presentation.CountriesViewModel
 import org.edranor.omnix.feature.referencedata.presentation.DataSourcesViewModel
 import org.edranor.omnix.feature.referencedata.presentation.DenominationsViewModel
+import org.edranor.omnix.feature.referencedata.presentation.SectionsViewModel
 import org.edranor.omnix.feature.settings.presentation.SettingsViewModel
 import org.koin.dsl.module
 
@@ -167,6 +168,7 @@ val appModule =
         // DataSourcesViewModel and DenominationsViewModel take non-nullable params — use get()
         factory { DataSourcesViewModel(get()) }
         factory { DenominationsViewModel(get(), get(), get()) }
+        factory { SectionsViewModel(get(), get(), get()) }
         factory { SettingsViewModel(get(), get(), get()) }
 
         factory {

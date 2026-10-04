@@ -29,18 +29,25 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.ViewTimeline
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,7 +69,10 @@ import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
  * @param selectedCountryId Active country identifier, used to display appropriate guidance when no country is selected.
  * @param onSelectSection Callback invoked when a catalog section is selected or cleared.
  * @param modifier Optional modifier for the component.
+ * @param categoryId Active category identifier for associating newly created sections.
+ * @param onSaveSection Callback invoked when a new section is saved via the quick-add dialog.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SectionSelectorChip(
     catalogSections: List<CatalogSectionModel>,
@@ -70,6 +80,8 @@ fun SectionSelectorChip(
     selectedCountryId: String?,
     onSelectSection: (CatalogSectionModel?) -> Unit,
     modifier: Modifier = Modifier,
+    categoryId: String? = null,
+    onSaveSection: ((CatalogSectionModel) -> Unit)? = null,
 ) {
     val activeSection =
         remember(catalogSections, selectedSectionId) {
@@ -79,6 +91,7 @@ fun SectionSelectorChip(
 
     var showMenu by remember { mutableStateOf(false) }
     var sectionSearch by remember { mutableStateOf("") }
+    var showAddDialog by remember { mutableStateOf(false) }
 
     val visibleSections =
         remember(catalogSections, sectionSearch) {
@@ -119,57 +132,78 @@ fun SectionSelectorChip(
             "Section: All Sections"
         }
 
+    val tooltipText =
+        if (activeSection != null) {
+            val years = formatSectionYears(activeSection)
+            if (years.isNotBlank()) {
+                "Section: ${activeSection.name} ($years) (Click to change)"
+            } else {
+                "Section: ${activeSection.name} (Click to change)"
+            }
+        } else {
+            "Select section or reign (All Sections)"
+        }
+
     Box(modifier = modifier) {
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = containerColor,
-            contentColor = contentColor,
-            border = border,
-            modifier = Modifier.height(32.dp),
+        TooltipBox(
+            positionProvider =
+                TooltipDefaults.rememberTooltipPositionProvider(
+                    positioning = TooltipAnchorPosition.Above,
+                ),
+            tooltip = { PlainTooltip { Text(tooltipText) } },
+            state = rememberTooltipState(),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                modifier =
-                    Modifier
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable { showMenu = true }
-                        .padding(start = 10.dp, end = if (isSectionActive) 4.dp else 8.dp),
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = containerColor,
+                contentColor = contentColor,
+                border = border,
+                modifier = Modifier.height(32.dp),
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.ViewTimeline,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = labelText,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (isSectionActive) FontWeight.SemiBold else FontWeight.Normal,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (isSectionActive) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(20.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { onSelectSection(null) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Close,
-                            contentDescription = "Clear section filter",
-                            modifier = Modifier.size(14.dp),
-                        )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier =
+                        Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable { showMenu = true }
+                            .padding(start = 10.dp, end = if (isSectionActive) 4.dp else 8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.ViewTimeline,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = labelText,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (isSectionActive) FontWeight.SemiBold else FontWeight.Normal,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (isSectionActive) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .size(20.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { onSelectSection(null) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = "Clear section filter",
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
                     }
+                    Icon(
+                        imageVector = Icons.Outlined.ArrowDropDown,
+                        contentDescription = "Select section",
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
-                Icon(
-                    imageVector = Icons.Outlined.ArrowDropDown,
-                    contentDescription = "Select section",
-                    modifier = Modifier.size(18.dp),
-                )
             }
         }
 
@@ -271,6 +305,43 @@ fun SectionSelectorChip(
                     },
                 )
             }
+
+            if (selectedCountryId != null && onSaveSection != null) {
+                HorizontalDivider()
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = "Add Section...",
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.Add,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    },
+                    onClick = {
+                        showMenu = false
+                        sectionSearch = ""
+                        showAddDialog = true
+                    },
+                )
+            }
+        }
+
+        if (showAddDialog) {
+            CreateEditSectionDialog(
+                categoryId = categoryId ?: "",
+                countryId = selectedCountryId ?: "",
+                onDismissRequest = { showAddDialog = false },
+                onSave = { newSection ->
+                    showAddDialog = false
+                    onSaveSection?.invoke(newSection)
+                },
+            )
         }
     }
 }

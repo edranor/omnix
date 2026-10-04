@@ -252,7 +252,7 @@ class CoreSchemaManager(
                 ),
                 FieldDefinition(
                     "Country Code",
-                    "ISO Code",
+                    "Code",
                     type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
                     core_mapping = "country.code",
                     ignored = true,
