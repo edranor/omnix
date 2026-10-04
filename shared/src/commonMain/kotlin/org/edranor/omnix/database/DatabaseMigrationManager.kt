@@ -48,6 +48,7 @@ class DatabaseMigrationManager {
             applyReportDefinitionMigrations(driver)
             applySavedFilterAndPageMigrations(driver)
             applyImageIndexMigrations(driver)
+            applyCatalogSectionMigrations(driver)
         }
 
         ensureSystemReportsSeeded(driver)
@@ -272,6 +273,109 @@ class DatabaseMigrationManager {
         try {
             driver.execute(null, "ALTER TABLE image_index DROP COLUMN height;", 0)
         } catch (_: Exception) {
+        }
+    }
+
+    private fun applyCatalogSectionMigrations(driver: SqlDriver) {
+        try {
+            driver.execute(
+                null,
+                """
+                CREATE TABLE IF NOT EXISTS catalog_section (
+                    id TEXT PRIMARY KEY,
+                    category_id TEXT NOT NULL REFERENCES category_schema(id) ON DELETE CASCADE,
+                    country_id TEXT NOT NULL REFERENCES country(id) ON DELETE CASCADE,
+                    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+                    code TEXT,
+                    start_year INTEGER,
+                    end_year INTEGER,
+                    sort_order INTEGER NOT NULL DEFAULT 0,
+                    section_type TEXT NOT NULL DEFAULT 'TEMPORAL' CHECK (section_type IN ('TEMPORAL', 'THEMATIC', 'SPECIALTY', 'CUSTOM')),
+                    description TEXT,
+                    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+                );
+                """.trimIndent(),
+                0,
+            )
+            driver.execute(
+                null,
+                "CREATE INDEX IF NOT EXISTS idx_catalog_section_country_cat ON catalog_section(country_id, category_id);",
+                0,
+            )
+        } catch (_: Exception) {
+            // Table or index already exists
+        }
+
+        try {
+            driver.execute(
+                null,
+                "ALTER TABLE collectible_set ADD COLUMN section_id TEXT REFERENCES catalog_section(id) ON DELETE SET NULL;",
+                0,
+            )
+        } catch (_: Exception) {
+            // Column already exists
+        }
+
+        try {
+            driver.execute(
+                null,
+                "CREATE INDEX IF NOT EXISTS idx_collectible_set_section ON collectible_set(section_id);",
+                0,
+            )
+        } catch (_: Exception) {
+            // Index already exists
+        }
+
+        try {
+            driver.execute(null, "DROP VIEW IF EXISTS collectible_set_view;", 0)
+            driver.execute(
+                null,
+                """
+                CREATE VIEW IF NOT EXISTS collectible_set_view AS
+                SELECT
+                    cs.id,
+                    cs.category_id,
+                    cs.country_id,
+                    cs.section_id,
+                    cs.name,
+                    cs.code,
+                    cs.set_type,
+                    cs.description,
+                    cs.start_year,
+                    cs.end_year,
+                    cs.expected_items_count,
+                    cs.is_auto_discovered,
+                    cs.created_at,
+                    cat.name AS category_name,
+                    cat.code AS category_code,
+                    co.name AS country_name,
+                    co.code AS country_code,
+                    sec.name AS section_name,
+                    (SELECT COUNT(*) FROM collectible_set_item WHERE set_id = cs.id) AS member_items_count,
+                    (
+                        SELECT COUNT(DISTINCT csi.reference_item_id)
+                        FROM collectible_set_item csi
+                        JOIN inventory_item ii ON csi.reference_item_id = ii.reference_item_id AND ii.status = 'OWNED'
+                        WHERE csi.set_id = cs.id
+                    ) AS owned_items_count,
+                    latest_val.price AS latest_valuation_price,
+                    latest_val.currency AS latest_valuation_currency,
+                    latest_val.valuation_date AS latest_valuation_date,
+                    latest_val.distribution_mode AS latest_distribution_mode
+                FROM collectible_set cs
+                LEFT JOIN category_schema cat ON cs.category_id = cat.id
+                LEFT JOIN country co ON cs.country_id = co.id
+                LEFT JOIN catalog_section sec ON cs.section_id = sec.id
+                LEFT JOIN (
+                    SELECT set_id, price, currency, valuation_date, distribution_mode, MAX(valuation_date_num) AS max_date
+                    FROM collectible_set_valuation
+                    GROUP BY set_id
+                ) latest_val ON cs.id = latest_val.set_id;
+                """.trimIndent(),
+                0,
+            )
+        } catch (_: Exception) {
+            // Ignore view recreate error
         }
     }
 

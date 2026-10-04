@@ -400,6 +400,7 @@ class ReportsRepositoryTest {
                 id = "set_jubilee",
                 category_id = "cat_stamps",
                 country_id = null,
+                section_id = null,
                 name = "1935 Silver Jubilee",
                 code = "SJ1935",
                 set_type = "COMMEMORATIVE",

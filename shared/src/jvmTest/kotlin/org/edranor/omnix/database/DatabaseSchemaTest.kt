@@ -99,6 +99,7 @@ class DatabaseSchemaTest {
                 "country",
                 "condition_grade",
                 "location",
+                "catalog_section",
             )
         assertTrue(tables.containsAll(expectedTables), "Missing expected tables: ${expectedTables - tables}")
 
@@ -318,5 +319,65 @@ class DatabaseSchemaTest {
 
         val currencies = database.collectiblesQueries.getAllCurrencyRates().executeAsList()
         assertEquals(0, currencies.size)
+    }
+
+    @Test
+    fun testMigrationAppliesCatalogSectionToExistingDatabase() {
+        val existingDriver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+        OmnixDatabase.Schema.create(existingDriver)
+        existingDriver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+        existingDriver.execute(null, "PRAGMA user_version = 1;", 0)
+
+        // Simulate an older database prior to catalog sections:
+        // Drop view, drop index, drop section_id column, drop catalog_section table
+        existingDriver.execute(null, "DROP VIEW IF EXISTS collectible_set_view;", 0)
+        existingDriver.execute(null, "DROP INDEX IF EXISTS idx_collectible_set_section;", 0)
+        existingDriver.execute(null, "ALTER TABLE collectible_set DROP COLUMN section_id;", 0)
+        existingDriver.execute(null, "DROP TABLE catalog_section;", 0)
+
+        // Run migration manager on this existing v1 database
+        val manager = DatabaseMigrationManager()
+        manager.migrateIfNeeded(existingDriver)
+
+        // Verify catalog_section exists
+        val tables =
+            existingDriver.executeQuery(
+                identifier = null,
+                sql = "SELECT name FROM sqlite_master WHERE type='table' AND name = 'catalog_section';",
+                mapper = { cursor ->
+                    app.cash.sqldelight.db.QueryResult.Value(cursor.next().value)
+                },
+                parameters = 0,
+                binders = null,
+            ).value
+        assertTrue(tables, "catalog_section table should have been created by migration")
+
+        // Verify section_id column was added to collectible_set
+        val hasSectionId =
+            existingDriver.executeQuery(
+                identifier = null,
+                sql = "SELECT COUNT(*) FROM pragma_table_info('collectible_set') WHERE name = 'section_id';",
+                mapper = { cursor ->
+                    app.cash.sqldelight.db.QueryResult.Value(if (cursor.next().value) (cursor.getLong(0) ?: 0L) > 0 else false)
+                },
+                parameters = 0,
+                binders = null,
+            ).value
+        assertTrue(hasSectionId, "section_id column should have been added to collectible_set by migration")
+
+        // Verify collectible_set_view works
+        val viewRows =
+            existingDriver.executeQuery(
+                identifier = null,
+                sql = "SELECT COUNT(*) FROM collectible_set_view;",
+                mapper = { cursor ->
+                    app.cash.sqldelight.db.QueryResult.Value(cursor.next().value)
+                },
+                parameters = 0,
+                binders = null,
+            ).value
+        assertTrue(viewRows, "collectible_set_view should be queryable")
+
+        existingDriver.close()
     }
 }

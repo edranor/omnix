@@ -19,7 +19,9 @@ package org.edranor.omnix.di
 
 import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
 import org.edranor.omnix.domain.repository.SettingsRepository
+import org.edranor.omnix.feature.catalog.domain.SectionResolutionEngine
 import org.edranor.omnix.feature.catalog.domain.TransformationRulesManager
+import org.edranor.omnix.feature.catalog.domain.repository.CatalogSectionRepository
 import org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
@@ -390,6 +392,13 @@ val repositoryModule =
                 referenceItemsRepository = getOrNull(),
             )
         }
+        factory<CatalogSectionRepository> {
+            org.edranor.omnix.feature.catalog.data.CatalogSectionRepository(
+                database = get(),
+                dispatcher = get(),
+            )
+        }
+        single { SectionResolutionEngine() }
         factory<TransformationRulesRepository> {
             org.edranor.omnix.feature.catalog.data.TransformationRulesRepository(get(), get())
         }

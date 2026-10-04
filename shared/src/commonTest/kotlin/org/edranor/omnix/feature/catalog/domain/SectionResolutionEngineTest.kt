@@ -1,0 +1,385 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.catalog.domain
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+
+class SectionResolutionEngineTest {
+    private val engine = SectionResolutionEngine()
+
+    private val victorian =
+        CatalogSectionModel(
+            id = "sec_vic",
+            categoryId = "cat_stamps",
+            countryId = "co_gb",
+            name = "Victorian Era",
+            code = "VIC",
+            startYear = 1837L,
+            endYear = 1901L,
+            sortOrder = 1L,
+        )
+
+    private val edwardian =
+        CatalogSectionModel(
+            id = "sec_edw",
+            categoryId = "cat_stamps",
+            countryId = "co_gb",
+            name = "Edward VII",
+            code = "EDW",
+            startYear = 1901L,
+            endYear = 1910L,
+            sortOrder = 2L,
+        )
+
+    private val georgeV =
+        CatalogSectionModel(
+            id = "sec_kgv",
+            categoryId = "cat_stamps",
+            countryId = "co_gb",
+            name = "King George V",
+            code = "KGV",
+            startYear = 1910L,
+            endYear = 1936L,
+            sortOrder = 3L,
+        )
+
+    private val elizabethII =
+        CatalogSectionModel(
+            id = "sec_qeii",
+            categoryId = "cat_stamps",
+            countryId = "co_gb",
+            name = "Queen Elizabeth II",
+            code = "QEII",
+            startYear = 1952L,
+            endYear = null,
+            sortOrder = 5L,
+        )
+
+    private val thematicAirmail =
+        CatalogSectionModel(
+            id = "sec_airmail",
+            categoryId = "cat_stamps",
+            countryId = "co_gb",
+            name = "Airmail Special Issues",
+            code = "AIR",
+            startYear = null,
+            endYear = null,
+            sortOrder = 10L,
+            sectionType = "THEMATIC",
+        )
+
+    private val sections = listOf(victorian, edwardian, georgeV, elizabethII, thematicAirmail)
+
+    @Test
+    fun testResolveByExplicitSectionId() {
+        // Year would otherwise match Victorian, but explicit sectionId points to Edwardian
+        val set =
+            CollectibleSetModel(
+                id = "set_1",
+                categoryId = "cat_stamps",
+                countryId = "co_gb",
+                sectionId = "sec_edw",
+                name = "Special Coronation",
+                startYear = 1840L,
+            )
+
+        val resolved = engine.resolveSectionForSet(set, sections)
+        assertNotNull(resolved)
+        assertEquals("sec_edw", resolved.id)
+        assertEquals("Edward VII", resolved.name)
+    }
+
+    @Test
+    fun testResolveByExplicitSectionIdTakesPrecedenceOverDateRange() {
+        // Matches QEII range, but explicit sectionId points to Airmail
+        val set =
+            CollectibleSetModel(
+                id = "set_1",
+                categoryId = "cat_stamps",
+                countryId = "co_gb",
+                sectionId = "sec_airmail",
+                name = "1960 Airmail Stamps",
+                startYear = 1960L,
+            )
+
+        val resolved = engine.resolveSectionForSet(set, sections)
+        assertNotNull(resolved)
+        assertEquals("sec_airmail", resolved.id)
+    }
+
+    @Test
+    fun testResolveByExplicitSectionIdNotFoundReturnsNull() {
+        val set =
+            CollectibleSetModel(
+                id = "set_unknown",
+                categoryId = "cat_stamps",
+                countryId = "co_gb",
+                sectionId = "sec_non_existent",
+                name = "Unknown Section Set",
+                startYear = 1850L,
+            )
+
+        val resolved = engine.resolveSectionForSet(set, sections)
+        assertNull(resolved, "Should return null if explicitly specified sectionId does not exist")
+    }
+
+    @Test
+    fun testResolveByStartYearExactBoundary() {
+        val setStart =
+            CollectibleSetModel(
+                id = "set_start",
+                categoryId = "cat_stamps",
+                countryId = "co_gb",
+                name = "1837 Accession",
+                startYear = 1837L,
+            )
+        val resolvedStart = engine.resolveSectionForSet(setStart, sections)
+        assertNotNull(resolvedStart)
+        assertEquals("sec_vic", resolvedStart.id)
+
+        val setMid =
+            CollectibleSetModel(
+                id = "set_mid",
+                categoryId = "cat_stamps",
+                countryId = "co_gb",
+                name = "1924 Wembley",
+                startYear = 1924L,
+            )
+        val resolvedMid = engine.resolveSectionForSet(setMid, sections)
+        assertNotNull(resolvedMid)
+        assertEquals("sec_kgv", resolvedMid.id)
+    }
+
+    @Test
+    fun testResolveByStartYearOpenEndedRange() {
+        val setLate =
+            CollectibleSetModel(
+                id = "set_late",
+                categoryId = "cat_stamps",
+                countryId = "co_gb",
+                name = "2020 Lunar New Year",
+                startYear = 2020L,
+            )
+        val resolved = engine.resolveSectionForSet(setLate, sections)
+        assertNotNull(resolved)
+        assertEquals("sec_qeii", resolved.id)
+    }
+
+    @Test
+    fun testResolveYearOutsideAllSectionsReturnsNull() {
+        val setAncient =
+            CollectibleSetModel(
+                id = "set_old",
+                categoryId = "cat_stamps",
+                countryId = "co_gb",
+                name = "1700 Pre-stamp",
+                startYear = 1700L,
+            )
+        val resolved = engine.resolveSectionForSet(setAncient, sections)
+        assertNull(resolved)
+    }
+
+    @Test
+    fun testResolveWithNullStartYearAndNullSectionIdReturnsNull() {
+        val setUndated =
+            CollectibleSetModel(
+                id = "set_undated",
+                categoryId = "cat_stamps",
+                countryId = "co_gb",
+                name = "Undated Commemorative",
+                startYear = null,
+            )
+        val resolved = engine.resolveSectionForSet(setUndated, sections)
+        assertNull(resolved)
+    }
+
+    @Test
+    fun testResolveWithEmptySectionsListReturnsNull() {
+        val set =
+            CollectibleSetModel(
+                id = "set_1",
+                categoryId = "cat_stamps",
+                countryId = "co_gb",
+                startYear = 1920L,
+                name = "Set 1",
+            )
+        val resolved = engine.resolveSectionForSet(set, emptyList())
+        assertNull(resolved)
+    }
+
+    @Test
+    fun testGroupSetsBySection() {
+        val set1 =
+            CollectibleSetModel(
+                id = "s1",
+                categoryId = "cat_stamps",
+                startYear = 1840L,
+                name = "Penny Black Set",
+            )
+        val set2 =
+            CollectibleSetModel(
+                id = "s2",
+                categoryId = "cat_stamps",
+                startYear = 1924L,
+                name = "Wembley Set",
+            )
+        val set3 =
+            CollectibleSetModel(
+                id = "s3",
+                categoryId = "cat_stamps",
+                startYear = 1970L,
+                name = "Machin Definitives",
+            )
+        val set4 =
+            CollectibleSetModel(
+                id = "s4",
+                categoryId = "cat_stamps",
+                sectionId = "sec_airmail",
+                name = "Airmail Set",
+            )
+        val setUngrouped =
+            CollectibleSetModel(
+                id = "s5",
+                categoryId = "cat_stamps",
+                name = "Ungrouped",
+            )
+
+        val grouped = engine.groupSetsBySection(listOf(set1, set2, set3, set4, setUngrouped), sections)
+
+        assertEquals(listOf(set1), grouped[victorian])
+        assertEquals(listOf(set2), grouped[georgeV])
+        assertEquals(listOf(set3), grouped[elizabethII])
+        assertEquals(listOf(set4), grouped[thematicAirmail])
+        assertEquals(listOf(setUngrouped), grouped[null])
+    }
+
+    @Test
+    fun testResolveDoesNotMatchSectionFromDifferentCountry() {
+        val usSet =
+            CollectibleSetModel(
+                id = "set_us_1",
+                categoryId = "cat_stamps",
+                countryId = "co_us",
+                name = "1924 US Commemorative",
+                startYear = 1924L,
+            )
+        // Candidate sections are GB sections
+        val resolved = engine.resolveSectionForSet(usSet, sections)
+        assertNull(resolved, "US set should not auto-match Great Britain section")
+    }
+
+    @Test
+    fun testResolveDoesNotMatchSectionFromDifferentCategory() {
+        val coinSet =
+            CollectibleSetModel(
+                id = "set_coin_1",
+                categoryId = "cat_coins",
+                countryId = "co_gb",
+                name = "1924 Wembley Coin Specimen",
+                startYear = 1924L,
+            )
+        // Candidate sections are stamps sections (cat_stamps)
+        val resolved = engine.resolveSectionForSet(coinSet, sections)
+        assertNull(resolved, "Coins set should not auto-match Stamps section")
+    }
+
+    @Test
+    fun testResolveDoesNotAutoMatchNonTemporalSection() {
+        val thematicDated =
+            CatalogSectionModel(
+                id = "sec_thematic_dated",
+                categoryId = "cat_stamps",
+                countryId = "co_gb",
+                name = "1920s Aviation Heritage",
+                startYear = 1920L,
+                endYear = 1930L,
+                sortOrder = 1L,
+                sectionType = CatalogSectionModel.TYPE_THEMATIC,
+            )
+        val regularSet =
+            CollectibleSetModel(
+                id = "set_standard",
+                categoryId = "cat_stamps",
+                countryId = "co_gb",
+                name = "1924 Regular Issue",
+                startYear = 1924L,
+            )
+        // thematicDated has lower sortOrder, but georgeV is TEMPORAL
+        val resolved = engine.resolveSectionForSet(regularSet, listOf(thematicDated, georgeV))
+        assertEquals("sec_kgv", resolved?.id, "Should resolve to TEMPORAL section and ignore THEMATIC section for auto-grouping")
+    }
+
+    @Test
+    fun testResolveBcOrNegativeYears() {
+        val romanRepublic =
+            CatalogSectionModel(
+                id = "sec_roman_rep",
+                categoryId = "cat_coins",
+                countryId = "co_rome",
+                name = "Roman Republic",
+                startYear = -509L,
+                endYear = -27L,
+            )
+        val romanEmpire =
+            CatalogSectionModel(
+                id = "sec_roman_emp",
+                categoryId = "cat_coins",
+                countryId = "co_rome",
+                name = "Roman Empire",
+                startYear = -27L,
+                endYear = 476L,
+            )
+        val coinSetBc =
+            CollectibleSetModel(
+                id = "set_denarius_caesar",
+                categoryId = "cat_coins",
+                countryId = "co_rome",
+                name = "Denarii of Julius Caesar",
+                startYear = -44L,
+            )
+        val resolved = engine.resolveSectionForSet(coinSetBc, listOf(romanRepublic, romanEmpire))
+        assertNotNull(resolved)
+        assertEquals("sec_roman_rep", resolved.id)
+    }
+
+    @Test
+    fun testResolveInvertedYearRangeDoesNotMatch() {
+        val brokenSection =
+            CatalogSectionModel(
+                id = "sec_broken",
+                categoryId = "cat_stamps",
+                countryId = "co_gb",
+                name = "Inverted Years",
+                startYear = 1950L,
+                endYear = 1940L,
+            )
+        val set =
+            CollectibleSetModel(
+                id = "set_1945",
+                categoryId = "cat_stamps",
+                countryId = "co_gb",
+                name = "1945 Set",
+                startYear = 1945L,
+            )
+        val resolved = engine.resolveSectionForSet(set, listOf(brokenSection))
+        assertNull(resolved, "Section with startYear > endYear should never match")
+    }
+}

@@ -1911,10 +1911,27 @@ WHERE report_id = ? AND event_id = ?;
 -- 8. SETS & GROUP VALUATION LAYER
 -- ==============================================================================
 
+CREATE TABLE catalog_section (
+    id TEXT PRIMARY KEY,
+    category_id TEXT NOT NULL REFERENCES category_schema(id) ON DELETE CASCADE,
+    country_id TEXT NOT NULL REFERENCES country(id) ON DELETE CASCADE,
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+    code TEXT,
+    start_year INTEGER,
+    end_year INTEGER,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    section_type TEXT NOT NULL DEFAULT 'TEMPORAL' CHECK (section_type IN ('TEMPORAL', 'THEMATIC', 'SPECIALTY', 'CUSTOM')),
+    description TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_catalog_section_country_cat ON catalog_section(country_id, category_id);
+
 CREATE TABLE collectible_set (
     id TEXT PRIMARY KEY,
     category_id TEXT NOT NULL REFERENCES category_schema(id) ON DELETE CASCADE,
     country_id TEXT REFERENCES country(id) ON DELETE SET NULL,
+    section_id TEXT REFERENCES catalog_section(id) ON DELETE SET NULL,
     name TEXT NOT NULL CHECK (length(trim(name)) > 0),
     code TEXT,
     set_type TEXT NOT NULL DEFAULT 'SERIES' CHECK (set_type IN ('SERIES', 'COMMEMORATIVE', 'DEFINITIVE', 'LOT', 'CUSTOM')),
@@ -1928,6 +1945,7 @@ CREATE TABLE collectible_set (
 
 CREATE INDEX idx_collectible_set_cat ON collectible_set(category_id);
 CREATE INDEX idx_collectible_set_country ON collectible_set(country_id);
+CREATE INDEX idx_collectible_set_section ON collectible_set(section_id);
 
 CREATE TABLE collectible_set_item (
     set_id TEXT NOT NULL REFERENCES collectible_set(id) ON DELETE CASCADE,
@@ -1960,6 +1978,7 @@ SELECT
     cs.id,
     cs.category_id,
     cs.country_id,
+    cs.section_id,
     cs.name,
     cs.code,
     cs.set_type,
@@ -1973,6 +1992,7 @@ SELECT
     cat.code AS category_code,
     co.name AS country_name,
     co.code AS country_code,
+    sec.name AS section_name,
     (SELECT COUNT(*) FROM collectible_set_item WHERE set_id = cs.id) AS member_items_count,
     (
         SELECT COUNT(DISTINCT csi.reference_item_id)
@@ -1987,11 +2007,45 @@ SELECT
 FROM collectible_set cs
 LEFT JOIN category_schema cat ON cs.category_id = cat.id
 LEFT JOIN country co ON cs.country_id = co.id
+LEFT JOIN catalog_section sec ON cs.section_id = sec.id
 LEFT JOIN (
     SELECT set_id, price, currency, valuation_date, distribution_mode, MAX(valuation_date_num) AS max_date
     FROM collectible_set_valuation
     GROUP BY set_id
 ) latest_val ON cs.id = latest_val.set_id;
+
+getCatalogSectionsByCountryAndCategory:
+SELECT * FROM catalog_section
+WHERE category_id = :categoryId AND country_id = :countryId
+ORDER BY sort_order ASC, start_year ASC, name ASC;
+
+getCatalogSectionsByCategory:
+SELECT * FROM catalog_section
+WHERE category_id = :categoryId
+ORDER BY sort_order ASC, start_year ASC, name ASC;
+
+getAllCatalogSections:
+SELECT * FROM catalog_section
+ORDER BY sort_order ASC, start_year ASC, name ASC;
+
+getCatalogSectionById:
+SELECT * FROM catalog_section
+WHERE id = ?;
+
+insertCatalogSection:
+INSERT INTO catalog_section (
+    id, category_id, country_id, name, code, start_year, end_year,
+    sort_order, section_type, description
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+updateCatalogSection:
+UPDATE catalog_section
+SET category_id = ?, country_id = ?, name = ?, code = ?, start_year = ?,
+    end_year = ?, sort_order = ?, section_type = ?, description = ?
+WHERE id = ?;
+
+deleteCatalogSection:
+DELETE FROM catalog_section WHERE id = ?;
 
 getAllCollectibleSets:
 SELECT * FROM collectible_set_view
@@ -2008,13 +2062,13 @@ WHERE id = ?;
 
 insertCollectibleSet:
 INSERT INTO collectible_set (
-    id, category_id, country_id, name, code, set_type, description,
+    id, category_id, country_id, section_id, name, code, set_type, description,
     start_year, end_year, expected_items_count, is_auto_discovered
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 updateCollectibleSet:
 UPDATE collectible_set
-SET category_id = ?, country_id = ?, name = ?, code = ?, set_type = ?,
+SET category_id = ?, country_id = ?, section_id = ?, name = ?, code = ?, set_type = ?,
     description = ?, start_year = ?, end_year = ?, expected_items_count = ?, is_auto_discovered = ?
 WHERE id = ?;
 

@@ -26,6 +26,7 @@ import org.edranor.omnix.core.utils.AlphanumericComparator
  * @property id Unique identifier of the set.
  * @property categoryId Category identifier this set belongs to.
  * @property countryId Optional country identifier.
+ * @property sectionId Optional identifier of the catalog section this set belongs to.
  * @property name Display name of the set or series.
  * @property code Optional short catalog code or reference.
  * @property setType Type classification: SERIES, COMMEMORATIVE, DEFINITIVE, LOT, or CUSTOM.
@@ -39,6 +40,7 @@ import org.edranor.omnix.core.utils.AlphanumericComparator
  * @property categoryCode Short code of the category.
  * @property countryName Display name of the country.
  * @property countryCode Country code (e.g. ISO).
+ * @property sectionName Display name of the assigned catalog section.
  * @property memberItemsCount Current count of reference items linked to this set.
  * @property ownedItemsCount Current count of distinct reference items owned in inventory.
  * @property latestValuationPrice Latest recorded valuation price for the whole set.
@@ -51,6 +53,7 @@ data class CollectibleSetModel(
     val id: String,
     val categoryId: String,
     val countryId: String? = null,
+    val sectionId: String? = null,
     val name: String,
     val code: String? = null,
     val setType: String = "SERIES",
@@ -64,6 +67,7 @@ data class CollectibleSetModel(
     val categoryCode: String? = null,
     val countryName: String? = null,
     val countryCode: String? = null,
+    val sectionName: String? = null,
     val memberItemsCount: Long = 0,
     val ownedItemsCount: Long = 0,
     val latestValuationPrice: Double? = null,
