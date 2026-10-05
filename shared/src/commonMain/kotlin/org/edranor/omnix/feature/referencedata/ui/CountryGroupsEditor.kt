@@ -26,13 +26,20 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Clear
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
@@ -166,6 +173,7 @@ private fun CreateEditCountryGroupDialog(
     onSave: (CountryGroupModel) -> Unit,
 ) {
     var selectedTabIndex by remember { mutableStateOf(0) }
+    var showOnlySelected by remember { mutableStateOf(false) }
     var name by remember(initialGroup) { mutableStateOf(initialGroup?.name ?: "") }
     var displayName by remember(initialGroup) { mutableStateOf(initialGroup?.displayName ?: "") }
     var code by remember(initialGroup) { mutableStateOf(initialGroup?.code ?: "") }
@@ -176,12 +184,18 @@ private fun CreateEditCountryGroupDialog(
     var countrySearchQuery by remember { mutableStateOf("") }
 
     val filteredCountries =
-        remember(countries, countrySearchQuery) {
+        remember(countries, countrySearchQuery, showOnlySelected, selectedCountryIds) {
+            val baseList =
+                if (showOnlySelected) {
+                    countries.filter { selectedCountryIds.contains(it.id) }
+                } else {
+                    countries
+                }
             if (countrySearchQuery.isBlank()) {
-                countries.sortedBy { it.displayName ?: it.name }
+                baseList.sortedBy { it.displayName ?: it.name }
             } else {
                 val q = countrySearchQuery.trim().lowercase()
-                countries.filter {
+                baseList.filter {
                     it.name.lowercase().contains(q) ||
                         (it.displayName?.lowercase()?.contains(q) == true) ||
                         (it.code?.lowercase()?.contains(q) == true)
@@ -261,46 +275,57 @@ private fun CreateEditCountryGroupDialog(
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            FilterChip(
+                                selected = !showOnlySelected,
+                                onClick = { showOnlySelected = false },
+                                label = { Text("All (${countries.size})") },
+                            )
+                            FilterChip(
+                                selected = showOnlySelected,
+                                onClick = { showOnlySelected = true },
+                                label = { Text("Selected (${selectedCountryIds.size})") },
+                            )
+                            Spacer(modifier = Modifier.weight(1f))
                             Text(
-                                text = "${filteredCountries.size} of ${countries.size} countries shown",
+                                text = "${filteredCountries.size} shown",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                TextButton(
-                                    onClick = {
-                                        selectedCountryIds =
-                                            selectedCountryIds + filteredCountries.map { it.id }.toSet()
-                                    },
-                                    enabled = filteredCountries.isNotEmpty(),
-                                ) {
-                                    Text("Select Filtered")
-                                }
-                                TextButton(
-                                    onClick = {
-                                        val filteredIds = filteredCountries.map { it.id }.toSet()
-                                        selectedCountryIds = selectedCountryIds - filteredIds
-                                    },
-                                    enabled = selectedCountryIds.isNotEmpty(),
-                                ) {
-                                    Text("Deselect Filtered")
-                                }
-                                TextButton(
-                                    onClick = { selectedCountryIds = emptySet() },
-                                    enabled = selectedCountryIds.isNotEmpty(),
-                                ) {
-                                    Text("Clear All")
-                                }
-                            }
                         }
 
                         OutlinedTextField(
                             value = countrySearchQuery,
                             onValueChange = { countrySearchQuery = it },
-                            placeholder = { Text("Search countries by name or code...") },
+                            placeholder = {
+                                Text(
+                                    if (showOnlySelected) {
+                                        "Search selected countries..."
+                                    } else {
+                                        "Search countries by name or code..."
+                                    },
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.Search,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            },
+                            trailingIcon = {
+                                if (countrySearchQuery.isNotEmpty()) {
+                                    IconButton(onClick = { countrySearchQuery = "" }) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Clear,
+                                            contentDescription = "Clear search",
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
+                            },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -318,10 +343,13 @@ private fun CreateEditCountryGroupDialog(
                                 ) {
                                     Text(
                                         text =
-                                            if (countrySearchQuery.isBlank()) {
-                                                "No countries available"
-                                            } else {
-                                                "No countries matching \"$countrySearchQuery\""
+                                            when {
+                                                countrySearchQuery.isNotBlank() ->
+                                                    "No countries matching \"$countrySearchQuery\""
+                                                showOnlySelected ->
+                                                    "No member countries selected yet"
+                                                else ->
+                                                    "No countries available"
                                             },
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
