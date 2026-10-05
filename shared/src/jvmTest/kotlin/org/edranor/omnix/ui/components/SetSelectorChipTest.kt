@@ -358,4 +358,183 @@ class SetSelectorChipTest {
         // Unassigned set with no connection to c1 should NOT be displayed
         composeTestRule.onNodeWithText("Unassigned Stamp Set").assertDoesNotExist()
     }
+
+    @Test
+    fun testSetSelectorChip_groupsBySection_whenAllSectionsActive() {
+        val sec1 =
+            org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(
+                id = "sec-1",
+                categoryId = "cat-1",
+                countryId = "c1",
+                name = "Definitives",
+                startYear = 1950,
+                endYear = 1960,
+            )
+        val sec2 =
+            org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(
+                id = "sec-2",
+                categoryId = "cat-1",
+                countryId = "c1",
+                name = "Commemoratives",
+                startYear = 1930,
+                endYear = 1940,
+            )
+
+        val set1 = sampleSet1.copy(id = "s1", name = "Jubilee 1935", sectionId = "sec-2", countryId = "c1")
+        val set2 = sampleSet2.copy(id = "s2", name = "Castles 1955", sectionId = "sec-1", countryId = "c1")
+
+        composeTestRule.setContent {
+            SetSelectorChip(
+                collectibleSets = listOf(set1, set2),
+                searchQuery = "",
+                countryId = "c1",
+                sectionId = null,
+                availableSections = listOf(sec1, sec2),
+                sectionResolutionEngine = org.edranor.omnix.feature.catalog.domain.SectionResolutionEngine(),
+            )
+        }
+
+        composeTestRule.onNodeWithText("All Sets").performClick()
+        composeTestRule.waitForIdle()
+
+        // Section headers with counts should be displayed
+        composeTestRule.onNodeWithText("Definitives (1950–1960)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Commemoratives (1930–1940)").assertIsDisplayed()
+
+        // Sets under those sections should be visible (<= 15 sets are auto-expanded)
+        composeTestRule.onNodeWithText("Castles 1955").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Jubilee 1935").assertIsDisplayed()
+    }
+
+    @Test
+    fun testSetSelectorChip_collapsesAndExpandsSectionHeader() {
+        val sec1 =
+            org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(
+                id = "sec-1",
+                categoryId = "cat-1",
+                countryId = "c1",
+                name = "Definitives",
+            )
+        val set1 = sampleSet1.copy(id = "s1", name = "Wilding Definitives", sectionId = "sec-1", countryId = "c1")
+
+        composeTestRule.setContent {
+            SetSelectorChip(
+                collectibleSets = listOf(set1),
+                searchQuery = "",
+                countryId = "c1",
+                sectionId = null,
+                availableSections = listOf(sec1),
+                sectionResolutionEngine = org.edranor.omnix.feature.catalog.domain.SectionResolutionEngine(),
+            )
+        }
+
+        composeTestRule.onNodeWithText("All Sets").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Definitives").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Wilding Definitives").assertIsDisplayed()
+
+        // Click header to collapse
+        composeTestRule.onNodeWithText("Definitives").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Wilding Definitives").assertDoesNotExist()
+
+        // Click header again to re-expand
+        composeTestRule.onNodeWithText("Definitives").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("Wilding Definitives").assertIsDisplayed()
+    }
+
+    @Test
+    fun testSetSelectorChip_browseAllSets_opensSetPickerDialog() {
+        val sets =
+            (1..16).map { i ->
+                CollectibleSetModel(
+                    id = "set-$i",
+                    categoryId = "cat-1",
+                    name = "Set Number $i",
+                    memberItemsCount = i.toLong(),
+                )
+            }
+
+        var selectedSet: CollectibleSetModel? = null
+
+        composeTestRule.setContent {
+            SetSelectorChip(
+                collectibleSets = sets,
+                searchQuery = "",
+                onSelectSet = { selectedSet = it },
+            )
+        }
+
+        composeTestRule.onNodeWithText("All Sets").performClick()
+        composeTestRule.waitForIdle()
+
+        // With 16 sets (>= 15), Browse All Sets... should appear
+        composeTestRule.onNodeWithText("Browse All Sets...").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Browse All Sets...").performClick()
+        composeTestRule.waitForIdle()
+
+        // SetPickerDialog should now be visible
+        composeTestRule.onNodeWithText("Select Collectible Set").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Set Number 5").assertIsDisplayed()
+
+        // Select a set in the dialog
+        composeTestRule.onNodeWithText("Set Number 5").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("set-5", selectedSet?.id)
+    }
+
+    @Test
+    fun testSetPickerDialog_filtersBySectionChipAndSelectsAllSets() {
+        val sec1 =
+            org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(
+                id = "sec-1",
+                categoryId = "cat-1",
+                name = "George VI",
+            )
+        val sec2 =
+            org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(
+                id = "sec-2",
+                categoryId = "cat-1",
+                name = "Elizabeth II",
+            )
+
+        val set1 = sampleSet1.copy(id = "s1", name = "1937 Coronation", sectionId = "sec-1")
+        val set2 = sampleSet2.copy(id = "s2", name = "1953 Coronation", sectionId = "sec-2")
+
+        var selectedSetId: String? = "s1"
+        var dismissed = false
+
+        composeTestRule.setContent {
+            SetPickerDialog(
+                collectibleSets = listOf(set1, set2),
+                selectedSetId = selectedSetId,
+                availableSections = listOf(sec1, sec2),
+                onSelectSet = { set -> selectedSetId = set?.id },
+                onDismissRequest = { dismissed = true },
+            )
+        }
+
+        composeTestRule.onNodeWithText("Select Collectible Set").assertIsDisplayed()
+        composeTestRule.onNodeWithText("1937 Coronation").assertIsDisplayed()
+        composeTestRule.onNodeWithText("1953 Coronation").assertIsDisplayed()
+
+        // Filter by Elizabeth II chip
+        composeTestRule.onNodeWithText("Elizabeth II").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText("1953 Coronation").assertIsDisplayed()
+        composeTestRule.onNodeWithText("1937 Coronation").assertDoesNotExist()
+
+        // Select All Sets (Clear filter)
+        composeTestRule.onNodeWithText("All Sets (Clear filter)").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(null, selectedSetId)
+        assertTrue(dismissed)
+    }
 }

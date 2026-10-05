@@ -409,6 +409,13 @@ To prevent fractional cent drift, the valuation engine rounds each item's share 
 - **Add Items from Saved Datasets**: Inside the **Set Details Dialog**, click the **Add from Dataset** button in the Member Reference Items section header to populate a set in bulk from any saved query/filter dataset. Omnix queries the saved filter criteria and adds all matching catalog reference items that aren't already members of the set.
 - **Publish Allocated Values to Item Price History**: When a set has recorded valuations and member items, clicking **Publish Allocated Values to Item Price History** writes each member's pro-rata allocated valuation directly into the reference item's price history table (`ESTIMATE` price type, noting the set name and valuation date in `source_notes`). This seamlessly links set-level market valuations to individual item price tracking, reports, and portfolio valuation charts.
 
+### Hierarchical Set Filtering & Large Collection Management
+In addition to the dedicated **Sets** screen, collectors frequently filter the main **Catalog** and **Inventory** workspaces by set:
+- **Top Bar Set Selector**: Positioned in the toolbar, the set selector chip allows instant scoping to any set. When a specific catalog section is selected (e.g. *King George VI*), only sets applicable to that section are presented.
+- **Collapsible Section Grouping**: When **All Sections** is active, sets in the dropdown menu are automatically grouped under their resolved catalog sections (using the `SectionResolutionEngine`), complete with start/end year spans and member counts. Small set lists (≤ 15 sets) and the currently active set's section auto-expand; larger lists collapse cleanly to prevent overwhelming vertical scrolling.
+- **In-Menu Instant Search**: Typing in the menu's search field filters across set names, catalog codes, and section titles in real time, automatically expanding matching sections.
+- **Virtualized Set Picker Dialog**: For large libraries (≥ 15 sets), clicking **Browse All Sets...** in the dropdown launches a dedicated modal dialog (`SetPickerDialog`). The dialog combines virtualized `LazyColumn` rendering (guaranteeing 60fps scrolling across thousands of sets) with horizontal section filter chips (`All Sections`, `Section A`, ..., `Other / Unassigned`), search filtering, and clear selection controls.
+
 ---
 
 ## 5. Data Transfer & Security (Import/Export vs Backup/Restore)

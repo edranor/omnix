@@ -471,7 +471,20 @@ Because Jetpack Compose makes it incredibly easy to nest UI components, files ca
 * **Rule:** If a component is a distinct structural piece—such as a `Dialog`, `BottomSheet`, a complex settings tab, or a panel section—it **must** be extracted into its own `.kt` file within a dedicated subpackage (e.g. `tabs` or `components`).
 * **Settings Decomposition**: `SettingsScreen.kt` delegates each tab to dedicated composables: `SettingsGeneralTab.kt`, `SettingsLocationsTab.kt`, and `SettingsAlbumEasyTab.kt`.
 * **Panel Decomposition**: `ColumnSettingsPanel.kt` delegates to modular subcomponents (`ColumnSettingsPanelHeader.kt`, `CardLayoutOptionsSection.kt`, `TableLayoutOptionsSection.kt`, `GalleryLayoutOptionsSection.kt`, `GalleryCaptionSelector.kt`, `ColumnSettingsFieldsSection.kt`).
+* **Dialog Decomposition**: `SetSelectorChip.kt` delegates heavy modal browsing to the dedicated `SetPickerDialog.kt` component, maintaining clean separation of concerns.
 * This improves readability, encourages reusability, minimizes recomposition scope, and keeps file sizes strictly under 300 lines.
+
+### Toolbar Selector Visibility & Auto-Selection Heuristics
+When configuring top-level filter chips in `CatalogTopAppBar` and `InventoryTopAppBar`:
+1. **Container Scopes (`Category`, `Country`)**:
+   - Gated by `size > 1`. When only 1 category or 1 country exists in the collection, the chip hides automatically because every item belongs to that single scope with no secondary alternative.
+   - Auto-defaults to that single container when `size == 1`.
+2. **Filter Subsets (`Section`, `Set`)**:
+   - Gated by `isNotEmpty()`. Defining a single section (e.g., *King George VI*) or set (e.g., *1935 Jubilee*) creates **two** valid choices: *"All Sections / Sets"* vs. *"Section X / Set X"*.
+   - Never auto-defaults to selecting the single section or set; selection defaults to `null` ("All") so items outside the subset (e.g., post-1952 stamps) remain visible and accessible.
+3. **Large Set Catalog Management**:
+   - `SetSelectorChip` groups sets under collapsible section headers via `SectionResolutionEngine` when "All Sections" is active.
+   - Constrains dropdown heights (`heightIn(max = 480.dp)`) and surfaces `SetPickerDialog` with virtualized `LazyColumn` scrolling for large catalogs (≥ 15 sets).
 
 ---
 

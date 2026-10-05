@@ -112,7 +112,11 @@ In both the Catalog and Inventory views, you can switch between three display st
 
 ### Searching, Filtering & Grouping
 - **Search Bar**: Type any text to instantly filter by item title, catalog code, country, or description.
-- **Category Filter**: Select a specific category (e.g. *Stamps*, *Coins*) from the top category selector to narrow your view.
+- **Category & Country Selectors**: Switch between categories (e.g. *Stamps*, *Coins*) or filter by country and country group. When only one category or country is defined, the selector chip automatically hides to save toolbar space.
+- **Catalog Section Selector**: Filter items by reign, era, or defined catalog period (e.g., *King George VI 1936–1952*, *Queen Elizabeth II*). Defaults to **All Sections** so items outside specific sections (or spanning broader years) remain fully visible. You can also quick-add new sections directly from the dropdown.
+- **Sets & Series Selector**: Instantly filter your catalog or inventory to items belonging to a specific collectible set (e.g. *1935 Silver Jubilee*).
+  - When **All Sections** is active, sets in the dropdown are neatly organized under **collapsible section headers** with year ranges and member item counts.
+  - In large catalogs (15+ sets), clicking **Browse All Sets...** opens a dedicated **Set Picker Dialog** featuring real-time search, quick section filter chips, and smooth virtualized scrolling.
 - **Ownership Filter**: Quickly toggle between **All**, **Owned Only**, or **Want List** using the status filter chips.
 - **Column Customization**: Click the **Columns** button in Table view to choose which fields to display and reorder them to match your preference.
 
@@ -222,6 +226,13 @@ If you have imported a large catalog from Colnect or a CSV spreadsheet, you do n
 1. On the **Sets** screen, click **Discover Sets**.
 2. Omnix scans your catalog for common series names, release dates, and commemorative titles, grouping matching items into proposed sets.
 3. Review the proposals in the **Review Queue** and click **Accept** to add them to your active sets library.
+
+### Filtering by Sets in Catalog and Inventory
+You can quickly focus on any set while working in the Catalog or Inventory:
+- Click the **Set** chip in the top toolbar to view all sets available for your current country and category.
+- When viewing **All Sections**, sets are grouped under collapsible section headers (e.g. *King George V*, *Queen Elizabeth II*) so you can expand just the era you want to explore.
+- For collections with dozens or hundreds of sets, click **Browse All Sets...** in the dropdown to open the full **Set Picker Dialog**. The dialog allows real-time text searching across names, codes, and sections, plus horizontal section filter chips for fast navigation.
+- To view all items again, choose **All Sets** from the chip dropdown or picker dialog.
 
 ---
 

@@ -310,6 +310,8 @@ class CatalogViewModel(
                     }
                 }.collect { sections ->
                     reduce(CatalogAction.CatalogSectionsUpdated(sections))
+                    // Note: Unlike Category and Country, Section does not auto-select when sections.size == 1
+                    // because having 1 section provides two valid choices: "All Sections" vs "Section X".
                     if (sections.isEmpty()) {
                         if (_state.value.selectedSectionId != null) {
                             handleSelectSection(null)
