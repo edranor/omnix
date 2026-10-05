@@ -167,10 +167,11 @@ fun CatalogBottomAppBar(
                 )
                 val isScoped = listOf(selectedCountryId, selectedCountryGroupId, selectedSectionId, selectedSetId).any { it != null }
                 val isFiltered = searchQuery.isNotBlank() || currentDataset != null || isScoped
+                val itemWord = if (databaseTotalItems == 1L) "item" else "items"
                 Text(
                     text =
                         if (isFiltered) {
-                            "Dataset: $totalCount  Total: $databaseTotalItems"
+                            "$totalCount of $databaseTotalItems $itemWord"
                         } else {
                             "Total: $databaseTotalItems"
                         },

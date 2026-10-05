@@ -95,7 +95,7 @@ While Omnix includes extensive automated unit tests (~1,500 tests) covering doma
   5. Click `Save Dataset`, name it `1937 Definitives`, and save.
   6. Use the dataset dropdown selector chip to switch between "All Items" and `1937 Definitives`.
 - **Expected Results**:
-    - [ ] Status bar displays Data: omnix | Stamps | 1937 Definitives and Dataset: 5 Total 39 
+    - [ ] Status bar displays Data: omnix | Stamps | 1937 Definitives and 5 of 39 items
     - [ ] Saved dataset `1937 Definitives` appears in the dropdown chip selector.
     - [ ] Selecting `1937 Definitives` shows exactly 5 items.
     - [ ] Selecting `All Items` immediately restores all 39 items.

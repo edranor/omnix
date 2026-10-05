@@ -149,10 +149,11 @@ fun ItemDetailsBottomAppBar(
                     modifier = Modifier.height(16.dp).padding(horizontal = 8.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
                 )
+                val itemWord = if (databaseTotalItems == 1L) "item" else "items"
                 Text(
                     text =
                         if (searchQuery.isNotBlank() || !currentDatasetName.isNullOrBlank()) {
-                            "Dataset: $totalCount  Total: $databaseTotalItems"
+                            "$totalCount of $databaseTotalItems $itemWord"
                         } else {
                             "Total: $databaseTotalItems"
                         },

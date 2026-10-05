@@ -61,7 +61,7 @@ class CatalogBottomAppBarTest {
 
         composeTestRule.onNodeWithText("Database:omnix").assertIsDisplayed()
         composeTestRule.onNodeWithText("Stamps › Great Britain › King George VI › Arms").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Dataset: 10  Total: 100").assertIsDisplayed()
+        composeTestRule.onNodeWithText("10 of 100 items").assertIsDisplayed()
     }
 
     @Test
@@ -102,7 +102,7 @@ class CatalogBottomAppBarTest {
 
         composeTestRule.onNodeWithText("Database:omnix").assertIsDisplayed()
         composeTestRule.onNodeWithText("Stamps › KGVI Definitives › Low Values").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Dataset: 10  Total: 100").assertIsDisplayed()
+        composeTestRule.onNodeWithText("10 of 100 items").assertIsDisplayed()
     }
 
     @Test
@@ -131,7 +131,7 @@ class CatalogBottomAppBarTest {
 
         composeTestRule.onNodeWithText("Database:stamps").assertIsDisplayed()
         composeTestRule.onNodeWithText("Stamps › KGVI Definitives").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Dataset: 15  Total: 100").assertIsDisplayed()
+        composeTestRule.onNodeWithText("15 of 100 items").assertIsDisplayed()
     }
 
     @Test
@@ -185,7 +185,7 @@ class CatalogBottomAppBarTest {
 
         composeTestRule.onNodeWithText("Database:omnix").assertIsDisplayed()
         composeTestRule.onNodeWithText("Stamps › Commonwealth › KGVI › Arms").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Dataset: 10  Total: 100").assertIsDisplayed()
+        composeTestRule.onNodeWithText("10 of 100 items").assertIsDisplayed()
     }
 
     @Test
@@ -218,6 +218,25 @@ class CatalogBottomAppBarTest {
 
         composeTestRule.onNodeWithText("Database:omnix").assertIsDisplayed()
         composeTestRule.onNodeWithText("Stamps › Great Britain › KGVI › Arms").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Dataset: 10  Total: 100").assertIsDisplayed()
+        composeTestRule.onNodeWithText("10 of 100 items").assertIsDisplayed()
+    }
+
+    @Test
+    fun testCatalogBottomAppBar_displaysSingularItemWhenDatabaseTotalIsOne() {
+        val categories = listOf(CategoryModel(id = "cat-1", name = "Stamps"))
+
+        composeTestRule.setContent {
+            CatalogBottomAppBar(
+                savedDatasets = emptyList(),
+                searchQuery = "rare",
+                categories = categories,
+                activeCategoryId = "cat-1",
+                activeDatabaseName = "omnix",
+                totalCount = 1L,
+                databaseTotalItems = 1L,
+            )
+        }
+
+        composeTestRule.onNodeWithText("1 of 1 item").assertIsDisplayed()
     }
 }
