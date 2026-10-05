@@ -11,6 +11,7 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
+import org.edranor.omnix.core.logging.OmnixLogger
 
 /**
  * Preprocesses Colnect CSV records using embedded QuickJS JavaScript runtime
@@ -51,7 +52,7 @@ class ColnectQuickJsImporter(
             js.evaluate<Any>("var inputCsvStr = $jsStringLiteral;")
             jsonContent = js.evaluate<String>("processColnectCsvContents(inputCsvStr)")
         } catch (e: Exception) {
-            println("QuickJS error: ${e.message}")
+            OmnixLogger.e("ColnectQuickJsImporter", "QuickJS error: ${e.message}", e)
             return ImportResult(0, listOf("QuickJS error: ${e.message}"))
         } finally {
             js?.close()

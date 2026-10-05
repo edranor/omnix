@@ -2,6 +2,7 @@ package org.edranor.omnix.feature.referencedata.domain
 
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import org.edranor.omnix.core.logging.OmnixLogger
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 
 /**
@@ -83,7 +84,7 @@ class ReferenceDataOverridesManager(
                 }
                 return result
             } catch (e: Exception) {
-                e.printStackTrace()
+                OmnixLogger.w("ReferenceDataOverridesManager", "Failed to parse reference data overrides from $filename: ${e.message}", e)
             }
         }
         return SysReferenceDataDefaults.getDefaultOverrides(filename) ?: ReferenceDataOverrides()
@@ -107,7 +108,7 @@ class ReferenceDataOverridesManager(
             val jsonString = jsonSerializer.encodeToString(overrides)
             launcher.writeTextFile(referenceDir, filename, jsonString)
         } catch (e: Exception) {
-            e.printStackTrace()
+            OmnixLogger.w("ReferenceDataOverridesManager", "Failed to save reference data overrides to $filename: ${e.message}", e)
             false
         }
     }

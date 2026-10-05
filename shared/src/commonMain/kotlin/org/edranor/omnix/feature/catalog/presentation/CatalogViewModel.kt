@@ -40,6 +40,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.core.domain.tools.CustomToolsManager
+import org.edranor.omnix.core.eventbus.AppEventBus
+import org.edranor.omnix.core.logging.OmnixLogger
 import org.edranor.omnix.data.repository.DatabaseSettingsEventBus
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
@@ -128,6 +130,7 @@ class CatalogViewModel(
     private val catalogSectionRepository: CatalogSectionRepository? = null,
     private val sectionResolutionEngine: SectionResolutionEngine = SectionResolutionEngine(),
     private val countryGroupRepository: CountryGroupRepository? = null,
+    private val appEventBus: AppEventBus = DatabaseSettingsEventBus.defaultInstance,
 ) : ViewModel() {
     private val variantsRepository: VariantsRepository? = variantsRepository
     private val imageRepository: ImageRepository? = imageRepository
@@ -338,7 +341,7 @@ class CatalogViewModel(
 
     private fun observeItemCountsAndEvents() {
         viewModelScope.launch {
-            DatabaseSettingsEventBus.referenceItemEvents.collect {
+            appEventBus.referenceItemEvents.collect {
                 refreshTrigger.value += 1
             }
         }
@@ -1008,7 +1011,7 @@ class CatalogViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                e.printStackTrace()
+                OmnixLogger.e("CatalogViewModel", "Failed to save image for item $itemId: ${e.message}", e)
             }
         }
     }

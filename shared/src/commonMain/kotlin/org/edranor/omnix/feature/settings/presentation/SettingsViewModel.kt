@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.edranor.omnix.core.logging.OmnixLogger
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.TransformationRulesManager
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
@@ -302,7 +303,7 @@ class SettingsViewModel(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                e.printStackTrace()
+                OmnixLogger.e("SettingsViewModel", "Failed to reapply formatting rules: ${e.message}", e)
             } finally {
                 updateState(Action.SetMigrationState(isMigrating = false, progress = 1f))
                 updateState(Action.SetShowMigrationCompleteDialog(true))

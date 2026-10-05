@@ -24,6 +24,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import omnix.shared.generated.resources.Res
+import org.edranor.omnix.core.logging.OmnixLogger
 import org.edranor.omnix.core.utils.FileSystemManager
 
 /**
@@ -62,8 +63,7 @@ class BundledPluginsManager(
                         cachedDefinitions = parsed
                         parsed
                     } catch (e: Exception) {
-                        println("BundledPluginsManager: Failed to load or parse plugins manifest: ${e.message}")
-                        e.printStackTrace()
+                        OmnixLogger.e("BundledPluginsManager", "Failed to load or parse plugins manifest: ${e.message}", e)
                         emptyList()
                     }
                 definitions
@@ -110,12 +110,11 @@ class BundledPluginsManager(
             try {
                 val success = fileSystemManager.writeBinaryFile(targetDir, relPath, bytes)
                 if (!success) {
-                    println("BundledPluginsManager: Failed to write $relPath to $targetDir")
+                    OmnixLogger.w("BundledPluginsManager", "Failed to write $relPath to $targetDir")
                 }
                 success
             } catch (e: Exception) {
-                println("BundledPluginsManager: Failed to extract $relPath: ${e.message}")
-                e.printStackTrace()
+                OmnixLogger.e("BundledPluginsManager", "Failed to extract $relPath: ${e.message}", e)
                 false
             }
         }

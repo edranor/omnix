@@ -42,6 +42,8 @@ class PageSetImporter(
     private val omnixJsonImporter: OmnixJsonImporter,
     private val savedDatasetsRepository: SavedDatasetsRepository? = null,
     private val imageRepository: ImageRepository? = null,
+    private val appEventBus: org.edranor.omnix.core.eventbus.AppEventBus =
+        org.edranor.omnix.data.repository.DatabaseSettingsEventBus.defaultInstance,
 ) {
     private val json =
         Json {
@@ -310,7 +312,7 @@ class PageSetImporter(
         }
 
         if (newCatalogItemsImported > 0 || !bundle.embeddedItems.isNullOrEmpty()) {
-            org.edranor.omnix.data.repository.DatabaseSettingsEventBus.notifyReferenceItemUpdated()
+            appEventBus.notifyReferenceItemUpdated()
         }
 
         return PageSetImportResult(

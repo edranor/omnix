@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import org.edranor.omnix.core.logging.OmnixLogger
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
@@ -397,7 +398,7 @@ class PageSetEditorViewModel(
         return try {
             pageSetExporter?.getPageSetExportSummary(currentSet.id)
         } catch (e: Exception) {
-            e.printStackTrace()
+            OmnixLogger.e("PageSetEditorViewModel", "Error getting export summary: ${e.message}", e)
             null
         }
     }
@@ -414,7 +415,7 @@ class PageSetEditorViewModel(
             val jsonContent = exporter.exportPageSetJson(currentSet.id, includeBundle)
             fileName to jsonContent
         } catch (e: Exception) {
-            e.printStackTrace()
+            OmnixLogger.e("PageSetEditorViewModel", "Error exporting page set: ${e.message}", e)
             reduce(Action.SetMessage("Error exporting page set: ${e.message}"))
             null
         }

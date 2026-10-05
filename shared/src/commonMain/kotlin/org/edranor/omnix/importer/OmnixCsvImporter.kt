@@ -20,6 +20,7 @@ package org.edranor.omnix.importer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import org.edranor.omnix.core.logging.OmnixLogger
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
@@ -86,7 +87,7 @@ class OmnixCsvImporter(
                     val settingsJson = line.substringAfter("SystemSettings:").trim()
                     settingsMap = Json.decodeFromString<Map<String, String>>(settingsJson)
                 } catch (e: Exception) {
-                    println("Warning: Could not parse SystemSettings in CSV header: ${e.message}")
+                    OmnixLogger.w("OmnixCsvImporter", "Could not parse SystemSettings in CSV header: ${e.message}", e)
                 }
             } else if (line.startsWith("Id,") || line.startsWith("\"Id\"")) {
                 break
@@ -145,7 +146,7 @@ class OmnixCsvImporter(
                         countryShortName = countryModel.displayName
                         parsedCountryId = countryModel.id
                     } catch (e: Exception) {
-                        println("Failed to parse omnix_country: $e")
+                        OmnixLogger.w("OmnixCsvImporter", "Failed to parse omnix_country", e)
                     }
                 }
 
@@ -167,7 +168,7 @@ class OmnixCsvImporter(
                         categoriesRepository.upsertCategory(categoryModel)
                         categoryIdToUse = categoryModel.id
                     } catch (e: Exception) {
-                        println("Failed to parse omnix_category: $e")
+                        OmnixLogger.w("OmnixCsvImporter", "Failed to parse omnix_category", e)
                     }
                 }
 
@@ -186,7 +187,7 @@ class OmnixCsvImporter(
                         denominationModel = Json.decodeFromString<DenominationModel>(omnixDenominationJson)
                         countriesRepository.upsertDenomination(denominationModel)
                     } catch (e: Exception) {
-                        println("Failed to parse omnix_denomination: $e")
+                        OmnixLogger.w("OmnixCsvImporter", "Failed to parse omnix_denomination", e)
                     }
                 }
 
@@ -200,7 +201,7 @@ class OmnixCsvImporter(
                             code = dataSourceModel.code,
                         )
                     } catch (e: Exception) {
-                        println("Failed to parse omnix_source: $e")
+                        OmnixLogger.w("OmnixCsvImporter", "Failed to parse omnix_source", e)
                     }
                 }
 

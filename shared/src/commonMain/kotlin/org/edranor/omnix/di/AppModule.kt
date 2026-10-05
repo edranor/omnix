@@ -118,7 +118,7 @@ val appModule =
                 inventoryRepository = get(),
             )
         }
-        factory { CatalogLayoutViewModel(get(), get(), get(), get(), get()) }
+        factory { CatalogLayoutViewModel(get(), get(), get(), get(), get(), get()) }
         factory {
             CatalogViewModel(
                 repository = get(),
@@ -143,6 +143,7 @@ val appModule =
                 catalogSectionRepository = getOrNull<CatalogSectionRepository>(),
                 sectionResolutionEngine = get(),
                 countryGroupRepository = getOrNull(),
+                appEventBus = get(),
             )
         }
         factory {
@@ -206,6 +207,7 @@ val appModule =
                 priceRepository = getOrNull(),
                 conditionsRepository = getOrNull(),
                 currenciesRepository = getOrNull(),
+                appEventBus = get(),
             )
         }
         factory {
@@ -248,10 +250,12 @@ val appModule =
                 catalogSectionRepository = getOrNull<CatalogSectionRepository>(),
                 sectionResolutionEngine = get(),
                 countryGroupRepository = getOrNull(),
+                appEventBus = get(),
             )
         }
         factory {
             org.edranor.omnix.feature.inventory.presentation.InventoryLayoutViewModel(
+                get(),
                 get(),
                 get(),
                 get(),
@@ -276,6 +280,7 @@ val appModule =
                 currenciesRepository = getOrNull(),
                 certificationServicesRepository = getOrNull(),
                 savedDatasetsRepository = getOrNull(),
+                appEventBus = get(),
             )
         }
         factory {
@@ -293,6 +298,7 @@ val appModule =
                 omnixJsonImporter = get(),
                 savedDatasetsRepository = getOrNull(),
                 imageRepository = getOrNull(),
+                appEventBus = get(),
             )
         }
         factory {
@@ -448,6 +454,7 @@ val repositoryModule =
                 get(),
                 get(),
                 settingsRepository = getOrNull(),
+                appEventBus = get(),
             )
         }
         factory<CountriesRepository> {
@@ -481,6 +488,7 @@ val repositoryModule =
         single<org.edranor.omnix.core.utils.PlatformProcessLauncher> { org.edranor.omnix.core.utils.DefaultPlatformProcessLauncher(get()) }
         single { org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(get(), get()) }
         single<org.edranor.omnix.core.events.OmnixEventBus> { org.edranor.omnix.core.events.DefaultOmnixEventBus() }
+        single<org.edranor.omnix.core.eventbus.AppEventBus> { org.edranor.omnix.data.repository.DatabaseSettingsEventBus.defaultInstance }
         single {
             val dbPathProvider: () -> String? =
                 getOrNull(org.koin.core.qualifier.named("activeDatabasePathProvider")) ?: { null }

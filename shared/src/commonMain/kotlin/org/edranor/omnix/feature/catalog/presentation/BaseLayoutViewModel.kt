@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.edranor.omnix.core.logging.OmnixLogger
 import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
@@ -227,8 +228,7 @@ abstract class BaseLayoutViewModel(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            e.printStackTrace()
-            // Ignore
+            OmnixLogger.w("BaseLayoutViewModel", "Failed to persist layouts: ${e.message}", e)
         }
     }
 

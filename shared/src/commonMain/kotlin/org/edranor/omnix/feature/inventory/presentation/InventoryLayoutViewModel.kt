@@ -2,6 +2,7 @@ package org.edranor.omnix.feature.inventory.presentation
 
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
+import org.edranor.omnix.core.eventbus.AppEventBus
 import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
@@ -18,6 +19,7 @@ import org.edranor.omnix.ui.components.table.TableColumn
  * @param repository Repository for catalog items.
  * @param categoriesRepository Repository for category definitions.
  * @param coreSchemaManager Manager resolving core schema fields and rules.
+ * @param appEventBus Event bus for database and category updates.
  */
 class InventoryLayoutViewModel(
     settingsRepository: SettingsRepository,
@@ -25,6 +27,7 @@ class InventoryLayoutViewModel(
     repository: ReferenceItemsRepository,
     categoriesRepository: CategoriesRepository,
     coreSchemaManager: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager? = null,
+    private val appEventBus: AppEventBus = org.edranor.omnix.data.repository.DatabaseSettingsEventBus.defaultInstance,
 ) : BaseLayoutViewModel(
         settingsRepository,
         databaseSettingsRepository,
@@ -70,12 +73,12 @@ class InventoryLayoutViewModel(
     init {
         loadSettingsForCategory()
         viewModelScope.launch {
-            org.edranor.omnix.data.repository.DatabaseSettingsEventBus.importEvents.collect {
+            appEventBus.importEvents.collect {
                 loadSettingsForCategory()
             }
         }
         viewModelScope.launch {
-            org.edranor.omnix.data.repository.DatabaseSettingsEventBus.categoryEvents.collect { categoryId ->
+            appEventBus.categoryEvents.collect { categoryId ->
                 if (categoryId == activeCategoryId.value) {
                     loadSettingsForCategory()
                 }

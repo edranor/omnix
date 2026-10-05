@@ -32,6 +32,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.edranor.omnix.core.events.OmnixEvent
 import org.edranor.omnix.core.events.OmnixEventBus
+import org.edranor.omnix.core.logging.OmnixLogger
 import org.edranor.omnix.feature.reports.data.ReportsRepository
 
 /**
@@ -109,9 +110,9 @@ class ReportsAutomationCoordinator(
                             val result = generateReportUseCase(report, customParameters = eventParams)
                             result.onSuccess { execResult ->
                                 val path = execResult.generatedFilePath ?: execResult.generatedDirectoryPath
-                                println("ReportsAutomationCoordinator: Automatically generated report '${report.name}' -> $path")
+                                OmnixLogger.i("ReportsAutomationCoordinator", "Automatically generated report '${report.name}' -> $path")
                             }.onFailure { ex ->
-                                println("ReportsAutomationCoordinator: Failed to generate report '${report.name}': ${ex.message}")
+                                OmnixLogger.e("ReportsAutomationCoordinator", "Failed to generate report '${report.name}': ${ex.message}", ex)
                             }
                         }
                         mutex.withLock {

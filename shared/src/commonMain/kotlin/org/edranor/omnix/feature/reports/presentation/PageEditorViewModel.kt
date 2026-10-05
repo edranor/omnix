@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import org.edranor.omnix.core.logging.OmnixLogger
 import org.edranor.omnix.core.utils.DefaultFileSystemManager
 import org.edranor.omnix.core.utils.DefaultPlatformProcessLauncher
 import org.edranor.omnix.core.utils.DefaultTemplateManager
@@ -517,7 +518,7 @@ class PageEditorViewModel(
                 )
             _state.update { it.copy(renderedMarkup = markup) }
         } catch (e: Exception) {
-            e.printStackTrace()
+            OmnixLogger.e("PageEditorViewModel", "Error recomputing rendered markup: ${e.message}", e)
         }
     }
 
@@ -535,7 +536,7 @@ class PageEditorViewModel(
                 recomputeRenderedMarkup(_state.value.pageSet, page, _state.value.elements, tplContent)
                 _state.update { reduce(it, Action.SetMessage("Page attributes updated")) }
             } catch (e: Exception) {
-                e.printStackTrace()
+                OmnixLogger.e("PageEditorViewModel", "Error updating page: ${e.message}", e)
                 _state.update { reduce(it, Action.SetMessage("Error updating page: ${e.message}")) }
             }
         }
@@ -555,7 +556,7 @@ class PageEditorViewModel(
                 recomputeRenderedMarkup(pageSet, curPage, _state.value.elements, tplContent)
                 _state.update { reduce(it, Action.SetMessage("Page set settings updated")) }
             } catch (e: Exception) {
-                e.printStackTrace()
+                OmnixLogger.e("PageEditorViewModel", "Error updating page set: ${e.message}", e)
                 _state.update { reduce(it, Action.SetMessage("Error updating page set: ${e.message}")) }
             }
         }
@@ -573,7 +574,7 @@ class PageEditorViewModel(
                 recomputeRenderedMarkup(ps, curPage, _state.value.elements, tplContent)
                 _state.update { reduce(it, Action.SetMessage("Template reloaded: $filename")) }
             } catch (e: Exception) {
-                e.printStackTrace()
+                OmnixLogger.e("PageEditorViewModel", "Error reloading template: ${e.message}", e)
                 _state.update { reduce(it, Action.SetMessage("Error reloading template: ${e.message}")) }
             }
         }

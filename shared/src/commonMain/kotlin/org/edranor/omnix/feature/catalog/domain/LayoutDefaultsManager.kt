@@ -3,6 +3,7 @@ package org.edranor.omnix.feature.catalog.domain
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import org.edranor.omnix.core.logging.OmnixLogger
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 
 @Serializable
@@ -115,7 +116,7 @@ class LayoutDefaultsManager {
                     parsedFallback
                 }
             } catch (e: Exception) {
-                e.printStackTrace()
+                OmnixLogger.w("LayoutDefaultsManager", "Failed to parse fallback layout blueprints for $cat: ${e.message}", e)
             }
         }
         return jsonParser.decodeFromString<CategoryLayouts>(

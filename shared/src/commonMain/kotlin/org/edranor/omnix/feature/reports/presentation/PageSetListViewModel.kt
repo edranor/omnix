@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.edranor.omnix.core.logging.OmnixLogger
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.domain.repository.SettingsRepository
@@ -224,7 +225,7 @@ class PageSetListViewModel(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                e.printStackTrace()
+                OmnixLogger.e("PageSetListViewModel", "Error loading page sets: ${e.message}", e)
                 _state.update { reduce(it, Action.SetMessage("Error loading page sets: ${e.message}")) }
             }
         }
@@ -306,7 +307,7 @@ class PageSetListViewModel(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                e.printStackTrace()
+                OmnixLogger.e("PageSetListViewModel", "Error creating page set: ${e.message}", e)
                 _state.update { reduce(it, Action.SetMessage("Error creating page set: ${e.message}")) }
             }
         }
@@ -334,7 +335,7 @@ class PageSetListViewModel(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                e.printStackTrace()
+                OmnixLogger.e("PageSetListViewModel", "Error updating page set: ${e.message}", e)
                 _state.update { reduce(it, Action.SetMessage("Error updating page set: ${e.message}")) }
             }
         }
@@ -347,7 +348,7 @@ class PageSetListViewModel(
         return try {
             pageSetExporter?.getPageSetExportSummary(pageSetId)
         } catch (e: Exception) {
-            e.printStackTrace()
+            OmnixLogger.e("PageSetListViewModel", "Error getting export summary: ${e.message}", e)
             null
         }
     }
@@ -366,7 +367,7 @@ class PageSetListViewModel(
             val jsonContent = exporter.exportPageSetJson(pageSetId, includeBundle)
             fileName to jsonContent
         } catch (e: Exception) {
-            e.printStackTrace()
+            OmnixLogger.e("PageSetListViewModel", "Error exporting page set: ${e.message}", e)
             _state.update { reduce(it, Action.SetMessage("Error exporting page set: ${e.message}")) }
             null
         }
@@ -387,7 +388,7 @@ class PageSetListViewModel(
         return try {
             pageSetImporter?.previewImport(bundle)
         } catch (e: Exception) {
-            e.printStackTrace()
+            OmnixLogger.e("PageSetListViewModel", "Error previewing import: ${e.message}", e)
             null
         }
     }
@@ -423,7 +424,7 @@ class PageSetListViewModel(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                e.printStackTrace()
+                OmnixLogger.e("PageSetListViewModel", "Error importing page set: ${e.message}", e)
                 _state.update { reduce(it, Action.SetMessage("Error importing page set: ${e.message}")) }
             }
         }

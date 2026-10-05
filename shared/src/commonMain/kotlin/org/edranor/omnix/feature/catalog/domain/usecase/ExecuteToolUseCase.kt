@@ -2,6 +2,7 @@ package org.edranor.omnix.feature.catalog.domain.usecase
 
 import kotlinx.coroutines.flow.firstOrNull
 import org.edranor.omnix.core.domain.tools.CustomTool
+import org.edranor.omnix.core.logging.OmnixLogger
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.ToolExecutor
 import org.edranor.omnix.feature.catalog.domain.ToolUpdateHelper
@@ -390,7 +391,10 @@ class ExecuteToolUseCase(
                         generator.invoke(report, customParameters = effectiveParams)
                         triggered.add(report.name)
                     } else if (report != null) {
-                        println("ExecuteToolUseCase: Report '${report.name}' has plugin triggers disabled (allowPluginTrigger = false)")
+                        OmnixLogger.d(
+                            "ExecuteToolUseCase",
+                            "Report '${report.name}' has plugin triggers disabled (allowPluginTrigger = false)",
+                        )
                     }
                 }
             }

@@ -18,6 +18,7 @@
 package org.edranor.omnix.importer
 
 import kotlinx.serialization.json.Json
+import org.edranor.omnix.core.logging.OmnixLogger
 import org.edranor.omnix.exporter.OmnixExportData
 import org.edranor.omnix.exporter.OmnixExportItem
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
@@ -51,6 +52,8 @@ class OmnixJsonImporter(
     private val certificationServicesRepository: CertificationServicesRepository? = null,
     savedDatasetsRepository: org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository? = null,
     private val eventBus: org.edranor.omnix.core.events.OmnixEventBus? = null,
+    private val appEventBus: org.edranor.omnix.core.eventbus.AppEventBus =
+        org.edranor.omnix.data.repository.DatabaseSettingsEventBus.defaultInstance,
 ) {
     private val variantsRepository: VariantsRepository? = variantsRepository
     private val imageRepository: ImageRepository? = imageRepository
@@ -85,8 +88,7 @@ class OmnixJsonImporter(
                         )
                     Pair(dummyExportData, true)
                 } catch (e2: Exception) {
-                    println("IMPORT ERROR: ${e.message}")
-                    e.printStackTrace()
+                    OmnixLogger.e("OmnixJsonImporter", "IMPORT ERROR: ${e.message}", e)
                     return ImportResult(0, listOf("Invalid Omnix JSON format: ${e.message}"))
                 }
             }
@@ -339,7 +341,7 @@ class OmnixJsonImporter(
 
                     importedCount++
                 } catch (e: Exception) {
-                    println("Failed to insert item '${exportItem.item.title}': ${e.message}")
+                    OmnixLogger.e("OmnixJsonImporter", "Failed to insert item '${exportItem.item.title}': ${e.message}", e)
                     errors.add("Failed to insert item '${exportItem.item.title}': ${e.message}")
                 }
             }
@@ -371,7 +373,7 @@ class OmnixJsonImporter(
                 )
                 importedDatasetsCount++
             } catch (e: Exception) {
-                println("Failed to import dataset '${ds.name}': ${e.message}")
+                OmnixLogger.e("OmnixJsonImporter", "Failed to import dataset '${ds.name}': ${e.message}", e)
                 errors.add("Failed to import dataset '${ds.name}': ${e.message}")
             }
         }
@@ -379,7 +381,7 @@ class OmnixJsonImporter(
         variantsRepository?.normalizeMinorVariantRoots()
 
         if (importedCount > 0) {
-            org.edranor.omnix.data.repository.DatabaseSettingsEventBus.notifyReferenceItemUpdated()
+            appEventBus.notifyReferenceItemUpdated()
         }
 
         val finalImportedCount = if (importedCount > 0) importedCount else importedDatasetsCount

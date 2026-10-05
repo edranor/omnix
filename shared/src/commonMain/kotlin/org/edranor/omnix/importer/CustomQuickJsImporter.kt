@@ -11,6 +11,7 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
+import org.edranor.omnix.core.logging.OmnixLogger
 
 /**
  * Evaluates custom user-provided JavaScript scripts in QuickJS to parse custom CSV data
@@ -63,7 +64,7 @@ class CustomQuickJsImporter(
                 """.trimIndent()
             jsonContent = js.evaluate<String>(evalCode)
         } catch (e: Exception) {
-            println("QuickJS error: ${e.message}")
+            OmnixLogger.e("CustomQuickJsImporter", "QuickJS error: ${e.message}", e)
             return ImportResult(0, listOf("QuickJS error: ${e.message}"))
         } finally {
             js?.close()

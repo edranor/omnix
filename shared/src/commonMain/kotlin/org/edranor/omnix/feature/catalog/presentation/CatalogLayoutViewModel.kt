@@ -2,6 +2,7 @@ package org.edranor.omnix.feature.catalog.presentation
 
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
+import org.edranor.omnix.core.eventbus.AppEventBus
 import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
@@ -16,6 +17,7 @@ import org.edranor.omnix.feature.referencedata.domain.repository.CategoriesRepos
  * @param repository Repository for catalog reference items.
  * @param categoriesRepository Repository for category definitions and schemas.
  * @param coreSchemaManager Manager resolving core schema fields and rules.
+ * @param appEventBus Event bus for database and category updates.
  */
 @Suppress("TooManyFunctions")
 class CatalogLayoutViewModel(
@@ -24,6 +26,7 @@ class CatalogLayoutViewModel(
     repository: ReferenceItemsRepository,
     categoriesRepository: CategoriesRepository,
     coreSchemaManager: org.edranor.omnix.feature.catalog.domain.CoreSchemaManager? = null,
+    private val appEventBus: AppEventBus = org.edranor.omnix.data.repository.DatabaseSettingsEventBus.defaultInstance,
 ) : BaseLayoutViewModel(
         settingsRepository,
         databaseSettingsRepository,
@@ -40,12 +43,12 @@ class CatalogLayoutViewModel(
     init {
         loadSettingsForCategory()
         viewModelScope.launch {
-            org.edranor.omnix.data.repository.DatabaseSettingsEventBus.importEvents.collect {
+            appEventBus.importEvents.collect {
                 loadSettingsForCategory()
             }
         }
         viewModelScope.launch {
-            org.edranor.omnix.data.repository.DatabaseSettingsEventBus.categoryEvents.collect { categoryId ->
+            appEventBus.categoryEvents.collect { categoryId ->
                 if (categoryId == activeCategoryId.value) {
                     loadSettingsForCategory()
                 }

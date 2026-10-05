@@ -35,6 +35,7 @@ import kotlinx.coroutines.launch
 import org.edranor.omnix.core.domain.tools.AiIdentificationData
 import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.core.domain.tools.CustomToolsManager
+import org.edranor.omnix.core.eventbus.AppEventBus
 import org.edranor.omnix.data.repository.DatabaseSettingsEventBus
 import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
 import org.edranor.omnix.feature.catalog.domain.CatalogReference
@@ -93,6 +94,7 @@ import org.edranor.omnix.feature.referencedata.domain.repository.DataSourcesRepo
  * @param priceRepository Repository for reference item catalog valuation prices.
  * @param conditionsRepository Repository for condition grades.
  * @param currenciesRepository Repository for currency exchange rates.
+ * @param appEventBus Event bus for database and reference item updates.
  */
 @Suppress("TooManyFunctions")
 class ItemDetailsViewModel(
@@ -122,6 +124,7 @@ class ItemDetailsViewModel(
     priceRepository: ReferenceItemPriceRepository? = null,
     conditionsRepository: ConditionsRepository? = null,
     currenciesRepository: CurrenciesRepository? = null,
+    private val appEventBus: AppEventBus = DatabaseSettingsEventBus.defaultInstance,
 ) : ViewModel() {
     private val inventoryRepository = inventoryRepository
     private val setRepository = setRepository
@@ -417,7 +420,7 @@ class ItemDetailsViewModel(
                 }
                 if (result.updatedItem != null) {
                     loadItem(result.updatedItem.id)
-                    DatabaseSettingsEventBus.notifyReferenceItemUpdated(result.updatedItem.id)
+                    appEventBus.notifyReferenceItemUpdated(result.updatedItem.id)
                 }
             } finally {
                 dispatch(Action.ToolExecutionFinished)
@@ -615,7 +618,7 @@ class ItemDetailsViewModel(
             val targetId = updated?.id ?: currentItem.id
             if (updated != null || intent.primaryImageId != null) {
                 loadItem(targetId)
-                DatabaseSettingsEventBus.notifyReferenceItemUpdated(targetId)
+                appEventBus.notifyReferenceItemUpdated(targetId)
             }
         }
     }
@@ -637,7 +640,7 @@ class ItemDetailsViewModel(
                 )
             if (updated != null) {
                 loadItem(updated.id)
-                DatabaseSettingsEventBus.notifyReferenceItemUpdated(updated.id)
+                appEventBus.notifyReferenceItemUpdated(updated.id)
             }
         }
     }
@@ -651,7 +654,7 @@ class ItemDetailsViewModel(
             try {
                 imageManagementUseCases?.addImage(currentItem.id, imageData, isAltImage)
                 loadItem(currentItem.id)
-                DatabaseSettingsEventBus.notifyReferenceItemUpdated(currentItem.id)
+                appEventBus.notifyReferenceItemUpdated(currentItem.id)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -669,7 +672,7 @@ class ItemDetailsViewModel(
                 imageManagementUseCases?.toggleAltImage(imageId, isAltImage)
                 val itemId = _state.value.item?.id ?: ""
                 if (itemId.isNotEmpty()) {
-                    DatabaseSettingsEventBus.notifyReferenceItemUpdated(itemId)
+                    appEventBus.notifyReferenceItemUpdated(itemId)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -684,7 +687,7 @@ class ItemDetailsViewModel(
             imageManagementUseCases?.deleteImage(imageId)
             _state.value.item?.id?.let {
                 loadItem(it)
-                DatabaseSettingsEventBus.notifyReferenceItemUpdated(it)
+                appEventBus.notifyReferenceItemUpdated(it)
             }
         }
     }
@@ -693,7 +696,7 @@ class ItemDetailsViewModel(
         viewModelScope.launch {
             val currentItem = _state.value.item ?: return@launch
             imageManagementUseCases?.setPrimaryImage(currentItem.id, imageId)
-            DatabaseSettingsEventBus.notifyReferenceItemUpdated(currentItem.id)
+            appEventBus.notifyReferenceItemUpdated(currentItem.id)
         }
     }
 
@@ -706,7 +709,7 @@ class ItemDetailsViewModel(
                 imageManagementUseCases?.updateImageCaption(imageId, caption)
                 val itemId = _state.value.item?.id ?: ""
                 if (itemId.isNotEmpty()) {
-                    DatabaseSettingsEventBus.notifyReferenceItemUpdated(itemId)
+                    appEventBus.notifyReferenceItemUpdated(itemId)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -721,7 +724,7 @@ class ItemDetailsViewModel(
             val currentItem = _state.value.item ?: return@launch
             imageManagementUseCases?.reorderImages(currentItem.id, imageIds)
             loadItem(currentItem.id)
-            DatabaseSettingsEventBus.notifyReferenceItemUpdated(currentItem.id)
+            appEventBus.notifyReferenceItemUpdated(currentItem.id)
         }
     }
 
@@ -755,7 +758,7 @@ class ItemDetailsViewModel(
                     )
                     loadItem(price.referenceItemId)
                 }
-                DatabaseSettingsEventBus.notifyReferenceItemUpdated(price.referenceItemId)
+                appEventBus.notifyReferenceItemUpdated(price.referenceItemId)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -770,7 +773,7 @@ class ItemDetailsViewModel(
                 priceRepository?.deleteReferenceItemPrice(priceId)
                 val itemId = _state.value.item?.id
                 if (itemId != null) {
-                    DatabaseSettingsEventBus.notifyReferenceItemUpdated(itemId)
+                    appEventBus.notifyReferenceItemUpdated(itemId)
                 }
             } catch (e: CancellationException) {
                 throw e

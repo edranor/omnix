@@ -121,6 +121,7 @@ data class InventoryListViewState(
  * @param catalogSectionRepository Optional repository for querying catalog sections.
  * @param sectionResolutionEngine Engine for resolving collectible set section memberships.
  * @param countryGroupRepository Optional repository for querying country groups.
+ * @param appEventBus Event bus for database and reference item updates.
  */
 @Suppress("TooManyFunctions")
 class InventoryListViewModel(
@@ -143,6 +144,8 @@ class InventoryListViewModel(
     private val catalogSectionRepository: CatalogSectionRepository? = null,
     private val sectionResolutionEngine: SectionResolutionEngine = SectionResolutionEngine(),
     private val countryGroupRepository: CountryGroupRepository? = null,
+    private val appEventBus: org.edranor.omnix.core.eventbus.AppEventBus =
+        org.edranor.omnix.data.repository.DatabaseSettingsEventBus.defaultInstance,
 ) : ViewModel() {
     private val imageRepository: ImageRepository? = imageRepository
     private val savedDatasetsRepository: SavedDatasetsRepository? = savedDatasetsRepository
@@ -306,7 +309,7 @@ class InventoryListViewModel(
             }
         }
         viewModelScope.launch {
-            org.edranor.omnix.data.repository.DatabaseSettingsEventBus.referenceItemEvents.collect {
+            appEventBus.referenceItemEvents.collect {
                 _state.update { it.copy(refreshTrigger = it.refreshTrigger + 1) }
             }
         }

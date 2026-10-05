@@ -26,6 +26,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import org.edranor.omnix.core.eventbus.AppEventBus
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
@@ -47,6 +48,7 @@ class CategoriesRepositoryImpl(
     private val databaseSettingsRepository: DatabaseSettingsRepository? = null,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val settingsRepository: org.edranor.omnix.domain.repository.SettingsRepository? = null,
+    private val appEventBus: AppEventBus = org.edranor.omnix.data.repository.DatabaseSettingsEventBus.defaultInstance,
 ) : CategoriesRepository {
     private val queries = database.collectiblesQueries
 
@@ -248,7 +250,7 @@ class CategoriesRepositoryImpl(
             finalDisplayName?.takeIf { it.isNotBlank() },
             id,
         )
-        org.edranor.omnix.data.repository.DatabaseSettingsEventBus.notifyCategoryUpdated(id)
+        appEventBus.notifyCategoryUpdated(id)
     }
 
     override fun updateCategorySchema(
@@ -352,6 +354,7 @@ fun CategoriesRepository(
     databaseSettingsRepository: DatabaseSettingsRepository? = null,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
     settingsRepository: org.edranor.omnix.domain.repository.SettingsRepository? = null,
+    appEventBus: AppEventBus = org.edranor.omnix.data.repository.DatabaseSettingsEventBus.defaultInstance,
 ): CategoriesRepository =
     CategoriesRepositoryImpl(
         database,
@@ -359,4 +362,5 @@ fun CategoriesRepository(
         databaseSettingsRepository,
         dispatcher,
         settingsRepository,
+        appEventBus,
     )
