@@ -216,7 +216,7 @@ class InventoryTopAppBarTest {
     }
 
     @Test
-    fun testInventoryTopAppBar_hidesChips_whenLessThanTwoSelectableItems() {
+    fun testInventoryTopAppBar_hidesCategoryAndCountry_whenSingleItem_butDisplaysSectionAndSet() {
         val sampleSet = CollectibleSetModel(id = "set-1", categoryId = "cat-1", name = "Wilding Definitives")
         val sampleCountry = org.edranor.omnix.feature.referencedata.domain.CountryModel(id = "c1", name = "Great Britain", code = "GB")
         val sampleSection =
@@ -263,7 +263,50 @@ class InventoryTopAppBarTest {
 
         composeTestRule.onNodeWithText("Inventory").assertIsDisplayed()
         composeTestRule.onNodeWithText("Great Britain").assertDoesNotExist()
-        composeTestRule.onNodeWithText("KGVI").assertDoesNotExist()
-        composeTestRule.onNodeWithText("Wilding Definitives").assertDoesNotExist()
+        composeTestRule.onNodeWithText("KGVI").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Wilding Definitives").assertIsDisplayed()
+    }
+
+    @Test
+    fun testInventoryTopAppBar_hidesSectionAndSetChips_whenEmpty() {
+        val sampleCountry = org.edranor.omnix.feature.referencedata.domain.CountryModel(id = "c1", name = "Great Britain", code = "GB")
+
+        composeTestRule.setContent {
+            InventoryTopAppBar(
+                categories = listOf(CategoryModel(id = "cat-1", name = "Stamps")),
+                activeCategoryId = "cat-1",
+                savedDatasets = emptyList(),
+                searchQuery = "",
+                sortQuery = "",
+                totalCount = 10L,
+                customTools = emptyList(),
+                onOpenDrawer = {},
+                onQuickSwitch = {},
+                onSetActiveCategory = {},
+                onSetSearchQuery = {},
+                onSetSortQuery = {},
+                onShowManageDatasets = {},
+                onShowSaveDataset = {},
+                onToggleSearchBar = {},
+                onToggleSortBar = {},
+                onToggleSettingsPanel = {},
+                onSetLayoutMode = {},
+                onShowBulkStatus = {},
+                onShowBulkTransferLocation = {},
+                onBulkAddToPageSet = {},
+                onExecuteBulkTool = {},
+                onShowBulkDelete = {},
+                collectibleSets = emptyList(),
+                selectedSetId = null,
+                countries = listOf(sampleCountry),
+                selectedCountryId = "c1",
+                catalogSections = emptyList(),
+                selectedSectionId = null,
+            )
+        }
+
+        composeTestRule.onNodeWithText("Inventory").assertIsDisplayed()
+        composeTestRule.onNodeWithText("All Sections").assertDoesNotExist()
+        composeTestRule.onNodeWithText("All Sets").assertDoesNotExist()
     }
 }

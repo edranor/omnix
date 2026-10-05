@@ -310,12 +310,7 @@ class CatalogViewModel(
                     }
                 }.collect { sections ->
                     reduce(CatalogAction.CatalogSectionsUpdated(sections))
-                    if (sections.size == 1) {
-                        val singleSection = sections.first()
-                        if (_state.value.selectedSectionId != singleSection.id) {
-                            handleSelectSection(singleSection)
-                        }
-                    } else if (sections.isEmpty()) {
+                    if (sections.isEmpty()) {
                         if (_state.value.selectedSectionId != null) {
                             handleSelectSection(null)
                         }

@@ -741,9 +741,22 @@ class InventoryListViewModelTest {
 
             assertEquals("cat_stamps", viewModel.state.value.activeCategoryId)
             assertEquals("co_gb", viewModel.state.value.selectedCountryId)
-            assertEquals("sec_1", viewModel.state.value.selectedSectionId)
+            // Section should NOT auto-default even when size == 1: remains null (All Sections)
+            kotlin.test.assertNull(viewModel.state.value.selectedSectionId)
             assertEquals("", viewModel.state.value.searchQuery)
             assertTrue(viewModel.state.value.searchChips.isEmpty())
+            assertEquals("country_id:\"co_gb\"", viewModel.getEffectiveSearchQuery())
+
+            // Explicitly selecting the section scopes the query
+            viewModel.selectSection(viewModel.state.value.catalogSections.first())
+            advanceUntilIdle()
+            assertEquals("sec_1", viewModel.state.value.selectedSectionId)
             assertEquals("country_id:\"co_gb\" AND section_id:\"sec_1\"", viewModel.getEffectiveSearchQuery())
+
+            // Deselecting back to All Sections clears scope and stays null without re-locking
+            viewModel.selectSection(null)
+            advanceUntilIdle()
+            kotlin.test.assertNull(viewModel.state.value.selectedSectionId)
+            assertEquals("country_id:\"co_gb\"", viewModel.getEffectiveSearchQuery())
         }
 }

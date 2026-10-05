@@ -266,55 +266,16 @@ def choose_file_dialog() -> str:
 def capture_mobile_photo() -> np.ndarray:
     """Launches the Omnix mobile bridge to capture and deskew a photo from smartphone."""
     try:
-        from fastapi import FastAPI
-        from pydantic import BaseModel
-        from omnix_bridge import start_bridge
-        from capture_image import process_image
-
-        bridge_app = FastAPI()
-        captured_img = [None]
-
-        class ImageData(BaseModel):
-            image_b64: str
-
-        # Import UI endpoint from capture_image
-        import capture_image
-        bridge_app.get("/")(capture_image.get_ui)
-        bridge_app.get("/tunnel_url")(capture_image.get_tunnel_url)
-
-        @bridge_app.post("/upload_b64")
-        async def upload_b64(data: ImageData):
-            try:
-                header, encoded = data.image_b64.split(",", 1)
-                raw_bytes = base64.b64decode(encoded)
-                deskewed = process_image(raw_bytes)
-                if deskewed is None:
-                    import cv2
-                    nparr = np.frombuffer(raw_bytes, np.uint8)
-                    deskewed = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
-                captured_img[0] = deskewed
-                if capture_image.ui_instance:
-                    capture_image.ui_instance.root.after(0, lambda: capture_image.ui_instance.set_status("Done! Matching..."))
-                    capture_image.ui_instance.root.after(500, capture_image.ui_instance.close)
-                return {"status": "ok"}
-            except Exception as e:
-                print(f"Error processing mobile upload: {e}", file=sys.stderr)
-                return {"status": "error", "message": str(e)}
-
-        server, thread, tunnel_process, ui = start_bridge(bridge_app)
-        capture_image.ui_instance = ui
-        ui.start()
-
-        server.should_exit = True
-        thread.join()
-
-        if isinstance(tunnel_process, list):
-            if len(tunnel_process) > 0 and tunnel_process[0]:
-                tunnel_process[0].kill()
-        elif tunnel_process:
-            tunnel_process.kill()
-
-        return captured_img[0]
+        from capture_image import capture_mobile_photo_to_file
+        captured_path = capture_mobile_photo_to_file()
+        if not captured_path or not os.path.exists(captured_path):
+            return None
+        img = cv2.imread(captured_path)
+        try:
+            os.remove(captured_path)
+        except Exception:
+            pass
+        return img
     except Exception as e:
         print(f"Mobile bridge error: {e}", file=sys.stderr)
         return None

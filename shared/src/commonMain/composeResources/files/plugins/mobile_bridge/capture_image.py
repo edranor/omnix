@@ -10,7 +10,7 @@ import base64
 import numpy as np
 import cv2
 import threading
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 from omnix_bridge import start_bridge
@@ -688,8 +688,8 @@ def get_ui():
     )
 
 @app.get("/tunnel_url")
-def get_tunnel_url():
-    url = getattr(app.state, "tunnel_url", None)
+def get_tunnel_url(request: Request = None):
+    url = (getattr(request.app.state, "tunnel_url", None) if request and hasattr(request, "app") else None) or getattr(app.state, "tunnel_url", None)
     return {"tunnel_url": url}
 
 @app.post("/upload_b64")

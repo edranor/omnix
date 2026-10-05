@@ -213,7 +213,7 @@ fun SetsScreen(
                                 },
                             )
                         }
-                        if (state.catalogSections.size > 1) {
+                        if (state.catalogSections.isNotEmpty()) {
                             val activeCat = state.categories.find { it.id == state.selectedCategoryId }
                             val activeCatName = activeCat?.displayName?.takeIf { it.isNotBlank() } ?: activeCat?.name
                             SectionSelectorChip(

@@ -377,7 +377,7 @@ class CatalogTopAppBarTest {
     }
 
     @Test
-    fun testCatalogTopAppBar_hidesChips_whenLessThanTwoSelectableItems() {
+    fun testCatalogTopAppBar_hidesCategoryAndCountry_whenSingleItem_butDisplaysSectionAndSet() {
         val sampleCategory =
             CategoryModel(id = "cat-1", name = "Stamps", code = "stamps", schemaDefinition = "[]", defaultCatalogId = null)
         val sampleCountry =
@@ -423,7 +423,53 @@ class CatalogTopAppBarTest {
 
         composeTestRule.onNodeWithText("Catalog").assertIsDisplayed()
         composeTestRule.onNodeWithText("Great Britain").assertDoesNotExist()
-        composeTestRule.onNodeWithText("KGVI").assertDoesNotExist()
-        composeTestRule.onNodeWithText("1935 Jubilee").assertDoesNotExist()
+        composeTestRule.onNodeWithText("KGVI").assertIsDisplayed()
+        composeTestRule.onNodeWithText("1935 Jubilee").assertIsDisplayed()
+    }
+
+    @Test
+    fun testCatalogTopAppBar_hidesSectionAndSetChips_whenEmpty() {
+        val sampleCategory =
+            CategoryModel(id = "cat-1", name = "Stamps", code = "stamps", schemaDefinition = "[]", defaultCatalogId = null)
+        val sampleCountry =
+            org.edranor.omnix.feature.referencedata.domain.CountryModel(id = "c-1", name = "Great Britain", code = "GB")
+
+        composeTestRule.setContent {
+            CatalogTopAppBar(
+                categories = listOf(sampleCategory),
+                activeCategoryId = "cat-1",
+                savedDatasets = emptyList(),
+                searchQuery = "",
+                sortQuery = "",
+                layoutMode = LayoutMode.TABLE,
+                totalCount = 10L,
+                showSettingsPanel = false,
+                showSearchBar = false,
+                showSortBar = false,
+                onOpenDrawer = {},
+                onQuickSwitch = {},
+                onSetActiveCategory = {},
+                onSetSearchQuery = {},
+                onSetSortQuery = {},
+                onSetLayoutMode = {},
+                onShowManageDatasetsDialog = {},
+                onShowSaveDatasetDialog = {},
+                onShowBulkDeleteDialog = {},
+                onSetShowSettingsPanel = {},
+                onSetShowSearchBar = {},
+                onSetShowSortBar = {},
+                onExportCsvClick = {},
+                countries = listOf(sampleCountry),
+                selectedCountryId = "c-1",
+                catalogSections = emptyList(),
+                selectedSectionId = null,
+                collectibleSets = emptyList(),
+                selectedSetId = null,
+            )
+        }
+
+        composeTestRule.onNodeWithText("Catalog").assertIsDisplayed()
+        composeTestRule.onNodeWithText("All Sections").assertDoesNotExist()
+        composeTestRule.onNodeWithText("All Sets").assertDoesNotExist()
     }
 }

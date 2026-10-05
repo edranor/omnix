@@ -46,7 +46,7 @@ def find_tkinter_python():
                 pass
     return None
 
-TK_SUBPROCESS_SCRIPT = """
+TK_SUBPROCESS_SCRIPT = r"""
 import sys, os, tkinter as tk, threading
 
 root = tk.Tk()

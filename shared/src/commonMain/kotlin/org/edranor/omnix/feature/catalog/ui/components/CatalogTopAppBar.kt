@@ -153,7 +153,7 @@ fun CatalogTopAppBar(
                     )
                 }
 
-                if (catalogSections.size > 1) {
+                if (catalogSections.isNotEmpty()) {
                     val activeCat = categories.find { it.id == activeCategoryId }
                     val activeCatName = activeCat?.displayName?.takeIf { it.isNotBlank() } ?: activeCat?.name
                     SectionSelectorChip(
@@ -169,7 +169,7 @@ fun CatalogTopAppBar(
                     )
                 }
 
-                if (collectibleSets.size > 1) {
+                if (collectibleSets.isNotEmpty()) {
                     SetSelectorChip(
                         collectibleSets = collectibleSets,
                         selectedSetId = selectedSetId,

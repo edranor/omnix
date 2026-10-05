@@ -20,7 +20,7 @@ if str(MOBILE_BRIDGE_DIR) not in sys.path:
     sys.path.insert(0, str(MOBILE_BRIDGE_DIR))
 
 from capture_image import process_image, get_ui, upload_b64, ImageData, capture_mobile_photo_to_file
-from omnix_bridge import generate_dual_qr, find_tkinter_python, BridgeUI, find_available_port
+from omnix_bridge import generate_dual_qr, find_tkinter_python, BridgeUI, find_available_port, TK_SUBPROCESS_SCRIPT
 
 class TestMobileBridgeCapture(unittest.TestCase):
     def test_process_image_invalid_bytes(self):
@@ -186,8 +186,54 @@ class TestMobileBridgeCapture(unittest.TestCase):
         """Validates that BridgeUI initializes properly with working tkinter and can update without concealing QR."""
         ui = BridgeUI()
         self.assertIsNotNone(ui)
+        if ui.is_subprocess:
+            import time
+            time.sleep(0.3)
+            self.assertIsNone(ui.tk_proc.poll(), "Tkinter subprocess should remain alive without SyntaxError")
         ui.set_status("Testing Status Update")
         ui.close()
+
+    def test_tk_subprocess_script_syntax_validity(self):
+        """Regression test: TK_SUBPROCESS_SCRIPT must be a raw string without unterminated string literals when passed to python -c."""
+        import subprocess
+        py_tk = find_tkinter_python()
+        if not py_tk:
+            return
+        # Launch with stdin that immediately sends QUIT
+        proc = subprocess.Popen(
+            [py_tk, "-c", TK_SUBPROCESS_SCRIPT],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True
+        )
+        stdout, stderr = proc.communicate(input="QUIT\n", timeout=5)
+        self.assertNotIn("SyntaxError", stderr)
+        self.assertEqual(proc.returncode, 0, f"Subprocess failed with: {stderr}")
+
+    def test_image_search_bridge_capture_mobile_photo(self):
+        """Regression test: capture_mobile_photo delegates to capture_mobile_photo_to_file and cleans up."""
+        from unittest.mock import patch
+        import tempfile
+        from image_search_bridge import capture_mobile_photo
+
+        # 1. Success case: image file returned, loaded as ndarray, temp file deleted
+        temp_img = tempfile.NamedTemporaryFile(suffix=".jpg", delete=False)
+        temp_img_path = temp_img.name
+        temp_img.close()
+        dummy = np.full((50, 50, 3), 100, dtype=np.uint8)
+        cv2.imwrite(temp_img_path, dummy)
+
+        with patch("capture_image.capture_mobile_photo_to_file", return_value=temp_img_path):
+            img = capture_mobile_photo()
+            self.assertIsNotNone(img)
+            self.assertEqual(img.shape, (50, 50, 3))
+            self.assertFalse(os.path.exists(temp_img_path), "Temporary capture file should be removed after read")
+
+        # 2. Cancel case: None returned
+        with patch("capture_image.capture_mobile_photo_to_file", return_value=None):
+            img = capture_mobile_photo()
+            self.assertIsNone(img)
 
     def test_find_available_port(self):
         """Validates that find_available_port returns a valid integer port >= 8000."""

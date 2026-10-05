@@ -279,12 +279,7 @@ class InventoryListViewModel(
                     }
                 }.collect { sections ->
                     _state.update { it.copy(catalogSections = sections) }
-                    if (sections.size == 1) {
-                        val singleSection = sections.first()
-                        if (_state.value.selectedSectionId != singleSection.id) {
-                            processIntent(InventoryListViewModel.Intent.SelectSection(singleSection))
-                        }
-                    } else if (sections.isEmpty()) {
+                    if (sections.isEmpty()) {
                         if (_state.value.selectedSectionId != null) {
                             processIntent(InventoryListViewModel.Intent.SelectSection(null))
                         }
