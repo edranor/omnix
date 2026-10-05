@@ -64,6 +64,7 @@ class PageSetExportImportTest {
     private lateinit var savedDatasetsRepository: SavedDatasetsRepository
     private lateinit var pageSetExporter: PageSetExporter
     private lateinit var pageSetImporter: PageSetImporter
+    private lateinit var appEventBus: org.edranor.omnix.core.eventbus.AppEventBus
 
     @BeforeTest
     fun setup() {
@@ -120,6 +121,7 @@ class PageSetExportImportTest {
                 savedDatasetsRepository = savedDatasetsRepository,
             )
 
+        appEventBus = org.edranor.omnix.core.eventbus.DefaultAppEventBus()
         pageSetImporter =
             PageSetImporter(
                 pageSetRepository = pageSetRepository,
@@ -127,6 +129,7 @@ class PageSetExportImportTest {
                 omnixJsonImporter = omnixJsonImporter,
                 savedDatasetsRepository = savedDatasetsRepository,
                 imageRepository = imageRepository,
+                appEventBus = appEventBus,
             )
     }
 
@@ -1146,7 +1149,7 @@ class PageSetExportImportTest {
             var eventReceived = false
             val collectJob =
                 launch(UnconfinedTestDispatcher()) {
-                    org.edranor.omnix.data.repository.DatabaseSettingsEventBus.referenceItemEvents.collect {
+                    appEventBus.referenceItemEvents.collect {
                         eventReceived = true
                     }
                 }

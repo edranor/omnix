@@ -824,12 +824,16 @@ class InventoryListViewModel(
                 )
             is Intent.DeleteInventoryItem -> deleteInventoryItem(intent.id, intent.onSuccess, intent.onError)
             is Intent.ExcludeFromView -> {
-                val newQuery = org.edranor.omnix.domain.query.QueryExclusionHelper.appendExclusion(_state.value.searchQuery, intent.itemId)
-                processIntent(Intent.SetSearchQuery(newQuery))
+                _state.update { current ->
+                    val newQuery = org.edranor.omnix.domain.query.QueryExclusionHelper.appendExclusion(current.searchQuery, intent.itemId)
+                    reduce(current, Action.SearchQueryUpdated(newQuery))
+                }
             }
             is Intent.UndoExcludeFromView -> {
-                val newQuery = org.edranor.omnix.domain.query.QueryExclusionHelper.removeExclusion(_state.value.searchQuery, intent.itemId)
-                processIntent(Intent.SetSearchQuery(newQuery))
+                _state.update { current ->
+                    val newQuery = org.edranor.omnix.domain.query.QueryExclusionHelper.removeExclusion(current.searchQuery, intent.itemId)
+                    reduce(current, Action.SearchQueryUpdated(newQuery))
+                }
             }
             is Intent.DeleteAllMatchingItems -> deleteAllMatchingItems(intent.onSuccess, intent.onError)
             is Intent.BulkUpdateStatus -> bulkUpdateStatus(intent.status, intent.onSuccess, intent.onError)

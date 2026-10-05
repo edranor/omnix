@@ -39,6 +39,17 @@ import org.edranor.omnix.theme.Dimens
 
 private val EDIT_ITEM_TABS = listOf("Details", "Images", "Catalogs", "Tags", "Variants")
 
+private val ID_FIELDS = setOf("item uuid", "item_uuid", "item id", "item_id", "id", "uuid")
+
+private val SOURCE_ID_FIELDS =
+    setOf(
+        "data source item id", "data_source_item_id", "data source id", "data_source_id",
+        "source id", "source_id", "source_ref", "source ref", "sourceid", "sourceref",
+    )
+
+private val HARDCODED_READ_ONLY_KEYS =
+    listOf("Colnect ID", "url", "Stamp ID", "Coin ID", "Banknote ID", "DataSource", "Data Source", "Source", "data_source.name")
+
 /**
  * A dialog screen for creating or editing a reference item in the catalog.
  * It provides tabs for editing standard properties, dynamic category-specific details,
@@ -162,19 +173,11 @@ fun EditItemDialog(
             }
             // Add any missing fields from validation rules that should be in editor
             validationRules.forEach { rule ->
-                val isIdField = rule.core_mapping == "id" || rule.name.lowercase() in listOf("item uuid", "item_uuid", "item id", "item_id", "id", "uuid")
+                val isIdField = rule.core_mapping == "id" || rule.name.lowercase() in ID_FIELDS
                 if (!rule.ignored && !isIdField) {
                     val isSourceIdField =
-                        rule.name.removePrefix("fix_").removePrefix("dyn_").lowercase() in
-                            listOf(
-                                "data source item id", "data_source_item_id", "data source id", "data_source_id",
-                                "source id", "source_id", "source_ref", "source ref", "sourceid", "sourceref",
-                            ) ||
-                            rule.core_mapping?.removePrefix("fix_")?.removePrefix("dyn_")?.lowercase() in
-                            listOf(
-                                "data source item id", "data_source_item_id", "data source id", "data_source_id",
-                                "source_ref", "source id", "source_id", "source ref", "sourceid", "sourceref",
-                            )
+                        rule.name.removePrefix("fix_").removePrefix("dyn_").lowercase() in SOURCE_ID_FIELDS ||
+                            rule.core_mapping?.removePrefix("fix_")?.removePrefix("dyn_")?.lowercase() in SOURCE_ID_FIELDS
                     if (isSourceIdField) {
                         val sourceVal = org.edranor.omnix.feature.catalog.domain.CoreFieldResolver.resolveSourceRef(item)
                         if (sourceVal.isNotBlank()) {
@@ -234,11 +237,9 @@ fun EditItemDialog(
 
     val readOnlyKeys =
         remember(validationRules) {
-            val hardcoded =
-                listOf("Colnect ID", "url", "Stamp ID", "Coin ID", "Banknote ID", "DataSource", "Data Source", "Source", "data_source.name")
             val fromSchema = validationRules.filter { it.read_only }.map { it.name }
             val aliases = validationRules.filter { it.read_only }.flatMap { it.import_aliases ?: emptyList() }
-            (hardcoded + fromSchema + aliases).distinct()
+            (HARDCODED_READ_ONLY_KEYS + fromSchema + aliases).distinct()
         }
 
     val tabs = EDIT_ITEM_TABS
@@ -362,16 +363,17 @@ fun EditItemDialog(
             color = MaterialTheme.colorScheme.background,
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
+                val colorScheme = MaterialTheme.colorScheme
+                val headerGradientColors =
+                    remember(colorScheme.primaryContainer, colorScheme.surfaceVariant) {
+                        listOf(colorScheme.primaryContainer, colorScheme.surfaceVariant)
+                    }
                 // Header
                 Row(
                     modifier =
                         Modifier.fillMaxWidth().height(64.dp).background(
                             androidx.compose.ui.graphics.Brush.horizontalGradient(
-                                colors =
-                                    listOf(
-                                        MaterialTheme.colorScheme.primaryContainer,
-                                        MaterialTheme.colorScheme.surfaceVariant,
-                                    ),
+                                colors = headerGradientColors,
                             ),
                         ).padding(horizontal = Dimens.paddingLarge),
                     horizontalArrangement = Arrangement.SpaceBetween,

@@ -24,6 +24,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -179,7 +180,7 @@ class CategoriesViewModel(
     }
 
     private fun updateState(action: Action) {
-        _state.value = reduce(_state.value, action)
+        _state.update { reduce(it, action) }
     }
 
     /** Clears the current application error. */

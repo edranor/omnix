@@ -86,7 +86,7 @@ actual fun rememberImagePickerLauncher(onImagePicked: (ByteArray) -> Unit): () -
                             if (data != null) {
                                 onImagePicked(data.toByteArray())
                             } else {
-                                println("Failed to read image data from URL: $url")
+                                org.edranor.omnix.core.logging.OmnixLogger.w("ImagePicker", "Failed to read image data from URL: $url")
                             }
                         } finally {
                             if (isSecure) {

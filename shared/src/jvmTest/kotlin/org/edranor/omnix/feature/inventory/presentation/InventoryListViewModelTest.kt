@@ -777,4 +777,29 @@ class InventoryListViewModelTest {
 
             assertTrue(viewModel.state.value.currentPage in 1..100)
         }
+
+    @Test
+    fun testConcurrentExclusionsAreAtomic() =
+        runTest {
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+
+            val itemIds = (1..20).map { "item-$it" }
+            val jobs =
+                itemIds.map { id ->
+                    launch {
+                        viewModel.processIntent(InventoryListViewModel.Intent.ExcludeFromView(id))
+                    }
+                }
+            jobs.forEach { it.join() }
+            advanceUntilIdle()
+
+            val finalQuery = viewModel.state.value.searchQuery
+            itemIds.forEach { id ->
+                assertTrue(
+                    finalQuery.contains("'$id'"),
+                    "Query '$finalQuery' must contain exclusion for $id",
+                )
+            }
+        }
 }

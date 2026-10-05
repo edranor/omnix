@@ -115,4 +115,31 @@ class AppEventBusTest {
                 DatabaseSettingsEventBus.defaultInstance = oldBus
             }
         }
+
+    @Test
+    fun testConcurrentNotifications() =
+        runTest {
+            val testDispatcher = StandardTestDispatcher(testScheduler)
+            val bus = DefaultAppEventBus()
+
+            val categoryIds = mutableListOf<String>()
+            val job =
+                launch(testDispatcher) {
+                    bus.categoryEvents.collect { categoryIds.add(it) }
+                }
+            testScheduler.runCurrent()
+
+            val jobs =
+                (1..50).map { i ->
+                    launch(testDispatcher) {
+                        bus.notifyCategoryUpdated("cat-$i")
+                    }
+                }
+            jobs.forEach { it.join() }
+            testScheduler.advanceUntilIdle()
+
+            // Due to buffer capacity (10), at least some events must be delivered without exceptions
+            kotlin.test.assertTrue(categoryIds.isNotEmpty())
+            job.cancel()
+        }
 }

@@ -75,7 +75,7 @@ object VisualPreviewLayoutEngine {
         rowSlots: List<VisualPreviewRowSlot>,
         rowCentersY: List<Double>,
     ): VisualPreviewRowSlot? {
-        if (rowSlots.isEmpty() || rowCentersY.isEmpty()) return null
+        if (pointerYMm.isNaN() || rowSlots.isEmpty() || rowCentersY.isEmpty()) return null
         val n = rowCentersY.size
         return when {
             pointerYMm < rowCentersY[0] -> rowSlots[0]
@@ -101,6 +101,7 @@ object VisualPreviewLayoutEngine {
         rowLayoutInfos: List<VisualPreviewRowLayoutInfo>,
         usableHeight: Double,
     ): VisualPreviewNewRowSlot? {
+        if (pointerYMm.isNaN() || usableHeight.isNaN()) return null
         if (rowLayoutInfos.isEmpty()) {
             return VisualPreviewNewRowSlot(
                 targetRowIndex = 0,
@@ -110,30 +111,38 @@ object VisualPreviewLayoutEngine {
 
         val n = rowLayoutInfos.size
         val centers = rowLayoutInfos.map { it.yMm + (it.heightMm / 2.0) }
+        val minTop = 0.5
+        val maxBottom = (usableHeight - 1.0).coerceAtLeast(minTop)
 
         return when {
             pointerYMm < centers[0] -> {
                 VisualPreviewNewRowSlot(
                     targetRowIndex = 0,
-                    indicatorYMm = (rowLayoutInfos[0].yMm - 1.0).coerceAtLeast(0.5),
+                    indicatorYMm = (rowLayoutInfos[0].yMm - 1.0).coerceAtLeast(minTop),
                 )
             }
             pointerYMm >= centers[n - 1] -> {
                 val last = rowLayoutInfos[n - 1]
                 VisualPreviewNewRowSlot(
                     targetRowIndex = n,
-                    indicatorYMm = (last.yMm + last.heightMm + 1.0).coerceAtMost(usableHeight - 1.0),
+                    indicatorYMm =
+                        (last.yMm + last.heightMm + 1.0)
+                            .coerceAtMost(maxBottom)
+                            .coerceAtLeast(minTop),
                 )
             }
             else -> {
                 var selectedIdx = n
-                var selectedY = (rowLayoutInfos.last().yMm + rowLayoutInfos.last().heightMm + 1.0).coerceAtMost(usableHeight - 1.0)
+                var selectedY =
+                    (rowLayoutInfos.last().yMm + rowLayoutInfos.last().heightMm + 1.0)
+                        .coerceAtMost(maxBottom)
+                        .coerceAtLeast(minTop)
                 for (i in 0 until n - 1) {
                     if (pointerYMm >= centers[i] && pointerYMm < centers[i + 1]) {
                         selectedIdx = i + 1
                         val prevBottom = rowLayoutInfos[i].yMm + rowLayoutInfos[i].heightMm
                         val nextTop = rowLayoutInfos[i + 1].yMm
-                        selectedY = (prevBottom + nextTop) / 2.0
+                        selectedY = ((prevBottom + nextTop) / 2.0).coerceAtLeast(minTop)
                         break
                     }
                 }
@@ -153,7 +162,7 @@ object VisualPreviewLayoutEngine {
         pointerYMm: Double,
         rowInfos: List<VisualPreviewRowInfo>,
     ): VisualPreviewSlot? {
-        if (rowInfos.isEmpty()) return null
+        if (pointerXMm.isNaN() || pointerYMm.isNaN() || rowInfos.isEmpty()) return null
         val targetRow =
             rowInfos.minByOrNull { rowInfo ->
                 val rowCenterY = rowInfo.yMm + (rowInfo.heightMm / 2.0)

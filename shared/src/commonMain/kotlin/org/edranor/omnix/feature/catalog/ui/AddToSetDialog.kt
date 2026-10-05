@@ -126,7 +126,7 @@ fun AddToSetDialog(
                             modifier =
                                 Modifier
                                     .menuAnchor(
-                                        type = androidx.compose.material3.MenuAnchorType.PrimaryNotEditable,
+                                        type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
                                     )
                                     .fillMaxWidth(),
                         )

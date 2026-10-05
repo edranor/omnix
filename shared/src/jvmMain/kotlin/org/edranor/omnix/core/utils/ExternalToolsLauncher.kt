@@ -17,6 +17,7 @@
 
 package org.edranor.omnix.core.utils
 
+import org.edranor.omnix.core.logging.OmnixLogger
 import java.awt.Desktop
 import java.io.File
 import java.net.URI
@@ -58,7 +59,7 @@ actual class ExternalToolsLauncher {
             file.writeText(textToWrite)
             true
         } catch (e: Exception) {
-            e.printStackTrace()
+            OmnixLogger.e("ExternalToolsLauncher", "Failed to create template $filename", e)
             false
         }
     }
@@ -74,7 +75,7 @@ actual class ExternalToolsLauncher {
             file.writeText(BuiltInTemplates.FACTORY_DEFAULT_TEMPLATE)
             true
         } catch (e: Exception) {
-            e.printStackTrace()
+            OmnixLogger.e("ExternalToolsLauncher", "Failed to reset default template", e)
             false
         }
     }
@@ -223,7 +224,7 @@ actual class ExternalToolsLauncher {
                 }
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            OmnixLogger.e("ExternalToolsLauncher", "Failed to open file $filePath", e)
             false
         }
     }
@@ -304,7 +305,7 @@ actual class ExternalToolsLauncher {
                 false
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            OmnixLogger.e("ExternalToolsLauncher", "Failed to open url $url", e)
             false
         }
     }
@@ -339,7 +340,7 @@ actual class ExternalToolsLauncher {
             ProcessRegistry.register(process)
             true
         } catch (e: Exception) {
-            e.printStackTrace()
+            OmnixLogger.e("ExternalToolsLauncher", "Failed to launch command $executable", e)
             false
         }
     }
@@ -398,7 +399,7 @@ actual class ExternalToolsLauncher {
                 ProcessRegistry.unregister(process)
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            OmnixLogger.e("ExternalToolsLauncher", "Failed to execute plugin $executable", e)
             null
         }
     }

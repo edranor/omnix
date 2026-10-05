@@ -211,7 +211,7 @@ class AppOrchestrator(
         val exportDir = getExportLocation()
         val destFile = File(exportDir, defaultName)
         destFile.writeText(content)
-        println("Exported CSV to ${destFile.absolutePath}")
+        org.edranor.omnix.core.logging.OmnixLogger.i("AppOrchestrator", "Exported CSV to ${destFile.absolutePath}")
         return destFile.absolutePath
     }
 
@@ -235,7 +235,7 @@ class AppOrchestrator(
 
         if (sourceFile.exists()) {
             sourceFile.copyTo(destFile, overwrite = true)
-            println("Database backed up to ${destFile.absolutePath}")
+            org.edranor.omnix.core.logging.OmnixLogger.i("AppOrchestrator", "Database backed up to ${destFile.absolutePath}")
             val eventBus = org.koin.core.context.GlobalContext.getOrNull()?.getOrNull<org.edranor.omnix.core.events.OmnixEventBus>()
             eventBus?.emit(
                 org.edranor.omnix.core.events.OmnixEvent.DatabaseBackupCompleted(
@@ -294,7 +294,7 @@ class AppOrchestrator(
             val destFile = File(dbDir, dbName)
             if (sourceFile.exists()) {
                 sourceFile.copyTo(destFile, overwrite = true)
-                println("Database restored from ${sourceFile.absolutePath}")
+                org.edranor.omnix.core.logging.OmnixLogger.i("AppOrchestrator", "Database restored from ${sourceFile.absolutePath}")
                 return true
             }
         }

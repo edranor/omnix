@@ -98,6 +98,12 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
     val tables = ReferenceDataTable.sortedTables
     var selectedTable by remember { mutableStateOf(tables.first()) }
 
+    val colorScheme = MaterialTheme.colorScheme
+    val gradientColors =
+        remember(colorScheme.primaryContainer, colorScheme.surfaceVariant) {
+            listOf(colorScheme.primaryContainer, colorScheme.surfaceVariant)
+        }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -113,11 +119,7 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                 modifier =
                     Modifier.background(
                         androidx.compose.ui.graphics.Brush.horizontalGradient(
-                            colors =
-                                listOf(
-                                    MaterialTheme.colorScheme.primaryContainer,
-                                    MaterialTheme.colorScheme.surfaceVariant,
-                                ),
+                            colors = gradientColors,
                         ),
                     ),
                 colors =

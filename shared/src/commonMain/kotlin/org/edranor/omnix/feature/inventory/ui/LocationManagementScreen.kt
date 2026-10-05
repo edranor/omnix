@@ -59,13 +59,15 @@ fun LocationEditor(
     var locationToDelete by remember { mutableStateOf<LocationModel?>(null) }
 
     val columns =
-        listOf(
-            org.edranor.omnix.ui.components.CrudColumn<LocationModel>("Name", 2f) { Text(it.fullPath ?: it.name) },
-            org.edranor.omnix.ui.components.CrudColumn<LocationModel>("Category", 1.5f) {
-                Text(it.categoryName ?: it.categoryId ?: "Global")
-            },
-            org.edranor.omnix.ui.components.CrudColumn<LocationModel>("Type", 1f) { Text(it.type) },
-        )
+        remember {
+            listOf(
+                org.edranor.omnix.ui.components.CrudColumn<LocationModel>("Name", 2f) { Text(it.fullPath ?: it.name) },
+                org.edranor.omnix.ui.components.CrudColumn<LocationModel>("Category", 1.5f) {
+                    Text(it.categoryName ?: it.categoryId ?: "Global")
+                },
+                org.edranor.omnix.ui.components.CrudColumn<LocationModel>("Type", 1f) { Text(it.type) },
+            )
+        }
 
     org.edranor.omnix.ui.components.CrudListEditor(
         title = "Manage Locations",

@@ -187,4 +187,25 @@ class VisualPreviewLayoutEngineTest {
         // Pointer near row 2 (Y = 70.0) and past element (X = 30.0 >= 20.0)
         assertEquals(row2Slots[1], VisualPreviewLayoutEngine.findInsertionSlot(30.0, 70.0, rows))
     }
+
+    @Test
+    fun testNanGuardsReturnNull() {
+        assertNull(VisualPreviewLayoutEngine.findRowInsertionSlot(Double.NaN, listOf(VisualPreviewRowSlot(0, 5.0)), listOf(10.0)))
+        assertNull(VisualPreviewLayoutEngine.findNewRowSlot(Double.NaN, emptyList(), usableHeight = 100.0))
+        assertNull(VisualPreviewLayoutEngine.findNewRowSlot(50.0, emptyList(), usableHeight = Double.NaN))
+        assertNull(VisualPreviewLayoutEngine.findInsertionSlot(Double.NaN, 50.0, emptyList()))
+        assertNull(VisualPreviewLayoutEngine.findInsertionSlot(50.0, Double.NaN, emptyList()))
+    }
+
+    @Test
+    fun testFindNewRowSlot_smallUsableHeightClampsSafely() {
+        val rowLayouts =
+            listOf(
+                VisualPreviewRowLayoutInfo(yMm = 1.0, heightMm = 5.0, firstElementIndexInElements = 0, lastElementIndexInElements = 1),
+            )
+        // Usable height <= 1.0 ensures indicator does not produce negative position
+        val slot = VisualPreviewLayoutEngine.findNewRowSlot(10.0, rowLayouts, usableHeight = 0.5)
+        assertNotNull(slot)
+        assertEquals(0.5, slot.indicatorYMm)
+    }
 }

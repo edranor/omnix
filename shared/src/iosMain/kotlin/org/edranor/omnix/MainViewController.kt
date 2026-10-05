@@ -89,7 +89,7 @@ fun checkpointDatabase() {
     try {
         iosDriver.execute(null, "PRAGMA wal_checkpoint(TRUNCATE);", 0)
     } catch (e: Exception) {
-        println("Error during WAL checkpoint: ${e.message}")
+        org.edranor.omnix.core.logging.OmnixLogger.e("MainViewController", "Error during WAL checkpoint: ${e.message}", e)
     }
 }
 
@@ -97,7 +97,7 @@ fun closeDatabase() {
     try {
         iosDriver.close()
     } catch (e: Exception) {
-        println("Error closing database: ${e.message}")
+        org.edranor.omnix.core.logging.OmnixLogger.e("MainViewController", "Error closing database: ${e.message}", e)
     }
 }
 
@@ -141,9 +141,12 @@ fun processImportedCsv(
             val jsImporter = org.edranor.omnix.importer.ColnectQuickJsImporter(jsonImporter)
             result = jsImporter.importCsv(content, fileName)
         }
-        println("Imported ${result.importedCount} items from $fileName. Errors: ${result.errors.size}")
+        org.edranor.omnix.core.logging.OmnixLogger.i(
+            "MainViewController",
+            "Imported ${result.importedCount} items from $fileName. Errors: ${result.errors.size}",
+        )
         if (result.errors.isNotEmpty()) {
-            println("First error: ${result.errors.first()}")
+            org.edranor.omnix.core.logging.OmnixLogger.w("MainViewController", "First error: ${result.errors.first()}")
         }
     }
 }

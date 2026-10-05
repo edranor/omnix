@@ -115,7 +115,8 @@ object OmnixLogger {
         val prefix = "[${level.name}] [$tag]"
         println("$prefix $message")
         throwable?.let { t ->
-            println("$prefix Exception: ${t::class.simpleName}: ${t.message}")
+            val exMsg = t.message?.takeIf { it.isNotBlank() }?.let { ": $it" } ?: ""
+            println("$prefix Exception: ${t::class.simpleName}$exMsg")
         }
     }
 }

@@ -70,8 +70,9 @@ fun RenameDatasetDialog(
     }
 
     val handleSave = {
-        if (renameText.isNotBlank()) {
-            onRenameConfirm(datasetToRename!!, renameText.trim())
+        val target = datasetToRename
+        if (target != null && renameText.isNotBlank()) {
+            onRenameConfirm(target, renameText.trim())
         }
     }
 

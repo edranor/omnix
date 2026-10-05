@@ -49,7 +49,7 @@ class PebbleTemplateEngine : TemplateEngine {
             compiledTemplate.evaluate(writer, context)
             writer.toString()
         } catch (e: Exception) {
-            e.printStackTrace()
+            org.edranor.omnix.core.logging.OmnixLogger.e("PebbleTemplateEngine", "Error rendering template", e)
             "Error rendering template: ${e.message}\n\n$templateContent"
         }
     }
