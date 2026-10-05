@@ -24,10 +24,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
@@ -35,6 +35,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -163,6 +165,7 @@ private fun CreateEditCountryGroupDialog(
     onDismissRequest: () -> Unit,
     onSave: (CountryGroupModel) -> Unit,
 ) {
+    var selectedTabIndex by remember { mutableStateOf(0) }
     var name by remember(initialGroup) { mutableStateOf(initialGroup?.name ?: "") }
     var displayName by remember(initialGroup) { mutableStateOf(initialGroup?.displayName ?: "") }
     var code by remember(initialGroup) { mutableStateOf(initialGroup?.code ?: "") }
@@ -188,126 +191,183 @@ private fun CreateEditCountryGroupDialog(
 
     AlertDialog(
         onDismissRequest = onDismissRequest,
+        modifier = Modifier.widthIn(min = 520.dp, max = 640.dp).fillMaxWidth(0.9f),
         title = {
             Text(if (initialGroup == null) "New Country Group" else "Edit Country Group")
         },
         text = {
             Column(
-                modifier = Modifier.fillMaxWidth().heightIn(max = 500.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 400.dp, max = 540.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Group Name *") },
-                    singleLine = true,
+                PrimaryTabRow(
+                    selectedTabIndex = selectedTabIndex,
                     modifier = Modifier.fillMaxWidth(),
-                )
-
-                OutlinedTextField(
-                    value = displayName,
-                    onValueChange = { displayName = it },
-                    label = { Text("Display Name (Short Name)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-
-                OutlinedTextField(
-                    value = code,
-                    onValueChange = { code = it },
-                    label = { Text("Code (Optional)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-
-                OutlinedTextField(
-                    value = description,
-                    onValueChange = { description = it },
-                    label = { Text("Description (Optional)") },
-                    maxLines = 2,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = "Member Countries (${selectedCountryIds.size} selected)",
-                        style = MaterialTheme.typography.titleSmall,
+                    Tab(
+                        selected = selectedTabIndex == 0,
+                        onClick = { selectedTabIndex = 0 },
+                        text = { Text("Details") },
                     )
-                    Row {
-                        TextButton(
-                            onClick = {
-                                selectedCountryIds =
-                                    selectedCountryIds + filteredCountries.map { it.id }.toSet()
-                            },
-                        ) {
-                            Text("Select Filtered")
-                        }
-                        TextButton(
-                            onClick = { selectedCountryIds = emptySet() },
-                        ) {
-                            Text("Clear")
-                        }
-                    }
+                    Tab(
+                        selected = selectedTabIndex == 1,
+                        onClick = { selectedTabIndex = 1 },
+                        text = { Text("Members (${selectedCountryIds.size})") },
+                    )
                 }
 
-                OutlinedTextField(
-                    value = countrySearchQuery,
-                    onValueChange = { countrySearchQuery = it },
-                    placeholder = { Text("Filter countries...") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .weight(1f, fill = false)
-                            .heightIn(max = 240.dp),
-                ) {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxWidth(),
+                if (selectedTabIndex == 0) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        items(filteredCountries, key = { it.id }) { country ->
-                            val isSelected = selectedCountryIds.contains(country.id)
-                            Row(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            selectedCountryIds =
-                                                if (isSelected) {
-                                                    selectedCountryIds - country.id
-                                                } else {
-                                                    selectedCountryIds + country.id
-                                                }
-                                        }
-                                        .padding(vertical = 4.dp, horizontal = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Checkbox(
-                                    checked = isSelected,
-                                    onCheckedChange = { checked ->
+                        OutlinedTextField(
+                            value = name,
+                            onValueChange = { name = it },
+                            label = { Text("Group Name *") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+
+                        OutlinedTextField(
+                            value = displayName,
+                            onValueChange = { displayName = it },
+                            label = { Text("Display Name (Short Name)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+
+                        OutlinedTextField(
+                            value = code,
+                            onValueChange = { code = it },
+                            label = { Text("Code (Optional)") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+
+                        OutlinedTextField(
+                            value = description,
+                            onValueChange = { description = it },
+                            label = { Text("Description (Optional)") },
+                            minLines = 3,
+                            maxLines = 5,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "${filteredCountries.size} of ${countries.size} countries shown",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                TextButton(
+                                    onClick = {
                                         selectedCountryIds =
-                                            if (checked) {
-                                                selectedCountryIds + country.id
-                                            } else {
-                                                selectedCountryIds - country.id
-                                            }
+                                            selectedCountryIds + filteredCountries.map { it.id }.toSet()
                                     },
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                val label = country.displayName?.takeIf { it.isNotBlank() } ?: country.name
-                                Text(
-                                    text = if (country.code.isNullOrBlank()) label else "$label (${country.code})",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
+                                    enabled = filteredCountries.isNotEmpty(),
+                                ) {
+                                    Text("Select Filtered")
+                                }
+                                TextButton(
+                                    onClick = {
+                                        val filteredIds = filteredCountries.map { it.id }.toSet()
+                                        selectedCountryIds = selectedCountryIds - filteredIds
+                                    },
+                                    enabled = selectedCountryIds.isNotEmpty(),
+                                ) {
+                                    Text("Deselect Filtered")
+                                }
+                                TextButton(
+                                    onClick = { selectedCountryIds = emptySet() },
+                                    enabled = selectedCountryIds.isNotEmpty(),
+                                ) {
+                                    Text("Clear All")
+                                }
+                            }
+                        }
+
+                        OutlinedTextField(
+                            value = countrySearchQuery,
+                            onValueChange = { countrySearchQuery = it },
+                            placeholder = { Text("Search countries by name or code...") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f),
+                        ) {
+                            if (filteredCountries.isEmpty()) {
+                                Box(
+                                    modifier = Modifier.fillMaxWidth().padding(32.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text =
+                                            if (countrySearchQuery.isBlank()) {
+                                                "No countries available"
+                                            } else {
+                                                "No countries matching \"$countrySearchQuery\""
+                                            },
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            } else {
+                                LazyColumn(
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    items(filteredCountries, key = { it.id }) { country ->
+                                        val isSelected = selectedCountryIds.contains(country.id)
+                                        Row(
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .clickable {
+                                                        selectedCountryIds =
+                                                            if (isSelected) {
+                                                                selectedCountryIds - country.id
+                                                            } else {
+                                                                selectedCountryIds + country.id
+                                                            }
+                                                    }
+                                                    .padding(vertical = 4.dp, horizontal = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Checkbox(
+                                                checked = isSelected,
+                                                onCheckedChange = { checked ->
+                                                    selectedCountryIds =
+                                                        if (checked) {
+                                                            selectedCountryIds + country.id
+                                                        } else {
+                                                            selectedCountryIds - country.id
+                                                        }
+                                                },
+                                            )
+                                            Spacer(modifier = Modifier.width(8.dp))
+                                            val label = country.displayName?.takeIf { it.isNotBlank() } ?: country.name
+                                            Text(
+                                                text = if (country.code.isNullOrBlank()) label else "$label (${country.code})",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

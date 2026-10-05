@@ -19,14 +19,12 @@ package org.edranor.omnix.feature.referencedata.data
 
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
-import app.cash.sqldelight.coroutines.mapToOneOrNull
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import org.edranor.omnix.core.utils.generateUuidString
-import org.edranor.omnix.database.Country_group
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.referencedata.domain.CountryGroupModel
 import org.edranor.omnix.feature.referencedata.domain.repository.CountryGroupRepository
@@ -46,24 +44,46 @@ class CountryGroupRepositoryImpl(
     private val queries = database.collectiblesQueries
 
     override fun getAllGroups(): Flow<List<CountryGroupModel>> =
-        queries.getAllCountryGroups()
+        queries.getAllCountryGroupsWithMembers()
             .asFlow()
             .mapToList(dispatcher)
-            .map { groups ->
-                groups.map { group ->
-                    val members = queries.getMembersForCountryGroup(group.id).executeAsList()
-                    group.toDomainModel(members)
-                }
+            .map { rows ->
+                rows.groupBy { it.id }
+                    .values
+                    .map { groupRows ->
+                        val first = groupRows.first()
+                        val members = groupRows.mapNotNull { it.member_country_id }
+                        CountryGroupModel(
+                            id = first.id,
+                            name = first.name,
+                            displayName = first.display_name,
+                            code = first.code,
+                            description = first.description,
+                            memberCountryIds = members,
+                            createdAt = first.created_at,
+                        )
+                    }
             }
 
     override fun getGroupById(id: String): Flow<CountryGroupModel?> =
-        queries.getCountryGroupById(id)
+        queries.getCountryGroupWithMembersById(id)
             .asFlow()
-            .mapToOneOrNull(dispatcher)
-            .map { group ->
-                group?.let {
-                    val members = queries.getMembersForCountryGroup(it.id).executeAsList()
-                    it.toDomainModel(members)
+            .mapToList(dispatcher)
+            .map { rows ->
+                if (rows.isEmpty()) {
+                    null
+                } else {
+                    val first = rows.first()
+                    val members = rows.mapNotNull { it.member_country_id }
+                    CountryGroupModel(
+                        id = first.id,
+                        name = first.name,
+                        displayName = first.display_name,
+                        code = first.code,
+                        description = first.description,
+                        memberCountryIds = members,
+                        createdAt = first.created_at,
+                    )
                 }
             }
 
@@ -75,31 +95,35 @@ class CountryGroupRepositoryImpl(
     override suspend fun saveGroup(group: CountryGroupModel): String =
         withContext(dispatcher) {
             val id = if (group.id.isBlank()) generateUuidString() else group.id
-            val existing = queries.getCountryGroupById(id).executeAsOneOrNull()
-            if (existing != null) {
-                queries.updateCountryGroup(
-                    name = group.name,
-                    display_name = group.displayName?.takeIf { it.isNotBlank() },
-                    code = group.code,
-                    description = group.description,
-                    id = id,
-                )
-            } else {
-                queries.insertCountryGroup(
-                    id = id,
-                    name = group.name,
-                    display_name = group.displayName?.takeIf { it.isNotBlank() },
-                    code = group.code,
-                    description = group.description,
-                )
+            database.transactionWithResult {
+                val existing = queries.getCountryGroupById(id).executeAsOneOrNull()
+                if (existing != null) {
+                    queries.updateCountryGroup(
+                        name = group.name,
+                        display_name = group.displayName?.takeIf { it.isNotBlank() },
+                        code = group.code,
+                        description = group.description,
+                        id = id,
+                    )
+                } else {
+                    queries.insertCountryGroup(
+                        id = id,
+                        name = group.name,
+                        display_name = group.displayName?.takeIf { it.isNotBlank() },
+                        code = group.code,
+                        description = group.description,
+                    )
+                }
+                setGroupMembersInternal(id, group.memberCountryIds)
+                id
             }
-            setGroupMembersInternal(id, group.memberCountryIds)
-            id
         }
 
     override suspend fun deleteGroup(id: String): Unit =
         withContext(dispatcher) {
-            queries.deleteCountryGroup(id)
+            database.transaction {
+                queries.deleteCountryGroup(id)
+            }
         }
 
     override suspend fun setGroupMembers(
@@ -107,7 +131,9 @@ class CountryGroupRepositoryImpl(
         countryIds: List<String>,
     ): Unit =
         withContext(dispatcher) {
-            setGroupMembersInternal(groupId, countryIds)
+            database.transaction {
+                setGroupMembersInternal(groupId, countryIds)
+            }
         }
 
     private fun setGroupMembersInternal(
@@ -120,17 +146,6 @@ class CountryGroupRepositoryImpl(
         }
     }
 }
-
-private fun Country_group.toDomainModel(members: List<String>) =
-    CountryGroupModel(
-        id = id,
-        name = name,
-        displayName = display_name,
-        code = code,
-        description = description,
-        memberCountryIds = members,
-        createdAt = created_at,
-    )
 
 /**
  * Factory function creating a new [CountryGroupRepository] instance.

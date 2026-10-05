@@ -129,4 +129,34 @@ class CountryGroupsViewModelTest {
             viewModel.processIntent(CountryGroupsViewModel.Intent.CancelDeleteGroup)
             assertNull(viewModel.state.value.deletingGroup)
         }
+
+    @Test
+    fun testUpdateGroupMembersUpdatesGroupsFlow() =
+        runTest {
+            val group =
+                CountryGroupModel(
+                    id = "grp_vm_test",
+                    name = "VM Test Group",
+                    memberCountryIds = listOf("co_gb"),
+                )
+            viewModel.processIntent(CountryGroupsViewModel.Intent.SaveGroup(group))
+
+            val initialGroups = viewModel.groups.first()
+            assertEquals(1, initialGroups.size)
+            assertEquals(1, initialGroups[0].memberCountryIds.size)
+            assertEquals(listOf("co_gb"), initialGroups[0].memberCountryIds)
+
+            // Edit group: add member country
+            val updatedGroup =
+                group.copy(
+                    memberCountryIds = listOf("co_gb", "co_ca"),
+                )
+            viewModel.processIntent(CountryGroupsViewModel.Intent.SaveGroup(updatedGroup))
+
+            val updatedGroups = viewModel.groups.first()
+            assertEquals(1, updatedGroups.size)
+            assertEquals(2, updatedGroups[0].memberCountryIds.size)
+            assertTrue(updatedGroups[0].memberCountryIds.contains("co_gb"))
+            assertTrue(updatedGroups[0].memberCountryIds.contains("co_ca"))
+        }
 }

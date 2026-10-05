@@ -2139,9 +2139,36 @@ getAllCountryGroups:
 SELECT * FROM country_group
 ORDER BY name ASC;
 
+getAllCountryGroupsWithMembers:
+SELECT 
+    cg.id,
+    cg.name,
+    cg.display_name,
+    cg.code,
+    cg.description,
+    cg.created_at,
+    cgm.country_id AS member_country_id
+FROM country_group cg
+LEFT JOIN country_group_member cgm ON cg.id = cgm.group_id
+ORDER BY cg.name ASC, cgm.country_id ASC;
+
 getCountryGroupById:
 SELECT * FROM country_group
 WHERE id = ?;
+
+getCountryGroupWithMembersById:
+SELECT 
+    cg.id,
+    cg.name,
+    cg.display_name,
+    cg.code,
+    cg.description,
+    cg.created_at,
+    cgm.country_id AS member_country_id
+FROM country_group cg
+LEFT JOIN country_group_member cgm ON cg.id = cgm.group_id
+WHERE cg.id = ?
+ORDER BY cgm.country_id ASC;
 
 insertCountryGroup:
 INSERT OR REPLACE INTO country_group (id, name, display_name, code, description)

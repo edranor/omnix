@@ -19,6 +19,7 @@ package org.edranor.omnix.feature.referencedata.data
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.edranor.omnix.database.OmnixDatabase
@@ -149,5 +150,48 @@ class CountryGroupRepositoryTest {
 
             val auGroups = repository.getGroupIdsForCountry("co_au").first()
             assertEquals(listOf("grp_2"), auGroups)
+        }
+
+    @Test
+    fun testGetAllGroupsReactiveEmissionOnMemberChange() =
+        runTest {
+            val initial =
+                CountryGroupModel(
+                    id = "grp_react",
+                    name = "Reactive Group",
+                    memberCountryIds = listOf("co_gb"),
+                )
+            repository.saveGroup(initial)
+
+            val emissions = mutableListOf<List<CountryGroupModel>>()
+            val collectJob =
+                backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                    repository.getAllGroups().collect { emissions.add(it) }
+                }
+
+            assertEquals(1, emissions.size)
+            assertEquals(1, emissions.last()[0].memberCountryIds.size)
+            assertEquals(listOf("co_gb"), emissions.last()[0].memberCountryIds)
+
+            // Update only member countries (add and remove)
+            val updated =
+                initial.copy(
+                    memberCountryIds = listOf("co_ca", "co_au"),
+                )
+            repository.saveGroup(updated)
+
+            // Verify a new emission was triggered with updated member count and IDs
+            assertTrue(emissions.size >= 2)
+            val latest = emissions.last().first { it.id == "grp_react" }
+            assertEquals(2, latest.memberCountryIds.size)
+            assertEquals(listOf("co_au", "co_ca"), latest.memberCountryIds.sorted())
+
+            // Test setGroupMembers directly
+            repository.setGroupMembers("grp_react", listOf("co_us"))
+            val afterSetMembers = emissions.last().first { it.id == "grp_react" }
+            assertEquals(1, afterSetMembers.memberCountryIds.size)
+            assertEquals(listOf("co_us"), afterSetMembers.memberCountryIds)
+
+            collectJob.cancel()
         }
 }
