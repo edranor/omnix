@@ -221,7 +221,7 @@ fun DataTableRow(
                             var detectedAspectRatio by remember(refItem.id, refItem.primaryImage) {
                                 mutableStateOf<Float?>(null)
                             }
-                            val isWide = isBanknote || (detectedAspectRatio != null && detectedAspectRatio!! > 1.3f)
+                            val isWide = isBanknote || ((detectedAspectRatio ?: 0f) > 1.3f)
                             CatalogItemImage(
                                 item = refItem,
                                 onImageDropped = onImageDropped,

@@ -99,6 +99,14 @@ import org.edranor.omnix.feature.reports.domain.PageElementModel
 import org.edranor.omnix.feature.reports.domain.PageElementType
 import org.edranor.omnix.feature.reports.domain.PageModel
 import org.edranor.omnix.feature.reports.domain.PageSetModel
+import org.edranor.omnix.feature.reports.domain.VisualPreviewNewRowSlot
+import org.edranor.omnix.feature.reports.domain.VisualPreviewRowInfo
+import org.edranor.omnix.feature.reports.domain.VisualPreviewRowLayoutInfo
+import org.edranor.omnix.feature.reports.domain.VisualPreviewRowSlot
+import org.edranor.omnix.feature.reports.domain.VisualPreviewSlot
+import org.edranor.omnix.feature.reports.domain.findInsertionSlot
+import org.edranor.omnix.feature.reports.domain.findNewRowSlot
+import org.edranor.omnix.feature.reports.domain.findRowInsertionSlot
 import org.edranor.omnix.feature.reports.domain.wrapBoxText
 import org.edranor.omnix.feature.reports.presentation.ItemOwnershipInfo
 import org.edranor.omnix.ui.components.onPointerEvent
@@ -149,166 +157,6 @@ private data class VisualPreviewRow(
     val fontSizePt: Double,
     val lineBreakElement: PageElementModel? = null,
 )
-
-/**
- * Represents a potential drop insertion slot in a visual preview row.
- */
-internal data class VisualPreviewSlot(
-    val desiredInsertIndexInElements: Int,
-    val indicatorXMm: Double,
-    val indicatorYMm: Double,
-    val indicatorHeightMm: Double,
-)
-
-/**
- * Geometric metrics for an item row used to detect drop targets across spaces and gaps.
- */
-internal data class VisualPreviewRowInfo(
-    val yMm: Double,
-    val heightMm: Double,
-    val elementCentersX: List<Double>,
-    val slots: List<VisualPreviewSlot>,
-)
-
-/**
- * Geometric layout info for a page row used to compute vertical row insertion slots.
- */
-internal data class VisualPreviewRowLayoutInfo(
-    val yMm: Double,
-    val heightMm: Double,
-    val firstElementIndexInElements: Int,
-    val lastElementIndexInElements: Int,
-)
-
-/**
- * Represents a horizontal drop insertion slot between rows for row elements (PARAGRAPH, TEXT).
- */
-internal data class VisualPreviewRowSlot(
-    val desiredInsertIndexInElements: Int,
-    val indicatorYMm: Double,
-)
-
-/**
- * Resolves the closest row insertion slot based on pointer vertical position.
- */
-internal fun findRowInsertionSlot(
-    pointerYMm: Double,
-    rowSlots: List<VisualPreviewRowSlot>,
-    rowCentersY: List<Double>,
-): VisualPreviewRowSlot? {
-    if (rowSlots.isEmpty() || rowCentersY.isEmpty()) return null
-    val n = rowCentersY.size
-    return when {
-        pointerYMm < rowCentersY[0] -> rowSlots[0]
-        pointerYMm >= rowCentersY[n - 1] -> rowSlots.getOrElse(n) { rowSlots.last() }
-        else -> {
-            var selectedSlot = rowSlots.getOrElse(n) { rowSlots.last() }
-            for (i in 0 until n - 1) {
-                if (pointerYMm >= rowCentersY[i] && pointerYMm < rowCentersY[i + 1]) {
-                    selectedSlot = rowSlots.getOrElse(i + 1) { rowSlots.last() }
-                    break
-                }
-            }
-            selectedSlot
-        }
-    }
-}
-
-/**
- * Represents a drop target to place an element into a new standalone row.
- */
-internal data class VisualPreviewNewRowSlot(
-    val targetRowIndex: Int,
-    val indicatorYMm: Double,
-)
-
-/**
- * Resolves whether the pointer position corresponds to a new row drop insertion point.
- */
-internal fun findNewRowSlot(
-    pointerYMm: Double,
-    rowLayoutInfos: List<VisualPreviewRowLayoutInfo>,
-    usableHeight: Double,
-): VisualPreviewNewRowSlot? {
-    if (rowLayoutInfos.isEmpty()) {
-        return VisualPreviewNewRowSlot(
-            targetRowIndex = 0,
-            indicatorYMm = 2.0,
-        )
-    }
-
-    val n = rowLayoutInfos.size
-    val centers = rowLayoutInfos.map { it.yMm + (it.heightMm / 2.0) }
-
-    return when {
-        pointerYMm < centers[0] -> {
-            VisualPreviewNewRowSlot(
-                targetRowIndex = 0,
-                indicatorYMm = (rowLayoutInfos[0].yMm - 1.0).coerceAtLeast(0.5),
-            )
-        }
-        pointerYMm >= centers[n - 1] -> {
-            val last = rowLayoutInfos[n - 1]
-            VisualPreviewNewRowSlot(
-                targetRowIndex = n,
-                indicatorYMm = (last.yMm + last.heightMm + 1.0).coerceAtMost(usableHeight - 1.0),
-            )
-        }
-        else -> {
-            var selectedIdx = n
-            var selectedY = (rowLayoutInfos.last().yMm + rowLayoutInfos.last().heightMm + 1.0).coerceAtMost(usableHeight - 1.0)
-            for (i in 0 until n - 1) {
-                if (pointerYMm >= centers[i] && pointerYMm < centers[i + 1]) {
-                    selectedIdx = i + 1
-                    val prevBottom = rowLayoutInfos[i].yMm + rowLayoutInfos[i].heightMm
-                    val nextTop = rowLayoutInfos[i + 1].yMm
-                    selectedY = (prevBottom + nextTop) / 2.0
-                    break
-                }
-            }
-            VisualPreviewNewRowSlot(
-                targetRowIndex = selectedIdx,
-                indicatorYMm = selectedY,
-            )
-        }
-    }
-}
-
-/**
- * Resolves the closest insertion slot across rows based on pointer position.
- */
-internal fun findInsertionSlot(
-    pointerXMm: Double,
-    pointerYMm: Double,
-    rowInfos: List<VisualPreviewRowInfo>,
-): VisualPreviewSlot? {
-    if (rowInfos.isEmpty()) return null
-    val targetRow =
-        rowInfos.minByOrNull { rowInfo ->
-            val rowCenterY = rowInfo.yMm + (rowInfo.heightMm / 2.0)
-            kotlin.math.abs(rowCenterY - pointerYMm)
-        } ?: return null
-
-    val centers = targetRow.elementCentersX
-    val slots = targetRow.slots
-    if (centers.isEmpty() || slots.isEmpty()) return null
-
-    val n = centers.size
-    return when {
-        pointerXMm < centers[0] -> slots[0]
-        pointerXMm >= centers[n - 1] -> slots.getOrElse(n) { slots.last() }
-        else -> {
-            var selectedSlot = slots.getOrElse(n) { slots.last() }
-            for (i in 0 until n - 1) {
-                if (pointerXMm >= centers[i] && pointerXMm < centers[i + 1]) {
-                    selectedSlot = slots.getOrElse(i + 1) { slots.last() }
-                    break
-                }
-            }
-            selectedSlot
-        }
-    }
-}
 
 /**
  * Parses page width and height from template content if specified via ALBUM_PAGES_SIZE (w h).

@@ -678,10 +678,11 @@ private fun VisualMatchCard(
                 color = MaterialTheme.colorScheme.surfaceVariant,
                 tonalElevation = 2.dp,
             ) {
+                val bmp = matchBitmap
                 when {
-                    matchBitmap != null -> {
+                    bmp != null -> {
                         Image(
-                            bitmap = matchBitmap!!,
+                            bitmap = bmp,
                             contentDescription = match.title,
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Fit,

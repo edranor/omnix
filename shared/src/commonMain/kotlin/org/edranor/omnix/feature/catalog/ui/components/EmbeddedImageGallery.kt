@@ -91,9 +91,10 @@ fun EmbeddedImageGallery(
                             }
                         }
 
+                        val currentBitmap = loadedBitmap
                         val aspect =
-                            if (loadedBitmap != null && loadedBitmap!!.height > 0) {
-                                loadedBitmap!!.width.toFloat() / loadedBitmap!!.height.toFloat()
+                            if (currentBitmap != null && currentBitmap.height > 0) {
+                                currentBitmap.width.toFloat() / currentBitmap.height.toFloat()
                             } else {
                                 lastAspect
                             }
