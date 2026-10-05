@@ -22,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import org.edranor.omnix.feature.catalog.domain.CoreSchemaManager
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.feature.catalog.presentation.CatalogLayoutViewModel
 import org.edranor.omnix.feature.catalog.presentation.CatalogViewModel
@@ -32,6 +33,7 @@ import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 import org.edranor.omnix.feature.settings.presentation.SettingsViewModel
 import org.edranor.omnix.ui.navigation.AppDestination
 import org.edranor.omnix.ui.navigation.ItemDetailsSource
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -71,7 +73,6 @@ private fun InventoryItemDetailsRoute(
     onSearchInCatalog: ((String) -> Unit)? = null,
 ) {
     val inventoryViewModel = koinViewModel<InventoryListViewModel>()
-    val catalogViewModel = koinViewModel<CatalogViewModel>()
     val inventoryState by inventoryViewModel.state.collectAsState()
     val savedDatasets by inventoryViewModel.savedDatasets.collectAsState()
     val totalCount by inventoryViewModel.totalItems.collectAsState()
@@ -82,7 +83,6 @@ private fun InventoryItemDetailsRoute(
         onBack = onBack,
         onViewInInventory = onViewInInventory,
         onSearchInCatalog = onSearchInCatalog,
-        catalogViewModel = catalogViewModel,
         searchQuery = inventoryState.searchQuery,
         sortQuery = inventoryState.sortQuery,
         activeCategoryId = inventoryState.activeCategoryId,
@@ -117,7 +117,6 @@ private fun CatalogItemDetailsRoute(
         onBack = onBack,
         onViewInInventory = onViewInInventory,
         onSearchInCatalog = onSearchInCatalog,
-        catalogViewModel = catalogViewModel,
         searchQuery = catalogState.searchQuery,
         sortQuery = catalogState.sortQuery,
         activeCategoryId = catalogState.activeCategoryId,
@@ -134,7 +133,6 @@ private fun CatalogItemDetailsRoute(
 private fun ItemDetailsScreenContent(
     dest: AppDestination.ItemDetails,
     onBack: () -> Unit,
-    catalogViewModel: CatalogViewModel,
     searchQuery: String,
     sortQuery: String,
     activeCategoryId: String?,
@@ -145,6 +143,7 @@ private fun ItemDetailsScreenContent(
     databaseTotalItems: Long,
     onViewInInventory: ((inventoryItemId: String, categoryId: String?, searchQuery: String?) -> Unit)? = null,
     onSearchInCatalog: ((String) -> Unit)? = null,
+    coreSchemaManager: CoreSchemaManager = koinInject(),
 ) {
     val itemViewModel = koinViewModel<ItemDetailsViewModel>()
     val layoutViewModel = koinViewModel<CatalogLayoutViewModel>()
@@ -159,7 +158,7 @@ private fun ItemDetailsScreenContent(
     val showCatalogsAsTab = itemSettingsState.showCatalogsAsTab
     val showTagsAsTab = itemSettingsState.showTagsAsTab
 
-    val coreSchema = remember(catalogViewModel) { catalogViewModel.getCoreSchema() }
+    val coreSchema = remember(coreSchemaManager) { coreSchemaManager.getCoreSchema() }
 
     val itemState by itemViewModel.state.collectAsState()
 

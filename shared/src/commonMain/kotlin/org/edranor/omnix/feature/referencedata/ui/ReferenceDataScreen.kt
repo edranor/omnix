@@ -61,27 +61,30 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
- * The screen for managing application reference data.
+ * Supported reference data tables in the reference data management screen.
  *
- * It provides a split-pane layout with a list of tables on the left and
- * an editor for the selected table on the right. Supported editors include
- * Catalogs, Countries, Denominations, Categories, and Conditions.
+ * @property title The display title for the table in navigation and tabs.
  */
+enum class ReferenceDataTable(val title: String) {
+    CATEGORIES("Categories"),
+    CERTIFICATION_SERVICES("Certification Services"),
+    CONDITIONS("Conditions"),
+    COUNTRIES("Countries"),
+    COUNTRY_GROUPS("Country Groups"),
+    CURRENCIES("Currencies"),
+    DATA_SOURCES("Data Sources"),
+    DENOMINATIONS("Denominations"),
+    LOCATIONS("Locations"),
+    PUBLISHERS("Publishers"),
+    SECTIONS("Sections"),
+    ;
 
-private val REFERENCE_DATA_TABLES =
-    listOf(
-        "Publishers",
-        "Categories",
-        "Certification Services",
-        "Conditions",
-        "Countries",
-        "Country Groups",
-        "Currencies",
-        "Data Sources",
-        "Denominations",
-        "Locations",
-        "Sections",
-    ).sorted()
+    companion object {
+        val sortedTables: List<ReferenceDataTable> by lazy {
+            entries.sortedBy { it.title }
+        }
+    }
+}
 
 /**
  * Screen for managing system reference data tables (publishers, categories, countries, etc.).
@@ -92,7 +95,7 @@ private val REFERENCE_DATA_TABLES =
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 fun ReferenceDataScreen(onBack: () -> Unit) {
-    val tables = REFERENCE_DATA_TABLES
+    val tables = ReferenceDataTable.sortedTables
     var selectedTable by remember { mutableStateOf(tables.first()) }
 
     Scaffold(
@@ -140,7 +143,7 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                         modifier = Modifier.fillMaxWidth().padding(vertical = Dimens.paddingExtraSmall),
                     ) {
                         Text(
-                            table,
+                            table.title,
                             color = if (selectedTable == table) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.fillMaxWidth(),
                             textAlign = androidx.compose.ui.text.style.TextAlign.Start,
@@ -160,7 +163,7 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
             // Detail Pane (Right)
             Box(modifier = Modifier.weight(1f).fillMaxHeight().padding(Dimens.paddingMedium)) {
                 when (selectedTable) {
-                    "Publishers" -> {
+                    ReferenceDataTable.PUBLISHERS -> {
                         val vm: PublishersViewModel = koinViewModel()
                         val state by vm.state.collectAsState()
                         val catalogs by vm.catalogs.collectAsState(initial = emptyList())
@@ -182,7 +185,7 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                             onClearError = { vm.processIntent(PublishersViewModel.Intent.ClearError) },
                         )
                     }
-                    "Data Sources" -> {
+                    ReferenceDataTable.DATA_SOURCES -> {
                         val vm: DataSourcesViewModel = koinViewModel()
                         val state by vm.state.collectAsState()
                         val dataSources = state.dataSources
@@ -202,7 +205,7 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                             onClearError = { vm.processIntent(DataSourcesViewModel.Intent.ClearError) },
                         )
                     }
-                    "Countries" -> {
+                    ReferenceDataTable.COUNTRIES -> {
                         val vm: CountriesViewModel = koinViewModel()
                         val state by vm.state.collectAsState()
                         val countries by vm.countries.collectAsState(initial = emptyList())
@@ -235,7 +238,7 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                             onClearError = { vm.processIntent(CountriesViewModel.Intent.ClearError) },
                         )
                     }
-                    "Categories" -> {
+                    ReferenceDataTable.CATEGORIES -> {
                         val vm: CategoriesViewModel = koinViewModel()
                         val state by vm.state.collectAsState()
                         val categories by vm.categories.collectAsState(initial = emptyList())
@@ -280,7 +283,7 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                             onValidateSchema = vm::validateSchema,
                         )
                     }
-                    "Denominations" -> {
+                    ReferenceDataTable.DENOMINATIONS -> {
                         val vm: DenominationsViewModel = koinViewModel()
                         val denominations by vm.denominations.collectAsState(initial = emptyList())
                         val countries by vm.countries.collectAsState(initial = emptyList())
@@ -342,7 +345,7 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                             onClearError = { vm.processIntent(DenominationsViewModel.Intent.ClearError) },
                         )
                     }
-                    "Conditions" -> {
+                    ReferenceDataTable.CONDITIONS -> {
                         val vm: ConditionsViewModel = koinViewModel()
                         val state by vm.state.collectAsState()
                         val conditions by vm.conditions.collectAsState(initial = emptyList())
@@ -364,7 +367,7 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                             onClearError = { vm.processIntent(ConditionsViewModel.Intent.ClearError) },
                         )
                     }
-                    "Certification Services" -> {
+                    ReferenceDataTable.CERTIFICATION_SERVICES -> {
                         val vm: CertificationServicesViewModel = koinViewModel()
                         val state by vm.state.collectAsState()
                         val services by vm.services.collectAsState(initial = emptyList())
@@ -396,7 +399,7 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                             onClearError = { vm.processIntent(CertificationServicesViewModel.Intent.ClearError) },
                         )
                     }
-                    "Currencies" -> {
+                    ReferenceDataTable.CURRENCIES -> {
                         val vm: CurrenciesViewModel = koinViewModel()
                         val state by vm.state.collectAsState()
                         val currencies by vm.currencies.collectAsState(initial = emptyList())
@@ -417,7 +420,7 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                             onClearError = { vm.processIntent(CurrenciesViewModel.Intent.ClearError) },
                         )
                     }
-                    "Locations" -> {
+                    ReferenceDataTable.LOCATIONS -> {
                         val vm: org.edranor.omnix.feature.inventory.presentation.LocationManagementViewModel = koinViewModel()
                         val state by vm.state.collectAsState()
                         val locations = state.locations
@@ -463,7 +466,7 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                             },
                         )
                     }
-                    "Sections" -> {
+                    ReferenceDataTable.SECTIONS -> {
                         val vm: SectionsViewModel = koinViewModel()
                         val state by vm.state.collectAsState()
                         val sections by vm.sections.collectAsState(initial = emptyList())
@@ -494,7 +497,7 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                             onClearError = { vm.processIntent(SectionsViewModel.Intent.ClearError) },
                         )
                     }
-                    "Country Groups" -> {
+                    ReferenceDataTable.COUNTRY_GROUPS -> {
                         val vm: CountryGroupsViewModel = koinViewModel()
                         val state by vm.state.collectAsState()
                         val groups by vm.groups.collectAsState(initial = emptyList())
@@ -516,7 +519,6 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                             onClearError = { vm.processIntent(CountryGroupsViewModel.Intent.ClearError) },
                         )
                     }
-                    else -> Text("Editor for $selectedTable coming soon...", style = MaterialTheme.typography.bodyLarge)
                 }
             }
         }

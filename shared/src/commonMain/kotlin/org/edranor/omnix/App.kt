@@ -113,7 +113,7 @@ fun App(
             bundledPluginsManager.extractPlugins(overwrite = false)
         }
 
-        val catalogViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.catalog.presentation.CatalogViewModel>()
+        val coreSchemaManager = org.koin.compose.koinInject<org.edranor.omnix.feature.catalog.domain.CoreSchemaManager>()
         val settingsViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.settings.presentation.SettingsViewModel>()
 
         var showCoreSchemaEditor by remember { mutableStateOf(false) }
@@ -129,8 +129,9 @@ fun App(
 
         MaterialTheme(colorScheme = colors, typography = scaledTypography) {
             if (showCoreSchemaEditor) {
+                val catalogViewModel = org.koin.compose.viewmodel.koinViewModel<org.edranor.omnix.feature.catalog.presentation.CatalogViewModel>()
                 org.edranor.omnix.feature.settings.ui.CoreSchemaEditorDialog(
-                    coreSchemaManager = catalogViewModel.coreSchemaManager,
+                    coreSchemaManager = coreSchemaManager,
                     onSaved = {
                         catalogViewModel.triggerReapplySchema()
                         showCoreSchemaEditor = false
