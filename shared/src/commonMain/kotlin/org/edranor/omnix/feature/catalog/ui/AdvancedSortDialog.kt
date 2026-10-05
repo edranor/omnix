@@ -57,6 +57,8 @@ data class SortCondition(
     val id: Long = kotlin.random.Random.nextLong(),
 )
 
+private val SORT_DIRECTIONS = listOf("Ascending" to true, "Descending" to false)
+
 /**
  * A dialog for building advanced sort queries with multiple sort conditions.
  *
@@ -78,7 +80,7 @@ fun AdvancedSortDialog(
             SearchBuilderHelper.getSortFieldGroups(dynamicDetailFields, showInventoryFields)
         }
 
-    val directions = listOf("Ascending" to true, "Descending" to false)
+    val directions = SORT_DIRECTIONS
 
     val initialConditions =
         remember(initialSortQuery) {

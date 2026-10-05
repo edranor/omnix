@@ -37,6 +37,8 @@ import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.theme.Dimens
 
+private val EDIT_ITEM_TABS = listOf("Details", "Images", "Catalogs", "Tags", "Variants")
+
 /**
  * A dialog screen for creating or editing a reference item in the catalog.
  * It provides tabs for editing standard properties, dynamic category-specific details,
@@ -239,7 +241,7 @@ fun EditItemDialog(
             (hardcoded + fromSchema + aliases).distinct()
         }
 
-    val tabs = listOf("Details", "Images", "Catalogs", "Tags", "Variants")
+    val tabs = EDIT_ITEM_TABS
     var selectedTabIndex by remember { mutableIntStateOf(tabs.indexOf(initialTab).coerceAtLeast(0)) }
     val catalogsList = remember { mutableStateListOf(*item.allCatalogs.toTypedArray()) }
 

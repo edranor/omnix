@@ -42,12 +42,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
@@ -289,7 +289,7 @@ fun ReportEditorDialog(
                                             readOnly = true,
                                             label = { Text("Report Type") },
                                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = typeMenuExpanded) },
-                                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                                            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
                                         )
                                         ExposedDropdownMenu(
                                             expanded = typeMenuExpanded,
@@ -326,7 +326,10 @@ fun ReportEditorDialog(
                                                 readOnly = true,
                                                 label = { Text("Mode") },
                                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = modeMenuExpanded) },
-                                                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                                                modifier =
+                                                    Modifier.fillMaxWidth().menuAnchor(
+                                                        ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                                    ),
                                             )
                                             ExposedDropdownMenu(
                                                 expanded = modeMenuExpanded,
@@ -357,7 +360,10 @@ fun ReportEditorDialog(
                                                 readOnly = true,
                                                 label = { Text("Format") },
                                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = formatMenuExpanded) },
-                                                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                                                modifier =
+                                                    Modifier.fillMaxWidth().menuAnchor(
+                                                        ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                                    ),
                                             )
                                             ExposedDropdownMenu(
                                                 expanded = formatMenuExpanded,
@@ -392,7 +398,7 @@ fun ReportEditorDialog(
                                             readOnly = true,
                                             label = { Text("Category Scope") },
                                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryMenuExpanded) },
-                                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                                            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
                                         )
                                         ExposedDropdownMenu(
                                             expanded = categoryMenuExpanded,
@@ -431,7 +437,7 @@ fun ReportEditorDialog(
                                             readOnly = true,
                                             label = { Text("Data Scope (Target Type)") },
                                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = targetTypeMenuExpanded) },
-                                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                                            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
                                         )
                                         ExposedDropdownMenu(
                                             expanded = targetTypeMenuExpanded,
@@ -467,7 +473,10 @@ fun ReportEditorDialog(
                                                         expanded = targetSetMenuExpanded,
                                                     )
                                                 },
-                                                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                                                modifier =
+                                                    Modifier.fillMaxWidth().menuAnchor(
+                                                        ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                                    ),
                                             )
                                             ExposedDropdownMenu(
                                                 expanded = targetSetMenuExpanded,
@@ -509,7 +518,7 @@ fun ReportEditorDialog(
                                             readOnly = true,
                                             label = { Text("Saved Filter (Optional)") },
                                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = datasetMenuExpanded) },
-                                            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                                            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
                                         )
                                         ExposedDropdownMenu(
                                             expanded = datasetMenuExpanded,
@@ -657,7 +666,10 @@ fun ReportEditorDialog(
                                                 readOnly = true,
                                                 label = { Text("Trigger Delay") },
                                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = delayMenuExpanded) },
-                                                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
+                                                modifier =
+                                                    Modifier.fillMaxWidth().menuAnchor(
+                                                        ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                                    ),
                                             )
                                             ExposedDropdownMenu(
                                                 expanded = delayMenuExpanded,

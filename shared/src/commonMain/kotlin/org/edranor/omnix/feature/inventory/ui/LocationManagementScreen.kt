@@ -125,6 +125,8 @@ fun LocationEditor(
     )
 }
 
+private val LOCATION_TYPE_PRESETS = listOf("Album", "Page", "Binder", "Stockbook", "Box", "Shelf", "Safe")
+
 /**
  * Dialog for creating or modifying a physical storage location.
  *
@@ -148,7 +150,7 @@ fun LocationDialog(
     var parentDropdownExpanded by remember { mutableStateOf(false) }
     var typeDropdownExpanded by remember { mutableStateOf(false) }
 
-    val typePresets = listOf("Album", "Page", "Binder", "Stockbook", "Box", "Shelf", "Safe")
+    val typePresets = LOCATION_TYPE_PRESETS
 
     val selectedParent = availableLocations.find { it.id == parentLocationId }
     val parentDisplayText = selectedParent?.let { it.fullPath ?: it.name } ?: "None (Top Level)"

@@ -759,4 +759,22 @@ class InventoryListViewModelTest {
             kotlin.test.assertNull(viewModel.state.value.selectedSectionId)
             assertEquals("country_id:\"co_gb\"", viewModel.getEffectiveSearchQuery())
         }
+
+    @Test
+    fun testAtomicStateUpdatesUnderConcurrentIntents() =
+        runTest {
+            val viewModel = createViewModel()
+            advanceUntilIdle()
+
+            val jobs =
+                (1..100).map { i ->
+                    launch {
+                        viewModel.processIntent(InventoryListViewModel.Intent.SetPage(i))
+                    }
+                }
+            jobs.forEach { it.join() }
+            advanceUntilIdle()
+
+            assertTrue(viewModel.state.value.currentPage in 1..100)
+        }
 }

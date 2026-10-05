@@ -127,13 +127,16 @@ fun ImportOverridesEditor(
     }
 }
 
+private val OVERRIDES_TABS =
+    listOf("Catalog Aliases", "Publishers", "Categories", "Countries", "Denominations", "Locations")
+
 @Composable
 private fun OverridesTabs(
     overrides: ReferenceDataOverrides,
     onUpdate: (ReferenceDataOverrides) -> Unit,
 ) {
     var selectedTab by remember { mutableStateOf(0) }
-    val tabs = listOf("Catalog Aliases", "Publishers", "Categories", "Countries", "Denominations", "Locations")
+    val tabs = OVERRIDES_TABS
 
     Column {
         ScrollableTabRow(selectedTabIndex = selectedTab, edgePadding = 0.dp) {

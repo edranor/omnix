@@ -66,6 +66,25 @@ import org.koin.compose.viewmodel.koinViewModel
  * It provides a split-pane layout with a list of tables on the left and
  * an editor for the selected table on the right. Supported editors include
  * Catalogs, Countries, Denominations, Categories, and Conditions.
+ */
+
+private val REFERENCE_DATA_TABLES =
+    listOf(
+        "Publishers",
+        "Categories",
+        "Certification Services",
+        "Conditions",
+        "Countries",
+        "Country Groups",
+        "Currencies",
+        "Data Sources",
+        "Denominations",
+        "Locations",
+        "Sections",
+    ).sorted()
+
+/**
+ * Screen for managing system reference data tables (publishers, categories, countries, etc.).
  *
  * @param onBack Callback invoked when the user navigates back.
  */
@@ -73,20 +92,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 fun ReferenceDataScreen(onBack: () -> Unit) {
-    val tables =
-        listOf(
-            "Publishers",
-            "Categories",
-            "Certification Services",
-            "Conditions",
-            "Countries",
-            "Country Groups",
-            "Currencies",
-            "Data Sources",
-            "Denominations",
-            "Locations",
-            "Sections",
-        ).sorted()
+    val tables = REFERENCE_DATA_TABLES
     var selectedTable by remember { mutableStateOf(tables.first()) }
 
     Scaffold(

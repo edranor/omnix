@@ -79,6 +79,7 @@ import org.edranor.omnix.ui.components.extractSetToken
  * @param pageTemplateOperationsUseCase Use case managing template file operations and external editing.
  * @param catalogPickerOperationsUseCase Use case managing catalog searches and autocomplete suggestions.
  */
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 @Suppress("TooManyFunctions")
 class PageEditorViewModel(
     private val pageSetRepository: PageSetRepository,

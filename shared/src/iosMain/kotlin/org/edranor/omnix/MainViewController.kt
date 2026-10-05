@@ -101,7 +101,14 @@ fun closeDatabase() {
     }
 }
 
-@OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class)
+private val iosScope =
+    kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.Dispatchers.Default + kotlinx.coroutines.SupervisorJob(),
+    )
+
+/**
+ * Processes an imported CSV file on iOS using background coroutines.
+ */
 fun processImportedCsv(
     fileName: String,
     content: String,
@@ -125,7 +132,7 @@ fun processImportedCsv(
     val customScriptRepo = koin.get<org.edranor.omnix.importer.CustomScriptRepository>()
     val script = customScriptId?.let { customScriptRepo.getScriptById(it) }
 
-    kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.Default) {
+    iosScope.launch {
         val result: org.edranor.omnix.importer.ImportResult
         if (script != null) {
             val jsImporter = org.edranor.omnix.importer.CustomQuickJsImporter(jsonImporter, script.scriptContent)

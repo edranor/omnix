@@ -307,7 +307,7 @@ class InventoryListViewModel(
         }
         viewModelScope.launch {
             org.edranor.omnix.data.repository.DatabaseSettingsEventBus.referenceItemEvents.collect {
-                _state.value = _state.value.copy(refreshTrigger = _state.value.refreshTrigger + 1)
+                _state.update { it.copy(refreshTrigger = it.refreshTrigger + 1) }
             }
         }
         viewModelScope.launch {
@@ -480,7 +480,7 @@ class InventoryListViewModel(
         _state.map {
             Triple(it.toEffectiveScope(), it.sortQuery, it.refreshTrigger)
         }.distinctUntilChanged().flatMapLatest { (scope, sortQuery, _) ->
-            _state.value = _state.value.copy(currentPage = 0)
+            _state.update { it.copy(currentPage = 0) }
             val effectiveQuery = scope.toEffectiveQuery()
             _state.map { it.currentPage }.distinctUntilChanged().map { page ->
                 val offset = page * pageSize
@@ -758,31 +758,34 @@ class InventoryListViewModel(
     }
 
     private fun handleSelectCountry(country: CountryModel?) {
-        _state.value = reduce(_state.value, Action.CountrySelected(country?.id))
+        _state.update { reduce(it, Action.CountrySelected(country?.id)) }
     }
 
     private fun handleSelectCountryGroup(countryGroup: CountryGroupModel?) {
-        _state.value = reduce(_state.value, Action.CountryGroupSelected(countryGroup?.id))
+        _state.update { reduce(it, Action.CountryGroupSelected(countryGroup?.id)) }
     }
 
     private fun handleSelectSection(section: CatalogSectionModel?) {
-        _state.value = reduce(_state.value, Action.SectionSelected(section?.id))
+        _state.update { reduce(it, Action.SectionSelected(section?.id)) }
     }
 
     private fun handleSelectSet(set: CollectibleSetModel?) {
         val newSetId = set?.id
-        _state.value = reduce(_state.value, Action.SetSelected(newSetId))
+        _state.update { reduce(it, Action.SetSelected(newSetId)) }
     }
 
     private fun handleSetActiveCategory(categoryId: String?) {
-        if (_state.value.activeCategoryId != categoryId) {
-            _state.value =
-                reduce(_state.value, Action.ActiveCategoryUpdated(categoryId)).copy(
+        _state.update { current ->
+            if (current.activeCategoryId != categoryId) {
+                reduce(current, Action.ActiveCategoryUpdated(categoryId)).copy(
                     selectedCountryId = null,
                     selectedCountryGroupId = null,
                     selectedSectionId = null,
                     selectedSetId = null,
                 )
+            } else {
+                current
+            }
         }
     }
 
@@ -793,20 +796,20 @@ class InventoryListViewModel(
      */
     fun processIntent(intent: Intent) {
         when (intent) {
-            is Intent.SetSearchQuery -> _state.value = reduce(_state.value, Action.SearchQueryUpdated(intent.query))
-            is Intent.SetPage -> _state.value = reduce(_state.value, Action.PageUpdated(intent.page))
+            is Intent.SetSearchQuery -> _state.update { reduce(it, Action.SearchQueryUpdated(intent.query)) }
+            is Intent.SetPage -> _state.update { reduce(it, Action.PageUpdated(intent.page)) }
             is Intent.SetActiveCategory -> handleSetActiveCategory(intent.categoryId)
             is Intent.SelectCountry -> handleSelectCountry(intent.country)
             is Intent.SelectCountryGroup -> handleSelectCountryGroup(intent.countryGroup)
             is Intent.SelectSection -> handleSelectSection(intent.section)
             is Intent.SelectSet -> handleSelectSet(intent.set)
-            is Intent.SetSortQuery -> _state.value = reduce(_state.value, Action.SortQueryUpdated(intent.query))
-            is Intent.Refresh -> _state.value = reduce(_state.value, Action.Refreshed)
+            is Intent.SetSortQuery -> _state.update { reduce(it, Action.SortQueryUpdated(intent.query)) }
+            is Intent.Refresh -> _state.update { reduce(it, Action.Refreshed) }
             is Intent.SaveDataset -> saveDataset(intent.name, intent.query, intent.sortQuery)
             is Intent.DeleteDataset -> deleteDataset(intent.id)
             is Intent.UpdateDataset -> updateDataset(intent.id, intent.query, intent.sortQuery)
             is Intent.RenameDataset -> renameDataset(intent.id, intent.newName)
-            is Intent.DynamicDetailsDiscovered -> _state.value = reduce(_state.value, Action.DynamicDetailsDiscovered(intent.keys))
+            is Intent.DynamicDetailsDiscovered -> _state.update { reduce(it, Action.DynamicDetailsDiscovered(intent.keys)) }
             is Intent.UpdateCategorySchema -> handleUpdateCategorySchema(intent.newSchema)
             is Intent.UpdateCategoryInventorySchema -> handleUpdateCategoryInventorySchema(intent.newSchema)
             is Intent.TriggerReapplySchema -> handleTriggerReapplySchema()
@@ -960,7 +963,7 @@ class InventoryListViewModel(
         viewModelScope.launch {
             try {
                 repository.deleteInventoryItem(id)
-                _state.value = _state.value.copy(refreshTrigger = _state.value.refreshTrigger + 1)
+                _state.update { it.copy(refreshTrigger = it.refreshTrigger + 1) }
                 _uiEvents.emit("Item deleted")
                 onSuccess?.invoke()
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -984,7 +987,7 @@ class InventoryListViewModel(
                 if (allItems.isNotEmpty()) {
                     val ids = allItems.map { it.inventoryItem.id }
                     repository.deleteInventoryItems(ids)
-                    _state.value = _state.value.copy(refreshTrigger = _state.value.refreshTrigger + 1)
+                    _state.update { it.copy(refreshTrigger = it.refreshTrigger + 1) }
                     _uiEvents.emit("Removed ${ids.size} items")
                 }
                 onSuccess?.invoke()
@@ -1010,7 +1013,7 @@ class InventoryListViewModel(
                 if (allItems.isNotEmpty()) {
                     val ids = allItems.map { it.inventoryItem.id }
                     repository.updateInventoryItemsStatus(ids, status)
-                    _state.value = _state.value.copy(refreshTrigger = _state.value.refreshTrigger + 1)
+                    _state.update { it.copy(refreshTrigger = it.refreshTrigger + 1) }
                     _uiEvents.emit("Updated status for ${ids.size} items")
                 }
                 onSuccess?.invoke()
@@ -1036,7 +1039,7 @@ class InventoryListViewModel(
                 if (allItems.isNotEmpty()) {
                     val ids = allItems.map { it.inventoryItem.id }
                     repository.updateInventoryItemsLocation(ids, locationId)
-                    _state.value = _state.value.copy(refreshTrigger = _state.value.refreshTrigger + 1)
+                    _state.update { it.copy(refreshTrigger = it.refreshTrigger + 1) }
                     _uiEvents.emit("Transferred ${ids.size} items to location")
                 }
                 onSuccess?.invoke()
@@ -1066,7 +1069,7 @@ class InventoryListViewModel(
                 )
             if (updated) {
                 _uiEvents.emit("Updated item")
-                _state.value = _state.value.copy(refreshTrigger = _state.value.refreshTrigger + 1)
+                _state.update { it.copy(refreshTrigger = it.refreshTrigger + 1) }
             }
         }
     }
@@ -1088,7 +1091,7 @@ class InventoryListViewModel(
                     onMessage = { msg -> _uiEvents.emit(msg) },
                 )
             if (updated) {
-                _state.value = _state.value.copy(refreshTrigger = _state.value.refreshTrigger + 1)
+                _state.update { it.copy(refreshTrigger = it.refreshTrigger + 1) }
             }
         }
     }

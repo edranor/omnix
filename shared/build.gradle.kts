@@ -10,6 +10,13 @@ plugins {
 }
 
 kotlin {
+    compilerOptions {
+        freeCompilerArgs.addAll(
+            "-Xexpect-actual-classes",
+            "-opt-in=kotlinx.coroutines.ExperimentalCoroutinesApi",
+        )
+    }
+
     android {
         namespace = "org.edranor.omnix.shared"
         compileSdk = libs.versions.android.compileSdk.get().toInt()
