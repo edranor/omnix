@@ -63,6 +63,7 @@ import org.edranor.omnix.feature.referencedata.domain.CountryModel
  * @param categoryId Default category identifier when creating a new section.
  * @param categoryName Display name of the active category (e.g. "Stamps").
  * @param countryId Default country identifier when creating a new section.
+ * @param countryGroupId Default country group identifier when creating a new section.
  * @param countries List of available countries for multi-country selection.
  * @param countryGroups List of available country groups (e.g. British Commonwealth).
  * @param categories List of available categories for display name lookup.
@@ -76,6 +77,7 @@ fun CreateEditSectionDialog(
     categoryId: String = "",
     categoryName: String? = null,
     countryId: String = "",
+    countryGroupId: String? = null,
     countries: List<CountryModel> = emptyList(),
     countryGroups: List<CountryGroupModel> = emptyList(),
     categories: List<CategoryModel> = emptyList(),
@@ -116,8 +118,14 @@ fun CreateEditSectionDialog(
     var appliesToAllCountries by remember(initialSection) {
         mutableStateOf(initialSection?.appliesToAllCountries ?: false)
     }
-    var selectedGroupIds by remember(initialSection) {
-        mutableStateOf(initialSection?.countryGroupIds?.toSet() ?: emptySet())
+    var selectedGroupIds by remember(initialSection, countryGroupId) {
+        val initialIds =
+            if (initialSection != null) {
+                initialSection.countryGroupIds
+            } else {
+                listOfNotNull(countryGroupId?.takeIf { it.isNotBlank() })
+            }
+        mutableStateOf(initialIds.toSet())
     }
     var selectedCountryIds by remember(initialSection, countryId) {
         val initialIds =

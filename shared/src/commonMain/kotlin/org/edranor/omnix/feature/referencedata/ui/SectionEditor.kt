@@ -20,6 +20,7 @@ package org.edranor.omnix.feature.referencedata.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDownward
@@ -31,7 +32,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -106,19 +109,48 @@ fun SectionEditor(
     val activeCategoryId = selectedCategoryId
     val activeCountryId = selectedCountryId
 
+    val sortedGroups =
+        remember(countryGroups) {
+            countryGroups.sortedBy { it.displayName?.takeIf { d -> d.isNotBlank() } ?: it.name }
+        }
+    val sortedCountries =
+        remember(countries) {
+            countries.sortedBy { it.displayName?.takeIf { d -> d.isNotBlank() } ?: it.name }
+        }
+
+    val activeGroup =
+        remember(countryGroups, activeCountryId) {
+            countryGroups.find {
+                it.id == activeCountryId ||
+                    (activeCountryId?.startsWith("group:") == true && it.id == activeCountryId.removePrefix("group:"))
+            }
+        }
+    val activeGroupId = activeGroup?.id
+    val activeSingleCountryId = if (activeGroup == null) activeCountryId else null
+
     val filteredSections =
         remember(sections, activeCategoryId, activeCountryId, countryGroups) {
             sections.filter { section ->
                 val matchesCat = activeCategoryId == null || section.categoryId == activeCategoryId
                 val matchesCountry =
-                    activeCountryId == null ||
-                        section.appliesToAllCountries ||
-                        section.countryId == activeCountryId ||
-                        section.countryIds.contains(activeCountryId) ||
-                        section.countryGroupIds.any { gId ->
-                            val group = countryGroups.find { it.id == gId }
-                            group?.memberCountryIds?.contains(activeCountryId) == true
+                    when {
+                        activeGroupId != null -> {
+                            section.appliesToAllCountries ||
+                                section.countryGroupIds.contains(activeGroupId) ||
+                                (section.countryId != null && activeGroup.memberCountryIds.contains(section.countryId)) ||
+                                section.countryIds.any { cId -> activeGroup.memberCountryIds.contains(cId) }
                         }
+                        activeSingleCountryId != null -> {
+                            section.appliesToAllCountries ||
+                                section.countryId == activeSingleCountryId ||
+                                section.countryIds.contains(activeSingleCountryId) ||
+                                section.countryGroupIds.any { gId ->
+                                    val group = countryGroups.find { it.id == gId }
+                                    group?.memberCountryIds?.contains(activeSingleCountryId) == true
+                                }
+                        }
+                        else -> true
+                    }
                 matchesCat && matchesCountry
             }.sortedWith(compareBy({ it.sortOrder }, { it.startYear ?: Long.MAX_VALUE }, { it.name }))
         }
@@ -211,9 +243,11 @@ fun SectionEditor(
                     onExpandedChange = { countryExpanded = !countryExpanded },
                     modifier = Modifier.width(220.dp),
                 ) {
-                    val activeCountry = countries.find { it.id == activeCountryId }
+                    val activeCountry = if (activeGroup == null) countries.find { it.id == activeSingleCountryId } else null
                     val countryName =
-                        activeCountry?.displayName?.takeIf { it.isNotBlank() } ?: activeCountry?.name ?: "All Countries"
+                        activeGroup?.displayName?.takeIf { it.isNotBlank() } ?: activeGroup?.name
+                            ?: activeCountry?.displayName?.takeIf { it.isNotBlank() } ?: activeCountry?.name
+                            ?: "All Countries"
                     OutlinedTextField(
                         value = countryName,
                         onValueChange = {},
@@ -234,15 +268,66 @@ fun SectionEditor(
                                 countryExpanded = false
                             },
                         )
-                        countries.forEach { c ->
-                            val displayName = c.displayName?.takeIf { it.isNotBlank() } ?: c.name
-                            DropdownMenuItem(
-                                text = { Text(displayName) },
-                                onClick = {
-                                    onSelectCountry(c.id)
-                                    countryExpanded = false
-                                },
+                        if (sortedGroups.isNotEmpty()) {
+                            HorizontalDivider()
+                            Text(
+                                text = "Country Groups",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                             )
+                            sortedGroups.forEach { group ->
+                                val displayName = group.displayName?.takeIf { it.isNotBlank() } ?: group.name
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = displayName,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    },
+                                    trailingIcon = {
+                                        if (group.memberCountryIds.isNotEmpty()) {
+                                            Text(
+                                                text = "${group.memberCountryIds.size}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    },
+                                    onClick = {
+                                        onSelectCountry("group:${group.id}")
+                                        countryExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                        if (sortedCountries.isNotEmpty()) {
+                            HorizontalDivider()
+                            if (sortedGroups.isNotEmpty()) {
+                                Text(
+                                    text = "Countries",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                                )
+                            }
+                            sortedCountries.forEach { c ->
+                                val displayName = c.displayName?.takeIf { it.isNotBlank() } ?: c.name
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = displayName,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    },
+                                    onClick = {
+                                        onSelectCountry(c.id)
+                                        countryExpanded = false
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -278,7 +363,8 @@ fun SectionEditor(
                     initialSection = editingSection,
                     categoryId = activeCategoryId ?: categories.firstOrNull()?.id ?: "",
                     categoryName = activeCatName,
-                    countryId = activeCountryId ?: "",
+                    countryId = activeSingleCountryId ?: "",
+                    countryGroupId = activeGroupId,
                     countries = countries,
                     countryGroups = countryGroups,
                     categories = categories,

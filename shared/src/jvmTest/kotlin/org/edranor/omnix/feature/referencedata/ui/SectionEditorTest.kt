@@ -195,4 +195,154 @@ class SectionEditorTest {
         assertNull(savedSection?.countryId)
         assertTrue(savedSection?.countryIds?.isEmpty() == true)
     }
+
+    @Test
+    fun testSectionEditor_filtersByCountryGroup() {
+        val testSections =
+            listOf(
+                CatalogSectionModel(
+                    id = "sec_1",
+                    categoryId = "cat_stamps",
+                    countryId = null,
+                    name = "Universal Era",
+                    displayName = "Universal",
+                    appliesToAllCountries = true,
+                ),
+                CatalogSectionModel(
+                    id = "sec_2",
+                    categoryId = "cat_stamps",
+                    countryId = null,
+                    name = "KGVI Commonwealth",
+                    displayName = "KGVI",
+                    countryGroupIds = listOf("group_commonwealth"),
+                ),
+                CatalogSectionModel(
+                    id = "sec_3",
+                    categoryId = "cat_stamps",
+                    countryId = "co_fr",
+                    name = "French Marianne",
+                    displayName = "Marianne",
+                ),
+            )
+
+        composeTestRule.setContent {
+            SectionEditor(
+                sections = testSections,
+                categories = categories,
+                countries = countries,
+                countryGroups = countryGroups,
+                editingSection = null,
+                deletingSection = null,
+                isAdding = false,
+                appError = null,
+                selectedCategoryId = "cat_stamps",
+                selectedCountryId = "group:group_commonwealth",
+                onSelectCategory = {},
+                onSelectCountry = {},
+                onSetAdding = {},
+                onSetEditing = {},
+                onAttemptDelete = {},
+                onConfirmDelete = {},
+                onCancelDelete = {},
+                onSave = {},
+                onReorder = { _, _ -> },
+                onClearError = {},
+            )
+        }
+
+        // Active country dropdown displays group name, and table row Scope displays group name
+        composeTestRule.onAllNodes(hasText("Commonwealth")).assertCountEquals(2)
+
+        // Universal and Commonwealth sections are displayed
+        composeTestRule.onNodeWithText("Universal Era").assertIsDisplayed()
+        composeTestRule.onNodeWithText("KGVI Commonwealth").assertIsDisplayed()
+
+        // France section is NOT displayed
+        composeTestRule.onNodeWithText("French Marianne").assertDoesNotExist()
+    }
+
+    @Test
+    fun testSectionEditor_selectsCountryGroupFromDropdown() {
+        var selectedCountry: String? = null
+
+        composeTestRule.setContent {
+            SectionEditor(
+                sections = sections,
+                categories = categories,
+                countries = countries,
+                countryGroups = countryGroups,
+                editingSection = null,
+                deletingSection = null,
+                isAdding = false,
+                appError = null,
+                selectedCategoryId = "cat_stamps",
+                selectedCountryId = null,
+                onSelectCategory = {},
+                onSelectCountry = { selectedCountry = it },
+                onSetAdding = {},
+                onSetEditing = {},
+                onAttemptDelete = {},
+                onConfirmDelete = {},
+                onCancelDelete = {},
+                onSave = {},
+                onReorder = { _, _ -> },
+                onClearError = {},
+            )
+        }
+
+        // Open Country dropdown
+        composeTestRule.onAllNodes(hasText("All Countries")).onFirst().performClick()
+        composeTestRule.waitForIdle()
+
+        // Country Groups section header and member count are displayed
+        composeTestRule.onNodeWithText("Country Groups").assertIsDisplayed()
+        composeTestRule.onNodeWithText("2").assertIsDisplayed()
+
+        // Click Commonwealth group item in menu
+        composeTestRule.onAllNodes(hasText("Commonwealth"))[1].performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("group:group_commonwealth", selectedCountry)
+    }
+
+    @Test
+    fun testSectionEditor_defaultsCountryGroupWhenAddingSection() {
+        var isAdding = true
+        var savedSection: CatalogSectionModel? = null
+
+        composeTestRule.setContent {
+            SectionEditor(
+                sections = sections,
+                categories = categories,
+                countries = countries,
+                countryGroups = countryGroups,
+                editingSection = null,
+                deletingSection = null,
+                isAdding = isAdding,
+                appError = null,
+                selectedCategoryId = "cat_stamps",
+                selectedCountryId = "group:group_commonwealth",
+                onSelectCategory = {},
+                onSelectCountry = {},
+                onSetAdding = { isAdding = it },
+                onSetEditing = {},
+                onAttemptDelete = {},
+                onConfirmDelete = {},
+                onCancelDelete = {},
+                onSave = { savedSection = it },
+                onReorder = { _, _ -> },
+                onClearError = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("New Section").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Section Name *").performTextInput("QEII Omnibus")
+
+        composeTestRule.onNodeWithText("Save").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals("QEII Omnibus", savedSection?.name)
+        assertEquals(listOf("group_commonwealth"), savedSection?.countryGroupIds)
+        assertEquals(false, savedSection?.appliesToAllCountries)
+    }
 }
