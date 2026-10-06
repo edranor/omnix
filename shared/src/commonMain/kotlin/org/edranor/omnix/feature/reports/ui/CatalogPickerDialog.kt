@@ -216,7 +216,11 @@ fun CatalogPickerDialog(
                                     modifier = Modifier.size(18.dp),
                                 )
                             }
-                            DropdownMenu(expanded = setExpanded, onDismissRequest = { setExpanded = false }) {
+                            DropdownMenu(
+                                expanded = setExpanded,
+                                onDismissRequest = { setExpanded = false },
+                                modifier = Modifier.widthIn(min = 360.dp, max = 520.dp),
+                            ) {
                                 DropdownMenuItem(
                                     text = { Text("All Sets") },
                                     onClick = {
