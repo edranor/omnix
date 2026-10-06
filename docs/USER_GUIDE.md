@@ -221,6 +221,13 @@ Each set card clearly displays your completion status:
 - Missing items highlighted so you can immediately see what you need to look for at upcoming shows or auctions.
 - Total invested cost vs. total market valuation for the set as a whole.
 
+### Parent Sets & Sub-Sets (Hierarchical Grouping)
+Complex definitive series often span multiple paper types, printings, or perforation variations across different years (e.g. *1902–1910 De La Rue Printings* having *1902–1904 Ordinary Paper* and *1904–1910 Chalk-Surfaced Paper* varieties). Omnix supports **1-level nested sets**:
+- **Creating a Sub-Set**: In the Set Editor dialog, open the **Parent Set (Optional)** dropdown to assign a parent set.
+- **Roll-Up Completeness**: A parent set automatically aggregates member item counts and owned inventory items from all of its child sub-sets. The parent set's card reflects your overall series completeness without needing to manually link items twice.
+- **Visual Indentation**: Child sub-sets appear directly below their parent set with a `↳` indentation symbol on the Sets screen, the top bar sets dropdown, and the Add to Set dialog.
+- **Cascade Deletion**: Deleting a parent set automatically removes its child sub-sets after a confirmation warning.
+
 ### Heuristic Auto-Discovery
 If you have imported a large catalog from Colnect or a CSV spreadsheet, you do not need to build sets by hand:
 1. On the **Sets** screen, click **Discover Sets**.
@@ -229,8 +236,9 @@ If you have imported a large catalog from Colnect or a CSV spreadsheet, you do n
 
 ### Filtering by Sets in Catalog and Inventory
 You can quickly focus on any set while working in the Catalog or Inventory:
-- Click the **Set** chip in the top toolbar to view all sets available for your current country and category.
-- When viewing **All Sections**, sets are grouped under collapsible section headers (e.g. *King George V*, *Queen Elizabeth II*) so you can expand just the era you want to explore.
+- Click the **Set** chip in the top toolbar to open the wide sets dropdown menu showing all sets available for your current country and category.
+- When viewing **All Sections**, sets are grouped under collapsible section headers (e.g. *King George V*, *Queen Elizabeth II*) with sub-sets indented beneath their parent sets.
+- Selecting a **parent set** automatically displays items from both the parent set and all of its child sub-sets. Selecting an individual **sub-set** scopes strictly to that specific sub-set's items.
 - For collections with dozens or hundreds of sets, click **Browse All Sets...** in the dropdown to open the full **Set Picker Dialog**. The dialog allows real-time text searching across names, codes, and sections, plus horizontal section filter chips for fast navigation.
 - To view all items again, choose **All Sets** from the chip dropdown or picker dialog.
 

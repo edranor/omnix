@@ -377,6 +377,20 @@ Completeness is calculated as the ratio of owned items (items with at least one 
 - **Partial (> 0% and < 100%)**: Highlighted in amber showing exact item counts and percentage (e.g., `4 / 6 items (66.7%)`).
 - **Unstarted (0%)**: Highlighted in gray with `0 / N items (0%)`.
 
+### Nested Sets (1-Level Parent Set & Sub-Set Hierarchy)
+Many philatelic and numismatic series feature technical subdivisions — such as a definitive contract spanning multiple printers, paper formulations, watermark types, or perforation variations (e.g. *1902–1910 De La Rue Printings* containing *1902–1904 Ordinary Paper*, *1904–1910 Chalk-Surfaced Paper*, and *1902 High Values*).
+
+Omnix supports **1-level nested sets** (Parent Set &rarr; Child Sub-Sets):
+
+- **Database Model & Foreign Key**: The `collectible_set` table includes an optional `parent_set_id TEXT REFERENCES collectible_set(id) ON DELETE CASCADE`.
+- **Enforcing 1-Level Depth**: Sets are either top-level parent sets or 1-level sub-sets. In the **Edit Set Dialog**, the "Parent Set (Optional)" dropdown automatically excludes the current set and any existing sub-sets, strictly preventing circular references and nesting beyond one level.
+- **Roll-Up Completeness & Member Counts**: The underlying `collectible_set_view` rolls up distinct member items and owned inventory copies from child sub-sets to the root parent set:
+  $$\text{Parent Member Items} = \text{COUNT}(\text{DISTINCT } \text{items in parent} \cup \text{items in child sub-sets})$$
+  This allows collectors to curate stamps directly into their granular technical sub-sets while the parent set card accurately reflects aggregate completeness, total invested cost, and market valuation for the entire series.
+- **Visual Indentation (`↳`)**: Across the **Sets Screen**, the **Top Bar Set Selector Dropdown**, and the **Add to Set Dialog**, child sub-sets are rendered immediately beneath their parent set with a visual `↳` prefix and indentation.
+- **Cascade Deletion**: Deleting a parent set triggers SQLite cascade deletion of its child sub-sets. The deletion dialog displays an explicit warning highlighting the number of child sub-sets that will be removed.
+- **Dynamic Query Engine Integration**: The `DynamicQueryBuilder` transparently resolves parent-child relationships for `set:` and `set_id:` filters. Querying for a parent set (by exact name, `IN` list, or ID) automatically matches reference items belonging to the parent or any of its child sub-sets. Querying a child sub-set isolates strictly that sub-set's items.
+
 ### Heuristic Auto-Discovery & The Review Queue
 Omnix features a non-intrusive heuristic discovery engine that inspects your reference catalog to detect sets:
 1. **Series-Based Discovery**: Groups reference items where `details.Series` matches, requiring at least 2 items.
@@ -411,7 +425,7 @@ To prevent fractional cent drift, the valuation engine rounds each item's share 
 
 ### Hierarchical Set Filtering & Large Collection Management
 In addition to the dedicated **Sets** screen, collectors frequently filter the main **Catalog** and **Inventory** workspaces by set:
-- **Top Bar Set Selector**: Positioned in the toolbar, the set selector chip allows instant scoping to any set. When a specific catalog section is selected (e.g. *King George VI*), only sets applicable to that section are presented.
+- **Top Bar Set Selector**: Positioned in the toolbar, the set selector chip allows instant scoping to any set. The dropdown menu provides a generous width (`widthIn(min = 380.dp, max = 560.dp)`) ensuring long series titles and indented sub-sets display cleanly. When a specific catalog section is selected (e.g. *King George VI*), only sets applicable to that section are presented.
 - **Collapsible Section Grouping**: When **All Sections** is active, sets in the dropdown menu are automatically grouped under their resolved catalog sections (using the `SectionResolutionEngine`), complete with start/end year spans and member counts. Small set lists (≤ 15 sets) and the currently active set's section auto-expand; larger lists collapse cleanly to prevent overwhelming vertical scrolling.
 - **In-Menu Instant Search**: Typing in the menu's search field filters across set names, catalog codes, and section titles in real time, automatically expanding matching sections.
 - **Virtualized Set Picker Dialog**: For large libraries (≥ 15 sets), clicking **Browse All Sets...** in the dropdown launches a dedicated modal dialog (`SetPickerDialog`). The dialog combines virtualized `LazyColumn` rendering (guaranteeing 60fps scrolling across thousands of sets) with horizontal section filter chips (`All Sections`, `Section A`, ..., `Other / Unassigned`), search filtering, and clear selection controls.

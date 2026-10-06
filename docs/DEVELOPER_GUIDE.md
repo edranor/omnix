@@ -271,14 +271,15 @@ To avoid expensive repeated joins, complex Kotlin-side projections, and N+1 quer
 8. **`publisher_summary_view`**: Computes item counts and owned/wanted inventory statistics grouped per catalog publisher.
 9. **`location_view`**: Performs hierarchical self-joins on `location` to resolve parent/grandparent relationships and generate a human-readable `full_path` string (e.g., `"Main Cabinet > Binder 1 > Page 3"`).
 10. **`saved_dataset_view`**: Joins `saved_dataset` with `category_schema` to resolve human-readable category names and codes alongside dataset queries.
-11. **`collectible_set_view`**: Denormalizes collectible sets with category and country names, aggregates total member item count, and left-joins latest set market valuation details (`latest_valuation_price`, `latest_valuation_currency`, `latest_valuation_date`, and `latest_distribution_mode`).
+11. **`collectible_set_view`**: Denormalizes collectible sets with category, country, section, and parent set details (`parent_set_id`, `parent_set_name`). Rolls up total member items (`member_items_count`) and owned inventory items (`owned_items_count`) across both the parent set and all of its 1-level child sub-sets via `WHERE csi.set_id = cs.id OR csi.set_id IN (SELECT id FROM collectible_set WHERE parent_set_id = cs.id)`. Left-joins latest set market valuation details (`latest_valuation_price`, `latest_valuation_currency`, `latest_valuation_date`, and `latest_distribution_mode`).
 
 ### Schema Initialization & System Reports Seeding (`DatabaseMigrationManager`)
 
 `DatabaseMigrationManager.migrateIfNeeded(driver)` handles database startup:
 1. **Foreign Keys**: Enforces `PRAGMA foreign_keys = ON;`.
 2. **Clean Initialization**: If `PRAGMA user_version` is 0, executes `OmnixDatabase.Schema.create(driver)` to establish the canonical schema and views, recording the version in `user_version`.
-3. **Built-in System Reports Seeding**: Inspects `report_definition` and ensures built-in system reports from `BuiltInReports.ALL_SYSTEM_REPORTS` are populated idempotently without overwriting user customizations.
+3. **Incremental Column & View Migrations**: For existing databases, verifies required tables, columns (e.g. `catalog_section.parent_section_id`, `catalog_section.start_date`, `collectible_set.parent_set_id`), and drops/recreates views (such as `reference_item_view`, `inventory_item_view`, and `collectible_set_view`) if their projected columns are outdated in `sqlite_master`.
+4. **Built-in System Reports Seeding**: Inspects `report_definition` and ensures built-in system reports from `BuiltInReports.ALL_SYSTEM_REPORTS` are populated idempotently without overwriting user customizations.
 
 ---
 
