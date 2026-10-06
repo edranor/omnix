@@ -81,94 +81,100 @@ class ItemNotesRepositoryTest {
     }
 
     @Test
-    fun testReferenceItemNotesCRUD() = runBlocking {
-        val initialNotes = repository.getNotesForReferenceItem("ref_test_item").first()
-        assertTrue(initialNotes.isEmpty())
+    fun testReferenceItemNotesCRUD() =
+        runBlocking {
+            val initialNotes = repository.getNotesForReferenceItem("ref_test_item").first()
+            assertTrue(initialNotes.isEmpty())
 
-        val note1 = ItemNoteModel(
-            id = "note_1",
-            itemId = "ref_test_item",
-            date = "2024-01-10",
-            dateNum = 20240110L,
-            title = "Early research",
-            content = "Found references in 1937 catalogue.",
-        )
-        val note2 = ItemNoteModel(
-            id = "note_2",
-            itemId = "ref_test_item",
-            date = "2024-08-20",
-            dateNum = 20240820L,
-            title = null,
-            content = "Auction comparison done.",
-        )
+            val note1 =
+                ItemNoteModel(
+                    id = "note_1",
+                    itemId = "ref_test_item",
+                    date = "2024-01-10",
+                    dateNum = 20240110L,
+                    title = "Early research",
+                    content = "Found references in 1937 catalogue.",
+                )
+            val note2 =
+                ItemNoteModel(
+                    id = "note_2",
+                    itemId = "ref_test_item",
+                    date = "2024-08-20",
+                    dateNum = 20240820L,
+                    title = null,
+                    content = "Auction comparison done.",
+                )
 
-        repository.saveReferenceItemNote(note1)
-        repository.saveReferenceItemNote(note2)
+            repository.saveReferenceItemNote(note1)
+            repository.saveReferenceItemNote(note2)
 
-        val notes = repository.getNotesForReferenceItem("ref_test_item").first()
-        assertEquals(2, notes.size)
-        // Reverse-chronological order: note2 (August) then note1 (January)
-        assertEquals("note_2", notes[0].id)
-        assertNull(notes[0].title)
-        assertEquals("Auction comparison done.", notes[0].content)
+            val notes = repository.getNotesForReferenceItem("ref_test_item").first()
+            assertEquals(2, notes.size)
+            // Reverse-chronological order: note2 (August) then note1 (January)
+            assertEquals("note_2", notes[0].id)
+            assertNull(notes[0].title)
+            assertEquals("Auction comparison done.", notes[0].content)
 
-        assertEquals("note_1", notes[1].id)
-        assertEquals("Early research", notes[1].title)
+            assertEquals("note_1", notes[1].id)
+            assertEquals("Early research", notes[1].title)
 
-        // Update note1
-        val updatedNote1 = note1.copy(title = "Updated research", content = "Found additional info.")
-        repository.saveReferenceItemNote(updatedNote1)
+            // Update note1
+            val updatedNote1 = note1.copy(title = "Updated research", content = "Found additional info.")
+            repository.saveReferenceItemNote(updatedNote1)
 
-        val updatedNotes = repository.getNotesForReferenceItem("ref_test_item").first()
-        val fetchedUpdatedNote1 = updatedNotes.first { it.id == "note_1" }
-        assertEquals("Updated research", fetchedUpdatedNote1.title)
-        assertEquals("Found additional info.", fetchedUpdatedNote1.content)
+            val updatedNotes = repository.getNotesForReferenceItem("ref_test_item").first()
+            val fetchedUpdatedNote1 = updatedNotes.first { it.id == "note_1" }
+            assertEquals("Updated research", fetchedUpdatedNote1.title)
+            assertEquals("Found additional info.", fetchedUpdatedNote1.content)
 
-        // Delete note2
-        repository.deleteReferenceItemNote("note_2")
-        val remainingNotes = repository.getNotesForReferenceItem("ref_test_item").first()
-        assertEquals(1, remainingNotes.size)
-        assertEquals("note_1", remainingNotes[0].id)
-    }
+            // Delete note2
+            repository.deleteReferenceItemNote("note_2")
+            val remainingNotes = repository.getNotesForReferenceItem("ref_test_item").first()
+            assertEquals(1, remainingNotes.size)
+            assertEquals("note_1", remainingNotes[0].id)
+        }
 
     @Test
-    fun testInventoryItemNotesCRUD() = runBlocking {
-        val initialNotes = repository.getNotesForInventoryItem("inv_test_item").first()
-        assertTrue(initialNotes.isEmpty())
+    fun testInventoryItemNotesCRUD() =
+        runBlocking {
+            val initialNotes = repository.getNotesForInventoryItem("inv_test_item").first()
+            assertTrue(initialNotes.isEmpty())
 
-        val noteA = ItemNoteModel(
-            id = "inv_note_a",
-            itemId = "inv_test_item",
-            date = "2024-03-01",
-            dateNum = 20240301L,
-            title = "Grading inspection",
-            content = "Very fine centering, original gum.",
-        )
-        val noteB = ItemNoteModel(
-            id = "inv_note_b",
-            itemId = "inv_test_item",
-            date = "2024-07-15",
-            dateNum = 20240715L,
-            title = "Storage update",
-            content = "Moved to safe deposit box.",
-        )
+            val noteA =
+                ItemNoteModel(
+                    id = "inv_note_a",
+                    itemId = "inv_test_item",
+                    date = "2024-03-01",
+                    dateNum = 20240301L,
+                    title = "Grading inspection",
+                    content = "Very fine centering, original gum.",
+                )
+            val noteB =
+                ItemNoteModel(
+                    id = "inv_note_b",
+                    itemId = "inv_test_item",
+                    date = "2024-07-15",
+                    dateNum = 20240715L,
+                    title = "Storage update",
+                    content = "Moved to safe deposit box.",
+                )
 
-        repository.saveInventoryItemNote(noteA)
-        repository.saveInventoryItemNote(noteB)
+            repository.saveInventoryItemNote(noteA)
+            repository.saveInventoryItemNote(noteB)
 
-        val notes = repository.getNotesForInventoryItem("inv_test_item").first()
-        assertEquals(2, notes.size)
-        // Reverse-chronological order: noteB (July) before noteA (March)
-        assertEquals("inv_note_b", notes[0].id)
-        assertEquals("Storage update", notes[0].title)
+            val notes = repository.getNotesForInventoryItem("inv_test_item").first()
+            assertEquals(2, notes.size)
+            // Reverse-chronological order: noteB (July) before noteA (March)
+            assertEquals("inv_note_b", notes[0].id)
+            assertEquals("Storage update", notes[0].title)
 
-        assertEquals("inv_note_a", notes[1].id)
-        assertEquals("Grading inspection", notes[1].title)
+            assertEquals("inv_note_a", notes[1].id)
+            assertEquals("Grading inspection", notes[1].title)
 
-        // Delete noteA
-        repository.deleteInventoryItemNote("inv_note_a")
-        val remainingNotes = repository.getNotesForInventoryItem("inv_test_item").first()
-        assertEquals(1, remainingNotes.size)
-        assertEquals("inv_note_b", remainingNotes[0].id)
-    }
+            // Delete noteA
+            repository.deleteInventoryItemNote("inv_note_a")
+            val remainingNotes = repository.getNotesForInventoryItem("inv_test_item").first()
+            assertEquals(1, remainingNotes.size)
+            assertEquals("inv_note_b", remainingNotes[0].id)
+        }
 }

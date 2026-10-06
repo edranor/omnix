@@ -22,7 +22,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class CatalogCodeParserTest {
-
     @Test
     fun parseStandardCatalogCodes() {
         val result1 = CatalogCodeParser.parse("GB 1142")

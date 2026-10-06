@@ -62,7 +62,10 @@ object SectionDateUtils {
         return parse(input.trim(), isStart = true) != null
     }
 
-    private fun parse(clean: String, isStart: Boolean): ParsedDate? {
+    private fun parse(
+        clean: String,
+        isStart: Boolean,
+    ): ParsedDate? {
         val isNegative = clean.startsWith("-")
         val stripped = if (isNegative) clean.substring(1) else clean
         val parts = stripped.split(Regex("[\\-/. ]+")).filter { it.isNotBlank() }
@@ -84,22 +87,24 @@ object SectionDateUtils {
             }
 
             // Simple year (e.g. 1936 or -509)
-            val dateNum = if (y in 1000L..9999L) {
-                if (isStart) y * 10000L + 101L else y * 10000L + 1231L
-            } else {
-                null
-            }
+            val dateNum =
+                if (y in 1000L..9999L) {
+                    if (isStart) y * 10000L + 101L else y * 10000L + 1231L
+                } else {
+                    null
+                }
             return ParsedDate(y.toString(), y, dateNum)
         }
 
         if (parts.size == 2) {
             val m = parts[1].filter { it.isDigit() }.toLongOrNull()?.coerceIn(1L, 12L) ?: 1L
-            val dateNum = if (y in 1000L..9999L) {
-                val d = if (isStart) 1L else getDaysInMonth(y, m)
-                y * 10000L + m * 100L + d
-            } else {
-                null
-            }
+            val dateNum =
+                if (y in 1000L..9999L) {
+                    val d = if (isStart) 1L else getDaysInMonth(y, m)
+                    y * 10000L + m * 100L + d
+                } else {
+                    null
+                }
             val formatted = "$y-${m.toString().padStart(2, '0')}"
             return ParsedDate(formatted, y, dateNum)
         }
@@ -107,11 +112,12 @@ object SectionDateUtils {
         if (parts.size >= 3) {
             val m = parts[1].filter { it.isDigit() }.toLongOrNull()?.coerceIn(1L, 12L) ?: 1L
             val d = parts[2].filter { it.isDigit() }.toLongOrNull()?.coerceIn(1L, 31L) ?: 1L
-            val dateNum = if (y in 1000L..9999L) {
-                y * 10000L + m * 100L + d
-            } else {
-                null
-            }
+            val dateNum =
+                if (y in 1000L..9999L) {
+                    y * 10000L + m * 100L + d
+                } else {
+                    null
+                }
             val formatted = "$y-${m.toString().padStart(2, '0')}-${d.toString().padStart(2, '0')}"
             return ParsedDate(formatted, y, dateNum)
         }
@@ -119,7 +125,10 @@ object SectionDateUtils {
         return null
     }
 
-    private fun getDaysInMonth(year: Long, month: Long): Long {
+    private fun getDaysInMonth(
+        year: Long,
+        month: Long,
+    ): Long {
         return when (month) {
             1L, 3L, 5L, 7L, 8L, 10L, 12L -> 31L
             4L, 6L, 9L, 11L -> 30L
@@ -134,27 +143,27 @@ object SectionDateUtils {
      * 2. Non-temporal sections (e.g. specialty, thematic) come after temporal sections, ordered by sortOrder.
      * 3. Section name (case-insensitive) serves as the final tie-breaker.
      */
-    val SECTION_COMPARATOR: Comparator<CatalogSectionModel> = Comparator { a, b ->
-        val aIsTemporal = a.sectionType.isBlank() || a.sectionType == CatalogSectionModel.TYPE_TEMPORAL || a.startDateNum != null || a.startYear != null
-        val bIsTemporal = b.sectionType.isBlank() || b.sectionType == CatalogSectionModel.TYPE_TEMPORAL || b.startDateNum != null || b.startYear != null
-        if (aIsTemporal != bIsTemporal) {
-            return@Comparator if (aIsTemporal) -1 else 1
-        }
-        if (aIsTemporal) {
-            val aStart = a.startDateNum ?: a.startYear?.let { if (it in 1000..9999) it * 10000 + 101 else it } ?: Long.MAX_VALUE
-            val bStart = b.startDateNum ?: b.startYear?.let { if (it in 1000..9999) it * 10000 + 101 else it } ?: Long.MAX_VALUE
-            val startCmp = aStart.compareTo(bStart)
-            if (startCmp != 0) return@Comparator startCmp
+    val SECTION_COMPARATOR: Comparator<CatalogSectionModel> =
+        Comparator { a, b ->
+            val aIsTemporal = a.sectionType.isBlank() || a.sectionType == CatalogSectionModel.TYPE_TEMPORAL || a.startDateNum != null || a.startYear != null
+            val bIsTemporal = b.sectionType.isBlank() || b.sectionType == CatalogSectionModel.TYPE_TEMPORAL || b.startDateNum != null || b.startYear != null
+            if (aIsTemporal != bIsTemporal) {
+                return@Comparator if (aIsTemporal) -1 else 1
+            }
+            if (aIsTemporal) {
+                val aStart = a.startDateNum ?: a.startYear?.let { if (it in 1000..9999) it * 10000 + 101 else it } ?: Long.MAX_VALUE
+                val bStart = b.startDateNum ?: b.startYear?.let { if (it in 1000..9999) it * 10000 + 101 else it } ?: Long.MAX_VALUE
+                val startCmp = aStart.compareTo(bStart)
+                if (startCmp != 0) return@Comparator startCmp
 
-            val aEnd = a.endDateNum ?: a.endYear?.let { if (it in 1000..9999) it * 10000 + 1231 else it } ?: Long.MAX_VALUE
-            val bEnd = b.endDateNum ?: b.endYear?.let { if (it in 1000..9999) it * 10000 + 1231 else it } ?: Long.MAX_VALUE
-            val endCmp = aEnd.compareTo(bEnd)
-            if (endCmp != 0) return@Comparator endCmp
-        } else {
-            val orderCmp = a.sortOrder.compareTo(b.sortOrder)
-            if (orderCmp != 0) return@Comparator orderCmp
+                val aEnd = a.endDateNum ?: a.endYear?.let { if (it in 1000..9999) it * 10000 + 1231 else it } ?: Long.MAX_VALUE
+                val bEnd = b.endDateNum ?: b.endYear?.let { if (it in 1000..9999) it * 10000 + 1231 else it } ?: Long.MAX_VALUE
+                val endCmp = aEnd.compareTo(bEnd)
+                if (endCmp != 0) return@Comparator endCmp
+            } else {
+                val orderCmp = a.sortOrder.compareTo(b.sortOrder)
+                if (orderCmp != 0) return@Comparator orderCmp
+            }
+            a.name.compareTo(b.name, ignoreCase = true)
         }
-        a.name.compareTo(b.name, ignoreCase = true)
-    }
 }
-

@@ -27,6 +27,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.referencedata.domain.CountryGroupModel
@@ -136,7 +137,6 @@ class SectionSelectorChipTest {
             )
         assertEquals("-509–-27", formatSectionYears(bceSection))
     }
-
 
     @Test
     fun testSectionSelectorChip_noCountrySelected_displaysPromptInDropdown() {
@@ -393,7 +393,7 @@ class SectionSelectorChipTest {
         composeTestRule.waitForIdle()
 
         // Uncheck applies to all countries to show groups
-        composeTestRule.onNodeWithText("British Commonwealth (2)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("British Commonwealth (2)").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithText("British Commonwealth (2)").performClick()
         composeTestRule.waitForIdle()
 

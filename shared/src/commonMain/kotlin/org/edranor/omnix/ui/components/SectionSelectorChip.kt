@@ -323,8 +323,9 @@ fun SectionSelectorChip(
 fun formatSectionYears(section: CatalogSectionModel): String {
     val start = section.startDate?.takeIf { it.isNotBlank() } ?: section.startYear?.toString()
     val end = section.endDate?.takeIf { it.isNotBlank() } ?: section.endYear?.toString()
-    val hasDateDetails = (start != null && start.removePrefix("-").contains('-')) ||
-        (end != null && end.removePrefix("-").contains('-'))
+    val hasDateDetails =
+        (start != null && start.removePrefix("-").contains('-')) ||
+            (end != null && end.removePrefix("-").contains('-'))
     val separator = if (hasDateDetails) " to " else "–"
     return when {
         start != null && end != null -> "$start$separator$end"
@@ -333,7 +334,6 @@ fun formatSectionYears(section: CatalogSectionModel): String {
         else -> ""
     }
 }
-
 
 /** Extracts a section or section_id filter token from a query string. */
 fun extractSectionToken(query: String): String? {

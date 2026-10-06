@@ -20,7 +20,6 @@
 package org.edranor.omnix.feature.inventory.data
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
-import org.edranor.omnix.feature.catalog.domain.CatalogCodeParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -30,6 +29,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.feature.catalog.domain.CatalogCodeParser
 import org.edranor.omnix.feature.inventory.domain.FinancialDetails
 import org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel
 import org.edranor.omnix.feature.inventory.domain.InventoryItemModel

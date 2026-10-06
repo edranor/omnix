@@ -260,8 +260,12 @@ fun CreateEditSectionDialog(
                         isError = !isEndDateValid || !isDateRangeValid,
                         supportingText =
                             when {
-                                !isEndDateValid -> { { Text("Invalid date format") } }
-                                !isDateRangeValid -> { { Text("Must be >= start year") } }
+                                !isEndDateValid -> {
+                                    { Text("Invalid date format") }
+                                }
+                                !isDateRangeValid -> {
+                                    { Text("Must be >= start year") }
+                                }
                                 else -> null
                             },
                         singleLine = true,
@@ -296,9 +300,15 @@ fun CreateEditSectionDialog(
                         isError = !isEffEndDateValid || !isEffDateRangeValid,
                         supportingText =
                             when {
-                                !isEffEndDateValid -> { { Text("Invalid date format") } }
-                                !isEffDateRangeValid -> { { Text("Must be >= effective start") } }
-                                else -> { { Text("Overrides end for stamp filtering") } }
+                                !isEffEndDateValid -> {
+                                    { Text("Invalid date format") }
+                                }
+                                !isEffDateRangeValid -> {
+                                    { Text("Must be >= effective start") }
+                                }
+                                else -> {
+                                    { Text("Overrides end for stamp filtering") }
+                                }
                             },
                         singleLine = true,
                         modifier = Modifier.weight(1f),

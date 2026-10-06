@@ -27,6 +27,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
@@ -177,10 +178,10 @@ class SectionEditorTest {
         composeTestRule.onNodeWithText("Section Name *").performTextInput("King George VI")
 
         // Applies to ALL countries in Stamps is displayed and unchecked by default
-        composeTestRule.onNodeWithText("Applies to ALL countries in Stamps").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Applies to ALL countries in Stamps").performScrollTo().assertIsDisplayed()
 
         // Country Group chip is displayed immediately since applies to all countries defaults to off
-        composeTestRule.onNodeWithText("Commonwealth (2)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Commonwealth (2)").performScrollTo().assertIsDisplayed()
         composeTestRule.onNodeWithText("Commonwealth (2)").performClick()
         composeTestRule.waitForIdle()
 

@@ -262,9 +262,7 @@ class CollectibleSetRepositoryImpl(
             newSet.copy(memberItemsCount = confirmedItemIds.size.toLong())
         }
 
-    override suspend fun confirmAllDiscoveredSets(
-        candidates: List<Pair<SuggestedSetCandidate, List<String>>>,
-    ): List<CollectibleSetModel> =
+    override suspend fun confirmAllDiscoveredSets(candidates: List<Pair<SuggestedSetCandidate, List<String>>>): List<CollectibleSetModel> =
         withContext(dispatcher) {
             val createdSets = mutableListOf<CollectibleSetModel>()
             database.transaction {

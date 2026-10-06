@@ -18,7 +18,6 @@
 package org.edranor.omnix.feature.reports.domain
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
-import org.edranor.omnix.feature.catalog.domain.CatalogCodeParser
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -36,6 +35,7 @@ import org.edranor.omnix.core.utils.PebbleTemplateEngine
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.ImageRepository
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.domain.CatalogCodeParser
 import org.edranor.omnix.feature.inventory.data.InventoryRepositoryImpl
 import org.edranor.omnix.feature.inventory.domain.FinancialDetails
 import org.edranor.omnix.feature.inventory.domain.InventoryItemLocationQuantityModel

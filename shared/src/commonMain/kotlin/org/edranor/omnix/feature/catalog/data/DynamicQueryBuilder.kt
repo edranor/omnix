@@ -632,7 +632,9 @@ class DynamicQueryBuilder(
         val inKeyword = if (isNegative) "NOT IN" else "IN"
         val prefix = if (isNegative) "(" else ""
         val suffix = if (isNegative) ")" else ""
-        sql.append("$prefix${target.outerCol} $inKeyword (${target.selectClause} WHERE (${target.contentCol} $sqlOp ? OR (${target.titleCol} IS NOT NULL AND ${target.titleCol} $sqlOp ?)))$suffix")
+        sql.append(
+            "$prefix${target.outerCol} $inKeyword (${target.selectClause} WHERE (${target.contentCol} $sqlOp ? OR (${target.titleCol} IS NOT NULL AND ${target.titleCol} $sqlOp ?)))$suffix",
+        )
         binds.add(bindValue ?: "")
         binds.add(bindValue ?: "")
     }
@@ -650,7 +652,9 @@ class DynamicQueryBuilder(
         val prefix = if (isNegative) "(" else ""
         val suffix = if (isNegative) ")" else ""
         val placeholders = list.joinToString(", ") { "?" }
-        sql.append("$prefix${target.outerCol} $inKeyword (${target.selectClause} WHERE (${target.contentCol} IN ($placeholders) OR (${target.titleCol} IS NOT NULL AND ${target.titleCol} IN ($placeholders))))$suffix")
+        sql.append(
+            "$prefix${target.outerCol} $inKeyword (${target.selectClause} WHERE (${target.contentCol} IN ($placeholders) OR (${target.titleCol} IS NOT NULL AND ${target.titleCol} IN ($placeholders))))$suffix",
+        )
         val nonNulls = list.filterNotNull()
         binds.addAll(nonNulls)
         binds.addAll(nonNulls)

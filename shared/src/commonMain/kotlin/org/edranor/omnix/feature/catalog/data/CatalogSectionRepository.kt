@@ -94,10 +94,12 @@ class CatalogSectionRepositoryImpl(
             val existing = queries.getCatalogSectionById(id).executeAsOneOrNull()
             val appliesAll = if (section.appliesToAllCountries) 1L else 0L
 
-            val parsedStart = section.startDate?.let { SectionDateUtils.parseStart(it) }
-                ?: section.startYear?.let { SectionDateUtils.parseStart(it.toString()) }
-            val parsedEnd = section.endDate?.let { SectionDateUtils.parseEnd(it) }
-                ?: section.endYear?.let { SectionDateUtils.parseEnd(it.toString()) }
+            val parsedStart =
+                section.startDate?.let { SectionDateUtils.parseStart(it) }
+                    ?: section.startYear?.let { SectionDateUtils.parseStart(it.toString()) }
+            val parsedEnd =
+                section.endDate?.let { SectionDateUtils.parseEnd(it) }
+                    ?: section.endYear?.let { SectionDateUtils.parseEnd(it.toString()) }
 
             val effStartYear = section.startYear ?: parsedStart?.year
             val effEndYear = section.endYear ?: parsedEnd?.year

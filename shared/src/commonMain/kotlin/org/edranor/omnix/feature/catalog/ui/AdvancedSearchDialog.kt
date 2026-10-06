@@ -458,9 +458,10 @@ fun ValueFieldWithSuggestions(
     val density = LocalDensity.current
     val scrollState = rememberScrollState()
 
-    val filteredSuggestions = remember(suggestions, value) {
-        suggestions.filter { it.contains(value, ignoreCase = true) }
-    }
+    val filteredSuggestions =
+        remember(suggestions, value) {
+            suggestions.filter { it.contains(value, ignoreCase = true) }
+        }
 
     LaunchedEffect(filteredSuggestions) {
         selectedIndex = -1

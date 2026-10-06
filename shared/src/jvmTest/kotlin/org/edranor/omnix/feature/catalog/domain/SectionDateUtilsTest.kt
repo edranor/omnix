@@ -107,26 +107,50 @@ class SectionDateUtilsTest {
         val sBce = CatalogSectionModel(id = "1", categoryId = "c", name = "Rome", startYear = -509)
         val sVic = CatalogSectionModel(id = "2", categoryId = "c", name = "Victoria", startYear = 1840, endYear = 1901)
         val sEd7 = CatalogSectionModel(id = "3", categoryId = "c", name = "Edward VII", startYear = 1901, endYear = 1910)
-        val sEd8 = CatalogSectionModel(
-            id = "4", categoryId = "c", name = "Edward VIII",
-            startYear = 1936, endYear = 1936, startDateNum = 19360120, endDateNum = 19361211,
-        )
-        val sGeo6 = CatalogSectionModel(
-            id = "5", categoryId = "c", name = "George VI",
-            startYear = 1936, endYear = 1952, startDateNum = 19361211, endDateNum = 19520206,
-        )
-        val sAirmail = CatalogSectionModel(
-            id = "6", categoryId = "c", name = "Airmail",
-            sectionType = CatalogSectionModel.TYPE_SPECIALTY, sortOrder = 0,
-        )
-        val sPostageDue = CatalogSectionModel(
-            id = "7", categoryId = "c", name = "Postage Due",
-            sectionType = CatalogSectionModel.TYPE_SPECIALTY, sortOrder = 1,
-        )
-        val sBirds = CatalogSectionModel(
-            id = "8", categoryId = "c", name = "Birds",
-            sectionType = CatalogSectionModel.TYPE_THEMATIC, sortOrder = 2,
-        )
+        val sEd8 =
+            CatalogSectionModel(
+                id = "4",
+                categoryId = "c",
+                name = "Edward VIII",
+                startYear = 1936,
+                endYear = 1936,
+                startDateNum = 19360120,
+                endDateNum = 19361211,
+            )
+        val sGeo6 =
+            CatalogSectionModel(
+                id = "5",
+                categoryId = "c",
+                name = "George VI",
+                startYear = 1936,
+                endYear = 1952,
+                startDateNum = 19361211,
+                endDateNum = 19520206,
+            )
+        val sAirmail =
+            CatalogSectionModel(
+                id = "6",
+                categoryId = "c",
+                name = "Airmail",
+                sectionType = CatalogSectionModel.TYPE_SPECIALTY,
+                sortOrder = 0,
+            )
+        val sPostageDue =
+            CatalogSectionModel(
+                id = "7",
+                categoryId = "c",
+                name = "Postage Due",
+                sectionType = CatalogSectionModel.TYPE_SPECIALTY,
+                sortOrder = 1,
+            )
+        val sBirds =
+            CatalogSectionModel(
+                id = "8",
+                categoryId = "c",
+                name = "Birds",
+                sectionType = CatalogSectionModel.TYPE_THEMATIC,
+                sortOrder = 2,
+            )
 
         val unsorted = listOf(sPostageDue, sEd8, sBirds, sVic, sAirmail, sGeo6, sBce, sEd7)
         val sorted = unsorted.sortedWith(SectionDateUtils.SECTION_COMPARATOR)

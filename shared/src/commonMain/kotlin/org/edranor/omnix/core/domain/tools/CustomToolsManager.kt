@@ -67,7 +67,8 @@ class CustomToolsManager(
                     } else if (tool.id == "builtin_image_indexer") {
                         changed = true
                         tool.copy(showInRowMenu = false, showInTableContext = false, showInDetailContext = false)
-                    } else if (tool.id in listOf(
+                    } else if (tool.id in
+                        listOf(
                             "builtin_british_penny_fix",
                             "builtin_pre_decimal_converter",
                             "builtin_image_search",

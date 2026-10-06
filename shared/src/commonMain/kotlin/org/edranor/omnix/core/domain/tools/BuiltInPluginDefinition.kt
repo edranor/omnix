@@ -53,4 +53,3 @@ data class BuiltInPluginDefinition(
     /** Alias for [showInRowMenu] matching row context terminology. */
     val showInRowContext: Boolean get() = showInRowMenu
 }
-

@@ -110,27 +110,31 @@ class DatabaseMigrationManager {
 
     @Suppress("LongMethod")
     private fun ensureCatalogCodeComponentsExist(driver: SqlDriver) {
-        val hasCodePrefix = try {
-            driver.executeQuery(
-                identifier = null,
-                sql = "SELECT code_prefix FROM reference_item_publisher_code LIMIT 0;",
-                mapper = { QueryResult.Value(true) },
-                parameters = 0,
-            ).value
-        } catch (_: Exception) {
-            false
-        }
+        val hasCodePrefix =
+            try {
+                driver.executeQuery(
+                    identifier = null,
+                    sql = "SELECT code_prefix FROM reference_item_publisher_code LIMIT 0;",
+                    mapper = { QueryResult.Value(true) },
+                    parameters = 0,
+                ).value
+            } catch (_: Exception) {
+                false
+            }
 
         if (!hasCodePrefix) {
             try {
                 driver.execute(null, "ALTER TABLE reference_item_publisher_code ADD COLUMN code_prefix TEXT;", 0)
-            } catch (_: Exception) {}
+            } catch (_: Exception) {
+            }
             try {
                 driver.execute(null, "ALTER TABLE reference_item_publisher_code ADD COLUMN code_number REAL;", 0)
-            } catch (_: Exception) {}
+            } catch (_: Exception) {
+            }
             try {
                 driver.execute(null, "ALTER TABLE reference_item_publisher_code ADD COLUMN code_suffix TEXT;", 0)
-            } catch (_: Exception) {}
+            } catch (_: Exception) {
+            }
 
             recreateItemViews(driver)
         }
@@ -201,120 +205,121 @@ class DatabaseMigrationManager {
                 LEFT JOIN reference_item_variant riv_major ON riv_major.reference_item_id = c.id AND riv_major.variant_type = 'MAJOR'
                 LEFT JOIN reference_item_variant riv_minor ON riv_minor.reference_item_id = c.id AND riv_minor.variant_type = 'MINOR'
                 LEFT JOIN reference_item_variant riv_overprint ON riv_overprint.reference_item_id = c.id AND riv_overprint.variant_type = 'OVERPRINT';
-                """.trimIndent(),
-                0,
-            )
+            """.trimIndent(),
+            0,
+        )
 
-            driver.execute(
-                null,
-                """
-                CREATE VIEW inventory_item_view AS
-                SELECT
-                    i.id,
-                    i.reference_item_id,
-                    i.condition_id,
-                    i.status,
-                    i.custom_attributes,
-                    i.created_at,
-                    iif.currency,
-                    iif.purchase_price,
-                    iif.original_purchase_price,
-                    iif.original_currency,
-                    iif.cost_additional,
-                    iif.current_value,
-                    iif.sold_price,
-                    i.acquisition_date,
-                    i.acquisition_date_num,
-                    i.sold_date,
-                    i.sold_date_num,
-                    i.acquired_from,
-                    i.sold_to,
-                    i.disposition_notes,
-                    iic.cert_service,
-                    iic.cert_number,
-                    iic.cert_grade,
-                    iic.cert_url,
-                    CASE
-                        WHEN iif.sold_price IS NOT NULL THEN iif.sold_price - (COALESCE(iif.purchase_price, 0.0) + COALESCE(iif.cost_additional, 0.0))
-                        ELSE NULL
-                    END AS realized_gain_loss,
-                    CASE
-                        WHEN iif.current_value IS NOT NULL THEN iif.current_value - (COALESCE(iif.purchase_price, 0.0) + COALESCE(iif.cost_additional, 0.0))
-                        ELSE NULL
-                    END AS unrealized_gain_loss,
-                    cond.code AS condition_code,
-                    cond.code AS condition_grade,
-                    cond.description AS condition_description,
-                    riv.title,
-                    riv.category_id,
-                    riv.country_name,
-                    riv.issue_year,
-                    NULLIF(COALESCE(
-                        (SELECT 'db://image/' || id FROM inventory_item_image WHERE inventory_item_id = i.id ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1),
-                        riv.primary_image_path
-                    ), '') AS primary_image_path,
-                    NULLIF((SELECT 'db://image/' || id FROM inventory_item_image WHERE inventory_item_id = i.id ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1), '') AS inventory_image_path,
-                    COALESCE(
-                        (SELECT GROUP_CONCAT('db://image/' || id, '|||') FROM (SELECT id FROM inventory_item_image WHERE inventory_item_id = i.id ORDER BY sort_order ASC, created_at ASC)),
-                        ''
-                    ) AS all_inventory_images_string,
-                    riv.catalog_code,
-                    riv.catalog_code_prefix,
-                    riv.catalog_code_number,
-                    riv.catalog_code_suffix,
-                    riv.face_value,
-                    riv.face_value_num,
-                    riv.issue_date,
-                    riv.issue_date_num,
-                    riv.details,
-                    COALESCE(
-                        (SELECT SUM(loc.quantity)
-                         FROM inventory_item_location_view loc
-                         WHERE loc.inventory_item_id = i.id),
-                        0
-                    ) AS quantity,
-                    COALESCE(
-                        (SELECT loc.location_name
-                         FROM inventory_item_location_view loc
-                         WHERE loc.inventory_item_id = i.id
-                         ORDER BY loc.location_name ASC LIMIT 1),
-                        ''
-                    ) AS location,
-                    COALESCE(
-                        (SELECT GROUP_CONCAT(loc.location_id || '::' || COALESCE(loc.location_name, '') || '::' || loc.quantity, '|||')
-                         FROM inventory_item_location_view loc
-                         WHERE loc.inventory_item_id = i.id),
-                        ''
-                    ) AS locations_string
-                FROM inventory_item i
-                LEFT JOIN inventory_item_financial iif ON i.id = iif.inventory_item_id
-                LEFT JOIN inventory_item_certification iic ON i.id = iic.inventory_item_id
-                LEFT JOIN condition_grade cond ON i.condition_id = cond.id
-                LEFT JOIN reference_item_view riv ON i.reference_item_id = riv.id;
-                """.trimIndent(),
-                0,
-            )
+        driver.execute(
+            null,
+            """
+            CREATE VIEW inventory_item_view AS
+            SELECT
+                i.id,
+                i.reference_item_id,
+                i.condition_id,
+                i.status,
+                i.custom_attributes,
+                i.created_at,
+                iif.currency,
+                iif.purchase_price,
+                iif.original_purchase_price,
+                iif.original_currency,
+                iif.cost_additional,
+                iif.current_value,
+                iif.sold_price,
+                i.acquisition_date,
+                i.acquisition_date_num,
+                i.sold_date,
+                i.sold_date_num,
+                i.acquired_from,
+                i.sold_to,
+                i.disposition_notes,
+                iic.cert_service,
+                iic.cert_number,
+                iic.cert_grade,
+                iic.cert_url,
+                CASE
+                    WHEN iif.sold_price IS NOT NULL THEN iif.sold_price - (COALESCE(iif.purchase_price, 0.0) + COALESCE(iif.cost_additional, 0.0))
+                    ELSE NULL
+                END AS realized_gain_loss,
+                CASE
+                    WHEN iif.current_value IS NOT NULL THEN iif.current_value - (COALESCE(iif.purchase_price, 0.0) + COALESCE(iif.cost_additional, 0.0))
+                    ELSE NULL
+                END AS unrealized_gain_loss,
+                cond.code AS condition_code,
+                cond.code AS condition_grade,
+                cond.description AS condition_description,
+                riv.title,
+                riv.category_id,
+                riv.country_name,
+                riv.issue_year,
+                NULLIF(COALESCE(
+                    (SELECT 'db://image/' || id FROM inventory_item_image WHERE inventory_item_id = i.id ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1),
+                    riv.primary_image_path
+                ), '') AS primary_image_path,
+                NULLIF((SELECT 'db://image/' || id FROM inventory_item_image WHERE inventory_item_id = i.id ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1), '') AS inventory_image_path,
+                COALESCE(
+                    (SELECT GROUP_CONCAT('db://image/' || id, '|||') FROM (SELECT id FROM inventory_item_image WHERE inventory_item_id = i.id ORDER BY sort_order ASC, created_at ASC)),
+                    ''
+                ) AS all_inventory_images_string,
+                riv.catalog_code,
+                riv.catalog_code_prefix,
+                riv.catalog_code_number,
+                riv.catalog_code_suffix,
+                riv.face_value,
+                riv.face_value_num,
+                riv.issue_date,
+                riv.issue_date_num,
+                riv.details,
+                COALESCE(
+                    (SELECT SUM(loc.quantity)
+                     FROM inventory_item_location_view loc
+                     WHERE loc.inventory_item_id = i.id),
+                    0
+                ) AS quantity,
+                COALESCE(
+                    (SELECT loc.location_name
+                     FROM inventory_item_location_view loc
+                     WHERE loc.inventory_item_id = i.id
+                     ORDER BY loc.location_name ASC LIMIT 1),
+                    ''
+                ) AS location,
+                COALESCE(
+                    (SELECT GROUP_CONCAT(loc.location_id || '::' || COALESCE(loc.location_name, '') || '::' || loc.quantity, '|||')
+                     FROM inventory_item_location_view loc
+                     WHERE loc.inventory_item_id = i.id),
+                    ''
+                ) AS locations_string
+            FROM inventory_item i
+            LEFT JOIN inventory_item_financial iif ON i.id = iif.inventory_item_id
+            LEFT JOIN inventory_item_certification iic ON i.id = iic.inventory_item_id
+            LEFT JOIN condition_grade cond ON i.condition_id = cond.id
+            LEFT JOIN reference_item_view riv ON i.reference_item_id = riv.id;
+            """.trimIndent(),
+            0,
+        )
     }
 
     private fun backfillCatalogCodeComponents(driver: SqlDriver) {
         val database = OmnixDatabase(driver)
-        val rows = driver.executeQuery(
-            identifier = null,
-            sql = "SELECT reference_item_id, publisher_id, code_value FROM reference_item_publisher_code WHERE code_prefix IS NULL AND code_number IS NULL AND code_suffix IS NULL;",
-            mapper = { cursor ->
-                val list = mutableListOf<Triple<String, String, String>>()
-                while (cursor.next().value) {
-                    val refId = cursor.getString(0)
-                    val pubId = cursor.getString(1)
-                    val codeVal = cursor.getString(2)
-                    if (refId != null && pubId != null && codeVal != null) {
-                        list.add(Triple(refId, pubId, codeVal))
+        val rows =
+            driver.executeQuery(
+                identifier = null,
+                sql = "SELECT reference_item_id, publisher_id, code_value FROM reference_item_publisher_code WHERE code_prefix IS NULL AND code_number IS NULL AND code_suffix IS NULL;",
+                mapper = { cursor ->
+                    val list = mutableListOf<Triple<String, String, String>>()
+                    while (cursor.next().value) {
+                        val refId = cursor.getString(0)
+                        val pubId = cursor.getString(1)
+                        val codeVal = cursor.getString(2)
+                        if (refId != null && pubId != null && codeVal != null) {
+                            list.add(Triple(refId, pubId, codeVal))
+                        }
                     }
-                }
-                QueryResult.Value(list)
-            },
-            parameters = 0,
-        ).value
+                    QueryResult.Value(list)
+                },
+                parameters = 0,
+            ).value
 
         for ((refId, pubId, codeValue) in rows) {
             val parsed = CatalogCodeParser.parse(codeValue)
@@ -330,16 +335,17 @@ class DatabaseMigrationManager {
     }
 
     private fun ensureItemNoteTablesExist(driver: SqlDriver) {
-        val hasRefNotes = try {
-            driver.executeQuery(
-                identifier = null,
-                sql = "SELECT id FROM reference_item_note LIMIT 0;",
-                mapper = { QueryResult.Value(true) },
-                parameters = 0,
-            ).value
-        } catch (_: Exception) {
-            false
-        }
+        val hasRefNotes =
+            try {
+                driver.executeQuery(
+                    identifier = null,
+                    sql = "SELECT id FROM reference_item_note LIMIT 0;",
+                    mapper = { QueryResult.Value(true) },
+                    parameters = 0,
+                ).value
+            } catch (_: Exception) {
+                false
+            }
 
         if (!hasRefNotes) {
             driver.execute(
@@ -365,16 +371,17 @@ class DatabaseMigrationManager {
             )
         }
 
-        val hasInvNotes = try {
-            driver.executeQuery(
-                identifier = null,
-                sql = "SELECT id FROM inventory_item_note LIMIT 0;",
-                mapper = { QueryResult.Value(true) },
-                parameters = 0,
-            ).value
-        } catch (_: Exception) {
-            false
-        }
+        val hasInvNotes =
+            try {
+                driver.executeQuery(
+                    identifier = null,
+                    sql = "SELECT id FROM inventory_item_note LIMIT 0;",
+                    mapper = { QueryResult.Value(true) },
+                    parameters = 0,
+                ).value
+            } catch (_: Exception) {
+                false
+            }
 
         if (!hasInvNotes) {
             driver.execute(

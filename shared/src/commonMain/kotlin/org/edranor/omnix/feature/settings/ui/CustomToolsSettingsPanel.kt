@@ -167,7 +167,9 @@ fun CustomToolsSettingsPanel(
                                         "No contexts active"
                                     }
                                 Text(
-                                    text = "${tool.type}: ${tool.path} • Hook: ${LifecycleHookRegistry.getDisplayName(tool.hook)} • $contextText",
+                                    text = "${tool.type}: ${tool.path} • Hook: ${LifecycleHookRegistry.getDisplayName(
+                                        tool.hook,
+                                    )} • $contextText",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )

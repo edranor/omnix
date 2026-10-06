@@ -18,7 +18,6 @@
 package org.edranor.omnix.feature.notes.ui
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -54,8 +53,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import org.edranor.omnix.core.utils.getCurrentIsoDate
 import org.edranor.omnix.core.utils.generateUuidString
+import org.edranor.omnix.core.utils.getCurrentIsoDate
 import org.edranor.omnix.feature.catalog.domain.parseDateToNum
 import org.edranor.omnix.feature.notes.domain.ItemNoteModel
 
@@ -131,9 +130,10 @@ fun NotesTimelineSection(
         if (notes.isEmpty()) {
             Card(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                ),
+                colors =
+                    CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    ),
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(32.dp),
@@ -228,9 +228,10 @@ private fun NoteCard(
     Card(
         modifier = modifier.fillMaxWidth(),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-        ),
+        colors =
+            CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surface,
+            ),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -354,16 +355,17 @@ private fun AddEditNoteDialog(
                 onClick = {
                     if (canSave) {
                         val dateNum = parseDateToNum(noteDate) ?: 0L
-                        val note = ItemNoteModel(
-                            id = initialNote?.id ?: generateUuidString(),
-                            itemId = initialNote?.itemId ?: targetItemId,
-                            date = noteDate.trim(),
-                            dateNum = dateNum,
-                            title = noteTitle.trim().takeIf { it.isNotBlank() },
-                            content = noteContent.trim(),
-                            createdAt = initialNote?.createdAt,
-                            updatedAt = null,
-                        )
+                        val note =
+                            ItemNoteModel(
+                                id = initialNote?.id ?: generateUuidString(),
+                                itemId = initialNote?.itemId ?: targetItemId,
+                                date = noteDate.trim(),
+                                dateNum = dateNum,
+                                title = noteTitle.trim().takeIf { it.isNotBlank() },
+                                content = noteContent.trim(),
+                                createdAt = initialNote?.createdAt,
+                                updatedAt = null,
+                            )
                         onSave(note)
                     }
                 },

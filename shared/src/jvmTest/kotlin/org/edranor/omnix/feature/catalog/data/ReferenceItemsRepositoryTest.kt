@@ -1164,25 +1164,27 @@ class ReferenceItemsRepositoryTest {
             pubRepo.insertPublisherCode("item-516a", "pub_sg", "GB 516a")
 
             // Search with natural sort ASC
-            val ascItems = repository.searchReferenceItemsPaged(
-                "",
-                10,
-                0,
-                categoryId = "cat_nat",
-                sortQuery = "Catalog Ref ASC",
-            ).first()
+            val ascItems =
+                repository.searchReferenceItemsPaged(
+                    "",
+                    10,
+                    0,
+                    categoryId = "cat_nat",
+                    sortQuery = "Catalog Ref ASC",
+                ).first()
 
             val ascCodes = ascItems.map { it.catalogCode }
             assertEquals(listOf("GB 516", "GB 516a", "GB 1142"), ascCodes)
 
             // Search with natural sort DESC
-            val descItems = repository.searchReferenceItemsPaged(
-                "",
-                10,
-                0,
-                categoryId = "cat_nat",
-                sortQuery = "Catalog Ref DESC",
-            ).first()
+            val descItems =
+                repository.searchReferenceItemsPaged(
+                    "",
+                    10,
+                    0,
+                    categoryId = "cat_nat",
+                    sortQuery = "Catalog Ref DESC",
+                ).first()
 
             val descCodes = descItems.map { it.catalogCode }
             assertEquals(listOf("GB 1142", "GB 516a", "GB 516"), descCodes)
@@ -1347,15 +1349,16 @@ class ReferenceItemsRepositoryTest {
             )
 
             // The stamp belongs to a set explicitly assigned to King George V
-            val setId = setRepo.saveSet(
-                org.edranor.omnix.feature.catalog.domain.CollectibleSetModel(
-                    id = "",
-                    categoryId = "cat_gb_stamps_2",
-                    countryId = "co_gb_monarch_2",
-                    name = "KGV Photogravure Issues",
-                    sectionId = "sec_kgv_2",
-                ),
-            )
+            val setId =
+                setRepo.saveSet(
+                    org.edranor.omnix.feature.catalog.domain.CollectibleSetModel(
+                        id = "",
+                        categoryId = "cat_gb_stamps_2",
+                        countryId = "co_gb_monarch_2",
+                        name = "KGV Photogravure Issues",
+                        sectionId = "sec_kgv_2",
+                    ),
+                )
             setRepo.addItemToSet(setId, "stamp_kgv_posthumous")
 
             // Querying Edward VIII must NOT return the posthumous KGV stamp even though its date is Feb 1936

@@ -157,9 +157,7 @@ interface CollectibleSetRepository {
      * @param candidates List of discovered set candidates paired with confirmed item IDs.
      * @return List of created [CollectibleSetModel] instances.
      */
-    suspend fun confirmAllDiscoveredSets(
-        candidates: List<Pair<SuggestedSetCandidate, List<String>>>,
-    ): List<CollectibleSetModel>
+    suspend fun confirmAllDiscoveredSets(candidates: List<Pair<SuggestedSetCandidate, List<String>>>): List<CollectibleSetModel>
 
     /**
      * Persists distributed set valuations to the reference item price history table.

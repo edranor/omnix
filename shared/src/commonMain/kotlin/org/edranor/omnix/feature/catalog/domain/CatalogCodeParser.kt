@@ -47,11 +47,12 @@ object CatalogCodeParser {
             return CatalogCodeComponents(prefix = null, number = null, suffix = null)
         }
         val trimmed = code.trim()
-        val match = CODE_REGEX.find(trimmed) ?: return CatalogCodeComponents(
-            prefix = trimmed,
-            number = null,
-            suffix = null,
-        )
+        val match =
+            CODE_REGEX.find(trimmed) ?: return CatalogCodeComponents(
+                prefix = trimmed,
+                number = null,
+                suffix = null,
+            )
 
         val rawPrefix = match.groupValues[1].trim()
         val prefix = rawPrefix.ifEmpty { null }

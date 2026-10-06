@@ -377,39 +377,44 @@ class DatabaseSchemaTest {
             0,
         )
 
-        val before = driver.executeQuery(
-            null,
-            "SELECT code_prefix, code_number, code_suffix FROM reference_item_publisher_code WHERE reference_item_id = 'ref1';",
-            { cursor ->
-                app.cash.sqldelight.db.QueryResult.Value(
-                    if (cursor.next().value) {
-                        Triple(cursor.getString(0), cursor.getDouble(1), cursor.getString(2))
-                    } else null,
-                )
-            },
-            0,
-        ).value
+        val before =
+            driver.executeQuery(
+                null,
+                "SELECT code_prefix, code_number, code_suffix FROM reference_item_publisher_code WHERE reference_item_id = 'ref1';",
+                { cursor ->
+                    app.cash.sqldelight.db.QueryResult.Value(
+                        if (cursor.next().value) {
+                            Triple(cursor.getString(0), cursor.getDouble(1), cursor.getString(2))
+                        } else {
+                            null
+                        },
+                    )
+                },
+                0,
+            ).value
         assertEquals(null, before?.first)
         assertEquals(null, before?.second)
         assertEquals(null, before?.third)
 
         manager.migrateIfNeeded(driver)
 
-        val after = driver.executeQuery(
-            null,
-            "SELECT code_prefix, code_number, code_suffix FROM reference_item_publisher_code WHERE reference_item_id = 'ref1';",
-            { cursor ->
-                app.cash.sqldelight.db.QueryResult.Value(
-                    if (cursor.next().value) {
-                        Triple(cursor.getString(0), cursor.getDouble(1), cursor.getString(2))
-                    } else null,
-                )
-            },
-            0,
-        ).value
+        val after =
+            driver.executeQuery(
+                null,
+                "SELECT code_prefix, code_number, code_suffix FROM reference_item_publisher_code WHERE reference_item_id = 'ref1';",
+                { cursor ->
+                    app.cash.sqldelight.db.QueryResult.Value(
+                        if (cursor.next().value) {
+                            Triple(cursor.getString(0), cursor.getDouble(1), cursor.getString(2))
+                        } else {
+                            null
+                        },
+                    )
+                },
+                0,
+            ).value
         assertEquals("SG", after?.first)
         assertEquals(516.0, after?.second)
         assertEquals("a", after?.third)
     }
 }
-

@@ -45,21 +45,23 @@ class ItemNotesRepositoryImpl(
             .mapToList(dispatcher)
             .map { list -> list.map { it.toDomainModel() } }
 
-    override suspend fun saveReferenceItemNote(note: ItemNoteModel): Unit = withContext(dispatcher) {
-        queries.insertReferenceItemNote(
-            id = note.id,
-            reference_item_id = note.itemId,
-            note_date = note.date,
-            note_date_num = note.dateNum,
-            title = note.title?.takeIf { it.isNotBlank() },
-            content = note.content,
-            created_at = note.createdAt,
-        )
-    }
+    override suspend fun saveReferenceItemNote(note: ItemNoteModel): Unit =
+        withContext(dispatcher) {
+            queries.insertReferenceItemNote(
+                id = note.id,
+                reference_item_id = note.itemId,
+                note_date = note.date,
+                note_date_num = note.dateNum,
+                title = note.title?.takeIf { it.isNotBlank() },
+                content = note.content,
+                created_at = note.createdAt,
+            )
+        }
 
-    override suspend fun deleteReferenceItemNote(noteId: String): Unit = withContext(dispatcher) {
-        queries.deleteReferenceItemNote(noteId)
-    }
+    override suspend fun deleteReferenceItemNote(noteId: String): Unit =
+        withContext(dispatcher) {
+            queries.deleteReferenceItemNote(noteId)
+        }
 
     override fun getNotesForInventoryItem(inventoryItemId: String): Flow<List<ItemNoteModel>> =
         queries.getNotesForInventoryItem(inventoryItemId)
@@ -67,21 +69,23 @@ class ItemNotesRepositoryImpl(
             .mapToList(dispatcher)
             .map { list -> list.map { it.toDomainModel() } }
 
-    override suspend fun saveInventoryItemNote(note: ItemNoteModel): Unit = withContext(dispatcher) {
-        queries.insertInventoryItemNote(
-            id = note.id,
-            inventory_item_id = note.itemId,
-            note_date = note.date,
-            note_date_num = note.dateNum,
-            title = note.title?.takeIf { it.isNotBlank() },
-            content = note.content,
-            created_at = note.createdAt,
-        )
-    }
+    override suspend fun saveInventoryItemNote(note: ItemNoteModel): Unit =
+        withContext(dispatcher) {
+            queries.insertInventoryItemNote(
+                id = note.id,
+                inventory_item_id = note.itemId,
+                note_date = note.date,
+                note_date_num = note.dateNum,
+                title = note.title?.takeIf { it.isNotBlank() },
+                content = note.content,
+                created_at = note.createdAt,
+            )
+        }
 
-    override suspend fun deleteInventoryItemNote(noteId: String): Unit = withContext(dispatcher) {
-        queries.deleteInventoryItemNote(noteId)
-    }
+    override suspend fun deleteInventoryItemNote(noteId: String): Unit =
+        withContext(dispatcher) {
+            queries.deleteInventoryItemNote(noteId)
+        }
 
     private fun Reference_item_note.toDomainModel(): ItemNoteModel =
         ItemNoteModel(
