@@ -490,9 +490,6 @@ class DynamicQueryBuilder(
         val targetRefId = if (isInventoryQuery) "reference_item_id" else "id"
         val targetYear = "issue_year"
         val targetCountryId = if (isInventoryQuery) "(SELECT country_id FROM reference_item WHERE id = reference_item_id)" else "country_id"
-        val matchCol = if (isId) "cs.id" else "cs.name"
-        val setMatchClause = if (isId) "s.section_id" else "sec.name"
-        val setJoinClause = if (isId) "" else "JOIN catalog_section sec ON s.section_id = sec.id"
 
         val upperOp = operator.uppercase()
         when {
@@ -508,10 +505,10 @@ class DynamicQueryBuilder(
             }
             upperOp == "!=" || upperOp == "<>" -> {
                 sql.append("NOT ")
-                buildSectionSingleCondition(targetRefId, targetYear, targetCountryId, matchCol, setMatchClause, setJoinClause, value)
+                buildSectionSingleCondition(targetRefId, targetYear, targetCountryId, isId, value)
             }
             else -> {
-                buildSectionSingleCondition(targetRefId, targetYear, targetCountryId, matchCol, setMatchClause, setJoinClause, value)
+                buildSectionSingleCondition(targetRefId, targetYear, targetCountryId, isId, value)
             }
         }
     }
@@ -520,16 +517,27 @@ class DynamicQueryBuilder(
         targetRefId: String,
         targetYear: String,
         targetCountryId: String,
-        matchCol: String,
-        setMatchClause: String,
-        setJoinClause: String,
+        isId: Boolean,
         value: Any,
     ) {
         val targetDateNum = "issue_date_num"
+        val setMatchClause =
+            if (isId) {
+                "(sec.id = ? OR sec.parent_section_id = ?)"
+            } else {
+                "(sec.name = ? OR sec.parent_section_id IN (SELECT id FROM catalog_section WHERE name = ?))"
+            }
+        val dateMatchClause =
+            if (isId) {
+                "(cs.id = ? OR cs.parent_section_id = ?)"
+            } else {
+                "(cs.name = ? OR cs.parent_section_id IN (SELECT id FROM catalog_section WHERE name = ?))"
+            }
+
         sql.append(
-            "($targetRefId IN (SELECT csi.reference_item_id FROM collectible_set_item csi JOIN collectible_set s ON csi.set_id = s.id $setJoinClause WHERE $setMatchClause = ?) " +
+            "($targetRefId IN (SELECT csi.reference_item_id FROM collectible_set_item csi JOIN collectible_set s ON csi.set_id = s.id JOIN catalog_section sec ON s.section_id = sec.id WHERE $setMatchClause) " +
                 "OR ($targetRefId NOT IN (SELECT csi.reference_item_id FROM collectible_set_item csi JOIN collectible_set s ON csi.set_id = s.id WHERE s.section_id IS NOT NULL) " +
-                "AND EXISTS (SELECT 1 FROM catalog_section cs WHERE $matchCol = ? " +
+                "AND EXISTS (SELECT 1 FROM catalog_section cs WHERE $dateMatchClause " +
                 "AND (" +
                 "  ($targetDateNum IS NOT NULL " +
                 "   AND $targetDateNum >= COALESCE(cs.effective_start_date_num, cs.start_date_num, CASE WHEN cs.start_year >= 1000 AND cs.start_year <= 9999 THEN cs.start_year * 10000 + 101 ELSE NULL END) " +
@@ -543,6 +551,8 @@ class DynamicQueryBuilder(
                 "OR EXISTS (SELECT 1 FROM catalog_section_country csc WHERE csc.section_id = cs.id AND csc.country_id = $targetCountryId) " +
                 "OR EXISTS (SELECT 1 FROM catalog_section_country_group cscg JOIN country_group_member cgm ON cscg.group_id = cgm.group_id WHERE cscg.section_id = cs.id AND cgm.country_id = $targetCountryId)))))",
         )
+        binds.add(value)
+        binds.add(value)
         binds.add(value)
         binds.add(value)
     }

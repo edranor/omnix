@@ -118,6 +118,7 @@ class CatalogSectionRepositoryImpl(
             if (existing != null) {
                 queries.updateCatalogSection(
                     category_id = section.categoryId,
+                    parent_section_id = section.parentSectionId?.takeIf { it.isNotBlank() },
                     name = section.name,
                     display_name = section.displayName?.takeIf { it.isNotBlank() },
                     code = section.code,
@@ -141,6 +142,7 @@ class CatalogSectionRepositoryImpl(
                 queries.insertCatalogSection(
                     id = id,
                     category_id = section.categoryId,
+                    parent_section_id = section.parentSectionId?.takeIf { it.isNotBlank() },
                     name = section.name,
                     display_name = section.displayName?.takeIf { it.isNotBlank() },
                     code = section.code,
@@ -207,6 +209,7 @@ class CatalogSectionRepositoryImpl(
             effectiveEndDate = effective_end_date,
             effectiveStartDateNum = effective_start_date_num,
             effectiveEndDateNum = effective_end_date_num,
+            parentSectionId = parent_section_id,
         )
     }
 }

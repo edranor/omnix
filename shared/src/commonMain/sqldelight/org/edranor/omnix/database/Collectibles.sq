@@ -1974,6 +1974,7 @@ WHERE report_id = ? AND event_id = ?;
 CREATE TABLE catalog_section (
     id TEXT PRIMARY KEY,
     category_id TEXT NOT NULL REFERENCES category_schema(id) ON DELETE CASCADE,
+    parent_section_id TEXT REFERENCES catalog_section(id) ON DELETE CASCADE,
     name TEXT NOT NULL CHECK (length(trim(name)) > 0),
     display_name TEXT CHECK (display_name IS NULL OR length(trim(display_name)) > 0),
     code TEXT,
@@ -1995,6 +1996,7 @@ CREATE TABLE catalog_section (
 );
 
 CREATE INDEX idx_catalog_section_category ON catalog_section(category_id);
+CREATE INDEX idx_catalog_section_parent ON catalog_section(parent_section_id);
 CREATE INDEX idx_catalog_section_date_num ON catalog_section(start_date_num, end_date_num);
 CREATE INDEX idx_catalog_section_eff_date_num ON catalog_section(effective_start_date_num, effective_end_date_num);
 
@@ -2197,15 +2199,15 @@ WHERE section_id = ?;
 
 insertCatalogSection:
 INSERT INTO catalog_section (
-    id, category_id, name, display_name, code, start_year, end_year,
+    id, category_id, parent_section_id, name, display_name, code, start_year, end_year,
     start_date, end_date, start_date_num, end_date_num,
     effective_start_date, effective_end_date, effective_start_date_num, effective_end_date_num,
     sort_order, section_type, description, applies_to_all_countries
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 updateCatalogSection:
 UPDATE catalog_section
-SET category_id = ?, name = ?, display_name = ?, code = ?, start_year = ?,
+SET category_id = ?, parent_section_id = ?, name = ?, display_name = ?, code = ?, start_year = ?,
     end_year = ?, start_date = ?, end_date = ?, start_date_num = ?, end_date_num = ?,
     effective_start_date = ?, effective_end_date = ?, effective_start_date_num = ?, effective_end_date_num = ?,
     sort_order = ?, section_type = ?, description = ?,

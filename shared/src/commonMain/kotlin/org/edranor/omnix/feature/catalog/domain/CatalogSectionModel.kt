@@ -45,6 +45,7 @@ import kotlinx.serialization.Serializable
  * @property effectiveEndDate Optional ISO-8601 effective end date for stamp issues (e.g. YYYY-MM-DD or YYYY).
  * @property effectiveStartDateNum Optional numeric representation of effective start date (YYYYMMDD).
  * @property effectiveEndDateNum Optional numeric representation of effective end date (YYYYMMDD).
+ * @property parentSectionId Optional identifier of the parent section for 1-level sub-sections.
  */
 @Serializable
 data class CatalogSectionModel(
@@ -71,7 +72,10 @@ data class CatalogSectionModel(
     val effectiveEndDate: String? = null,
     val effectiveStartDateNum: Long? = null,
     val effectiveEndDateNum: Long? = null,
+    val parentSectionId: String? = null,
 ) {
+    val isRoot: Boolean get() = parentSectionId.isNullOrBlank()
+
     companion object {
         const val TYPE_TEMPORAL = "TEMPORAL"
         const val TYPE_THEMATIC = "THEMATIC"

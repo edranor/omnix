@@ -446,6 +446,14 @@ class DatabaseMigrationManager {
         if (!tableInfo.contains("effective_end_date_num")) {
             driver.execute(null, "ALTER TABLE catalog_section ADD COLUMN effective_end_date_num INTEGER;", 0)
         }
+        if (!tableInfo.contains("parent_section_id")) {
+            driver.execute(
+                null,
+                "ALTER TABLE catalog_section ADD COLUMN parent_section_id TEXT REFERENCES catalog_section(id) ON DELETE CASCADE;",
+                0,
+            )
+            driver.execute(null, "CREATE INDEX IF NOT EXISTS idx_catalog_section_parent ON catalog_section(parent_section_id);", 0)
+        }
 
         driver.execute(
             null,

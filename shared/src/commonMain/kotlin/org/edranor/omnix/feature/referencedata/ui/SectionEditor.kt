@@ -19,6 +19,7 @@ package org.edranor.omnix.feature.referencedata.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -41,6 +42,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
@@ -124,34 +126,52 @@ fun SectionEditor(
 
     val filteredSections =
         remember(sections, activeCategoryId, activeCountryId, countryGroups) {
-            sections.filter { section ->
-                val matchesCat = activeCategoryId == null || section.categoryId == activeCategoryId
-                val matchesCountry =
-                    when {
-                        activeGroupId != null -> {
-                            section.appliesToAllCountries ||
-                                section.countryGroupIds.contains(activeGroupId) ||
-                                (section.countryId != null && activeGroup.memberCountryIds.contains(section.countryId)) ||
-                                section.countryIds.any { cId -> activeGroup.memberCountryIds.contains(cId) }
+            val filtered =
+                sections.filter { section ->
+                    val matchesCat = activeCategoryId == null || section.categoryId == activeCategoryId
+                    val matchesCountry =
+                        when {
+                            activeGroupId != null -> {
+                                section.appliesToAllCountries ||
+                                    section.countryGroupIds.contains(activeGroupId) ||
+                                    (section.countryId != null && activeGroup.memberCountryIds.contains(section.countryId)) ||
+                                    section.countryIds.any { cId -> activeGroup.memberCountryIds.contains(cId) }
+                            }
+                            activeSingleCountryId != null -> {
+                                section.appliesToAllCountries ||
+                                    section.countryId == activeSingleCountryId ||
+                                    section.countryIds.contains(activeSingleCountryId) ||
+                                    section.countryGroupIds.any { gId ->
+                                        val group = countryGroups.find { it.id == gId }
+                                        group?.memberCountryIds?.contains(activeSingleCountryId) == true
+                                    }
+                            }
+                            else -> true
                         }
-                        activeSingleCountryId != null -> {
-                            section.appliesToAllCountries ||
-                                section.countryId == activeSingleCountryId ||
-                                section.countryIds.contains(activeSingleCountryId) ||
-                                section.countryGroupIds.any { gId ->
-                                    val group = countryGroups.find { it.id == gId }
-                                    group?.memberCountryIds?.contains(activeSingleCountryId) == true
-                                }
-                        }
-                        else -> true
-                    }
-                matchesCat && matchesCountry
-            }.sortedWith(SectionDateUtils.SECTION_COMPARATOR)
+                    matchesCat && matchesCountry
+                }
+            SectionDateUtils.buildHierarchicalSectionList(filtered)
         }
 
     val columns =
         listOf(
-            CrudColumn<CatalogSectionModel>("Name", 2.2f) { Text(it.name) },
+            CrudColumn<CatalogSectionModel>("Name", 2.2f) { section ->
+                if (!section.parentSectionId.isNullOrBlank()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Text(
+                            text = "↳ ${section.name}",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                } else {
+                    Text(
+                        text = section.name,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            },
             CrudColumn<CatalogSectionModel>("Display Name", 1.6f) { Text(it.displayName ?: "-") },
             CrudColumn<CatalogSectionModel>("Scope", 2f) { section ->
                 val scopeText =
@@ -341,6 +361,7 @@ fun SectionEditor(
                     countries = countries,
                     countryGroups = countryGroups,
                     categories = categories,
+                    availableSections = sections,
                     onDismissRequest = {
                         onSetAdding(false)
                         onSetEditing(null)
@@ -354,10 +375,17 @@ fun SectionEditor(
             }
 
             if (deletingSection != null) {
+                val hasChildren = sections.any { it.parentSectionId == deletingSection.id }
+                val deleteWarning =
+                    if (hasChildren) {
+                        "Are you sure you want to delete '${deletingSection.name}'? All sub-sections nested under it will also be deleted."
+                    } else {
+                        "Are you sure you want to delete '${deletingSection.name}'?"
+                    }
                 AlertDialog(
                     onDismissRequest = onCancelDelete,
                     title = { Text("Delete Section") },
-                    text = { Text("Are you sure you want to delete '${deletingSection.name}'?") },
+                    text = { Text(deleteWarning) },
                     confirmButton = {
                         Button(onClick = onConfirmDelete) { Text("Delete") }
                     },

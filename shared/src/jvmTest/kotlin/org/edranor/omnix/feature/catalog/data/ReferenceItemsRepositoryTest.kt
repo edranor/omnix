@@ -1477,4 +1477,141 @@ class ReferenceItemsRepositoryTest {
             assertEquals(1, kgvItems.size)
             assertEquals("stamp_feb_1936", kgvItems[0].id)
         }
+
+    @Test
+    fun testParentSectionMatchesItemsInChildSections() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_hierarchy_test", "stamps", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co_hierarchy_test", "United Kingdom", "GB", "UK")
+
+            val sectionRepo = CatalogSectionRepository(database)
+
+            // Parent section: Queen Victoria
+            sectionRepo.saveSection(
+                CatalogSectionModel(
+                    id = "sec_victoria",
+                    categoryId = "cat_hierarchy_test",
+                    countryId = "co_hierarchy_test",
+                    name = "Queen Victoria",
+                    startYear = 1840,
+                    endYear = 1901,
+                ),
+            )
+
+            // Child section: Line-Engraved Issues
+            sectionRepo.saveSection(
+                CatalogSectionModel(
+                    id = "sec_line_engraved",
+                    categoryId = "cat_hierarchy_test",
+                    countryId = "co_hierarchy_test",
+                    name = "Line-Engraved Issues",
+                    parentSectionId = "sec_victoria",
+                    startYear = 1840,
+                    endYear = 1879,
+                ),
+            )
+
+            // Set in Child Section
+            database.collectiblesQueries.insertCollectibleSet(
+                id = "set_penny_black",
+                category_id = "cat_hierarchy_test",
+                country_id = "co_hierarchy_test",
+                section_id = "sec_line_engraved",
+                name = "1840 Penny Black Issue",
+                code = null,
+                set_type = "DEFINITIVE",
+                description = null,
+                start_year = 1840,
+                end_year = 1840,
+                expected_items_count = 1,
+                is_auto_discovered = 0,
+            )
+
+            // Set in Parent Section directly
+            database.collectiblesQueries.insertCollectibleSet(
+                id = "set_jubilee",
+                category_id = "cat_hierarchy_test",
+                country_id = "co_hierarchy_test",
+                section_id = "sec_victoria",
+                name = "1887 Jubilee Issue",
+                code = null,
+                set_type = "COMMEMORATIVE",
+                description = null,
+                start_year = 1887,
+                end_year = 1887,
+                expected_items_count = 1,
+                is_auto_discovered = 0,
+            )
+
+            // Items
+            repository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = "item_penny_black",
+                    categoryId = CategoryId("cat_hierarchy_test"),
+                    countryId = CountryId("co_hierarchy_test"),
+                    title = "1840 1d Penny Black",
+                    issueYear = 1840,
+                ),
+            )
+            database.collectiblesQueries.insertCollectibleSetItem("set_penny_black", "item_penny_black", 1)
+
+            repository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = "item_jubilee",
+                    categoryId = CategoryId("cat_hierarchy_test"),
+                    countryId = CountryId("co_hierarchy_test"),
+                    title = "1887 1/2d Vermilion Jubilee",
+                    issueYear = 1887,
+                ),
+            )
+            database.collectiblesQueries.insertCollectibleSetItem("set_jubilee", "item_jubilee", 1)
+
+            // 1. Querying child section by ID returns ONLY child item
+            val childById =
+                repository.searchReferenceItemsPaged(
+                    query = "section_id:\"sec_line_engraved\"",
+                    limit = 10,
+                    offset = 0,
+                    categoryId = "cat_hierarchy_test",
+                ).first()
+            assertEquals(1, childById.size)
+            assertEquals("item_penny_black", childById[0].id)
+
+            // 2. Querying parent section by ID returns BOTH parent and child items
+            val parentById =
+                repository.searchReferenceItemsPaged(
+                    query = "section_id:\"sec_victoria\"",
+                    limit = 10,
+                    offset = 0,
+                    categoryId = "cat_hierarchy_test",
+                ).first()
+            assertEquals(2, parentById.size)
+            val parentByIdIds = parentById.map { it.id }.toSet()
+            assertTrue(parentByIdIds.contains("item_penny_black"))
+            assertTrue(parentByIdIds.contains("item_jubilee"))
+
+            // 3. Querying child section by name returns ONLY child item
+            val childByName =
+                repository.searchReferenceItemsPaged(
+                    query = "section:\"Line-Engraved Issues\"",
+                    limit = 10,
+                    offset = 0,
+                    categoryId = "cat_hierarchy_test",
+                ).first()
+            assertEquals(1, childByName.size)
+            assertEquals("item_penny_black", childByName[0].id)
+
+            // 4. Querying parent section by name returns BOTH parent and child items
+            val parentByName =
+                repository.searchReferenceItemsPaged(
+                    query = "section:\"Queen Victoria\"",
+                    limit = 10,
+                    offset = 0,
+                    categoryId = "cat_hierarchy_test",
+                ).first()
+            assertEquals(2, parentByName.size)
+            val parentByNameIds = parentByName.map { it.id }.toSet()
+            assertTrue(parentByNameIds.contains("item_penny_black"))
+            assertTrue(parentByNameIds.contains("item_jubilee"))
+        }
 }

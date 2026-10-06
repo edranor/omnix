@@ -343,6 +343,7 @@ fun SetsScreen(
                     countries = state.countries,
                     countryGroups = state.countryGroups,
                     categories = state.categories,
+                    availableSections = state.catalogSections,
                     onDismissRequest = { editingSection = null },
                     onSave = { updatedSection ->
                         viewModel.saveSection(updatedSection)

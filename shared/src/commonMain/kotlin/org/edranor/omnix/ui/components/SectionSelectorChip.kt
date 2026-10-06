@@ -101,7 +101,7 @@ fun SectionSelectorChip(
     val visibleSections =
         remember(catalogSections, sectionSearch) {
             if (sectionSearch.isBlank()) {
-                catalogSections
+                org.edranor.omnix.feature.catalog.domain.SectionDateUtils.buildHierarchicalSectionList(catalogSections)
             } else {
                 catalogSections.filter {
                     it.name.contains(sectionSearch, ignoreCase = true)
@@ -252,10 +252,11 @@ fun SectionSelectorChip(
 
             visibleSections.forEach { section ->
                 val isSelected = section.id == selectedSectionId
+                val isChild = !section.parentSectionId.isNullOrBlank()
                 DropdownMenuItem(
                     text = {
                         Text(
-                            text = section.name,
+                            text = if (isChild) "↳ ${section.name}" else section.name,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -309,6 +310,7 @@ fun SectionSelectorChip(
                 countryId = selectedCountryId ?: "",
                 countries = countries,
                 countryGroups = countryGroups,
+                availableSections = catalogSections,
                 onDismissRequest = { showAddDialog = false },
                 onSave = { newSection ->
                     showAddDialog = false

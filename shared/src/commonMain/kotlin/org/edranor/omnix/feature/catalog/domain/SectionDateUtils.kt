@@ -166,4 +166,32 @@ object SectionDateUtils {
             }
             a.name.compareTo(b.name, ignoreCase = true)
         }
+
+    /**
+     * Orders a list of sections hierarchically:
+     * Root sections are sorted using [SECTION_COMPARATOR].
+     * Immediately following each root section are its child sub-sections, also sorted using [SECTION_COMPARATOR].
+     * Any orphan sections (with an unknown parent ID) are appended at the end.
+     */
+    fun buildHierarchicalSectionList(sections: List<CatalogSectionModel>): List<CatalogSectionModel> {
+        val roots = sections.filter { it.parentSectionId.isNullOrBlank() }.sortedWith(SECTION_COMPARATOR)
+        val childrenByParent =
+            sections
+                .filter { !it.parentSectionId.isNullOrBlank() }
+                .groupBy { it.parentSectionId!! }
+
+        val result = mutableListOf<CatalogSectionModel>()
+        for (root in roots) {
+            result.add(root)
+            val children = childrenByParent[root.id]?.sortedWith(SECTION_COMPARATOR).orEmpty()
+            result.addAll(children)
+        }
+        val rootIds = roots.map { it.id }.toSet()
+        val orphans =
+            sections
+                .filter { !it.parentSectionId.isNullOrBlank() && !rootIds.contains(it.parentSectionId) }
+                .sortedWith(SECTION_COMPARATOR)
+        result.addAll(orphans)
+        return result
+    }
 }

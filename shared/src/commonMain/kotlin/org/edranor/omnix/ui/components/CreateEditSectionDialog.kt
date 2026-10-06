@@ -67,6 +67,7 @@ import org.edranor.omnix.feature.referencedata.domain.CountryModel
  * @param countries List of available countries for multi-country selection.
  * @param countryGroups List of available country groups (e.g. British Commonwealth).
  * @param categories List of available categories for display name lookup.
+ * @param availableSections List of available sections to choose from when assigning a parent section.
  * @param onDismissRequest Callback invoked when the dialog is dismissed or cancelled.
  * @param onSave Callback invoked with the constructed [CatalogSectionModel] when confirmed.
  */
@@ -81,6 +82,7 @@ fun CreateEditSectionDialog(
     countries: List<CountryModel> = emptyList(),
     countryGroups: List<CountryGroupModel> = emptyList(),
     categories: List<CategoryModel> = emptyList(),
+    availableSections: List<CatalogSectionModel> = emptyList(),
     onDismissRequest: () -> Unit,
     onSave: (CatalogSectionModel) -> Unit,
 ) {
@@ -88,6 +90,20 @@ fun CreateEditSectionDialog(
     val availableCountries = countries
 
     val targetCatId = initialSection?.categoryId?.takeIf { it.isNotBlank() } ?: categoryId
+    val candidateParentSections =
+        remember(availableSections, initialSection, targetCatId) {
+            availableSections
+                .filter { sec ->
+                    sec.id != initialSection?.id &&
+                        sec.parentSectionId.isNullOrBlank() &&
+                        (targetCatId.isBlank() || sec.categoryId.isBlank() || sec.categoryId == targetCatId)
+                }.sortedWith(org.edranor.omnix.feature.catalog.domain.SectionDateUtils.SECTION_COMPARATOR)
+        }
+    var selectedParentSectionId by remember(initialSection) {
+        mutableStateOf(initialSection?.parentSectionId)
+    }
+    var parentDropdownExpanded by remember { mutableStateOf(false) }
+
     val matchedCat = categories.find { it.id == targetCatId }
     val effectiveCategoryName =
         categoryName?.takeIf { it.isNotBlank() }
@@ -348,6 +364,51 @@ fun CreateEditSectionDialog(
                     }
                 }
 
+                if (candidateParentSections.isNotEmpty()) {
+                    val selectedParent = candidateParentSections.firstOrNull { it.id == selectedParentSectionId }
+                    val parentLabel = selectedParent?.name ?: "None (Top-Level Section)"
+                    ExposedDropdownMenuBox(
+                        expanded = parentDropdownExpanded,
+                        onExpandedChange = { parentDropdownExpanded = !parentDropdownExpanded },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        OutlinedTextField(
+                            value = parentLabel,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Parent Section (Optional)") },
+                            supportingText = { Text("Nest this section under a parent era or category") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = parentDropdownExpanded) },
+                            colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors(),
+                            modifier =
+                                Modifier
+                                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
+                                    .fillMaxWidth(),
+                        )
+                        ExposedDropdownMenu(
+                            expanded = parentDropdownExpanded,
+                            onDismissRequest = { parentDropdownExpanded = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("None (Top-Level Section)") },
+                                onClick = {
+                                    selectedParentSectionId = null
+                                    parentDropdownExpanded = false
+                                },
+                            )
+                            candidateParentSections.forEach { parentSec ->
+                                DropdownMenuItem(
+                                    text = { Text(parentSec.name) },
+                                    onClick = {
+                                        selectedParentSectionId = parentSec.id
+                                        parentDropdownExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
@@ -528,6 +589,7 @@ fun CreateEditSectionDialog(
                             effectiveEndDate = parsedEffEnd?.rawDate ?: effectiveEndDateText.trim().takeIf { it.isNotBlank() },
                             effectiveStartDateNum = parsedEffStart?.dateNum,
                             effectiveEndDateNum = parsedEffEnd?.dateNum,
+                            parentSectionId = selectedParentSectionId?.takeIf { it.isNotBlank() },
                             sortOrder = initialSection?.sortOrder ?: 0L,
                             sectionType = sectionType,
                             description = description.trim().takeIf { it.isNotBlank() },

@@ -42,7 +42,11 @@ class SectionResolutionEngine {
             return sections.firstOrNull { it.id == set.sectionId }
         }
         val setYear = set.startYear ?: return null
-        return sections.firstOrNull { section ->
+        val sortedCandidates =
+            sections.sortedWith(
+                compareBy<CatalogSectionModel> { if (it.parentSectionId.isNullOrBlank()) 1 else 0 },
+            )
+        return sortedCandidates.firstOrNull { section ->
             val matchesCategory =
                 set.categoryId.isBlank() || section.categoryId.isBlank() || set.categoryId == section.categoryId
 

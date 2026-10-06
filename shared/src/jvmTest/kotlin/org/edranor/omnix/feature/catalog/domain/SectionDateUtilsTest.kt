@@ -158,4 +158,36 @@ class SectionDateUtilsTest {
         val expected = listOf(sBce, sVic, sEd7, sEd8, sGeo6, sAirmail, sPostageDue, sBirds)
         assertEquals(expected, sorted)
     }
+
+    @Test
+    fun testBuildHierarchicalSectionList() {
+        val sVic = CatalogSectionModel(id = "vic", categoryId = "c", name = "Victoria", startYear = 1840, endYear = 1901)
+        val sVicLineEngraved =
+            CatalogSectionModel(
+                id = "vic_le",
+                categoryId = "c",
+                name = "Line-Engraved Issues",
+                parentSectionId = "vic",
+                startYear = 1840,
+                endYear = 1879,
+            )
+        val sVicSurfacePrinted =
+            CatalogSectionModel(
+                id = "vic_sp",
+                categoryId = "c",
+                name = "Surface-Printed Issues",
+                parentSectionId = "vic",
+                startYear = 1855,
+                endYear = 1883,
+            )
+        val sEd7 = CatalogSectionModel(id = "ed7", categoryId = "c", name = "Edward VII", startYear = 1901, endYear = 1910)
+        val sOrphan = CatalogSectionModel(id = "orphan", categoryId = "c", name = "Orphan Sub-Section", parentSectionId = "non_existent")
+
+        // Input in arbitrary order
+        val input = listOf(sVicSurfacePrinted, sEd7, sOrphan, sVic, sVicLineEngraved)
+        val hierarchical = SectionDateUtils.buildHierarchicalSectionList(input)
+
+        val expected = listOf(sVic, sVicLineEngraved, sVicSurfacePrinted, sEd7, sOrphan)
+        assertEquals(expected, hierarchical)
+    }
 }
