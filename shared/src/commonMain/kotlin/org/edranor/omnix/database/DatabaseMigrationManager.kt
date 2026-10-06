@@ -505,5 +505,87 @@ class DatabaseMigrationManager {
             )
             driver.execute(null, "CREATE INDEX IF NOT EXISTS idx_collectible_set_parent ON collectible_set(parent_set_id);", 0)
         }
+
+        val viewCols = mutableListOf<String>()
+        driver.executeQuery(
+            identifier = null,
+            sql = "PRAGMA table_info(collectible_set_view);",
+            mapper = { cursor ->
+                while (cursor.next().value) {
+                    val colName = cursor.getString(1)
+                    if (colName != null) {
+                        viewCols.add(colName)
+                    }
+                }
+                QueryResult.Unit
+            },
+            parameters = 0,
+            binders = null,
+        )
+
+        if (!viewCols.contains("parent_set_id") || !viewCols.contains("parent_set_name")) {
+            recreateCollectibleSetView(driver)
+        }
+    }
+
+    @Suppress("LongMethod")
+    private fun recreateCollectibleSetView(driver: SqlDriver) {
+        driver.execute(null, "DROP VIEW IF EXISTS collectible_set_view;", 0)
+        driver.execute(
+            null,
+            """
+            CREATE VIEW collectible_set_view AS
+            SELECT
+                cs.id,
+                cs.category_id,
+                cs.country_id,
+                cs.section_id,
+                cs.parent_set_id,
+                cs.name,
+                cs.code,
+                cs.set_type,
+                cs.description,
+                cs.start_year,
+                cs.end_year,
+                cs.expected_items_count,
+                cs.is_auto_discovered,
+                cs.created_at,
+                cat.name AS category_name,
+                cat.code AS category_code,
+                co.name AS country_name,
+                co.code AS country_code,
+                sec.name AS section_name,
+                sec.display_name AS section_display_name,
+                parent_set.name AS parent_set_name,
+                (
+                    SELECT COUNT(DISTINCT csi.reference_item_id)
+                    FROM collectible_set_item csi
+                    WHERE csi.set_id = cs.id
+                       OR csi.set_id IN (SELECT id FROM collectible_set WHERE parent_set_id = cs.id)
+                ) AS member_items_count,
+                (
+                    SELECT COUNT(DISTINCT csi.reference_item_id)
+                    FROM collectible_set_item csi
+                    JOIN inventory_item ii ON csi.reference_item_id = ii.reference_item_id AND ii.status = 'OWNED'
+                    WHERE csi.set_id = cs.id
+                       OR csi.set_id IN (SELECT id FROM collectible_set WHERE parent_set_id = cs.id)
+                ) AS owned_items_count,
+                latest_val.price AS latest_valuation_price,
+                latest_val.currency AS latest_valuation_currency,
+                latest_val.valuation_date AS latest_valuation_date,
+                latest_val.distribution_mode AS latest_distribution_mode
+            FROM collectible_set cs
+            LEFT JOIN category_schema cat ON cs.category_id = cat.id
+            LEFT JOIN country co ON cs.country_id = co.id
+            LEFT JOIN catalog_section sec ON cs.section_id = sec.id
+            LEFT JOIN collectible_set parent_set ON cs.parent_set_id = parent_set.id
+            LEFT JOIN (
+                SELECT set_id, price, currency, valuation_date, distribution_mode, MAX(valuation_date_num) AS max_date
+                FROM collectible_set_valuation
+                GROUP BY set_id
+            ) latest_val ON cs.id = latest_val.set_id;
+            """.trimIndent(),
+            0,
+        )
     }
 }

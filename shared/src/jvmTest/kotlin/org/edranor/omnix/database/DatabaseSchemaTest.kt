@@ -22,6 +22,7 @@ import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class DatabaseSchemaTest {
@@ -416,5 +417,95 @@ class DatabaseSchemaTest {
         assertEquals("SG", after?.first)
         assertEquals(516.0, after?.second)
         assertEquals("a", after?.third)
+    }
+
+    @Test
+    fun testMigrateExistingDatabaseRecreatesCollectibleSetView() {
+        val manager = DatabaseMigrationManager()
+        manager.migrateIfNeeded(driver)
+
+        // Simulate an older database where collectible_set_view did NOT have parent_set_id
+        driver.execute(null, "DROP VIEW IF EXISTS collectible_set_view;", 0)
+        driver.execute(
+            null,
+            """
+            CREATE VIEW collectible_set_view AS
+            SELECT
+                cs.id,
+                cs.category_id,
+                cs.country_id,
+                cs.section_id,
+                cs.name,
+                cs.code,
+                cs.set_type,
+                cs.description,
+                cs.start_year,
+                cs.end_year,
+                cs.expected_items_count,
+                cs.is_auto_discovered,
+                cs.created_at,
+                cat.name AS category_name,
+                cat.code AS category_code,
+                co.name AS country_name,
+                co.code AS country_code,
+                sec.name AS section_name,
+                sec.display_name AS section_display_name,
+                (SELECT COUNT(DISTINCT csi.reference_item_id) FROM collectible_set_item csi WHERE csi.set_id = cs.id) AS member_items_count,
+                (SELECT COUNT(DISTINCT csi.reference_item_id) FROM collectible_set_item csi JOIN inventory_item ii ON csi.reference_item_id = ii.reference_item_id AND ii.status = 'OWNED' WHERE csi.set_id = cs.id) AS owned_items_count,
+                latest_val.price AS latest_valuation_price,
+                latest_val.currency AS latest_valuation_currency,
+                latest_val.valuation_date AS latest_valuation_date,
+                latest_val.distribution_mode AS latest_distribution_mode
+            FROM collectible_set cs
+            LEFT JOIN category_schema cat ON cs.category_id = cat.id
+            LEFT JOIN country co ON cs.country_id = co.id
+            LEFT JOIN catalog_section sec ON cs.section_id = sec.id
+            LEFT JOIN (
+                SELECT set_id, price, currency, valuation_date, distribution_mode, MAX(valuation_date_num) AS max_date
+                FROM collectible_set_valuation
+                GROUP BY set_id
+            ) latest_val ON cs.id = latest_val.set_id;
+            """.trimIndent(),
+            0,
+        )
+
+        // Verify the old view is missing parent_set_id
+        val beforeCols = mutableListOf<String>()
+        driver.executeQuery(
+            null,
+            "PRAGMA table_info(collectible_set_view);",
+            { cursor ->
+                while (cursor.next().value) {
+                    cursor.getString(1)?.let { beforeCols.add(it) }
+                }
+                app.cash.sqldelight.db.QueryResult.Unit
+            },
+            0,
+        )
+        assertFalse(beforeCols.contains("parent_set_id"))
+
+        // Run migration again
+        manager.migrateIfNeeded(driver)
+
+        // Verify collectible_set_view now has parent_set_id and parent_set_name
+        val afterCols = mutableListOf<String>()
+        driver.executeQuery(
+            null,
+            "PRAGMA table_info(collectible_set_view);",
+            { cursor ->
+                while (cursor.next().value) {
+                    cursor.getString(1)?.let { afterCols.add(it) }
+                }
+                app.cash.sqldelight.db.QueryResult.Unit
+            },
+            0,
+        )
+        assertTrue(afterCols.contains("parent_set_id"))
+        assertTrue(afterCols.contains("parent_set_name"))
+
+        // Verify querying collectible_set_view succeeds without SQLite column error
+        val database = OmnixDatabase(driver)
+        val sets = database.collectiblesQueries.getAllCollectibleSets().executeAsList()
+        assertEquals(0, sets.size)
     }
 }
