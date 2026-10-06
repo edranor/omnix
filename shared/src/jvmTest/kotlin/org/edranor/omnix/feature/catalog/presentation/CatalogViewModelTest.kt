@@ -954,6 +954,7 @@ class CatalogViewModelTest {
                 end_year = 1935L,
                 expected_items_count = 4L,
                 is_auto_discovered = 0L,
+                parent_set_id = null,
             )
 
             val countriesRepo = org.edranor.omnix.feature.referencedata.data.CountriesRepository(database, testDispatcher)

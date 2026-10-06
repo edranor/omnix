@@ -27,6 +27,7 @@ import org.edranor.omnix.core.utils.AlphanumericComparator
  * @property categoryId Category identifier this set belongs to.
  * @property countryId Optional country identifier.
  * @property sectionId Optional identifier of the catalog section this set belongs to.
+ * @property parentSetId Optional identifier of the parent set for 1-level sub-sets.
  * @property name Display name of the set or series.
  * @property code Optional short catalog code or reference.
  * @property setType Type classification: SERIES, COMMEMORATIVE, DEFINITIVE, LOT, or CUSTOM.
@@ -42,6 +43,7 @@ import org.edranor.omnix.core.utils.AlphanumericComparator
  * @property countryCode Country code (e.g. ISO).
  * @property sectionName Display name of the assigned catalog section.
  * @property sectionDisplayName Short display name of the assigned catalog section.
+ * @property parentSetName Display name of the assigned parent set.
  * @property memberItemsCount Current count of reference items linked to this set.
  * @property ownedItemsCount Current count of distinct reference items owned in inventory.
  * @property latestValuationPrice Latest recorded valuation price for the whole set.
@@ -55,6 +57,7 @@ data class CollectibleSetModel(
     val categoryId: String,
     val countryId: String? = null,
     val sectionId: String? = null,
+    val parentSetId: String? = null,
     val name: String,
     val code: String? = null,
     val setType: String = "SERIES",
@@ -70,13 +73,17 @@ data class CollectibleSetModel(
     val countryCode: String? = null,
     val sectionName: String? = null,
     val sectionDisplayName: String? = null,
+    val parentSetName: String? = null,
     val memberItemsCount: Long = 0,
     val ownedItemsCount: Long = 0,
     val latestValuationPrice: Double? = null,
     val latestValuationCurrency: String? = null,
     val latestValuationDate: String? = null,
     val latestDistributionMode: String? = null,
-)
+) {
+    /** Whether this set is a top-level parent set (not a sub-set). */
+    val isRoot: Boolean get() = parentSetId.isNullOrBlank()
+}
 
 /**
  * Domain model representing a reference item member within a collectible set.
@@ -347,4 +354,61 @@ data class SetCompletenessResult(
      */
     val completenessPercentage: Int
         get() = if (totalItemsCount > 0) (ownedItemsCount * 100) / totalItemsCount else 0
+}
+
+/**
+ * Utility functions for sorting and organizing collectible sets.
+ */
+object CollectibleSetUtils {
+    /**
+     * Orders a list of items hierarchically such that each root set is immediately followed
+     * by its direct child sub-sets.
+     */
+    fun <T> buildHierarchicalList(
+        items: List<T>,
+        getSet: (T) -> CollectibleSetModel,
+    ): List<T> {
+        val rootItems = mutableListOf<T>()
+        val childrenByParentId = mutableMapOf<String, MutableList<T>>()
+
+        for (item in items) {
+            val s = getSet(item)
+            val parentId = s.parentSetId
+            if (parentId.isNullOrBlank()) {
+                rootItems.add(item)
+            } else {
+                childrenByParentId.getOrPut(parentId) { mutableListOf() }.add(item)
+            }
+        }
+
+        val result = ArrayList<T>(items.size)
+        val visitedIds = mutableSetOf<String>()
+
+        for (root in rootItems) {
+            result.add(root)
+            val rootSet = getSet(root)
+            visitedIds.add(rootSet.id)
+            val children = childrenByParentId[rootSet.id]
+            if (children != null) {
+                result.addAll(children)
+                for (child in children) {
+                    visitedIds.add(getSet(child).id)
+                }
+            }
+        }
+
+        for (item in items) {
+            val s = getSet(item)
+            if (!visitedIds.contains(s.id)) {
+                result.add(item)
+            }
+        }
+
+        return result
+    }
+
+    /**
+     * Orders a list of collectible sets hierarchically.
+     */
+    fun buildHierarchicalSetList(sets: List<CollectibleSetModel>): List<CollectibleSetModel> = buildHierarchicalList(sets) { it }
 }

@@ -252,6 +252,20 @@ fun SetsScreen(
                 )
             } else {
                 val expandedSections = remember { mutableStateMapOf<String, Boolean>() }
+                val hierarchicalSetsBySection =
+                    remember(state.setsBySection) {
+                        state.setsBySection.mapValues { (_, setsInSection) ->
+                            org.edranor.omnix.feature.catalog.domain.CollectibleSetUtils.buildHierarchicalList(
+                                setsInSection,
+                            ) { it.set }
+                        }
+                    }
+                val hierarchicalSets =
+                    remember(state.sets) {
+                        org.edranor.omnix.feature.catalog.domain.CollectibleSetUtils.buildHierarchicalList(
+                            state.sets,
+                        ) { it.set }
+                    }
                 LazyColumn(
                     modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -285,7 +299,8 @@ fun SetsScreen(
                                 )
                             }
                             if (isExpanded) {
-                                items(setsInSection, key = { it.set.id }) { completenessResult ->
+                                val sets = hierarchicalSetsBySection[section] ?: emptyList()
+                                items(sets, key = { it.set.id }) { completenessResult ->
                                     SetCard(
                                         result = completenessResult,
                                         onClick = { viewModel.onIntent(SetsViewModel.Intent.SelectSet(completenessResult.set.id)) },
@@ -301,7 +316,7 @@ fun SetsScreen(
                             }
                         }
                     } else {
-                        items(state.sets, key = { it.set.id }) { completenessResult ->
+                        items(hierarchicalSets, key = { it.set.id }) { completenessResult ->
                             SetCard(
                                 result = completenessResult,
                                 onClick = { viewModel.onIntent(SetsViewModel.Intent.SelectSet(completenessResult.set.id)) },
@@ -389,15 +404,17 @@ fun SetsScreen(
 
             // Delete Set Confirmation Dialog
             setToDelete?.let { set ->
+                val hasSubSets = state.sets.any { it.set.parentSetId == set.id }
+                val deleteWarning =
+                    if (hasSubSets) {
+                        "Are you sure you want to delete \"${set.name}\"? Warning: This set has child sub-sets which will also be deleted. (Catalog items will remain intact)."
+                    } else {
+                        "Are you sure you want to delete \"${set.name}\"? This removes the set definition, but will not delete any items from your catalog."
+                    }
                 AlertDialog(
                     onDismissRequest = { setToDelete = null },
                     title = { Text("Delete Set") },
-                    text = {
-                        Text(
-                            "Are you sure you want to delete \"${set.name}\"? " +
-                                "This removes the set definition, but will not delete any items from your catalog.",
-                        )
-                    },
+                    text = { Text(deleteWarning) },
                     confirmButton = {
                         Button(
                             onClick = {
@@ -428,6 +445,7 @@ fun SetsScreen(
                         categories = state.categories,
                         countries = state.countries,
                         allSections = state.allSections,
+                        allSets = state.sets.map { it.set },
                         onSave = { updatedSet, openMembers ->
                             viewModel.onIntent(
                                 SetsViewModel.Intent.SaveSet(
@@ -527,8 +545,13 @@ private fun SetCard(
     onDelete: (() -> Unit)? = null,
 ) {
     val set = result.set
+    val isChild = !set.parentSetId.isNullOrBlank()
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(start = if (isChild) 20.dp else 0.dp)
+                .clickable(onClick = onClick),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
@@ -541,13 +564,16 @@ private fun SetCard(
         ) {
             Column(modifier = Modifier.weight(1f, fill = false)) {
                 Text(
-                    text = set.name,
+                    text = if (isChild) "↳ ${set.name}" else set.name,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Spacer(Modifier.height(2.dp))
                 val subtitle =
                     buildList {
+                        if (isChild && !set.parentSetName.isNullOrBlank()) {
+                            add("Sub-set of ${set.parentSetName}")
+                        }
                         set.categoryName?.let { add(it) }
                         set.countryName?.let { add(it) }
                         set.sectionName?.let { add(it) }

@@ -390,8 +390,11 @@ class DynamicQueryBuilder(
                         "$targetRefId IN (SELECT csi.reference_item_id FROM collectible_set_item csi JOIN collectible_set cs ON csi.set_id = cs.id WHERE cs.name IN (",
                     )
                     sql.append(value.joinToString(", ") { "?" })
+                    sql.append(") OR cs.parent_set_id IN (SELECT id FROM collectible_set WHERE name IN (")
+                    sql.append(value.joinToString(", ") { "?" })
+                    sql.append(")))")
                     binds.addAll(value.filterNotNull())
-                    sql.append("))")
+                    binds.addAll(value.filterNotNull())
                 }
             }
             upperOp == "NOT IN" && value is List<*> -> {
@@ -402,8 +405,11 @@ class DynamicQueryBuilder(
                         "($targetRefId NOT IN (SELECT csi.reference_item_id FROM collectible_set_item csi JOIN collectible_set cs ON csi.set_id = cs.id WHERE cs.name IN (",
                     )
                     sql.append(value.joinToString(", ") { "?" })
+                    sql.append(") OR cs.parent_set_id IN (SELECT id FROM collectible_set WHERE name IN (")
+                    sql.append(value.joinToString(", ") { "?" })
+                    sql.append("))))")
                     binds.addAll(value.filterNotNull())
-                    sql.append(")))")
+                    binds.addAll(value.filterNotNull())
                 }
             }
             upperOp in PATTERN_OPERATORS -> {
@@ -415,14 +421,16 @@ class DynamicQueryBuilder(
             }
             operator == "!=" || operator == "<>" -> {
                 sql.append(
-                    "($targetRefId NOT IN (SELECT csi.reference_item_id FROM collectible_set_item csi JOIN collectible_set cs ON csi.set_id = cs.id WHERE cs.name = ?))",
+                    "($targetRefId NOT IN (SELECT csi.reference_item_id FROM collectible_set_item csi JOIN collectible_set cs ON csi.set_id = cs.id WHERE cs.name = ? OR cs.parent_set_id IN (SELECT id FROM collectible_set WHERE name = ?)))",
                 )
+                binds.add(value)
                 binds.add(value)
             }
             else -> {
                 sql.append(
-                    "$targetRefId IN (SELECT csi.reference_item_id FROM collectible_set_item csi JOIN collectible_set cs ON csi.set_id = cs.id WHERE cs.name = ?)",
+                    "$targetRefId IN (SELECT csi.reference_item_id FROM collectible_set_item csi JOIN collectible_set cs ON csi.set_id = cs.id WHERE cs.name = ? OR cs.parent_set_id IN (SELECT id FROM collectible_set WHERE name = ?))",
                 )
+                binds.add(value)
                 binds.add(value)
             }
         }
@@ -446,28 +454,44 @@ class DynamicQueryBuilder(
                 if (value.isEmpty()) {
                     sql.append("0")
                 } else {
-                    sql.append("$targetRefId IN (SELECT reference_item_id FROM collectible_set_item WHERE set_id IN (")
+                    sql.append(
+                        "$targetRefId IN (SELECT csi.reference_item_id FROM collectible_set_item csi JOIN collectible_set cs ON csi.set_id = cs.id WHERE cs.id IN (",
+                    )
                     sql.append(value.joinToString(", ") { "?" })
-                    binds.addAll(value.filterNotNull())
+                    sql.append(") OR cs.parent_set_id IN (")
+                    sql.append(value.joinToString(", ") { "?" })
                     sql.append("))")
+                    binds.addAll(value.filterNotNull())
+                    binds.addAll(value.filterNotNull())
                 }
             }
             upperOp == "NOT IN" && value is List<*> -> {
                 if (value.isEmpty()) {
                     sql.append("1=1")
                 } else {
-                    sql.append("($targetRefId NOT IN (SELECT reference_item_id FROM collectible_set_item WHERE set_id IN (")
+                    sql.append(
+                        "($targetRefId NOT IN (SELECT csi.reference_item_id FROM collectible_set_item csi JOIN collectible_set cs ON csi.set_id = cs.id WHERE cs.id IN (",
+                    )
                     sql.append(value.joinToString(", ") { "?" })
-                    binds.addAll(value.filterNotNull())
+                    sql.append(") OR cs.parent_set_id IN (")
+                    sql.append(value.joinToString(", ") { "?" })
                     sql.append(")))")
+                    binds.addAll(value.filterNotNull())
+                    binds.addAll(value.filterNotNull())
                 }
             }
             operator == "!=" || operator == "<>" -> {
-                sql.append("($targetRefId NOT IN (SELECT reference_item_id FROM collectible_set_item WHERE set_id = ?))")
+                sql.append(
+                    "($targetRefId NOT IN (SELECT csi.reference_item_id FROM collectible_set_item csi JOIN collectible_set cs ON csi.set_id = cs.id WHERE cs.id = ? OR cs.parent_set_id = ?))",
+                )
+                binds.add(value)
                 binds.add(value)
             }
             else -> {
-                sql.append("$targetRefId IN (SELECT reference_item_id FROM collectible_set_item WHERE set_id = ?)")
+                sql.append(
+                    "$targetRefId IN (SELECT csi.reference_item_id FROM collectible_set_item csi JOIN collectible_set cs ON csi.set_id = cs.id WHERE cs.id = ? OR cs.parent_set_id = ?)",
+                )
+                binds.add(value)
                 binds.add(value)
             }
         }

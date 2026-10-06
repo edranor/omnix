@@ -134,11 +134,20 @@ fun AddToSetDialog(
                             expanded = setDropdownExpanded,
                             onDismissRequest = { setDropdownExpanded = false },
                         ) {
-                            availableSets.forEach { setItem ->
+                            val orderedAvailableSets =
+                                remember(availableSets) {
+                                    org.edranor.omnix.feature.catalog.domain.CollectibleSetUtils.buildHierarchicalSetList(availableSets)
+                                }
+                            orderedAvailableSets.forEach { setItem ->
+                                val isChild = !setItem.parentSetId.isNullOrBlank()
                                 DropdownMenuItem(
+                                    modifier = if (isChild) Modifier.padding(start = 16.dp) else Modifier,
                                     text = {
                                         Column {
-                                            Text(setItem.name, style = MaterialTheme.typography.bodyMedium)
+                                            Text(
+                                                text = if (isChild) "↳ ${setItem.name}" else setItem.name,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                            )
                                             setItem.description?.let {
                                                 Text(
                                                     it,

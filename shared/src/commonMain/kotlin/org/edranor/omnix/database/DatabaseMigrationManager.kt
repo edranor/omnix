@@ -49,11 +49,13 @@ class DatabaseMigrationManager {
             ensureCatalogCodeComponentsExist(driver)
             ensureItemNoteTablesExist(driver)
             ensureCatalogSectionDateColumnsExist(driver)
+            ensureCollectibleSetParentColumnExists(driver)
             driver.execute(null, "PRAGMA user_version = $schemaVer;", 0)
         } else {
             ensureCatalogCodeComponentsExist(driver)
             ensureItemNoteTablesExist(driver)
             ensureCatalogSectionDateColumnsExist(driver)
+            ensureCollectibleSetParentColumnExists(driver)
         }
 
         ensureSystemReportsSeeded(driver)
@@ -475,5 +477,33 @@ class DatabaseMigrationManager {
             """.trimIndent(),
             0,
         )
+    }
+
+    private fun ensureCollectibleSetParentColumnExists(driver: SqlDriver) {
+        val tableInfo = mutableListOf<String>()
+        driver.executeQuery(
+            identifier = null,
+            sql = "PRAGMA table_info(collectible_set);",
+            mapper = { cursor ->
+                while (cursor.next().value) {
+                    val colName = cursor.getString(1)
+                    if (colName != null) {
+                        tableInfo.add(colName)
+                    }
+                }
+                QueryResult.Unit
+            },
+            parameters = 0,
+            binders = null,
+        )
+
+        if (!tableInfo.contains("parent_set_id")) {
+            driver.execute(
+                null,
+                "ALTER TABLE collectible_set ADD COLUMN parent_set_id TEXT REFERENCES collectible_set(id) ON DELETE CASCADE;",
+                0,
+            )
+            driver.execute(null, "CREATE INDEX IF NOT EXISTS idx_collectible_set_parent ON collectible_set(parent_set_id);", 0)
+        }
     }
 }

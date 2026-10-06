@@ -328,9 +328,11 @@ class DynamicQueryBuilderTest {
 
         val expectedSubquery =
             "id IN (SELECT csi.reference_item_id FROM collectible_set_item csi " +
-                "JOIN collectible_set cs ON csi.set_id = cs.id WHERE cs.name = ?)"
+                "JOIN collectible_set cs ON csi.set_id = cs.id WHERE cs.name = ? OR cs.parent_set_id IN (SELECT id FROM collectible_set WHERE name = ?))"
         assertTrue(sql.contains(expectedSubquery))
+        assertEquals(2, builder.binds.size)
         assertEquals("Wilding Definitives", builder.binds[0])
+        assertEquals("Wilding Definitives", builder.binds[1])
     }
 
     @Test
@@ -341,9 +343,11 @@ class DynamicQueryBuilderTest {
 
         val expectedSubquery =
             "reference_item_id IN (SELECT csi.reference_item_id FROM collectible_set_item csi " +
-                "JOIN collectible_set cs ON csi.set_id = cs.id WHERE cs.name = ?)"
+                "JOIN collectible_set cs ON csi.set_id = cs.id WHERE cs.name = ? OR cs.parent_set_id IN (SELECT id FROM collectible_set WHERE name = ?))"
         assertTrue(sql.contains(expectedSubquery))
+        assertEquals(2, builder.binds.size)
         assertEquals("Wilding Definitives", builder.binds[0])
+        assertEquals("Wilding Definitives", builder.binds[1])
     }
 
     @Test
@@ -367,10 +371,13 @@ class DynamicQueryBuilderTest {
 
         val expectedSubquery =
             "id IN (SELECT csi.reference_item_id FROM collectible_set_item csi " +
-                "JOIN collectible_set cs ON csi.set_id = cs.id WHERE cs.name IN (?, ?))"
+                "JOIN collectible_set cs ON csi.set_id = cs.id WHERE cs.name IN (?, ?) OR cs.parent_set_id IN (SELECT id FROM collectible_set WHERE name IN (?, ?)))"
         assertTrue(sql.contains(expectedSubquery))
+        assertEquals(4, builder.binds.size)
         assertEquals("Set A", builder.binds[0])
         assertEquals("Set B", builder.binds[1])
+        assertEquals("Set A", builder.binds[2])
+        assertEquals("Set B", builder.binds[3])
     }
 
     @Test
@@ -380,9 +387,12 @@ class DynamicQueryBuilderTest {
         val sql = builder.buildWhereClause(ast, null)
 
         val expectedSubquery =
-            "id IN (SELECT reference_item_id FROM collectible_set_item WHERE set_id = ?)"
+            "id IN (SELECT csi.reference_item_id FROM collectible_set_item csi " +
+                "JOIN collectible_set cs ON csi.set_id = cs.id WHERE cs.id = ? OR cs.parent_set_id = ?)"
         assertTrue(sql.contains(expectedSubquery))
+        assertEquals(2, builder.binds.size)
         assertEquals("set_123", builder.binds[0])
+        assertEquals("set_123", builder.binds[1])
     }
 
     @Test

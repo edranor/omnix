@@ -82,6 +82,12 @@ class CollectibleSetRepositoryImpl(
             .mapToOneOrNull(dispatcher)
             .map { it?.toDomainModel() }
 
+    override fun getSubSetsByParentId(parentId: String): Flow<List<CollectibleSetModel>> =
+        queries.getCollectibleSubSetsByParentId(parentId)
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list -> list.map { it.toDomainModel() } }
+
     override suspend fun saveSet(set: CollectibleSetModel): String =
         withContext(dispatcher) {
             val id = if (set.id.isBlank()) generateUuidString() else set.id
@@ -91,6 +97,7 @@ class CollectibleSetRepositoryImpl(
                     category_id = set.categoryId,
                     country_id = set.countryId,
                     section_id = set.sectionId,
+                    parent_set_id = set.parentSetId,
                     name = set.name,
                     code = set.code,
                     set_type = set.setType,
@@ -107,6 +114,7 @@ class CollectibleSetRepositoryImpl(
                     category_id = set.categoryId,
                     country_id = set.countryId,
                     section_id = set.sectionId,
+                    parent_set_id = set.parentSetId,
                     name = set.name,
                     code = set.code,
                     set_type = set.setType,
@@ -250,6 +258,7 @@ class CollectibleSetRepositoryImpl(
                     end_year = newSet.endYear,
                     expected_items_count = newSet.expectedItemsCount,
                     is_auto_discovered = 1L,
+                    parent_set_id = newSet.parentSetId,
                 )
                 confirmedItemIds.forEachIndexed { index, itemId ->
                     queries.insertCollectibleSetItem(
@@ -294,6 +303,7 @@ class CollectibleSetRepositoryImpl(
                         end_year = newSet.endYear,
                         expected_items_count = newSet.expectedItemsCount,
                         is_auto_discovered = 1L,
+                        parent_set_id = newSet.parentSetId,
                     )
                     confirmedItemIds.forEachIndexed { index, itemId ->
                         queries.insertCollectibleSetItem(
@@ -351,6 +361,7 @@ private fun Collectible_set_view.toDomainModel() =
         categoryId = category_id,
         countryId = country_id,
         sectionId = section_id,
+        parentSetId = parent_set_id,
         name = name,
         code = code,
         setType = set_type,
@@ -366,6 +377,7 @@ private fun Collectible_set_view.toDomainModel() =
         countryCode = country_code,
         sectionName = section_name,
         sectionDisplayName = section_display_name,
+        parentSetName = parent_set_name,
         memberItemsCount = member_items_count,
         ownedItemsCount = owned_items_count ?: 0L,
         latestValuationPrice = latest_valuation_price,

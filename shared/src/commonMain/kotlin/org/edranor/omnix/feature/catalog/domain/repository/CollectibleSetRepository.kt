@@ -47,6 +47,13 @@ interface CollectibleSetRepository {
     fun getSetById(id: String): Flow<CollectibleSetModel?>
 
     /**
+     * Observes direct child sub-sets belonging to a parent set.
+     *
+     * @param parentId Parent set identifier.
+     */
+    fun getSubSetsByParentId(parentId: String): Flow<List<CollectibleSetModel>> = kotlinx.coroutines.flow.flowOf(emptyList())
+
+    /**
      * Persists a new or updated collectible set.
      *
      * @param set The set model to save.

@@ -29,6 +29,7 @@ import org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsReposito
 import org.junit.Before
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -716,5 +717,144 @@ class CollectibleSetRepositoryTest {
             val candidates = repository.discoverCandidates("cat1")
             val datasetCandidate = candidates.find { it.name == "Seahorse High Values" }
             assertNull(datasetCandidate, "Dataset whose items are already fully covered by a confirmed set should be filtered")
+        }
+
+    @Test
+    fun testParentAndSubSetHierarchyAndRollUpCounts() =
+        runTest {
+            // Seed 3 items
+            database.collectiblesQueries.insertReferenceItem(
+                id = "stamp_ord_1",
+                category_id = "cat1",
+                country_id = "co_gb",
+                title = "1/2d Ordinary",
+                issue_year = 1902,
+                issue_date = "1902-01-01",
+                issue_date_num = 19020101,
+                face_value = null,
+                face_value_num = null,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = null,
+            )
+            database.collectiblesQueries.insertReferenceItem(
+                id = "stamp_ord_2",
+                category_id = "cat1",
+                country_id = "co_gb",
+                title = "1d Ordinary",
+                issue_year = 1902,
+                issue_date = "1902-01-01",
+                issue_date_num = 19020101,
+                face_value = null,
+                face_value_num = null,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = null,
+            )
+            database.collectiblesQueries.insertReferenceItem(
+                id = "stamp_chk_1",
+                category_id = "cat1",
+                country_id = "co_gb",
+                title = "1/2d Chalky",
+                issue_year = 1904,
+                issue_date = "1904-01-01",
+                issue_date_num = 19040101,
+                face_value = null,
+                face_value_num = null,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = null,
+            )
+
+            // 1. Create Parent Set
+            val parentSet =
+                CollectibleSetModel(
+                    id = "set_parent_dlr",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    name = "1902-1910 De La Rue Definitives",
+                )
+            repository.saveSet(parentSet)
+
+            // 2. Create Sub-Sets
+            val subSet1 =
+                CollectibleSetModel(
+                    id = "subset_ord",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    parentSetId = "set_parent_dlr",
+                    name = "1902-1904 Ordinary Paper",
+                )
+            repository.saveSet(subSet1)
+
+            val subSet2 =
+                CollectibleSetModel(
+                    id = "subset_chk",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    parentSetId = "set_parent_dlr",
+                    name = "1904-1910 Chalk-Surfaced Paper",
+                )
+            repository.saveSet(subSet2)
+
+            // Add items to sub-sets
+            repository.setItems("subset_ord", listOf("stamp_ord_1", "stamp_ord_2"))
+            repository.setItems("subset_chk", listOf("stamp_chk_1"))
+
+            // Verify getSubSetsByParentId
+            val subSets = repository.getSubSetsByParentId("set_parent_dlr").first()
+            assertEquals(2, subSets.size)
+            assertEquals("1902-1910 De La Rue Definitives", subSets[0].parentSetName)
+
+            // Verify item counts roll up to parent set
+            val loadedParent = repository.getSetById("set_parent_dlr").first()
+            assertNotNull(loadedParent)
+            assertTrue(loadedParent.isRoot)
+            assertEquals(3, loadedParent.memberItemsCount)
+            assertEquals(0, loadedParent.ownedItemsCount)
+
+            // Verify sub-set item counts are isolated
+            val loadedSub1 = repository.getSetById("subset_ord").first()
+            assertNotNull(loadedSub1)
+            assertEquals(2, loadedSub1.memberItemsCount)
+            assertFalse(loadedSub1.isRoot)
+
+            // Own one item in inventory
+            database.collectiblesQueries.insertInventoryItem(
+                id = "inv_1",
+                reference_item_id = "stamp_ord_1",
+                condition_id = null,
+                status = "OWNED",
+                custom_attributes = "{}",
+                acquisition_date = null,
+                acquisition_date_num = null,
+                acquired_from = null,
+                sold_date = null,
+                sold_date_num = null,
+                sold_to = null,
+                disposition_notes = null,
+            )
+
+            // Parent owned count rolls up
+            val updatedParent = repository.getSetById("set_parent_dlr").first()
+            assertNotNull(updatedParent)
+            assertEquals(1, updatedParent.ownedItemsCount)
+        }
+
+    @Test
+    fun testCascadeDeleteParentSetDeletesSubSets() =
+        runTest {
+            val parentSet = CollectibleSetModel(id = "set_p_del", categoryId = "cat1", name = "Parent to Delete")
+            repository.saveSet(parentSet)
+            val subSet = CollectibleSetModel(id = "set_c_del", categoryId = "cat1", parentSetId = "set_p_del", name = "Child")
+            repository.saveSet(subSet)
+
+            assertNotNull(repository.getSetById("set_c_del").first())
+            repository.deleteSet("set_p_del")
+            assertNull(repository.getSetById("set_p_del").first())
+            assertNull(repository.getSetById("set_c_del").first())
         }
 }

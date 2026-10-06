@@ -67,6 +67,7 @@ internal fun EditSetDialog(
     categories: List<CategoryModel>,
     countries: List<CountryModel>,
     allSections: List<CatalogSectionModel> = emptyList(),
+    allSets: List<CollectibleSetModel> = emptyList(),
     onSave: (CollectibleSetModel, Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -75,6 +76,7 @@ internal fun EditSetDialog(
     var selectedCategoryId by remember { mutableStateOf(set.categoryId.ifBlank { categories.firstOrNull()?.id ?: "" }) }
     var selectedCountryId by remember { mutableStateOf(set.countryId ?: "") }
     var selectedSectionId by remember { mutableStateOf(set.sectionId) }
+    var selectedParentSetId by remember { mutableStateOf(set.parentSetId) }
     var setType by remember { mutableStateOf(set.setType) }
     var description by remember { mutableStateOf(set.description ?: "") }
     var startYearText by remember { mutableStateOf(set.startYear?.toString() ?: "") }
@@ -84,6 +86,14 @@ internal fun EditSetDialog(
     var categoryDropdownExpanded by remember { mutableStateOf(false) }
     var countryDropdownExpanded by remember { mutableStateOf(false) }
     var sectionDropdownExpanded by remember { mutableStateOf(false) }
+    var parentSetDropdownExpanded by remember { mutableStateOf(false) }
+
+    val candidateParentSets =
+        remember(allSets, set, selectedCategoryId) {
+            allSets.filter { s ->
+                s.isRoot && s.id != set.id && (selectedCategoryId.isBlank() || s.categoryId == selectedCategoryId)
+            }
+        }
 
     val availableSectionsForSet =
         remember(allSections, selectedCountryId, selectedCategoryId) {
@@ -109,6 +119,7 @@ internal fun EditSetDialog(
             categoryId = selectedCategoryId,
             countryId = selectedCountryId.takeIf { it.isNotBlank() },
             sectionId = selectedSectionId,
+            parentSetId = selectedParentSetId,
             setType = setType,
             description = description.takeIf { it.isNotBlank() },
             startYear = startYearText.toLongOrNull(),
@@ -270,6 +281,56 @@ internal fun EditSetDialog(
                     }
                 }
                 Spacer(Modifier.height(8.dp))
+
+                // Parent Set selector
+                if (candidateParentSets.isNotEmpty() || selectedParentSetId != null) {
+                    val selectedParentSet =
+                        candidateParentSets.firstOrNull { it.id == selectedParentSetId }
+                            ?: allSets.firstOrNull { it.id == selectedParentSetId }
+                    val parentSetDisplayTitle = selectedParentSet?.name ?: "None (Top-Level Set)"
+
+                    ExposedDropdownMenuBox(
+                        expanded = parentSetDropdownExpanded,
+                        onExpandedChange = { parentSetDropdownExpanded = it },
+                    ) {
+                        OutlinedTextField(
+                            value = parentSetDisplayTitle,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text("Parent Set (Optional)") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = parentSetDropdownExpanded) },
+                            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+                        )
+                        ExposedDropdownMenu(
+                            expanded = parentSetDropdownExpanded,
+                            onDismissRequest = { parentSetDropdownExpanded = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("None (Top-Level Set)") },
+                                onClick = {
+                                    selectedParentSetId = null
+                                    parentSetDropdownExpanded = false
+                                },
+                            )
+                            candidateParentSets.forEach { parentCandidate ->
+                                DropdownMenuItem(
+                                    text = { Text(parentCandidate.name) },
+                                    onClick = {
+                                        selectedParentSetId = parentCandidate.id
+                                        if (selectedCountryId.isBlank() && !parentCandidate.countryId.isNullOrBlank()) {
+                                            selectedCountryId = parentCandidate.countryId
+                                        }
+                                        if (selectedSectionId == null && !parentCandidate.sectionId.isNullOrBlank()) {
+                                            selectedSectionId = parentCandidate.sectionId
+                                        }
+                                        parentSetDropdownExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
 
                 OutlinedTextField(
                     value = setType,

@@ -357,11 +357,17 @@ fun SetSelectorChip(
                     )
 
                     if (isExpanded) {
-                        setsInSection.forEach { set ->
+                        val orderedSets =
+                            org.edranor.omnix.feature.catalog.domain.CollectibleSetUtils.buildHierarchicalSetList(
+                                setsInSection,
+                            )
+                        orderedSets.forEach { set ->
+                            val isChild = !set.parentSetId.isNullOrBlank()
                             SetDropdownItem(
                                 set = set,
                                 isSelected = set.id == currentSet?.id,
                                 isIndented = true,
+                                isSubSet = isChild,
                                 onClick = {
                                     showMenu = false
                                     searchFilter = ""
@@ -376,11 +382,14 @@ fun SetSelectorChip(
                     }
                 }
             } else {
-                displayedSets.forEach { set ->
+                val orderedSets = org.edranor.omnix.feature.catalog.domain.CollectibleSetUtils.buildHierarchicalSetList(displayedSets)
+                orderedSets.forEach { set ->
+                    val isChild = !set.parentSetId.isNullOrBlank()
                     SetDropdownItem(
                         set = set,
                         isSelected = set.id == currentSet?.id,
-                        isIndented = false,
+                        isIndented = isChild,
+                        isSubSet = isChild,
                         onClick = {
                             showMenu = false
                             searchFilter = ""
@@ -514,6 +523,7 @@ private fun SectionDropdownHeader(
  * @param set The collectible set model to display.
  * @param isSelected Whether this set is the currently selected set.
  * @param isIndented Whether to apply leading indentation when nested under a section header.
+ * @param isSubSet Whether this set is a child sub-set of another set.
  * @param onClick Callback invoked when the user selects this set.
  */
 @Composable
@@ -521,10 +531,12 @@ private fun SetDropdownItem(
     set: CollectibleSetModel,
     isSelected: Boolean,
     isIndented: Boolean,
+    isSubSet: Boolean = false,
     onClick: () -> Unit,
 ) {
+    val leadingPad = (if (isIndented) 12.dp else 0.dp) + (if (isSubSet) 16.dp else 0.dp)
     DropdownMenuItem(
-        modifier = if (isIndented) Modifier.padding(start = 12.dp) else Modifier,
+        modifier = if (leadingPad > 0.dp) Modifier.padding(start = leadingPad) else Modifier,
         text = {
             Row(
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -532,7 +544,7 @@ private fun SetDropdownItem(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
-                    text = set.name,
+                    text = if (isSubSet) "↳ ${set.name}" else set.name,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

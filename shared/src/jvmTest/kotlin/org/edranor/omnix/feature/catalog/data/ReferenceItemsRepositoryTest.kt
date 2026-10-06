@@ -1525,6 +1525,7 @@ class ReferenceItemsRepositoryTest {
                 end_year = 1840,
                 expected_items_count = 1,
                 is_auto_discovered = 0,
+                parent_set_id = null,
             )
 
             // Set in Parent Section directly
@@ -1541,6 +1542,7 @@ class ReferenceItemsRepositoryTest {
                 end_year = 1887,
                 expected_items_count = 1,
                 is_auto_discovered = 0,
+                parent_set_id = null,
             )
 
             // Items
@@ -1613,5 +1615,118 @@ class ReferenceItemsRepositoryTest {
             val parentByNameIds = parentByName.map { it.id }.toSet()
             assertTrue(parentByNameIds.contains("item_penny_black"))
             assertTrue(parentByNameIds.contains("item_jubilee"))
+        }
+
+    @Test
+    fun testParentSetQueryMatchesItemsInChildSubSets() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_set_test", "code", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co_set_test", "United Kingdom", "GB", "UK")
+
+            // Parent Set: "Definitive Issues"
+            database.collectiblesQueries.insertCollectibleSet(
+                id = "set_parent_definitives",
+                category_id = "cat_set_test",
+                country_id = "co_set_test",
+                section_id = null,
+                name = "Definitive Issues",
+                code = null,
+                set_type = "DEFINITIVE",
+                description = null,
+                start_year = 1902,
+                end_year = 1913,
+                expected_items_count = null,
+                is_auto_discovered = 0,
+                parent_set_id = null,
+            )
+
+            // Child Sub-Set: "1911-13 Somerset House"
+            database.collectiblesQueries.insertCollectibleSet(
+                id = "set_child_somerset",
+                category_id = "cat_set_test",
+                country_id = "co_set_test",
+                section_id = null,
+                name = "1911-13 Somerset House",
+                code = null,
+                set_type = "DEFINITIVE",
+                description = null,
+                start_year = 1911,
+                end_year = 1913,
+                expected_items_count = null,
+                is_auto_discovered = 0,
+                parent_set_id = "set_parent_definitives",
+            )
+
+            // Direct item in parent set
+            repository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = "item_edward_direct",
+                    categoryId = CategoryId("cat_set_test"),
+                    countryId = CountryId("co_set_test"),
+                    title = "1902 1d Edward VII",
+                    issueYear = 1902,
+                ),
+            )
+            database.collectiblesQueries.insertCollectibleSetItem("set_parent_definitives", "item_edward_direct", 1)
+
+            // Item in child sub-set
+            repository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = "item_somerset_child",
+                    categoryId = CategoryId("cat_set_test"),
+                    countryId = CountryId("co_set_test"),
+                    title = "1911 1/2d Somerset House",
+                    issueYear = 1911,
+                ),
+            )
+            database.collectiblesQueries.insertCollectibleSetItem("set_child_somerset", "item_somerset_child", 1)
+
+            // 1. Querying child sub-set by ID returns ONLY child item
+            val childById =
+                repository.searchReferenceItemsPaged(
+                    query = "set_id:\"set_child_somerset\"",
+                    limit = 10,
+                    offset = 0,
+                    categoryId = "cat_set_test",
+                ).first()
+            assertEquals(1, childById.size)
+            assertEquals("item_somerset_child", childById[0].id)
+
+            // 2. Querying parent set by ID returns BOTH parent direct item and child sub-set item
+            val parentById =
+                repository.searchReferenceItemsPaged(
+                    query = "set_id:\"set_parent_definitives\"",
+                    limit = 10,
+                    offset = 0,
+                    categoryId = "cat_set_test",
+                ).first()
+            assertEquals(2, parentById.size)
+            val parentByIdIds = parentById.map { it.id }.toSet()
+            assertTrue(parentByIdIds.contains("item_edward_direct"))
+            assertTrue(parentByIdIds.contains("item_somerset_child"))
+
+            // 3. Querying child sub-set by name returns ONLY child item
+            val childByName =
+                repository.searchReferenceItemsPaged(
+                    query = "set:\"1911-13 Somerset House\"",
+                    limit = 10,
+                    offset = 0,
+                    categoryId = "cat_set_test",
+                ).first()
+            assertEquals(1, childByName.size)
+            assertEquals("item_somerset_child", childByName[0].id)
+
+            // 4. Querying parent set by name returns BOTH parent direct item and child sub-set item
+            val parentByName =
+                repository.searchReferenceItemsPaged(
+                    query = "set:\"Definitive Issues\"",
+                    limit = 10,
+                    offset = 0,
+                    categoryId = "cat_set_test",
+                ).first()
+            assertEquals(2, parentByName.size)
+            val parentByNameIds = parentByName.map { it.id }.toSet()
+            assertTrue(parentByNameIds.contains("item_edward_direct"))
+            assertTrue(parentByNameIds.contains("item_somerset_child"))
         }
 }
