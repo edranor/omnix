@@ -97,9 +97,6 @@ class SectionsViewModel(
 
         /** Filters sections by country. */
         data class SelectCountry(val countryId: String?) : Intent
-
-        /** Moves a section up or down in sort order within its category and country. */
-        data class ReorderSection(val section: CatalogSectionModel, val direction: Int) : Intent
     }
 
     /** Internal actions for state reductions within [SectionsViewModel]. */
@@ -159,7 +156,6 @@ class SectionsViewModel(
             is Intent.SaveSection -> saveSection(intent.section)
             is Intent.SelectCategory -> selectCategory(intent.categoryId)
             is Intent.SelectCountry -> selectCountry(intent.countryId)
-            is Intent.ReorderSection -> reorderSection(intent.section, intent.direction)
         }
     }
 
@@ -240,40 +236,5 @@ class SectionsViewModel(
             }
         }
     }
-
-    private fun reorderSection(
-        section: CatalogSectionModel,
-        direction: Int,
-    ) {
-        viewModelScope.launch {
-            try {
-                withContext(defaultDispatcher) {
-                    val all = repository.getAllSections().first()
-                    val group =
-                        all.filter {
-                            it.categoryId == section.categoryId && it.countryId == section.countryId
-                        }.sortedWith(compareBy({ it.sortOrder }, { it.startYear ?: Long.MAX_VALUE }, { it.name }))
-
-                    val index = group.indexOfFirst { it.id == section.id }
-                    val targetIndex = index + direction
-                    if (index >= 0 && targetIndex in group.indices) {
-                        val mutable = group.toMutableList()
-                        val item = mutable.removeAt(index)
-                        mutable.add(targetIndex, item)
-                        for (i in mutable.indices) {
-                            val sec = mutable[i]
-                            val newOrder = i.toLong()
-                            if (sec.sortOrder != newOrder) {
-                                repository.saveSection(sec.copy(sortOrder = newOrder))
-                            }
-                        }
-                    }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                updateState(Action.SetAppError("Error reordering section: ${e.message}"))
-            }
-        }
-    }
 }
+

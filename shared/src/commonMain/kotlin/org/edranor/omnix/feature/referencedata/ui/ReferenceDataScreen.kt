@@ -495,7 +495,6 @@ fun ReferenceDataScreen(onBack: () -> Unit) {
                             onConfirmDelete = { vm.processIntent(SectionsViewModel.Intent.ConfirmDeleteSection) },
                             onCancelDelete = { vm.processIntent(SectionsViewModel.Intent.CancelDeleteSection) },
                             onSave = { vm.processIntent(SectionsViewModel.Intent.SaveSection(it)) },
-                            onReorder = { sec, dir -> vm.processIntent(SectionsViewModel.Intent.ReorderSection(sec, dir)) },
                             onClearError = { vm.processIntent(SectionsViewModel.Intent.ClearError) },
                         )
                     }

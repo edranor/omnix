@@ -65,11 +65,15 @@ class OmnixJsonImporter(
      * Parses and imports an Omnix-formatted JSON string into the database.
      *
      * @param jsonContent The raw JSON string containing serialized items and reference data.
+     * @param notifyOnCompletion Whether to notify the event bus on completion.
      * @return [ImportResult] containing count of imported items and any diagnostic errors.
      */
     @OptIn(ExperimentalEncodingApi::class)
     @Suppress("LongMethod", "CyclomaticComplexMethod")
-    suspend fun importJson(jsonContent: String): ImportResult {
+    suspend fun importJson(
+        jsonContent: String,
+        notifyOnCompletion: Boolean = true,
+    ): ImportResult {
         val cleanContent = jsonContent.replace("\uFEFF", "")
         val (exportData, isBundleOnly) =
             try {
@@ -97,18 +101,22 @@ class OmnixJsonImporter(
             return ImportResult(0, listOf("Invalid Omnix JSON format: missing or incorrect Source"))
         }
 
-        return importExportData(exportData)
+        return importExportData(exportData, notifyOnCompletion = notifyOnCompletion)
     }
 
     /**
      * Imports an [OmnixExportData] instance into the database.
      *
      * @param exportData The deserialized export payload.
+     * @param notifyOnCompletion Whether to notify appEventBus after import.
      * @return [ImportResult] containing count of imported items and any diagnostic errors.
      */
     @OptIn(ExperimentalEncodingApi::class)
     @Suppress("LongMethod", "CyclomaticComplexMethod")
-    suspend fun importExportData(exportData: OmnixExportData): ImportResult {
+    suspend fun importExportData(
+        exportData: OmnixExportData,
+        notifyOnCompletion: Boolean = true,
+    ): ImportResult {
         var fallbackCategoryId: String? = null
 
         fun getFallbackCategoryId(): String {
@@ -380,7 +388,7 @@ class OmnixJsonImporter(
 
         variantsRepository?.normalizeMinorVariantRoots()
 
-        if (importedCount > 0) {
+        if (importedCount > 0 && notifyOnCompletion) {
             appEventBus.notifyReferenceItemUpdated()
         }
 

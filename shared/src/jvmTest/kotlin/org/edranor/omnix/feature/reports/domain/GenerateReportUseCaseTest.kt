@@ -18,6 +18,7 @@
 package org.edranor.omnix.feature.reports.domain
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import org.edranor.omnix.feature.catalog.domain.CatalogCodeParser
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -155,7 +156,15 @@ class GenerateReportUseCaseTest {
             denomination_id = denominationId,
             details = "{\"Watermark\": \"Small Crown\"}",
         )
-        database.collectiblesQueries.insertPublisherCode(refId, "pub_sg", catalogCode)
+        val parsed = CatalogCodeParser.parse(catalogCode)
+        database.collectiblesQueries.insertPublisherCode(
+            refId,
+            "pub_sg",
+            catalogCode,
+            parsed.prefix,
+            parsed.number,
+            parsed.suffix,
+        )
 
         val locId =
             if (locationName == null || locationName == "Safe Deposit Box Alpha") {
@@ -701,7 +710,15 @@ class GenerateReportUseCaseTest {
             denomination_id = denominationId,
             details = "{\"Watermark\": \"Small Crown\"}",
         )
-        database.collectiblesQueries.insertPublisherCode(refId, "pub_sg", catalogCode)
+        val parsed = CatalogCodeParser.parse(catalogCode)
+        database.collectiblesQueries.insertPublisherCode(
+            refId,
+            "pub_sg",
+            catalogCode,
+            parsed.prefix,
+            parsed.number,
+            parsed.suffix,
+        )
     }
 
     @Test

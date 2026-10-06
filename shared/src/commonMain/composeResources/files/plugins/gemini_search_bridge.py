@@ -537,12 +537,30 @@ def copy_to_clipboard(text: str):
         return
     try:
         if shutil.which("wl-copy"):
-            subprocess.run(["wl-copy"], input=text.encode("utf-8"), check=False)
+            subprocess.run(
+                ["wl-copy"],
+                input=text.encode("utf-8"),
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False
+            )
         elif shutil.which("xclip"):
-            p = subprocess.Popen(["xclip", "-selection", "clipboard"], stdin=subprocess.PIPE)
+            p = subprocess.Popen(
+                ["xclip", "-selection", "clipboard"],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                close_fds=True
+            )
             p.communicate(input=text.encode("utf-8"))
         elif shutil.which("xsel"):
-            subprocess.run(["xsel", "-b", "-i"], input=text.encode("utf-8"), check=False)
+            subprocess.run(
+                ["xsel", "-b", "-i"],
+                input=text.encode("utf-8"),
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False
+            )
     except Exception:
         pass
 
@@ -590,8 +608,10 @@ def main():
         api_key=api_key,
         item_context=item_context
     )
-    if not response.get("success") and response.get("errorMessage"):
-        copy_to_clipboard(response["errorMessage"])
+    error_msg = response.get("errorMessage")
+    if not response.get("success") and error_msg:
+        if "cancel" not in error_msg.lower() and "no image" not in error_msg.lower():
+            copy_to_clipboard(error_msg)
     print(json.dumps(response))
     if not response.get("success"):
         sys.exit(1)

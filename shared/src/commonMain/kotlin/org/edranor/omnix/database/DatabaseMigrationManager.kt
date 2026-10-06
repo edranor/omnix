@@ -19,6 +19,7 @@ package org.edranor.omnix.database
 
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
+import org.edranor.omnix.feature.catalog.domain.CatalogCodeParser
 import org.edranor.omnix.feature.reports.data.BuiltInReports
 
 /**
@@ -44,547 +45,18 @@ class DatabaseMigrationManager {
         if (currentVer == 0L) {
             OmnixDatabase.Schema.create(driver).value
             driver.execute(null, "PRAGMA user_version = $schemaVer;", 0)
+        } else if (currentVer < schemaVer) {
+            ensureCatalogCodeComponentsExist(driver)
+            ensureItemNoteTablesExist(driver)
+            ensureCatalogSectionDateColumnsExist(driver)
+            driver.execute(null, "PRAGMA user_version = $schemaVer;", 0)
         } else {
-            applyReportDefinitionMigrations(driver)
-            applySavedFilterAndPageMigrations(driver)
-            applyImageIndexMigrations(driver)
-            applyCatalogSectionMigrations(driver)
+            ensureCatalogCodeComponentsExist(driver)
+            ensureItemNoteTablesExist(driver)
+            ensureCatalogSectionDateColumnsExist(driver)
         }
 
         ensureSystemReportsSeeded(driver)
-    }
-
-    private fun applyReportDefinitionMigrations(driver: SqlDriver) {
-        try {
-            driver.execute(null, "ALTER TABLE report_definition ADD COLUMN trigger_completion_hooks INTEGER NOT NULL DEFAULT 0;", 0)
-        } catch (_: Exception) {
-            // Column already exists
-        }
-        try {
-            driver.execute(null, "ALTER TABLE report_definition ADD COLUMN trigger_delay_seconds INTEGER NOT NULL DEFAULT 2;", 0)
-        } catch (_: Exception) {
-            // Column already exists
-        }
-        try {
-            driver.execute(null, "ALTER TABLE report_definition ADD COLUMN allow_plugin_trigger INTEGER NOT NULL DEFAULT 1;", 0)
-        } catch (_: Exception) {
-            // Column already exists
-        }
-        try {
-            driver.execute(null, "ALTER TABLE report_definition ADD COLUMN target_type TEXT NOT NULL DEFAULT 'GLOBAL';", 0)
-        } catch (_: Exception) {
-            // Column already exists
-        }
-        try {
-            driver.execute(
-                null,
-                "ALTER TABLE report_definition ADD COLUMN target_set_id TEXT REFERENCES collectible_set(id) ON DELETE SET NULL;",
-                0,
-            )
-        } catch (_: Exception) {
-            // Column already exists
-        }
-        try {
-            driver.execute(
-                null,
-                "ALTER TABLE report_definition ADD COLUMN target_page_set_id TEXT REFERENCES page_set(id) ON DELETE SET NULL;",
-                0,
-            )
-        } catch (_: Exception) {
-            // Column already exists
-        }
-        try {
-            driver.execute(null, "ALTER TABLE report_definition ADD COLUMN sort_query TEXT;", 0)
-        } catch (_: Exception) {
-            // Column already exists
-        }
-        try {
-            driver.execute(null, "ALTER TABLE report_definition ADD COLUMN code TEXT;", 0)
-            driver.execute(
-                null,
-                "UPDATE report_definition SET code = upper(replace(name, ' ', '_')) WHERE code IS NULL OR code = '';",
-                0,
-            )
-            driver.execute(null, "CREATE UNIQUE INDEX IF NOT EXISTS idx_report_def_code ON report_definition(code);", 0)
-        } catch (_: Exception) {
-            // Column already exists
-        }
-        try {
-            driver.execute(
-                null,
-                """
-                CREATE TABLE IF NOT EXISTS report_trigger_event (
-                    report_id TEXT NOT NULL REFERENCES report_definition(id) ON DELETE CASCADE,
-                    event_id TEXT NOT NULL CHECK (length(trim(event_id)) > 0),
-                    is_enabled INTEGER NOT NULL DEFAULT 1 CHECK (is_enabled IN (0, 1)),
-                    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                    PRIMARY KEY (report_id, event_id)
-                );
-                """.trimIndent(),
-                0,
-            )
-            driver.execute(null, "CREATE INDEX IF NOT EXISTS idx_report_trigger_event_event ON report_trigger_event(event_id);", 0)
-        } catch (_: Exception) {
-            // Table already exists
-        }
-    }
-
-    private fun applySavedFilterAndPageMigrations(driver: SqlDriver) {
-        try {
-            driver.execute(null, "ALTER TABLE saved_dataset RENAME TO saved_filter;", 0)
-        } catch (_: Exception) {
-            // Table already renamed or doesn't exist
-        }
-        try {
-            driver.execute(null, "DROP VIEW IF EXISTS saved_dataset_view;", 0)
-            driver.execute(
-                null,
-                """
-                CREATE VIEW IF NOT EXISTS saved_filter_view AS
-                SELECT 
-                    sf.id,
-                    sf.category_id,
-                    cs.name AS category_name,
-                    cs.code AS category_code,
-                    sf.name,
-                    sf.query_string,
-                    sf.sort_query,
-                    sf.target,
-                    sf.created_at
-                FROM saved_filter sf
-                LEFT JOIN category_schema cs ON sf.category_id = cs.id;
-                """.trimIndent(),
-                0,
-            )
-        } catch (_: Exception) {
-            // Ignore view recreate error
-        }
-        try {
-            driver.execute(null, "ALTER TABLE report_definition RENAME COLUMN dataset_id TO filter_id;", 0)
-        } catch (_: Exception) {
-            // Column already renamed or table doesn't exist
-        }
-        try {
-            driver.execute(null, "ALTER TABLE printable_page RENAME COLUMN dataset_id TO filter_id;", 0)
-        } catch (_: Exception) {
-            // Column already renamed
-        }
-        try {
-            driver.execute(null, "ALTER TABLE printable_page ADD COLUMN set_id TEXT REFERENCES collectible_set(id) ON DELETE SET NULL;", 0)
-        } catch (_: Exception) {
-            // Column already exists
-        }
-        try {
-            driver.execute(null, "DROP VIEW IF EXISTS report_definition_view;", 0)
-            driver.execute(
-                null,
-                """
-                CREATE VIEW IF NOT EXISTS report_definition_view AS
-                SELECT 
-                    rd.id,
-                    rd.code,
-                    rd.category_id,
-                    cs.name AS category_name,
-                    cs.code AS category_code,
-                    rd.name,
-                    rd.description,
-                    rd.report_type,
-                    rd.execution_mode,
-                    rd.target_type,
-                    rd.target_set_id,
-                    cset.name AS target_set_name,
-                    rd.target_page_set_id,
-                    ps.name AS target_page_set_name,
-                    rd.filter_id,
-                    sf.name AS filter_name,
-                    rd.query_override,
-                    rd.sort_query,
-                    rd.output_format,
-                    rd.template_content,
-                    rd.parameters_schema,
-                    rd.is_system,
-                    rd.is_favorite,
-                    rd.sort_order,
-                    rd.trigger_completion_hooks,
-                    rd.trigger_delay_seconds,
-                    rd.allow_plugin_trigger,
-                    rd.created_at,
-                    rd.updated_at
-                FROM report_definition rd
-                LEFT JOIN category_schema cs ON rd.category_id = cs.id
-                LEFT JOIN saved_filter sf ON rd.filter_id = sf.id
-                LEFT JOIN collectible_set cset ON rd.target_set_id = cset.id
-                LEFT JOIN page_set ps ON rd.target_page_set_id = ps.id;
-                """.trimIndent(),
-                0,
-            )
-        } catch (_: Exception) {
-            // Ignore view recreate error
-        }
-    }
-
-    private fun applyImageIndexMigrations(driver: SqlDriver) {
-        try {
-            driver.execute(
-                null,
-                """
-                CREATE TABLE IF NOT EXISTS image_index (
-                    image_hash TEXT PRIMARY KEY REFERENCES images(hash) ON DELETE CASCADE,
-                    aspect_ratio REAL NOT NULL,
-                    phash INTEGER NOT NULL,
-                    dhash INTEGER NOT NULL,
-                    color_hist BLOB NOT NULL,
-                    orb_descriptors BLOB,
-                    orb_keypoint_count INTEGER NOT NULL DEFAULT 0,
-                    cartouche_phash INTEGER NOT NULL DEFAULT 0,
-                    cartouche_dhash INTEGER NOT NULL DEFAULT 0,
-                    indexed_at TEXT DEFAULT CURRENT_TIMESTAMP
-                );
-                """.trimIndent(),
-                0,
-            )
-            driver.execute(null, "CREATE INDEX IF NOT EXISTS idx_image_index_phash ON image_index(phash);", 0)
-            driver.execute(null, "CREATE INDEX IF NOT EXISTS idx_image_index_dhash ON image_index(dhash);", 0)
-            driver.execute(null, "CREATE INDEX IF NOT EXISTS idx_image_index_cartouche_phash ON image_index(cartouche_phash);", 0)
-        } catch (_: Exception) {
-            // Table or index already exists
-        }
-
-        try {
-            driver.execute(null, "ALTER TABLE image_index ADD COLUMN cartouche_phash INTEGER NOT NULL DEFAULT 0;", 0)
-        } catch (_: Exception) {
-        }
-        try {
-            driver.execute(null, "ALTER TABLE image_index ADD COLUMN cartouche_dhash INTEGER NOT NULL DEFAULT 0;", 0)
-        } catch (_: Exception) {
-        }
-        try {
-            driver.execute(null, "CREATE INDEX IF NOT EXISTS idx_image_index_cartouche_phash ON image_index(cartouche_phash);", 0)
-        } catch (_: Exception) {
-        }
-        try {
-            driver.execute(null, "ALTER TABLE image_index DROP COLUMN extracted_text;", 0)
-        } catch (_: Exception) {
-        }
-        try {
-            driver.execute(null, "ALTER TABLE image_index DROP COLUMN width;", 0)
-        } catch (_: Exception) {
-        }
-        try {
-            driver.execute(null, "ALTER TABLE image_index DROP COLUMN height;", 0)
-        } catch (_: Exception) {
-        }
-    }
-
-    @Suppress("LongMethod")
-    private fun applyCatalogSectionMigrations(driver: SqlDriver) {
-        try {
-            driver.execute(
-                null,
-                """
-                CREATE TABLE IF NOT EXISTS country_group (
-                    id TEXT PRIMARY KEY,
-                    name TEXT NOT NULL UNIQUE CHECK (length(trim(name)) > 0),
-                    display_name TEXT CHECK (display_name IS NULL OR length(trim(display_name)) > 0),
-                    code TEXT UNIQUE CHECK (code IS NULL OR length(trim(code)) > 0),
-                    description TEXT,
-                    created_at TEXT DEFAULT CURRENT_TIMESTAMP
-                );
-                """.trimIndent(),
-                0,
-            )
-            driver.execute(
-                null,
-                """
-                CREATE TABLE IF NOT EXISTS country_group_member (
-                    group_id TEXT NOT NULL REFERENCES country_group(id) ON DELETE CASCADE,
-                    country_id TEXT NOT NULL REFERENCES country(id) ON DELETE CASCADE,
-                    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-                    PRIMARY KEY (group_id, country_id)
-                );
-                """.trimIndent(),
-                0,
-            )
-            driver.execute(
-                null,
-                "CREATE INDEX IF NOT EXISTS idx_country_group_member_country ON country_group_member(country_id);",
-                0,
-            )
-        } catch (_: Exception) {
-            // Table or index already exists
-        }
-
-        try {
-            driver.execute(
-                null,
-                """
-                CREATE TABLE IF NOT EXISTS catalog_section (
-                    id TEXT PRIMARY KEY,
-                    category_id TEXT NOT NULL REFERENCES category_schema(id) ON DELETE CASCADE,
-                    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
-                    display_name TEXT CHECK (display_name IS NULL OR length(trim(display_name)) > 0),
-                    code TEXT,
-                    start_year INTEGER,
-                    end_year INTEGER,
-                    sort_order INTEGER NOT NULL DEFAULT 0,
-                    section_type TEXT NOT NULL DEFAULT 'TEMPORAL' CHECK (section_type IN ('TEMPORAL', 'THEMATIC', 'SPECIALTY', 'CUSTOM')),
-                    description TEXT,
-                    applies_to_all_countries INTEGER NOT NULL DEFAULT 0 CHECK (applies_to_all_countries IN (0, 1)),
-                    created_at TEXT DEFAULT CURRENT_TIMESTAMP
-                );
-                """.trimIndent(),
-                0,
-            )
-            driver.execute(
-                null,
-                "CREATE INDEX IF NOT EXISTS idx_catalog_section_category ON catalog_section(category_id);",
-                0,
-            )
-        } catch (_: Exception) {
-            // Table or index already exists
-        }
-
-        try {
-            driver.execute(
-                null,
-                """
-                CREATE TABLE IF NOT EXISTS catalog_section_country (
-                    section_id TEXT NOT NULL REFERENCES catalog_section(id) ON DELETE CASCADE,
-                    country_id TEXT NOT NULL REFERENCES country(id) ON DELETE CASCADE,
-                    PRIMARY KEY (section_id, country_id)
-                );
-                """.trimIndent(),
-                0,
-            )
-            driver.execute(
-                null,
-                "CREATE INDEX IF NOT EXISTS idx_catalog_section_country_country ON catalog_section_country(country_id);",
-                0,
-            )
-        } catch (_: Exception) {
-            // Table or index already exists
-        }
-
-        try {
-            driver.execute(
-                null,
-                """
-                CREATE TABLE IF NOT EXISTS catalog_section_country_group (
-                    section_id TEXT NOT NULL REFERENCES catalog_section(id) ON DELETE CASCADE,
-                    group_id TEXT NOT NULL REFERENCES country_group(id) ON DELETE CASCADE,
-                    PRIMARY KEY (section_id, group_id)
-                );
-                """.trimIndent(),
-                0,
-            )
-            driver.execute(
-                null,
-                "CREATE INDEX IF NOT EXISTS idx_catalog_section_group_group ON catalog_section_country_group(group_id);",
-                0,
-            )
-        } catch (_: Exception) {
-            // Table or index already exists
-        }
-
-        try {
-            driver.execute(null, "ALTER TABLE catalog_section ADD COLUMN applies_to_all_countries INTEGER NOT NULL DEFAULT 0;", 0)
-        } catch (_: Exception) {
-            // Column already exists
-        }
-
-        try {
-            driver.execute(
-                null,
-                "ALTER TABLE country_group ADD COLUMN display_name TEXT CHECK (display_name IS NULL OR length(trim(display_name)) > 0);",
-                0,
-            )
-        } catch (_: Exception) {
-            // Column already exists
-        }
-
-        try {
-            driver.execute(
-                null,
-                "ALTER TABLE catalog_section ADD COLUMN display_name TEXT CHECK (display_name IS NULL OR length(trim(display_name)) > 0);",
-                0,
-            )
-        } catch (_: Exception) {
-            // Column already exists
-        }
-
-        try {
-            var hasCountryId = false
-            driver.executeQuery(
-                null,
-                "PRAGMA table_info(catalog_section);",
-                { cursor ->
-                    while (cursor.next().value) {
-                        val colName = cursor.getString(1)
-                        if (colName == "country_id") {
-                            hasCountryId = true
-                        }
-                    }
-                    QueryResult.Unit
-                },
-                0,
-            )
-            if (hasCountryId) {
-                // Copy any existing country_id values to catalog_section_country before rebuilding
-                try {
-                    driver.execute(
-                        null,
-                        "INSERT OR IGNORE INTO catalog_section_country (section_id, country_id) SELECT id, country_id FROM catalog_section WHERE country_id IS NOT NULL AND trim(country_id) != '';",
-                        0,
-                    )
-                } catch (_: Exception) {
-                    // Ignore copy error
-                }
-
-                driver.execute(null, "PRAGMA foreign_keys = OFF;", 0)
-                try {
-                    driver.execute(null, "DROP TABLE IF EXISTS catalog_section_migration_temp;", 0)
-                    driver.execute(
-                        null,
-                        """
-                        CREATE TABLE catalog_section_migration_temp (
-                            id TEXT PRIMARY KEY,
-                            category_id TEXT NOT NULL REFERENCES category_schema(id) ON DELETE CASCADE,
-                            name TEXT NOT NULL CHECK (length(trim(name)) > 0),
-                            code TEXT,
-                            start_year INTEGER,
-                            end_year INTEGER,
-                            sort_order INTEGER NOT NULL DEFAULT 0,
-                            section_type TEXT NOT NULL DEFAULT 'TEMPORAL' CHECK (section_type IN ('TEMPORAL', 'THEMATIC', 'SPECIALTY', 'CUSTOM')),
-                            description TEXT,
-                            applies_to_all_countries INTEGER NOT NULL DEFAULT 0 CHECK (applies_to_all_countries IN (0, 1)),
-                            created_at TEXT DEFAULT CURRENT_TIMESTAMP
-                        );
-                        """.trimIndent(),
-                        0,
-                    )
-                    driver.execute(
-                        null,
-                        """
-                        INSERT INTO catalog_section_migration_temp (
-                            id, category_id, name, code, start_year, end_year,
-                            sort_order, section_type, description, applies_to_all_countries, created_at
-                        )
-                        SELECT 
-                            id, category_id, name, code, start_year, end_year,
-                            sort_order, section_type, description,
-                            COALESCE(applies_to_all_countries, 0),
-                            created_at
-                        FROM catalog_section;
-                        """.trimIndent(),
-                        0,
-                    )
-                    driver.execute(null, "DROP VIEW IF EXISTS collectible_set_view;", 0)
-                    driver.execute(null, "DROP TABLE catalog_section;", 0)
-                    driver.execute(
-                        null,
-                        "ALTER TABLE catalog_section_migration_temp RENAME TO catalog_section;",
-                        0,
-                    )
-                    driver.execute(null, "DROP INDEX IF EXISTS idx_catalog_section_country_cat;", 0)
-                    driver.execute(
-                        null,
-                        "CREATE INDEX IF NOT EXISTS idx_catalog_section_category ON catalog_section(category_id);",
-                        0,
-                    )
-                } finally {
-                    driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
-                }
-            }
-        } catch (_: Exception) {
-            // Ignore migration error if table doesn't exist
-        }
-
-        try {
-            driver.execute(
-                null,
-                """
-                DELETE FROM country_group 
-                WHERE id IN ('group_commonwealth', 'group_french_colonies', 'group_german_states', 'group_italian_states', 'group_scandinavia')
-                  AND NOT EXISTS (SELECT 1 FROM catalog_section_country_group WHERE group_id = country_group.id);
-                """.trimIndent(),
-                0,
-            )
-        } catch (_: Exception) {
-            // Ignore if table doesn't exist
-        }
-
-        try {
-            driver.execute(
-                null,
-                "ALTER TABLE collectible_set ADD COLUMN section_id TEXT REFERENCES catalog_section(id) ON DELETE SET NULL;",
-                0,
-            )
-        } catch (_: Exception) {
-            // Column already exists
-        }
-
-        try {
-            driver.execute(
-                null,
-                "CREATE INDEX IF NOT EXISTS idx_collectible_set_section ON collectible_set(section_id);",
-                0,
-            )
-        } catch (_: Exception) {
-            // Index already exists
-        }
-
-        try {
-            driver.execute(null, "DROP VIEW IF EXISTS collectible_set_view;", 0)
-            driver.execute(
-                null,
-                """
-                CREATE VIEW IF NOT EXISTS collectible_set_view AS
-                SELECT
-                    cs.id,
-                    cs.category_id,
-                    cs.country_id,
-                    cs.section_id,
-                    cs.name,
-                    cs.code,
-                    cs.set_type,
-                    cs.description,
-                    cs.start_year,
-                    cs.end_year,
-                    cs.expected_items_count,
-                    cs.is_auto_discovered,
-                    cs.created_at,
-                    cat.name AS category_name,
-                    cat.code AS category_code,
-                    co.name AS country_name,
-                    co.code AS country_code,
-                    sec.name AS section_name,
-                    sec.display_name AS section_display_name,
-                    (SELECT COUNT(*) FROM collectible_set_item WHERE set_id = cs.id) AS member_items_count,
-                    (
-                        SELECT COUNT(DISTINCT csi.reference_item_id)
-                        FROM collectible_set_item csi
-                        JOIN inventory_item ii ON csi.reference_item_id = ii.reference_item_id AND ii.status = 'OWNED'
-                        WHERE csi.set_id = cs.id
-                    ) AS owned_items_count,
-                    latest_val.price AS latest_valuation_price,
-                    latest_val.currency AS latest_valuation_currency,
-                    latest_val.valuation_date AS latest_valuation_date,
-                    latest_val.distribution_mode AS latest_distribution_mode
-                FROM collectible_set cs
-                LEFT JOIN category_schema cat ON cs.category_id = cat.id
-                LEFT JOIN country co ON cs.country_id = co.id
-                LEFT JOIN catalog_section sec ON cs.section_id = sec.id
-                LEFT JOIN (
-                    SELECT set_id, price, currency, valuation_date, distribution_mode, MAX(valuation_date_num) AS max_date
-                    FROM collectible_set_valuation
-                    GROUP BY set_id
-                ) latest_val ON cs.id = latest_val.set_id;
-                """.trimIndent(),
-                0,
-            )
-        } catch (_: Exception) {
-            // Ignore view recreate error
-        }
     }
 
     private fun getCurrentVersion(driver: SqlDriver): Long =
@@ -634,5 +106,359 @@ class DatabaseMigrationManager {
                 }
             }
         }
+    }
+
+    @Suppress("LongMethod")
+    private fun ensureCatalogCodeComponentsExist(driver: SqlDriver) {
+        val hasCodePrefix = try {
+            driver.executeQuery(
+                identifier = null,
+                sql = "SELECT code_prefix FROM reference_item_publisher_code LIMIT 0;",
+                mapper = { QueryResult.Value(true) },
+                parameters = 0,
+            ).value
+        } catch (_: Exception) {
+            false
+        }
+
+        if (!hasCodePrefix) {
+            try {
+                driver.execute(null, "ALTER TABLE reference_item_publisher_code ADD COLUMN code_prefix TEXT;", 0)
+            } catch (_: Exception) {}
+            try {
+                driver.execute(null, "ALTER TABLE reference_item_publisher_code ADD COLUMN code_number REAL;", 0)
+            } catch (_: Exception) {}
+            try {
+                driver.execute(null, "ALTER TABLE reference_item_publisher_code ADD COLUMN code_suffix TEXT;", 0)
+            } catch (_: Exception) {}
+
+            recreateItemViews(driver)
+        }
+        backfillCatalogCodeComponents(driver)
+    }
+
+    @Suppress("LongMethod")
+    private fun recreateItemViews(driver: SqlDriver) {
+        driver.execute(null, "DROP VIEW IF EXISTS inventory_item_view;", 0)
+        driver.execute(null, "DROP VIEW IF EXISTS reference_item_view;", 0)
+
+        driver.execute(
+            null,
+            """
+            CREATE VIEW reference_item_view AS
+            SELECT
+                c.id,
+                c.category_id,
+                    c.country_id,
+                    c.title,
+                    c.issue_year,
+                    c.issue_date,
+                    c.issue_date_num,
+                    c.face_value,
+                    c.face_value_num,
+                    c.denomination_id,
+                    c.data_source_id,
+                    c.data_source_item_id,
+                    riv_major.root_data_source_id AS major_variant_root_data_source_id,
+                    riv_major.root_data_source_item_id AS major_variant_root_data_source_item_id,
+                    riv_minor.root_data_source_id AS minor_variant_root_data_source_id,
+                    riv_minor.root_data_source_item_id AS minor_variant_root_data_source_item_id,
+                    riv_overprint.root_data_source_id AS overprint_root_data_source_id,
+                    riv_overprint.root_data_source_item_id AS overprint_root_data_source_item_id,
+                    c.details,
+                    c.created_at,
+                    c.updated_at,
+                    cs.code AS category_code,
+                    cs.name AS category_name,
+                    co.name AS country_name,
+                    co.code AS country_code,
+                    co.display_name AS country_display_name,
+                    co.display_name AS country_short_name,
+                    icc.code_value AS catalog_code,
+                    icc.code_prefix AS catalog_code_prefix,
+                    icc.code_number AS catalog_code_number,
+                    icc.code_suffix AS catalog_code_suffix,
+                    cat.code AS default_catalog_name,
+                    cat.name AS default_catalog_full_name,
+                    COALESCE((SELECT GROUP_CONCAT(p.id || '::' || p.name || '::' || ripc.code_value, '|||') FROM reference_item_publisher_code ripc JOIN publisher p ON p.id = ripc.publisher_id WHERE ripc.reference_item_id = c.id), '') AS all_catalogs_string,
+                    ds.code AS source_code,
+                    ds.name AS source_full_name,
+                    cd.name AS denomination_name,
+                    cd.symbol AS denomination_symbol,
+                    cd.display_name AS denomination_display_name,
+                    cd.is_symbol_prefix AS denomination_is_symbol_prefix,
+                    NULLIF((SELECT 'db://image/' || id FROM reference_item_image WHERE reference_item_id = c.id ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1), '') AS primary_image_path,
+                    NULLIF((SELECT 'db://image/' || id FROM reference_item_image WHERE reference_item_id = c.id AND is_alt_image = 1 ORDER BY sort_order ASC, created_at ASC LIMIT 1), '') AS alt_image_path,
+                    COALESCE((SELECT GROUP_CONCAT('db://image/' || id, '|||') FROM (SELECT id FROM reference_item_image WHERE reference_item_id = c.id ORDER BY sort_order ASC, created_at ASC)), '') AS all_images_string
+                FROM reference_item c
+                LEFT JOIN country co ON c.country_id = co.id
+                LEFT JOIN category_schema cs ON cs.id = c.category_id
+                LEFT JOIN data_source ds ON ds.id = c.data_source_id
+                LEFT JOIN country_default_publisher cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
+                LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
+                LEFT JOIN publisher cat ON cat.id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
+                LEFT JOIN country_denomination cd ON cd.id = c.denomination_id
+                LEFT JOIN reference_item_variant riv_major ON riv_major.reference_item_id = c.id AND riv_major.variant_type = 'MAJOR'
+                LEFT JOIN reference_item_variant riv_minor ON riv_minor.reference_item_id = c.id AND riv_minor.variant_type = 'MINOR'
+                LEFT JOIN reference_item_variant riv_overprint ON riv_overprint.reference_item_id = c.id AND riv_overprint.variant_type = 'OVERPRINT';
+                """.trimIndent(),
+                0,
+            )
+
+            driver.execute(
+                null,
+                """
+                CREATE VIEW inventory_item_view AS
+                SELECT
+                    i.id,
+                    i.reference_item_id,
+                    i.condition_id,
+                    i.status,
+                    i.custom_attributes,
+                    i.created_at,
+                    iif.currency,
+                    iif.purchase_price,
+                    iif.original_purchase_price,
+                    iif.original_currency,
+                    iif.cost_additional,
+                    iif.current_value,
+                    iif.sold_price,
+                    i.acquisition_date,
+                    i.acquisition_date_num,
+                    i.sold_date,
+                    i.sold_date_num,
+                    i.acquired_from,
+                    i.sold_to,
+                    i.disposition_notes,
+                    iic.cert_service,
+                    iic.cert_number,
+                    iic.cert_grade,
+                    iic.cert_url,
+                    CASE
+                        WHEN iif.sold_price IS NOT NULL THEN iif.sold_price - (COALESCE(iif.purchase_price, 0.0) + COALESCE(iif.cost_additional, 0.0))
+                        ELSE NULL
+                    END AS realized_gain_loss,
+                    CASE
+                        WHEN iif.current_value IS NOT NULL THEN iif.current_value - (COALESCE(iif.purchase_price, 0.0) + COALESCE(iif.cost_additional, 0.0))
+                        ELSE NULL
+                    END AS unrealized_gain_loss,
+                    cond.code AS condition_code,
+                    cond.code AS condition_grade,
+                    cond.description AS condition_description,
+                    riv.title,
+                    riv.category_id,
+                    riv.country_name,
+                    riv.issue_year,
+                    NULLIF(COALESCE(
+                        (SELECT 'db://image/' || id FROM inventory_item_image WHERE inventory_item_id = i.id ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1),
+                        riv.primary_image_path
+                    ), '') AS primary_image_path,
+                    NULLIF((SELECT 'db://image/' || id FROM inventory_item_image WHERE inventory_item_id = i.id ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1), '') AS inventory_image_path,
+                    COALESCE(
+                        (SELECT GROUP_CONCAT('db://image/' || id, '|||') FROM (SELECT id FROM inventory_item_image WHERE inventory_item_id = i.id ORDER BY sort_order ASC, created_at ASC)),
+                        ''
+                    ) AS all_inventory_images_string,
+                    riv.catalog_code,
+                    riv.catalog_code_prefix,
+                    riv.catalog_code_number,
+                    riv.catalog_code_suffix,
+                    riv.face_value,
+                    riv.face_value_num,
+                    riv.issue_date,
+                    riv.issue_date_num,
+                    riv.details,
+                    COALESCE(
+                        (SELECT SUM(loc.quantity)
+                         FROM inventory_item_location_view loc
+                         WHERE loc.inventory_item_id = i.id),
+                        0
+                    ) AS quantity,
+                    COALESCE(
+                        (SELECT loc.location_name
+                         FROM inventory_item_location_view loc
+                         WHERE loc.inventory_item_id = i.id
+                         ORDER BY loc.location_name ASC LIMIT 1),
+                        ''
+                    ) AS location,
+                    COALESCE(
+                        (SELECT GROUP_CONCAT(loc.location_id || '::' || COALESCE(loc.location_name, '') || '::' || loc.quantity, '|||')
+                         FROM inventory_item_location_view loc
+                         WHERE loc.inventory_item_id = i.id),
+                        ''
+                    ) AS locations_string
+                FROM inventory_item i
+                LEFT JOIN inventory_item_financial iif ON i.id = iif.inventory_item_id
+                LEFT JOIN inventory_item_certification iic ON i.id = iic.inventory_item_id
+                LEFT JOIN condition_grade cond ON i.condition_id = cond.id
+                LEFT JOIN reference_item_view riv ON i.reference_item_id = riv.id;
+                """.trimIndent(),
+                0,
+            )
+    }
+
+    private fun backfillCatalogCodeComponents(driver: SqlDriver) {
+        val database = OmnixDatabase(driver)
+        val rows = driver.executeQuery(
+            identifier = null,
+            sql = "SELECT reference_item_id, publisher_id, code_value FROM reference_item_publisher_code WHERE code_prefix IS NULL AND code_number IS NULL AND code_suffix IS NULL;",
+            mapper = { cursor ->
+                val list = mutableListOf<Triple<String, String, String>>()
+                while (cursor.next().value) {
+                    val refId = cursor.getString(0)
+                    val pubId = cursor.getString(1)
+                    val codeVal = cursor.getString(2)
+                    if (refId != null && pubId != null && codeVal != null) {
+                        list.add(Triple(refId, pubId, codeVal))
+                    }
+                }
+                QueryResult.Value(list)
+            },
+            parameters = 0,
+        ).value
+
+        for ((refId, pubId, codeValue) in rows) {
+            val parsed = CatalogCodeParser.parse(codeValue)
+            database.collectiblesQueries.insertPublisherCode(
+                reference_item_id = refId,
+                publisher_id = pubId,
+                code_value = codeValue,
+                code_prefix = parsed.prefix,
+                code_number = parsed.number,
+                code_suffix = parsed.suffix,
+            )
+        }
+    }
+
+    private fun ensureItemNoteTablesExist(driver: SqlDriver) {
+        val hasRefNotes = try {
+            driver.executeQuery(
+                identifier = null,
+                sql = "SELECT id FROM reference_item_note LIMIT 0;",
+                mapper = { QueryResult.Value(true) },
+                parameters = 0,
+            ).value
+        } catch (_: Exception) {
+            false
+        }
+
+        if (!hasRefNotes) {
+            driver.execute(
+                null,
+                """
+                CREATE TABLE IF NOT EXISTS reference_item_note (
+                    id TEXT PRIMARY KEY,
+                    reference_item_id TEXT NOT NULL REFERENCES reference_item(id) ON DELETE CASCADE,
+                    note_date TEXT NOT NULL,
+                    note_date_num INTEGER NOT NULL,
+                    title TEXT,
+                    content TEXT NOT NULL CHECK (length(trim(content)) > 0),
+                    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+                );
+                """.trimIndent(),
+                0,
+            )
+            driver.execute(
+                null,
+                "CREATE INDEX IF NOT EXISTS idx_reference_item_note_item ON reference_item_note(reference_item_id, note_date_num DESC);",
+                0,
+            )
+        }
+
+        val hasInvNotes = try {
+            driver.executeQuery(
+                identifier = null,
+                sql = "SELECT id FROM inventory_item_note LIMIT 0;",
+                mapper = { QueryResult.Value(true) },
+                parameters = 0,
+            ).value
+        } catch (_: Exception) {
+            false
+        }
+
+        if (!hasInvNotes) {
+            driver.execute(
+                null,
+                """
+                CREATE TABLE IF NOT EXISTS inventory_item_note (
+                    id TEXT PRIMARY KEY,
+                    inventory_item_id TEXT NOT NULL REFERENCES inventory_item(id) ON DELETE CASCADE,
+                    note_date TEXT NOT NULL,
+                    note_date_num INTEGER NOT NULL,
+                    title TEXT,
+                    content TEXT NOT NULL CHECK (length(trim(content)) > 0),
+                    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+                );
+                """.trimIndent(),
+                0,
+            )
+            driver.execute(
+                null,
+                "CREATE INDEX IF NOT EXISTS idx_inventory_item_note_item ON inventory_item_note(inventory_item_id, note_date_num DESC);",
+                0,
+            )
+        }
+    }
+
+    private fun ensureCatalogSectionDateColumnsExist(driver: SqlDriver) {
+        val tableInfo = mutableListOf<String>()
+        driver.executeQuery(
+            identifier = null,
+            sql = "PRAGMA table_info(catalog_section);",
+            mapper = { cursor ->
+                while (cursor.next().value) {
+                    cursor.getString(1)?.let { tableInfo.add(it) }
+                }
+                QueryResult.Value(tableInfo)
+            },
+            parameters = 0,
+        ).value
+
+        if (!tableInfo.contains("start_date")) {
+            driver.execute(null, "ALTER TABLE catalog_section ADD COLUMN start_date TEXT;", 0)
+        }
+        if (!tableInfo.contains("end_date")) {
+            driver.execute(null, "ALTER TABLE catalog_section ADD COLUMN end_date TEXT;", 0)
+        }
+        if (!tableInfo.contains("start_date_num")) {
+            driver.execute(null, "ALTER TABLE catalog_section ADD COLUMN start_date_num INTEGER;", 0)
+        }
+        if (!tableInfo.contains("end_date_num")) {
+            driver.execute(null, "ALTER TABLE catalog_section ADD COLUMN end_date_num INTEGER;", 0)
+        }
+        if (!tableInfo.contains("effective_start_date")) {
+            driver.execute(null, "ALTER TABLE catalog_section ADD COLUMN effective_start_date TEXT;", 0)
+        }
+        if (!tableInfo.contains("effective_end_date")) {
+            driver.execute(null, "ALTER TABLE catalog_section ADD COLUMN effective_end_date TEXT;", 0)
+        }
+        if (!tableInfo.contains("effective_start_date_num")) {
+            driver.execute(null, "ALTER TABLE catalog_section ADD COLUMN effective_start_date_num INTEGER;", 0)
+        }
+        if (!tableInfo.contains("effective_end_date_num")) {
+            driver.execute(null, "ALTER TABLE catalog_section ADD COLUMN effective_end_date_num INTEGER;", 0)
+        }
+
+        driver.execute(
+            null,
+            """
+            UPDATE catalog_section
+            SET start_date = CAST(start_year AS TEXT),
+                start_date_num = CASE WHEN start_year >= 1000 AND start_year <= 9999 THEN start_year * 10000 + 101 ELSE NULL END
+            WHERE start_year IS NOT NULL AND start_date IS NULL;
+            """.trimIndent(),
+            0,
+        )
+        driver.execute(
+            null,
+            """
+            UPDATE catalog_section
+            SET end_date = CAST(end_year AS TEXT),
+                end_date_num = CASE WHEN end_year >= 1000 AND end_year <= 9999 THEN end_year * 10000 + 1231 ELSE NULL END
+            WHERE end_year IS NOT NULL AND end_date IS NULL;
+            """.trimIndent(),
+            0,
+        )
     }
 }

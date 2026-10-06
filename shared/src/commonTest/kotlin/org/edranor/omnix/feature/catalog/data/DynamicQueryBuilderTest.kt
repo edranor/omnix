@@ -222,7 +222,7 @@ class DynamicQueryBuilderTest {
         assertEquals("ORDER BY country_name ASC", builder.buildOrderByClause("country ASC"))
         assertEquals("ORDER BY country_name DESC", builder.buildOrderByClause("country_name DESC"))
         assertEquals("ORDER BY issue_year DESC", builder.buildOrderByClause("Issue Year DESC"))
-        assertEquals("ORDER BY catalog_code ASC", builder.buildOrderByClause("Catalog Ref ASC"))
+        assertTrue(builder.buildOrderByClause("Catalog Ref ASC").contains("catalog_code_number ASC"))
     }
 
     @Test
@@ -439,5 +439,83 @@ class DynamicQueryBuilderTest {
 
         assertTrue(sql.contains("(SELECT country_id FROM reference_item WHERE id = reference_item_id) = ?"))
         assertEquals("c-fr", builder.binds[0])
+    }
+
+    @Test
+    fun testBuildOrderByClauseCatalogCodeNaturalSort() {
+        val builder = DynamicQueryBuilder()
+        val sqlAsc = builder.buildOrderByClause("Catalog Ref ASC")
+        assertTrue(sqlAsc.contains("COALESCE(catalog_code_prefix, '') ASC"))
+        assertTrue(sqlAsc.contains("catalog_code_number ASC"))
+        assertTrue(sqlAsc.contains("COALESCE(catalog_code_suffix, '') ASC"))
+
+        val sqlDesc = builder.buildOrderByClause("catalog_code DESC")
+        assertTrue(sqlDesc.contains("COALESCE(catalog_code_prefix, '') DESC"))
+        assertTrue(sqlDesc.contains("catalog_code_number DESC"))
+        assertTrue(sqlDesc.contains("COALESCE(catalog_code_suffix, '') DESC"))
+    }
+
+    @Test
+    fun testNotesConditionReferenceQuery() {
+        val builder = DynamicQueryBuilder(isInventoryQuery = false)
+
+        // Text search with colon
+        val astColon = org.edranor.omnix.domain.query.QueryParser("notes : \"BPA\"").parse()
+        val sqlColon = builder.buildWhereClause(astColon, null)
+        assertTrue(sqlColon.contains("id IN (SELECT reference_item_id FROM reference_item_note WHERE (content LIKE ? OR (title IS NOT NULL AND title LIKE ?)))"))
+        assertEquals("%BPA%", builder.binds[0])
+        assertEquals("%BPA%", builder.binds[1])
+
+        // Pattern search with LIKE
+        val astLike = org.edranor.omnix.domain.query.QueryParser("notes LIKE \"%flaw%\"").parse()
+        val sqlLike = builder.buildWhereClause(astLike, null)
+        assertTrue(sqlLike.contains("id IN (SELECT reference_item_id FROM reference_item_note WHERE (content LIKE ? OR (title IS NOT NULL AND title LIKE ?)))"))
+        assertEquals("%flaw%", builder.binds[0])
+
+        // IS NULL
+        val astNull = org.edranor.omnix.domain.query.QueryParser("notes IS NULL").parse()
+        val sqlNull = builder.buildWhereClause(astNull, null)
+        assertTrue(sqlNull.contains("id NOT IN (SELECT reference_item_id FROM reference_item_note)"))
+
+        // IS NOT NULL
+        val astNotNull = org.edranor.omnix.domain.query.QueryParser("notes IS NOT NULL").parse()
+        val sqlNotNull = builder.buildWhereClause(astNotNull, null)
+        assertTrue(sqlNotNull.contains("id IN (SELECT reference_item_id FROM reference_item_note)"))
+
+        // inventory.notes from catalog reference query
+        val astInvNotes = org.edranor.omnix.domain.query.QueryParser("inventory.notes LIKE \"%mint%\"").parse()
+        val sqlInvNotes = builder.buildWhereClause(astInvNotes, null)
+        assertTrue(sqlInvNotes.contains("id IN (SELECT i.reference_item_id FROM inventory_item i JOIN inventory_item_note inote ON i.id = inote.inventory_item_id WHERE (inote.content LIKE ? OR (inote.title IS NOT NULL AND inote.title LIKE ?)))"))
+    }
+
+    @Test
+    fun testNotesConditionInventoryQuery() {
+        val builder = DynamicQueryBuilder(isInventoryQuery = true)
+
+        // Notes in inventory query targets inventory_item_note
+        val astInv = org.edranor.omnix.domain.query.QueryParser("notes : \"flaw\"").parse()
+        val sqlInv = builder.buildWhereClause(astInv, null)
+        assertTrue(sqlInv.contains("id IN (SELECT inventory_item_id FROM inventory_item_note WHERE (content LIKE ? OR (title IS NOT NULL AND title LIKE ?)))"))
+
+        // reference.notes in inventory query targets reference_item_note using reference_item_id
+        val astRef = org.edranor.omnix.domain.query.QueryParser("reference.notes : \"rare\"").parse()
+        val sqlRef = builder.buildWhereClause(astRef, null)
+        assertTrue(sqlRef.contains("reference_item_id IN (SELECT reference_item_id FROM reference_item_note WHERE (content LIKE ? OR (title IS NOT NULL AND title LIKE ?)))"))
+
+        // notes IS NULL in inventory query
+        val astNull = org.edranor.omnix.domain.query.QueryParser("notes IS NULL").parse()
+        val sqlNull = builder.buildWhereClause(astNull, null)
+        assertTrue(sqlNull.contains("id NOT IN (SELECT inventory_item_id FROM inventory_item_note)"))
+    }
+
+    @Test
+    fun testBuildOrderByClauseNotes() {
+        val refBuilder = DynamicQueryBuilder(isInventoryQuery = false)
+        val refOrderBy = refBuilder.buildOrderByClause("notes DESC")
+        assertTrue(refOrderBy.contains("(SELECT note_date FROM reference_item_note WHERE reference_item_id = id ORDER BY note_date_num DESC LIMIT 1) DESC"))
+
+        val invBuilder = DynamicQueryBuilder(isInventoryQuery = true)
+        val invOrderBy = invBuilder.buildOrderByClause("notes DESC")
+        assertTrue(invOrderBy.contains("(SELECT note_date FROM inventory_item_note WHERE inventory_item_id = id ORDER BY note_date_num DESC LIMIT 1) DESC"))
     }
 }

@@ -55,8 +55,11 @@ enum class ToolHook {
  * @property path Path to the executable binary or base URL.
  * @property arguments Command-line argument template or URL query parameters with placeholders.
  * @property showInRowMenu Whether this tool appears in the context menu of catalog data rows.
+ * @property showInTableContext Whether this tool appears in the top-level table/list action menu.
+ * @property showInDetailContext Whether this tool appears in the item detail extension menu.
  * @property hook The lifecycle trigger hook associated with this tool.
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class CustomTool(
     val id: String,
@@ -64,9 +67,17 @@ data class CustomTool(
     val type: CustomToolType,
     val path: String,
     val arguments: String,
+    @JsonNames("showInRowContext")
     val showInRowMenu: Boolean = true,
+    @JsonNames("showInTableMenu", "showInTableListContext")
+    val showInTableContext: Boolean = false,
+    @JsonNames("showInDetailsMenu", "showInDetailMenu")
+    val showInDetailContext: Boolean = true,
     val hook: ToolHook = ToolHook.MANUAL,
 ) {
+    /** Alias for [showInRowMenu] matching row context terminology. */
+    val showInRowContext: Boolean get() = showInRowMenu
+
     companion object {
         /**
          * Factory method creating a default template [CustomTool] instance with a new UUID.
@@ -82,6 +93,8 @@ data class CustomTool(
                 path = "https://www.google.com/search",
                 arguments = "?q={title}",
                 showInRowMenu = true,
+                showInTableContext = false,
+                showInDetailContext = true,
             )
         }
     }

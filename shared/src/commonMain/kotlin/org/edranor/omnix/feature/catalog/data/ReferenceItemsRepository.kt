@@ -405,7 +405,7 @@ class ReferenceItemsRepositoryImpl(
                 }
 
             val fromClause = "FROM reference_item_view"
-            val sql = "SELECT DISTINCT $column $fromClause $finalWhere LIMIT 100"
+            val sql = "SELECT DISTINCT $column $fromClause $finalWhere ORDER BY $column ASC LIMIT 500"
             val binds = if (astWhere.isNotBlank()) builder.binds else mutableListOf<Any>().apply { if (categoryId != null) add(categoryId) }
 
             val resultList = mutableListOf<String>()

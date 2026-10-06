@@ -21,6 +21,7 @@ package org.edranor.omnix.importer
 
 import app.cash.sqldelight.db.SqlDriver
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.PublishersRepository
@@ -643,4 +644,91 @@ class OmnixJsonImporterTest {
             val count = referenceItemsRepository.getReferenceItemsCount(null).first()
             assertEquals(3L, count)
         }
+
+    @Test
+    fun testImportJsonWithNotifyOnCompletionFlag() =
+        runTest {
+            val eventBus = org.edranor.omnix.core.eventbus.DefaultAppEventBus()
+            var notifiedCount = 0
+            backgroundScope.launch {
+                eventBus.referenceItemEvents.collect {
+                    notifiedCount++
+                }
+            }
+
+            val testImporter =
+                OmnixJsonImporter(
+                    CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null)),
+                    CountriesRepository(database),
+                    PublishersRepository(database),
+                    referenceItemsRepository,
+                    DataSourcesRepository(database),
+                    variantsRepository = variantsRepository,
+                    imageRepository = imageRepository,
+                    savedDatasetsRepository = savedDatasetsRepository,
+                    appEventBus = eventBus,
+                )
+
+            CategoriesRepository(
+                database,
+                org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+            ).ensureCategoryExists("stamps", "Stamps")
+
+            val json1 =
+                """
+                {
+                  "source": "Omnix",
+                  "version": "1.0",
+                  "dbSchemaVersion": 1,
+                  "categoryName": "Stamps",
+                  "items": [
+                    {
+                      "item": {
+                        "id": "item_batch_1",
+                        "categoryId": "stamps",
+                        "countryId": null,
+                        "countryName": "Testland",
+                        "countryShortName": "TL",
+                        "title": "Batch Item 1",
+                        "details": {}
+                      }
+                    }
+                  ]
+                }
+                """.trimIndent()
+
+            // Import with notifyOnCompletion = false
+            testImporter.importJson(json1, notifyOnCompletion = false)
+            kotlinx.coroutines.yield()
+            assertEquals(0, notifiedCount, "Should not notify when notifyOnCompletion is false")
+
+            val json2 =
+                """
+                {
+                  "source": "Omnix",
+                  "version": "1.0",
+                  "dbSchemaVersion": 1,
+                  "categoryName": "Stamps",
+                  "items": [
+                    {
+                      "item": {
+                        "id": "item_batch_2",
+                        "categoryId": "stamps",
+                        "countryId": null,
+                        "countryName": "Testland",
+                        "countryShortName": "TL",
+                        "title": "Batch Item 2",
+                        "details": {}
+                      }
+                    }
+                  ]
+                }
+                """.trimIndent()
+
+            // Import with notifyOnCompletion = true
+            testImporter.importJson(json2, notifyOnCompletion = true)
+            kotlinx.coroutines.yield()
+            assertEquals(1, notifiedCount, "Should notify when notifyOnCompletion is true")
+        }
 }
+

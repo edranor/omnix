@@ -46,6 +46,7 @@ data class NavigationState(
  * @property activeAiIdentification Active AI identification results, if any.
  * @property aiQueryImageBase64 Image Base64 data URI of the queried stamp.
  * @property showAiIdentificationDialog Whether to display the AI identification dialog.
+ * @property notes List of dated notes associated with this reference item.
  */
 data class ItemDetailsViewState(
     val customTools: List<CustomTool> = emptyList(),
@@ -74,6 +75,7 @@ data class ItemDetailsViewState(
     val activeAiIdentification: org.edranor.omnix.core.domain.tools.AiIdentificationData? = null,
     val aiQueryImageBase64: String? = null,
     val showAiIdentificationDialog: Boolean = false,
+    val notes: List<org.edranor.omnix.feature.notes.domain.ItemNoteModel> = emptyList(),
 ) {
     val tagsFieldName: String
         get() {

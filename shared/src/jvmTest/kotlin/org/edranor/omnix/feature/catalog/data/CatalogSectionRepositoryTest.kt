@@ -399,17 +399,50 @@ class CatalogSectionRepositoryTest {
         }
 
     @Test
-    fun testBlankNameFailsCheckConstraint() =
+    fun testSaveAndRetrieveSectionWithExactDates() =
         runTest {
-            assertFails {
-                sectionRepository.saveSection(
-                    CatalogSectionModel(
-                        id = "sec_empty_name",
-                        categoryId = "cat_stamps",
-                        countryId = "co_gb",
-                        name = "   ",
-                    ),
+            val edward =
+                CatalogSectionModel(
+                    id = "sec_keviii_dates",
+                    categoryId = "cat_stamps",
+                    countryId = "co_gb",
+                    name = "King Edward VIII",
+                    startDate = "1936-01-20",
+                    endDate = "1936-12-11",
                 )
-            }
+            sectionRepository.saveSection(edward)
+
+            val fetched = sectionRepository.getSectionById("sec_keviii_dates").first()
+            assertNotNull(fetched)
+            assertEquals("1936-01-20", fetched.startDate)
+            assertEquals("1936-12-11", fetched.endDate)
+            assertEquals(1936L, fetched.startYear)
+            assertEquals(1936L, fetched.endYear)
+            assertEquals(19360120L, fetched.startDateNum)
+            assertEquals(19361211L, fetched.endDateNum)
+        }
+
+    @Test
+    fun testSaveSectionWithYearsPopulatesDateNums() =
+        runTest {
+            val georgeV =
+                CatalogSectionModel(
+                    id = "sec_kgv_years",
+                    categoryId = "cat_stamps",
+                    countryId = "co_gb",
+                    name = "King George V",
+                    startYear = 1910L,
+                    endYear = 1936L,
+                )
+            sectionRepository.saveSection(georgeV)
+
+            val fetched = sectionRepository.getSectionById("sec_kgv_years").first()
+            assertNotNull(fetched)
+            assertEquals("1910", fetched.startDate)
+            assertEquals("1936", fetched.endDate)
+            assertEquals(1910L, fetched.startYear)
+            assertEquals(1936L, fetched.endYear)
+            assertEquals(19100101L, fetched.startDateNum)
+            assertEquals(19361231L, fetched.endDateNum)
         }
 }

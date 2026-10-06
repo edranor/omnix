@@ -273,6 +273,59 @@ class CollectibleSetRepositoryTest {
         }
 
     @Test
+    fun testConfirmAllDiscoveredSets() =
+        runTest {
+            database.collectiblesQueries.insertReferenceItem(
+                id = "item_machin_1",
+                category_id = "cat1",
+                country_id = "co_gb",
+                title = "1/2d Machin",
+                issue_year = 1971,
+                issue_date = "1971-02-15",
+                issue_date_num = 19710215,
+                face_value = "1/2p",
+                face_value_num = 0.5,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = """{"Series": "Machin Definitives"}""",
+            )
+            database.collectiblesQueries.insertReferenceItem(
+                id = "item_machin_2",
+                category_id = "cat1",
+                country_id = "co_gb",
+                title = "1p Machin",
+                issue_year = 1971,
+                issue_date = "1971-02-15",
+                issue_date_num = 19710215,
+                face_value = "1p",
+                face_value_num = 1.0,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = """{"Series": "Machin Definitives"}""",
+            )
+
+            val candidates = repository.discoverCandidates("cat1")
+            assertEquals(2, candidates.size)
+
+            val pairs = candidates.map { candidate -> candidate to candidate.items.map { it.id } }
+            val createdSets = repository.confirmAllDiscoveredSets(pairs)
+
+            assertEquals(2, createdSets.size)
+            assertTrue(createdSets.all { it.isAutoDiscovered })
+
+            for (set in createdSets) {
+                val itemsInDb = repository.getSetItems(set.id).first()
+                assertEquals(2, itemsInDb.size)
+            }
+
+            // Running discovery again should find 0 candidates since all were confirmed
+            val candidatesAfter = repository.discoverCandidates("cat1")
+            assertTrue(candidatesAfter.isEmpty())
+        }
+
+    @Test
     fun testApplyAllocatedValuationsToPriceHistory() =
         runTest {
             val valuation =
@@ -355,9 +408,9 @@ class CollectibleSetRepositoryTest {
             )
 
             // Assign catalog codes: item_1 -> SG 515, item_2 -> SG 516, item_10 -> SG 520
-            database.collectiblesQueries.insertPublisherCode("item_1", "pub_sg", "SG 515")
-            database.collectiblesQueries.insertPublisherCode("item_2", "pub_sg", "SG 516")
-            database.collectiblesQueries.insertPublisherCode("item_10", "pub_sg", "SG 520")
+            database.collectiblesQueries.insertPublisherCode("item_1", "pub_sg", "SG 515", "SG ", 515.0, null)
+            database.collectiblesQueries.insertPublisherCode("item_2", "pub_sg", "SG 516", "SG ", 516.0, null)
+            database.collectiblesQueries.insertPublisherCode("item_10", "pub_sg", "SG 520", "SG ", 520.0, null)
 
             val setModel = CollectibleSetModel(id = "set_sort_test", categoryId = "cat1", name = "Sort Test Set")
             repository.saveSet(setModel)

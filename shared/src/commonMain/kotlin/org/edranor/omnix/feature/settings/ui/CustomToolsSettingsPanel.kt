@@ -154,8 +154,20 @@ fun CustomToolsSettingsPanel(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(text = tool.name, style = MaterialTheme.typography.titleSmall)
+                                val contexts =
+                                    buildList {
+                                        if (tool.showInTableContext) add("Table")
+                                        if (tool.showInRowMenu) add("Row")
+                                        if (tool.showInDetailContext) add("Detail")
+                                    }
+                                val contextText =
+                                    if (contexts.isNotEmpty()) {
+                                        "Contexts: ${contexts.joinToString(", ")}"
+                                    } else {
+                                        "No contexts active"
+                                    }
                                 Text(
-                                    text = "${tool.type}: ${tool.path} • Hook: ${LifecycleHookRegistry.getDisplayName(tool.hook)}",
+                                    text = "${tool.type}: ${tool.path} • Hook: ${LifecycleHookRegistry.getDisplayName(tool.hook)} • $contextText",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -229,7 +241,9 @@ fun CustomToolEditorDialog(
     var hook by remember { mutableStateOf(tool.hook) }
     var path by remember { mutableStateOf(tool.path) }
     var arguments by remember { mutableStateOf(TextFieldValue(tool.arguments)) }
+    var showInTableContext by remember { mutableStateOf(tool.showInTableContext) }
     var showInRowMenu by remember { mutableStateOf(tool.showInRowMenu) }
+    var showInDetailContext by remember { mutableStateOf(tool.showInDetailContext) }
 
     var expanded by remember { mutableStateOf(false) }
     var hookExpanded by remember { mutableStateOf(false) }
@@ -336,11 +350,33 @@ fun CustomToolEditorDialog(
                     )
                 }
 
+                Text(
+                    text = "Visibility Contexts",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+
                 Row(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .padding(top = 8.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .clickable { showInTableContext = !showInTableContext },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(
+                        checked = showInTableContext,
+                        onCheckedChange = { showInTableContext = it },
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Table / List Context")
+                }
+
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
                             .clip(RoundedCornerShape(4.dp))
                             .clickable { showInRowMenu = !showInRowMenu },
                     verticalAlignment = Alignment.CenterVertically,
@@ -350,7 +386,23 @@ fun CustomToolEditorDialog(
                         onCheckedChange = { showInRowMenu = it },
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Show in Table / List Context Menu")
+                    Text("Row Context")
+                }
+
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(4.dp))
+                            .clickable { showInDetailContext = !showInDetailContext },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(
+                        checked = showInDetailContext,
+                        onCheckedChange = { showInDetailContext = it },
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Detail Context")
                 }
 
                 var placeholdersMenuExpanded by remember { mutableStateOf(false) }
@@ -434,6 +486,8 @@ fun CustomToolEditorDialog(
                             path = path,
                             arguments = arguments.text,
                             showInRowMenu = showInRowMenu,
+                            showInTableContext = showInTableContext,
+                            showInDetailContext = showInDetailContext,
                             hook = hook,
                         ),
                     )

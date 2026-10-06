@@ -85,7 +85,58 @@ class SectionSelectorChipTest {
         assertEquals("1900–1950", formatSectionYears(section1))
         assertEquals("1951–present", formatSectionYears(section2))
         assertEquals("", formatSectionYears(CatalogSectionModel("s3", "cat", "c", "General", null, null)))
+
+        val fullDateSection =
+            CatalogSectionModel(
+                id = "s-edward",
+                categoryId = "cat-1",
+                countryId = "c1",
+                name = "Edward VIII",
+                startYear = 1936,
+                endYear = 1936,
+                startDate = "1936-01-20",
+                endDate = "1936-12-11",
+            )
+        assertEquals("1936-01-20 to 1936-12-11", formatSectionYears(fullDateSection))
+
+        val openEndedDateSection =
+            CatalogSectionModel(
+                id = "s-liz",
+                categoryId = "cat-1",
+                countryId = "c1",
+                name = "Elizabeth II",
+                startYear = 1952,
+                endYear = null,
+                startDate = "1952-02-06",
+                endDate = null,
+            )
+        assertEquals("1952-02-06 to present", formatSectionYears(openEndedDateSection))
+
+        val untilDateSection =
+            CatalogSectionModel(
+                id = "s-early",
+                categoryId = "cat-1",
+                countryId = "c1",
+                name = "Early",
+                startYear = null,
+                endYear = 1901,
+                startDate = null,
+                endDate = "1901-01-22",
+            )
+        assertEquals("until 1901-01-22", formatSectionYears(untilDateSection))
+
+        val bceSection =
+            CatalogSectionModel(
+                id = "s-rome",
+                categoryId = "cat-1",
+                countryId = "c1",
+                name = "Roman Republic",
+                startYear = -509,
+                endYear = -27,
+            )
+        assertEquals("-509–-27", formatSectionYears(bceSection))
     }
+
 
     @Test
     fun testSectionSelectorChip_noCountrySelected_displaysPromptInDropdown() {

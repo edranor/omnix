@@ -203,6 +203,57 @@ class SetsViewModelTest {
         }
 
     @Test
+    fun testRunDiscoveryAndConfirmAllCandidates() =
+        runTest {
+            database.collectiblesQueries.insertReferenceItem(
+                id = "item_machin_1",
+                category_id = "cat1",
+                country_id = "co_gb",
+                title = "1/2d Machin",
+                issue_year = 1971,
+                issue_date = "1971-02-15",
+                issue_date_num = 19710215,
+                face_value = "1/2p",
+                face_value_num = 0.5,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = """{"Series": "Machin Definitives"}""",
+            )
+            database.collectiblesQueries.insertReferenceItem(
+                id = "item_machin_2",
+                category_id = "cat1",
+                country_id = "co_gb",
+                title = "1p Machin",
+                issue_year = 1971,
+                issue_date = "1971-02-15",
+                issue_date_num = 19710215,
+                face_value = "1p",
+                face_value_num = 1.0,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = """{"Series": "Machin Definitives"}""",
+            )
+
+            viewModel.onIntent(SetsViewModel.Intent.RunDiscovery)
+
+            var state = viewModel.state.value
+            assertTrue(state.isDiscoveryQueueOpen)
+            assertEquals(2, state.discoveryQueue.size)
+
+            viewModel.onIntent(SetsViewModel.Intent.ConfirmAllCandidates)
+
+            state = viewModel.state.value
+            assertTrue(state.discoveryQueue.isEmpty())
+            assertFalse(state.isDiscoveryQueueOpen)
+            assertEquals(2, state.sets.size)
+            assertTrue(state.sets.any { it.set.name == "Wilding Definitives" })
+            assertTrue(state.sets.any { it.set.name == "Machin Definitives" })
+            assertEquals("Confirmed 2 sets", state.statusMessage)
+        }
+
+    @Test
     fun testDismissCandidate() =
         runTest {
             viewModel.onIntent(SetsViewModel.Intent.RunDiscovery)

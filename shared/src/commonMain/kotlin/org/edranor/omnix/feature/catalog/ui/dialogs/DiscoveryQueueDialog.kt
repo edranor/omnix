@@ -81,6 +81,7 @@ internal fun DiscoveryQueueDialog(
     onConfirm: (SuggestedSetCandidate, List<String>) -> Unit,
     onDismissCandidate: (SuggestedSetCandidate) -> Unit,
     onClose: () -> Unit,
+    onConfirmAll: (() -> Unit)? = null,
     onLoadImageBlob: (suspend (String) -> ByteArray?)? = null,
 ) {
     AlertDialog(
@@ -121,8 +122,18 @@ internal fun DiscoveryQueueDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onClose) {
-                Text("Done")
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (queue.isNotEmpty() && onConfirmAll != null) {
+                    Button(onClick = onConfirmAll) {
+                        Text("Confirm All Sets (${queue.size})")
+                    }
+                }
+                TextButton(onClick = onClose) {
+                    Text("Done")
+                }
             }
         },
     )

@@ -361,6 +361,9 @@ fun SetsScreen(
                     onDismissCandidate = { candidate ->
                         viewModel.onIntent(SetsViewModel.Intent.DismissCandidate(candidate))
                     },
+                    onConfirmAll = {
+                        viewModel.onIntent(SetsViewModel.Intent.ConfirmAllCandidates)
+                    },
                     onClose = { viewModel.onIntent(SetsViewModel.Intent.CloseDiscoveryQueue) },
                     onLoadImageBlob = onLoadImageBlob,
                 )

@@ -58,9 +58,10 @@ class SectionResolutionEngine {
 
             val isTemporal =
                 section.sectionType.isBlank() || section.sectionType == CatalogSectionModel.TYPE_TEMPORAL
-            val start = section.startYear
+            val start = section.effectiveStartDateNum?.let { it / 10000 } ?: section.startYear
+            val end = section.effectiveEndDateNum?.let { it / 10000 } ?: section.endYear
             matchesCategory && matchesCountry && isTemporal &&
-                start != null && setYear >= start && (section.endYear == null || setYear <= section.endYear)
+                start != null && setYear >= start && (end == null || setYear <= end)
         }
     }
 

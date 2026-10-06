@@ -23,8 +23,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowDownward
-import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
@@ -33,7 +31,6 @@ import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -48,17 +45,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
+import org.edranor.omnix.feature.catalog.domain.SectionDateUtils
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 import org.edranor.omnix.feature.referencedata.domain.CountryGroupModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.ui.components.CreateEditSectionDialog
 import org.edranor.omnix.ui.components.CrudColumn
 import org.edranor.omnix.ui.components.CrudListEditor
-import org.edranor.omnix.ui.components.TooltipIconButton
 import org.edranor.omnix.ui.components.formatSectionYears
 
 /**
- * UI for viewing, editing, adding, and reordering catalog sections by category and country.
+ * UI for viewing, editing, adding, and managing catalog sections by category and country.
  *
  * @param sections All available catalog sections.
  * @param categories List of available categories.
@@ -78,7 +75,6 @@ import org.edranor.omnix.ui.components.formatSectionYears
  * @param onConfirmDelete Callback to execute section deletion.
  * @param onCancelDelete Callback to cancel section deletion.
  * @param onSave Callback to persist a section model.
- * @param onReorder Callback to reorder a section (-1 for up, 1 for down).
  * @param onClearError Callback to dismiss the error dialog.
  */
 @Suppress("FunctionName", "ktlint:standard:function-naming")
@@ -103,7 +99,6 @@ fun SectionEditor(
     onConfirmDelete: () -> Unit,
     onCancelDelete: () -> Unit,
     onSave: (CatalogSectionModel) -> Unit,
-    onReorder: (CatalogSectionModel, Int) -> Unit,
     onClearError: () -> Unit,
 ) {
     val activeCategoryId = selectedCategoryId
@@ -152,15 +147,14 @@ fun SectionEditor(
                         else -> true
                     }
                 matchesCat && matchesCountry
-            }.sortedWith(compareBy({ it.sortOrder }, { it.startYear ?: Long.MAX_VALUE }, { it.name }))
+            }.sortedWith(SectionDateUtils.SECTION_COMPARATOR)
         }
 
     val columns =
         listOf(
-            CrudColumn<CatalogSectionModel>("Name", 2f) { Text(it.name) },
-            CrudColumn<CatalogSectionModel>("Display Name", 1.5f) { Text(it.displayName ?: "-") },
-            CrudColumn<CatalogSectionModel>("Code", 1f) { Text(it.code ?: "-") },
-            CrudColumn<CatalogSectionModel>("Scope", 1.8f) { section ->
+            CrudColumn<CatalogSectionModel>("Name", 2.2f) { Text(it.name) },
+            CrudColumn<CatalogSectionModel>("Display Name", 1.6f) { Text(it.displayName ?: "-") },
+            CrudColumn<CatalogSectionModel>("Scope", 2f) { section ->
                 val scopeText =
                     when {
                         section.appliesToAllCountries -> "All Countries"
@@ -181,16 +175,15 @@ fun SectionEditor(
                     }
                 Text(scopeText, maxLines = 1, overflow = TextOverflow.Ellipsis)
             },
-            CrudColumn<CatalogSectionModel>("Years", 1.5f) { Text(formatSectionYears(it).ifBlank { "-" }) },
+            CrudColumn<CatalogSectionModel>("Dates", 2.2f) { Text(formatSectionYears(it).ifBlank { "-" }) },
             CrudColumn<CatalogSectionModel>("Type", 1.2f) { Text(it.sectionType) },
-            CrudColumn<CatalogSectionModel>("Order", 0.8f) { Text(it.sortOrder.toString()) },
         )
 
     CrudListEditor(
         title = "Manage Sections",
         items = filteredSections,
         columns = columns,
-        actionsWeight = 2.2f,
+        actionsWeight = 1.2f,
         headerContent = {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -336,25 +329,6 @@ fun SectionEditor(
         onAddClick = { onSetAdding(true) },
         onEditClick = { onSetEditing(it) },
         onDeleteClick = { onAttemptDelete(it) },
-        customActions = { section ->
-            val index = filteredSections.indexOf(section)
-            val canMoveUp = index > 0
-            val canMoveDown = index in 0 until filteredSections.lastIndex
-            TooltipIconButton(
-                text = "Move Up",
-                enabled = canMoveUp,
-                onClick = { onReorder(section, -1) },
-            ) {
-                Icon(Icons.Outlined.ArrowUpward, contentDescription = "Move Up")
-            }
-            TooltipIconButton(
-                text = "Move Down",
-                enabled = canMoveDown,
-                onClick = { onReorder(section, 1) },
-            ) {
-                Icon(Icons.Outlined.ArrowDownward, contentDescription = "Move Down")
-            }
-        },
         dialogContent = {
             if (isAdding || editingSection != null) {
                 val activeCat = categories.find { it.id == (editingSection?.categoryId ?: activeCategoryId) }

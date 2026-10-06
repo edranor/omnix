@@ -106,6 +106,8 @@ class CustomToolsViewModel(
                             path = intent.plugin.executable,
                             arguments = intent.plugin.arguments,
                             showInRowMenu = intent.plugin.showInRowMenu,
+                            showInTableContext = intent.plugin.showInTableContext,
+                            showInDetailContext = intent.plugin.showInDetailContext,
                             hook = intent.plugin.hook,
                         )
                 manager.addTool(tool)

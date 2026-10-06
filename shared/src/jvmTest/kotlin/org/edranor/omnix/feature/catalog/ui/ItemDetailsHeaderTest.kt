@@ -21,13 +21,17 @@ package org.edranor.omnix.feature.catalog.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import org.edranor.omnix.core.domain.tools.CustomTool
+import org.edranor.omnix.core.domain.tools.CustomToolType
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.ui.components.ItemDetailsHeader
 import org.junit.Rule
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ItemDetailsHeaderTest {
@@ -378,4 +382,145 @@ class ItemDetailsHeaderTest {
         composeTestRule.onNodeWithText("NOMETA - Item Without Metadata").assertIsDisplayed()
         composeTestRule.onNodeWithText("•").assertDoesNotExist()
     }
+
+    @Test
+    fun testItemDetailsHeader_moreOptions_displaysAndExecutesTools() {
+        var executedTool: CustomTool? = null
+        val testTool =
+            CustomTool(
+                id = "test_tool_1",
+                name = "Test Custom Plugin",
+                type = CustomToolType.LOCAL_PLUGIN,
+                path = "plugin.py",
+                arguments = "",
+                showInRowMenu = true,
+            )
+
+        composeTestRule.setContent {
+            ItemDetailsHeader(
+                onAddToCollectionClicked = {},
+                onWishlistClicked = {},
+                onEditClicked = {},
+                onSettingsClicked = {},
+                onBackClicked = {},
+                tools = listOf(testTool),
+                onExecuteTool = { executedTool = it },
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("More Options").performClick()
+        composeTestRule.onNodeWithText("Tools").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Test Custom Plugin").assertIsDisplayed().performClick()
+
+        assertEquals("test_tool_1", executedTool?.id)
+    }
+
+    @Test
+    fun testItemDetailsHeader_moreOptions_filtersByDetailContext() {
+        val toolInDetail =
+            CustomTool(
+                id = "detail_tool",
+                name = "Detail Tool",
+                type = CustomToolType.LOCAL_PLUGIN,
+                path = "plugin1.py",
+                arguments = "",
+                showInRowMenu = true,
+                showInTableContext = true,
+                showInDetailContext = true,
+            )
+        val toolNotInDetail =
+            CustomTool(
+                id = "table_only_tool",
+                name = "Table Only Tool",
+                type = CustomToolType.LOCAL_PLUGIN,
+                path = "plugin2.py",
+                arguments = "",
+                showInRowMenu = true,
+                showInTableContext = true,
+                showInDetailContext = false,
+            )
+
+        composeTestRule.setContent {
+            ItemDetailsHeader(
+                onAddToCollectionClicked = {},
+                onWishlistClicked = {},
+                onEditClicked = {},
+                onSettingsClicked = {},
+                onBackClicked = {},
+                tools = listOf(toolInDetail, toolNotInDetail),
+                onExecuteTool = {},
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("More Options").performClick()
+        composeTestRule.onNodeWithText("Detail Tool").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Table Only Tool").assertDoesNotExist()
+    }
+
+    @Test
+    fun testItemDetailsHeader_moreOptions_allRowMenuOptionsDisplayed() {
+        var addToAlbumCalled = false
+        var addToSetCalled = false
+        val testItem =
+            ReferenceItemModel(
+                id = "item-full",
+                title = "Full Test Item",
+                details = mapOf("ExternalUrl" to "https://colnect.com/stamp/123"),
+            )
+
+        composeTestRule.setContent {
+            ItemDetailsHeader(
+                item = testItem,
+                onAddToCollectionClicked = {},
+                onWishlistClicked = {},
+                onEditClicked = {},
+                onSettingsClicked = {},
+                onBackClicked = {},
+                onAddToAlbum = { addToAlbumCalled = true },
+                onAddToSet = { addToSetCalled = true },
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("More Options").performClick()
+
+        composeTestRule.onNodeWithText("Open in Browser").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Add to Inventory").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Add to Wishlist").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Add to Set...").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Add to Page Set").assertIsDisplayed().performClick()
+        assertTrue(addToAlbumCalled)
+    }
+
+    @Test
+    fun testItemDetailsHeader_moreOptions_deleteConfirmation() {
+        var deleteCalled = false
+        val testItem =
+            ReferenceItemModel(
+                id = "item-del",
+                title = "Deletable Item",
+            )
+
+        composeTestRule.setContent {
+            ItemDetailsHeader(
+                item = testItem,
+                onAddToCollectionClicked = {},
+                onWishlistClicked = {},
+                onEditClicked = {},
+                onSettingsClicked = {},
+                onBackClicked = {},
+                onDelete = { deleteCalled = true },
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("More Options").performClick()
+        composeTestRule.onNodeWithText("Delete").performClick()
+
+        composeTestRule.onNodeWithText("Confirm Deletion").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Are you sure you want to delete 'Deletable Item'? This action cannot be undone.").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Cancel").assertIsDisplayed()
+
+        composeTestRule.onNodeWithText("Delete").performClick()
+        assertTrue(deleteCalled)
+    }
 }
+

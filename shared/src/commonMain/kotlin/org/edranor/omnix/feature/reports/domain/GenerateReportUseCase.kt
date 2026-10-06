@@ -34,6 +34,7 @@ import org.edranor.omnix.core.utils.AlphanumericComparator
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
 import org.edranor.omnix.core.utils.TemplateEngine
 import org.edranor.omnix.core.utils.withDualCaseAliases
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.SetCompletenessEvaluator
 import org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
@@ -1223,17 +1224,7 @@ open class GenerateReportUseCase(
             mutableMapOf<String, Any?>(
                 "id" to inv.id,
                 "referenceId" to (inv.referenceItemId ?: ""),
-                "catalogCode" to (ref?.catalogCode ?: ref?.allCatalogs?.firstOrNull()?.value ?: ""),
                 "title" to (ref?.title ?: "Item ${inv.id}"),
-                "categoryName" to (ref?.categoryName ?: defaultCategoryName ?: ""),
-                "countryName" to (ref?.countryName ?: ""),
-                "issueYear" to (ref?.issueYear?.toString() ?: ""),
-                "faceValue" to formattedFaceValue,
-                "face_value" to formattedFaceValue,
-                "displayFaceValue" to formattedFaceValue,
-                "display_face_value" to formattedFaceValue,
-                "rawFaceValue" to (ref?.faceValue ?: ""),
-                "raw_face_value" to (ref?.faceValue ?: ""),
                 "status" to inv.status.name,
                 "conditionCode" to (details.conditionCode ?: inv.conditionCode ?: ""),
                 "conditionName" to (details.conditionName ?: inv.conditionName ?: ""),
@@ -1248,10 +1239,32 @@ open class GenerateReportUseCase(
                 "details" to combinedDetails,
             )
 
+        result.putAll(extractReferenceItemAttributes(ref, defaultCategoryName, formattedFaceValue))
         result.putAll(extractFinancialDetails(details, redactFinancials))
         result.putAll(extractCertificationDetails(inv, redactCertNumbers))
         return result.withDualCaseAliases().toMutableMap()
     }
+
+    private fun extractReferenceItemAttributes(
+        ref: ReferenceItemModel?,
+        defaultCategoryName: String?,
+        formattedFaceValue: String,
+    ): Map<String, Any?> =
+        mapOf(
+            "catalogCode" to (ref?.catalogCode ?: ref?.allCatalogs?.firstOrNull()?.value ?: ""),
+            "catalogCodePrefix" to (ref?.catalogCodePrefix ?: ""),
+            "catalogCodeNumber" to (ref?.catalogCodeNumber ?: ""),
+            "catalogCodeSuffix" to (ref?.catalogCodeSuffix ?: ""),
+            "categoryName" to (ref?.categoryName ?: defaultCategoryName ?: ""),
+            "countryName" to (ref?.countryName ?: ""),
+            "issueYear" to (ref?.issueYear?.toString() ?: ""),
+            "faceValue" to formattedFaceValue,
+            "face_value" to formattedFaceValue,
+            "displayFaceValue" to formattedFaceValue,
+            "display_face_value" to formattedFaceValue,
+            "rawFaceValue" to (ref?.faceValue ?: ""),
+            "raw_face_value" to (ref?.faceValue ?: ""),
+        )
 
     private fun extractFinancialDetails(
         details: InventoryItemDetailsModel,

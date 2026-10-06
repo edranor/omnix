@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.catalog.domain.CategoryId
 import org.edranor.omnix.feature.catalog.domain.CountryId
 import org.edranor.omnix.feature.catalog.domain.DataSourceId
@@ -696,7 +697,7 @@ class ReferenceItemsRepositoryTest {
                     catalogCode = "SG 500",
                 ),
             )
-            database.collectiblesQueries.insertPublisherCode("item-uk-1", "pub1", "SG 500")
+            database.collectiblesQueries.insertPublisherCode("item-uk-1", "pub1", "SG 500", "SG ", 500.0, null)
 
             repository.insertReferenceItem(
                 createDummyItem("item-uk-2", "UK King 1937").copy(
@@ -706,7 +707,7 @@ class ReferenceItemsRepositoryTest {
                     catalogCode = "SG 400",
                 ),
             )
-            database.collectiblesQueries.insertPublisherCode("item-uk-2", "pub1", "SG 400")
+            database.collectiblesQueries.insertPublisherCode("item-uk-2", "pub1", "SG 400", "SG ", 400.0, null)
             repository.insertReferenceItem(
                 createDummyItem("item-fr-1", "France Marianne 1945").copy(
                     countryId = CountryId("co2"),
@@ -765,6 +766,32 @@ class ReferenceItemsRepositoryTest {
             val catalogCodeSuggestions = repository.getFieldSuggestions("catalog_code", "", "cat1")
             assertTrue(catalogCodeSuggestions.contains("SG 400"))
             assertTrue(catalogCodeSuggestions.contains("SG 500"))
+        }
+
+    @Test
+    fun testGetFieldSuggestions_orderedAscendingAndSupportsLargeLists() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_years", "code", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co_test", "Test Country", "TC", "TC")
+
+            // Insert 30 items with out-of-order years (1930 to 1959)
+            val years = (1930..1959).toList().shuffled()
+            for ((idx, yr) in years.withIndex()) {
+                repository.insertReferenceItem(
+                    createDummyItem("item_yr_$idx", "Stamp $yr").copy(
+                        categoryId = CategoryId("cat_years"),
+                        countryId = CountryId("co_test"),
+                        issueYear = yr.toLong(),
+                    ),
+                )
+            }
+
+            val result = repository.getFieldSuggestions("year", "", "cat_years")
+            // Must return all 30 years without being truncated at 20
+            assertEquals(30, result.size)
+            // Must be strictly ordered ascending
+            val expected = (1930..1959).map { it.toString() }
+            assertEquals(expected, result)
         }
 
     @Test
@@ -1095,5 +1122,356 @@ class ReferenceItemsRepositoryTest {
             assertEquals("ref_event_test", (emittedEvents[1] as org.edranor.omnix.core.events.OmnixEvent.ItemUpdated).itemId)
 
             job.cancel()
+        }
+
+    @Test
+    fun testCatalogCodeNaturalSorting() =
+        runTest {
+            val pubRepo = PublishersRepository(database, UnconfinedTestDispatcher(testScheduler))
+            database.collectiblesQueries.insertCategory("cat_nat", "stamps", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co_nat", "Great Britain", "GB", "GB")
+            database.collectiblesQueries.insertPublisher("pub_sg", "SG", "Stanley Gibbons", 1L)
+            database.collectiblesQueries.insertCountryDefaultPublisher("co_nat", "cat_nat", "pub_sg")
+
+            // Insert GB 1142
+            repository.insertReferenceItem(
+                createDummyItem("item-1142", "Stamp 1142").copy(
+                    categoryId = CategoryId("cat_nat"),
+                    countryId = CountryId("co_nat"),
+                    catalogCode = "GB 1142",
+                ),
+            )
+            pubRepo.insertPublisherCode("item-1142", "pub_sg", "GB 1142")
+
+            // Insert GB 516
+            repository.insertReferenceItem(
+                createDummyItem("item-516", "Stamp 516").copy(
+                    categoryId = CategoryId("cat_nat"),
+                    countryId = CountryId("co_nat"),
+                    catalogCode = "GB 516",
+                ),
+            )
+            pubRepo.insertPublisherCode("item-516", "pub_sg", "GB 516")
+
+            // Insert GB 516a
+            repository.insertReferenceItem(
+                createDummyItem("item-516a", "Stamp 516a").copy(
+                    categoryId = CategoryId("cat_nat"),
+                    countryId = CountryId("co_nat"),
+                    catalogCode = "GB 516a",
+                ),
+            )
+            pubRepo.insertPublisherCode("item-516a", "pub_sg", "GB 516a")
+
+            // Search with natural sort ASC
+            val ascItems = repository.searchReferenceItemsPaged(
+                "",
+                10,
+                0,
+                categoryId = "cat_nat",
+                sortQuery = "Catalog Ref ASC",
+            ).first()
+
+            val ascCodes = ascItems.map { it.catalogCode }
+            assertEquals(listOf("GB 516", "GB 516a", "GB 1142"), ascCodes)
+
+            // Search with natural sort DESC
+            val descItems = repository.searchReferenceItemsPaged(
+                "",
+                10,
+                0,
+                categoryId = "cat_nat",
+                sortQuery = "Catalog Ref DESC",
+            ).first()
+
+            val descCodes = descItems.map { it.catalogCode }
+            assertEquals(listOf("GB 1142", "GB 516a", "GB 516"), descCodes)
+        }
+
+    @Test
+    fun testSectionFilteringDifferentiatesMonarchChangeInSameYear() =
+        runTest {
+            val testDispatcher = UnconfinedTestDispatcher()
+            val sectionRepo = CatalogSectionRepository(database, testDispatcher)
+
+            database.collectiblesQueries.insertCategory("cat_gb_stamps", "gb_stamps", "GB Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co_gb_monarch", "Great Britain", "GB", "United Kingdom")
+
+            // 1. King George V reigned until 20 Jan 1936
+            sectionRepo.saveSection(
+                CatalogSectionModel(
+                    id = "sec_kgv",
+                    categoryId = "cat_gb_stamps",
+                    countryId = "co_gb_monarch",
+                    name = "King George V",
+                    startDate = "1910-05-06",
+                    endDate = "1936-01-20",
+                ),
+            )
+
+            // 2. King Edward VIII reigned 20 Jan 1936 to 11 Dec 1936
+            sectionRepo.saveSection(
+                CatalogSectionModel(
+                    id = "sec_keviii",
+                    categoryId = "cat_gb_stamps",
+                    countryId = "co_gb_monarch",
+                    name = "King Edward VIII",
+                    startDate = "1936-01-20",
+                    endDate = "1936-12-11",
+                ),
+            )
+
+            // 3. King George VI reigned 11 Dec 1936 to 6 Feb 1952
+            sectionRepo.saveSection(
+                CatalogSectionModel(
+                    id = "sec_kgvi",
+                    categoryId = "cat_gb_stamps",
+                    countryId = "co_gb_monarch",
+                    name = "King George VI",
+                    startDate = "1936-12-11",
+                    endDate = "1952-02-06",
+                ),
+            )
+
+            // Seed 3 stamps, all issued in 1936 but on distinct dates under different monarchs
+            repository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = "stamp_kgv_1936",
+                    categoryId = CategoryId("cat_gb_stamps"),
+                    countryId = CountryId("co_gb_monarch"),
+                    title = "KGV Photogravure 1d",
+                    issueYear = 1936,
+                    issueDate = "1936-01-10",
+                    issueDateNum = 19360110,
+                ),
+            )
+            repository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = "stamp_keviii_1936",
+                    categoryId = CategoryId("cat_gb_stamps"),
+                    countryId = CountryId("co_gb_monarch"),
+                    title = "KEVIII 1/2d Green",
+                    issueYear = 1936,
+                    issueDate = "1936-09-01",
+                    issueDateNum = 19360901,
+                ),
+            )
+            repository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = "stamp_kgvi_1936",
+                    categoryId = CategoryId("cat_gb_stamps"),
+                    countryId = CountryId("co_gb_monarch"),
+                    title = "KGVI Coronation Preparation",
+                    issueYear = 1936,
+                    issueDate = "1936-12-15",
+                    issueDateNum = 19361215,
+                ),
+            )
+
+            // Filter by King George V -> only stamp_kgv_1936 should match
+            val kgvResults =
+                repository.searchReferenceItemsPaged(
+                    query = "section_id:\"sec_kgv\"",
+                    limit = 10,
+                    offset = 0,
+                    categoryId = "cat_gb_stamps",
+                ).first()
+            assertEquals(1, kgvResults.size)
+            assertEquals("stamp_kgv_1936", kgvResults[0].id)
+
+            // Filter by King Edward VIII -> only stamp_keviii_1936 should match
+            val keviiiResults =
+                repository.searchReferenceItemsPaged(
+                    query = "section_id:\"sec_keviii\"",
+                    limit = 10,
+                    offset = 0,
+                    categoryId = "cat_gb_stamps",
+                ).first()
+            assertEquals(1, keviiiResults.size)
+            assertEquals("stamp_keviii_1936", keviiiResults[0].id)
+
+            // Filter by King George VI -> only stamp_kgvi_1936 should match
+            val kgviResults =
+                repository.searchReferenceItemsPaged(
+                    query = "section_id:\"sec_kgvi\"",
+                    limit = 10,
+                    offset = 0,
+                    categoryId = "cat_gb_stamps",
+                ).first()
+            assertEquals(1, kgviResults.size)
+            assertEquals("stamp_kgvi_1936", kgviResults[0].id)
+        }
+
+    @Test
+    fun testSectionFilteringExplicitSetSectionTakesPrecedenceOverDateRangeOverlap() =
+        runTest {
+            val testDispatcher = UnconfinedTestDispatcher()
+            val sectionRepo = CatalogSectionRepository(database, testDispatcher)
+            val setRepo = CollectibleSetRepository(database, testDispatcher)
+
+            database.collectiblesQueries.insertCategory("cat_gb_stamps_2", "gb_stamps_2", "GB Stamps 2", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co_gb_monarch_2", "Great Britain 2", "GB2", "United Kingdom")
+
+            sectionRepo.saveSection(
+                CatalogSectionModel(
+                    id = "sec_kgv_2",
+                    categoryId = "cat_gb_stamps_2",
+                    countryId = "co_gb_monarch_2",
+                    name = "King George V",
+                    startDate = "1910-05-06",
+                    endDate = "1936-01-20",
+                ),
+            )
+            sectionRepo.saveSection(
+                CatalogSectionModel(
+                    id = "sec_keviii_2",
+                    categoryId = "cat_gb_stamps_2",
+                    countryId = "co_gb_monarch_2",
+                    name = "King Edward VIII",
+                    startDate = "1936-01-20",
+                    endDate = "1936-12-11",
+                ),
+            )
+
+            // A KGV stamp issued in February 1936 (after George V's death on Jan 20)
+            repository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = "stamp_kgv_posthumous",
+                    categoryId = CategoryId("cat_gb_stamps_2"),
+                    countryId = CountryId("co_gb_monarch_2"),
+                    title = "KGV 1 1/2d Photogravure issued Feb 1936",
+                    issueYear = 1936,
+                    issueDate = "1936-02-15",
+                    issueDateNum = 19360215,
+                ),
+            )
+
+            // The stamp belongs to a set explicitly assigned to King George V
+            val setId = setRepo.saveSet(
+                org.edranor.omnix.feature.catalog.domain.CollectibleSetModel(
+                    id = "",
+                    categoryId = "cat_gb_stamps_2",
+                    countryId = "co_gb_monarch_2",
+                    name = "KGV Photogravure Issues",
+                    sectionId = "sec_kgv_2",
+                ),
+            )
+            setRepo.addItemToSet(setId, "stamp_kgv_posthumous")
+
+            // Querying Edward VIII must NOT return the posthumous KGV stamp even though its date is Feb 1936
+            val keviiiResults =
+                repository.searchReferenceItemsPaged(
+                    query = "section_id:\"sec_keviii_2\"",
+                    limit = 10,
+                    offset = 0,
+                    categoryId = "cat_gb_stamps_2",
+                ).first()
+            assertTrue(keviiiResults.isEmpty(), "Posthumous KGV stamp should not match KEVIII when its set is assigned to KGV")
+
+            // Querying King George V must return the stamp via its set
+            val kgvResults =
+                repository.searchReferenceItemsPaged(
+                    query = "section_id:\"sec_kgv_2\"",
+                    limit = 10,
+                    offset = 0,
+                    categoryId = "cat_gb_stamps_2",
+                ).first()
+            assertEquals(1, kgvResults.size)
+            assertEquals("stamp_kgv_posthumous", kgvResults[0].id)
+        }
+
+    @Test
+    fun testSectionFilteringEffectiveDatesOverrideReignDates() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_eff_test", "stamps", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co_eff_test", "United Kingdom", "GB", "UK")
+
+            val sectionRepo = CatalogSectionRepository(database)
+
+            // Section 1: King George V - reigned until 1936-01-20, but stamps issued until 1936-08-31
+            sectionRepo.saveSection(
+                CatalogSectionModel(
+                    id = "sec_kgv_eff",
+                    categoryId = "cat_eff_test",
+                    countryId = "co_eff_test",
+                    name = "King George V",
+                    startDate = "1910-05-06",
+                    endDate = "1936-01-20",
+                    startDateNum = 19100506,
+                    endDateNum = 19360120,
+                    effectiveStartDate = "1910-05-06",
+                    effectiveEndDate = "1936-08-31",
+                    effectiveStartDateNum = 19100506,
+                    effectiveEndDateNum = 19360831,
+                ),
+            )
+
+            // Section 2: King Edward VIII - reigned 1936-01-20 to 1936-12-11, but stamps issued from 1936-09-01
+            sectionRepo.saveSection(
+                CatalogSectionModel(
+                    id = "sec_keviii_eff",
+                    categoryId = "cat_eff_test",
+                    countryId = "co_eff_test",
+                    name = "King Edward VIII",
+                    startDate = "1936-01-20",
+                    endDate = "1936-12-11",
+                    startDateNum = 19360120,
+                    endDateNum = 19361211,
+                    effectiveStartDate = "1936-09-01",
+                    effectiveEndDate = "1936-12-11",
+                    effectiveStartDateNum = 19360901,
+                    effectiveEndDateNum = 19361211,
+                ),
+            )
+
+            // Standalone stamp issued Feb 1936 (during Edward VIII reign, but KGV stamp emissions)
+            repository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = "stamp_feb_1936",
+                    categoryId = CategoryId("cat_eff_test"),
+                    countryId = CountryId("co_eff_test"),
+                    title = "KGV 1 1/2d Brown - Issued Feb 1936",
+                    issueYear = 1936,
+                    issueDate = "1936-02-15",
+                    issueDateNum = 19360215,
+                ),
+            )
+
+            // Standalone stamp issued Sept 1936 (KEVIII emission)
+            repository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = "stamp_sep_1936",
+                    categoryId = CategoryId("cat_eff_test"),
+                    countryId = CountryId("co_eff_test"),
+                    title = "KEVIII 1/2d Green - Issued Sep 1936",
+                    issueYear = 1936,
+                    issueDate = "1936-09-01",
+                    issueDateNum = 19360901,
+                ),
+            )
+
+            // Querying King Edward VIII:
+            // Must return stamp_sep_1936 and MUST NOT return stamp_feb_1936
+            val keviiiItems =
+                repository.searchReferenceItemsPaged(
+                    query = "section_id:\"sec_keviii_eff\"",
+                    limit = 10,
+                    offset = 0,
+                    categoryId = "cat_eff_test",
+                ).first()
+            assertEquals(1, keviiiItems.size)
+            assertEquals("stamp_sep_1936", keviiiItems[0].id)
+
+            // Querying King George V:
+            // Must return stamp_feb_1936 because effectiveEndDate is 1936-08-31
+            val kgvItems =
+                repository.searchReferenceItemsPaged(
+                    query = "section_id:\"sec_kgv_eff\"",
+                    limit = 10,
+                    offset = 0,
+                    categoryId = "cat_eff_test",
+                ).first()
+            assertEquals(1, kgvItems.size)
+            assertEquals("stamp_feb_1936", kgvItems[0].id)
         }
 }

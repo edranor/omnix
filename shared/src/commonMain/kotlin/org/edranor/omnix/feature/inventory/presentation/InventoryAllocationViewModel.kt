@@ -42,6 +42,7 @@ import org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepos
  * @property currencies Available currency codes for financial tracking.
  * @property baseCurrency Active portfolio base currency code.
  * @property certificationServices Available certification and grading services.
+ * @property notes List of dated notes associated with this inventory item.
  */
 data class InventoryAllocationViewState(
     val inventorySchema: List<InventoryFieldDefinition> = emptyList(),
@@ -56,12 +57,19 @@ data class InventoryAllocationViewState(
     val currencies: List<String> = listOf("USD", "EUR", "GBP", "CAD", "AUD", "JPY", "CHF"),
     val baseCurrency: String = "USD",
     val certificationServices: List<CertificationServiceModel> = emptyList(),
+    val notes: List<org.edranor.omnix.feature.notes.domain.ItemNoteModel> = emptyList(),
 )
 
 /**
  * User intents supported by [InventoryAllocationViewModel].
  */
 sealed interface InventoryAllocationIntent {
+    /** Saves or updates a note on the inventory item. */
+    data class SaveNote(val note: org.edranor.omnix.feature.notes.domain.ItemNoteModel) : InventoryAllocationIntent
+
+    /** Deletes a note from the inventory item. */
+    data class DeleteNote(val noteId: String) : InventoryAllocationIntent
+
     /** Loads the inventory schema appropriate for the referenced catalog item. */
     data class LoadSchemaForReferenceItem(val referenceItemId: String) : InventoryAllocationIntent
 
@@ -197,6 +205,7 @@ sealed interface InventoryAllocationAction {
  * @param imageRepository Optional repository for querying image blobs.
  * @param currenciesRepository Optional repository for querying currency rates.
  * @param certificationServicesRepository Optional repository for querying certification services.
+ * @param itemNotesRepository Optional repository for querying and managing item notes.
  */
 class InventoryAllocationViewModel(
     private val inventoryRepository: InventoryRepository,
@@ -206,8 +215,10 @@ class InventoryAllocationViewModel(
     imageRepository: ImageRepository? = null,
     private val currenciesRepository: CurrenciesRepository? = null,
     private val certificationServicesRepository: CertificationServicesRepository? = null,
+    itemNotesRepository: org.edranor.omnix.feature.notes.domain.repository.ItemNotesRepository? = null,
 ) : ViewModel() {
     private val imageRepository: ImageRepository? = imageRepository
+    private val itemNotesRepository: org.edranor.omnix.feature.notes.domain.repository.ItemNotesRepository? = itemNotesRepository
 
     private val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 
@@ -221,6 +232,7 @@ class InventoryAllocationViewModel(
     private var locationsJob: kotlinx.coroutines.Job? = null
     private var certificationServicesJob: kotlinx.coroutines.Job? = null
     private var imagesJob: kotlinx.coroutines.Job? = null
+    private var notesJob: kotlinx.coroutines.Job? = null
 
     private fun loadLocationsForCategory(categoryId: String?) {
         locationsJob?.cancel()
@@ -283,10 +295,12 @@ class InventoryAllocationViewModel(
         when (intent) {
             is InventoryAllocationIntent.Reset -> {
                 imagesJob?.cancel()
+                notesJob?.cancel()
                 _state.update {
                     it.copy(
                         editingItem = null,
                         itemImages = emptyList(),
+                        notes = emptyList(),
                         categoryId = null,
                         errorMessage = null,
                         saveCompleted = false,
@@ -295,6 +309,8 @@ class InventoryAllocationViewModel(
             }
             is InventoryAllocationIntent.LoadSchemaForReferenceItem -> loadSchemaForReferenceItem(intent.referenceItemId)
             is InventoryAllocationIntent.LoadItemForEditing -> loadItemForEditing(intent.inventoryItemId)
+            is InventoryAllocationIntent.SaveNote -> saveNote(intent.note)
+            is InventoryAllocationIntent.DeleteNote -> deleteNote(intent.noteId)
             is InventoryAllocationIntent.AddImage -> addImage(intent.imageData, intent.caption)
             is InventoryAllocationIntent.UpdateImageCaption -> updateImageCaption(intent.imageId, intent.caption)
             is InventoryAllocationIntent.DeleteImage -> deleteImage(intent.imageId)
@@ -391,10 +407,12 @@ class InventoryAllocationViewModel(
 
     private fun loadItemForEditing(inventoryItemId: String) {
         imagesJob?.cancel()
+        notesJob?.cancel()
         _state.update {
             it.copy(
                 editingItem = null,
                 itemImages = emptyList(),
+                notes = emptyList(),
                 errorMessage = null,
                 saveCompleted = false,
             )
@@ -405,10 +423,40 @@ class InventoryAllocationViewModel(
                     _state.update { reduce(it, InventoryAllocationAction.ItemImagesLoaded(images)) }
                 }
             }
+        notesJob =
+            viewModelScope.launch {
+                itemNotesRepository?.getNotesForInventoryItem(inventoryItemId)?.collect { notes ->
+                    _state.update { it.copy(notes = notes) }
+                }
+            }
         viewModelScope.launch {
             val item = inventoryRepository.getInventoryItemById(inventoryItemId).firstOrNull()
             _state.update { reduce(it, InventoryAllocationAction.ItemLoaded(item)) }
             item?.referenceItemId?.let { loadSchemaForReferenceItem(it) }
+        }
+    }
+
+    private fun saveNote(note: org.edranor.omnix.feature.notes.domain.ItemNoteModel) {
+        viewModelScope.launch {
+            try {
+                itemNotesRepository?.saveInventoryItemNote(note)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { reduce(it, InventoryAllocationAction.SetErrorMessage("Failed to save note: ${e.message}")) }
+            }
+        }
+    }
+
+    private fun deleteNote(noteId: String) {
+        viewModelScope.launch {
+            try {
+                itemNotesRepository?.deleteInventoryItemNote(noteId)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { reduce(it, InventoryAllocationAction.SetErrorMessage("Failed to delete note: ${e.message}")) }
+            }
         }
     }
 

@@ -166,4 +166,120 @@ class CustomToolsManagerTest {
         assertEquals(false, tools[0].showInRowMenu)
         assertEquals("true", settingsRepo.getSetting("custom_tools_capture_image_row_menu_migrated", "false"))
     }
+
+    @Test
+    fun testVisibilityContextsMigration() {
+        val mapSettings = MapSettings()
+        // Pre-set capture image migration to true so only visibility contexts migration runs
+        mapSettings.putString("custom_tools_capture_image_row_menu_migrated", "true")
+        val oldJson =
+            """
+            [
+                {
+                    "id": "builtin_mobile_bridge",
+                    "name": "Mobile Camera Bridge",
+                    "type": "LOCAL_PLUGIN",
+                    "path": "/path/to/python",
+                    "arguments": "mobile_bridge/capture_image.py",
+                    "showInRowMenu": true,
+                    "showInTableContext": false,
+                    "showInDetailContext": true
+                },
+                {
+                    "id": "builtin_british_penny_fix",
+                    "name": "British Penny Fixer",
+                    "type": "LOCAL_PLUGIN",
+                    "path": "python3",
+                    "arguments": "british_penny_fix.py",
+                    "showInRowMenu": true,
+                    "showInTableContext": false,
+                    "showInDetailContext": true
+                },
+                {
+                    "id": "builtin_image_indexer",
+                    "name": "Image Feature Indexer",
+                    "type": "LOCAL_PLUGIN",
+                    "path": "python3",
+                    "arguments": "image_indexer.py --sync",
+                    "showInRowMenu": false,
+                    "showInTableContext": false,
+                    "showInDetailContext": true
+                }
+            ]
+            """.trimIndent()
+        mapSettings.putString("custom_tools_json", oldJson)
+        val settingsRepo = SettingsRepository(mapSettings)
+
+        val manager = CustomToolsManager(settingsRepo)
+
+        val tools = manager.getTools()
+        assertEquals(3, tools.size)
+
+        val mobileBridge = tools.first { it.id == "builtin_mobile_bridge" }
+        assertEquals(false, mobileBridge.showInRowMenu)
+        assertEquals(true, mobileBridge.showInTableContext)
+        assertEquals(false, mobileBridge.showInDetailContext)
+
+        val pennyFix = tools.first { it.id == "builtin_british_penny_fix" }
+        assertEquals(true, pennyFix.showInRowMenu)
+        assertEquals(true, pennyFix.showInTableContext)
+        assertEquals(true, pennyFix.showInDetailContext)
+
+        val indexer = tools.first { it.id == "builtin_image_indexer" }
+        assertEquals(false, indexer.showInRowMenu)
+        assertEquals(false, indexer.showInTableContext)
+        assertEquals(false, indexer.showInDetailContext)
+
+        assertEquals("true", settingsRepo.getSetting("custom_tools_visibility_contexts_migrated_v1", "false"))
+    }
+
+    @Test
+    fun testCustomToolSerialization_visibilityContexts() {
+        val tool =
+            CustomTool(
+                id = "custom_1",
+                name = "My Custom Tool",
+                type = CustomToolType.LOCAL_PLUGIN,
+                path = "run.py",
+                arguments = "--item {id}",
+                showInRowMenu = true,
+                showInTableContext = true,
+                showInDetailContext = false,
+            )
+
+        val json =
+            kotlinx.serialization.json.Json {
+                ignoreUnknownKeys = true
+                isLenient = true
+                encodeDefaults = true
+            }
+
+        val serialized = json.encodeToString(CustomTool.serializer(), tool)
+        val deserialized = json.decodeFromString(CustomTool.serializer(), serialized)
+
+        assertEquals(tool.id, deserialized.id)
+        assertEquals(tool.name, deserialized.name)
+        assertEquals(true, deserialized.showInRowMenu)
+        assertEquals(true, deserialized.showInRowContext)
+        assertEquals(true, deserialized.showInTableContext)
+        assertEquals(false, deserialized.showInDetailContext)
+
+        // Test backward compatibility deserializing older JSON format with only showInRowMenu
+        val olderJson =
+            """
+            {
+                "id": "old_tool",
+                "name": "Old Tool",
+                "type": "LOCAL_PLUGIN",
+                "path": "test.py",
+                "arguments": "",
+                "showInRowMenu": false
+            }
+            """.trimIndent()
+        val fromOlder = json.decodeFromString(CustomTool.serializer(), olderJson)
+        assertEquals(false, fromOlder.showInRowMenu)
+        assertEquals(false, fromOlder.showInRowContext)
+        assertEquals(false, fromOlder.showInTableContext) // default false
+        assertEquals(true, fromOlder.showInDetailContext) // default true
+    }
 }

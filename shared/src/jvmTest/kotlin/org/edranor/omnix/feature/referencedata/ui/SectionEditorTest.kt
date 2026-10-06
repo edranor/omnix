@@ -114,7 +114,6 @@ class SectionEditorTest {
                 onConfirmDelete = {},
                 onCancelDelete = {},
                 onSave = {},
-                onReorder = { _, _ -> },
                 onClearError = {},
             )
         }
@@ -169,7 +168,6 @@ class SectionEditorTest {
                 onConfirmDelete = {},
                 onCancelDelete = {},
                 onSave = { savedSection = it },
-                onReorder = { _, _ -> },
                 onClearError = {},
             )
         }
@@ -245,7 +243,6 @@ class SectionEditorTest {
                 onConfirmDelete = {},
                 onCancelDelete = {},
                 onSave = {},
-                onReorder = { _, _ -> },
                 onClearError = {},
             )
         }
@@ -285,7 +282,6 @@ class SectionEditorTest {
                 onConfirmDelete = {},
                 onCancelDelete = {},
                 onSave = {},
-                onReorder = { _, _ -> },
                 onClearError = {},
             )
         }
@@ -330,7 +326,6 @@ class SectionEditorTest {
                 onConfirmDelete = {},
                 onCancelDelete = {},
                 onSave = { savedSection = it },
-                onReorder = { _, _ -> },
                 onClearError = {},
             )
         }

@@ -29,8 +29,11 @@ import kotlinx.serialization.Serializable
  * @property arguments Default command line argument template.
  * @property hook Default lifecycle hook.
  * @property showInRowMenu Whether the tool should appear in catalog row context menus.
+ * @property showInTableContext Whether the tool should appear in table/list action menus.
+ * @property showInDetailContext Whether the tool should appear in item detail extension menus.
  * @property files List of file paths relative to `composeResources/files/plugins/`.
  */
+@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
 @Serializable
 data class BuiltInPluginDefinition(
     val id: String,
@@ -39,6 +42,15 @@ data class BuiltInPluginDefinition(
     val executable: String = "python3",
     val arguments: String,
     val hook: ToolHook = ToolHook.MANUAL,
+    @kotlinx.serialization.json.JsonNames("showInRowContext")
     val showInRowMenu: Boolean = true,
+    @kotlinx.serialization.json.JsonNames("showInTableMenu", "showInTableListContext")
+    val showInTableContext: Boolean = false,
+    @kotlinx.serialization.json.JsonNames("showInDetailsMenu", "showInDetailMenu")
+    val showInDetailContext: Boolean = true,
     val files: List<String> = emptyList(),
-)
+) {
+    /** Alias for [showInRowMenu] matching row context terminology. */
+    val showInRowContext: Boolean get() = showInRowMenu
+}
+

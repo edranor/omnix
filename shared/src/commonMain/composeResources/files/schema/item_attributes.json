@@ -78,6 +78,79 @@
     "snippet": "{{ item.catalogCode }}"
   },
   {
+    "external_name": "catalog_code_prefix",
+    "internal_name": "catalogCodePrefix",
+    "display_label": "Catalog Prefix",
+    "canonical_field": "catalog_code_prefix",
+    "type": "string",
+    "scope": "ITEM",
+    "entity_group": "Item",
+    "section": "Core Collectible Attributes",
+    "sql_expression": "catalog_code_prefix",
+    "table_name": "reference_item_view",
+    "aliases": [
+      "catalog_code_prefix",
+      "catalog_prefix",
+      "cat_ref_prefix",
+      "cat ref prefix",
+      "prefix"
+    ],
+    "user_facing": true,
+    "in_reports": true,
+    "description": "Prefix component of the primary catalog code",
+    "example": "SG",
+    "snippet": "{{ item.catalogCodePrefix }}"
+  },
+  {
+    "external_name": "catalog_code_number",
+    "internal_name": "catalogCodeNumber",
+    "display_label": "Catalog Number",
+    "canonical_field": "catalog_code_number",
+    "type": "number",
+    "scope": "ITEM",
+    "entity_group": "Item",
+    "section": "Core Collectible Attributes",
+    "sql_expression": "catalog_code_number",
+    "table_name": "reference_item_view",
+    "aliases": [
+      "catalog_code_number",
+      "catalog_number",
+      "cat_ref_code",
+      "cat_ref_number",
+      "cat ref number",
+      "number"
+    ],
+    "user_facing": true,
+    "in_reports": true,
+    "description": "Numeric component of the primary catalog code",
+    "example": "465",
+    "snippet": "{{ item.catalogCodeNumber }}"
+  },
+  {
+    "external_name": "catalog_code_suffix",
+    "internal_name": "catalogCodeSuffix",
+    "display_label": "Catalog Suffix",
+    "canonical_field": "catalog_code_suffix",
+    "type": "string",
+    "scope": "ITEM",
+    "entity_group": "Item",
+    "section": "Core Collectible Attributes",
+    "sql_expression": "catalog_code_suffix",
+    "table_name": "reference_item_view",
+    "aliases": [
+      "catalog_code_suffix",
+      "catalog_suffix",
+      "cat_ref_suffix",
+      "cat ref suffix",
+      "suffix"
+    ],
+    "user_facing": true,
+    "in_reports": true,
+    "description": "Suffix component of the primary catalog code",
+    "example": "a",
+    "snippet": "{{ item.catalogCodeSuffix }}"
+  },
+  {
     "external_name": "category_name",
     "internal_name": "categoryName",
     "display_label": "Category Name",
@@ -1655,6 +1728,28 @@
     "core_mapping": "condition"
   },
   {
+    "external_name": "reference_notes",
+    "internal_name": "referenceNotes",
+    "display_label": "Notes",
+    "canonical_field": "reference_notes",
+    "type": "string",
+    "scope": "ITEM",
+    "entity_group": "Item",
+    "section": "Core Collectible Attributes",
+    "sql_expression": "notes",
+    "table_name": "reference_item",
+    "aliases": [
+      "reference.notes",
+      "reference_notes",
+      "reference.note",
+      "reference_note"
+    ],
+    "user_facing": true,
+    "in_reports": false,
+    "in_inventory_layout": false,
+    "core_mapping": "reference_notes"
+  },
+  {
     "external_name": "notes",
     "internal_name": "notes",
     "display_label": "Notes",
@@ -1668,12 +1763,14 @@
     "aliases": [
       "notes",
       "note",
+      "inventory.notes",
+      "inventory_notes",
+      "inventory.note",
+      "inventory_note",
       "remarks",
       "remark",
       "comment",
-      "comments",
-      "inventory_notes",
-      "inventory notes"
+      "comments"
     ],
     "user_facing": true,
     "in_reports": false,

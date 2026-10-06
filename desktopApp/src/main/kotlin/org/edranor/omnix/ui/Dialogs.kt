@@ -744,3 +744,66 @@ fun DeleteDataFileDialog(
         }
     }
 }
+
+/**
+ * Modal progress dialog displayed during batch data imports to prevent screen flashing
+ * and provide visual feedback while files are being processed.
+ *
+ * @param current Current 1-based index of the file being processed.
+ * @param total Total number of files in the batch.
+ * @param currentFileName Name of the file currently being processed.
+ */
+@Composable
+fun ImportProgressDialog(
+    current: Int,
+    total: Int,
+    currentFileName: String,
+) {
+    AlertDialog(
+        onDismissRequest = {},
+        title = {
+            Text(
+                text = "Importing Data",
+                style = MaterialTheme.typography.h6,
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (total > 1) {
+                    Text(
+                        text = "Processing file $current of $total:",
+                        style = MaterialTheme.typography.body1,
+                    )
+                } else {
+                    Text(
+                        text = "Processing data file:",
+                        style = MaterialTheme.typography.body1,
+                    )
+                }
+                Text(
+                    text = currentFileName,
+                    style = MaterialTheme.typography.body2,
+                    color = MaterialTheme.colors.onSurface.copy(alpha = 0.7f),
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+                if (total > 1 && current > 0) {
+                    val progress = (current.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                    androidx.compose.material.LinearProgressIndicator(
+                        progress = progress,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    androidx.compose.material.LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        },
+        buttons = {},
+    )
+}
+

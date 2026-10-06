@@ -126,6 +126,19 @@ function parseToDouble(valueStr) {
     return null;
 }
 
+function parseCatalogCode(code) {
+    if (!code) return { prefix: null, number: null, suffix: null };
+    const trimmed = String(code).trim();
+    const match = trimmed.match(/^(.*?)(\d+(?:\.\d+)?)(.*)$/);
+    if (!match) {
+        return { prefix: trimmed, number: null, suffix: null };
+    }
+    const prefix = match[1].trim() || null;
+    const number = parseFloat(match[2]);
+    const suffix = match[3].trim() || null;
+    return { prefix, number: isNaN(number) ? null : number, suffix };
+}
+
 function sanitizeValue(inputVal) {
     if (!inputVal) return "";
     let cleaned = String(inputVal);
@@ -329,10 +342,15 @@ function processColnectCsvContents(inputContentsStr) {
                 for (const codePair of rawCatCodes.split(",")) {
                     const parts = codePair.split(":");
                     if (parts.length === 2) {
+                        const val = parts[1].trim();
+                        const parsed = parseCatalogCode(val);
                         allCatalogs.push({
                             "code": parts[0].trim(),
                             "name": parts[0].trim(),
-                            "value": parts[1].trim()
+                            "value": val,
+                            "prefix": parsed.prefix,
+                            "number": parsed.number,
+                            "suffix": parsed.suffix
                         });
                     }
                 }

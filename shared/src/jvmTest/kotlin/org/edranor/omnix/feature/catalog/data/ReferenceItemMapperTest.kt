@@ -101,6 +101,9 @@ class ReferenceItemMapperTest {
                 overprint_root_data_source_id = "ds_ovr_1",
                 overprint_root_data_source_item_id = "ovr_item_1",
                 catalog_code = "SG 1",
+                catalog_code_prefix = "SG ",
+                catalog_code_number = 1.0,
+                catalog_code_suffix = null,
                 default_catalog_name = "Stanley Gibbons",
                 default_catalog_full_name = "Stanley Gibbons Stamp Catalogue",
                 source_code = "COLNECT",
@@ -140,6 +143,9 @@ class ReferenceItemMapperTest {
         assertEquals(DataSourceId("ds_ovr_1"), model.overprintRootDataSourceId)
         assertEquals("ovr_item_1", model.overprintRootDataSourceItemId)
         assertEquals("SG 1", model.catalogCode)
+        assertEquals("SG ", model.catalogCodePrefix)
+        assertEquals(1.0, model.catalogCodeNumber)
+        assertNull(model.catalogCodeSuffix)
         assertEquals("Stanley Gibbons", model.defaultCatalogName)
         assertEquals("Stanley Gibbons Stamp Catalogue", model.defaultCatalogFullName)
         assertEquals("COLNECT", model.dataSourceCode)
@@ -338,6 +344,9 @@ class ReferenceItemMapperTest {
                 country_display_name = "UK",
                 country_short_name = "UK",
                 catalog_code = "SG 10",
+                catalog_code_prefix = "SG ",
+                catalog_code_number = 10.0,
+                catalog_code_suffix = null,
                 default_catalog_name = "SG",
                 default_catalog_full_name = "Stanley Gibbons",
                 all_catalogs_string = "SG::Stanley Gibbons::10",
@@ -375,6 +384,9 @@ class ReferenceItemMapperTest {
         assertEquals(DataSourceId("ds_1"), domain.dataSourceId)
         assertEquals("ref_10", domain.dataSourceItemId)
         assertEquals("SG 10", domain.catalogCode)
+        assertEquals("SG ", domain.catalogCodePrefix)
+        assertEquals(10.0, domain.catalogCodeNumber)
+        assertNull(domain.catalogCodeSuffix)
         assertEquals("SG", domain.defaultCatalogName)
         assertEquals("Stanley Gibbons", domain.defaultCatalogFullName)
         assertEquals("CLN", domain.dataSourceCode)

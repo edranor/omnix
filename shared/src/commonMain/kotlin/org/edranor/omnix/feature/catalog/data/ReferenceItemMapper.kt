@@ -64,6 +64,9 @@ fun parseDetailsJson(jsonString: String?): Map<String, String> {
     }
 }
 
+/**
+ * Maps raw database view fields into a [ReferenceItemModel] domain entity.
+ */
 @Suppress("LongParameterList", "FunctionParameterNaming")
 fun mapToDomainModel(
     id: String,
@@ -94,6 +97,9 @@ fun mapToDomainModel(
     overprint_root_data_source_id: String?,
     overprint_root_data_source_item_id: String?,
     catalog_code: String?,
+    catalog_code_prefix: String? = null,
+    catalog_code_number: Double? = null,
+    catalog_code_suffix: String? = null,
     default_catalog_name: String?,
     default_catalog_full_name: String?,
     source_code: String?,
@@ -133,6 +139,9 @@ fun mapToDomainModel(
         overprintRootDataSourceId = overprint_root_data_source_id?.let { DataSourceId(it) },
         overprintRootDataSourceItemId = overprint_root_data_source_item_id,
         catalogCode = catalog_code,
+        catalogCodePrefix = catalog_code_prefix,
+        catalogCodeNumber = catalog_code_number,
+        catalogCodeSuffix = catalog_code_suffix,
         defaultCatalogName = default_catalog_name,
         defaultCatalogFullName = default_catalog_full_name,
         dataSourceCode = source_code,
@@ -190,6 +199,9 @@ fun org.edranor.omnix.database.Reference_item_view.toDomainModel() =
         overprint_root_data_source_id = overprint_root_data_source_id,
         overprint_root_data_source_item_id = overprint_root_data_source_item_id,
         catalog_code = catalog_code,
+        catalog_code_prefix = catalog_code_prefix,
+        catalog_code_number = catalog_code_number,
+        catalog_code_suffix = catalog_code_suffix,
         default_catalog_name = default_catalog_name,
         default_catalog_full_name = default_catalog_full_name,
         source_code = source_code,

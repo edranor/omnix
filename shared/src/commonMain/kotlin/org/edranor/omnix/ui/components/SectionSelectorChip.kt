@@ -197,7 +197,7 @@ fun SectionSelectorChip(
                 showMenu = false
                 sectionSearch = ""
             },
-            modifier = Modifier.widthIn(min = 260.dp, max = 380.dp),
+            modifier = Modifier.widthIn(min = 280.dp, max = 450.dp),
         ) {
             DropdownMenuItem(
                 text = {
@@ -252,28 +252,14 @@ fun SectionSelectorChip(
 
             visibleSections.forEach { section ->
                 val isSelected = section.id == selectedSectionId
-                val yearRange = formatSectionYears(section)
                 DropdownMenuItem(
                     text = {
-                        Row(
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = section.name,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
-                            if (yearRange.isNotBlank()) {
-                                Text(
-                                    text = " ($yearRange)",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
+                        Text(
+                            text = section.name,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     },
                     leadingIcon = {
                         if (isSelected) {
@@ -333,17 +319,21 @@ fun SectionSelectorChip(
     }
 }
 
-/** Formats the start and end years of a section into a human-readable display string. */
+/** Formats the start and end years or dates of a section into a human-readable display string. */
 fun formatSectionYears(section: CatalogSectionModel): String {
-    val start = section.startYear
-    val end = section.endYear
+    val start = section.startDate?.takeIf { it.isNotBlank() } ?: section.startYear?.toString()
+    val end = section.endDate?.takeIf { it.isNotBlank() } ?: section.endYear?.toString()
+    val hasDateDetails = (start != null && start.removePrefix("-").contains('-')) ||
+        (end != null && end.removePrefix("-").contains('-'))
+    val separator = if (hasDateDetails) " to " else "–"
     return when {
-        start != null && end != null -> "$start–$end"
-        start != null -> "$start–present"
+        start != null && end != null -> "$start$separator$end"
+        start != null -> if (hasDateDetails) "$start to present" else "$start–present"
         end != null -> "until $end"
         else -> ""
     }
 }
+
 
 /** Extracts a section or section_id filter token from a query string. */
 fun extractSectionToken(query: String): String? {

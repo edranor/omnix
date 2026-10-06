@@ -44,6 +44,9 @@ class CoreFieldResolverTest {
             minorVariantRootDataSourceItemId = "min_1",
             overprintRootDataSourceItemId = "ovr_1",
             catalogCode = "Scott 24c",
+            catalogCodePrefix = "Scott",
+            catalogCodeNumber = 24.0,
+            catalogCodeSuffix = "c",
             defaultCatalogName = "Scott",
             defaultCatalogFullName = "Scott Specialized",
             dataSourceCode = "CLN",
@@ -324,5 +327,20 @@ class CoreFieldResolverTest {
         assertEquals("50.0", CoreFieldResolver.getInventoryValue(detailsModel, "unrealized gain loss"))
         assertEquals("50.0", CoreFieldResolver.getInventoryValue(detailsModel, "unrealized gain"))
         assertEquals("50.0", CoreFieldResolver.getInventoryValue(detailsModel, "appreciation"))
+    }
+
+    @Test
+    fun testGetReferenceValue_catalogCodeComponents() {
+        assertEquals("Scott", CoreFieldResolver.getReferenceValue(baseItem, "catalog_code_prefix"))
+        assertEquals("Scott", CoreFieldResolver.getReferenceValue(baseItem, "catalog prefix"))
+        assertEquals("Scott", CoreFieldResolver.getReferenceValue(baseItem, "prefix"))
+
+        assertEquals("24", CoreFieldResolver.getReferenceValue(baseItem, "catalog_code_number"))
+        assertEquals("24", CoreFieldResolver.getReferenceValue(baseItem, "catalog number"))
+        assertEquals("24", CoreFieldResolver.getReferenceValue(baseItem, "number"))
+
+        assertEquals("c", CoreFieldResolver.getReferenceValue(baseItem, "catalog_code_suffix"))
+        assertEquals("c", CoreFieldResolver.getReferenceValue(baseItem, "catalog suffix"))
+        assertEquals("c", CoreFieldResolver.getReferenceValue(baseItem, "suffix"))
     }
 }

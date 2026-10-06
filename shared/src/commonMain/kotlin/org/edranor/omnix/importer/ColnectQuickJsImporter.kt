@@ -27,11 +27,13 @@ class ColnectQuickJsImporter(
      *
      * @param content Raw CSV text content.
      * @param fileName Original file name used for fallback metadata resolution.
+     * @param notifyOnCompletion Whether to notify the event bus on completion.
      * @return [ImportResult] containing imported item count and diagnostic messages.
      */
     suspend fun importCsv(
         content: String,
         fileName: String,
+        notifyOnCompletion: Boolean = true,
     ): ImportResult {
         var jsonContent = ""
         var js: QuickJs? = null
@@ -75,7 +77,7 @@ class ColnectQuickJsImporter(
                             ?: "JS processing failed"
                     ImportResult(0, listOf(errorMsg))
                 } else {
-                    jsonImporter.importJson(jsonContent)
+                    jsonImporter.importJson(jsonContent, notifyOnCompletion = notifyOnCompletion)
                 }
             } catch (e: Exception) {
                 ImportResult(0, listOf("JS processing failed: ${e.message}"))

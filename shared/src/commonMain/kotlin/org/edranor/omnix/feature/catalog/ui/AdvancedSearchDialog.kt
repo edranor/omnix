@@ -18,13 +18,16 @@
 @file:Suppress("FunctionName", "ktlint:standard:function-naming")
 
 package org.edranor.omnix.feature.catalog.ui
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CollectionsBookmark
@@ -33,10 +36,18 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.launch
 import org.edranor.omnix.feature.catalog.domain.SavedDatasetModel
 import org.edranor.omnix.ui.components.pageUpDownScroll
@@ -428,6 +439,7 @@ fun SimpleDropdown(
  * @param placeholder The placeholder text to display when empty.
  * @param modifier The modifier to apply to this component.
  */
+@Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
 fun ValueFieldWithSuggestions(
     value: String,
@@ -439,8 +451,33 @@ fun ValueFieldWithSuggestions(
     modifier: Modifier = Modifier,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    var suggestions by remember { mutableStateOf<List<String>>(emptyList()) }
+    var suggestions by remember(field, previousConditionsStr) { mutableStateOf<List<String>>(emptyList()) }
+    var selectedIndex by remember { mutableStateOf(-1) }
+    var textFieldWidth by remember { mutableStateOf(0) }
     val coroutineScope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val scrollState = rememberScrollState()
+
+    val filteredSuggestions = remember(suggestions, value) {
+        suggestions.filter { it.contains(value, ignoreCase = true) }
+    }
+
+    LaunchedEffect(filteredSuggestions) {
+        selectedIndex = -1
+    }
+
+    LaunchedEffect(selectedIndex) {
+        if (selectedIndex >= 0 && filteredSuggestions.isNotEmpty()) {
+            val itemHeightPx = with(density) { 48.dp.toPx() }
+            val targetScroll = (selectedIndex * itemHeightPx).toInt()
+            val viewportHeightPx = with(density) { 240.dp.toPx() }
+            if (targetScroll < scrollState.value) {
+                scrollState.scrollTo(targetScroll)
+            } else if (targetScroll + itemHeightPx > scrollState.value + viewportHeightPx) {
+                scrollState.scrollTo((targetScroll + itemHeightPx - viewportHeightPx).toInt())
+            }
+        }
+    }
 
     Box(modifier = modifier) {
         OutlinedTextField(
@@ -450,44 +487,143 @@ fun ValueFieldWithSuggestions(
                 expanded = true
             },
             singleLine = true,
+            trailingIcon = {
+                if (value.isNotEmpty()) {
+                    IconButton(
+                        onClick = {
+                            onValueChange("")
+                            selectedIndex = -1
+                        },
+                        modifier = Modifier.size(24.dp),
+                    ) {
+                        Icon(
+                            Icons.Outlined.Clear,
+                            contentDescription = "Clear value",
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                } else {
+                    IconButton(
+                        onClick = {
+                            if (!expanded && suggestions.isEmpty() && fetchSuggestions != null) {
+                                coroutineScope.launch {
+                                    val results = fetchSuggestions(field, previousConditionsStr)
+                                    suggestions = results
+                                    expanded = results.isNotEmpty()
+                                }
+                            } else {
+                                expanded = !expanded
+                            }
+                        },
+                        modifier = Modifier.size(24.dp),
+                    ) {
+                        Icon(
+                            Icons.Outlined.ArrowDropDown,
+                            contentDescription = "Toggle suggestions",
+                        )
+                    }
+                }
+            },
             modifier =
-                Modifier.fillMaxWidth().onFocusChanged { focusState ->
-                    if (focusState.isFocused) {
-                        coroutineScope.launch {
-                            if (fetchSuggestions != null) {
-                                val results = fetchSuggestions(field, previousConditionsStr)
-                                suggestions = results
-                                if (results.isNotEmpty()) {
-                                    expanded = true
+                Modifier
+                    .fillMaxWidth()
+                    .onSizeChanged { textFieldWidth = it.width }
+                    .onFocusChanged { focusState ->
+                        if (focusState.isFocused) {
+                            coroutineScope.launch {
+                                if (fetchSuggestions != null) {
+                                    val results = fetchSuggestions(field, previousConditionsStr)
+                                    suggestions = results
+                                    if (results.isNotEmpty()) {
+                                        expanded = true
+                                    }
                                 }
                             }
-                        }
-                    } else {
-                        // Small delay to allow clicking a dropdown item
-                        coroutineScope.launch {
-                            kotlinx.coroutines.delay(150)
-                            expanded = false
+                        } else {
+                            // Small delay to allow clicking a dropdown item
+                            coroutineScope.launch {
+                                kotlinx.coroutines.delay(150)
+                                expanded = false
+                            }
                         }
                     }
-                },
+                    .onPreviewKeyEvent { event ->
+                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        if (expanded && filteredSuggestions.isNotEmpty()) {
+                            when (event.key) {
+                                Key.DirectionDown -> {
+                                    selectedIndex = (selectedIndex + 1).coerceAtMost(filteredSuggestions.size - 1)
+                                    true
+                                }
+                                Key.DirectionUp -> {
+                                    selectedIndex = (selectedIndex - 1).coerceAtLeast(0)
+                                    true
+                                }
+                                Key.Enter, Key.NumPadEnter -> {
+                                    if (selectedIndex in filteredSuggestions.indices) {
+                                        onValueChange(filteredSuggestions[selectedIndex])
+                                        expanded = false
+                                        selectedIndex = -1
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                }
+                                Key.Escape -> {
+                                    expanded = false
+                                    selectedIndex = -1
+                                    true
+                                }
+                                else -> false
+                            }
+                        } else if (!expanded && event.key == Key.DirectionDown && filteredSuggestions.isNotEmpty()) {
+                            expanded = true
+                            selectedIndex = 0
+                            true
+                        } else {
+                            false
+                        }
+                    },
             placeholder = { Text(placeholder) },
         )
 
-        val filteredSuggestions = suggestions.filter { it.contains(value, ignoreCase = true) }
-
         if (expanded && filteredSuggestions.isNotEmpty()) {
+            val textFieldWidthDp = with(density) { textFieldWidth.toDp() }
             DropdownMenu(
                 expanded = expanded,
                 onDismissRequest = { expanded = false },
-                properties = androidx.compose.ui.window.PopupProperties(focusable = false),
+                modifier =
+                    Modifier
+                        .width(textFieldWidthDp)
+                        .heightIn(max = 240.dp),
+                properties = PopupProperties(focusable = false),
+                scrollState = scrollState,
             ) {
-                filteredSuggestions.take(20).forEach { option ->
+                filteredSuggestions.forEachIndexed { idx, option ->
+                    val isSelected = idx == selectedIndex
                     DropdownMenuItem(
-                        text = { Text(option) },
+                        text = {
+                            Text(
+                                option,
+                                color =
+                                    if (isSelected) {
+                                        MaterialTheme.colorScheme.onPrimaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
+                            )
+                        },
                         onClick = {
                             onValueChange(option)
                             expanded = false
+                            selectedIndex = -1
                         },
+                        modifier =
+                            if (isSelected) {
+                                Modifier.background(MaterialTheme.colorScheme.primaryContainer)
+                            } else {
+                                Modifier
+                            },
                     )
                 }
             }

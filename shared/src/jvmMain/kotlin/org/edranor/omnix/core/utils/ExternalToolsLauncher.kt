@@ -388,8 +388,17 @@ actual class ExternalToolsLauncher {
                     kotlin.concurrent.thread(start = true, isDaemon = true, name = "PluginStdinWriter") {
                         writeStdinSilently(process, stdin)
                     }
-                val output = readProcessOutput(process)
+                val outputReader =
+                    java.util.concurrent.CompletableFuture.supplyAsync {
+                        readProcessOutput(process)
+                    }
                 process.waitFor()
+                val output =
+                    try {
+                        outputReader.get(1500, java.util.concurrent.TimeUnit.MILLISECONDS)
+                    } catch (_: Exception) {
+                        null
+                    }
                 try {
                     stdinThread.join(500)
                 } catch (_: Exception) {

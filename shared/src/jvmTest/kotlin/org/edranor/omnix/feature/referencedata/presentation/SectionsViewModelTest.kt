@@ -200,123 +200,58 @@ class SectionsViewModelTest {
         }
 
     @Test
-    fun testReorderSection() =
+    fun testSectionsOrdering_temporalSortedChronologically_followedByNonTemporal() =
         runTest {
-            val section1 =
+            val nonTemporalSpecialty =
                 CatalogSectionModel(
                     id = "",
                     categoryId = "cat_stamps",
                     countryId = "co_gb",
-                    name = "Definitives",
-                    sortOrder = 0L,
-                )
-            val section2 =
-                CatalogSectionModel(
-                    id = "",
-                    categoryId = "cat_stamps",
-                    countryId = "co_gb",
-                    name = "Commemoratives",
+                    name = "Postage Due",
+                    sectionType = CatalogSectionModel.TYPE_SPECIALTY,
                     sortOrder = 1L,
                 )
-            viewModel.processIntent(SectionsViewModel.Intent.SaveSection(section1))
-            viewModel.processIntent(SectionsViewModel.Intent.SaveSection(section2))
-
-            val all = viewModel.sections.first { it.size == 2 }
-            val first = all.find { it.name == "Definitives" }
-            assertNotNull(first)
-
-            // Move first down (+1)
-            viewModel.processIntent(SectionsViewModel.Intent.ReorderSection(first, 1))
-
-            val reordered =
-                viewModel.sections.first { list ->
-                    list.find { it.name == "Definitives" }?.sortOrder == 1L
-                }
-            val updatedFirst = reordered.find { it.name == "Definitives" }
-            val updatedSecond = reordered.find { it.name == "Commemoratives" }
-
-            assertEquals(1L, updatedFirst?.sortOrder)
-            assertEquals(0L, updatedSecond?.sortOrder)
-        }
-
-    @Test
-    fun testReorderSection_withDuplicateSortOrders_movesOnlyOnePosition() =
-        runTest {
-            val s1 =
+            val nonTemporalThematic =
                 CatalogSectionModel(
                     id = "",
                     categoryId = "cat_stamps",
                     countryId = "co_gb",
-                    name = "Section A",
-                    startYear = 1900,
+                    name = "Airmail",
+                    sectionType = CatalogSectionModel.TYPE_SPECIALTY,
                     sortOrder = 0L,
                 )
-            val s2 =
+            val temporalEarly =
                 CatalogSectionModel(
                     id = "",
                     categoryId = "cat_stamps",
                     countryId = "co_gb",
-                    name = "Section B",
-                    startYear = 1950,
-                    sortOrder = 0L,
+                    name = "Victoria",
+                    startYear = 1840,
+                    endYear = 1901,
+                    sectionType = CatalogSectionModel.TYPE_TEMPORAL,
                 )
-            val s3 =
+            val temporalLate =
                 CatalogSectionModel(
                     id = "",
                     categoryId = "cat_stamps",
                     countryId = "co_gb",
-                    name = "Section C",
-                    startYear = 2000,
-                    sortOrder = 0L,
+                    name = "George V",
+                    startYear = 1910,
+                    endYear = 1936,
+                    sectionType = CatalogSectionModel.TYPE_TEMPORAL,
                 )
-            viewModel.processIntent(SectionsViewModel.Intent.SaveSection(s1))
-            viewModel.processIntent(SectionsViewModel.Intent.SaveSection(s2))
-            viewModel.processIntent(SectionsViewModel.Intent.SaveSection(s3))
 
-            val all = viewModel.sections.first { it.size == 3 }
-            val itemA = all.find { it.name == "Section A" }!!
-            val itemB = all.find { it.name == "Section B" }!!
-            val itemC = all.find { it.name == "Section C" }!!
+            // Save in arbitrary order
+            viewModel.processIntent(SectionsViewModel.Intent.SaveSection(nonTemporalSpecialty))
+            viewModel.processIntent(SectionsViewModel.Intent.SaveSection(temporalLate))
+            viewModel.processIntent(SectionsViewModel.Intent.SaveSection(nonTemporalThematic))
+            viewModel.processIntent(SectionsViewModel.Intent.SaveSection(temporalEarly))
 
-            // Move Section A down by 1. It must move between B and C (not jump over C!)
-            viewModel.processIntent(SectionsViewModel.Intent.ReorderSection(itemA, 1))
-
-            val afterMove1 =
-                viewModel.sections.first { list ->
-                    val a = list.find { it.name == "Section A" }
-                    val b = list.find { it.name == "Section B" }
-                    a != null && b != null && a.sortOrder > b.sortOrder
-                }
-            val a1 = afterMove1.find { it.name == "Section A" }!!
-            val b1 = afterMove1.find { it.name == "Section B" }!!
-            val c1 = afterMove1.find { it.name == "Section C" }!!
-
-            assertEquals(0L, b1.sortOrder)
-            assertEquals(1L, a1.sortOrder)
-            assertEquals(2L, c1.sortOrder)
-        }
-
-    @Test
-    fun testReorderSection_boundaries_noOpWhenOutOfBounds() =
-        runTest {
-            val s1 =
-                CatalogSectionModel(
-                    id = "",
-                    categoryId = "cat_stamps",
-                    countryId = "co_gb",
-                    name = "Section A",
-                    sortOrder = 0L,
-                )
-            viewModel.processIntent(SectionsViewModel.Intent.SaveSection(s1))
-
-            val item = viewModel.sections.first { it.size == 1 }.first()
-
-            // Move up when already top
-            viewModel.processIntent(SectionsViewModel.Intent.ReorderSection(item, -1))
-            assertEquals(0L, viewModel.sections.first().first().sortOrder)
-
-            // Move down when already bottom
-            viewModel.processIntent(SectionsViewModel.Intent.ReorderSection(item, 1))
-            assertEquals(0L, viewModel.sections.first().first().sortOrder)
+            val all = viewModel.sections.first { it.size == 4 }
+            val names = all.map { it.name }
+            // Temporal sections come first in chronological order (Victoria 1840, then George V 1910)
+            // Followed by non-temporal sections ordered by sortOrder (Airmail order 0, then Postage Due order 1)
+            assertEquals(listOf("Victoria", "George V", "Airmail", "Postage Due"), names)
         }
 }
+

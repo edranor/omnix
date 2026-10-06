@@ -107,6 +107,10 @@ class DynamicQueryBuilder(
                     buildCountryGroupCondition(expr.operator, expr.value, isId = true)
                     return
                 }
+                if (isNotesField(expr.field)) {
+                    buildNotesCondition(expr.field, expr.operator, expr.value)
+                    return
+                }
 
                 val column = mapFieldToColumn(expr.field)
                 if (column == null) {
@@ -521,12 +525,23 @@ class DynamicQueryBuilder(
         setJoinClause: String,
         value: Any,
     ) {
+        val targetDateNum = "issue_date_num"
         sql.append(
             "($targetRefId IN (SELECT csi.reference_item_id FROM collectible_set_item csi JOIN collectible_set s ON csi.set_id = s.id $setJoinClause WHERE $setMatchClause = ?) " +
-                "OR EXISTS (SELECT 1 FROM catalog_section cs WHERE $matchCol = ? AND cs.start_year IS NOT NULL AND $targetYear >= cs.start_year AND (cs.end_year IS NULL OR $targetYear <= cs.end_year) " +
+                "OR ($targetRefId NOT IN (SELECT csi.reference_item_id FROM collectible_set_item csi JOIN collectible_set s ON csi.set_id = s.id WHERE s.section_id IS NOT NULL) " +
+                "AND EXISTS (SELECT 1 FROM catalog_section cs WHERE $matchCol = ? " +
+                "AND (" +
+                "  ($targetDateNum IS NOT NULL " +
+                "   AND $targetDateNum >= COALESCE(cs.effective_start_date_num, cs.start_date_num, CASE WHEN cs.start_year >= 1000 AND cs.start_year <= 9999 THEN cs.start_year * 10000 + 101 ELSE NULL END) " +
+                "   AND (COALESCE(cs.effective_end_date_num, cs.end_date_num, CASE WHEN cs.end_year >= 1000 AND cs.end_year <= 9999 THEN cs.end_year * 10000 + 1231 ELSE NULL END) IS NULL " +
+                "        OR $targetDateNum <= COALESCE(cs.effective_end_date_num, cs.end_date_num, CASE WHEN cs.end_year >= 1000 AND cs.end_year <= 9999 THEN cs.end_year * 10000 + 1231 ELSE NULL END))) " +
+                "  OR " +
+                "  ($targetDateNum IS NULL AND COALESCE(cs.effective_start_date_num / 10000, cs.start_year) IS NOT NULL AND $targetYear >= COALESCE(cs.effective_start_date_num / 10000, cs.start_year) " +
+                "   AND (COALESCE(cs.effective_end_date_num / 10000, cs.end_year) IS NULL OR $targetYear <= COALESCE(cs.effective_end_date_num / 10000, cs.end_year)))" +
+                ") " +
                 "AND (cs.applies_to_all_countries = 1 OR $targetCountryId IS NULL " +
                 "OR EXISTS (SELECT 1 FROM catalog_section_country csc WHERE csc.section_id = cs.id AND csc.country_id = $targetCountryId) " +
-                "OR EXISTS (SELECT 1 FROM catalog_section_country_group cscg JOIN country_group_member cgm ON cscg.group_id = cgm.group_id WHERE cscg.section_id = cs.id AND cgm.country_id = $targetCountryId))))",
+                "OR EXISTS (SELECT 1 FROM catalog_section_country_group cscg JOIN country_group_member cgm ON cscg.group_id = cgm.group_id WHERE cscg.section_id = cs.id AND cgm.country_id = $targetCountryId)))))",
         )
         binds.add(value)
         binds.add(value)
@@ -573,6 +588,116 @@ class DynamicQueryBuilder(
         }
     }
 
+    private fun isNotesField(field: String): Boolean {
+        val clean = field.trim().removeSurrounding("`").removeSurrounding("\"").trim().lowercase()
+        return clean in NOTES_FIELD_NAMES
+    }
+
+    private data class NotesTarget(
+        val outerCol: String,
+        val selectClause: String,
+        val contentCol: String,
+        val titleCol: String,
+    )
+
+    private fun resolveNotesTarget(field: String): NotesTarget {
+        val clean = field.trim().removeSurrounding("`").removeSurrounding("\"").trim().lowercase()
+        val isInvNote = clean.startsWith("inventory") || (isInventoryQuery && !clean.startsWith("reference"))
+        return if (isInventoryQuery) {
+            if (isInvNote) {
+                NotesTarget("id", "SELECT inventory_item_id FROM inventory_item_note", "content", "title")
+            } else {
+                NotesTarget("reference_item_id", "SELECT reference_item_id FROM reference_item_note", "content", "title")
+            }
+        } else {
+            if (isInvNote) {
+                NotesTarget(
+                    "id",
+                    "SELECT i.reference_item_id FROM inventory_item i JOIN inventory_item_note inote ON i.id = inote.inventory_item_id",
+                    "inote.content",
+                    "inote.title",
+                )
+            } else {
+                NotesTarget("id", "SELECT reference_item_id FROM reference_item_note", "content", "title")
+            }
+        }
+    }
+
+    private fun appendNotesSubquery(
+        target: NotesTarget,
+        isNegative: Boolean,
+        sqlOp: String,
+        bindValue: Any?,
+    ) {
+        val inKeyword = if (isNegative) "NOT IN" else "IN"
+        val prefix = if (isNegative) "(" else ""
+        val suffix = if (isNegative) ")" else ""
+        sql.append("$prefix${target.outerCol} $inKeyword (${target.selectClause} WHERE (${target.contentCol} $sqlOp ? OR (${target.titleCol} IS NOT NULL AND ${target.titleCol} $sqlOp ?)))$suffix")
+        binds.add(bindValue ?: "")
+        binds.add(bindValue ?: "")
+    }
+
+    private fun appendNotesListCondition(
+        target: NotesTarget,
+        isNegative: Boolean,
+        list: List<*>,
+    ) {
+        if (list.isEmpty()) {
+            sql.append(if (isNegative) "1=1" else "0")
+            return
+        }
+        val inKeyword = if (isNegative) "NOT IN" else "IN"
+        val prefix = if (isNegative) "(" else ""
+        val suffix = if (isNegative) ")" else ""
+        val placeholders = list.joinToString(", ") { "?" }
+        sql.append("$prefix${target.outerCol} $inKeyword (${target.selectClause} WHERE (${target.contentCol} IN ($placeholders) OR (${target.titleCol} IS NOT NULL AND ${target.titleCol} IN ($placeholders))))$suffix")
+        val nonNulls = list.filterNotNull()
+        binds.addAll(nonNulls)
+        binds.addAll(nonNulls)
+    }
+
+    private fun appendNotesPatternCondition(
+        target: NotesTarget,
+        upperOp: String,
+        value: Any?,
+    ) {
+        when (upperOp) {
+            "STARTSWITH" -> appendNotesSubquery(target, false, "LIKE", "$value%")
+            "ENDSWITH" -> appendNotesSubquery(target, false, "LIKE", "%$value")
+            "INCLUDES" -> appendNotesSubquery(target, false, "LIKE", "%$value%")
+            "LIKE" -> {
+                val likeVal = value.toString().replace("*", "%").replace("?", "_")
+                appendNotesSubquery(target, false, "LIKE", likeVal)
+            }
+            "NOT LIKE" -> {
+                val likeVal = value.toString().replace("*", "%").replace("?", "_")
+                appendNotesSubquery(target, true, "LIKE", likeVal)
+            }
+            "GLOB" -> appendNotesSubquery(target, false, "GLOB", value.toString())
+            "NOT GLOB" -> appendNotesSubquery(target, true, "GLOB", value.toString())
+        }
+    }
+
+    private fun buildNotesCondition(
+        field: String,
+        operator: String,
+        value: Any?,
+    ) {
+        val target = resolveNotesTarget(field)
+        val upperOp = operator.uppercase()
+
+        when {
+            upperOp == "IS NULL" -> sql.append("${target.outerCol} NOT IN (${target.selectClause})")
+            upperOp == "IS NOT NULL" -> sql.append("${target.outerCol} IN (${target.selectClause})")
+            upperOp == "IN" && value is List<*> -> appendNotesListCondition(target, false, value)
+            upperOp == "NOT IN" && value is List<*> -> appendNotesListCondition(target, true, value)
+            upperOp in PATTERN_OPERATORS -> appendNotesPatternCondition(target, upperOp, value)
+            operator == "!=" || operator == "<>" -> appendNotesSubquery(target, true, "=", value)
+            operator == ":" -> appendNotesSubquery(target, false, "LIKE", "%$value%")
+            else -> appendNotesSubquery(target, false, "=", value)
+        }
+    }
+
     private fun appendStandardCondition(
         column: String,
         operator: String,
@@ -596,6 +721,13 @@ class DynamicQueryBuilder(
     fun mapFieldToColumn(field: String): String? {
         val cleanField = field.trim().removeSurrounding("`").removeSurrounding("\"").trim()
         if (cleanField.isBlank()) return null
+        if (isNotesField(cleanField)) {
+            val isInvNote = cleanField.startsWith("inventory") || (isInventoryQuery && !cleanField.startsWith("reference"))
+            val noteTable = if (isInvNote) "inventory_item_note" else "reference_item_note"
+            val fkCol = if (isInvNote) "inventory_item_id" else "reference_item_id"
+            val targetRefId = if (isInventoryQuery && !isInvNote) "reference_item_id" else "id"
+            return "(SELECT note_date FROM $noteTable WHERE $fkCol = $targetRefId ORDER BY note_date_num DESC LIMIT 1)"
+        }
         if (isSetField(cleanField)) {
             val targetRefId = if (isInventoryQuery) "reference_item_id" else "id"
             return "(SELECT cs.name FROM collectible_set_item csi JOIN collectible_set cs ON csi.set_id = cs.id WHERE csi.reference_item_id = $targetRefId LIMIT 1)"
@@ -654,7 +786,16 @@ class DynamicQueryBuilder(
                 val column = mapFieldToColumn(expr.field)
                 if (column != null) {
                     val dir = if (expr.isAscending) "ASC" else "DESC"
-                    "$column $dir"
+                    if (column == "catalog_code") {
+                        "CASE WHEN catalog_code IS NULL OR trim(catalog_code) = '' THEN 1 ELSE 0 END ASC, " +
+                            "COALESCE(catalog_code_prefix, '') $dir, " +
+                            "CASE WHEN catalog_code_number IS NULL THEN 1 ELSE 0 END ASC, " +
+                            "catalog_code_number $dir, " +
+                            "COALESCE(catalog_code_suffix, '') $dir, " +
+                            "catalog_code $dir"
+                    } else {
+                        "$column $dir"
+                    }
                 } else {
                     null
                 }
@@ -671,5 +812,22 @@ class DynamicQueryBuilder(
         val TEXT_SEARCH_COLUMNS = listOf("title", "issue_year", "country_name", "catalog_code")
         val PATTERN_OPERATORS = listOf("LIKE", "NOT LIKE", "STARTSWITH", "ENDSWITH", "INCLUDES", "GLOB", "NOT GLOB")
         const val DEFAULT_ORDER_BY = "ORDER BY issue_year ASC, title ASC"
+        val NOTES_FIELD_NAMES =
+            setOf(
+                "notes",
+                "note",
+                "reference.notes",
+                "reference.note",
+                "reference_notes",
+                "reference_note",
+                "referencenotes",
+                "referencenote",
+                "inventory.notes",
+                "inventory.note",
+                "inventory_notes",
+                "inventory_note",
+                "inventorynotes",
+                "inventorynote",
+            )
     }
 }

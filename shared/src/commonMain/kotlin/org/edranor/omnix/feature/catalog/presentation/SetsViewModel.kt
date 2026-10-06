@@ -159,6 +159,9 @@ class SetsViewModel(
         /** Confirm and accept an auto-discovered candidate set into the confirmed catalog. */
         data class ConfirmCandidate(val candidate: SuggestedSetCandidate, val itemIds: List<String>) : Intent
 
+        /** Confirm and accept all auto-discovered candidate sets currently in the review queue. */
+        data object ConfirmAllCandidates : Intent
+
         /** Dismiss and reject an auto-discovered candidate set. */
         data class DismissCandidate(val candidate: SuggestedSetCandidate) : Intent
 
@@ -612,6 +615,7 @@ class SetsViewModel(
             is Intent.RunDiscovery -> runDiscovery()
             is Intent.CloseDiscoveryQueue -> _state.update { it.copy(isDiscoveryQueueOpen = false) }
             is Intent.ConfirmCandidate -> confirmCandidate(intent.candidate, intent.itemIds)
+            is Intent.ConfirmAllCandidates -> confirmAllCandidates()
             is Intent.DismissCandidate -> dismissCandidate(intent.candidate)
             is Intent.SetEditingSet -> _state.update { it.copy(isEditingSet = intent.set != null, editingSet = intent.set) }
             is Intent.SaveSet -> saveSet(intent.set, intent.itemIds, intent.openMembers)
@@ -869,6 +873,31 @@ class SetsViewModel(
                 throw e
             } catch (e: Exception) {
                 _state.update { it.copy(appError = "Failed to confirm set: ${e.message}") }
+            }
+        }
+    }
+
+    private fun confirmAllCandidates() {
+        val candidates = _state.value.discoveryQueue
+        if (candidates.isEmpty()) return
+        viewModelScope.launch(defaultDispatcher) {
+            try {
+                val candidatePairs =
+                    candidates.map { candidate ->
+                        candidate to candidate.items.map { it.id }
+                    }
+                setRepository.confirmAllDiscoveredSets(candidatePairs)
+                _state.update {
+                    it.copy(
+                        discoveryQueue = emptyList(),
+                        isDiscoveryQueueOpen = false,
+                        statusMessage = "Confirmed ${candidates.size} sets",
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(appError = "Failed to confirm sets: ${e.message}") }
             }
         }
     }

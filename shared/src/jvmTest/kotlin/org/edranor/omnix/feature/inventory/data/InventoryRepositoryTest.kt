@@ -20,6 +20,7 @@
 package org.edranor.omnix.feature.inventory.data
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import org.edranor.omnix.feature.catalog.domain.CatalogCodeParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -515,7 +516,15 @@ class InventoryRepositoryTest {
                     denomination_id = null,
                     details = "{}",
                 )
-                database.collectiblesQueries.insertPublisherCode(refId, "pub_sg", code)
+                val parsed = CatalogCodeParser.parse(code)
+                database.collectiblesQueries.insertPublisherCode(
+                    refId,
+                    "pub_sg",
+                    code,
+                    parsed.prefix,
+                    parsed.number,
+                    parsed.suffix,
+                )
 
                 val invId = "inv_sort_$index"
                 repository.insertInventoryItem(

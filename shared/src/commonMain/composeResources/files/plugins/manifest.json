@@ -7,6 +7,8 @@
     "arguments": "mobile_bridge/capture_image.py",
     "hook": "MANUAL",
     "showInRowMenu": false,
+    "showInTableContext": true,
+    "showInDetailContext": false,
     "files": [
       "mobile_bridge/capture_image.py",
       "mobile_bridge/omnix_bridge.py",
@@ -22,6 +24,8 @@
     "arguments": "event_hook_tester.py --event {event}",
     "hook": "ON_ITEM_UPDATED",
     "showInRowMenu": true,
+    "showInTableContext": false,
+    "showInDetailContext": true,
     "files": [
       "event_hook_tester.py"
     ]
@@ -34,6 +38,8 @@
     "arguments": "british_penny_fix.py",
     "hook": "MANUAL",
     "showInRowMenu": true,
+    "showInTableContext": true,
+    "showInDetailContext": true,
     "files": [
       "british_penny_fix.py"
     ]
@@ -46,6 +52,8 @@
     "arguments": "pre_decimal_converter.py",
     "hook": "MANUAL",
     "showInRowMenu": true,
+    "showInTableContext": true,
+    "showInDetailContext": true,
     "files": [
       "pre_decimal_converter.py"
     ]
@@ -58,6 +66,8 @@
     "arguments": "image_search_bridge.py",
     "hook": "MANUAL",
     "showInRowMenu": true,
+    "showInTableContext": true,
+    "showInDetailContext": true,
     "files": [
       "image_search_bridge.py",
       "image_indexer.py",
@@ -73,6 +83,8 @@
     "arguments": "gemini_search_bridge.py",
     "hook": "MANUAL",
     "showInRowMenu": true,
+    "showInTableContext": true,
+    "showInDetailContext": true,
     "files": [
       "gemini_search_bridge.py",
       "image_search_bridge.py",
@@ -88,6 +100,8 @@
     "arguments": "image_indexer.py --sync",
     "hook": "ON_IMAGE_CHANGED",
     "showInRowMenu": false,
+    "showInTableContext": false,
+    "showInDetailContext": false,
     "files": [
       "image_indexer.py"
     ]
@@ -100,6 +114,8 @@
     "arguments": "samples/sample_plugin.py",
     "hook": "MANUAL",
     "showInRowMenu": true,
+    "showInTableContext": true,
+    "showInDetailContext": true,
     "files": [
       "README.md",
       "samples/sample_plugin.py",

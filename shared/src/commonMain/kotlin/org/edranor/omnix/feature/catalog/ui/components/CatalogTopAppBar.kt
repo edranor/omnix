@@ -505,8 +505,11 @@ fun CatalogTopAppBar(
                             },
                         )
 
-                        val localPlugins = tools.filter { it.type == org.edranor.omnix.core.domain.tools.CustomToolType.LOCAL_PLUGIN }
-                        if (localPlugins.isNotEmpty() && totalCount > 1) {
+                        val localPlugins =
+                            tools.filter {
+                                it.type == org.edranor.omnix.core.domain.tools.CustomToolType.LOCAL_PLUGIN && it.showInTableContext
+                            }
+                        if (localPlugins.isNotEmpty()) {
                             HorizontalDivider()
                             localPlugins.forEach { tool ->
                                 DropdownMenuItem(

@@ -107,8 +107,32 @@ fun CreateEditSectionDialog(
     var name by remember(initialSection) { mutableStateOf(initialSection?.name ?: "") }
     var displayName by remember(initialSection) { mutableStateOf(initialSection?.displayName ?: "") }
     var code by remember(initialSection) { mutableStateOf(initialSection?.code ?: "") }
-    var startYear by remember(initialSection) { mutableStateOf(initialSection?.startYear?.toString() ?: "") }
-    var endYear by remember(initialSection) { mutableStateOf(initialSection?.endYear?.toString() ?: "") }
+    var startDateText by remember(initialSection) {
+        mutableStateOf(
+            initialSection?.startDate?.takeIf { it.isNotBlank() }
+                ?: initialSection?.startYear?.toString()
+                ?: "",
+        )
+    }
+    var endDateText by remember(initialSection) {
+        mutableStateOf(
+            initialSection?.endDate?.takeIf { it.isNotBlank() }
+                ?: initialSection?.endYear?.toString()
+                ?: "",
+        )
+    }
+    var effectiveStartDateText by remember(initialSection) {
+        mutableStateOf(
+            initialSection?.effectiveStartDate?.takeIf { it.isNotBlank() }
+                ?: "",
+        )
+    }
+    var effectiveEndDateText by remember(initialSection) {
+        mutableStateOf(
+            initialSection?.effectiveEndDate?.takeIf { it.isNotBlank() }
+                ?: "",
+        )
+    }
     var sectionType by remember(initialSection) {
         mutableStateOf(initialSection?.sectionType ?: CatalogSectionModel.TYPE_TEMPORAL)
     }
@@ -147,9 +171,23 @@ fun CreateEditSectionDialog(
             CatalogSectionModel.TYPE_CUSTOM,
         )
 
-    val parsedStart = startYear.trim().toLongOrNull()
-    val parsedEnd = endYear.trim().toLongOrNull()
-    val isYearRangeValid = parsedStart == null || parsedEnd == null || parsedStart <= parsedEnd
+    val parsedStart = org.edranor.omnix.feature.catalog.domain.SectionDateUtils.parseStart(startDateText)
+    val parsedEnd = org.edranor.omnix.feature.catalog.domain.SectionDateUtils.parseEnd(endDateText)
+    val isStartDateValid = startDateText.isBlank() || parsedStart != null
+    val isEndDateValid = endDateText.isBlank() || parsedEnd != null
+    val isDateRangeValid =
+        parsedStart == null || parsedEnd == null ||
+            (parsedStart.dateNum != null && parsedEnd.dateNum != null && parsedStart.dateNum <= parsedEnd.dateNum) ||
+            (parsedStart.year <= parsedEnd.year)
+
+    val parsedEffStart = org.edranor.omnix.feature.catalog.domain.SectionDateUtils.parseStart(effectiveStartDateText)
+    val parsedEffEnd = org.edranor.omnix.feature.catalog.domain.SectionDateUtils.parseEnd(effectiveEndDateText)
+    val isEffStartDateValid = effectiveStartDateText.isBlank() || parsedEffStart != null
+    val isEffEndDateValid = effectiveEndDateText.isBlank() || parsedEffEnd != null
+    val isEffDateRangeValid =
+        parsedEffStart == null || parsedEffEnd == null ||
+            (parsedEffStart.dateNum != null && parsedEffEnd.dateNum != null && parsedEffStart.dateNum <= parsedEffEnd.dateNum) ||
+            (parsedEffStart.year <= parsedEffEnd.year)
 
     AlertDialog(
         onDismissRequest = onDismissRequest,
@@ -200,30 +238,67 @@ fun CreateEditSectionDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     OutlinedTextField(
-                        value = startYear,
-                        onValueChange = { text ->
-                            if (text.isEmpty() || text == "-" || text.toLongOrNull() != null) {
-                                startYear = text
-                            }
-                        },
+                        value = startDateText,
+                        onValueChange = { startDateText = it },
                         label = { Text("Start Year") },
+                        placeholder = { Text("YYYY or YYYY-MM-DD") },
+                        isError = !isStartDateValid,
+                        supportingText =
+                            if (!isStartDateValid) {
+                                { Text("Invalid date format") }
+                            } else {
+                                null
+                            },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
                     )
                     OutlinedTextField(
-                        value = endYear,
-                        onValueChange = { text ->
-                            if (text.isEmpty() || text == "-" || text.toLongOrNull() != null) {
-                                endYear = text
-                            }
-                        },
+                        value = endDateText,
+                        onValueChange = { endDateText = it },
                         label = { Text("End Year") },
-                        isError = !isYearRangeValid,
+                        placeholder = { Text("YYYY or YYYY-MM-DD") },
+                        isError = !isEndDateValid || !isDateRangeValid,
                         supportingText =
-                            if (!isYearRangeValid) {
-                                { Text("Must be >= start year") }
+                            when {
+                                !isEndDateValid -> { { Text("Invalid date format") } }
+                                !isDateRangeValid -> { { Text("Must be >= start year") } }
+                                else -> null
+                            },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedTextField(
+                        value = effectiveStartDateText,
+                        onValueChange = { effectiveStartDateText = it },
+                        label = { Text("Effective Start Date (Optional)") },
+                        placeholder = { Text("YYYY or YYYY-MM-DD") },
+                        isError = !isEffStartDateValid,
+                        supportingText =
+                            if (!isEffStartDateValid) {
+                                { Text("Invalid date format") }
                             } else {
-                                null
+                                { Text("Overrides start for stamp filtering") }
+                            },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f),
+                    )
+                    OutlinedTextField(
+                        value = effectiveEndDateText,
+                        onValueChange = { effectiveEndDateText = it },
+                        label = { Text("Effective End Date (Optional)") },
+                        placeholder = { Text("YYYY or YYYY-MM-DD") },
+                        isError = !isEffEndDateValid || !isEffDateRangeValid,
+                        supportingText =
+                            when {
+                                !isEffEndDateValid -> { { Text("Invalid date format") } }
+                                !isEffDateRangeValid -> { { Text("Must be >= effective start") } }
+                                else -> { { Text("Overrides end for stamp filtering") } }
                             },
                         singleLine = true,
                         modifier = Modifier.weight(1f),
@@ -433,8 +508,16 @@ fun CreateEditSectionDialog(
                             name = name.trim(),
                             displayName = displayName.trim().takeIf { it.isNotBlank() },
                             code = code.trim().takeIf { it.isNotBlank() },
-                            startYear = startYear.toLongOrNull(),
-                            endYear = endYear.toLongOrNull(),
+                            startYear = parsedStart?.year ?: startDateText.trim().toLongOrNull(),
+                            endYear = parsedEnd?.year ?: endDateText.trim().toLongOrNull(),
+                            startDate = parsedStart?.rawDate ?: startDateText.trim().takeIf { it.isNotBlank() },
+                            endDate = parsedEnd?.rawDate ?: endDateText.trim().takeIf { it.isNotBlank() },
+                            startDateNum = parsedStart?.dateNum,
+                            endDateNum = parsedEnd?.dateNum,
+                            effectiveStartDate = parsedEffStart?.rawDate ?: effectiveStartDateText.trim().takeIf { it.isNotBlank() },
+                            effectiveEndDate = parsedEffEnd?.rawDate ?: effectiveEndDateText.trim().takeIf { it.isNotBlank() },
+                            effectiveStartDateNum = parsedEffStart?.dateNum,
+                            effectiveEndDateNum = parsedEffEnd?.dateNum,
                             sortOrder = initialSection?.sortOrder ?: 0L,
                             sectionType = sectionType,
                             description = description.trim().takeIf { it.isNotBlank() },
@@ -445,7 +528,10 @@ fun CreateEditSectionDialog(
                         )
                     onSave(model)
                 },
-                enabled = name.isNotBlank() && isYearRangeValid,
+                enabled =
+                    name.isNotBlank() &&
+                        isStartDateValid && isEndDateValid && isDateRangeValid &&
+                        isEffStartDateValid && isEffEndDateValid && isEffDateRangeValid,
             ) {
                 Text("Save")
             }

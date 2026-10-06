@@ -199,7 +199,15 @@ class PublishersRepositoryImpl(
         catalogId: String,
         code: String,
     ) {
-        queries.insertPublisherCode(itemId, catalogId, code)
+        val parsed = org.edranor.omnix.feature.catalog.domain.CatalogCodeParser.parse(code)
+        queries.insertPublisherCode(
+            reference_item_id = itemId,
+            publisher_id = catalogId,
+            code_value = code,
+            code_prefix = parsed.prefix,
+            code_number = parsed.number,
+            code_suffix = parsed.suffix,
+        )
     }
 
     override fun deletePublisherCodesForItem(itemId: String) {

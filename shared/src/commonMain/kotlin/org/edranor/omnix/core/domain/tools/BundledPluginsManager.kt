@@ -133,6 +133,8 @@ class BundledPluginsManager(
             path = plugin.executable,
             arguments = plugin.arguments,
             showInRowMenu = plugin.showInRowMenu,
+            showInTableContext = plugin.showInTableContext,
+            showInDetailContext = plugin.showInDetailContext,
             hook = plugin.hook,
         )
     }

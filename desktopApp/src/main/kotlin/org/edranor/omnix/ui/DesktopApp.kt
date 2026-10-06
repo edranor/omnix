@@ -134,6 +134,7 @@ fun FrameWindowScope.DesktopApp(
         var importedCount by remember { mutableStateOf<Int?>(null) }
         var settingsToImport by remember { mutableStateOf<Map<String, String>?>(null) }
         var pendingRestart by remember { mutableStateOf(false) }
+        var importProgress by remember { mutableStateOf<Triple<Int, Int, String>?>(null) }
         val databaseSettingsRepo =
             remember(databaseRestartTrigger) { org.edranor.omnix.data.repository.DatabaseSettingsRepository(database) }
         val customScriptRepo =
@@ -247,6 +248,14 @@ fun FrameWindowScope.DesktopApp(
                     )
                 }
 
+                importProgress?.let { (current, total, fileName) ->
+                    ImportProgressDialog(
+                        current = current,
+                        total = total,
+                        currentFileName = fileName,
+                    )
+                }
+
                 importedCount?.let { count ->
                     InfoDialog(title = "Import Complete", text = "Successfully imported $count items into your collection.", onDismiss = {
                         importedCount = null
@@ -328,12 +337,19 @@ fun FrameWindowScope.DesktopApp(
                         onDismiss = { showImportDialog = false },
                         onFileSelected = { selectedFiles, selectedScriptId ->
                             showImportDialog = false
+                            importProgress = Triple(1, selectedFiles.size, selectedFiles.firstOrNull() ?: "")
                             scope.launch(Dispatchers.IO) {
                                 importOrchestrator.runImport(
                                     selectedFiles,
                                     selectedScriptId,
+                                    onProgress = { current, total, fileName ->
+                                        javax.swing.SwingUtilities.invokeLater {
+                                            importProgress = Triple(current, total, fileName)
+                                        }
+                                    },
                                     onComplete = { totalImported, combinedSettings ->
                                         javax.swing.SwingUtilities.invokeLater {
+                                            importProgress = null
                                             importedCount = totalImported
                                             if (combinedSettings.isNotEmpty()) settingsToImport = combinedSettings
                                             pendingRestart = true
@@ -362,7 +378,8 @@ fun FrameWindowScope.DesktopApp(
                     )
                 }
 
-                if (pendingRestart && importedCount == null && settingsToImport == null) {
+                val noActiveImportDialogs = importedCount == null && settingsToImport == null && importProgress == null
+                if (pendingRestart && noActiveImportDialogs) {
                     androidx.compose.runtime.LaunchedEffect(Unit) {
                         pendingRestart = false
                         databaseRestartTrigger++

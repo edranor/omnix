@@ -44,11 +44,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import org.edranor.omnix.feature.catalog.domain.matches
 import org.edranor.omnix.feature.catalog.presentation.ItemDetailsViewModel
 import org.edranor.omnix.feature.catalog.ui.components.AiIdentificationDialog
@@ -190,6 +192,7 @@ fun ReferenceItemDetailsScreen(
     val customTools = state.customTools
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
 
     LaunchedEffect(uiEvents) {
         uiEvents.collect { message ->
@@ -215,6 +218,7 @@ fun ReferenceItemDetailsScreen(
             add("Tags")
             add("Variants")
             add("Inventory")
+            add("Notes")
         }
     val initialTabName = navigationContext.initialTab.tabName
     var selectedTabName by remember(navigationContext.itemId, initialTabName) {
@@ -227,6 +231,8 @@ fun ReferenceItemDetailsScreen(
     var showEditDialog by remember { mutableStateOf(startInEditMode) }
     var panelOnLeft by remember { mutableStateOf(false) }
     var showAllocationDialog by remember { mutableStateOf(false) }
+    var showAddToPageSetDialog by remember { mutableStateOf(false) }
+    var showAddToSetDialog by remember { mutableStateOf(false) }
     var editingInventoryItemId by remember { mutableStateOf<String?>(null) }
     var allocationStatus by remember { mutableStateOf(org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED) }
 
@@ -320,16 +326,12 @@ fun ReferenceItemDetailsScreen(
                     },
                     onSettingsClicked = { showSettings = !showSettings },
                     onBackClicked = onBack,
-                    hasGeminiPlugin = customTools.any { it.id == "builtin_gemini_search" || it.path.contains("gemini_search_bridge") },
-                    onAiLookupClicked = {
-                        val geminiTool =
-                            customTools.find {
-                                it.id == "builtin_gemini_search" || it.path.contains("gemini_search_bridge")
-                            }
-                        if (geminiTool != null) {
-                            onIntent(ItemDetailsViewModel.Intent.ExecuteTool(geminiTool))
-                        }
+                    tools = customTools,
+                    onExecuteTool = { tool ->
+                        onIntent(ItemDetailsViewModel.Intent.ExecuteTool(tool))
                     },
+                    onAddToAlbum = { showAddToPageSetDialog = true },
+                    onAddToSet = { showAddToSetDialog = true },
                 )
                 HorizontalDivider()
 
@@ -337,10 +339,16 @@ fun ReferenceItemDetailsScreen(
                     Column(modifier = Modifier.fillMaxSize()) {
                         PrimaryTabRow(selectedTabIndex = selectedTabIndex) {
                             tabs.forEachIndexed { index, title ->
+                                val displayTitle =
+                                    if (title == "Notes" && state.notes.isNotEmpty()) {
+                                        "Notes (${state.notes.size})"
+                                    } else {
+                                        title
+                                    }
                                 Tab(
                                     selected = selectedTabIndex == index,
                                     onClick = { selectedTabName = tabs[index] },
-                                    text = { Text(title) },
+                                    text = { Text(displayTitle) },
                                     enabled = !showSettings,
                                 )
                             }
@@ -458,6 +466,13 @@ fun ReferenceItemDetailsScreen(
                                                         callback(invId, currentItem?.categoryId?.value, query)
                                                     }
                                                 },
+                                        )
+                                    "Notes" ->
+                                        org.edranor.omnix.feature.notes.ui.NotesTimelineSection(
+                                            notes = state.notes,
+                                            targetItemId = currentItem.id,
+                                            onSaveNote = { note -> onIntent(ItemDetailsViewModel.Intent.SaveNote(note)) },
+                                            onDeleteNote = { noteId -> onIntent(ItemDetailsViewModel.Intent.DeleteNote(noteId)) },
                                         )
                                 }
                             }
@@ -625,6 +640,33 @@ fun ReferenceItemDetailsScreen(
                             callback(invId, item?.categoryId?.value, query)
                         }
                     },
+            )
+        }
+
+        if (showAddToPageSetDialog) {
+            AddToPageSetDialog(
+                referenceItemId = item?.id ?: itemId,
+                onDismiss = { showAddToPageSetDialog = false },
+                onSuccess = {
+                    showAddToPageSetDialog = false
+                    coroutineScope.launch {
+                        snackbarHostState.showSnackbar("Item added to page set")
+                    }
+                },
+            )
+        }
+
+        if (showAddToSetDialog) {
+            AddToSetDialog(
+                referenceItemIds = listOf(item?.id ?: itemId),
+                categoryId = activeCategoryId,
+                onDismiss = { showAddToSetDialog = false },
+                onSuccess = { setName ->
+                    showAddToSetDialog = false
+                    coroutineScope.launch {
+                        snackbarHostState.showSnackbar("Saved item to set '$setName'")
+                    }
+                },
             )
         }
 

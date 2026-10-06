@@ -29,11 +29,13 @@ class CustomQuickJsImporter(
      *
      * @param content Raw CSV text content.
      * @param fileName File name of the import data.
+     * @param notifyOnCompletion Whether to notify the event bus on completion.
      * @return [ImportResult] containing imported item counts and any error diagnostics.
      */
     suspend fun importCsv(
         content: String,
         fileName: String,
+        notifyOnCompletion: Boolean = true,
     ): ImportResult {
         var jsonContent = ""
         var js: QuickJs? = null
@@ -87,7 +89,7 @@ class CustomQuickJsImporter(
                             ?: "JS processing failed"
                     ImportResult(0, listOf(errorMsg))
                 } else {
-                    jsonImporter.importJson(jsonContent)
+                    jsonImporter.importJson(jsonContent, notifyOnCompletion = notifyOnCompletion)
                 }
             } catch (e: Exception) {
                 ImportResult(0, listOf("JS processing failed: ${e.message}"))

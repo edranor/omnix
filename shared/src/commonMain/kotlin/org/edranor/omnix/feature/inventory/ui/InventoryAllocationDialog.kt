@@ -187,12 +187,16 @@ fun InventoryAllocationDialog(
     val coroutineScope = rememberCoroutineScope()
     var selectedTabIndex by remember { mutableIntStateOf(0) }
     val tabs =
-        listOf(
-            "Details",
-            "Financials",
-            "Certification",
-            "Item Photos (${state.value.itemImages.size})",
-        )
+        buildList {
+            add("Details")
+            add("Financials")
+            add("Certification")
+            add("Item Photos (${state.value.itemImages.size})")
+            if (inventoryItemId != null) {
+                val notesLabel = if (state.value.notes.isNotEmpty()) "Notes (${state.value.notes.size})" else "Notes"
+                add(notesLabel)
+            }
+        }
 
     AlertDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -215,10 +219,19 @@ fun InventoryAllocationDialog(
                         .height(500.dp),
             ) {
                 val isPhotosTab = selectedTabIndex == 3
+                val isNotesTab = inventoryItemId != null && selectedTabIndex == 4
                 if (isPhotosTab) {
                     InventorySpecimenPhotosSection(
                         state = state.value,
                         viewModel = viewModel,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else if (isNotesTab) {
+                    org.edranor.omnix.feature.notes.ui.NotesTimelineSection(
+                        notes = state.value.notes,
+                        targetItemId = inventoryItemId ?: "",
+                        onSaveNote = { viewModel.processIntent(InventoryAllocationIntent.SaveNote(it)) },
+                        onDeleteNote = { viewModel.processIntent(InventoryAllocationIntent.DeleteNote(it)) },
                         modifier = Modifier.fillMaxSize(),
                     )
                 } else {

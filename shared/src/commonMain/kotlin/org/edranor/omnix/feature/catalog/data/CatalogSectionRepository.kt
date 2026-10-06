@@ -29,6 +29,7 @@ import org.edranor.omnix.core.utils.generateUuidString
 import org.edranor.omnix.database.Catalog_section
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
+import org.edranor.omnix.feature.catalog.domain.SectionDateUtils
 import org.edranor.omnix.feature.catalog.domain.repository.CatalogSectionRepository
 
 typealias CatalogSectionRepository = org.edranor.omnix.feature.catalog.domain.repository.CatalogSectionRepository
@@ -93,14 +94,41 @@ class CatalogSectionRepositoryImpl(
             val existing = queries.getCatalogSectionById(id).executeAsOneOrNull()
             val appliesAll = if (section.appliesToAllCountries) 1L else 0L
 
+            val parsedStart = section.startDate?.let { SectionDateUtils.parseStart(it) }
+                ?: section.startYear?.let { SectionDateUtils.parseStart(it.toString()) }
+            val parsedEnd = section.endDate?.let { SectionDateUtils.parseEnd(it) }
+                ?: section.endYear?.let { SectionDateUtils.parseEnd(it.toString()) }
+
+            val effStartYear = section.startYear ?: parsedStart?.year
+            val effEndYear = section.endYear ?: parsedEnd?.year
+            val effStartDate = section.startDate ?: parsedStart?.rawDate
+            val effEndDate = section.endDate ?: parsedEnd?.rawDate
+            val effStartDateNum = section.startDateNum ?: parsedStart?.dateNum
+            val effEndDateNum = section.endDateNum ?: parsedEnd?.dateNum
+
+            val parsedEffStart = section.effectiveStartDate?.let { SectionDateUtils.parseStart(it) }
+            val parsedEffEnd = section.effectiveEndDate?.let { SectionDateUtils.parseEnd(it) }
+            val actualEffStartDate = section.effectiveStartDate ?: parsedEffStart?.rawDate
+            val actualEffEndDate = section.effectiveEndDate ?: parsedEffEnd?.rawDate
+            val actualEffStartDateNum = section.effectiveStartDateNum ?: parsedEffStart?.dateNum
+            val actualEffEndDateNum = section.effectiveEndDateNum ?: parsedEffEnd?.dateNum
+
             if (existing != null) {
                 queries.updateCatalogSection(
                     category_id = section.categoryId,
                     name = section.name,
                     display_name = section.displayName?.takeIf { it.isNotBlank() },
                     code = section.code,
-                    start_year = section.startYear,
-                    end_year = section.endYear,
+                    start_year = effStartYear,
+                    end_year = effEndYear,
+                    start_date = effStartDate,
+                    end_date = effEndDate,
+                    start_date_num = effStartDateNum,
+                    end_date_num = effEndDateNum,
+                    effective_start_date = actualEffStartDate,
+                    effective_end_date = actualEffEndDate,
+                    effective_start_date_num = actualEffStartDateNum,
+                    effective_end_date_num = actualEffEndDateNum,
                     sort_order = section.sortOrder,
                     section_type = section.sectionType,
                     description = section.description,
@@ -114,8 +142,16 @@ class CatalogSectionRepositoryImpl(
                     name = section.name,
                     display_name = section.displayName?.takeIf { it.isNotBlank() },
                     code = section.code,
-                    start_year = section.startYear,
-                    end_year = section.endYear,
+                    start_year = effStartYear,
+                    end_year = effEndYear,
+                    start_date = effStartDate,
+                    end_date = effEndDate,
+                    start_date_num = effStartDateNum,
+                    end_date_num = effEndDateNum,
+                    effective_start_date = actualEffStartDate,
+                    effective_end_date = actualEffEndDate,
+                    effective_start_date_num = actualEffStartDateNum,
+                    effective_end_date_num = actualEffEndDateNum,
                     sort_order = section.sortOrder,
                     section_type = section.sectionType,
                     description = section.description,
@@ -161,6 +197,14 @@ class CatalogSectionRepositoryImpl(
             countryIds = countries,
             countryGroupIds = groups,
             createdAt = created_at,
+            startDate = start_date,
+            endDate = end_date,
+            startDateNum = start_date_num,
+            endDateNum = end_date_num,
+            effectiveStartDate = effective_start_date,
+            effectiveEndDate = effective_end_date,
+            effectiveStartDateNum = effective_start_date_num,
+            effectiveEndDateNum = effective_end_date_num,
         )
     }
 }

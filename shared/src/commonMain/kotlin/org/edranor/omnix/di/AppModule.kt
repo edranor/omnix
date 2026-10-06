@@ -207,6 +207,7 @@ val appModule =
                 priceRepository = getOrNull(),
                 conditionsRepository = getOrNull(),
                 currenciesRepository = getOrNull(),
+                itemNotesRepository = getOrNull(),
                 appEventBus = get(),
             )
         }
@@ -227,6 +228,7 @@ val appModule =
                 imageRepository = get(),
                 currenciesRepository = getOrNull(),
                 certificationServicesRepository = getOrNull(),
+                itemNotesRepository = getOrNull(),
             )
         }
         factory { org.edranor.omnix.feature.inventory.presentation.LocationManagementViewModel(get()) }
@@ -472,6 +474,9 @@ val repositoryModule =
         }
         factory<org.edranor.omnix.feature.referencedata.domain.repository.CertificationServicesRepository> {
             org.edranor.omnix.feature.referencedata.data.CertificationServicesRepositoryImpl(get())
+        }
+        factory<org.edranor.omnix.feature.notes.domain.repository.ItemNotesRepository> {
+            org.edranor.omnix.feature.notes.data.ItemNotesRepositoryImpl(get())
         }
         factory { org.edranor.omnix.feature.catalog.domain.BulkImageImportUseCase(get(), get()) }
         single { TransformationRulesManager(get()) }

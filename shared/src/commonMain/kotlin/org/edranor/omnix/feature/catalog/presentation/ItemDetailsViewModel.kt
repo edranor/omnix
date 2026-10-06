@@ -94,6 +94,7 @@ import org.edranor.omnix.feature.referencedata.domain.repository.DataSourcesRepo
  * @param priceRepository Repository for reference item catalog valuation prices.
  * @param conditionsRepository Repository for condition grades.
  * @param currenciesRepository Repository for currency exchange rates.
+ * @param itemNotesRepository Segregated repository for item note operations.
  * @param appEventBus Event bus for database and reference item updates.
  */
 @Suppress("TooManyFunctions")
@@ -124,6 +125,7 @@ class ItemDetailsViewModel(
     priceRepository: ReferenceItemPriceRepository? = null,
     conditionsRepository: ConditionsRepository? = null,
     currenciesRepository: CurrenciesRepository? = null,
+    itemNotesRepository: org.edranor.omnix.feature.notes.domain.repository.ItemNotesRepository? = null,
     private val appEventBus: AppEventBus = DatabaseSettingsEventBus.defaultInstance,
 ) : ViewModel() {
     private val inventoryRepository = inventoryRepository
@@ -133,6 +135,7 @@ class ItemDetailsViewModel(
     private val priceRepository: ReferenceItemPriceRepository? = priceRepository
     private val conditionsRepository: ConditionsRepository? = conditionsRepository
     private val currenciesRepository: CurrenciesRepository? = currenciesRepository
+    private val itemNotesRepository: org.edranor.omnix.feature.notes.domain.repository.ItemNotesRepository? = itemNotesRepository
     private val variantsUseCase: LoadItemVariantsUseCase? =
         variantsUseCase ?: variantsRepository?.let { LoadItemVariantsUseCase(it) }
 
@@ -205,6 +208,12 @@ class ItemDetailsViewModel(
             val data: AiIdentificationData?,
             val queryImageBase64: String?,
         ) : Intent
+
+        /** Saves or updates a note on the active reference item. */
+        data class SaveNote(val note: org.edranor.omnix.feature.notes.domain.ItemNoteModel) : Intent
+
+        /** Deletes a note by its identifier. */
+        data class DeleteNote(val noteId: String) : Intent
     }
 
     sealed interface Action {
@@ -270,6 +279,9 @@ class ItemDetailsViewModel(
             val data: AiIdentificationData?,
             val queryImageBase64: String?,
         ) : Action
+
+        /** Dispatched when reference item notes are loaded. */
+        data class NotesLoaded(val notes: List<org.edranor.omnix.feature.notes.domain.ItemNoteModel>) : Action
     }
 
     private val _state = MutableStateFlow(ItemDetailsViewState())
@@ -306,6 +318,8 @@ class ItemDetailsViewModel(
             is Intent.DeleteCatalogPrice -> deleteCatalogPrice(intent.priceId)
             is Intent.DismissAiIdentificationDialog -> dispatch(Action.SetAiIdentification(null, null))
             is Intent.SetAiIdentification -> dispatch(Action.SetAiIdentification(intent.data, intent.queryImageBase64))
+            is Intent.SaveNote -> saveNote(intent.note)
+            is Intent.DeleteNote -> deleteNote(intent.noteId)
         }
     }
 
@@ -351,6 +365,7 @@ class ItemDetailsViewModel(
             is Action.PriceHistoryLoaded -> state.copy(priceHistory = action.priceHistory)
             is Action.ConditionsLoaded -> state.copy(conditions = action.conditions)
             is Action.CurrenciesLoaded -> state.copy(currencies = action.currencies)
+            is Action.NotesLoaded -> state.copy(notes = action.notes)
             is Action.ToolExecutionStarted -> state.copy(runningToolName = action.toolName)
             is Action.ToolExecutionFinished -> state.copy(runningToolName = null)
             is Action.SetAiIdentification ->
@@ -554,6 +569,15 @@ class ItemDetailsViewModel(
                                     }
                                 }
                                 _state.update { it.copy(parentSets = sets, parentSetAllocatedValues = allocated) }
+                            }
+                        }
+                    }
+                }
+                if (itemNotesRepository != null) {
+                    launch {
+                        itemNotesRepository.getNotesForReferenceItem(id).collect { notes ->
+                            if (activeItemId == id) {
+                                dispatch(Action.NotesLoaded(notes))
                             }
                         }
                     }
@@ -779,6 +803,30 @@ class ItemDetailsViewModel(
                 throw e
             } catch (e: Exception) {
                 _uiEvents.emit("Failed to delete catalog price: ${e.message}")
+            }
+        }
+    }
+
+    private fun saveNote(note: org.edranor.omnix.feature.notes.domain.ItemNoteModel) {
+        viewModelScope.launch {
+            try {
+                itemNotesRepository?.saveReferenceItemNote(note)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiEvents.emit("Failed to save note: ${e.message}")
+            }
+        }
+    }
+
+    private fun deleteNote(noteId: String) {
+        viewModelScope.launch {
+            try {
+                itemNotesRepository?.deleteReferenceItemNote(noteId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiEvents.emit("Failed to delete note: ${e.message}")
             }
         }
     }

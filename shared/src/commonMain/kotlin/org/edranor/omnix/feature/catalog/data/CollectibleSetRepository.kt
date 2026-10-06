@@ -262,6 +262,54 @@ class CollectibleSetRepositoryImpl(
             newSet.copy(memberItemsCount = confirmedItemIds.size.toLong())
         }
 
+    override suspend fun confirmAllDiscoveredSets(
+        candidates: List<Pair<SuggestedSetCandidate, List<String>>>,
+    ): List<CollectibleSetModel> =
+        withContext(dispatcher) {
+            val createdSets = mutableListOf<CollectibleSetModel>()
+            database.transaction {
+                for ((candidate, confirmedItemIds) in candidates) {
+                    val setId = generateUuidString()
+                    val newSet =
+                        CollectibleSetModel(
+                            id = setId,
+                            categoryId = candidate.categoryId,
+                            countryId = candidate.countryId,
+                            name = candidate.name,
+                            setType = candidate.setType,
+                            description = candidate.description,
+                            startYear = candidate.startYear,
+                            endYear = candidate.endYear,
+                            expectedItemsCount = confirmedItemIds.size.toLong(),
+                            isAutoDiscovered = true,
+                        )
+                    queries.insertCollectibleSet(
+                        id = setId,
+                        category_id = newSet.categoryId,
+                        country_id = newSet.countryId,
+                        section_id = newSet.sectionId,
+                        name = newSet.name,
+                        code = newSet.code,
+                        set_type = newSet.setType,
+                        description = newSet.description,
+                        start_year = newSet.startYear,
+                        end_year = newSet.endYear,
+                        expected_items_count = newSet.expectedItemsCount,
+                        is_auto_discovered = 1L,
+                    )
+                    confirmedItemIds.forEachIndexed { index, itemId ->
+                        queries.insertCollectibleSetItem(
+                            set_id = setId,
+                            reference_item_id = itemId,
+                            sequence_order = index.toLong(),
+                        )
+                    }
+                    createdSets.add(newSet.copy(memberItemsCount = confirmedItemIds.size.toLong()))
+                }
+            }
+            createdSets
+        }
+
     override suspend fun applyAllocatedValuationsToPriceHistory(
         setId: String,
         allocatedValues: Map<String, Double>,

@@ -37,6 +37,14 @@ import kotlinx.serialization.Serializable
  * @property countryIds Specific country identifiers this section is associated with.
  * @property countryGroupIds Country group identifiers this section is associated with.
  * @property createdAt Creation timestamp.
+ * @property startDate Optional ISO-8601 start date (e.g. YYYY-MM-DD or YYYY).
+ * @property endDate Optional ISO-8601 end date (e.g. YYYY-MM-DD or YYYY).
+ * @property startDateNum Optional numeric representation of start date (YYYYMMDD).
+ * @property endDateNum Optional numeric representation of end date (YYYYMMDD).
+ * @property effectiveStartDate Optional ISO-8601 effective start date for stamp issues (e.g. YYYY-MM-DD or YYYY).
+ * @property effectiveEndDate Optional ISO-8601 effective end date for stamp issues (e.g. YYYY-MM-DD or YYYY).
+ * @property effectiveStartDateNum Optional numeric representation of effective start date (YYYYMMDD).
+ * @property effectiveEndDateNum Optional numeric representation of effective end date (YYYYMMDD).
  */
 @Serializable
 data class CatalogSectionModel(
@@ -55,6 +63,14 @@ data class CatalogSectionModel(
     val countryIds: List<String> = emptyList(),
     val countryGroupIds: List<String> = emptyList(),
     val createdAt: String? = null,
+    val startDate: String? = null,
+    val endDate: String? = null,
+    val startDateNum: Long? = null,
+    val endDateNum: Long? = null,
+    val effectiveStartDate: String? = null,
+    val effectiveEndDate: String? = null,
+    val effectiveStartDateNum: Long? = null,
+    val effectiveEndDateNum: Long? = null,
 ) {
     companion object {
         const val TYPE_TEMPORAL = "TEMPORAL"

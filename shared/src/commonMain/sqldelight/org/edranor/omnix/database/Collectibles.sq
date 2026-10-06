@@ -135,6 +135,9 @@ CREATE TABLE reference_item_publisher_code (
     reference_item_id TEXT NOT NULL REFERENCES reference_item(id) ON DELETE CASCADE,
     publisher_id TEXT NOT NULL REFERENCES publisher(id) ON DELETE CASCADE,
     code_value TEXT NOT NULL CHECK (length(trim(code_value)) > 0),
+    code_prefix TEXT,
+    code_number REAL,
+    code_suffix TEXT,
     PRIMARY KEY (reference_item_id, publisher_id)
 );
 
@@ -155,6 +158,19 @@ CREATE TABLE reference_item_image (
     sort_order INTEGER NOT NULL DEFAULT 0 CHECK (sort_order >= 0),
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE reference_item_note (
+    id TEXT PRIMARY KEY,
+    reference_item_id TEXT NOT NULL REFERENCES reference_item(id) ON DELETE CASCADE,
+    note_date TEXT NOT NULL,
+    note_date_num INTEGER NOT NULL,
+    title TEXT,
+    content TEXT NOT NULL CHECK (length(trim(content)) > 0),
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_reference_item_note_item ON reference_item_note(reference_item_id, note_date_num DESC);
 
 CREATE TABLE inventory_item_image (
     id TEXT PRIMARY KEY,
@@ -203,6 +219,9 @@ SELECT
     co.display_name AS country_display_name,
     co.display_name AS country_short_name,
     icc.code_value AS catalog_code,
+    icc.code_prefix AS catalog_code_prefix,
+    icc.code_number AS catalog_code_number,
+    icc.code_suffix AS catalog_code_suffix,
     cat.code AS default_catalog_name,
     cat.name AS default_catalog_full_name,
     COALESCE((SELECT GROUP_CONCAT(p.id || '::' || p.name || '::' || ripc.code_value, '|||') FROM reference_item_publisher_code ripc JOIN publisher p ON p.id = ripc.publisher_id WHERE ripc.reference_item_id = c.id), '') AS all_catalogs_string,
@@ -274,6 +293,19 @@ CREATE INDEX idx_inventory_item_reference_item ON inventory_item(reference_item_
 CREATE INDEX idx_inventory_item_status ON inventory_item(status);
 CREATE INDEX idx_inventory_item_acq_date ON inventory_item(acquisition_date_num);
 CREATE INDEX idx_inventory_item_sold_date ON inventory_item(sold_date_num);
+
+CREATE TABLE inventory_item_note (
+    id TEXT PRIMARY KEY,
+    inventory_item_id TEXT NOT NULL REFERENCES inventory_item(id) ON DELETE CASCADE,
+    note_date TEXT NOT NULL,
+    note_date_num INTEGER NOT NULL,
+    title TEXT,
+    content TEXT NOT NULL CHECK (length(trim(content)) > 0),
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_inventory_item_note_item ON inventory_item_note(inventory_item_id, note_date_num DESC);
 
 -- ==============================================================================
 -- 3. PRESENTATION LAYER (The Bolt-On Page Set Engine)
@@ -413,6 +445,9 @@ SELECT
         ''
     ) AS all_inventory_images_string,
     riv.catalog_code,
+    riv.catalog_code_prefix,
+    riv.catalog_code_number,
+    riv.catalog_code_suffix,
     riv.face_value,
     riv.face_value_num,
     riv.issue_date,
@@ -1103,8 +1138,9 @@ getPublisherSummaryById:
 SELECT * FROM publisher_summary_view WHERE id = ?;
 
 insertPublisherCode:
-INSERT OR REPLACE INTO reference_item_publisher_code (reference_item_id, publisher_id, code_value)
-VALUES (?, ?, ?);
+INSERT OR REPLACE INTO reference_item_publisher_code (
+    reference_item_id, publisher_id, code_value, code_prefix, code_number, code_suffix
+) VALUES (?, ?, ?, ?, ?, ?);
 
 deletePublisherCodesForItem:
 DELETE FROM reference_item_publisher_code WHERE reference_item_id = ?;
@@ -1943,6 +1979,14 @@ CREATE TABLE catalog_section (
     code TEXT,
     start_year INTEGER,
     end_year INTEGER,
+    start_date TEXT,
+    end_date TEXT,
+    start_date_num INTEGER CHECK (start_date_num IS NULL OR (start_date_num >= 10000101 AND start_date_num <= 99991231)),
+    end_date_num INTEGER CHECK (end_date_num IS NULL OR (end_date_num >= 10000101 AND end_date_num <= 99991231)),
+    effective_start_date TEXT,
+    effective_end_date TEXT,
+    effective_start_date_num INTEGER CHECK (effective_start_date_num IS NULL OR (effective_start_date_num >= 10000101 AND effective_start_date_num <= 99991231)),
+    effective_end_date_num INTEGER CHECK (effective_end_date_num IS NULL OR (effective_end_date_num >= 10000101 AND effective_end_date_num <= 99991231)),
     sort_order INTEGER NOT NULL DEFAULT 0,
     section_type TEXT NOT NULL DEFAULT 'TEMPORAL' CHECK (section_type IN ('TEMPORAL', 'THEMATIC', 'SPECIALTY', 'CUSTOM')),
     description TEXT,
@@ -1951,6 +1995,8 @@ CREATE TABLE catalog_section (
 );
 
 CREATE INDEX idx_catalog_section_category ON catalog_section(category_id);
+CREATE INDEX idx_catalog_section_date_num ON catalog_section(start_date_num, end_date_num);
+CREATE INDEX idx_catalog_section_eff_date_num ON catalog_section(effective_start_date_num, effective_end_date_num);
 
 CREATE TABLE catalog_section_country (
     section_id TEXT NOT NULL REFERENCES catalog_section(id) ON DELETE CASCADE,
@@ -2068,7 +2114,18 @@ WHERE s.category_id = :categoryId
     OR sc.country_id = :countryId
     OR cgm.country_id = :countryId
   )
-ORDER BY s.sort_order ASC, s.start_year ASC, s.name ASC;
+ORDER BY 
+    CASE 
+        WHEN s.section_type = 'TEMPORAL' OR s.section_type = '' OR s.section_type IS NULL OR s.start_date_num IS NOT NULL OR s.start_year IS NOT NULL THEN 0 
+        ELSE 1 
+    END ASC,
+    CASE 
+        WHEN s.section_type = 'TEMPORAL' OR s.section_type = '' OR s.section_type IS NULL OR s.start_date_num IS NOT NULL OR s.start_year IS NOT NULL THEN 
+            COALESCE(s.start_date_num, CASE WHEN s.start_year >= 1000 AND s.start_year <= 9999 THEN s.start_year * 10000 + 101 ELSE s.start_year END, 99999999)
+        ELSE s.sort_order
+    END ASC,
+    COALESCE(s.end_date_num, CASE WHEN s.end_year >= 1000 AND s.end_year <= 9999 THEN s.end_year * 10000 + 1231 ELSE s.end_year END, 99999999) ASC,
+    s.name ASC;
 
 getCatalogSectionsByCountryGroupAndCategory:
 SELECT DISTINCT s.*
@@ -2082,16 +2139,49 @@ WHERE s.category_id = :categoryId
     OR scg.group_id = :groupId
     OR cgm.group_id = :groupId
   )
-ORDER BY s.sort_order ASC, s.start_year ASC, s.name ASC;
+ORDER BY 
+    CASE 
+        WHEN s.section_type = 'TEMPORAL' OR s.section_type = '' OR s.section_type IS NULL OR s.start_date_num IS NOT NULL OR s.start_year IS NOT NULL THEN 0 
+        ELSE 1 
+    END ASC,
+    CASE 
+        WHEN s.section_type = 'TEMPORAL' OR s.section_type = '' OR s.section_type IS NULL OR s.start_date_num IS NOT NULL OR s.start_year IS NOT NULL THEN 
+            COALESCE(s.start_date_num, CASE WHEN s.start_year >= 1000 AND s.start_year <= 9999 THEN s.start_year * 10000 + 101 ELSE s.start_year END, 99999999)
+        ELSE s.sort_order
+    END ASC,
+    COALESCE(s.end_date_num, CASE WHEN s.end_year >= 1000 AND s.end_year <= 9999 THEN s.end_year * 10000 + 1231 ELSE s.end_year END, 99999999) ASC,
+    s.name ASC;
 
 getCatalogSectionsByCategory:
 SELECT * FROM catalog_section
 WHERE category_id = :categoryId
-ORDER BY sort_order ASC, start_year ASC, name ASC;
+ORDER BY 
+    CASE 
+        WHEN section_type = 'TEMPORAL' OR section_type = '' OR section_type IS NULL OR start_date_num IS NOT NULL OR start_year IS NOT NULL THEN 0 
+        ELSE 1 
+    END ASC,
+    CASE 
+        WHEN section_type = 'TEMPORAL' OR section_type = '' OR section_type IS NULL OR start_date_num IS NOT NULL OR start_year IS NOT NULL THEN 
+            COALESCE(start_date_num, CASE WHEN start_year >= 1000 AND start_year <= 9999 THEN start_year * 10000 + 101 ELSE start_year END, 99999999)
+        ELSE sort_order
+    END ASC,
+    COALESCE(end_date_num, CASE WHEN end_year >= 1000 AND end_year <= 9999 THEN end_year * 10000 + 1231 ELSE end_year END, 99999999) ASC,
+    name ASC;
 
 getAllCatalogSections:
 SELECT * FROM catalog_section
-ORDER BY sort_order ASC, start_year ASC, name ASC;
+ORDER BY 
+    CASE 
+        WHEN section_type = 'TEMPORAL' OR section_type = '' OR section_type IS NULL OR start_date_num IS NOT NULL OR start_year IS NOT NULL THEN 0 
+        ELSE 1 
+    END ASC,
+    CASE 
+        WHEN section_type = 'TEMPORAL' OR section_type = '' OR section_type IS NULL OR start_date_num IS NOT NULL OR start_year IS NOT NULL THEN 
+            COALESCE(start_date_num, CASE WHEN start_year >= 1000 AND start_year <= 9999 THEN start_year * 10000 + 101 ELSE start_year END, 99999999)
+        ELSE sort_order
+    END ASC,
+    COALESCE(end_date_num, CASE WHEN end_year >= 1000 AND end_year <= 9999 THEN end_year * 10000 + 1231 ELSE end_year END, 99999999) ASC,
+    name ASC;
 
 getCatalogSectionById:
 SELECT * FROM catalog_section
@@ -2108,13 +2198,17 @@ WHERE section_id = ?;
 insertCatalogSection:
 INSERT INTO catalog_section (
     id, category_id, name, display_name, code, start_year, end_year,
+    start_date, end_date, start_date_num, end_date_num,
+    effective_start_date, effective_end_date, effective_start_date_num, effective_end_date_num,
     sort_order, section_type, description, applies_to_all_countries
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 updateCatalogSection:
 UPDATE catalog_section
 SET category_id = ?, name = ?, display_name = ?, code = ?, start_year = ?,
-    end_year = ?, sort_order = ?, section_type = ?, description = ?,
+    end_year = ?, start_date = ?, end_date = ?, start_date_num = ?, end_date_num = ?,
+    effective_start_date = ?, effective_end_date = ?, effective_start_date_num = ?, effective_end_date_num = ?,
+    sort_order = ?, section_type = ?, description = ?,
     applies_to_all_countries = ?
 WHERE id = ?;
 
@@ -2260,6 +2354,10 @@ LEFT JOIN (
 WHERE csi.set_id = ?
 ORDER BY
     CASE WHEN ri.catalog_code IS NULL OR trim(ri.catalog_code) = '' THEN 1 ELSE 0 END,
+    COALESCE(ri.catalog_code_prefix, '') ASC,
+    CASE WHEN ri.catalog_code_number IS NULL THEN 1 ELSE 0 END ASC,
+    ri.catalog_code_number ASC,
+    COALESCE(ri.catalog_code_suffix, '') ASC,
     ri.catalog_code ASC,
     csi.sequence_order ASC,
     ri.issue_date_num ASC,
@@ -2346,6 +2444,10 @@ WHERE details IS NOT NULL
   AND CAST(json_extract(details, '$.Series') AS TEXT) = :seriesName
 ORDER BY
     CASE WHEN catalog_code IS NULL OR trim(catalog_code) = '' THEN 1 ELSE 0 END,
+    COALESCE(catalog_code_prefix, '') ASC,
+    CASE WHEN catalog_code_number IS NULL THEN 1 ELSE 0 END ASC,
+    catalog_code_number ASC,
+    COALESCE(catalog_code_suffix, '') ASC,
     catalog_code ASC,
     issue_date_num ASC,
     title ASC;
@@ -2391,6 +2493,10 @@ WHERE issue_date = :issueDate
   AND (country_id = :countryId OR (country_id IS NULL AND :countryId IS NULL))
 ORDER BY
     CASE WHEN catalog_code IS NULL OR trim(catalog_code) = '' THEN 1 ELSE 0 END,
+    COALESCE(catalog_code_prefix, '') ASC,
+    CASE WHEN catalog_code_number IS NULL THEN 1 ELSE 0 END ASC,
+    catalog_code_number ASC,
+    COALESCE(catalog_code_suffix, '') ASC,
     catalog_code ASC,
     issue_date_num ASC,
     title ASC;
@@ -2458,5 +2564,44 @@ SELECT
 FROM reference_item_image rii
 JOIN reference_item_view riv ON riv.id = rii.reference_item_id
 WHERE rii.image_hash IN :imageHashes;
+
+getNotesForReferenceItem:
+SELECT *
+FROM reference_item_note
+WHERE reference_item_id = :referenceItemId
+ORDER BY note_date_num DESC, created_at DESC;
+
+insertReferenceItemNote:
+INSERT OR REPLACE INTO reference_item_note (id, reference_item_id, note_date, note_date_num, title, content, created_at, updated_at)
+VALUES (:id, :reference_item_id, :note_date, :note_date_num, :title, :content, COALESCE(:created_at, CURRENT_TIMESTAMP), CURRENT_TIMESTAMP);
+
+updateReferenceItemNote:
+UPDATE reference_item_note
+SET note_date = ?, note_date_num = ?, title = ?, content = ?, updated_at = CURRENT_TIMESTAMP
+WHERE id = ?;
+
+deleteReferenceItemNote:
+DELETE FROM reference_item_note
+WHERE id = ?;
+
+getNotesForInventoryItem:
+SELECT *
+FROM inventory_item_note
+WHERE inventory_item_id = :inventoryItemId
+ORDER BY note_date_num DESC, created_at DESC;
+
+insertInventoryItemNote:
+INSERT OR REPLACE INTO inventory_item_note (id, inventory_item_id, note_date, note_date_num, title, content, created_at, updated_at)
+VALUES (:id, :inventory_item_id, :note_date, :note_date_num, :title, :content, COALESCE(:created_at, CURRENT_TIMESTAMP), CURRENT_TIMESTAMP);
+
+updateInventoryItemNote:
+UPDATE inventory_item_note
+SET note_date = ?, note_date_num = ?, title = ?, content = ?, updated_at = CURRENT_TIMESTAMP
+WHERE id = ?;
+
+deleteInventoryItemNote:
+DELETE FROM inventory_item_note
+WHERE id = ?;
+
 
 

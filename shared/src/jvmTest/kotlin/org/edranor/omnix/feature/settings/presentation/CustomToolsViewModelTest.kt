@@ -165,6 +165,9 @@ class CustomToolsViewModelTest {
             assertEquals(1, state.tools.size)
             assertEquals("Test Plugin", state.tools[0].name)
             assertEquals("test.py", state.tools[0].arguments)
+            assertEquals(true, state.tools[0].showInRowMenu)
+            assertEquals(false, state.tools[0].showInTableContext)
+            assertEquals(true, state.tools[0].showInDetailContext)
         }
 
     @Test

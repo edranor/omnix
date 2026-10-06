@@ -55,6 +55,38 @@ class CustomToolsManager(
             settingsRepository.upsertSetting(migratedKey, "true")
             return updated
         }
+
+        val contextMigratedKey = "custom_tools_visibility_contexts_migrated_v1"
+        if (list.isNotEmpty() && settingsRepository.getSetting(contextMigratedKey, "false") != "true") {
+            var changed = false
+            val updated =
+                list.map { tool ->
+                    if (tool.id == "builtin_mobile_bridge" || tool.arguments.contains("capture_image.py")) {
+                        changed = true
+                        tool.copy(showInRowMenu = false, showInTableContext = true, showInDetailContext = false)
+                    } else if (tool.id == "builtin_image_indexer") {
+                        changed = true
+                        tool.copy(showInRowMenu = false, showInTableContext = false, showInDetailContext = false)
+                    } else if (tool.id in listOf(
+                            "builtin_british_penny_fix",
+                            "builtin_pre_decimal_converter",
+                            "builtin_image_search",
+                            "builtin_gemini_search",
+                            "builtin_sample_plugin",
+                        )
+                    ) {
+                        changed = true
+                        tool.copy(showInTableContext = true)
+                    } else {
+                        tool
+                    }
+                }
+            if (changed) {
+                saveTools(updated)
+            }
+            settingsRepository.upsertSetting(contextMigratedKey, "true")
+            return updated
+        }
         return list
     }
 

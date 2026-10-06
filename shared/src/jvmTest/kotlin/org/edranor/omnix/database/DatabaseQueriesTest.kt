@@ -1328,9 +1328,9 @@ class DatabaseQueriesTest {
             details = "{}",
         )
 
-        queries.insertPublisherCode("ref_pub_1", "pub_scott", "SC#100")
-        queries.insertPublisherCode("ref_pub_2", "pub_scott", "SC#101")
-        queries.insertPublisherCode("ref_pub_2", "pub_michel", "MI#200")
+        queries.insertPublisherCode("ref_pub_1", "pub_scott", "SC#100", "SC#", 100.0, null)
+        queries.insertPublisherCode("ref_pub_2", "pub_scott", "SC#101", "SC#", 101.0, null)
+        queries.insertPublisherCode("ref_pub_2", "pub_michel", "MI#200", "MI#", 200.0, null)
 
         queries.insertInventoryItem("inv_pub_1", "ref_pub_1", null, "OWNED", "{}", null, null, null, null, null, null, null)
         queries.insertInventoryItem("inv_pub_2", "ref_pub_2", null, "WANTED", "{}", null, null, null, null, null, null, null)
@@ -1513,5 +1513,179 @@ class DatabaseQueriesTest {
         assertEquals(50.0, inTransitSummary.unrealized_gain_loss)
         kotlin.test.assertNull(inTransitSummary.sold_price)
         kotlin.test.assertNull(inTransitSummary.realized_gain_loss)
+    }
+
+    @Test
+    fun testReferenceItemNotesCRUDAndOrdering() {
+        queries.insertReferenceItem(
+            id = "ref_note_1",
+            data_source_id = "src1",
+            data_source_item_id = "rn1",
+            category_id = "stamps",
+            country_id = null,
+            title = "Reference Note Stamp",
+            issue_year = 2024,
+            issue_date = "2024-01-01",
+            issue_date_num = 20240101L,
+            face_value = "10p",
+            face_value_num = 0.10,
+            denomination_id = null,
+            details = "{}",
+        )
+
+        // Insert first note (older)
+        queries.insertReferenceItemNote(
+            id = "note_1",
+            reference_item_id = "ref_note_1",
+            note_date = "2024-01-15",
+            note_date_num = 20240115L,
+            title = "First Note",
+            content = "Acquisition research",
+            created_at = "2024-01-15 10:00:00",
+        )
+
+        // Insert second note (newer)
+        queries.insertReferenceItemNote(
+            id = "note_2",
+            reference_item_id = "ref_note_1",
+            note_date = "2024-06-20",
+            note_date_num = 20240620L,
+            title = null,
+            content = "Mid year valuation check",
+            created_at = "2024-06-20 10:00:00",
+        )
+
+        val notes = queries.getNotesForReferenceItem("ref_note_1").executeAsList()
+        assertEquals(2, notes.size)
+        // Reverse-chronological order: note_2 first, then note_1
+        assertEquals("note_2", notes[0].id)
+        assertEquals("2024-06-20", notes[0].note_date)
+        kotlin.test.assertNull(notes[0].title)
+        assertEquals("Mid year valuation check", notes[0].content)
+
+        assertEquals("note_1", notes[1].id)
+        assertEquals("2024-01-15", notes[1].note_date)
+        assertEquals("First Note", notes[1].title)
+
+        // Update note_1
+        queries.updateReferenceItemNote(
+            note_date = "2024-01-16",
+            note_date_num = 20240116L,
+            title = "Updated First Note",
+            content = "Updated research findings",
+            id = "note_1",
+        )
+        val updatedNotes = queries.getNotesForReferenceItem("ref_note_1").executeAsList()
+        val updatedNote1 = updatedNotes.first { it.id == "note_1" }
+        assertEquals("Updated First Note", updatedNote1.title)
+        assertEquals("Updated research findings", updatedNote1.content)
+        assertEquals(20240116L, updatedNote1.note_date_num)
+
+        // Delete note_2
+        queries.deleteReferenceItemNote("note_2")
+        val remainingNotes = queries.getNotesForReferenceItem("ref_note_1").executeAsList()
+        assertEquals(1, remainingNotes.size)
+        assertEquals("note_1", remainingNotes[0].id)
+    }
+
+    @Test
+    fun testReferenceItemNotesCascadeDelete() {
+        driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+        queries.insertCategory("cat_cascade", "code_cascade", "Cascade Cat", "[]", "[]", null)
+        queries.insertDataSource("ds_cascade", "DS Cascade", "dsc")
+        queries.insertReferenceItem(
+            id = "ref_cascade",
+            data_source_id = "ds_cascade",
+            data_source_item_id = "rc1",
+            category_id = "cat_cascade",
+            country_id = null,
+            title = "Cascade Reference",
+            issue_year = 2024,
+            issue_date = "2024-01-01",
+            issue_date_num = 20240101L,
+            face_value = "5p",
+            face_value_num = 0.05,
+            denomination_id = null,
+            details = "{}",
+        )
+        queries.insertReferenceItemNote(
+            id = "note_cascade_1",
+            reference_item_id = "ref_cascade",
+            note_date = "2024-03-01",
+            note_date_num = 20240301L,
+            title = "Will cascade",
+            content = "This note should be deleted when ref_cascade is deleted",
+            created_at = null,
+        )
+        assertEquals(1, queries.getNotesForReferenceItem("ref_cascade").executeAsList().size)
+
+        // Delete the parent reference item
+        queries.deleteReferenceItem("ref_cascade")
+        assertEquals(0, queries.getNotesForReferenceItem("ref_cascade").executeAsList().size)
+    }
+
+    @Test
+    fun testInventoryItemNotesCRUDAndCascadeDelete() {
+        driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+        queries.insertCategory("cat_inv_notes", "code_inv_notes", "Inv Notes Cat", "[]", "[]", null)
+        queries.insertDataSource("ds_inv_notes", "DS Inv Notes", "dsin")
+        queries.insertReferenceItem(
+            id = "ref_inv_parent",
+            data_source_id = "ds_inv_notes",
+            data_source_item_id = "rip1",
+            category_id = "cat_inv_notes",
+            country_id = null,
+            title = "Parent Item",
+            issue_year = 2024,
+            issue_date = "2024-01-01",
+            issue_date_num = 20240101L,
+            face_value = "5p",
+            face_value_num = 0.05,
+            denomination_id = null,
+            details = "{}",
+        )
+        queries.insertInventoryItem(
+            id = "inv_specimen_1",
+            reference_item_id = "ref_inv_parent",
+            condition_id = null,
+            status = "OWNED",
+            acquisition_date = "2024-02-01",
+            acquisition_date_num = 20240201L,
+            acquired_from = "Auction House",
+            sold_date = null,
+            sold_date_num = null,
+            sold_to = null,
+            disposition_notes = null,
+            custom_attributes = "{}",
+        )
+
+        queries.insertInventoryItemNote(
+            id = "inv_note_1",
+            inventory_item_id = "inv_specimen_1",
+            note_date = "2024-02-10",
+            note_date_num = 20240210L,
+            title = "Certificate verified",
+            content = "BPA certificate checked",
+            created_at = null,
+        )
+        queries.insertInventoryItemNote(
+            id = "inv_note_2",
+            inventory_item_id = "inv_specimen_1",
+            note_date = "2024-05-15",
+            note_date_num = 20240515L,
+            title = "Hingeless mount",
+            content = "Moved to new Lindner album page",
+            created_at = null,
+        )
+
+        val invNotes = queries.getNotesForInventoryItem("inv_specimen_1").executeAsList()
+        assertEquals(2, invNotes.size)
+        // Reverse-chronological order: inv_note_2 first
+        assertEquals("inv_note_2", invNotes[0].id)
+        assertEquals("inv_note_1", invNotes[1].id)
+
+        // Delete parent inventory item
+        queries.deleteInventoryItem("inv_specimen_1")
+        assertEquals(0, queries.getNotesForInventoryItem("inv_specimen_1").executeAsList().size)
     }
 }

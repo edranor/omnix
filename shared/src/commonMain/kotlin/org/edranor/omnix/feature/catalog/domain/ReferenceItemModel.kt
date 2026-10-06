@@ -25,12 +25,18 @@ import kotlinx.serialization.Serializable
  * @property code The catalog code.
  * @property name The name of the catalog.
  * @property value The value/ID within that catalog.
+ * @property prefix Extracted alphabetical prefix of the catalog number (e.g. 'SG ').
+ * @property number Extracted numeric value of the catalog number (e.g. 516.0).
+ * @property suffix Extracted alphabetical/symbol suffix of the catalog number (e.g. 'a').
  */
 @Serializable
 data class CatalogReference(
     val code: String,
     val name: String,
     val value: String,
+    val prefix: String? = null,
+    val number: Double? = null,
+    val suffix: String? = null,
 )
 
 /**
@@ -62,6 +68,9 @@ data class CatalogReference(
  * @property overprintRootSourceId The source ID of the overprint root item.
  * @property overprintRootSourceRef The source reference of the overprint root item, if applicable.
  * @property catalogCode The primary catalog code for this item.
+ * @property catalogCodePrefix The prefix component of the primary catalog code (e.g. "GB").
+ * @property catalogCodeNumber The numeric component of the primary catalog code for natural ordering (e.g. 1142.0).
+ * @property catalogCodeSuffix The suffix qualifier of the primary catalog code (e.g. "a").
  * @property defaultCatalogName The name of the default catalog.
  * @property defaultCatalogFullName The full name of the default catalog.
  * @property sourceCode The primary source code for this item.
@@ -112,6 +121,9 @@ data class ReferenceItemModel(
     @kotlinx.serialization.json.JsonNames("overprintRootSourceRef")
     val overprintRootDataSourceItemId: String? = null,
     val catalogCode: String? = null,
+    val catalogCodePrefix: String? = null,
+    val catalogCodeNumber: Double? = null,
+    val catalogCodeSuffix: String? = null,
     val defaultCatalogName: String? = null,
     val defaultCatalogFullName: String? = null,
     @kotlinx.serialization.json.JsonNames("sourceCode")

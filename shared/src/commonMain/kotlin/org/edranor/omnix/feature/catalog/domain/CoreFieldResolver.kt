@@ -32,6 +32,10 @@ object CoreFieldResolver {
             "country.short_name", "country.display_name", "country short name", "country display name" ->
                 item.countryDisplayName ?: item.countryShortName
             "catalog_code", "catalog ref", "catalog code", "catalog", "catalog_ref" -> item.catalogCode
+            "catalog_code_prefix", "catalog prefix", "cat_ref_prefix", "cat ref prefix", "prefix" -> item.catalogCodePrefix
+            "catalog_code_number", "catalog number", "cat_ref_code", "cat_ref_number", "cat ref number", "number" ->
+                item.catalogCodeNumber?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() }
+            "catalog_code_suffix", "catalog suffix", "cat_ref_suffix", "cat ref suffix", "suffix" -> item.catalogCodeSuffix
             "issued", "issue_date", "issue date", "date" -> item.issueDate
             "issue_year", "issue year", "year" -> item.issueYear?.toString()
             "title" -> item.title

@@ -996,6 +996,73 @@ class ItemDetailsViewModelTest {
         }
 
     @Test
+    fun testExecuteTool_whenCancelled_resetsRunningToolName() =
+        runTest {
+            val item =
+                ReferenceItemModel(
+                    id = "item_cancel_test",
+                    title = "Test Stamp",
+                )
+            referenceItemsRepository.insertReferenceItem(item)
+
+            val fakeTool =
+                org.edranor.omnix.core.domain.tools.CustomTool(
+                    id = "builtin_gemini_search",
+                    name = "Gemini AI Stamp Identifier",
+                    type = org.edranor.omnix.core.domain.tools.CustomToolType.LOCAL_PLUGIN,
+                    path = "gemini_search_bridge.py",
+                    arguments = "",
+                )
+
+            val mockExecutor =
+                object : org.edranor.omnix.feature.catalog.domain.ToolExecutor(org.edranor.omnix.core.utils.ExternalToolsLauncher()) {
+                    override suspend fun execute(
+                        tool: org.edranor.omnix.core.domain.tools.CustomTool,
+                        item: ReferenceItemModel,
+                    ): org.edranor.omnix.core.domain.tools.PluginResponse {
+                        return org.edranor.omnix.core.domain.tools.PluginResponse(
+                            success = false,
+                            errorMessage = "AI identification cancelled by user.",
+                        )
+                    }
+                }
+
+            val settings = com.russhwolf.settings.MapSettings()
+            val settingsRepository = org.edranor.omnix.data.repository.SettingsRepository(settings)
+            val customVm =
+                ItemDetailsViewModel(
+                    referenceItemsRepository = referenceItemsRepository,
+                    categoriesRepository = categoriesRepository,
+                    dataSourcesRepository = dataSourcesRepository,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            org.edranor.omnix.data.repository.DatabaseSettingsRepository(database, testDispatcher),
+                            settingsRepository,
+                        ),
+                    executeToolUseCase =
+                        org.edranor.omnix.feature.catalog.domain.usecase.ExecuteToolUseCase(
+                            mockExecutor,
+                            referenceItemsRepository,
+                            null,
+                        ),
+                )
+
+            customVm.processIntent(ItemDetailsViewModel.Intent.LoadItem("item_cancel_test"))
+            advanceUntilIdle()
+
+            assertEquals(null, customVm.state.value.runningToolName)
+
+            customVm.processIntent(ItemDetailsViewModel.Intent.ExecuteTool(fakeTool))
+            advanceUntilIdle()
+
+            // After execution finishes (even on cancellation / error), runningToolName must be null
+            assertEquals(null, customVm.state.value.runningToolName)
+            assertFalse(customVm.state.value.showAiIdentificationDialog)
+
+            customVm.viewModelScope.cancel()
+        }
+
+    @Test
     fun testLoadItem_populatesParentSetsAndAllocatedValues() =
         runTest {
             val settings = com.russhwolf.settings.MapSettings()
