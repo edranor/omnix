@@ -224,4 +224,78 @@ class BulkImageImportUseCaseTest {
             assertEquals(1, images.size)
             assertEquals("front", images[0].original_filename)
         }
+
+    @Test
+    fun `test processImageWithResult returns IMPORTED for newly added image`() =
+        runBlocking {
+            val result = useCase.processImageWithResult("Colnect-12345-front.jpg", byteArrayOf(1, 2, 3))
+            assertEquals(ImageImportOutcome.IMPORTED, result.outcome)
+            assertEquals("Imported successfully", result.message)
+
+            val images = database.collectiblesQueries.getImagesForReferenceItem("ITEM-1").executeAsList()
+            assertEquals(1, images.size)
+        }
+
+    @Test
+    fun `test processImageWithResult returns UPDATED when REPLACE conflict resolution is chosen`() =
+        runBlocking {
+            // Initial insert
+            useCase.processImageWithResult("Colnect-12345-front.jpg", byteArrayOf(1, 2, 3))
+
+            // Replace
+            val updateResult =
+                useCase.processImageWithResult(
+                    "Colnect-12345-front.jpg",
+                    byteArrayOf(4, 5, 6),
+                    ImportConflictResolution.REPLACE,
+                )
+            assertEquals(ImageImportOutcome.UPDATED, updateResult.outcome)
+            assertEquals("Updated existing image", updateResult.message)
+
+            val updatedDataImage = database.collectiblesQueries.getImageByOriginalFilename("ITEM-1", "front").executeAsOneOrNull()
+            assertNotNull(updatedDataImage)
+            val updatedData = database.collectiblesQueries.getReferenceItemImageBlob(updatedDataImage.id).executeAsOneOrNull()
+            assertEquals(4.toByte(), updatedData?.get(0))
+        }
+
+    @Test
+    fun `test processImageWithResult returns SKIPPED_DUPLICATE when IGNORE conflict resolution is chosen`() =
+        runBlocking {
+            // Initial insert
+            useCase.processImageWithResult("Colnect-12345-front.jpg", byteArrayOf(1, 2, 3))
+
+            // Attempt duplicate with IGNORE
+            val duplicateResult =
+                useCase.processImageWithResult(
+                    "Colnect-12345-front.jpg",
+                    byteArrayOf(7, 8, 9),
+                    ImportConflictResolution.IGNORE,
+                )
+            assertEquals(ImageImportOutcome.SKIPPED_DUPLICATE, duplicateResult.outcome)
+            assertEquals("Skipped (already exists)", duplicateResult.message)
+        }
+
+    @Test
+    fun `test processImageWithResult returns UNMATCHED_REF when item does not exist`() =
+        runBlocking {
+            val result = useCase.processImageWithResult("Colnect-99999-front.jpg", byteArrayOf(1))
+            assertEquals(ImageImportOutcome.UNMATCHED_REF, result.outcome)
+            assertEquals("Item with matching ref not found for '99999-front'", result.message)
+        }
+
+    @Test
+    fun `test processImageWithResult returns FAILED on format errors or unknown sources`() =
+        runBlocking {
+            val invalidNameResult = useCase.processImageWithResult("no_hyphen.jpg", byteArrayOf(1))
+            assertEquals(ImageImportOutcome.FAILED, invalidNameResult.outcome)
+            assertEquals("Invalid filename format (no hyphens)", invalidNameResult.message)
+
+            val noExtResult = useCase.processImageWithResult("Colnect-12345", byteArrayOf(1))
+            assertEquals(ImageImportOutcome.FAILED, noExtResult.outcome)
+            assertEquals("Invalid filename format (no extension)", noExtResult.message)
+
+            val unknownSourceResult = useCase.processImageWithResult("UnknownSource-12345-front.jpg", byteArrayOf(1))
+            assertEquals(ImageImportOutcome.FAILED, unknownSourceResult.outcome)
+            assertEquals("Data source 'UnknownSource' not found", unknownSourceResult.message)
+        }
 }

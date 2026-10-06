@@ -319,11 +319,12 @@ fun FrameWindowScope.DesktopApp(
                     )
                 }
 
+                var customImportDirectory by remember { mutableStateOf<String?>(null) }
                 if (showImportDialog) {
-                    val importLocation = appOrchestrator.getImportLocation()
+                    val activeImportLocation = customImportDirectory ?: appOrchestrator.getImportLocation()
                     val files =
-                        remember(showImportDialog) {
-                            appOrchestrator.getAvailableImportFiles()
+                        remember(activeImportLocation, showImportDialog) {
+                            appOrchestrator.getAvailableImportFiles(activeImportLocation)
                         }
                     val customScriptsList =
                         remember(showImportDialog) {
@@ -332,16 +333,25 @@ fun FrameWindowScope.DesktopApp(
                     SelectFileDialog(
                         title = "Select Data File to Import",
                         availableFiles = files,
-                        directoryPath = importLocation,
+                        directoryPath = activeImportLocation,
                         customScripts = customScriptsList,
+                        onBrowseDirectory = {
+                            appOrchestrator.handleDirectorySelection(
+                                title = "Select Import Folder",
+                                currentDir = activeImportLocation,
+                            ) { selectedPath ->
+                                customImportDirectory = selectedPath
+                            }
+                        },
                         onDismiss = { showImportDialog = false },
                         onFileSelected = { selectedFiles, selectedScriptId ->
                             showImportDialog = false
                             importProgress = Triple(1, selectedFiles.size, selectedFiles.firstOrNull() ?: "")
                             scope.launch(Dispatchers.IO) {
                                 importOrchestrator.runImport(
-                                    selectedFiles,
-                                    selectedScriptId,
+                                    selectedFiles = selectedFiles,
+                                    selectedCustomScriptId = selectedScriptId,
+                                    directory = activeImportLocation,
                                     onProgress = { current, total, fileName ->
                                         javax.swing.SwingUtilities.invokeLater {
                                             importProgress = Triple(current, total, fileName)

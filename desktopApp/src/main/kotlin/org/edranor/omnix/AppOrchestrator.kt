@@ -190,10 +190,11 @@ class AppOrchestrator(
     /**
      * Scans the import location for supported CSV and JSON import data files.
      *
+     * @param directoryPath Directory to scan for import files. Defaults to [getImportLocation].
      * @return List of filenames available for import.
      */
-    fun getAvailableImportFiles(): List<String> {
-        val importDir = File(getImportLocation())
+    fun getAvailableImportFiles(directoryPath: String = getImportLocation()): List<String> {
+        val importDir = File(directoryPath)
         return org.edranor.omnix.feature.catalog.domain.BulkImportFileFilter.resolveAvailableDataFiles(importDir)
     }
 

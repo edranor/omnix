@@ -48,8 +48,9 @@ While Omnix includes extensive automated unit tests (~1,500 tests) covering doma
 ### - [ ] Step 2: Import CSV
 - **Actions**:
   1. Open menu: `File -> Import Data` or click the Import CSV button.
-  2. Select Colnect CSV files for UK Stamps 1937 and 1938.
-  3. Click `Import`.
+  2. Verify the dialog shows the default import directory path and includes a `Browse...` button to choose an alternate directory if desired.
+  3. Select Colnect CSV files for UK Stamps 1937 and 1938.
+  4. Click `Import`.
 - **Expected Results**:
   - [ ] The import dialog completes and displays 'Successfully imported 39 items into your collection'.
   - [ ] Main Catalog screen updates immediately without requiring an application restart.
@@ -61,9 +62,12 @@ While Omnix includes extensive automated unit tests (~1,500 tests) covering doma
 ### - [ ] Step 3: Import Images
 - **Actions**:
   1. Open main menu and select `Database -> IMPORT & EXPORT -> Bulk Import Images...`.
-  2. Select folder containing images for UK Stamps 1937 and 1938 and then click Import on import screen.
-  3. Wait for import to finish and click Close. It is normal to see 'Item with matching ref not found' errors.
+  2. Select folder containing images for UK Stamps 1937 and 1938 and click Import on import screen.
+  3. Observe the real-time progress bar and item counter (`Importing images: X of Y (Z%)`) as files are processed.
+  4. Wait for import to finish and click Close. It is normal to see unmatched references (`🔍`) or skipped duplicates (`⏭️`) without flagging them as errors.
 - **Expected Results**:
+  - [ ] Live progress bar and completion percentage update smoothly during import.
+  - [ ] Completion summary accurately reports counts of imported, updated, duplicate, unmatched, and error files.
   - [ ] Image thumbnails display images for the imported items.
 
 ---

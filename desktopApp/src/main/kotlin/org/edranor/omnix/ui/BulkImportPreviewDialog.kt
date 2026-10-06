@@ -46,6 +46,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
@@ -65,11 +66,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.edranor.omnix.feature.catalog.domain.BulkImageImportUseCase
+import org.edranor.omnix.feature.catalog.domain.ImageImportOutcome
 import org.edranor.omnix.feature.catalog.domain.ImportConflictResolution
 import org.edranor.omnix.ui.components.pageUpDownScroll
 import java.io.File
@@ -84,10 +84,19 @@ enum class ImportStatus {
     /** The file is currently being processed and imported. */
     PROCESSING,
 
-    /** The file was successfully imported into the catalog database. */
-    SUCCESS,
+    /** The file was successfully imported into the catalog database as a new image. */
+    IMPORTED,
 
-    /** The file failed to import or could not be matched with a reference item. */
+    /** The file successfully replaced an existing image. */
+    UPDATED,
+
+    /** The image already exists and was skipped (conflict resolution is IGNORE). */
+    SKIPPED_DUPLICATE,
+
+    /** The image source reference could not be matched to an existing catalog item. */
+    UNMATCHED_REF,
+
+    /** The file failed to import due to a format or I/O error. */
     FAILED,
 }
 
@@ -127,13 +136,14 @@ fun BulkImportPreviewDialog(
     var hasProcessedAny by remember { mutableStateOf(false) }
     var conflictResolution by remember { mutableStateOf(ImportConflictResolution.IGNORE) }
     val coroutineScope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
 
     Dialog(
         onDismissRequest = { onDismiss(hasProcessedAny) },
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
-            modifier = Modifier.width(600.dp).height(500.dp),
+            modifier = Modifier.width(600.dp).height(520.dp),
             shape = MaterialTheme.shapes.medium,
             color = MaterialTheme.colorScheme.surface,
         ) {
@@ -144,20 +154,77 @@ fun BulkImportPreviewDialog(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(12.dp))
+
+                if (isProcessing) {
+                    val processedCount =
+                        importFiles.count {
+                            it.status != ImportStatus.PENDING && it.status != ImportStatus.PROCESSING
+                        }
+                    val progress = if (importFiles.isNotEmpty()) processedCount.toFloat() / importFiles.size else 0f
+                    Column(modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Importing images: $processedCount of ${importFiles.size}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "${(progress * 100).toInt()}%",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        LinearProgressIndicator(
+                            progress = { progress },
+                            modifier = Modifier.fillMaxWidth().height(6.dp),
+                        )
+                    }
+                }
 
                 if (isFinished) {
+                    val importedCount = importFiles.count { it.status == ImportStatus.IMPORTED }
+                    val updatedCount = importFiles.count { it.status == ImportStatus.UPDATED }
+                    val duplicateCount = importFiles.count { it.status == ImportStatus.SKIPPED_DUPLICATE }
+                    val unmatchedCount = importFiles.count { it.status == ImportStatus.UNMATCHED_REF }
                     val failedCount = importFiles.count { it.status == ImportStatus.FAILED }
-                    Text(
-                        text = "${files.size} files processed with $failedCount errors.",
-                        color = if (failedCount > 0) MaterialTheme.colorScheme.error else org.edranor.omnix.theme.SuccessGreen,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Column(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                        val titleText =
+                            if (failedCount > 0) {
+                                "Import completed with $failedCount error${if (failedCount > 1) "s" else ""}."
+                            } else {
+                                "Import completed."
+                            }
+                        Text(
+                            text = titleText,
+                            color = if (failedCount > 0) MaterialTheme.colorScheme.error else org.edranor.omnix.theme.SuccessGreen,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        val parts = mutableListOf<String>()
+                        parts.add("$importedCount imported")
+                        if (updatedCount > 0) parts.add("$updatedCount updated")
+                        if (duplicateCount > 0) parts.add("$duplicateCount duplicate${if (duplicateCount > 1) "s" else ""} skipped")
+                        if (unmatchedCount > 0) parts.add("$unmatchedCount unmatched")
+                        if (failedCount > 0) parts.add("$failedCount failed")
+                        Text(
+                            text = "${importFiles.size} files processed (${parts.joinToString(", ")}).",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
                 }
 
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    val listState = rememberLazyListState()
                     LazyColumn(
                         state = listState,
                         modifier =
@@ -173,7 +240,7 @@ fun BulkImportPreviewDialog(
                                 Box(modifier = Modifier.size(24.dp), contentAlignment = Alignment.Center) {
                                     when (importFile.status) {
                                         ImportStatus.PENDING -> {
-                                            Box(modifier = Modifier.size(12.dp).background(Color.Gray, CircleShape))
+                                            Box(modifier = Modifier.size(10.dp).background(Color.Gray.copy(alpha = 0.5f), CircleShape))
                                         }
                                         ImportStatus.PROCESSING -> {
                                             CircularProgressIndicator(
@@ -182,8 +249,17 @@ fun BulkImportPreviewDialog(
                                                 strokeWidth = 2.dp,
                                             )
                                         }
-                                        ImportStatus.SUCCESS -> {
+                                        ImportStatus.IMPORTED -> {
                                             Text("✅")
+                                        }
+                                        ImportStatus.UPDATED -> {
+                                            Text("🔄")
+                                        }
+                                        ImportStatus.SKIPPED_DUPLICATE -> {
+                                            Text("⏭️")
+                                        }
+                                        ImportStatus.UNMATCHED_REF -> {
+                                            Text("🔍")
                                         }
                                         ImportStatus.FAILED -> {
                                             Text("❌")
@@ -194,8 +270,14 @@ fun BulkImportPreviewDialog(
 
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(importFile.file.name, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
-                                    importFile.reason?.let {
-                                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                                    importFile.reason?.let { reasonText ->
+                                        val reasonColor =
+                                            when (importFile.status) {
+                                                ImportStatus.FAILED -> MaterialTheme.colorScheme.error
+                                                ImportStatus.UPDATED -> MaterialTheme.colorScheme.primary
+                                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                            }
+                                        Text(reasonText, color = reasonColor, style = MaterialTheme.typography.bodySmall)
                                     }
                                 }
                             }
@@ -246,50 +328,75 @@ fun BulkImportPreviewDialog(
                             Button(onClick = {
                                 isProcessing = true
                                 coroutineScope.launch {
-                                    importFiles.map { importFile ->
-                                        async(Dispatchers.Default) {
-                                            importFile.status = ImportStatus.PROCESSING
-                                            val ext = importFile.file.extension.lowercase()
-                                            if (ext !in listOf("jpg", "jpeg", "png", "webp")) {
-                                                importFile.status = ImportStatus.FAILED
-                                                importFile.reason = "Unsupported file extension: $ext"
-                                                return@async
-                                            }
+                                    for ((index, importFile) in importFiles.withIndex()) {
+                                        importFile.status = ImportStatus.PROCESSING
+                                        try {
+                                            listState.scrollToItem(index)
+                                        } catch (_: Exception) {
+                                        }
 
-                                            val bytes =
-                                                withContext(Dispatchers.IO) {
-                                                    try {
-                                                        importFile.file.readBytes()
-                                                    } catch (e: Exception) {
-                                                        null
-                                                    }
+                                        val ext = importFile.file.extension.lowercase()
+                                        if (ext !in listOf("jpg", "jpeg", "png", "webp")) {
+                                            importFile.status = ImportStatus.FAILED
+                                            importFile.reason = "Unsupported file extension: $ext"
+                                            continue
+                                        }
+
+                                        val bytes =
+                                            withContext(Dispatchers.IO) {
+                                                try {
+                                                    importFile.file.readBytes()
+                                                } catch (e: Exception) {
+                                                    null
                                                 }
-
-                                            if (bytes == null) {
-                                                importFile.status = ImportStatus.FAILED
-                                                importFile.reason = "Failed to read file"
-                                                return@async
                                             }
 
-                                            val errorReason = useCase.processImage(importFile.file.name, bytes, conflictResolution)
-                                            if (errorReason == null) {
-                                                importFile.status = ImportStatus.SUCCESS
-                                            } else {
+                                        if (bytes == null) {
+                                            importFile.status = ImportStatus.FAILED
+                                            importFile.reason = "Failed to read file"
+                                            continue
+                                        }
+
+                                        val result = useCase.processImageWithResult(importFile.file.name, bytes, conflictResolution)
+                                        when (result.outcome) {
+                                            ImageImportOutcome.IMPORTED -> {
+                                                importFile.status = ImportStatus.IMPORTED
+                                                importFile.reason = null
+                                            }
+                                            ImageImportOutcome.UPDATED -> {
+                                                importFile.status = ImportStatus.UPDATED
+                                                importFile.reason = "Updated"
+                                            }
+                                            ImageImportOutcome.SKIPPED_DUPLICATE -> {
+                                                importFile.status = ImportStatus.SKIPPED_DUPLICATE
+                                                importFile.reason = result.message ?: "Duplicate (already exists)"
+                                            }
+                                            ImageImportOutcome.UNMATCHED_REF -> {
+                                                importFile.status = ImportStatus.UNMATCHED_REF
+                                                importFile.reason = result.message ?: "Unmatched reference"
+                                            }
+                                            ImageImportOutcome.FAILED -> {
                                                 importFile.status = ImportStatus.FAILED
-                                                importFile.reason = errorReason
+                                                importFile.reason = result.message ?: "Failed"
                                             }
                                         }
-                                    }.awaitAll()
+                                    }
                                     val eventBus = org.koin.core.context.GlobalContext.getOrNull()?.getOrNull<org.edranor.omnix.core.events.OmnixEventBus>()
+                                    val successCount =
+                                        importFiles.count {
+                                            it.status == ImportStatus.IMPORTED || it.status == ImportStatus.UPDATED
+                                        }
                                     eventBus?.emit(
                                         org.edranor.omnix.core.events.OmnixEvent.BulkImagesImported(
                                             totalImagesCount = importFiles.size,
-                                            matchedItemsCount = importFiles.count { it.status == ImportStatus.SUCCESS },
+                                            matchedItemsCount = successCount,
                                         ),
                                     )
+                                    if (successCount > 0) {
+                                        hasProcessedAny = true
+                                    }
                                     isProcessing = false
                                     isFinished = true
-                                    hasProcessedAny = true
                                 }
                             }) {
                                 Text("Import")

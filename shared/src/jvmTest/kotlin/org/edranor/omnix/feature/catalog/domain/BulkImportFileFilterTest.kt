@@ -189,4 +189,16 @@ class BulkImportFileFilterTest {
         val files = BulkImportFileFilter.resolveAvailableDatabaseFiles(folder)
         assertEquals(listOf("Alpha.db", "beta.db", "zebra.db"), files)
     }
+
+    @Test
+    fun testResolveAvailableDataFilesFromCustomDirectory() {
+        val customOverrideFolder = tempFolder.newFolder("custom_user_folder")
+        File(customOverrideFolder, "stamps_2026.csv").createNewFile()
+        File(customOverrideFolder, "coins_backup.json").createNewFile()
+        File(customOverrideFolder, "image.png").createNewFile()
+        File(customOverrideFolder, "notes.doc").createNewFile()
+
+        val files = BulkImportFileFilter.resolveAvailableDataFiles(customOverrideFolder)
+        assertEquals(listOf("coins_backup.json", "stamps_2026.csv"), files)
+    }
 }

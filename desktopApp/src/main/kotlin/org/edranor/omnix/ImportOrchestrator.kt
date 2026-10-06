@@ -30,6 +30,7 @@ class ImportOrchestrator(
      *
      * @param selectedFiles List of filenames in the transfer directory to import.
      * @param selectedCustomScriptId Optional database ID of a custom script to use for processing.
+     * @param directory Directory where the selected files are located. Defaults to [transferDir].
      * @param onProgress Callback receiving current file index (1-based), total count, and current file name.
      * @param onComplete Callback receiving the total imported count and any extracted application settings.
      */
@@ -37,6 +38,7 @@ class ImportOrchestrator(
     suspend fun runImport(
         selectedFiles: List<String>,
         selectedCustomScriptId: Long? = null,
+        directory: String = transferDir,
         onProgress: (current: Int, total: Int, fileName: String) -> Unit = { _, _, _ -> },
         onComplete: (Int, Map<String, String>) -> Unit,
     ) {
@@ -47,7 +49,7 @@ class ImportOrchestrator(
         try {
             for ((index, selectedFile) in selectedFiles.withIndex()) {
                 onProgress(index + 1, totalFiles, selectedFile)
-                val filePath = File(transferDir, selectedFile).absolutePath
+                val filePath = File(directory, selectedFile).absolutePath
                 val file = File(filePath)
                 var result: org.edranor.omnix.importer.ImportResult? = null
                 if (file.exists()) {

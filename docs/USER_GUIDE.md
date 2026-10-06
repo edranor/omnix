@@ -151,6 +151,7 @@ Omnix provides several pathways to bring collection data into your catalog:
 1. **Colnect Imports**:
    - On [Colnect](https://colnect.com), navigate to your category and export your list (or want list) as a CSV file.
    - In Omnix, place the CSV in your Imports folder (`~/Documents/Omnix/Data/Imports/`) or open **Database > Import Data...**.
+   - **Custom Folder Override**: While the import dialog defaults to your standard Imports folder, you can click **Browse...** (or **Choose Folder...** if empty) to select and import files from any custom directory on your system.
    - Omnix automatically parses Colnect headers, creating reference items, countries, categories, and catalog codes with full metadata.
    - **Multi-Selection**: When selecting files from the import list, you can click individual files to toggle them, **Shift+Click** to select a contiguous range of years or batches (e.g. *GB 1937* through *GB 1952*), or **Ctrl/Cmd+Click** to toggle specific items.
 
@@ -165,7 +166,10 @@ Omnix provides several pathways to bring collection data into your catalog:
 High-resolution photos can be attached to any item:
 - **Drag and Drop (Desktop)**: Drag image files directly from your computer file manager and drop them onto any item card in Gallery view, row in Table view, or the image area in Item Details.
 - **Single Item**: Open the item's detail view, click the photo placeholder or **Add Photo**, and select an image file from your computer.
-- **Bulk Image Import**: If you have a folder of downloaded or scanned specimen photos named following the data source pattern `<source_name>-<source_ref>-<original_filename>.<ext>` (e.g. `colnect-12345678-front.jpg`), open **Database > Bulk Import Images...**. Omnix will scan the folder and automatically match and link each photo to its corresponding item in your database.
+- **Bulk Image Import**: If you have a folder of downloaded or scanned specimen photos named following the data source pattern `<source_name>-<source_ref>-<original_filename>.<ext>` (e.g. `colnect-12345678-front.jpg`), open **Database > Bulk Import Images...**.
+  - **Conflict Options**: Choose between **Ignore** (preserves existing photos when duplicates are encountered) or **Replace** (updates existing photo binaries with incoming files).
+  - **Real-Time Progress**: An integrated progress bar and item counter (`X of Y (Z%)`) track the import live as images are processed.
+  - **Clear Outcome Reporting**: Rather than treating unmatched items or skipped duplicates as errors, each file displays its exact outcome: `✅` **Imported**, `🔄` **Updated**, `⏭️` **Duplicate (skipped)**, `🔍` **Unmatched reference**, or `❌` **Error**. A comprehensive summary displays the final count breakdown upon completion.
 
 ---
 

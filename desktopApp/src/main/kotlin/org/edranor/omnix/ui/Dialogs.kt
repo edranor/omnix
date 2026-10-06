@@ -283,13 +283,13 @@ private fun Modifier.onSelectionClick(onClick: (Boolean, Boolean) -> Unit): Modi
 }
 
 /**
- * Dialog enabling multi-selection of data files for import, with filtering by file type
- * and optional assignment of a custom JavaScript import script.
+ * Dialog enabling multi-selection and range-selection of import files with custom script options.
  *
- * @param title Dialog title string.
+ * @param title Dialog heading text.
  * @param availableFiles List of file names available in the transfer directory.
  * @param directoryPath Optional directory path string being scanned for files.
  * @param customScripts List of user-configured custom scripts available for preprocessing.
+ * @param onBrowseDirectory Optional callback to open a directory chooser to select a different import folder.
  * @param onDismiss Callback invoked when the dialog is dismissed without selection.
  * @param onFileSelected Callback invoked with the list of selected files and the optional selected script ID.
  */
@@ -300,6 +300,7 @@ fun SelectFileDialog(
     availableFiles: List<String>,
     directoryPath: String? = null,
     customScripts: List<org.edranor.omnix.feature.settings.domain.CustomScriptModel> = emptyList(),
+    onBrowseDirectory: (() -> Unit)? = null,
     onDismiss: () -> Unit,
     onFileSelected: (List<String>, Long?) -> Unit,
 ) {
@@ -316,19 +317,45 @@ fun SelectFileDialog(
         anchorIndex = null
     }
 
+    LaunchedEffect(directoryPath) {
+        selectedFiles = emptySet()
+        anchorIndex = null
+    }
+
     AlertDialog(
         modifier = Modifier.width(600.dp),
         onDismissRequest = onDismiss,
         title = {
-            Column {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Text(title)
-                if (!directoryPath.isNullOrBlank()) {
+                if (!directoryPath.isNullOrBlank() || onBrowseDirectory != null) {
                     Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        directoryPath,
-                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        if (!directoryPath.isNullOrBlank()) {
+                            Text(
+                                directoryPath,
+                                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f, fill = false),
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (onBrowseDirectory != null) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            androidx.compose.material.OutlinedButton(
+                                onClick = onBrowseDirectory,
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                modifier = Modifier.height(28.dp),
+                            ) {
+                                Text("Browse...", style = MaterialTheme.typography.caption)
+                            }
+                        }
+                    }
                 }
             }
         },
@@ -343,6 +370,12 @@ fun SelectFileDialog(
                             style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
                             color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    }
+                    if (onBrowseDirectory != null) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        androidx.compose.material.OutlinedButton(onClick = onBrowseDirectory) {
+                            Text("Choose Folder...")
+                        }
                     }
                 }
             } else {

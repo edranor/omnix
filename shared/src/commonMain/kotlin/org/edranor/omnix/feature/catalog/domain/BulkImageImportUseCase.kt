@@ -12,6 +12,37 @@ enum class ImportConflictResolution {
     IGNORE,
 }
 
+/**
+ * Categorized outcome of processing an individual image file.
+ */
+enum class ImageImportOutcome {
+    /** The image was successfully matched and imported as a new image. */
+    IMPORTED,
+
+    /** The image was successfully matched and updated an existing image. */
+    UPDATED,
+
+    /** The image already exists and was skipped (conflict resolution is IGNORE). */
+    SKIPPED_DUPLICATE,
+
+    /** No matching reference item was found for the image's source reference. */
+    UNMATCHED_REF,
+
+    /** An unexpected error occurred while parsing or saving the image. */
+    FAILED,
+}
+
+/**
+ * Detailed result of processing an individual image during bulk image import.
+ *
+ * @property outcome The categorized outcome of the import attempt.
+ * @property message Optional diagnostic message or reason for the outcome.
+ */
+data class BulkImageResult(
+    val outcome: ImageImportOutcome,
+    val message: String? = null,
+)
+
 class BulkImageImportUseCase(
     private val referenceItemsRepository: ReferenceItemsRepository,
     imageRepository: ImageRepository? = null,
@@ -23,22 +54,40 @@ class BulkImageImportUseCase(
     private var cachedDataSources: List<DataSourceModel>? = null
     private val cachedSourceRefs = mutableMapOf<String, List<String>>()
 
+    /**
+     * Processes a single image file, linking it to the corresponding reference item(s) and returning a detailed [BulkImageResult].
+     *
+     * @param fileName The filename of the image being imported.
+     * @param imageData Raw byte content of the image.
+     * @param conflictResolution Policy when the image already exists (replace or ignore).
+     * @return [BulkImageResult] with the outcome category and descriptive message.
+     */
     @Suppress("LongMethod", "CyclomaticComplexMethod")
-    suspend fun processImage(
+    suspend fun processImageWithResult(
         fileName: String,
         imageData: ByteArray,
         conflictResolution: ImportConflictResolution = ImportConflictResolution.IGNORE,
-    ): String? =
+    ): BulkImageResult =
         withContext(Dispatchers.Default) {
             mutex.withLock {
                 val firstDash = fileName.indexOf('-')
-                if (firstDash == -1) return@withContext "Invalid filename format (no hyphens)"
+                if (firstDash == -1) {
+                    return@withContext BulkImageResult(
+                        ImageImportOutcome.FAILED,
+                        "Invalid filename format (no hyphens)",
+                    )
+                }
 
                 val sourceStr = fileName.substring(0, firstDash)
                 val restAndExt = fileName.substring(firstDash + 1)
 
                 val lastDot = restAndExt.lastIndexOf('.')
-                if (lastDot == -1) return@withContext "Invalid filename format (no extension)"
+                if (lastDot == -1) {
+                    return@withContext BulkImageResult(
+                        ImageImportOutcome.FAILED,
+                        "Invalid filename format (no extension)",
+                    )
+                }
                 val rest = restAndExt.substring(0, lastDot)
 
                 // 1. Find Data Source ID by Name (Case Insensitive)
@@ -48,7 +97,10 @@ class BulkImageImportUseCase(
                 val sourceId =
                     cachedDataSources!!.find {
                         it.name.equals(sourceStr, ignoreCase = true)
-                    }?.id ?: return@withContext "Data source '$sourceStr' not found"
+                    }?.id ?: return@withContext BulkImageResult(
+                        ImageImportOutcome.FAILED,
+                        "Data source '$sourceStr' not found",
+                    )
 
                 // 2. Find matching source_refs (supporting base ref that matches multiple suffixed variants)
                 val allSourceRefs =
@@ -91,10 +143,16 @@ class BulkImageImportUseCase(
                 }
 
                 if (matchedRefs.isEmpty()) {
-                    return@withContext "Item with matching ref not found for '$rest'"
+                    return@withContext BulkImageResult(
+                        ImageImportOutcome.UNMATCHED_REF,
+                        "Item with matching ref not found for '$rest'",
+                    )
                 }
 
-                var hasSuccess = false
+                var insertedCount = 0
+                var updatedCount = 0
+                var duplicateCount = 0
+                var notFoundCount = 0
                 var lastError: String? = null
 
                 // 3. Apply the image to ALL matched Reference Items (e.g. all variants sharing the base ref)
@@ -102,6 +160,7 @@ class BulkImageImportUseCase(
                     val itemId = referenceItemsRepository.getReferenceItemIdBySource(sourceId, matchedRef)
 
                     if (itemId == null) {
+                        notFoundCount++
                         lastError = "Item with ref '$matchedRef' not found"
                         continue
                     }
@@ -116,9 +175,10 @@ class BulkImageImportUseCase(
                                     originalFilename = originalFilename,
                                     imageData = imageData,
                                 )
-                                hasSuccess = true
+                                updatedCount++
                             }
                             ImportConflictResolution.IGNORE -> {
+                                duplicateCount++
                                 lastError = "Skipped (already exists)"
                             }
                         }
@@ -175,11 +235,37 @@ class BulkImageImportUseCase(
                             isAltImage = isAltImage,
                             sortOrder = maxSort + 1,
                         )
-                        hasSuccess = true
+                        insertedCount++
                     }
                 }
 
-                return@withLock if (hasSuccess) null else (lastError ?: "Failed to apply image to any variants")
+                if (insertedCount > 0) {
+                    BulkImageResult(ImageImportOutcome.IMPORTED, "Imported successfully")
+                } else if (updatedCount > 0) {
+                    BulkImageResult(ImageImportOutcome.UPDATED, "Updated existing image")
+                } else if (duplicateCount > 0) {
+                    BulkImageResult(ImageImportOutcome.SKIPPED_DUPLICATE, "Skipped (already exists)")
+                } else if (notFoundCount > 0) {
+                    BulkImageResult(ImageImportOutcome.UNMATCHED_REF, lastError ?: "Item not found")
+                } else {
+                    BulkImageResult(ImageImportOutcome.FAILED, lastError ?: "Failed to apply image to any variants")
+                }
             }
         }
+
+    /**
+     * Processes an image and returns `null` on success or an error/status explanation on failure.
+     */
+    suspend fun processImage(
+        fileName: String,
+        imageData: ByteArray,
+        conflictResolution: ImportConflictResolution = ImportConflictResolution.IGNORE,
+    ): String? {
+        val result = processImageWithResult(fileName, imageData, conflictResolution)
+        return when (result.outcome) {
+            ImageImportOutcome.IMPORTED, ImageImportOutcome.UPDATED -> null
+            ImageImportOutcome.SKIPPED_DUPLICATE -> "Skipped (already exists)"
+            else -> result.message ?: "Failed"
+        }
+    }
 }

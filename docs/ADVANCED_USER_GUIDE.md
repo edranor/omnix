@@ -466,6 +466,7 @@ When you export a category to a CSV, Omnix writes all standard properties along 
 Omnix provides an intelligent, multi-engine import pipeline:
 
 - **Omnix JSON & CSV**: When you import a native Omnix file, the app intelligently scans the metadata tags and rebuilds the exact database structure. If your categories, countries, or default catalogs don't exist in the current database, Omnix will recreate them perfectly. You will also be prompted to optionally import any custom **System Settings** found in the file.
+- **Import Directory & Folder Override**: When opening **File > Import Data...**, Omnix defaults to your standard Imports directory (`~/Documents/Omnix/Data/Imports/`), but displays a **Browse...** button (or **Choose Folder...** when empty). Clicking this button allows you to select any folder on your system and immediately scans and lists its supported CSV and JSON files for import.
 - **Built-in Colnect Importer (QuickJS)**: If you export CSV records from Colnect, Omnix uses its integrated embedded **QuickJS engine** to parse the raw CSV in-memory and convert it into high-fidelity catalog items, standardizing variant groups, publishers, and images automatically without external dependencies.
   > [!TIP]
   > **Pre-import Setup for Colnect**:
@@ -484,7 +485,11 @@ Under the hood, Omnix embeds the ultra-fast QuickJS JavaScript runtime directly 
 Omnix features a powerful, multi-threaded Bulk Image Importer to help you quickly associate local image files with your catalog items. 
 - **Naming Convention:** Images must be named following the pattern `<source_name>-<source_ref>-<original_filename>.<ext>` (e.g., `colnect-12345678-front.jpg` or `Colnect-12345-front.jpg`). The importer matches `<source_name>` (case-insensitively, e.g. `colnect`) to your registered data source, `<source_ref>` to the item's external reference identifier, and `<original_filename>` as the photo's descriptive label.
 - **Workflow:** Navigate to the main menu and select the Bulk Image Import option. When the native file dialog opens, simply **select any single image** within your target folder—Omnix will automatically detect this and instantly import every valid image residing in that entire folder. (If you prefer to selectively import just a few files, you can `Ctrl+click` to select multiple specific images instead).
-- **Updates:** If an image with the same original filename already exists for a matching item, the bulk importer will automatically update the existing image binary rather than creating duplicates.
+- **Conflict Resolution Options:** Before starting the import, select whether existing photos should be kept or replaced:
+  - **Ignore:** Retains existing photos and skips duplicates.
+  - **Replace:** Overwrites existing photos matching the filename with the new file binary.
+- **Live Progress & Visual Feedback:** During processing, a linear progress bar and counter (`X of Y (Z%)`) indicate real-time status, with the active file displaying a spinner and completed files updating their indicators sequentially.
+- **Granular Outcome Breakdown:** Normal non-fatal outcomes such as duplicate images (when *Ignore* is selected) or unmatched reference IDs are reported accurately with neutral icons (`⏭️` for duplicate skipped, `🔍` for unmatched reference) rather than misleading errors. When processing concludes, the dialog reports the total count of imported, updated, duplicate skipped, unmatched, and failed files.
 
 ---
 
