@@ -105,10 +105,11 @@ class TransformationRulesRepositoryImpl(
                                 ?: parseDateToNum(model.issueDate)
 
                         if (updatedDetails.toString() != model.details.toString() || newIssueDateNum != model.issueDateNum) {
-                            queries.insertReferenceItem(
+                            queries.insertReferenceItemWithSection(
                                 id = model.id,
                                 category_id = model.categoryId?.value,
                                 country_id = model.countryId?.value,
+                                section_id = model.sectionId,
                                 title = model.title,
                                 issue_year = model.issueYear,
                                 issue_date = model.issueDate,

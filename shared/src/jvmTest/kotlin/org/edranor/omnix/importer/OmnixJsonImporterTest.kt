@@ -24,15 +24,19 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.feature.catalog.data.CatalogSectionRepository
 import org.edranor.omnix.feature.catalog.data.PublishersRepository
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepositoryImpl
+import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.edranor.omnix.feature.referencedata.data.CountriesRepository
 import org.edranor.omnix.feature.referencedata.data.DataSourcesRepository
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class OmnixJsonImporterTest {
@@ -729,5 +733,83 @@ class OmnixJsonImporterTest {
             testImporter.importJson(json2, notifyOnCompletion = true)
             kotlinx.coroutines.yield()
             assertEquals(1, notifiedCount, "Should notify when notifyOnCompletion is true")
+        }
+
+    @Test
+    fun testImportJson_autoAllocatesSectionByDateAndCountry() =
+        runTest {
+            val sectionRepo = CatalogSectionRepository(database)
+            val countryRepo = CountriesRepository(database)
+            val categoriesRepo =
+                CategoriesRepository(
+                    database,
+                    org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                )
+
+            val catId = categoriesRepo.ensureCategoryExists("stamps", "Stamps")
+            val countryId = countryRepo.getOrCreateCountry("Great Britain", "GB", "UK")
+
+            sectionRepo.saveSection(
+                CatalogSectionModel(
+                    id = "sec_kgvi",
+                    categoryId = catId,
+                    countryId = countryId,
+                    name = "King George VI",
+                    displayName = "KGVI",
+                    startYear = 1936L,
+                    endYear = 1952L,
+                ),
+            )
+
+            val json =
+                """
+                {
+                  "source": "Omnix",
+                  "version": "1.0",
+                  "dbSchemaVersion": 1,
+                  "categoryName": "Stamps",
+                  "items": [
+                    {
+                      "item": {
+                        "id": "stamp_kgvi_json",
+                        "categoryId": "stamps",
+                        "countryId": "$countryId",
+                        "countryName": "Great Britain",
+                        "title": "Coronation Stamp JSON",
+                        "issueYear": 1937,
+                        "issueDate": "1937-05-12",
+                        "issueDateNum": 19370512,
+                        "details": {}
+                      }
+                    },
+                    {
+                      "item": {
+                        "id": "stamp_pre_kgvi_json",
+                        "categoryId": "stamps",
+                        "countryId": "$countryId",
+                        "countryName": "Great Britain",
+                        "title": "Pre-KGVI Stamp JSON",
+                        "issueYear": 1920,
+                        "issueDate": "1920-01-01",
+                        "issueDateNum": 19200101,
+                        "details": {}
+                      }
+                    }
+                  ]
+                }
+                """.trimIndent()
+
+            val result = importer.importJson(json)
+            assertEquals(2, result.importedCount)
+            assertTrue(result.errors.isEmpty())
+
+            val kgviItem = referenceItemsRepository.getReferenceItemById("stamp_kgvi_json").first()
+            assertNotNull(kgviItem)
+            assertEquals("sec_kgvi", kgviItem.sectionId)
+            assertEquals("King George VI", kgviItem.sectionName)
+
+            val preItem = referenceItemsRepository.getReferenceItemById("stamp_pre_kgvi_json").first()
+            assertNotNull(preItem)
+            assertNull(preItem.sectionId)
         }
 }

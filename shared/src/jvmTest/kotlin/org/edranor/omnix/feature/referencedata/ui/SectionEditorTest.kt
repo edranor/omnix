@@ -36,7 +36,6 @@ import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.junit.Rule
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
@@ -191,8 +190,8 @@ class SectionEditorTest {
         assertEquals("King George VI", savedSection?.name)
         assertEquals(listOf("group_commonwealth"), savedSection?.countryGroupIds)
         assertEquals(false, savedSection?.appliesToAllCountries)
-        assertNull(savedSection?.countryId)
-        assertTrue(savedSection?.countryIds?.isEmpty() == true)
+        assertEquals("co_gb", savedSection?.countryId)
+        assertEquals(listOf("co_au", "co_gb"), savedSection?.countryIds)
     }
 
     @Test

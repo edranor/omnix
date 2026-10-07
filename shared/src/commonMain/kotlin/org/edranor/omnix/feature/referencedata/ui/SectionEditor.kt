@@ -133,12 +133,14 @@ fun SectionEditor(
                         when {
                             activeGroupId != null -> {
                                 section.appliesToAllCountries ||
+                                    section.countryId == null ||
                                     section.countryGroupIds.contains(activeGroupId) ||
                                     (section.countryId != null && activeGroup.memberCountryIds.contains(section.countryId)) ||
                                     section.countryIds.any { cId -> activeGroup.memberCountryIds.contains(cId) }
                             }
                             activeSingleCountryId != null -> {
                                 section.appliesToAllCountries ||
+                                    section.countryId == null ||
                                     section.countryId == activeSingleCountryId ||
                                     section.countryIds.contains(activeSingleCountryId) ||
                                     section.countryGroupIds.any { gId ->
@@ -176,7 +178,6 @@ fun SectionEditor(
             CrudColumn<CatalogSectionModel>("Scope", 2f) { section ->
                 val scopeText =
                     when {
-                        section.appliesToAllCountries -> "All Countries"
                         section.countryGroupIds.isNotEmpty() -> {
                             val names =
                                 section.countryGroupIds.mapNotNull { gId ->
@@ -186,8 +187,13 @@ fun SectionEditor(
                             if (names.isNotEmpty()) names.joinToString(", ") else "Group (${section.countryGroupIds.size})"
                         }
                         section.countryIds.size > 1 -> "${section.countryIds.size} countries"
+                        section.countryId != null -> {
+                            val c = countries.find { it.id == section.countryId }
+                            c?.displayName?.takeIf { it.isNotBlank() } ?: c?.name ?: "-"
+                        }
+                        section.countryId == null || section.appliesToAllCountries -> "All Countries"
                         else -> {
-                            val cId = section.countryId ?: section.countryIds.firstOrNull()
+                            val cId = section.countryIds.firstOrNull()
                             val c = countries.find { it.id == cId }
                             c?.displayName?.takeIf { it.isNotBlank() } ?: c?.name ?: "-"
                         }

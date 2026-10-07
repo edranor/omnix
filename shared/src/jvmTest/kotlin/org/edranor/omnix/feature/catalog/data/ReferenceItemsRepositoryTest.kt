@@ -1360,6 +1360,7 @@ class ReferenceItemsRepositoryTest {
                     ),
                 )
             setRepo.addItemToSet(setId, "stamp_kgv_posthumous")
+            setRepo.assignSectionToSetItems(setId, "sec_kgv_2")
 
             // Querying Edward VIII must NOT return the posthumous KGV stamp even though its date is Feb 1936
             val keviiiResults =
@@ -1516,7 +1517,6 @@ class ReferenceItemsRepositoryTest {
                 id = "set_penny_black",
                 category_id = "cat_hierarchy_test",
                 country_id = "co_hierarchy_test",
-                section_id = "sec_line_engraved",
                 name = "1840 Penny Black Issue",
                 code = null,
                 set_type = "DEFINITIVE",
@@ -1533,7 +1533,6 @@ class ReferenceItemsRepositoryTest {
                 id = "set_jubilee",
                 category_id = "cat_hierarchy_test",
                 country_id = "co_hierarchy_test",
-                section_id = "sec_victoria",
                 name = "1887 Jubilee Issue",
                 code = null,
                 set_type = "COMMEMORATIVE",
@@ -1551,6 +1550,7 @@ class ReferenceItemsRepositoryTest {
                     id = "item_penny_black",
                     categoryId = CategoryId("cat_hierarchy_test"),
                     countryId = CountryId("co_hierarchy_test"),
+                    sectionId = "sec_line_engraved",
                     title = "1840 1d Penny Black",
                     issueYear = 1840,
                 ),
@@ -1562,6 +1562,7 @@ class ReferenceItemsRepositoryTest {
                     id = "item_jubilee",
                     categoryId = CategoryId("cat_hierarchy_test"),
                     countryId = CountryId("co_hierarchy_test"),
+                    sectionId = "sec_victoria",
                     title = "1887 1/2d Vermilion Jubilee",
                     issueYear = 1887,
                 ),
@@ -1628,7 +1629,6 @@ class ReferenceItemsRepositoryTest {
                 id = "set_parent_definitives",
                 category_id = "cat_set_test",
                 country_id = "co_set_test",
-                section_id = null,
                 name = "Definitive Issues",
                 code = null,
                 set_type = "DEFINITIVE",
@@ -1645,7 +1645,6 @@ class ReferenceItemsRepositoryTest {
                 id = "set_child_somerset",
                 category_id = "cat_set_test",
                 country_id = "co_set_test",
-                section_id = null,
                 name = "1911-13 Somerset House",
                 code = null,
                 set_type = "DEFINITIVE",
@@ -1728,5 +1727,153 @@ class ReferenceItemsRepositoryTest {
             val parentByNameIds = parentByName.map { it.id }.toSet()
             assertTrue(parentByNameIds.contains("item_edward_direct"))
             assertTrue(parentByNameIds.contains("item_somerset_child"))
+        }
+
+    @Test
+    fun testUpdateReferenceItemSectionDirectly() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_direct_sec", "stamps", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCatalogSection(
+                id = "sec_direct_target",
+                category_id = "cat_direct_sec",
+                country_id = null,
+                parent_section_id = null,
+                name = "Direct Section Target",
+                display_name = "DST",
+                code = "DST",
+                start_year = 1920,
+                end_year = 1930,
+                start_date = null,
+                end_date = null,
+                start_date_num = null,
+                end_date_num = null,
+                effective_start_date = null,
+                effective_end_date = null,
+                effective_start_date_num = null,
+                effective_end_date_num = null,
+                sort_order = 1,
+                section_type = "TEMPORAL",
+                description = "Direct Section",
+            )
+
+            repository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = "stamp_direct_sec_test",
+                    categoryId = CategoryId("cat_direct_sec"),
+                    title = "Stamp without initial section",
+                    issueYear = 1910,
+                ),
+            )
+
+            val before = repository.getReferenceItemById("stamp_direct_sec_test").first()
+            kotlin.test.assertNull(before?.sectionId)
+
+            repository.updateReferenceItemSection("stamp_direct_sec_test", "sec_direct_target")
+
+            val after = repository.getReferenceItemById("stamp_direct_sec_test").first()
+            assertNotNull(after)
+            assertEquals("sec_direct_target", after.sectionId)
+            assertEquals("Direct Section Target", after.sectionName)
+            assertEquals("DST", after.sectionDisplayName)
+
+            // Clearing section to null
+            repository.updateReferenceItemSection("stamp_direct_sec_test", null)
+            val cleared = repository.getReferenceItemById("stamp_direct_sec_test").first()
+            kotlin.test.assertNull(cleared?.sectionId)
+            kotlin.test.assertNull(cleared?.sectionName)
+        }
+
+    @Test
+    fun testAutoAssignSectionOnInsertReferenceItem() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_auto_sec", "code", "Auto Sec Category", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co_auto", "Auto Land", "AL", "AL")
+
+            database.collectiblesQueries.insertCatalogSection(
+                id = "sec_auto_1930s",
+                category_id = "cat_auto_sec",
+                country_id = "co_auto",
+                parent_section_id = null,
+                name = "1930s Era",
+                display_name = "30s",
+                code = "SEC30",
+                start_year = 1930L,
+                end_year = 1939L,
+                start_date = "1930-01-01",
+                end_date = "1939-12-31",
+                start_date_num = 19300101L,
+                end_date_num = 19391231L,
+                effective_start_date = null,
+                effective_end_date = null,
+                effective_start_date_num = null,
+                effective_end_date_num = null,
+                sort_order = 1,
+                section_type = "TEMPORAL",
+                description = "1930s Era",
+            )
+
+            // Test resolveSectionId directly
+            val resolved =
+                repository.resolveSectionId(
+                    categoryId = "cat_auto_sec",
+                    countryId = "co_auto",
+                    issueDateNum = 19350601L,
+                    issueYear = 1935L,
+                )
+            assertEquals("sec_auto_1930s", resolved)
+
+            // Auto-assign on insert when sectionId is null
+            repository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = "item_auto_assigned",
+                    categoryId = CategoryId("cat_auto_sec"),
+                    countryId = CountryId("co_auto"),
+                    title = "1935 Stamp",
+                    issueYear = 1935L,
+                    issueDate = "1935-06-01",
+                    issueDateNum = 19350601L,
+                ),
+            )
+            val autoItem = repository.getReferenceItemById("item_auto_assigned").first()
+            assertNotNull(autoItem)
+            assertEquals("sec_auto_1930s", autoItem.sectionId)
+            assertEquals("1930s Era", autoItem.sectionName)
+
+            // When sectionId is explicitly provided, it should not be overwritten
+            database.collectiblesQueries.insertCatalogSection(
+                id = "sec_explicit_override",
+                category_id = "cat_auto_sec",
+                country_id = null,
+                parent_section_id = null,
+                name = "Special Override",
+                display_name = "SO",
+                code = "SO",
+                start_year = null,
+                end_year = null,
+                start_date = null,
+                end_date = null,
+                start_date_num = null,
+                end_date_num = null,
+                effective_start_date = null,
+                effective_end_date = null,
+                effective_start_date_num = null,
+                effective_end_date_num = null,
+                sort_order = 2,
+                section_type = "SPECIALTY",
+                description = "Special",
+            )
+            repository.insertReferenceItem(
+                ReferenceItemModel(
+                    id = "item_explicit_sec",
+                    categoryId = CategoryId("cat_auto_sec"),
+                    countryId = CountryId("co_auto"),
+                    sectionId = "sec_explicit_override",
+                    title = "Explicit Section Stamp",
+                    issueYear = 1935L,
+                ),
+            )
+            val explicitItem = repository.getReferenceItemById("item_explicit_sec").first()
+            assertNotNull(explicitItem)
+            assertEquals("sec_explicit_override", explicitItem.sectionId)
         }
 }

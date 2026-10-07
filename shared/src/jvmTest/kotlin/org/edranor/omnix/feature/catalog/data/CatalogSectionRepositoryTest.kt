@@ -23,7 +23,11 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
+import org.edranor.omnix.feature.catalog.domain.CategoryId
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
+import org.edranor.omnix.feature.catalog.domain.CountryId
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -38,6 +42,7 @@ class CatalogSectionRepositoryTest {
     private lateinit var database: OmnixDatabase
     private lateinit var sectionRepository: CatalogSectionRepository
     private lateinit var setRepository: CollectibleSetRepository
+    private lateinit var referenceItemsRepository: ReferenceItemsRepository
 
     @Before
     fun setup() {
@@ -48,7 +53,13 @@ class CatalogSectionRepositoryTest {
         database = OmnixDatabase(driver)
 
         sectionRepository = CatalogSectionRepository(database, testDispatcher)
-        setRepository = CollectibleSetRepository(database, testDispatcher)
+        referenceItemsRepository = ReferenceItemsRepository(database, driver, testDispatcher)
+        setRepository =
+            CollectibleSetRepository(
+                database = database,
+                dispatcher = testDispatcher,
+                referenceItemsRepository = referenceItemsRepository,
+            )
 
         database.collectiblesQueries.insertCategory("cat_stamps", "stamps", "Stamps", "[]", "[]", null)
         database.collectiblesQueries.insertCategory("cat_coins", "coins", "Coins", "[]", "[]", null)
@@ -229,16 +240,27 @@ class CatalogSectionRepositoryTest {
                 )
             sectionRepository.saveSection(section)
 
+            val item =
+                ReferenceItemModel(
+                    id = "item_coronation_1",
+                    categoryId = CategoryId("cat_stamps"),
+                    countryId = CountryId("co_gb"),
+                    sectionId = "sec_kgvi",
+                    title = "1937 Coronation Stamp",
+                    issueYear = 1937L,
+                )
+            referenceItemsRepository.insertReferenceItem(item)
+
             val set =
                 CollectibleSetModel(
                     id = "set_coronation_1937",
                     categoryId = "cat_stamps",
                     countryId = "co_gb",
-                    sectionId = "sec_kgvi",
                     name = "1937 Coronation",
                     startYear = 1937L,
                 )
             setRepository.saveSet(set)
+            setRepository.addItemToSet("set_coronation_1937", "item_coronation_1")
 
             val loadedSet = setRepository.getSetById("set_coronation_1937").first()
             assertNotNull(loadedSet)
@@ -246,8 +268,17 @@ class CatalogSectionRepositoryTest {
             assertEquals("King George VI", loadedSet.sectionName)
             assertEquals("KGVI", loadedSet.sectionDisplayName)
 
-            // When section is deleted, section_id on the set should be SET NULL
+            val loadedItem = referenceItemsRepository.getReferenceItemById("item_coronation_1").first()
+            assertNotNull(loadedItem)
+            assertEquals("sec_kgvi", loadedItem.sectionId)
+
+            // When section is deleted, section_id on the item is SET NULL via FK ON DELETE SET NULL,
+            // and the set's derived section becomes NULL as well.
             sectionRepository.deleteSection("sec_kgvi")
+
+            val itemAfterDelete = referenceItemsRepository.getReferenceItemById("item_coronation_1").first()
+            assertNotNull(itemAfterDelete)
+            assertNull(itemAfterDelete.sectionId)
 
             val setAfterDelete = setRepository.getSetById("set_coronation_1937").first()
             assertNotNull(setAfterDelete)
@@ -330,12 +361,10 @@ class CatalogSectionRepositoryTest {
             )
             assertNotNull(sectionRepository.getSectionById("sec_cascade_country").first())
 
-            // Deleting country sets countryId to null and removes from catalog_section_country
+            // Deleting country cascades to sections (ON DELETE CASCADE)
             database.collectiblesQueries.deleteCountry("co_gb")
             val sectionAfter = sectionRepository.getSectionById("sec_cascade_country").first()
-            assertNotNull(sectionAfter)
-            assertNull(sectionAfter.countryId)
-            assertTrue(sectionAfter.countryIds.isEmpty())
+            assertNull(sectionAfter)
         }
 
     @Test
@@ -357,7 +386,7 @@ class CatalogSectionRepositoryTest {
 
             val kgvi =
                 CatalogSectionModel(
-                    id = "sec_kgvi_shared",
+                    id = "",
                     categoryId = "cat_stamps",
                     name = "King George VI",
                     code = "KGVI",
@@ -368,13 +397,46 @@ class CatalogSectionRepositoryTest {
             sectionRepository.saveSection(kgvi)
 
             val bmSections = sectionRepository.getSectionsByCountryAndCategory("co_bm", "cat_stamps").first()
-            assertTrue(bmSections.any { it.id == "sec_kgvi_shared" }, "Bermuda should resolve King George VI via Commonwealth group")
+            assertTrue(
+                bmSections.any { it.name == "King George VI" && it.countryId == "co_bm" },
+                "Bermuda should have its own King George VI section",
+            )
 
             val jmSections = sectionRepository.getSectionsByCountryAndCategory("co_jm", "cat_stamps").first()
-            assertTrue(jmSections.any { it.id == "sec_kgvi_shared" }, "Jamaica should resolve King George VI via Commonwealth group")
+            assertTrue(
+                jmSections.any { it.name == "King George VI" && it.countryId == "co_jm" },
+                "Jamaica should have its own King George VI section",
+            )
 
             val usSections = sectionRepository.getSectionsByCountryAndCategory("co_us", "cat_stamps").first()
-            assertTrue(usSections.none { it.id == "sec_kgvi_shared" }, "US should not resolve King George VI Commonwealth section")
+            assertTrue(
+                usSections.none { it.name == "King George VI" },
+                "US should not resolve King George VI Commonwealth section",
+            )
+        }
+
+    @Test
+    fun testSaveSectionForCountriesBatchCreation() =
+        runTest {
+            val base =
+                CatalogSectionModel(
+                    id = "",
+                    categoryId = "cat_stamps",
+                    name = "Decimalization",
+                    startYear = 1971L,
+                )
+            val createdIds = sectionRepository.saveSectionForCountries(base, listOf("co_gb", "co_us"))
+            assertEquals(2, createdIds.size)
+
+            val gbSec = sectionRepository.getSectionById(createdIds[0]).first()
+            assertNotNull(gbSec)
+            assertEquals("co_gb", gbSec.countryId)
+            assertEquals("Decimalization", gbSec.name)
+
+            val usSec = sectionRepository.getSectionById(createdIds[1]).first()
+            assertNotNull(usSec)
+            assertEquals("co_us", usSec.countryId)
+            assertEquals("Decimalization", usSec.name)
         }
 
     @Test

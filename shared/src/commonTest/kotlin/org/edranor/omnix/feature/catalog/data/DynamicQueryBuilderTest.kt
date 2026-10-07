@@ -412,8 +412,7 @@ class DynamicQueryBuilderTest {
         val ast = org.edranor.omnix.domain.query.QueryParser("section = \"Definitives\"").parse()
         val sql = builder.buildWhereClause(ast, null)
 
-        assertTrue(sql.contains("collectible_set_item csi"))
-        assertTrue(sql.contains("JOIN catalog_section sec ON s.section_id = sec.id"))
+        assertTrue(sql.contains("section_name = ?"))
         assertTrue(sql.contains("COALESCE(cs.effective_start_date_num / 10000, cs.start_year) IS NOT NULL"))
         assertEquals(4, builder.binds.size)
         assertEquals("Definitives", builder.binds[0])
@@ -428,13 +427,24 @@ class DynamicQueryBuilderTest {
         val ast = org.edranor.omnix.domain.query.QueryParser("section_id = \"sec-123\"").parse()
         val sql = builder.buildWhereClause(ast, null)
 
-        assertTrue(sql.contains("sec.id = ? OR sec.parent_section_id = ?"))
+        assertTrue(sql.contains("section_id = ?"))
         assertTrue(sql.contains("cs.id = ? OR cs.parent_section_id = ?"))
         assertEquals(4, builder.binds.size)
         assertEquals("sec-123", builder.binds[0])
         assertEquals("sec-123", builder.binds[1])
         assertEquals("sec-123", builder.binds[2])
         assertEquals("sec-123", builder.binds[3])
+    }
+
+    @Test
+    fun testBuildWhereClauseSectionInventory() {
+        val builder = DynamicQueryBuilder(isInventoryQuery = true)
+        val ast = org.edranor.omnix.domain.query.QueryParser("section_id = \"sec-123\"").parse()
+        val sql = builder.buildWhereClause(ast, null)
+
+        assertTrue(sql.contains("(SELECT section_id FROM reference_item WHERE id = reference_item_id) = ?"))
+        assertEquals(4, builder.binds.size)
+        assertEquals("sec-123", builder.binds[0])
     }
 
     @Test

@@ -74,6 +74,18 @@ interface CatalogSectionRepository {
     suspend fun saveSection(section: CatalogSectionModel): String
 
     /**
+     * Persists independent catalog sections for each specified country.
+     *
+     * @param baseSection Template section model.
+     * @param countryIds List of country identifiers to create sections for.
+     * @return List of created section IDs.
+     */
+    suspend fun saveSectionForCountries(
+        baseSection: CatalogSectionModel,
+        countryIds: List<String>,
+    ): List<String>
+
+    /**
      * Deletes a catalog section by its identifier.
      *
      * @param id Section identifier to delete.

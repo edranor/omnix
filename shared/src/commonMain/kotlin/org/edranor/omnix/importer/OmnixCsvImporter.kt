@@ -215,11 +215,24 @@ class OmnixCsvImporter(
                         null
                     }
 
+                val explicitSectionId =
+                    rowData["Section ID"]?.takeIf { it.isNotBlank() }
+                        ?: rowData["section_id"]?.takeIf { it.isNotBlank() }
+                val explicitSectionName =
+                    rowData["Section"]?.takeIf { it.isNotBlank() }
+                        ?: rowData["Section Name"]?.takeIf { it.isNotBlank() }
+                val resolvedSectionIdFromCsv =
+                    explicitSectionId
+                        ?: explicitSectionName?.let { name ->
+                            referenceItemsRepository.getSectionIdByName(name, categoryIdToUse, countryId)
+                        }
+
                 val detailsMap =
                     rowData.filterKeys {
                         it != "Id" && it != "Title" && it != "Category" && it != "Country" && it != "Denomination" && it != "Source" &&
                             it != "omnix_category" && it != "omnix_country" && it != "omnix_denomination" && it != "omnix_source" &&
-                            it != "Year" && it != "Issue Date" && it != "Face Value" && it != "Catalog Codes"
+                            it != "Year" && it != "Issue Date" && it != "Face Value" && it != "Catalog Codes" &&
+                            it != "Section" && it != "Section Name" && it != "Section ID" && it != "section_id"
                     }.filterValues { it.isNotBlank() }
 
                 val detailsJson =
@@ -273,6 +286,7 @@ class OmnixCsvImporter(
                         countryId = countryId?.let { org.edranor.omnix.feature.catalog.domain.CountryId(it) },
                         countryName = countryName,
                         countryShortName = countryShortName ?: countryName,
+                        sectionId = resolvedSectionIdFromCsv,
                         title = title,
                         issueYear = yearStr.toLongOrNull(),
                         issueDate = rowData["Issue Date"]?.takeIf { it.isNotBlank() },

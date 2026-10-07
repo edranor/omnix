@@ -87,6 +87,17 @@ interface CollectibleSetRepository {
     )
 
     /**
+     * Batch assigns a catalog section to all member items of a set.
+     *
+     * @param setId Target set identifier.
+     * @param sectionId Section identifier to assign, or null to clear section from all member items.
+     */
+    suspend fun assignSectionToSetItems(
+        setId: String,
+        sectionId: String?,
+    )
+
+    /**
      * Adds an individual item to a set.
      *
      * @param setId Set identifier.

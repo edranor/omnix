@@ -434,7 +434,7 @@ class DatabaseSchemaTest {
                 cs.id,
                 cs.category_id,
                 cs.country_id,
-                cs.section_id,
+                NULL AS section_id,
                 cs.name,
                 cs.code,
                 cs.set_type,
@@ -448,8 +448,8 @@ class DatabaseSchemaTest {
                 cat.code AS category_code,
                 co.name AS country_name,
                 co.code AS country_code,
-                sec.name AS section_name,
-                sec.display_name AS section_display_name,
+                NULL AS section_name,
+                NULL AS section_display_name,
                 (SELECT COUNT(DISTINCT csi.reference_item_id) FROM collectible_set_item csi WHERE csi.set_id = cs.id) AS member_items_count,
                 (SELECT COUNT(DISTINCT csi.reference_item_id) FROM collectible_set_item csi JOIN inventory_item ii ON csi.reference_item_id = ii.reference_item_id AND ii.status = 'OWNED' WHERE csi.set_id = cs.id) AS owned_items_count,
                 latest_val.price AS latest_valuation_price,
@@ -459,7 +459,6 @@ class DatabaseSchemaTest {
             FROM collectible_set cs
             LEFT JOIN category_schema cat ON cs.category_id = cat.id
             LEFT JOIN country co ON cs.country_id = co.id
-            LEFT JOIN catalog_section sec ON cs.section_id = sec.id
             LEFT JOIN (
                 SELECT set_id, price, currency, valuation_date, distribution_mode, MAX(valuation_date_num) AS max_date
                 FROM collectible_set_valuation

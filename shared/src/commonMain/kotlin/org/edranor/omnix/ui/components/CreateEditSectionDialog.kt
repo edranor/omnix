@@ -472,6 +472,17 @@ fun CreateEditSectionDialog(
                                 )
                             }
                         }
+                        if (selectedGroupIds.isNotEmpty()) {
+                            val totalGroupCountries =
+                                selectedGroupIds.flatMap { gId ->
+                                    countryGroups.find { it.id == gId }?.memberCountryIds.orEmpty()
+                                }.distinct().size
+                            Text(
+                                text = "Creating this section will generate independent section entries for $totalGroupCountries countries.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.secondary,
+                            )
+                        }
                     }
 
                     if (availableCountries.isNotEmpty()) {
@@ -565,11 +576,21 @@ fun CreateEditSectionDialog(
                 onClick = {
                     val targetCategoryId =
                         initialSection?.categoryId?.takeIf { it.isNotBlank() } ?: categoryId
-                    val targetCountryId =
-                        if (appliesToAllCountries || selectedGroupIds.isNotEmpty()) {
-                            selectedCountryIds.firstOrNull()
+                    val groupMemberIds =
+                        selectedGroupIds.flatMap { gId ->
+                            countryGroups.find { it.id == gId }?.memberCountryIds.orEmpty()
+                        }
+                    val allTargetCountryIds =
+                        if (appliesToAllCountries) {
+                            emptyList()
                         } else {
-                            selectedCountryIds.firstOrNull() ?: initialSection?.countryId?.takeIf { it.isNotBlank() } ?: countryId.takeIf { it.isNotBlank() }
+                            (selectedCountryIds + groupMemberIds).filter { it.isNotBlank() }.distinct()
+                        }
+                    val targetCountryId =
+                        if (appliesToAllCountries) {
+                            null
+                        } else {
+                            allTargetCountryIds.firstOrNull() ?: initialSection?.countryId?.takeIf { it.isNotBlank() } ?: countryId.takeIf { it.isNotBlank() }
                         }
                     val model =
                         CatalogSectionModel(
@@ -594,7 +615,7 @@ fun CreateEditSectionDialog(
                             sectionType = sectionType,
                             description = description.trim().takeIf { it.isNotBlank() },
                             appliesToAllCountries = appliesToAllCountries,
-                            countryIds = selectedCountryIds.toList().sorted(),
+                            countryIds = allTargetCountryIds.sorted(),
                             countryGroupIds = selectedGroupIds.toList().sorted(),
                             createdAt = initialSection?.createdAt,
                         )

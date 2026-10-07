@@ -526,12 +526,59 @@ class ReferenceItemsRepositoryImpl(
         eventBus?.emit(OmnixEvent.ItemUpdated(itemId = id))
     }
 
+    override fun updateReferenceItemSection(
+        itemId: String,
+        sectionId: String?,
+    ) {
+        queries.updateReferenceItemSection(section_id = sectionId, id = itemId)
+        eventBus?.emit(OmnixEvent.ItemUpdated(itemId = itemId))
+    }
+
+    override fun resolveSectionId(
+        categoryId: String,
+        countryId: String?,
+        issueDateNum: Long?,
+        issueYear: Long?,
+    ): String? {
+        return queries.resolveSectionForTemporalItem(
+            categoryId = categoryId,
+            countryId = countryId,
+            issueDateNum = issueDateNum,
+            issueYear = issueYear,
+        ).executeAsOneOrNull()
+    }
+
+    override fun getSectionIdByName(
+        name: String,
+        categoryId: String,
+        countryId: String?,
+    ): String? {
+        return queries.getCatalogSectionByNameAndCategory(
+            categoryId = categoryId,
+            name = name,
+            countryId = countryId,
+        ).executeAsOneOrNull()?.id
+    }
+
     override fun insertReferenceItem(item: ReferenceItemModel) {
+        val resolvedSectionId =
+            item.sectionId ?: if (item.categoryId != null && (item.issueDateNum != null || item.issueYear != null)) {
+                resolveSectionId(
+                    categoryId = item.categoryId.value,
+                    countryId = item.countryId?.value,
+                    issueDateNum = item.issueDateNum,
+                    issueYear = item.issueYear,
+                )
+            } else {
+                null
+            }
+
         queries.transaction {
-            queries.insertReferenceItem(
+            queries.insertReferenceItemWithSection(
                 id = item.id,
                 category_id = item.categoryId?.value,
                 country_id = item.countryId?.value,
+                section_id = resolvedSectionId,
                 title = item.title,
                 issue_year = item.issueYear,
                 issue_date = item.issueDate,
@@ -694,10 +741,11 @@ class ReferenceItemsRepositoryImpl(
                 val newFaceValue = newFaceValueStr ?: item.face_value
                 val finalFaceValueNum = newFaceValueNum ?: item.face_value_num
 
-                queries.insertReferenceItem(
+                queries.insertReferenceItemWithSection(
                     id = item.id,
                     category_id = item.category_id,
                     country_id = item.country_id,
+                    section_id = item.section_id,
                     title = item.title,
                     issue_year = item.issue_year,
                     issue_date = item.issue_date,

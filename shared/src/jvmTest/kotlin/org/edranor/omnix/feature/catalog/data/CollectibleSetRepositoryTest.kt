@@ -857,4 +857,318 @@ class CollectibleSetRepositoryTest {
             assertNull(repository.getSetById("set_p_del").first())
             assertNull(repository.getSetById("set_c_del").first())
         }
+
+    @Test
+    fun testDerivedSetSectionWhenAllItemsShareSameSection() =
+        runTest {
+            database.collectiblesQueries.insertCatalogSection(
+                id = "sec_kgv_derived",
+                category_id = "cat1",
+                country_id = null,
+                parent_section_id = null,
+                name = "King George V",
+                display_name = "KGV",
+                code = "KGV",
+                start_year = 1910,
+                end_year = 1936,
+                start_date = "1910-05-06",
+                end_date = "1936-01-20",
+                start_date_num = 19100506,
+                end_date_num = 19360120,
+                effective_start_date = null,
+                effective_end_date = null,
+                effective_start_date_num = null,
+                effective_end_date_num = null,
+                sort_order = 1,
+                section_type = "TEMPORAL",
+                description = "KGV Reign",
+            )
+
+            database.collectiblesQueries.insertReferenceItemWithSection(
+                id = "stamp_kgv_1",
+                category_id = "cat1",
+                country_id = null,
+                section_id = "sec_kgv_derived",
+                title = "1d KGV",
+                issue_year = 1912,
+                issue_date = "1912-01-01",
+                issue_date_num = 19120101,
+                face_value = "1d",
+                face_value_num = 1.0,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = "{}",
+            )
+            database.collectiblesQueries.insertReferenceItemWithSection(
+                id = "stamp_kgv_2",
+                category_id = "cat1",
+                country_id = null,
+                section_id = "sec_kgv_derived",
+                title = "2d KGV",
+                issue_year = 1912,
+                issue_date = "1912-01-01",
+                issue_date_num = 19120101,
+                face_value = "2d",
+                face_value_num = 2.0,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = "{}",
+            )
+
+            val set = CollectibleSetModel(id = "set_kgv_unanimous", categoryId = "cat1", name = "KGV Downey Head")
+            val setId = repository.saveSet(set)
+            repository.setItems(setId, listOf("stamp_kgv_1", "stamp_kgv_2"))
+
+            val loadedSet = repository.getSetById(setId).first()
+            assertNotNull(loadedSet)
+            assertEquals("sec_kgv_derived", loadedSet.sectionId)
+            assertEquals("King George V", loadedSet.sectionName)
+            assertEquals("KGV", loadedSet.sectionDisplayName)
+        }
+
+    @Test
+    fun testDerivedSetSectionReturnsNullForMixedItemsThematicSet() =
+        runTest {
+            database.collectiblesQueries.insertCatalogSection(
+                id = "sec_kgv_thematic",
+                category_id = "cat1",
+                country_id = null,
+                parent_section_id = null,
+                name = "King George V",
+                display_name = "KGV",
+                code = "KGV",
+                start_year = 1910,
+                end_year = 1936,
+                start_date = "1910-05-06",
+                end_date = "1936-01-20",
+                start_date_num = 19100506,
+                end_date_num = 19360120,
+                effective_start_date = null,
+                effective_end_date = null,
+                effective_start_date_num = null,
+                effective_end_date_num = null,
+                sort_order = 1,
+                section_type = "TEMPORAL",
+                description = "KGV Reign",
+            )
+            database.collectiblesQueries.insertCatalogSection(
+                id = "sec_qe2_thematic",
+                category_id = "cat1",
+                country_id = null,
+                parent_section_id = null,
+                name = "Queen Elizabeth II",
+                display_name = "QEII",
+                code = "QEII",
+                start_year = 1952,
+                end_year = 2022,
+                start_date = "1952-02-06",
+                end_date = "2022-09-08",
+                start_date_num = 19520206,
+                end_date_num = 20220908,
+                effective_start_date = null,
+                effective_end_date = null,
+                effective_start_date_num = null,
+                effective_end_date_num = null,
+                sort_order = 2,
+                section_type = "TEMPORAL",
+                description = "QEII Reign",
+            )
+
+            database.collectiblesQueries.insertReferenceItemWithSection(
+                id = "stamp_kgv_thematic",
+                category_id = "cat1",
+                country_id = null,
+                section_id = "sec_kgv_thematic",
+                title = "1919 Hawker Airmail",
+                issue_year = 1919,
+                issue_date = "1919-05-18",
+                issue_date_num = 19190518,
+                face_value = "3c",
+                face_value_num = 0.03,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = "{}",
+            )
+            database.collectiblesQueries.insertReferenceItemWithSection(
+                id = "stamp_qe2_thematic",
+                category_id = "cat1",
+                country_id = null,
+                section_id = "sec_qe2_thematic",
+                title = "1953 Coronation Airmail",
+                issue_year = 1953,
+                issue_date = "1953-06-02",
+                issue_date_num = 19530602,
+                face_value = "1s",
+                face_value_num = 1.0,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = "{}",
+            )
+
+            val thematicSet = CollectibleSetModel(id = "set_thematic_airmail", categoryId = "cat1", name = "Historic Airmails Across Eras")
+            val setId = repository.saveSet(thematicSet)
+            repository.setItems(setId, listOf("stamp_kgv_thematic", "stamp_qe2_thematic"))
+
+            val loadedSet = repository.getSetById(setId).first()
+            assertNotNull(loadedSet)
+            assertNull(loadedSet.sectionId, "Thematic set with mixed section items must derive NULL sectionId")
+            assertNull(loadedSet.sectionName, "Thematic set with mixed section items must derive NULL sectionName")
+        }
+
+    @Test
+    fun testAssignSectionToSetItemsBatchUpdatesMemberItems() =
+        runTest {
+            database.collectiblesQueries.insertCatalogSection(
+                id = "sec_batch_target",
+                category_id = "cat1",
+                country_id = null,
+                parent_section_id = null,
+                name = "Line-Engraved Issues",
+                display_name = "Line-Engraved",
+                code = "LE",
+                start_year = 1840,
+                end_year = 1879,
+                start_date = null,
+                end_date = null,
+                start_date_num = null,
+                end_date_num = null,
+                effective_start_date = null,
+                effective_end_date = null,
+                effective_start_date_num = null,
+                effective_end_date_num = null,
+                sort_order = 1,
+                section_type = "TEMPORAL",
+                description = "Classic Victoria",
+            )
+
+            database.collectiblesQueries.insertReferenceItem(
+                id = "stamp_batch_1",
+                category_id = "cat1",
+                country_id = null,
+                title = "Penny Black",
+                issue_year = 1840,
+                issue_date = "1840-05-06",
+                issue_date_num = 18400506,
+                face_value = "1d",
+                face_value_num = 1.0,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = "{}",
+            )
+            database.collectiblesQueries.insertReferenceItem(
+                id = "stamp_batch_2",
+                category_id = "cat1",
+                country_id = null,
+                title = "Two Pence Blue",
+                issue_year = 1840,
+                issue_date = "1840-05-08",
+                issue_date_num = 18400508,
+                face_value = "2d",
+                face_value_num = 2.0,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = "{}",
+            )
+
+            val set = CollectibleSetModel(id = "set_batch_convenience", categoryId = "cat1", name = "1840 Line Engraved")
+            val setId = repository.saveSet(set)
+            repository.setItems(setId, listOf("stamp_batch_1", "stamp_batch_2"))
+
+            // Initially items and set have null section
+            assertNull(repository.getSetById(setId).first()?.sectionId)
+
+            // Batch assign section to set
+            repository.assignSectionToSetItems(setId, "sec_batch_target")
+
+            // Both items must have been updated to sec_batch_target
+            val item1 = referenceItemsRepository.getReferenceItemById("stamp_batch_1").first()
+            val item2 = referenceItemsRepository.getReferenceItemById("stamp_batch_2").first()
+            assertEquals("sec_batch_target", item1?.sectionId)
+            assertEquals("Line-Engraved Issues", item1?.sectionName)
+            assertEquals("sec_batch_target", item2?.sectionId)
+            assertEquals("Line-Engraved Issues", item2?.sectionName)
+
+            // Set's derived section now unanimously reflects sec_batch_target
+            val updatedSet = repository.getSetById(setId).first()
+            assertEquals("sec_batch_target", updatedSet?.sectionId)
+            assertEquals("Line-Engraved Issues", updatedSet?.sectionName)
+        }
+
+    @Test
+    fun testAddItemToSetAdoptsExistingSetSectionWhenItemHasNoSection() =
+        runTest {
+            database.collectiblesQueries.insertCatalogSection(
+                id = "sec_adopt_target",
+                category_id = "cat1",
+                country_id = null,
+                parent_section_id = null,
+                name = "Edward VII",
+                display_name = "EVII",
+                code = "EVII",
+                start_year = 1901,
+                end_year = 1910,
+                start_date = null,
+                end_date = null,
+                start_date_num = null,
+                end_date_num = null,
+                effective_start_date = null,
+                effective_end_date = null,
+                effective_start_date_num = null,
+                effective_end_date_num = null,
+                sort_order = 1,
+                section_type = "TEMPORAL",
+                description = "EVII Reign",
+            )
+
+            database.collectiblesQueries.insertReferenceItemWithSection(
+                id = "stamp_existing_evii",
+                category_id = "cat1",
+                country_id = null,
+                section_id = "sec_adopt_target",
+                title = "1902 1/2d",
+                issue_year = 1902,
+                issue_date = "1902-01-01",
+                issue_date_num = 19020101,
+                face_value = "1/2d",
+                face_value_num = 0.5,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = "{}",
+            )
+            database.collectiblesQueries.insertReferenceItem(
+                id = "stamp_new_no_section",
+                category_id = "cat1",
+                country_id = null,
+                title = "1902 1d",
+                issue_year = 1902,
+                issue_date = "1902-01-01",
+                issue_date_num = 19020101,
+                face_value = "1d",
+                face_value_num = 1.0,
+                denomination_id = null,
+                data_source_id = null,
+                data_source_item_id = null,
+                details = "{}",
+            )
+
+            val set = CollectibleSetModel(id = "set_adopt_test", categoryId = "cat1", name = "1902 Definitives")
+            val setId = repository.saveSet(set)
+            repository.addItemToSet(setId, "stamp_existing_evii")
+
+            // Set now derived section is sec_adopt_target
+            assertEquals("sec_adopt_target", repository.getSetById(setId).first()?.sectionId)
+
+            // Add unassigned item -> it should automatically adopt sec_adopt_target
+            repository.addItemToSet(setId, "stamp_new_no_section")
+
+            val adoptedItem = referenceItemsRepository.getReferenceItemById("stamp_new_no_section").first()
+            assertEquals("sec_adopt_target", adoptedItem?.sectionId)
+        }
 }

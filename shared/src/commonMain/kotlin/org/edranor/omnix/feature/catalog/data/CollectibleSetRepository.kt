@@ -96,7 +96,6 @@ class CollectibleSetRepositoryImpl(
                 queries.updateCollectibleSet(
                     category_id = set.categoryId,
                     country_id = set.countryId,
-                    section_id = set.sectionId,
                     parent_set_id = set.parentSetId,
                     name = set.name,
                     code = set.code,
@@ -113,7 +112,6 @@ class CollectibleSetRepositoryImpl(
                     id = id,
                     category_id = set.categoryId,
                     country_id = set.countryId,
-                    section_id = set.sectionId,
                     parent_set_id = set.parentSetId,
                     name = set.name,
                     code = set.code,
@@ -123,6 +121,12 @@ class CollectibleSetRepositoryImpl(
                     end_year = set.endYear,
                     expected_items_count = set.expectedItemsCount,
                     is_auto_discovered = if (set.isAutoDiscovered) 1L else 0L,
+                )
+            }
+            if (set.sectionId != null) {
+                queries.updateReferenceItemsSectionBySetId(
+                    sectionId = set.sectionId,
+                    setId = id,
                 )
             }
             id
@@ -159,16 +163,38 @@ class CollectibleSetRepositoryImpl(
         }
     }
 
+    override suspend fun assignSectionToSetItems(
+        setId: String,
+        sectionId: String?,
+    ) = withContext(dispatcher) {
+        queries.updateReferenceItemsSectionBySetId(
+            sectionId = sectionId,
+            setId = setId,
+        )
+    }
+
     override suspend fun addItemToSet(
         setId: String,
         referenceItemId: String,
         sequenceOrder: Long,
     ) = withContext(dispatcher) {
-        queries.insertCollectibleSetItem(
-            set_id = setId,
-            reference_item_id = referenceItemId,
-            sequence_order = sequenceOrder,
-        )
+        database.transaction {
+            val existingSet = queries.getCollectibleSetById(setId).executeAsOneOrNull()
+            val existingSectionId = existingSet?.section_id
+
+            queries.insertCollectibleSetItem(
+                set_id = setId,
+                reference_item_id = referenceItemId,
+                sequence_order = sequenceOrder,
+            )
+            val item = queries.getReferenceItemById(referenceItemId).executeAsOneOrNull()
+            if (item != null && item.section_id == null && existingSectionId != null) {
+                queries.updateReferenceItemSection(
+                    section_id = existingSectionId,
+                    id = referenceItemId,
+                )
+            }
+        }
     }
 
     override suspend fun removeItemFromSet(
@@ -249,7 +275,6 @@ class CollectibleSetRepositoryImpl(
                     id = setId,
                     category_id = newSet.categoryId,
                     country_id = newSet.countryId,
-                    section_id = newSet.sectionId,
                     name = newSet.name,
                     code = newSet.code,
                     set_type = newSet.setType,
@@ -294,7 +319,6 @@ class CollectibleSetRepositoryImpl(
                         id = setId,
                         category_id = newSet.categoryId,
                         country_id = newSet.countryId,
-                        section_id = newSet.sectionId,
                         name = newSet.name,
                         code = newSet.code,
                         set_type = newSet.setType,

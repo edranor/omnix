@@ -511,45 +511,53 @@ class DynamicQueryBuilder(
         value: Any,
         isId: Boolean,
     ) {
-        val targetRefId = if (isInventoryQuery) "reference_item_id" else "id"
-        val targetYear = "issue_year"
-        val targetCountryId = if (isInventoryQuery) "(SELECT country_id FROM reference_item WHERE id = reference_item_id)" else "country_id"
+        val targetSectionId =
+            if (isInventoryQuery) {
+                "(SELECT section_id FROM reference_item WHERE id = reference_item_id)"
+            } else {
+                "section_id"
+            }
+        val targetSectionName =
+            if (isInventoryQuery) {
+                "(SELECT sec.name FROM reference_item ri JOIN catalog_section sec ON ri.section_id = sec.id WHERE ri.id = reference_item_id)"
+            } else {
+                "section_name"
+            }
 
         val upperOp = operator.uppercase()
         when {
             upperOp == "IS NULL" -> {
-                sql.append(
-                    "($targetRefId NOT IN (SELECT reference_item_id FROM collectible_set_item csi JOIN collectible_set s ON csi.set_id = s.id WHERE s.section_id IS NOT NULL))",
-                )
+                sql.append("($targetSectionId IS NULL)")
             }
             upperOp == "IS NOT NULL" -> {
-                sql.append(
-                    "($targetRefId IN (SELECT reference_item_id FROM collectible_set_item csi JOIN collectible_set s ON csi.set_id = s.id WHERE s.section_id IS NOT NULL))",
-                )
+                sql.append("($targetSectionId IS NOT NULL)")
             }
             upperOp == "!=" || upperOp == "<>" -> {
                 sql.append("NOT ")
-                buildSectionSingleCondition(targetRefId, targetYear, targetCountryId, isId, value)
+                buildSectionSingleCondition(targetSectionId, targetSectionName, isId, value)
             }
             else -> {
-                buildSectionSingleCondition(targetRefId, targetYear, targetCountryId, isId, value)
+                buildSectionSingleCondition(targetSectionId, targetSectionName, isId, value)
             }
         }
     }
 
     private fun buildSectionSingleCondition(
-        targetRefId: String,
-        targetYear: String,
-        targetCountryId: String,
+        targetSectionId: String,
+        targetSectionName: String,
         isId: Boolean,
         value: Any,
     ) {
+        val targetRefId = if (isInventoryQuery) "reference_item_id" else "id"
+        val targetYear = "issue_year"
         val targetDateNum = "issue_date_num"
-        val setMatchClause =
+        val targetCountryId = if (isInventoryQuery) "(SELECT country_id FROM reference_item WHERE id = reference_item_id)" else "country_id"
+
+        val explicitMatch =
             if (isId) {
-                "(sec.id = ? OR sec.parent_section_id = ?)"
+                "($targetSectionId = ? OR $targetSectionId IN (SELECT id FROM catalog_section WHERE parent_section_id = ?))"
             } else {
-                "(sec.name = ? OR sec.parent_section_id IN (SELECT id FROM catalog_section WHERE name = ?))"
+                "($targetSectionName = ? OR $targetSectionId IN (SELECT id FROM catalog_section WHERE parent_section_id IN (SELECT id FROM catalog_section WHERE name = ?)))"
             }
         val dateMatchClause =
             if (isId) {
@@ -559,8 +567,8 @@ class DynamicQueryBuilder(
             }
 
         sql.append(
-            "($targetRefId IN (SELECT csi.reference_item_id FROM collectible_set_item csi JOIN collectible_set s ON csi.set_id = s.id JOIN catalog_section sec ON s.section_id = sec.id WHERE $setMatchClause) " +
-                "OR ($targetRefId NOT IN (SELECT csi.reference_item_id FROM collectible_set_item csi JOIN collectible_set s ON csi.set_id = s.id WHERE s.section_id IS NOT NULL) " +
+            "(($targetSectionId IS NOT NULL AND $explicitMatch) " +
+                "OR ($targetSectionId IS NULL " +
                 "AND EXISTS (SELECT 1 FROM catalog_section cs WHERE $dateMatchClause " +
                 "AND (" +
                 "  ($targetDateNum IS NOT NULL " +
@@ -571,9 +579,7 @@ class DynamicQueryBuilder(
                 "  ($targetDateNum IS NULL AND COALESCE(cs.effective_start_date_num / 10000, cs.start_year) IS NOT NULL AND $targetYear >= COALESCE(cs.effective_start_date_num / 10000, cs.start_year) " +
                 "   AND (COALESCE(cs.effective_end_date_num / 10000, cs.end_year) IS NULL OR $targetYear <= COALESCE(cs.effective_end_date_num / 10000, cs.end_year)))" +
                 ") " +
-                "AND (cs.applies_to_all_countries = 1 OR $targetCountryId IS NULL " +
-                "OR EXISTS (SELECT 1 FROM catalog_section_country csc WHERE csc.section_id = cs.id AND csc.country_id = $targetCountryId) " +
-                "OR EXISTS (SELECT 1 FROM catalog_section_country_group cscg JOIN country_group_member cgm ON cscg.group_id = cgm.group_id WHERE cscg.section_id = cs.id AND cgm.country_id = $targetCountryId)))))",
+                "AND (cs.country_id IS NULL OR $targetCountryId IS NULL OR cs.country_id = $targetCountryId))))",
         )
         binds.add(value)
         binds.add(value)
@@ -775,12 +781,18 @@ class DynamicQueryBuilder(
             return "(SELECT set_id FROM collectible_set_item WHERE reference_item_id = $targetRefId LIMIT 1)"
         }
         if (isSectionField(cleanField)) {
-            val targetRefId = if (isInventoryQuery) "reference_item_id" else "id"
-            return "(SELECT s.name FROM collectible_set_item csi JOIN collectible_set cs ON csi.set_id = cs.id JOIN catalog_section s ON cs.section_id = s.id WHERE csi.reference_item_id = $targetRefId LIMIT 1)"
+            return if (isInventoryQuery) {
+                "(SELECT sec.name FROM reference_item ri JOIN catalog_section sec ON ri.section_id = sec.id WHERE ri.id = reference_item_id)"
+            } else {
+                "section_name"
+            }
         }
         if (isSectionIdField(cleanField)) {
-            val targetRefId = if (isInventoryQuery) "reference_item_id" else "id"
-            return "(SELECT cs.section_id FROM collectible_set_item csi JOIN collectible_set cs ON csi.set_id = cs.id WHERE csi.reference_item_id = $targetRefId LIMIT 1)"
+            return if (isInventoryQuery) {
+                "(SELECT section_id FROM reference_item WHERE id = reference_item_id)"
+            } else {
+                "section_id"
+            }
         }
         if (cleanField.equals("country_id", ignoreCase = true) || cleanField.equals("country.id", ignoreCase = true)) {
             return if (isInventoryQuery) "(SELECT country_id FROM reference_item WHERE id = reference_item_id)" else "country_id"

@@ -98,6 +98,7 @@ CREATE TABLE reference_item (
     id TEXT PRIMARY KEY,
     category_id TEXT REFERENCES category_schema(id) ON DELETE SET NULL,
     country_id TEXT REFERENCES country(id) ON DELETE SET NULL,
+    section_id TEXT REFERENCES catalog_section(id) ON DELETE SET NULL,
     title TEXT NOT NULL CHECK (length(trim(title)) > 0),
     issue_year INTEGER CHECK (issue_year IS NULL OR (issue_year >= 1000 AND issue_year <= 9999)),
     issue_date TEXT,
@@ -186,6 +187,7 @@ CREATE TABLE inventory_item_image (
 CREATE INDEX idx_reference_item_year ON reference_item(json_extract(details, '$.issue_year'));
 CREATE INDEX idx_reference_item_category ON reference_item(category_id);
 CREATE INDEX idx_reference_item_country ON reference_item(country_id);
+CREATE INDEX idx_reference_item_section ON reference_item(section_id);
 CREATE INDEX idx_reference_item_denomination ON reference_item(denomination_id);
 CREATE INDEX idx_reference_item_variant_root ON reference_item_variant(variant_type, root_data_source_id, root_data_source_item_id);
 
@@ -194,6 +196,9 @@ SELECT
     c.id,
     c.category_id,
     c.country_id,
+    c.section_id,
+    sec.name AS section_name,
+    sec.display_name AS section_display_name,
     c.title,
     c.issue_year,
     c.issue_date,
@@ -237,6 +242,7 @@ SELECT
 FROM reference_item c
 LEFT JOIN country co ON c.country_id = co.id
 LEFT JOIN category_schema cs ON cs.id = c.category_id
+LEFT JOIN catalog_section sec ON c.section_id = sec.id
 LEFT JOIN data_source ds ON ds.id = c.data_source_id
 LEFT JOIN country_default_publisher cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
 LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
@@ -1009,12 +1015,40 @@ UPDATE reference_item
 SET country_id = ?, updated_at = CURRENT_TIMESTAMP
 WHERE id = ?;
 
+updateReferenceItemSection:
+UPDATE reference_item
+SET section_id = ?, updated_at = CURRENT_TIMESTAMP
+WHERE id = ?;
+
+updateReferenceItemsSectionBySetId:
+UPDATE reference_item
+SET section_id = :sectionId, updated_at = CURRENT_TIMESTAMP
+WHERE id IN (SELECT reference_item_id FROM collectible_set_item WHERE set_id = :setId);
+
 insertReferenceItem:
 INSERT INTO reference_item (id, category_id, country_id, title, issue_year, issue_date, issue_date_num, face_value, face_value_num, denomination_id, data_source_id, data_source_item_id, details)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
     category_id = excluded.category_id,
     country_id = excluded.country_id,
+    title = excluded.title,
+    issue_year = excluded.issue_year,
+    issue_date = excluded.issue_date,
+    issue_date_num = excluded.issue_date_num,
+    face_value = excluded.face_value,
+    face_value_num = excluded.face_value_num,
+    denomination_id = excluded.denomination_id,
+    data_source_id = excluded.data_source_id,
+    data_source_item_id = excluded.data_source_item_id,
+    details = excluded.details;
+
+insertReferenceItemWithSection:
+INSERT INTO reference_item (id, category_id, country_id, section_id, title, issue_year, issue_date, issue_date_num, face_value, face_value_num, denomination_id, data_source_id, data_source_item_id, details)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(id) DO UPDATE SET
+    category_id = excluded.category_id,
+    country_id = excluded.country_id,
+    section_id = COALESCE(excluded.section_id, reference_item.section_id),
     title = excluded.title,
     issue_year = excluded.issue_year,
     issue_date = excluded.issue_date,
@@ -1974,6 +2008,7 @@ WHERE report_id = ? AND event_id = ?;
 CREATE TABLE catalog_section (
     id TEXT PRIMARY KEY,
     category_id TEXT NOT NULL REFERENCES category_schema(id) ON DELETE CASCADE,
+    country_id TEXT REFERENCES country(id) ON DELETE CASCADE,
     parent_section_id TEXT REFERENCES catalog_section(id) ON DELETE CASCADE,
     name TEXT NOT NULL CHECK (length(trim(name)) > 0),
     display_name TEXT CHECK (display_name IS NULL OR length(trim(display_name)) > 0),
@@ -1991,36 +2026,20 @@ CREATE TABLE catalog_section (
     sort_order INTEGER NOT NULL DEFAULT 0,
     section_type TEXT NOT NULL DEFAULT 'TEMPORAL' CHECK (section_type IN ('TEMPORAL', 'THEMATIC', 'SPECIALTY', 'CUSTOM')),
     description TEXT,
-    applies_to_all_countries INTEGER NOT NULL DEFAULT 0 CHECK (applies_to_all_countries IN (0, 1)),
     created_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE INDEX idx_catalog_section_category ON catalog_section(category_id);
+CREATE INDEX idx_catalog_section_country ON catalog_section(country_id);
+CREATE INDEX idx_catalog_section_cat_country ON catalog_section(category_id, country_id);
 CREATE INDEX idx_catalog_section_parent ON catalog_section(parent_section_id);
 CREATE INDEX idx_catalog_section_date_num ON catalog_section(start_date_num, end_date_num);
 CREATE INDEX idx_catalog_section_eff_date_num ON catalog_section(effective_start_date_num, effective_end_date_num);
-
-CREATE TABLE catalog_section_country (
-    section_id TEXT NOT NULL REFERENCES catalog_section(id) ON DELETE CASCADE,
-    country_id TEXT NOT NULL REFERENCES country(id) ON DELETE CASCADE,
-    PRIMARY KEY (section_id, country_id)
-);
-
-CREATE INDEX idx_catalog_section_country_country ON catalog_section_country(country_id);
-
-CREATE TABLE catalog_section_country_group (
-    section_id TEXT NOT NULL REFERENCES catalog_section(id) ON DELETE CASCADE,
-    group_id TEXT NOT NULL REFERENCES country_group(id) ON DELETE CASCADE,
-    PRIMARY KEY (section_id, group_id)
-);
-
-CREATE INDEX idx_catalog_section_group_group ON catalog_section_country_group(group_id);
 
 CREATE TABLE collectible_set (
     id TEXT PRIMARY KEY,
     category_id TEXT NOT NULL REFERENCES category_schema(id) ON DELETE CASCADE,
     country_id TEXT REFERENCES country(id) ON DELETE SET NULL,
-    section_id TEXT REFERENCES catalog_section(id) ON DELETE SET NULL,
     parent_set_id TEXT REFERENCES collectible_set(id) ON DELETE CASCADE,
     name TEXT NOT NULL CHECK (length(trim(name)) > 0),
     code TEXT,
@@ -2035,7 +2054,6 @@ CREATE TABLE collectible_set (
 
 CREATE INDEX idx_collectible_set_cat ON collectible_set(category_id);
 CREATE INDEX idx_collectible_set_country ON collectible_set(country_id);
-CREATE INDEX idx_collectible_set_section ON collectible_set(section_id);
 CREATE INDEX idx_collectible_set_parent ON collectible_set(parent_set_id);
 
 CREATE TABLE collectible_set_item (
@@ -2069,7 +2087,7 @@ SELECT
     cs.id,
     cs.category_id,
     cs.country_id,
-    cs.section_id,
+    derived_sec.section_id AS section_id,
     cs.parent_set_id,
     cs.name,
     cs.code,
@@ -2084,8 +2102,8 @@ SELECT
     cat.code AS category_code,
     co.name AS country_name,
     co.code AS country_code,
-    sec.name AS section_name,
-    sec.display_name AS section_display_name,
+    derived_sec.section_name AS section_name,
+    derived_sec.section_display_name AS section_display_name,
     parent_set.name AS parent_set_name,
     (
         SELECT COUNT(DISTINCT csi.reference_item_id)
@@ -2107,7 +2125,35 @@ SELECT
 FROM collectible_set cs
 LEFT JOIN category_schema cat ON cs.category_id = cat.id
 LEFT JOIN country co ON cs.country_id = co.id
-LEFT JOIN catalog_section sec ON cs.section_id = sec.id
+LEFT JOIN (
+    SELECT 
+        csi.set_id,
+        CASE 
+            WHEN COUNT(ri.id) > 0 
+                 AND COUNT(DISTINCT ri.section_id) = 1 
+                 AND COUNT(ri.section_id) = COUNT(ri.id)
+            THEN MAX(ri.section_id)
+            ELSE NULL 
+        END AS section_id,
+        CASE 
+            WHEN COUNT(ri.id) > 0 
+                 AND COUNT(DISTINCT ri.section_id) = 1 
+                 AND COUNT(ri.section_id) = COUNT(ri.id)
+            THEN MAX(s.name)
+            ELSE NULL 
+        END AS section_name,
+        CASE 
+            WHEN COUNT(ri.id) > 0 
+                 AND COUNT(DISTINCT ri.section_id) = 1 
+                 AND COUNT(ri.section_id) = COUNT(ri.id)
+            THEN MAX(s.display_name)
+            ELSE NULL 
+        END AS section_display_name
+    FROM collectible_set_item csi
+    JOIN reference_item ri ON csi.reference_item_id = ri.id
+    LEFT JOIN catalog_section s ON ri.section_id = s.id
+    GROUP BY csi.set_id
+) derived_sec ON cs.id = derived_sec.set_id
 LEFT JOIN collectible_set parent_set ON cs.parent_set_id = parent_set.id
 LEFT JOIN (
     SELECT set_id, price, currency, valuation_date, distribution_mode, MAX(valuation_date_num) AS max_date
@@ -2116,42 +2162,29 @@ LEFT JOIN (
 ) latest_val ON cs.id = latest_val.set_id;
 
 getCatalogSectionsByCountryAndCategory:
-SELECT DISTINCT s.*
-FROM catalog_section s
-LEFT JOIN catalog_section_country sc ON s.id = sc.section_id
-LEFT JOIN catalog_section_country_group scg ON s.id = scg.section_id
-LEFT JOIN country_group_member cgm ON scg.group_id = cgm.group_id
-WHERE s.category_id = :categoryId
-  AND (
-    s.applies_to_all_countries = 1
-    OR sc.country_id = :countryId
-    OR cgm.country_id = :countryId
-  )
+SELECT *
+FROM catalog_section
+WHERE category_id = :categoryId
+  AND (country_id = :countryId OR country_id IS NULL)
 ORDER BY 
     CASE 
-        WHEN s.section_type = 'TEMPORAL' OR s.section_type = '' OR s.section_type IS NULL OR s.start_date_num IS NOT NULL OR s.start_year IS NOT NULL THEN 0 
+        WHEN section_type = 'TEMPORAL' OR section_type = '' OR section_type IS NULL OR start_date_num IS NOT NULL OR start_year IS NOT NULL THEN 0 
         ELSE 1 
     END ASC,
     CASE 
-        WHEN s.section_type = 'TEMPORAL' OR s.section_type = '' OR s.section_type IS NULL OR s.start_date_num IS NOT NULL OR s.start_year IS NOT NULL THEN 
-            COALESCE(s.start_date_num, CASE WHEN s.start_year >= 1000 AND s.start_year <= 9999 THEN s.start_year * 10000 + 101 ELSE s.start_year END, 99999999)
-        ELSE s.sort_order
+        WHEN section_type = 'TEMPORAL' OR section_type = '' OR section_type IS NULL OR start_date_num IS NOT NULL OR start_year IS NOT NULL THEN 
+            COALESCE(start_date_num, CASE WHEN start_year >= 1000 AND start_year <= 9999 THEN start_year * 10000 + 101 ELSE start_year END, 99999999)
+        ELSE sort_order
     END ASC,
-    COALESCE(s.end_date_num, CASE WHEN s.end_year >= 1000 AND s.end_year <= 9999 THEN s.end_year * 10000 + 1231 ELSE s.end_year END, 99999999) ASC,
-    s.name ASC;
+    COALESCE(end_date_num, CASE WHEN end_year >= 1000 AND end_year <= 9999 THEN end_year * 10000 + 1231 ELSE end_year END, 99999999) ASC,
+    name ASC;
 
 getCatalogSectionsByCountryGroupAndCategory:
 SELECT DISTINCT s.*
 FROM catalog_section s
-LEFT JOIN catalog_section_country sc ON s.id = sc.section_id
-LEFT JOIN catalog_section_country_group scg ON s.id = scg.section_id
-LEFT JOIN country_group_member cgm ON sc.country_id = cgm.country_id
+JOIN country_group_member cgm ON s.country_id = cgm.country_id
 WHERE s.category_id = :categoryId
-  AND (
-    s.applies_to_all_countries = 1
-    OR scg.group_id = :groupId
-    OR cgm.group_id = :groupId
-  )
+  AND cgm.group_id = :groupId
 ORDER BY 
     CASE 
         WHEN s.section_type = 'TEMPORAL' OR s.section_type = '' OR s.section_type IS NULL OR s.start_date_num IS NOT NULL OR s.start_year IS NOT NULL THEN 0 
@@ -2200,47 +2233,55 @@ getCatalogSectionById:
 SELECT * FROM catalog_section
 WHERE id = ?;
 
-getCountriesForCatalogSection:
-SELECT country_id FROM catalog_section_country
-WHERE section_id = ?;
+getCatalogSectionByNameAndCategory:
+SELECT * FROM catalog_section
+WHERE category_id = :categoryId 
+  AND (name = :name OR display_name = :name)
+  AND (:countryId IS NULL OR country_id = :countryId OR country_id IS NULL)
+ORDER BY CASE WHEN country_id = :countryId THEN 0 ELSE 1 END
+LIMIT 1;
 
-getCountryGroupsForCatalogSection:
-SELECT group_id FROM catalog_section_country_group
-WHERE section_id = ?;
+resolveSectionForTemporalItem:
+SELECT cs.id
+FROM catalog_section cs
+WHERE cs.category_id = :categoryId
+  AND (cs.country_id = :countryId OR (:countryId IS NULL AND cs.country_id IS NULL) OR cs.country_id IS NULL)
+  AND (cs.section_type = 'TEMPORAL' OR cs.section_type = '' OR cs.section_type IS NULL)
+  AND (
+      (:issueDateNum IS NOT NULL
+       AND :issueDateNum >= COALESCE(cs.effective_start_date_num, cs.start_date_num, CASE WHEN cs.start_year >= 1000 AND cs.start_year <= 9999 THEN cs.start_year * 10000 + 101 ELSE NULL END)
+       AND (COALESCE(cs.effective_end_date_num, cs.end_date_num, CASE WHEN cs.end_year >= 1000 AND cs.end_year <= 9999 THEN cs.end_year * 10000 + 1231 ELSE NULL END) IS NULL
+            OR :issueDateNum <= COALESCE(cs.effective_end_date_num, cs.end_date_num, CASE WHEN cs.end_year >= 1000 AND cs.end_year <= 9999 THEN cs.end_year * 10000 + 1231 ELSE NULL END)))
+      OR
+      (:issueDateNum IS NULL AND COALESCE(cs.effective_start_date_num / 10000, cs.start_year) IS NOT NULL
+       AND :issueYear >= COALESCE(cs.effective_start_date_num / 10000, cs.start_year)
+       AND (COALESCE(cs.effective_end_date_num / 10000, cs.end_year) IS NULL
+            OR :issueYear <= COALESCE(cs.effective_end_date_num / 10000, cs.end_year)))
+  )
+ORDER BY 
+  CASE WHEN cs.country_id = :countryId THEN 0 ELSE 1 END,
+  CASE WHEN cs.parent_section_id IS NOT NULL THEN 0 ELSE 1 END,
+  COALESCE(cs.effective_start_date_num, cs.start_date_num, cs.start_year * 10000) DESC
+LIMIT 1;
 
 insertCatalogSection:
 INSERT INTO catalog_section (
-    id, category_id, parent_section_id, name, display_name, code, start_year, end_year,
+    id, category_id, country_id, parent_section_id, name, display_name, code, start_year, end_year,
     start_date, end_date, start_date_num, end_date_num,
     effective_start_date, effective_end_date, effective_start_date_num, effective_end_date_num,
-    sort_order, section_type, description, applies_to_all_countries
+    sort_order, section_type, description
 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 updateCatalogSection:
 UPDATE catalog_section
-SET category_id = ?, parent_section_id = ?, name = ?, display_name = ?, code = ?, start_year = ?,
+SET category_id = ?, country_id = ?, parent_section_id = ?, name = ?, display_name = ?, code = ?, start_year = ?,
     end_year = ?, start_date = ?, end_date = ?, start_date_num = ?, end_date_num = ?,
     effective_start_date = ?, effective_end_date = ?, effective_start_date_num = ?, effective_end_date_num = ?,
-    sort_order = ?, section_type = ?, description = ?,
-    applies_to_all_countries = ?
+    sort_order = ?, section_type = ?, description = ?
 WHERE id = ?;
 
 deleteCatalogSection:
 DELETE FROM catalog_section WHERE id = ?;
-
-insertCatalogSectionCountry:
-INSERT OR IGNORE INTO catalog_section_country (section_id, country_id)
-VALUES (?, ?);
-
-deleteCatalogSectionCountries:
-DELETE FROM catalog_section_country WHERE section_id = ?;
-
-insertCatalogSectionCountryGroup:
-INSERT OR IGNORE INTO catalog_section_country_group (section_id, group_id)
-VALUES (?, ?);
-
-deleteCatalogSectionCountryGroups:
-DELETE FROM catalog_section_country_group WHERE section_id = ?;
 
 getAllCountryGroups:
 SELECT * FROM country_group
@@ -2324,13 +2365,13 @@ WHERE id = ?;
 
 insertCollectibleSet:
 INSERT INTO collectible_set (
-    id, category_id, country_id, section_id, parent_set_id, name, code, set_type, description,
+    id, category_id, country_id, parent_set_id, name, code, set_type, description,
     start_year, end_year, expected_items_count, is_auto_discovered
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 updateCollectibleSet:
 UPDATE collectible_set
-SET category_id = ?, country_id = ?, section_id = ?, parent_set_id = ?, name = ?, code = ?, set_type = ?,
+SET category_id = ?, country_id = ?, parent_set_id = ?, name = ?, code = ?, set_type = ?,
     description = ?, start_year = ?, end_year = ?, expected_items_count = ?, is_auto_discovered = ?
 WHERE id = ?;
 

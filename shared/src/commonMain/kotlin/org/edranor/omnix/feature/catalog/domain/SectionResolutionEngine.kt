@@ -41,32 +41,92 @@ class SectionResolutionEngine {
         if (set.sectionId != null) {
             return sections.firstOrNull { it.id == set.sectionId }
         }
+        if (set.memberItemsCount > 0) {
+            // Mixed or unassigned member items: thematic set belongs to no section.
+            return null
+        }
         val setYear = set.startYear ?: return null
         val sortedCandidates =
             sections.sortedWith(
-                compareBy<CatalogSectionModel> { if (it.parentSectionId.isNullOrBlank()) 1 else 0 },
+                compareBy<CatalogSectionModel> { if (it.countryId != null && it.countryId == set.countryId) 0 else 1 }
+                    .thenBy { if (it.parentSectionId.isNullOrBlank()) 1 else 0 },
             )
         return sortedCandidates.firstOrNull { section ->
-            val matchesCategory =
-                set.categoryId.isBlank() || section.categoryId.isBlank() || set.categoryId == section.categoryId
-
-            val hasCountryRestriction =
-                !section.appliesToAllCountries &&
-                    (!section.countryId.isNullOrBlank() || section.countryIds.isNotEmpty())
-
-            val matchesCountry =
-                set.countryId == null ||
-                    !hasCountryRestriction ||
-                    (section.countryId != null && set.countryId == section.countryId) ||
-                    section.countryIds.contains(set.countryId)
-
-            val isTemporal =
-                section.sectionType.isBlank() || section.sectionType == CatalogSectionModel.TYPE_TEMPORAL
-            val start = section.effectiveStartDateNum?.let { it / 10000 } ?: section.startYear
-            val end = section.effectiveEndDateNum?.let { it / 10000 } ?: section.endYear
-            matchesCategory && matchesCountry && isTemporal &&
-                start != null && setYear >= start && (end == null || setYear <= end)
+            matchesCategory(section, set.categoryId) &&
+                matchesCountry(section, set.countryId) &&
+                isTemporalSection(section) &&
+                matchesDateRange(section, null, setYear)
         }
+    }
+
+    /**
+     * Resolves the catalog section for a given reference item from the available sections.
+     *
+     * @param item The reference item to resolve a section for.
+     * @param sections Candidate sections.
+     * @return The matched [CatalogSectionModel], or null if unassigned.
+     */
+    fun resolveSectionForItem(
+        item: ReferenceItemModel,
+        sections: List<CatalogSectionModel>,
+    ): CatalogSectionModel? {
+        if (item.sectionId != null) {
+            return sections.firstOrNull { it.id == item.sectionId }
+        }
+        val itemYear = item.issueDateNum?.let { it / 10000 } ?: item.issueYear ?: return null
+        val sortedCandidates =
+            sections.sortedWith(
+                compareBy<CatalogSectionModel> { if (it.countryId != null && it.countryId == item.countryId?.value) 0 else 1 }
+                    .thenBy { if (it.parentSectionId.isNullOrBlank()) 1 else 0 },
+            )
+        return sortedCandidates.firstOrNull { section ->
+            matchesCategory(section, item.categoryId?.value) &&
+                matchesCountry(section, item.countryId?.value) &&
+                isTemporalSection(section) &&
+                matchesDateRange(section, item.issueDateNum, itemYear)
+        }
+    }
+
+    private fun matchesCategory(
+        section: CatalogSectionModel,
+        categoryId: String?,
+    ): Boolean {
+        if (categoryId.isNullOrBlank() || section.categoryId.isBlank()) return true
+        return categoryId == section.categoryId
+    }
+
+    private fun matchesCountry(
+        section: CatalogSectionModel,
+        countryId: String?,
+    ): Boolean {
+        if (countryId == null || section.appliesToAllCountries) return true
+        if (section.countryId == null && section.countryIds.isEmpty()) return true
+        if (section.countryId != null && countryId == section.countryId) return true
+        return section.countryIds.contains(countryId)
+    }
+
+    private fun isTemporalSection(section: CatalogSectionModel): Boolean {
+        return section.sectionType.isBlank() || section.sectionType == CatalogSectionModel.TYPE_TEMPORAL
+    }
+
+    private fun matchesDateRange(
+        section: CatalogSectionModel,
+        itemDateNum: Long?,
+        itemYear: Long,
+    ): Boolean {
+        if (itemDateNum != null) {
+            val startNum =
+                section.effectiveStartDateNum ?: section.startDateNum
+                    ?: section.startYear?.let { if (it in 1000..9999) it * 10000 + 101 else null }
+            val endNum =
+                section.effectiveEndDateNum ?: section.endDateNum
+                    ?: section.endYear?.let { if (it in 1000..9999) it * 10000 + 1231 else null }
+            return (startNum == null || itemDateNum >= startNum) &&
+                (endNum == null || itemDateNum <= endNum)
+        }
+        val start = section.effectiveStartDateNum?.let { it / 10000 } ?: section.startYear
+        val end = section.effectiveEndDateNum?.let { it / 10000 } ?: section.endYear
+        return start != null && itemYear >= start && (end == null || itemYear <= end)
     }
 
     /**

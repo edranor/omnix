@@ -44,18 +44,27 @@ class DatabaseMigrationManager {
 
         if (currentVer == 0L) {
             OmnixDatabase.Schema.create(driver).value
+            ensureItemNoteTablesExist(driver)
+            ensureCatalogSectionDateColumnsExist(driver)
+            ensureCatalogSectionCountryColumnExists(driver)
+            ensureCollectibleSetParentColumnExists(driver)
+            ensureReferenceItemSectionColumnExists(driver)
             driver.execute(null, "PRAGMA user_version = $schemaVer;", 0)
         } else if (currentVer < schemaVer) {
             ensureCatalogCodeComponentsExist(driver)
             ensureItemNoteTablesExist(driver)
             ensureCatalogSectionDateColumnsExist(driver)
+            ensureCatalogSectionCountryColumnExists(driver)
             ensureCollectibleSetParentColumnExists(driver)
+            ensureReferenceItemSectionColumnExists(driver)
             driver.execute(null, "PRAGMA user_version = $schemaVer;", 0)
         } else {
             ensureCatalogCodeComponentsExist(driver)
             ensureItemNoteTablesExist(driver)
             ensureCatalogSectionDateColumnsExist(driver)
+            ensureCatalogSectionCountryColumnExists(driver)
             ensureCollectibleSetParentColumnExists(driver)
+            ensureReferenceItemSectionColumnExists(driver)
         }
 
         ensureSystemReportsSeeded(driver)
@@ -155,58 +164,62 @@ class DatabaseMigrationManager {
             SELECT
                 c.id,
                 c.category_id,
-                    c.country_id,
-                    c.title,
-                    c.issue_year,
-                    c.issue_date,
-                    c.issue_date_num,
-                    c.face_value,
-                    c.face_value_num,
-                    c.denomination_id,
-                    c.data_source_id,
-                    c.data_source_item_id,
-                    riv_major.root_data_source_id AS major_variant_root_data_source_id,
-                    riv_major.root_data_source_item_id AS major_variant_root_data_source_item_id,
-                    riv_minor.root_data_source_id AS minor_variant_root_data_source_id,
-                    riv_minor.root_data_source_item_id AS minor_variant_root_data_source_item_id,
-                    riv_overprint.root_data_source_id AS overprint_root_data_source_id,
-                    riv_overprint.root_data_source_item_id AS overprint_root_data_source_item_id,
-                    c.details,
-                    c.created_at,
-                    c.updated_at,
-                    cs.code AS category_code,
-                    cs.name AS category_name,
-                    co.name AS country_name,
-                    co.code AS country_code,
-                    co.display_name AS country_display_name,
-                    co.display_name AS country_short_name,
-                    icc.code_value AS catalog_code,
-                    icc.code_prefix AS catalog_code_prefix,
-                    icc.code_number AS catalog_code_number,
-                    icc.code_suffix AS catalog_code_suffix,
-                    cat.code AS default_catalog_name,
-                    cat.name AS default_catalog_full_name,
-                    COALESCE((SELECT GROUP_CONCAT(p.id || '::' || p.name || '::' || ripc.code_value, '|||') FROM reference_item_publisher_code ripc JOIN publisher p ON p.id = ripc.publisher_id WHERE ripc.reference_item_id = c.id), '') AS all_catalogs_string,
-                    ds.code AS source_code,
-                    ds.name AS source_full_name,
-                    cd.name AS denomination_name,
-                    cd.symbol AS denomination_symbol,
-                    cd.display_name AS denomination_display_name,
-                    cd.is_symbol_prefix AS denomination_is_symbol_prefix,
-                    NULLIF((SELECT 'db://image/' || id FROM reference_item_image WHERE reference_item_id = c.id ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1), '') AS primary_image_path,
-                    NULLIF((SELECT 'db://image/' || id FROM reference_item_image WHERE reference_item_id = c.id AND is_alt_image = 1 ORDER BY sort_order ASC, created_at ASC LIMIT 1), '') AS alt_image_path,
-                    COALESCE((SELECT GROUP_CONCAT('db://image/' || id, '|||') FROM (SELECT id FROM reference_item_image WHERE reference_item_id = c.id ORDER BY sort_order ASC, created_at ASC)), '') AS all_images_string
-                FROM reference_item c
-                LEFT JOIN country co ON c.country_id = co.id
-                LEFT JOIN category_schema cs ON cs.id = c.category_id
-                LEFT JOIN data_source ds ON ds.id = c.data_source_id
-                LEFT JOIN country_default_publisher cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
-                LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
-                LEFT JOIN publisher cat ON cat.id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
-                LEFT JOIN country_denomination cd ON cd.id = c.denomination_id
-                LEFT JOIN reference_item_variant riv_major ON riv_major.reference_item_id = c.id AND riv_major.variant_type = 'MAJOR'
-                LEFT JOIN reference_item_variant riv_minor ON riv_minor.reference_item_id = c.id AND riv_minor.variant_type = 'MINOR'
-                LEFT JOIN reference_item_variant riv_overprint ON riv_overprint.reference_item_id = c.id AND riv_overprint.variant_type = 'OVERPRINT';
+                c.country_id,
+                c.section_id,
+                sec.name AS section_name,
+                sec.display_name AS section_display_name,
+                c.title,
+                c.issue_year,
+                c.issue_date,
+                c.issue_date_num,
+                c.face_value,
+                c.face_value_num,
+                c.denomination_id,
+                c.data_source_id,
+                c.data_source_item_id,
+                riv_major.root_data_source_id AS major_variant_root_data_source_id,
+                riv_major.root_data_source_item_id AS major_variant_root_data_source_item_id,
+                riv_minor.root_data_source_id AS minor_variant_root_data_source_id,
+                riv_minor.root_data_source_item_id AS minor_variant_root_data_source_item_id,
+                riv_overprint.root_data_source_id AS overprint_root_data_source_id,
+                riv_overprint.root_data_source_item_id AS overprint_root_data_source_item_id,
+                c.details,
+                c.created_at,
+                c.updated_at,
+                cs.code AS category_code,
+                cs.name AS category_name,
+                co.name AS country_name,
+                co.code AS country_code,
+                co.display_name AS country_display_name,
+                co.display_name AS country_short_name,
+                icc.code_value AS catalog_code,
+                icc.code_prefix AS catalog_code_prefix,
+                icc.code_number AS catalog_code_number,
+                icc.code_suffix AS catalog_code_suffix,
+                cat.code AS default_catalog_name,
+                cat.name AS default_catalog_full_name,
+                COALESCE((SELECT GROUP_CONCAT(p.id || '::' || p.name || '::' || ripc.code_value, '|||') FROM reference_item_publisher_code ripc JOIN publisher p ON p.id = ripc.publisher_id WHERE ripc.reference_item_id = c.id), '') AS all_catalogs_string,
+                ds.code AS source_code,
+                ds.name AS source_full_name,
+                cd.name AS denomination_name,
+                cd.symbol AS denomination_symbol,
+                cd.display_name AS denomination_display_name,
+                cd.is_symbol_prefix AS denomination_is_symbol_prefix,
+                NULLIF((SELECT 'db://image/' || id FROM reference_item_image WHERE reference_item_id = c.id ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1), '') AS primary_image_path,
+                NULLIF((SELECT 'db://image/' || id FROM reference_item_image WHERE reference_item_id = c.id AND is_alt_image = 1 ORDER BY sort_order ASC, created_at ASC LIMIT 1), '') AS alt_image_path,
+                COALESCE((SELECT GROUP_CONCAT('db://image/' || id, '|||') FROM (SELECT id FROM reference_item_image WHERE reference_item_id = c.id ORDER BY sort_order ASC, created_at ASC)), '') AS all_images_string
+            FROM reference_item c
+            LEFT JOIN country co ON c.country_id = co.id
+            LEFT JOIN category_schema cs ON cs.id = c.category_id
+            LEFT JOIN catalog_section sec ON c.section_id = sec.id
+            LEFT JOIN data_source ds ON ds.id = c.data_source_id
+            LEFT JOIN country_default_publisher cdc ON cdc.country_id = c.country_id AND cdc.category_id = c.category_id
+            LEFT JOIN reference_item_publisher_code icc ON icc.reference_item_id = c.id AND icc.publisher_id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
+            LEFT JOIN publisher cat ON cat.id = COALESCE(cdc.publisher_id, cs.default_publisher_id)
+            LEFT JOIN country_denomination cd ON cd.id = c.denomination_id
+            LEFT JOIN reference_item_variant riv_major ON riv_major.reference_item_id = c.id AND riv_major.variant_type = 'MAJOR'
+            LEFT JOIN reference_item_variant riv_minor ON riv_minor.reference_item_id = c.id AND riv_minor.variant_type = 'MINOR'
+            LEFT JOIN reference_item_variant riv_overprint ON riv_overprint.reference_item_id = c.id AND riv_overprint.variant_type = 'OVERPRINT';
             """.trimIndent(),
             0,
         )
@@ -479,6 +492,60 @@ class DatabaseMigrationManager {
         )
     }
 
+    private fun ensureCatalogSectionCountryColumnExists(driver: SqlDriver) {
+        val tableInfo = mutableListOf<String>()
+        driver.executeQuery(
+            identifier = null,
+            sql = "PRAGMA table_info(catalog_section);",
+            mapper = { cursor ->
+                while (cursor.next().value) {
+                    cursor.getString(1)?.let { tableInfo.add(it) }
+                }
+                QueryResult.Value(tableInfo)
+            },
+            parameters = 0,
+        ).value
+
+        if (!tableInfo.contains("country_id")) {
+            driver.execute(
+                null,
+                "ALTER TABLE catalog_section ADD COLUMN country_id TEXT REFERENCES country(id) ON DELETE CASCADE;",
+                0,
+            )
+            driver.execute(null, "CREATE INDEX IF NOT EXISTS idx_catalog_section_country ON catalog_section(country_id);", 0)
+            driver.execute(
+                null,
+                "CREATE INDEX IF NOT EXISTS idx_catalog_section_cat_country ON catalog_section(category_id, country_id);",
+                0,
+            )
+
+            try {
+                driver.execute(
+                    null,
+                    """
+                    UPDATE catalog_section
+                    SET country_id = (
+                        SELECT country_id FROM catalog_section_country
+                        WHERE section_id = catalog_section.id
+                        LIMIT 1
+                    )
+                    WHERE country_id IS NULL;
+                    """.trimIndent(),
+                    0,
+                )
+            } catch (_: Exception) {
+                // Ignore if legacy catalog_section_country does not exist
+            }
+
+            try {
+                driver.execute(null, "DROP TABLE IF EXISTS catalog_section_country;", 0)
+                driver.execute(null, "DROP TABLE IF EXISTS catalog_section_country_group;", 0)
+            } catch (_: Exception) {
+                // Ignore
+            }
+        }
+    }
+
     private fun ensureCollectibleSetParentColumnExists(driver: SqlDriver) {
         val tableInfo = mutableListOf<String>()
         driver.executeQuery(
@@ -539,7 +606,7 @@ class DatabaseMigrationManager {
                 cs.id,
                 cs.category_id,
                 cs.country_id,
-                cs.section_id,
+                derived_sec.section_id AS section_id,
                 cs.parent_set_id,
                 cs.name,
                 cs.code,
@@ -554,8 +621,8 @@ class DatabaseMigrationManager {
                 cat.code AS category_code,
                 co.name AS country_name,
                 co.code AS country_code,
-                sec.name AS section_name,
-                sec.display_name AS section_display_name,
+                derived_sec.section_name AS section_name,
+                derived_sec.section_display_name AS section_display_name,
                 parent_set.name AS parent_set_name,
                 (
                     SELECT COUNT(DISTINCT csi.reference_item_id)
@@ -577,7 +644,35 @@ class DatabaseMigrationManager {
             FROM collectible_set cs
             LEFT JOIN category_schema cat ON cs.category_id = cat.id
             LEFT JOIN country co ON cs.country_id = co.id
-            LEFT JOIN catalog_section sec ON cs.section_id = sec.id
+            LEFT JOIN (
+                SELECT 
+                    csi.set_id,
+                    CASE 
+                        WHEN COUNT(ri.id) > 0 
+                             AND COUNT(DISTINCT ri.section_id) = 1 
+                             AND COUNT(ri.section_id) = COUNT(ri.id)
+                        THEN MAX(ri.section_id)
+                        ELSE NULL 
+                    END AS section_id,
+                    CASE 
+                        WHEN COUNT(ri.id) > 0 
+                             AND COUNT(DISTINCT ri.section_id) = 1 
+                             AND COUNT(ri.section_id) = COUNT(ri.id)
+                        THEN MAX(s.name)
+                        ELSE NULL 
+                    END AS section_name,
+                    CASE 
+                        WHEN COUNT(ri.id) > 0 
+                             AND COUNT(DISTINCT ri.section_id) = 1 
+                             AND COUNT(ri.section_id) = COUNT(ri.id)
+                        THEN MAX(s.display_name)
+                        ELSE NULL 
+                    END AS section_display_name
+                FROM collectible_set_item csi
+                JOIN reference_item ri ON csi.reference_item_id = ri.id
+                LEFT JOIN catalog_section s ON ri.section_id = s.id
+                GROUP BY csi.set_id
+            ) derived_sec ON cs.id = derived_sec.set_id
             LEFT JOIN collectible_set parent_set ON cs.parent_set_id = parent_set.id
             LEFT JOIN (
                 SELECT set_id, price, currency, valuation_date, distribution_mode, MAX(valuation_date_num) AS max_date
@@ -587,5 +682,122 @@ class DatabaseMigrationManager {
             """.trimIndent(),
             0,
         )
+    }
+
+    @Suppress("LongMethod")
+    private fun ensureReferenceItemSectionColumnExists(driver: SqlDriver) {
+        val refItemCols = mutableSetOf<String>()
+        driver.executeQuery(
+            identifier = null,
+            sql = "PRAGMA table_info('reference_item');",
+            mapper = { cursor ->
+                while (cursor.next().value) {
+                    val colName = cursor.getString(1)
+                    if (colName != null) {
+                        refItemCols.add(colName)
+                    }
+                }
+                QueryResult.Unit
+            },
+            parameters = 0,
+            binders = null,
+        )
+
+        var needRecreateViews = false
+        if (!refItemCols.contains("section_id")) {
+            driver.execute(
+                null,
+                "ALTER TABLE reference_item ADD COLUMN section_id TEXT REFERENCES catalog_section(id) ON DELETE SET NULL;",
+                0,
+            )
+            driver.execute(null, "CREATE INDEX IF NOT EXISTS idx_reference_item_section ON reference_item(section_id);", 0)
+
+            // 1. Backfill from existing collectible_set if it had section_id
+            try {
+                driver.execute(
+                    null,
+                    """
+                    UPDATE reference_item
+                    SET section_id = (
+                        SELECT s.section_id
+                        FROM collectible_set_item csi
+                        JOIN collectible_set s ON csi.set_id = s.id
+                        WHERE csi.reference_item_id = reference_item.id
+                          AND s.section_id IS NOT NULL
+                        LIMIT 1
+                    )
+                    WHERE section_id IS NULL;
+                    """.trimIndent(),
+                    0,
+                )
+            } catch (_: Exception) {
+                // Ignore if collectible_set doesn't have section_id column in this schema
+            }
+
+            // 2. Backfill remaining items via temporal date + country matching
+            try {
+                driver.execute(
+                    null,
+                    """
+                    UPDATE reference_item
+                    SET section_id = (
+                        SELECT cs.id
+                        FROM catalog_section cs
+                        WHERE cs.category_id = reference_item.category_id
+                          AND (cs.section_type = 'TEMPORAL' OR cs.section_type = '' OR cs.section_type IS NULL)
+                          AND (
+                              cs.country_id IS NULL
+                              OR reference_item.country_id IS NULL
+                              OR cs.country_id = reference_item.country_id
+                          )
+                          AND (
+                              (reference_item.issue_date_num IS NOT NULL
+                               AND reference_item.issue_date_num >= COALESCE(cs.effective_start_date_num, cs.start_date_num, CASE WHEN cs.start_year >= 1000 AND cs.start_year <= 9999 THEN cs.start_year * 10000 + 101 ELSE NULL END)
+                               AND (COALESCE(cs.effective_end_date_num, cs.end_date_num, CASE WHEN cs.end_year >= 1000 AND cs.end_year <= 9999 THEN cs.end_year * 10000 + 1231 ELSE NULL END) IS NULL
+                                    OR reference_item.issue_date_num <= COALESCE(cs.effective_end_date_num, cs.end_date_num, CASE WHEN cs.end_year >= 1000 AND cs.end_year <= 9999 THEN cs.end_year * 10000 + 1231 ELSE NULL END)))
+                              OR
+                              (reference_item.issue_date_num IS NULL AND COALESCE(cs.effective_start_date_num / 10000, cs.start_year) IS NOT NULL
+                               AND reference_item.issue_year >= COALESCE(cs.effective_start_date_num / 10000, cs.start_year)
+                               AND (COALESCE(cs.effective_end_date_num / 10000, cs.end_year) IS NULL
+                                    OR reference_item.issue_year <= COALESCE(cs.effective_end_date_num / 10000, cs.end_year)))
+                          )
+                        ORDER BY 
+                          CASE WHEN cs.country_id = reference_item.country_id THEN 0 ELSE 1 END,
+                          CASE WHEN cs.parent_section_id IS NOT NULL THEN 0 ELSE 1 END,
+                          COALESCE(cs.effective_start_date_num, cs.start_date_num, cs.start_year * 10000) DESC
+                        LIMIT 1
+                    )
+                    WHERE section_id IS NULL;
+                    """.trimIndent(),
+                    0,
+                )
+            } catch (_: Exception) {
+                // Best-effort temporal backfill
+            }
+
+            needRecreateViews = true
+        }
+
+        val refViewCols = mutableSetOf<String>()
+        driver.executeQuery(
+            identifier = null,
+            sql = "PRAGMA table_info('reference_item_view');",
+            mapper = { cursor ->
+                while (cursor.next().value) {
+                    val colName = cursor.getString(1)
+                    if (colName != null) {
+                        refViewCols.add(colName)
+                    }
+                }
+                QueryResult.Unit
+            },
+            parameters = 0,
+            binders = null,
+        )
+
+        if (needRecreateViews || !refViewCols.contains("section_id") || !refViewCols.contains("section_name")) {
+            recreateItemViews(driver)
+            recreateCollectibleSetView(driver)
+        }
     }
 }

@@ -90,105 +90,131 @@ class CatalogSectionRepositoryImpl(
 
     override suspend fun saveSection(section: CatalogSectionModel): String =
         withContext(dispatcher) {
-            val id = if (section.id.isBlank()) generateUuidString() else section.id
-            val existing = queries.getCatalogSectionById(id).executeAsOneOrNull()
-            val appliesAll = if (section.appliesToAllCountries) 1L else 0L
-
-            val parsedStart =
-                section.startDate?.let { SectionDateUtils.parseStart(it) }
-                    ?: section.startYear?.let { SectionDateUtils.parseStart(it.toString()) }
-            val parsedEnd =
-                section.endDate?.let { SectionDateUtils.parseEnd(it) }
-                    ?: section.endYear?.let { SectionDateUtils.parseEnd(it.toString()) }
-
-            val effStartYear = section.startYear ?: parsedStart?.year
-            val effEndYear = section.endYear ?: parsedEnd?.year
-            val effStartDate = section.startDate ?: parsedStart?.rawDate
-            val effEndDate = section.endDate ?: parsedEnd?.rawDate
-            val effStartDateNum = section.startDateNum ?: parsedStart?.dateNum
-            val effEndDateNum = section.endDateNum ?: parsedEnd?.dateNum
-
-            val parsedEffStart = section.effectiveStartDate?.let { SectionDateUtils.parseStart(it) }
-            val parsedEffEnd = section.effectiveEndDate?.let { SectionDateUtils.parseEnd(it) }
-            val actualEffStartDate = section.effectiveStartDate ?: parsedEffStart?.rawDate
-            val actualEffEndDate = section.effectiveEndDate ?: parsedEffEnd?.rawDate
-            val actualEffStartDateNum = section.effectiveStartDateNum ?: parsedEffStart?.dateNum
-            val actualEffEndDateNum = section.effectiveEndDateNum ?: parsedEffEnd?.dateNum
-
-            if (existing != null) {
-                queries.updateCatalogSection(
-                    category_id = section.categoryId,
-                    parent_section_id = section.parentSectionId?.takeIf { it.isNotBlank() },
-                    name = section.name,
-                    display_name = section.displayName?.takeIf { it.isNotBlank() },
-                    code = section.code,
-                    start_year = effStartYear,
-                    end_year = effEndYear,
-                    start_date = effStartDate,
-                    end_date = effEndDate,
-                    start_date_num = effStartDateNum,
-                    end_date_num = effEndDateNum,
-                    effective_start_date = actualEffStartDate,
-                    effective_end_date = actualEffEndDate,
-                    effective_start_date_num = actualEffStartDateNum,
-                    effective_end_date_num = actualEffEndDateNum,
-                    sort_order = section.sortOrder,
-                    section_type = section.sectionType,
-                    description = section.description,
-                    applies_to_all_countries = appliesAll,
-                    id = id,
-                )
+            val groupCountries =
+                if (section.id.isBlank() && section.countryGroupIds.isNotEmpty()) {
+                    section.countryGroupIds.flatMap { queries.getMembersForCountryGroup(it).executeAsList() }
+                } else {
+                    emptyList()
+                }
+            val allTargetCountries = (section.countryIds + groupCountries).filter { it.isNotBlank() }.distinct()
+            if (section.id.isBlank() && allTargetCountries.size > 1) {
+                saveSectionForCountries(section, allTargetCountries).first()
             } else {
-                queries.insertCatalogSection(
-                    id = id,
-                    category_id = section.categoryId,
-                    parent_section_id = section.parentSectionId?.takeIf { it.isNotBlank() },
-                    name = section.name,
-                    display_name = section.displayName?.takeIf { it.isNotBlank() },
-                    code = section.code,
-                    start_year = effStartYear,
-                    end_year = effEndYear,
-                    start_date = effStartDate,
-                    end_date = effEndDate,
-                    start_date_num = effStartDateNum,
-                    end_date_num = effEndDateNum,
-                    effective_start_date = actualEffStartDate,
-                    effective_end_date = actualEffEndDate,
-                    effective_start_date_num = actualEffStartDateNum,
-                    effective_end_date_num = actualEffEndDateNum,
-                    sort_order = section.sortOrder,
-                    section_type = section.sectionType,
-                    description = section.description,
-                    applies_to_all_countries = appliesAll,
+                saveSingleSection(
+                    if (allTargetCountries.size == 1 && section.countryId == null) {
+                        section.copy(countryId = allTargetCountries.first())
+                    } else {
+                        section
+                    },
                 )
             }
-
-            queries.deleteCatalogSectionCountries(id)
-            val allCountryIds = (section.countryIds + listOfNotNull(section.countryId)).filter { it.isNotBlank() }.distinct()
-            for (cId in allCountryIds) {
-                queries.insertCatalogSectionCountry(section_id = id, country_id = cId)
-            }
-
-            queries.deleteCatalogSectionCountryGroups(id)
-            for (gId in section.countryGroupIds.filter { it.isNotBlank() }.distinct()) {
-                queries.insertCatalogSectionCountryGroup(section_id = id, group_id = gId)
-            }
-
-            id
         }
+
+    override suspend fun saveSectionForCountries(
+        baseSection: CatalogSectionModel,
+        countryIds: List<String>,
+    ): List<String> =
+        withContext(dispatcher) {
+            val distinctCountries = countryIds.filter { it.isNotBlank() }.distinct()
+            if (distinctCountries.isEmpty()) {
+                listOf(saveSingleSection(baseSection.copy(countryId = null)))
+            } else {
+                queries.transactionWithResult {
+                    distinctCountries.map { cId ->
+                        saveSingleSection(baseSection.copy(id = "", countryId = cId))
+                    }
+                }
+            }
+        }
+
+    private fun saveSingleSection(section: CatalogSectionModel): String {
+        val id = if (section.id.isBlank()) generateUuidString() else section.id
+        val existing = queries.getCatalogSectionById(id).executeAsOneOrNull()
+
+        val parsedStart =
+            section.startDate?.let { SectionDateUtils.parseStart(it) }
+                ?: section.startYear?.let { SectionDateUtils.parseStart(it.toString()) }
+        val parsedEnd =
+            section.endDate?.let { SectionDateUtils.parseEnd(it) }
+                ?: section.endYear?.let { SectionDateUtils.parseEnd(it.toString()) }
+
+        val effStartYear = section.startYear ?: parsedStart?.year
+        val effEndYear = section.endYear ?: parsedEnd?.year
+        val effStartDate = section.startDate ?: parsedStart?.rawDate
+        val effEndDate = section.endDate ?: parsedEnd?.rawDate
+        val effStartDateNum = section.startDateNum ?: parsedStart?.dateNum
+        val effEndDateNum = section.endDateNum ?: parsedEnd?.dateNum
+
+        val parsedEffStart = section.effectiveStartDate?.let { SectionDateUtils.parseStart(it) }
+        val parsedEffEnd = section.effectiveEndDate?.let { SectionDateUtils.parseEnd(it) }
+        val actualEffStartDate = section.effectiveStartDate ?: parsedEffStart?.rawDate
+        val actualEffEndDate = section.effectiveEndDate ?: parsedEffEnd?.rawDate
+        val actualEffStartDateNum = section.effectiveStartDateNum ?: parsedEffStart?.dateNum
+        val actualEffEndDateNum = section.effectiveEndDateNum ?: parsedEffEnd?.dateNum
+
+        val targetCountryId = if (section.appliesToAllCountries) null else section.countryId?.takeIf { it.isNotBlank() }
+
+        if (existing != null) {
+            queries.updateCatalogSection(
+                category_id = section.categoryId,
+                country_id = targetCountryId,
+                parent_section_id = section.parentSectionId?.takeIf { it.isNotBlank() },
+                name = section.name,
+                display_name = section.displayName?.takeIf { it.isNotBlank() },
+                code = section.code,
+                start_year = effStartYear,
+                end_year = effEndYear,
+                start_date = effStartDate,
+                end_date = effEndDate,
+                start_date_num = effStartDateNum,
+                end_date_num = effEndDateNum,
+                effective_start_date = actualEffStartDate,
+                effective_end_date = actualEffEndDate,
+                effective_start_date_num = actualEffStartDateNum,
+                effective_end_date_num = actualEffEndDateNum,
+                sort_order = section.sortOrder,
+                section_type = section.sectionType,
+                description = section.description,
+                id = id,
+            )
+        } else {
+            queries.insertCatalogSection(
+                id = id,
+                category_id = section.categoryId,
+                country_id = targetCountryId,
+                parent_section_id = section.parentSectionId?.takeIf { it.isNotBlank() },
+                name = section.name,
+                display_name = section.displayName?.takeIf { it.isNotBlank() },
+                code = section.code,
+                start_year = effStartYear,
+                end_year = effEndYear,
+                start_date = effStartDate,
+                end_date = effEndDate,
+                start_date_num = effStartDateNum,
+                end_date_num = effEndDateNum,
+                effective_start_date = actualEffStartDate,
+                effective_end_date = actualEffEndDate,
+                effective_start_date_num = actualEffStartDateNum,
+                effective_end_date_num = actualEffEndDateNum,
+                sort_order = section.sortOrder,
+                section_type = section.sectionType,
+                description = section.description,
+            )
+        }
+
+        return id
+    }
 
     override suspend fun deleteSection(id: String): Unit =
         withContext(dispatcher) {
             queries.deleteCatalogSection(id)
         }
 
-    private fun Catalog_section.toDomainModel(): CatalogSectionModel {
-        val countries = queries.getCountriesForCatalogSection(id).executeAsList()
-        val groups = queries.getCountryGroupsForCatalogSection(id).executeAsList()
-        return CatalogSectionModel(
+    private fun Catalog_section.toDomainModel(): CatalogSectionModel =
+        CatalogSectionModel(
             id = id,
             categoryId = category_id,
-            countryId = countries.firstOrNull(),
+            countryId = country_id,
             name = name,
             displayName = display_name,
             code = code,
@@ -197,9 +223,9 @@ class CatalogSectionRepositoryImpl(
             sortOrder = sort_order,
             sectionType = section_type,
             description = description,
-            appliesToAllCountries = applies_to_all_countries == 1L,
-            countryIds = countries,
-            countryGroupIds = groups,
+            appliesToAllCountries = country_id == null,
+            countryIds = listOfNotNull(country_id),
+            countryGroupIds = emptyList(),
             createdAt = created_at,
             startDate = start_date,
             endDate = end_date,
@@ -211,7 +237,6 @@ class CatalogSectionRepositoryImpl(
             effectiveEndDateNum = effective_end_date_num,
             parentSectionId = parent_section_id,
         )
-    }
 }
 
 /**

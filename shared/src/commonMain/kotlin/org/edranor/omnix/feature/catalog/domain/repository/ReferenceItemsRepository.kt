@@ -272,6 +272,47 @@ interface ReferenceItemsRepository {
     fun insertReferenceItem(item: ReferenceItemModel)
 
     /**
+     * Updates the catalog section for a reference item.
+     *
+     * @param itemId Unique identifier of the reference item.
+     * @param sectionId Target catalog section ID, or null to unassign.
+     */
+    fun updateReferenceItemSection(
+        itemId: String,
+        sectionId: String?,
+    )
+
+    /**
+     * Resolves the matching catalog section ID for an item based on its category, country, and issue date/year.
+     *
+     * @param categoryId Category identifier.
+     * @param countryId Optional country identifier.
+     * @param issueDateNum Optional numerical issue date (e.g. YYYYMMDD).
+     * @param issueYear Optional issue year.
+     * @return Matching catalog section ID, or null if no section encompasses this temporal range.
+     */
+    fun resolveSectionId(
+        categoryId: String,
+        countryId: String?,
+        issueDateNum: Long?,
+        issueYear: Long?,
+    ): String?
+
+    /**
+     * Looks up a catalog section ID by name or display name within a category and optional country.
+     *
+     * @param name Name or display name of the section.
+     * @param categoryId Category identifier.
+     * @param countryId Optional country identifier.
+     * @return Catalog section ID, or null if not found.
+     */
+    fun getSectionIdByName(
+        name: String,
+        categoryId: String,
+        countryId: String? = null,
+    ): String?
+
+    /**
      * Retrieves all dynamic detail field keys present in items belonging to the specified category.
      *
      * @param categoryId Category ID to inspect.

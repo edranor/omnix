@@ -23,14 +23,18 @@ import app.cash.sqldelight.db.SqlDriver
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.edranor.omnix.database.OmnixDatabase
+import org.edranor.omnix.feature.catalog.data.CatalogSectionRepository
 import org.edranor.omnix.feature.catalog.data.PublishersRepository
 import org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository
+import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.referencedata.data.CategoriesRepository
 import org.edranor.omnix.feature.referencedata.data.CountriesRepository
 import org.edranor.omnix.feature.referencedata.data.DataSourcesRepository
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class OmnixCsvImporterTest {
@@ -254,5 +258,99 @@ class OmnixCsvImporterTest {
             assertEquals(1, categories.size)
             assertEquals("Comics", categories[0].name)
             assertEquals("comics", categories[0].code)
+        }
+
+    @Test
+    fun testImportCsv_autoAllocatesSectionByDateAndCountry() =
+        runTest {
+            val sectionRepo = CatalogSectionRepository(database)
+            val countryRepo = CountriesRepository(database)
+            val categoriesRepo =
+                CategoriesRepository(
+                    database,
+                    org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                )
+
+            val catId = categoriesRepo.ensureCategoryExists("stamps", "Stamps")
+            val countryId = countryRepo.getOrCreateCountry("Great Britain", "GB", "UK")
+
+            sectionRepo.saveSection(
+                CatalogSectionModel(
+                    id = "sec_kgvi",
+                    categoryId = catId,
+                    countryId = countryId,
+                    name = "King George VI",
+                    displayName = "KGVI",
+                    startYear = 1936L,
+                    endYear = 1952L,
+                ),
+            )
+
+            val csv =
+                """
+                Source:Omnix
+                Version:1.0
+                DbSchemaVersion:1
+                Category:Stamps
+                "Id","Title","Category","Country","Denomination","Source","Year","Issue Date","Face Value","Catalog Codes","omnix_category","omnix_country","omnix_denomination","omnix_source"
+                "stamp_kgvi","1937 Coronation","Stamps","Great Britain","","Omnix Native","1937","1937-05-12","1 1/2d","","","","",""
+                "stamp_unsectioned","1920 Stamp","Stamps","Great Britain","","Omnix Native","1920","1920-01-01","1d","","","","",""
+                """.trimIndent()
+
+            val result = importer.importCsv(csv)
+            assertEquals(2, result.importedCount)
+            assertTrue(result.errors.isEmpty())
+
+            val itemsRepo = ReferenceItemsRepository(database, driver)
+            val allItems = itemsRepo.getAllReferenceItems().first()
+            val kgviItem = allItems.find { it.title == "1937 Coronation" }
+            assertNotNull(kgviItem)
+            assertEquals("sec_kgvi", kgviItem.sectionId)
+            assertEquals("King George VI", kgviItem.sectionName)
+
+            val unsectionedItem = allItems.find { it.title == "1920 Stamp" }
+            assertNotNull(unsectionedItem)
+            assertNull(unsectionedItem.sectionId)
+        }
+
+    @Test
+    fun testImportCsv_explicitSectionColumn() =
+        runTest {
+            val sectionRepo = CatalogSectionRepository(database)
+            val categoriesRepo =
+                CategoriesRepository(
+                    database,
+                    org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+                )
+            val catId = categoriesRepo.ensureCategoryExists("stamps", "Stamps")
+
+            sectionRepo.saveSection(
+                CatalogSectionModel(
+                    id = "sec_special",
+                    categoryId = catId,
+                    name = "Special Delivery",
+                    sectionType = CatalogSectionModel.TYPE_SPECIALTY,
+                ),
+            )
+
+            val csv =
+                """
+                Source:Omnix
+                Version:1.0
+                DbSchemaVersion:1
+                Category:Stamps
+                "Id","Title","Category","Country","Section","Year","Issue Date"
+                "stamp_special","Express Stamp","Stamps","Great Britain","Special Delivery","1940","1940-06-01"
+                """.trimIndent()
+
+            val result = importer.importCsv(csv)
+            assertEquals(1, result.importedCount)
+            assertTrue(result.errors.isEmpty())
+
+            val itemsRepo = ReferenceItemsRepository(database, driver)
+            val item = itemsRepo.getAllReferenceItems().first().find { it.title == "Express Stamp" }
+            assertNotNull(item)
+            assertEquals("sec_special", item.sectionId)
+            assertEquals("Special Delivery", item.sectionName)
         }
 }

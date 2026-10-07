@@ -189,14 +189,22 @@ class OmnixJsonImporter(
                         categoryIdToUse = getFallbackCategoryId()
                     }
 
-                    var countryIdToUse: String? = null
-                    exportItem.country?.let { countryModel ->
+                    var countryIdToUse: String? = exportItem.item.countryId?.value
+                    if (exportItem.country != null) {
                         countryIdToUse =
                             countriesRepository.getOrCreateCountry(
-                                countryModel.name,
-                                countryModel.code,
-                                countryModel.displayName,
-                                countryModel.id,
+                                exportItem.country.name,
+                                exportItem.country.code,
+                                exportItem.country.displayName,
+                                exportItem.country.id,
+                            )
+                    } else if (!exportItem.item.countryName.isNullOrBlank()) {
+                        countryIdToUse =
+                            countriesRepository.getOrCreateCountry(
+                                exportItem.item.countryName,
+                                exportItem.item.countryCode,
+                                exportItem.item.countryShortName,
+                                exportItem.item.countryId?.value,
                             )
                     }
 

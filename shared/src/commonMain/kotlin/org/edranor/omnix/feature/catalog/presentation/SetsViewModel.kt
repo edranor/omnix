@@ -923,6 +923,9 @@ class SetsViewModel(
                 val setId = setRepository.saveSet(set)
                 if (itemIds != null) {
                     setRepository.setItems(setId, itemIds)
+                    if (set.sectionId != null) {
+                        setRepository.assignSectionToSetItems(setId, set.sectionId)
+                    }
                 }
                 _state.update { it.copy(isEditingSet = false, editingSet = null) }
                 if (wasSelected || openMembers) {

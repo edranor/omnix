@@ -945,7 +945,6 @@ class CatalogViewModelTest {
                 id = "set_1",
                 category_id = "cat_stamps",
                 country_id = "co_gb",
-                section_id = "sec_1",
                 name = "1935 Jubilee",
                 code = null,
                 set_type = "DEFINITIVE",

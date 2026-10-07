@@ -707,7 +707,7 @@ class SetsViewModelTest {
                     name = "Special Retrospective",
                     startYear = 1930,
                 )
-            viewModel.onIntent(SetsViewModel.Intent.SaveSet(explicitSet))
+            viewModel.onIntent(SetsViewModel.Intent.SaveSet(explicitSet, itemIds = listOf("item_1")))
 
             val gbCountry =
                 org.edranor.omnix.feature.referencedata.domain.CountryModel(
@@ -763,7 +763,7 @@ class SetsViewModelTest {
                 )
 
             viewModel.onIntent(SetsViewModel.Intent.SaveSet(unassignedSet))
-            viewModel.onIntent(SetsViewModel.Intent.SaveSet(explicitSecSet))
+            viewModel.onIntent(SetsViewModel.Intent.SaveSet(explicitSecSet, itemIds = listOf("item_1")))
             viewModel.onIntent(SetsViewModel.Intent.SaveSet(gbSet))
 
             val gbCountry =
@@ -805,7 +805,7 @@ class SetsViewModelTest {
                     sectionId = "sec_kg6_single",
                     name = "Arms",
                 )
-            viewModel.onIntent(SetsViewModel.Intent.SaveSet(gbSet))
+            viewModel.onIntent(SetsViewModel.Intent.SaveSet(gbSet, itemIds = listOf("item_1")))
 
             val gbCountry =
                 org.edranor.omnix.feature.referencedata.domain.CountryModel(
