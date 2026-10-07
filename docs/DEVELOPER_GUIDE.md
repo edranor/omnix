@@ -278,8 +278,7 @@ To avoid expensive repeated joins, complex Kotlin-side projections, and N+1 quer
 `DatabaseMigrationManager.migrateIfNeeded(driver)` handles database startup:
 1. **Foreign Keys**: Enforces `PRAGMA foreign_keys = ON;`.
 2. **Clean Initialization**: If `PRAGMA user_version` is 0, executes `OmnixDatabase.Schema.create(driver)` to establish the canonical schema and views, recording the version in `user_version`.
-3. **Incremental Column & View Migrations**: For existing databases, verifies required tables, columns (e.g. `catalog_section.parent_section_id`, `catalog_section.start_date`, `collectible_set.parent_set_id`), and drops/recreates views (such as `reference_item_view`, `inventory_item_view`, and `collectible_set_view`) if their projected columns are outdated in `sqlite_master`.
-4. **Built-in System Reports Seeding**: Inspects `report_definition` and ensures built-in system reports from `BuiltInReports.ALL_SYSTEM_REPORTS` are populated idempotently without overwriting user customizations.
+3. **Built-in System Reports Seeding**: Inspects `report_definition` and ensures built-in system reports from `BuiltInReports.ALL_SYSTEM_REPORTS` are populated idempotently without overwriting user customizations.
 
 ---
 

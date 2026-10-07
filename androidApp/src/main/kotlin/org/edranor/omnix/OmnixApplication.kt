@@ -24,6 +24,7 @@ import com.russhwolf.settings.Settings
 import com.russhwolf.settings.SharedPreferencesSettings
 import org.edranor.omnix.core.utils.FallbackTemplateEngine
 import org.edranor.omnix.core.utils.TemplateEngine
+import org.edranor.omnix.database.DatabaseMigrationManager
 import org.edranor.omnix.database.OmnixDatabase
 import org.koin.core.module.Module
 import org.koin.dsl.module
@@ -33,7 +34,9 @@ import org.koin.dsl.module
  */
 class OmnixApplication : Application() {
     val driver: SqlDriver by lazy {
-        AndroidSqliteDriver(OmnixDatabase.Schema, applicationContext, "omnix.db")
+        val d = AndroidSqliteDriver(OmnixDatabase.Schema, applicationContext, "omnix.db")
+        DatabaseMigrationManager().migrateIfNeeded(d)
+        d
     }
 
     val database: OmnixDatabase by lazy {

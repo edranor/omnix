@@ -31,7 +31,11 @@ import platform.Foundation.NSUserDefaults
 // The SQLite driver and database are process-level singletons.
 // They must NOT be created inside the composable content lambda, as that lambda can be
 // re-invoked on recomposition, hot-reload, or ViewController recreation.
-private val iosDriver by lazy { NativeSqliteDriver(OmnixDatabase.Schema, "omnix.db") }
+private val iosDriver by lazy {
+    val d = NativeSqliteDriver(OmnixDatabase.Schema, "omnix.db")
+    org.edranor.omnix.database.DatabaseMigrationManager().migrateIfNeeded(d)
+    d
+}
 private val iosDatabase by lazy { OmnixDatabase(iosDriver) }
 
 // Koin is also initialized once, outside the composable.
