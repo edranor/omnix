@@ -72,7 +72,6 @@ class CustomToolsManager(
                             "builtin_british_penny_fix",
                             "builtin_pre_decimal_converter",
                             "builtin_image_search",
-                            "builtin_gemini_search",
                             "builtin_sample_plugin",
                         )
                     ) {

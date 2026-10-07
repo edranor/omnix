@@ -284,6 +284,13 @@ class CoreSchemaManager(
                     core_mapping = "catalog_code",
                 ),
                 FieldDefinition(
+                    "Section",
+                    "Section",
+                    type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,
+                    core_mapping = "section",
+                    import_aliases = listOf("section", "section_name", "section.name", "catalog_section", "catalog section"),
+                ),
+                FieldDefinition(
                     "Issue Date",
                     "Issue Date",
                     type = org.edranor.omnix.feature.catalog.domain.FieldDataType.TEXT,

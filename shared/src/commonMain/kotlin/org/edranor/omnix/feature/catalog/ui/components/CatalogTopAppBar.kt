@@ -270,25 +270,6 @@ fun CatalogTopAppBar(
                 }
             }
 
-            val hasVisualSearchPlugin =
-                remember(tools) {
-                    tools.any {
-                        it.name.contains("image search", ignoreCase = true) ||
-                            it.path.contains("image_search", ignoreCase = true) ||
-                            it.arguments.contains("image_search", ignoreCase = true)
-                    }
-                }
-
-            val hasGeminiSearchPlugin =
-                remember(tools) {
-                    tools.any {
-                        it.id == "builtin_gemini_search" ||
-                            it.name.contains("gemini", ignoreCase = true) ||
-                            it.path.contains("gemini", ignoreCase = true) ||
-                            it.arguments.contains("gemini", ignoreCase = true)
-                    }
-                }
-
             TooltipBox(
                 positionProvider =
                     TooltipDefaults.rememberTooltipPositionProvider(
@@ -433,7 +414,7 @@ fun CatalogTopAppBar(
                                     showMoreActionsMenu = false
                                     onLaunchVisualSearch()
                                 },
-                                enabled = hasVisualSearchPlugin,
+                                enabled = true,
                             )
                         }
                         if (onLaunchAiStampSearch != null) {
@@ -449,7 +430,7 @@ fun CatalogTopAppBar(
                                     showMoreActionsMenu = false
                                     onLaunchAiStampSearch()
                                 },
-                                enabled = hasGeminiSearchPlugin,
+                                enabled = true,
                             )
                         }
                     }

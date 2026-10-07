@@ -54,6 +54,8 @@ class UpdateItemDetailsUseCase(
         overprintRootSourceId: String? = null,
         overprintRootSourceRef: String? = null,
         updatedCatalogs: List<CatalogReference>? = null,
+        sectionId: String? = currentItem.sectionId,
+        updateSection: Boolean = true,
     ): ReferenceItemModel? {
         val updatedDetails =
             currentItem.details.toMutableMap().apply {
@@ -142,6 +144,8 @@ class UpdateItemDetailsUseCase(
             overprintRootSourceRef = overprintRootSourceRef,
             catalogs = updatedCatalogs,
             countryId = countryId,
+            sectionId = sectionId,
+            updateSection = updateSection,
         )
 
         return repository.getReferenceItemById(currentItem.id).firstOrNull()

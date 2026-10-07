@@ -265,6 +265,62 @@ class TestImageIndexer(unittest.TestCase):
             if os.path.exists(temp_img):
                 os.remove(temp_img)
 
+    def test_image_indexer_query_image_cli(self):
+        indexer_script = str(PLUGIN_DIR / "image_indexer.py")
+        temp_img = os.path.join(tempfile.gettempdir(), "test_omnix_query_cli.png")
+        try:
+            img = np.ones((160, 140, 3), dtype=np.uint8) * 190
+            cv2.putText(img, "QUERY", (25, 75), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (20, 80, 180), 2)
+            cv2.imwrite(temp_img, img)
+
+            p = subprocess.Popen(
+                ["python3", indexer_script, "--query-image", temp_img],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True
+            )
+            out, err = p.communicate()
+            self.assertEqual(p.returncode, 0, f"Error: {err}")
+            data = json.loads(out)
+            self.assertTrue(data.get("success"))
+            self.assertEqual(data.get("action"), "IMAGE_SEARCH")
+            self.assertIn("phash", data)
+            self.assertIn("dhash", data)
+            self.assertIn("aspectRatio", data)
+            self.assertIn("colorHistBase64", data)
+            self.assertIn("orbDescriptorsBase64", data)
+            self.assertIn("orbKeypointCount", data)
+            self.assertIn("cartouchePhash", data)
+            self.assertIn("cartoucheDhash", data)
+            self.assertIn("queryPhashes", data)
+            self.assertIn("queryDhashes", data)
+        finally:
+            if os.path.exists(temp_img):
+                os.remove(temp_img)
+
+    def test_image_indexer_query_image_stdin(self):
+        indexer_script = str(PLUGIN_DIR / "image_indexer.py")
+        img = np.ones((140, 160, 3), dtype=np.uint8) * 190
+        cv2.putText(img, "STDIN", (25, 75), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (180, 50, 20), 2)
+        _, raw_encoded = cv2.imencode(".png", img)
+
+        p = subprocess.Popen(
+            ["python3", indexer_script, "--query-image", "-"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE
+        )
+        out, err = p.communicate(input=raw_encoded.tobytes())
+        self.assertEqual(p.returncode, 0, f"Error: {err.decode('utf-8', errors='ignore')}")
+        data = json.loads(out.decode("utf-8"))
+        self.assertTrue(data.get("success"))
+        self.assertEqual(data.get("action"), "IMAGE_SEARCH")
+        self.assertIn("phash", data)
+        self.assertIn("dhash", data)
+        self.assertIn("colorHistBase64", data)
+        self.assertIn("queryPhashes", data)
+        self.assertIn("queryDhashes", data)
+
     def test_cartouche_sub_hashing(self):
         # Create two stamps with identical portrait design but different value tablet text
         stamp_1s = np.ones((300, 240, 3), dtype=np.uint8) * 200
@@ -498,6 +554,56 @@ class TestImageIndexer(unittest.TestCase):
         candidates = extract_stamp_candidates(stamp)
         self.assertEqual(len(candidates), 1)
         self.assertEqual(candidates[0].shape, stamp.shape)
+
+    def test_white_vs_dark_background_segmentation_parity(self):
+        """Regression test: photos of collectible stamps taken against white/light paper backgrounds
+        must be segmented just as cleanly and accurately as photos taken against dark backgrounds,
+        preventing background padding from distorting the aspect ratio or perceptual hashes.
+        """
+        # Create a realistic stamp (180x110) with perforations and artwork
+        stamp_h, stamp_w = 180, 110
+        stamp = np.ones((stamp_h, stamp_w, 3), dtype=np.uint8) * 230
+        # Stamp design
+        cv2.rectangle(stamp, (10, 10), (100, 170), (180, 70, 30), -1)
+        cv2.circle(stamp, (55, 60), 25, (240, 240, 240), -1)
+        cv2.putText(stamp, "2 1/2d", (20, 140), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2)
+
+        # Perforation teeth around all 4 edges
+        for x in range(0, stamp_w, 10):
+            cv2.circle(stamp, (x, 0), 3, (80, 80, 80), -1)
+            cv2.circle(stamp, (x, stamp_h - 1), 3, (80, 80, 80), -1)
+        for y in range(0, stamp_h, 10):
+            cv2.circle(stamp, (0, y), 3, (80, 80, 80), -1)
+            cv2.circle(stamp, (stamp_w - 1, y), 3, (80, 80, 80), -1)
+
+        # 1. Mount on dark background (e.g. black card: 35, 35, 35)
+        pad_x, pad_y = 60, 50
+        dark_canvas = np.full((stamp_h + 2 * pad_y, stamp_w + 2 * pad_x, 3), 35, dtype=np.uint8)
+        dark_canvas[pad_y:pad_y + stamp_h, pad_x:pad_x + stamp_w] = stamp
+
+        # 2. Mount on white paper with lighting gradient (left: 170, right: 235)
+        white_canvas = np.zeros((stamp_h + 2 * pad_y, stamp_w + 2 * pad_x, 3), dtype=np.uint8)
+        tot_w = stamp_w + 2 * pad_x
+        tot_h = stamp_h + 2 * pad_y
+        u = np.linspace(170, 235, tot_w)[None, :]
+        white_canvas[:, :] = np.clip(u, 0, 255).astype(np.uint8)[:, :, None]
+        white_canvas[pad_y:pad_y + stamp_h, pad_x:pad_x + stamp_w] = stamp
+
+        crop_dark = segment_collectible_item(dark_canvas)
+        crop_white = segment_collectible_item(white_canvas)
+
+        # Both must isolate the stamp cleanly (within 6px of original 180x110)
+        self.assertAlmostEqual(crop_dark.shape[0], stamp_h, delta=6)
+        self.assertAlmostEqual(crop_dark.shape[1], stamp_w, delta=6)
+        self.assertAlmostEqual(crop_white.shape[0], stamp_h, delta=6)
+        self.assertAlmostEqual(crop_white.shape[1], stamp_w, delta=6)
+
+        # Aspect ratios must match within 0.05
+        ar_dark = float(crop_dark.shape[1]) / float(crop_dark.shape[0])
+        ar_white = float(crop_white.shape[1]) / float(crop_white.shape[0])
+        ar_true = float(stamp_w) / float(stamp_h)
+        self.assertAlmostEqual(ar_dark, ar_true, delta=0.05)
+        self.assertAlmostEqual(ar_white, ar_true, delta=0.05)
 
 if __name__ == "__main__":
     unittest.main()

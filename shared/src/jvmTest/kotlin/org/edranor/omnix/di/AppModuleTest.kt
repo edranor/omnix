@@ -62,6 +62,9 @@ class AppModuleTest {
                 single { database }
                 single<Settings> { settings }
                 single<org.edranor.omnix.core.utils.TemplateEngine> { org.edranor.omnix.core.utils.PebbleTemplateEngine() }
+                single<org.edranor.omnix.feature.catalog.domain.PerceptualHashCalculator> {
+                    org.edranor.omnix.feature.catalog.domain.JvmPerceptualHashCalculator()
+                }
             }
 
         startKoin {

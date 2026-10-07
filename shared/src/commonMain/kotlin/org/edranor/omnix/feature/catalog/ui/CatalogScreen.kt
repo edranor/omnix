@@ -23,14 +23,19 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ImageSearch
 import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
@@ -38,6 +43,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -61,6 +67,7 @@ import org.edranor.omnix.feature.catalog.presentation.CatalogIntent
 import org.edranor.omnix.feature.catalog.presentation.CatalogLayoutViewModel
 import org.edranor.omnix.feature.catalog.presentation.CatalogViewModel
 import org.edranor.omnix.feature.catalog.ui.components.CatalogSettingsSidePanel
+import org.edranor.omnix.feature.catalog.ui.components.MobileCameraDialog
 import org.edranor.omnix.feature.catalog.ui.dialogs.*
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.findActiveSet
@@ -132,6 +139,18 @@ fun CatalogScreen(
     var addToAlbumItemId by remember { mutableStateOf<String?>(null) }
     var addToSetItemIds by remember { mutableStateOf<List<String>?>(null) }
     var showVisualResultsDialog by remember { mutableStateOf(false) }
+    var showVisualSearchMethodDialog by remember { mutableStateOf(false) }
+    var showVisualSearchCameraDialog by remember { mutableStateOf(false) }
+    var showAiMethodDialog by remember { mutableStateOf(false) }
+    var showAiCameraDialog by remember { mutableStateOf(false) }
+    val imagePickerLauncher =
+        rememberImagePickerLauncher { bytes ->
+            viewModel.identifyStampBytes(bytes)
+        }
+    val visualSearchImagePickerLauncher =
+        rememberImagePickerLauncher { bytes ->
+            viewModel.executeNativeVisualSearch(bytes)
+        }
 
     LaunchedEffect(state.visualSearchResults) {
         if (state.visualSearchResults != null) {
@@ -396,22 +415,10 @@ fun CatalogScreen(
                 onNavigateToSets = onNavigateToSets,
                 onBack = onBack,
                 onLaunchVisualSearch = {
-                    val visualSearchTool =
-                        tools.find {
-                            it.name.contains("image search", ignoreCase = true) ||
-                                it.path.contains("image_search", ignoreCase = true) ||
-                                it.arguments.contains("image_search", ignoreCase = true)
-                        }
-                    if (visualSearchTool != null) {
-                        viewModel.executeToolOnMultiple(visualSearchTool, emptyList())
-                    } else {
-                        coroutineScope.launch {
-                            snackbarHostState.showSnackbar("Visual Image Search plugin is not installed.")
-                        }
-                    }
+                    showVisualSearchMethodDialog = true
                 },
                 onLaunchAiStampSearch = {
-                    viewModel.executeGeminiStampSearch()
+                    showAiMethodDialog = true
                 },
             )
         },
@@ -749,16 +756,7 @@ fun CatalogScreen(
                         viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.ClearVisualSearchResults)
                     },
                     onNewSearch = {
-                        val visualSearchTool =
-                            tools.firstOrNull {
-                                it.name.contains("image search", ignoreCase = true) ||
-                                    it.path.contains("image_search", ignoreCase = true) ||
-                                    it.arguments.contains("image_search", ignoreCase = true)
-                            }
-                        if (visualSearchTool != null) {
-                            showVisualResultsDialog = false
-                            viewModel.executeToolOnMultiple(visualSearchTool, emptyList())
-                        }
+                        showVisualSearchMethodDialog = true
                     },
                     onSelectMatch = { itemId ->
                         onViewItem(itemId, false)
@@ -792,6 +790,144 @@ fun CatalogScreen(
                         viewModel.processIntent(
                             org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSearchQuery(query),
                         )
+                    },
+                )
+            }
+
+            if (showAiCameraDialog) {
+                MobileCameraDialog(
+                    itemId = null,
+                    mode = "identify",
+                    onDismiss = { showAiCameraDialog = false },
+                )
+            }
+
+            if (showAiMethodDialog) {
+                AlertDialog(
+                    onDismissRequest = { showAiMethodDialog = false },
+                    title = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.AutoAwesome,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                            Text("Identify Stamp with Gemini AI")
+                        }
+                    },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(
+                                "Choose how you want to provide the stamp photograph for AI identification:",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            OutlinedButton(
+                                onClick = {
+                                    showAiMethodDialog = false
+                                    imagePickerLauncher()
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.PhotoCamera,
+                                    contentDescription = null,
+                                    modifier = Modifier.padding(end = 8.dp),
+                                )
+                                Text("Select Image File from Computer")
+                            }
+                            Button(
+                                onClick = {
+                                    showAiMethodDialog = false
+                                    showAiCameraDialog = true
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Wifi,
+                                    contentDescription = null,
+                                    modifier = Modifier.padding(end = 8.dp),
+                                )
+                                Text("Scan QR with Smartphone Camera")
+                            }
+                        }
+                    },
+                    confirmButton = {},
+                    dismissButton = {
+                        TextButton(onClick = { showAiMethodDialog = false }) {
+                            Text("Cancel")
+                        }
+                    },
+                )
+            }
+
+            if (showVisualSearchCameraDialog) {
+                MobileCameraDialog(
+                    itemId = null,
+                    mode = "visual-search",
+                    onDismiss = { showVisualSearchCameraDialog = false },
+                )
+            }
+
+            if (showVisualSearchMethodDialog) {
+                AlertDialog(
+                    onDismissRequest = { showVisualSearchMethodDialog = false },
+                    title = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.ImageSearch,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                            Text("Search Catalog by Stamp Image")
+                        }
+                    },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(
+                                "Choose how you want to provide the stamp photograph to search for visually similar items in the catalog:",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            OutlinedButton(
+                                onClick = {
+                                    showVisualSearchMethodDialog = false
+                                    visualSearchImagePickerLauncher()
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.PhotoCamera,
+                                    contentDescription = null,
+                                    modifier = Modifier.padding(end = 8.dp),
+                                )
+                                Text("Select Image File from Computer")
+                            }
+                            Button(
+                                onClick = {
+                                    showVisualSearchMethodDialog = false
+                                    showVisualSearchCameraDialog = true
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Wifi,
+                                    contentDescription = null,
+                                    modifier = Modifier.padding(end = 8.dp),
+                                )
+                                Text("Scan QR with Smartphone Camera")
+                            }
+                        }
+                    },
+                    confirmButton = {},
+                    dismissButton = {
+                        TextButton(onClick = { showVisualSearchMethodDialog = false }) {
+                            Text("Cancel")
+                        }
                     },
                 )
             }

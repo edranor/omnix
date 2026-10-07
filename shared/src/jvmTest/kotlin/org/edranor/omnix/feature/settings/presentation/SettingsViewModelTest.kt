@@ -41,10 +41,10 @@ class SettingsViewModelTest {
     private lateinit var settingsRepository: SettingsRepository
     private lateinit var databaseSettingsRepository: DatabaseSettingsRepository
     private lateinit var viewModel: SettingsViewModel
+    private val testDispatcher = UnconfinedTestDispatcher()
 
     @Before
     fun setup() {
-        val testDispatcher = UnconfinedTestDispatcher()
         Dispatchers.setMain(testDispatcher)
 
         val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
@@ -182,4 +182,75 @@ class SettingsViewModelTest {
             kotlin.test.assertEquals(1, viewModel.state.value.albumEasyCustomFonts.size)
             kotlin.test.assertEquals("ROB", viewModel.state.value.albumEasyCustomFonts[0].alias)
         }
+
+    @org.junit.Test
+    fun testApiServerSettingsAndLifecycle() =
+        kotlinx.coroutines.test.runTest {
+            val fakeServer = FakeApiServer()
+            val vm =
+                SettingsViewModel(
+                    settingsRepository = settingsRepository,
+                    repository = repository,
+                    rulesManager = org.edranor.omnix.feature.catalog.domain.TransformationRulesManager(databaseSettingsRepository),
+                    dispatcher = testDispatcher,
+                    apiServer = fakeServer,
+                )
+            advanceUntilIdle()
+
+            // Initial state check
+            kotlin.test.assertTrue(vm.state.value.apiServerEnabled)
+            kotlin.test.assertEquals(8765, vm.state.value.apiServerPort)
+
+            // Update port
+            vm.processIntent(SettingsViewModel.Intent.UpdateApiServerPort(9090))
+            advanceUntilIdle()
+            kotlin.test.assertEquals(9090, vm.state.value.apiServerPort)
+            kotlin.test.assertEquals(9090, settingsRepository.apiServerPort.value)
+
+            // Disable server
+            vm.processIntent(SettingsViewModel.Intent.UpdateApiServerEnabled(false))
+            advanceUntilIdle()
+            kotlin.test.assertFalse(vm.state.value.apiServerEnabled)
+            kotlin.test.assertFalse(settingsRepository.apiServerEnabled.value)
+            kotlin.test.assertTrue(fakeServer.stopped)
+
+            // Enable server
+            vm.processIntent(SettingsViewModel.Intent.UpdateApiServerEnabled(true))
+            advanceUntilIdle()
+            kotlin.test.assertTrue(vm.state.value.apiServerEnabled)
+            kotlin.test.assertTrue(settingsRepository.apiServerEnabled.value)
+            kotlin.test.assertEquals(9090, fakeServer.startedPort)
+
+            // Restart server
+            vm.processIntent(SettingsViewModel.Intent.RestartApiServer)
+            advanceUntilIdle()
+            kotlin.test.assertEquals(9090, fakeServer.startedPort)
+        }
+
+    private class FakeApiServer : org.edranor.omnix.feature.api.ApiServer {
+        private val _status =
+            kotlinx.coroutines.flow.MutableStateFlow(org.edranor.omnix.feature.api.ApiServerStatus.STOPPED)
+        override val status: kotlinx.coroutines.flow.StateFlow<org.edranor.omnix.feature.api.ApiServerStatus> = _status
+
+        private val _boundPort = kotlinx.coroutines.flow.MutableStateFlow(8765)
+        override val boundPort: kotlinx.coroutines.flow.StateFlow<Int> = _boundPort
+
+        private val _lastError = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+        override val lastError: kotlinx.coroutines.flow.StateFlow<String?> = _lastError
+
+        var startedPort: Int? = null
+        var stopped: Boolean = false
+
+        override fun start(port: Int): Boolean {
+            startedPort = port
+            _boundPort.value = port
+            _status.value = org.edranor.omnix.feature.api.ApiServerStatus.RUNNING
+            return true
+        }
+
+        override fun stop() {
+            stopped = true
+            _status.value = org.edranor.omnix.feature.api.ApiServerStatus.STOPPED
+        }
+    }
 }

@@ -193,4 +193,16 @@ interface SettingsRepository {
         key: String,
         value: String,
     )
+
+    /** Observable state of whether the embedded local API server is enabled. */
+    val apiServerEnabled: StateFlow<Boolean>
+
+    /** Updates the setting determining whether the embedded local API server is enabled. */
+    fun updateApiServerEnabled(enabled: Boolean)
+
+    /** Observable state of the port number the embedded local API server listens on. */
+    val apiServerPort: StateFlow<Int>
+
+    /** Updates the port number for the embedded local API server. */
+    fun updateApiServerPort(port: Int)
 }

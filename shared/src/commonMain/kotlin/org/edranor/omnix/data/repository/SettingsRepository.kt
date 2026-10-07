@@ -258,6 +258,22 @@ class SettingsRepositoryImpl(private val settings: Settings) : SettingsRepositor
     ) {
         settings.putString(key, value)
     }
+
+    private val _apiServerEnabled = MutableStateFlow(getSetting("api_server_enabled", "true").toBooleanStrictOrNull() ?: true)
+    override val apiServerEnabled: StateFlow<Boolean> = _apiServerEnabled.asStateFlow()
+
+    private val _apiServerPort = MutableStateFlow(getSetting("api_server_port", "8765").toIntOrNull() ?: 8765)
+    override val apiServerPort: StateFlow<Int> = _apiServerPort.asStateFlow()
+
+    override fun updateApiServerEnabled(enabled: Boolean) {
+        upsertSetting("api_server_enabled", enabled.toString())
+        _apiServerEnabled.value = enabled
+    }
+
+    override fun updateApiServerPort(port: Int) {
+        upsertSetting("api_server_port", port.toString())
+        _apiServerPort.value = port
+    }
 }
 
 fun SettingsRepository(settings: Settings): SettingsRepository = SettingsRepositoryImpl(settings)

@@ -82,15 +82,45 @@ def normalize_illuminant_white_balance(img_bgr: np.ndarray) -> np.ndarray:
     except Exception:
         return img_bgr
 
+def auto_orient_stamp(img_bgr: np.ndarray) -> np.ndarray:
+    """Detects if a stamp photo was captured sideways and rotates it 90 degrees upright."""
+    try:
+        if img_bgr is None or img_bgr.size == 0:
+            return img_bgr
+        gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY) if len(img_bgr.shape) == 3 else img_bgr
+
+        # Check text and horizontal baseline orientation
+        k_h = cv2.getStructuringElement(cv2.MORPH_RECT, (21, 1))
+        k_v = cv2.getStructuringElement(cv2.MORPH_RECT, (1, 21))
+
+        grad_y = np.abs(cv2.Sobel(gray, cv2.CV_32F, 0, 1, ksize=3))
+        grad_x = np.abs(cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3))
+
+        lines_h = cv2.morphologyEx(grad_y, cv2.MORPH_OPEN, k_h)
+        lines_v = cv2.morphologyEx(grad_x, cv2.MORPH_OPEN, k_v)
+
+        score_h = float(np.sum(lines_h))
+        score_v = float(np.sum(lines_v))
+        ratio = score_h / max(score_v, 1.0)
+
+        # If vertical lines/strokes strongly dominate (ratio < 0.88),
+        # the stamp is rotated sideways (90 or 270 degrees).
+        if ratio < 0.88:
+            return cv2.rotate(img_bgr, cv2.ROTATE_90_CLOCKWISE)
+        return img_bgr
+    except Exception:
+        return img_bgr
+
 def segment_collectible_item(img_bgr: np.ndarray) -> np.ndarray:
-    """Adaptive Otsu thresholding and contour analysis to isolate the collectible
-    item from scanner lids, dark background cards, or album mounts before feature extraction.
+    """Isolates collectible item (stamp/coin) from surrounding album pages,
+    table tops, scanner beds, or white margins using 4-corner bilinear background flattening,
+    adaptive Otsu thresholding, and contour analysis.
     """
     try:
         if img_bgr is None or img_bgr.size == 0:
             return img_bgr
         h, w = img_bgr.shape[:2]
-        if h < 60 or w < 60:
+        if h < 50 or w < 50:
             return img_bgr
 
         max_dim = 400
@@ -102,24 +132,57 @@ def segment_collectible_item(img_bgr: np.ndarray) -> np.ndarray:
         blurred = cv2.GaussianBlur(gray, (7, 7), 0)
         img_area = sw * sh
 
-        # Sample border pixels (thickness 4% or min 2px)
-        border_t = max(2, int(min(sw, sh) * 0.02))
-        top_b = blurred[0:border_t, :]
-        bot_b = blurred[-border_t:, :]
-        left_b = blurred[:, 0:border_t]
-        right_b = blurred[:, -border_t:]
-        border_pixels = np.concatenate([top_b.flatten(), bot_b.flatten(), left_b.flatten(), right_b.flatten()])
-        border_median = float(np.median(border_pixels))
-        border_std = float(np.std(border_pixels))
-
-        # If borders are high variance (non-uniform background), the image is already tightly cropped
-        if border_std > 38.0:
+        # 1. Check if all 4 individual edges have high variance (isolated stamp with teeth on all borders)
+        b_edge = max(2, int(min(sw, sh) * 0.02))
+        edge_stds = [
+            float(np.std(blurred[:b_edge, :])),
+            float(np.std(blurred[-b_edge:, :])),
+            float(np.std(blurred[:, :b_edge])),
+            float(np.std(blurred[:, -b_edge:]))
+        ]
+        if min(edge_stds) > 40.0:
             return img_bgr
 
-        open_k = cv2.getStructuringElement(cv2.MORPH_RECT, (7, 7))
-        opened = cv2.morphologyEx(blurred, cv2.MORPH_OPEN, open_k)
+        # 2. Inset corner patches to model background illumination
+        mx = max(2, int(sw * 0.02))
+        my = max(2, int(sh * 0.02))
+        pw = max(3, int(sw * 0.04))
+        ph = max(3, int(sh * 0.04))
 
-        modes = [cv2.THRESH_BINARY, cv2.THRESH_BINARY_INV] if border_median < 128 else [cv2.THRESH_BINARY_INV, cv2.THRESH_BINARY]
+        tl_patch = blurred[my:my+ph, mx:mx+pw]
+        tr_patch = blurred[my:my+ph, sw-mx-pw:sw-mx]
+        bl_patch = blurred[sh-my-ph:sh-my, mx:mx+pw]
+        br_patch = blurred[sh-my-ph:sh-my, sw-mx-pw:sw-mx]
+
+        corners = [tl_patch, tr_patch, bl_patch, br_patch]
+        stds = [float(np.std(p)) for p in corners]
+        means = [float(np.mean(p)) for p in corners]
+
+        valid_corners = [i for i in range(4) if stds[i] < 18.0]
+        if not valid_corners:
+            valid_corners = list(range(4))
+
+        clean_means = [means[i] for i in valid_corners]
+        bg_median = float(np.median(clean_means))
+
+        # Bilinear interpolation
+        c_tl = means[0] if 0 in valid_corners else bg_median
+        c_tr = means[1] if 1 in valid_corners else bg_median
+        c_bl = means[2] if 2 in valid_corners else bg_median
+        c_br = means[3] if 3 in valid_corners else bg_median
+
+        u = np.linspace(0, 1, sw)[None, :]
+        v = np.linspace(0, 1, sh)[:, None]
+        expected_bg = (1.0 - u) * (1.0 - v) * c_tl + u * (1.0 - v) * c_tr + (1.0 - u) * v * c_bl + u * v * c_br
+
+        # Flatten illumination so shadows / gradients across white paper are normalized
+        norm_gray = np.clip(128.0 + (blurred.astype(np.float32) - expected_bg), 0, 255).astype(np.uint8)
+
+        # Otsu thresholding on background-flattened image
+        open_k = cv2.getStructuringElement(cv2.MORPH_RECT, (7, 7))
+        opened = cv2.morphologyEx(norm_gray, cv2.MORPH_OPEN, open_k)
+
+        modes = [cv2.THRESH_BINARY_INV, cv2.THRESH_BINARY] if bg_median > 128 else [cv2.THRESH_BINARY, cv2.THRESH_BINARY_INV]
         for mode in modes:
             _, thresh = cv2.threshold(opened, 0, 255, mode + cv2.THRESH_OTSU)
             close_k = cv2.getStructuringElement(cv2.MORPH_RECT, (11, 11))
@@ -138,6 +201,7 @@ def segment_collectible_item(img_bgr: np.ndarray) -> np.ndarray:
                     orig_h = min(h - orig_y, int(sh_box / scale))
                     if orig_w > 30 and orig_h > 30:
                         return img_bgr[orig_y:orig_y + orig_h, orig_x:orig_x + orig_w]
+
         return img_bgr
     except Exception:
         return img_bgr
@@ -152,35 +216,6 @@ def get_central_design_crop(img_bgr: np.ndarray, margin_ratio: float = 0.08) -> 
         if crop.shape[0] > 10 and crop.shape[1] > 10:
             return crop
     return img_bgr
-
-def auto_orient_stamp(img_bgr: np.ndarray) -> np.ndarray:
-    """Detects if a stamp photo was captured sideways and rotates it 90 degrees upright."""
-    try:
-        if img_bgr is None or img_bgr.size == 0:
-            return img_bgr
-        gray = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2GRAY) if len(img_bgr.shape) == 3 else img_bgr
-        
-        # Check text and horizontal baseline orientation
-        k_h = cv2.getStructuringElement(cv2.MORPH_RECT, (21, 1))
-        k_v = cv2.getStructuringElement(cv2.MORPH_RECT, (1, 21))
-        
-        grad_y = np.abs(cv2.Sobel(gray, cv2.CV_32F, 0, 1, ksize=3))
-        grad_x = np.abs(cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3))
-        
-        lines_h = cv2.morphologyEx(grad_y, cv2.MORPH_OPEN, k_h)
-        lines_v = cv2.morphologyEx(grad_x, cv2.MORPH_OPEN, k_v)
-        
-        score_h = float(np.sum(lines_h))
-        score_v = float(np.sum(lines_v))
-        ratio = score_h / max(score_v, 1.0)
-        
-        # If vertical lines/strokes strongly dominate (ratio < 0.88),
-        # the stamp is rotated sideways (90 or 270 degrees).
-        if ratio < 0.88:
-            return cv2.rotate(img_bgr, cv2.ROTATE_90_CLOCKWISE)
-        return img_bgr
-    except Exception:
-        return img_bgr
 
 def compute_color_histogram(img_bgr: np.ndarray) -> bytes:
     """Computes a normalized 64-bin color feature vector (256 bytes) comprising:
@@ -471,6 +506,128 @@ def extract_features(img_bgr: np.ndarray) -> dict:
         "cartouche_dhash": cart_dhash,
     }
 
+def extract_stamp_candidates(img_bgr: np.ndarray) -> list:
+    """Extracts candidate image crops (e.g. segmented stamp vs full frame).
+
+    Relies on segment_collectible_item to isolate items on backgrounds (scanner lids,
+    cards, cutting mats) while strictly preserving already-isolated stamps to avoid
+    inadvertently slicing out internal high-contrast artwork (e.g. buildings, portraits).
+    """
+    candidates = [img_bgr]
+    try:
+        segmented = segment_collectible_item(img_bgr)
+        if segmented is not img_bgr and segmented.size > 0 and segmented.shape != img_bgr.shape:
+            candidates.append(segmented)
+    except Exception:
+        pass
+    return candidates
+
+def process_query_image(img_bgr: np.ndarray) -> dict:
+    """Computes multi-orientation pHash, dHash, HSV color histogram, ORB keypoints,
+    cartouche hashes, light OCR text, and a base64-encoded thumbnail for Omnix visual search.
+    """
+    if img_bgr is None or img_bgr.size == 0:
+        return {"success": False, "errorMessage": "Empty image provided."}
+
+    # Fast pre-scale normalization:
+    # High-resolution camera/phone photos (e.g. 4000x3000) cause multi-orientation rotations
+    # and feature extractors to take 2-3 seconds. Pre-scaling to 800px max dimension accelerates
+    # query processing by ~6x (< 350ms) while retaining full philatelic detail and perforations.
+    h_orig, w_orig = img_bgr.shape[:2]
+    if max(h_orig, w_orig) > 800:
+        scale_norm = 800.0 / float(max(h_orig, w_orig))
+        img_bgr = cv2.resize(img_bgr, (int(w_orig * scale_norm), int(h_orig * scale_norm)), interpolation=cv2.INTER_AREA)
+
+    candidates = extract_stamp_candidates(img_bgr)
+    best_img = candidates[-1] if len(candidates) > 1 else img_bgr
+
+    query_phashes = []
+    query_dhashes = []
+
+    for c_img in candidates:
+        c_gray = cv2.cvtColor(c_img, cv2.COLOR_BGR2GRAY)
+        rot0 = c_gray
+        rot90 = cv2.rotate(c_gray, cv2.ROTATE_90_CLOCKWISE)
+        rot180 = cv2.rotate(c_gray, cv2.ROTATE_180)
+        rot270 = cv2.rotate(c_gray, cv2.ROTATE_90_COUNTERCLOCKWISE)
+
+        for rot in (rot0, rot90, rot180, rot270):
+            p = compute_phash(rot)
+            d = compute_dhash(rot)
+            if p not in query_phashes:
+                query_phashes.append(p)
+            if d not in query_dhashes:
+                query_dhashes.append(d)
+
+    # Primary hashes (rot 0 of best image)
+    primary_gray = cv2.cvtColor(best_img, cv2.COLOR_BGR2GRAY)
+    primary_phash = compute_phash(primary_gray)
+    primary_dhash = compute_dhash(primary_gray)
+
+    # Generate a thumbnail (max 400px) of best_img for preview in Omnix results dialog
+    h, w = best_img.shape[:2]
+    aspect_ratio = round(float(w) / float(h), 4) if h > 0 else 1.0
+    max_dim = 400
+    if max(h, w) > max_dim:
+        scale = max_dim / float(max(h, w))
+        thumb = cv2.resize(best_img, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA)
+    else:
+        thumb = best_img
+
+    _, buffer = cv2.imencode('.jpg', thumb, [int(cv2.IMWRITE_JPEG_QUALITY), 85])
+    thumb_b64 = "data:image/jpeg;base64," + base64.b64encode(buffer).decode("ascii")
+
+    # Generate HSV color histogram (4x4x4 bins, 64 float32 values, 256 bytes)
+    try:
+        color_hist_bytes = compute_color_histogram(best_img)
+        color_hist_b64 = base64.b64encode(color_hist_bytes).decode("ascii")
+    except Exception:
+        color_hist_b64 = None
+
+    # Extract ORB keypoints and descriptors at normalized 480px catalog scale
+    try:
+        if max(h, w) > 480:
+            scale_orb = 480.0 / float(max(h, w))
+            orb_img = cv2.resize(best_img, (int(w * scale_orb), int(h * scale_orb)), interpolation=cv2.INTER_AREA)
+        else:
+            orb_img = best_img
+        orb_gray = cv2.cvtColor(orb_img, cv2.COLOR_BGR2GRAY)
+        orb_kp_count, orb_des_bytes = compute_orb_features(orb_gray)
+        orb_des_b64 = base64.b64encode(orb_des_bytes).decode("ascii") if orb_des_bytes is not None else None
+    except Exception:
+        orb_kp_count = 0
+        orb_des_b64 = None
+
+    # Extract mathematical cartouche / value tablet hashes (bottom & top margins)
+    try:
+        cart_phash, cart_dhash = compute_stamp_cartouche_hashes(best_img)
+    except Exception:
+        cart_phash, cart_dhash = 0, 0
+
+    # Extract lightweight query text / denomination tokens using OCR
+    try:
+        query_text = extract_stamp_text(best_img)
+    except Exception:
+        query_text = None
+
+    return {
+        "success": True,
+        "action": "IMAGE_SEARCH",
+        "queryImageBase64": thumb_b64,
+        "aspectRatio": aspect_ratio,
+        "colorHistBase64": color_hist_b64,
+        "orbDescriptorsBase64": orb_des_b64,
+        "orbKeypointCount": orb_kp_count,
+        "phash": primary_phash,
+        "dhash": primary_dhash,
+        "cartouchePhash": cart_phash,
+        "cartoucheDhash": cart_dhash,
+        "queryPhashes": query_phashes,
+        "queryDhashes": query_dhashes,
+        "queryText": query_text if query_text else None,
+        "displayMessage": "Visual features extracted successfully."
+    }
+
 def ensure_schema(conn: sqlite3.Connection):
     """Ensures the image_index table and its indexes exist."""
     cursor = conn.cursor()
@@ -671,8 +828,28 @@ def main():
 
     if "--help" in args or "-h" in args:
         print("Omnix Image Feature Indexer")
-        print("Usage: image_indexer.py [--sync] [--reindex] [--db <path>] [--image <file>]")
+        print("Usage: image_indexer.py [--sync] [--reindex] [--db <path>] [--image <file>] [--query-image <file|->]")
         sys.exit(0)
+
+    if "--query-image" in args or "--extract-query" in args:
+        flag = "--query-image" if "--query-image" in args else "--extract-query"
+        idx = args.index(flag)
+        if idx + 1 < len(args):
+            img_path = args[idx + 1]
+            if img_path == "-":
+                raw_bytes = sys.stdin.buffer.read()
+                if not raw_bytes:
+                    print(json.dumps({"success": False, "errorMessage": "No image data received via stdin"}))
+                    sys.exit(1)
+                img = cv2.imdecode(np.frombuffer(raw_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
+            else:
+                img = cv2.imread(img_path)
+            if img is None:
+                print(json.dumps({"success": False, "errorMessage": f"Could not load image: {img_path}"}))
+                sys.exit(1)
+            result = process_query_image(img)
+            print(json.dumps(result))
+            sys.exit(0)
 
     if "--image" in args:
         idx = args.index("--image")

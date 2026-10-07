@@ -1,22 +1,5 @@
 [
   {
-    "id": "builtin_mobile_bridge",
-    "name": "Mobile Camera Bridge",
-    "description": "Capture item photos via smartphone QR code, auto-deskew and crop with OpenCV, and attach to item. Requires Python 3 & pip packages in mobile_bridge/requirements.txt.",
-    "executable": "python3",
-    "arguments": "mobile_bridge/capture_image.py",
-    "hook": "MANUAL",
-    "showInRowMenu": false,
-    "showInTableContext": true,
-    "showInDetailContext": false,
-    "files": [
-      "mobile_bridge/capture_image.py",
-      "mobile_bridge/omnix_bridge.py",
-      "mobile_bridge/requirements.txt",
-      "mobile_bridge/README.md"
-    ]
-  },
-  {
     "id": "builtin_event_hook_tester",
     "name": "Event Hook Tester",
     "description": "Logs and tests reactive event hooks, printing event metadata and database item details.",
@@ -56,40 +39,6 @@
     "showInDetailContext": true,
     "files": [
       "pre_decimal_converter.py"
-    ]
-  },
-  {
-    "id": "builtin_image_search",
-    "name": "Visual Image Search",
-    "description": "Searches the catalog by choosing a file from your computer or capturing a photo with your smartphone.",
-    "executable": "python3",
-    "arguments": "image_search_bridge.py",
-    "hook": "MANUAL",
-    "showInRowMenu": true,
-    "showInTableContext": true,
-    "showInDetailContext": true,
-    "files": [
-      "image_search_bridge.py",
-      "image_indexer.py",
-      "mobile_bridge/omnix_bridge.py",
-      "mobile_bridge/capture_image.py"
-    ]
-  },
-  {
-    "id": "builtin_gemini_search",
-    "name": "Gemini AI Stamp Identifier",
-    "description": "Identifies unknown stamps using Google Gemini Vision AI, recognizing country, year, denomination, and catalog numbers.",
-    "executable": "python3",
-    "arguments": "gemini_search_bridge.py",
-    "hook": "MANUAL",
-    "showInRowMenu": true,
-    "showInTableContext": true,
-    "showInDetailContext": true,
-    "files": [
-      "gemini_search_bridge.py",
-      "image_search_bridge.py",
-      "mobile_bridge/omnix_bridge.py",
-      "mobile_bridge/capture_image.py"
     ]
   },
   {

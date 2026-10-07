@@ -812,7 +812,7 @@ class DynamicQueryBuilder(
         val registeredField = QueryColumnRegistry.resolveField(normalizedField)
         if (registeredField != null) {
             if (!isInventoryQuery && registeredField.scope == QueryFieldScope.INVENTORY) {
-                return null
+                return "(SELECT ${registeredField.sqlExpression} FROM inventory_item_view WHERE reference_item_id = id LIMIT 1)"
             }
             return registeredField.sqlExpression
         }

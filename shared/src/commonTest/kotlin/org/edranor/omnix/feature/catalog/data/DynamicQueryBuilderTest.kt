@@ -572,4 +572,17 @@ class DynamicQueryBuilderTest {
             ),
         )
     }
+
+    @Test
+    fun testInventoryFieldInReferenceQuery() {
+        val builder = DynamicQueryBuilder(isInventoryQuery = false)
+        val ast = org.edranor.omnix.domain.query.QueryParser("status = \"OWNED\"").parse()
+        val sql = builder.buildWhereClause(ast, null)
+        assertTrue(
+            sql.contains(
+                "(SELECT status FROM inventory_item_view WHERE reference_item_id = id LIMIT 1) = ?",
+            ),
+        )
+        assertEquals("OWNED", builder.binds[0])
+    }
 }

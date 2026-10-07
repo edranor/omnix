@@ -386,6 +386,9 @@ fun resolveDetailFieldValue(
                 "face value", "face_value" -> item.displayFaceValue
                 "face value num", "face_value_num" -> item.faceValueNum?.toString() ?: ""
                 "denomination" -> item.displayDenominationName
+                "section", "section_name", "section_display_name", "section.name", "section.display_name", "catalog_section", "catalog section" ->
+                    item.sectionDisplayName ?: item.sectionName
+                "section_id", "section.id" -> item.sectionId
                 "variant", "major_variant", "minor_variant", "overprint" ->
                     item.majorVariantRootSourceRef ?: item.minorVariantRootSourceRef ?: item.overprintRootSourceRef
                 else -> {

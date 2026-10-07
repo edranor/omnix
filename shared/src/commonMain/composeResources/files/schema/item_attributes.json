@@ -1779,5 +1779,75 @@
     "inventory_field_name": "Notes",
     "inventory_field_label": "Notes",
     "core_mapping": "notes"
+  },
+  {
+    "external_name": "section_name",
+    "internal_name": "sectionName",
+    "display_label": "Section",
+    "canonical_field": "section.name",
+    "type": "string",
+    "scope": "ITEM",
+    "entity_group": "Section",
+    "section": "Core Collectible Attributes",
+    "sql_expression": "section_name",
+    "table_name": "reference_item_view",
+    "aliases": [
+      "section",
+      "section.name",
+      "section_name",
+      "section name",
+      "catalog_section",
+      "catalog section"
+    ],
+    "user_facing": true,
+    "in_reports": true,
+    "core_mapping": "section",
+    "description": "Catalog section classification (temporal, thematic, or specialty)",
+    "example": "Definitives",
+    "snippet": "{{ item.sectionName }}"
+  },
+  {
+    "external_name": "section_display_name",
+    "internal_name": "sectionDisplayName",
+    "display_label": "Section Display Name",
+    "canonical_field": "section.display_name",
+    "type": "string",
+    "scope": "ITEM",
+    "entity_group": "Section",
+    "section": "Core Collectible Attributes",
+    "sql_expression": "section_display_name",
+    "table_name": "reference_item_view",
+    "aliases": [
+      "section.display_name",
+      "section_display_name",
+      "section display name"
+    ],
+    "user_facing": true,
+    "in_reports": true,
+    "core_mapping": "section_display_name",
+    "description": "Formatted display title of the catalog section",
+    "example": "King George V Definitives (1912-1924)",
+    "snippet": "{{ item.sectionDisplayName }}"
+  },
+  {
+    "external_name": "section_id",
+    "internal_name": "sectionId",
+    "display_label": "Section ID",
+    "canonical_field": "section.id",
+    "type": "string",
+    "scope": "ITEM",
+    "entity_group": "Section",
+    "section": "Core Collectible Attributes",
+    "sql_expression": "section_id",
+    "table_name": "reference_item_view",
+    "aliases": [
+      "section.id",
+      "section_id",
+      "section id"
+    ],
+    "user_facing": false,
+    "in_reports": false,
+    "core_mapping": "section_id",
+    "description": "Unique identifier of the catalog section"
   }
 ]

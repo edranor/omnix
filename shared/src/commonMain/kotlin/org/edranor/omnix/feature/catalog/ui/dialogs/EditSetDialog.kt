@@ -192,7 +192,7 @@ internal fun EditSetDialog(
                     onExpandedChange = { countryDropdownExpanded = it },
                 ) {
                     OutlinedTextField(
-                        value = selectedCountry?.name ?: "None / Unassigned",
+                        value = selectedCountry?.effectiveDisplayName ?: "None / Unassigned",
                         onValueChange = {},
                         readOnly = true,
                         label = { Text("Country") },
@@ -211,9 +211,9 @@ internal fun EditSetDialog(
                                 countryDropdownExpanded = false
                             },
                         )
-                        countries.forEach { country ->
+                        countries.sortedBy { it.effectiveDisplayName.lowercase() }.forEach { country ->
                             DropdownMenuItem(
-                                text = { Text(country.name) },
+                                text = { Text(country.effectiveDisplayName) },
                                 onClick = {
                                     if (selectedCountryId != country.id) {
                                         selectedCountryId = country.id

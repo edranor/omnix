@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.BookmarkAdd
@@ -22,6 +21,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -50,6 +50,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.core.domain.tools.CustomToolType
+import org.edranor.omnix.feature.api.ActiveItemInfo
+import org.edranor.omnix.feature.api.ActiveItemTracker
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.ui.WishlistAddIcon
 import org.edranor.omnix.theme.Dimens
@@ -80,15 +82,17 @@ fun ItemDetailsHeader(
     onWishlistClicked: () -> Unit,
     onEditClicked: () -> Unit,
     onSettingsClicked: () -> Unit,
-    onBackClicked: () -> Unit,
+    onBackClicked: (() -> Unit)? = null,
     tools: List<CustomTool> = emptyList(),
     onExecuteTool: ((CustomTool) -> Unit)? = null,
     onAddToAlbum: (() -> Unit)? = null,
     onAddToSet: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
+    onCameraClicked: (() -> Unit)? = null,
     addToInventoryText: String = "Add to Inventory",
     addToWishlistText: String = "Add to Wishlist",
     deleteText: String = "Delete",
+    activeItemTracker: ActiveItemTracker? = null,
 ) {
     Row(
         modifier =
@@ -231,24 +235,9 @@ fun ItemDetailsHeader(
                 onAddToSet = onAddToSet,
                 onDelete = onDelete,
                 deleteText = deleteText,
+                onCameraClicked = onCameraClicked,
+                activeItemTracker = activeItemTracker,
             )
-
-            TooltipBox(
-                positionProvider =
-                    TooltipDefaults.rememberTooltipPositionProvider(
-                        positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
-                    ),
-                tooltip = { PlainTooltip { Text("Back") } },
-                state = rememberTooltipState(),
-            ) {
-                IconButton(onClick = onBackClicked) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = "Back",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
         }
     }
 }
@@ -267,12 +256,16 @@ private fun ItemDetailsMoreMenu(
     onAddToSet: (() -> Unit)?,
     onDelete: (() -> Unit)?,
     deleteText: String,
+    onCameraClicked: (() -> Unit)? = null,
+    activeItemTracker: ActiveItemTracker? = null,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     var showDeleteConfirmation by remember { mutableStateOf(false) }
     val uriHandler = LocalUriHandler.current
     val externalUrl = item?.getExternalUrl()
     val visibleTools = remember(tools) { tools.filter { it.showInDetailContext } }
+    val tracker =
+        activeItemTracker ?: org.koin.mp.KoinPlatformTools.defaultContext().getOrNull()?.getOrNull<ActiveItemTracker>()
 
     Box {
         TooltipBox(
@@ -296,6 +289,22 @@ private fun ItemDetailsMoreMenu(
             expanded = menuExpanded,
             onDismissRequest = { menuExpanded = false },
         ) {
+            if (onCameraClicked != null) {
+                DropdownMenuItem(
+                    text = { Text("Mobile Camera Capture") },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.PhotoCamera,
+                            contentDescription = null,
+                        )
+                    },
+                    onClick = {
+                        menuExpanded = false
+                        onCameraClicked()
+                    },
+                )
+            }
+
             if (externalUrl != null) {
                 DropdownMenuItem(
                     text = { Text("Open in Browser") },
@@ -307,6 +316,16 @@ private fun ItemDetailsMoreMenu(
                     },
                     onClick = {
                         menuExpanded = false
+                        if (item != null) {
+                            tracker?.setActiveItem(
+                                ActiveItemInfo(
+                                    id = item.id,
+                                    title = item.title,
+                                    catalogCode = item.catalogCode,
+                                    categoryId = item.categoryId?.value,
+                                ),
+                            )
+                        }
                         uriHandler.openUri(externalUrl)
                     },
                 )

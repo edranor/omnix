@@ -467,7 +467,7 @@ class ReportsViewModelTest {
             // Verify specific groups have correct alphabetical ordering
             val inventoryNames = filtered.filter { it.reportType == ReportType.INVENTORY }.map { it.name }
             assertEquals("Album & Stockbook Index Sheet", inventoryNames.first())
-            assertEquals("Location & Inventory Audit Checklist", inventoryNames.last())
+            assertEquals("Stock Book Row & Pocket Labels", inventoryNames.last())
 
             val valuationNames = filtered.filter { it.reportType == ReportType.VALUATION }.map { it.name }
             assertEquals("Executive Collection KPI Dashboard", valuationNames.first())

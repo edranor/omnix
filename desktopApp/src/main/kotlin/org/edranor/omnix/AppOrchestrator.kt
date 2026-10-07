@@ -87,10 +87,21 @@ class AppOrchestrator(
         return OmnixDatabase(driver)
     }
 
+    private var currentApiServer: org.edranor.omnix.feature.api.ApiServer? = null
+
+    /**
+     * Stops the embedded HTTP API server if running.
+     */
+    fun stopApiServer() {
+        currentApiServer?.stop()
+        currentApiServer = null
+    }
+
     /**
      * Closes the currently active SQLite driver and releases database resources.
      */
     fun closeDatabase() {
+        stopApiServer()
         currentDriver?.close()
         currentDriver = null
     }
@@ -546,6 +557,37 @@ class AppOrchestrator(
             single<org.edranor.omnix.core.utils.TemplateEngine> { org.edranor.omnix.core.utils.PebbleTemplateEngine() }
             single<() -> String?>(org.koin.core.qualifier.named("activeDatabasePathProvider")) {
                 { getActiveDatabasePath() }
+            }
+            single<org.edranor.omnix.feature.ai.domain.GeminiAiService> {
+                org.edranor.omnix.feature.ai.data.JvmGeminiAiService()
+            }
+            single<org.edranor.omnix.feature.catalog.domain.PerceptualHashCalculator> {
+                val fileSystemManager: org.edranor.omnix.core.utils.FileSystemManager = get()
+                org.edranor.omnix.feature.catalog.domain.PythonPerceptualHashCalculator(
+                    pluginDirProvider = { fileSystemManager.getDefaultPluginsDir() },
+                    fallbackCalculator = org.edranor.omnix.feature.catalog.domain.JvmPerceptualHashCalculator(),
+                )
+            }
+            single<org.edranor.omnix.feature.api.ApiServer> {
+                currentApiServer?.stop()
+                val server =
+                    org.edranor.omnix.feature.api.JvmEmbeddedApiServer(
+                        activeItemTracker = get(),
+                        imageRepository = get(),
+                        onImageClipped = { itemId ->
+                            get<org.edranor.omnix.core.eventbus.AppEventBus>().notifyReferenceItemUpdated(itemId)
+                        },
+                        geminiAiService = get(),
+                        settingsRepository = get(),
+                        appEventBus = get(),
+                        visualSearchUseCase = getOrNull(),
+                    )
+                currentApiServer = server
+                val settings: org.edranor.omnix.domain.repository.SettingsRepository = get()
+                if (settings.apiServerEnabled.value) {
+                    server.start(settings.apiServerPort.value)
+                }
+                server
             }
         }
 }

@@ -86,6 +86,7 @@ fun main() {
             {
                 orchestratorRef?.handleBackupOnExit()
                 org.edranor.omnix.core.utils.ProcessRegistry.terminateAll()
+                orchestratorRef?.stopApiServer()
                 orchestratorRef?.closeDatabase()
             },
             "Omnix-Shutdown-Hook",
@@ -104,6 +105,7 @@ fun main() {
         fun handleShutdown() {
             appOrchestrator.handleBackupOnExit()
             org.edranor.omnix.core.utils.ProcessRegistry.terminateAll()
+            appOrchestrator.stopApiServer()
             appOrchestrator.closeDatabase()
         }
 

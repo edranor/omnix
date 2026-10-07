@@ -54,6 +54,10 @@ object CoreFieldResolver {
             "data_source_code", "data source code", "source_code", "source code" -> item.dataSourceCode
             "publisher", "publisher name", "publisher.name" -> item.defaultCatalogFullName ?: item.defaultCatalogName
             "category", "category name", "category.name" -> item.categoryName ?: item.categoryId?.value
+            "section", "section_name", "section.name", "catalog_section", "catalog section" ->
+                item.sectionDisplayName ?: item.sectionName
+            "section_id", "section.id" -> item.sectionId
+            "section_display_name", "section.display_name" -> item.sectionDisplayName ?: item.sectionName
             "major_variant" -> item.majorVariantRootDataSourceItemId
             "minor_variant" -> item.minorVariantRootDataSourceItemId
             "overprint" -> item.overprintRootDataSourceItemId

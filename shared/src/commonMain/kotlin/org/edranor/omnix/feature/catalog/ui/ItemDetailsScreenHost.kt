@@ -78,12 +78,25 @@ private fun InventoryItemDetailsRoute(
     val totalCount by inventoryViewModel.totalItems.collectAsState()
     val databaseTotalItems by inventoryViewModel.databaseTotalItems.collectAsState()
 
+    val effectiveSearchQuery =
+        remember(
+            inventoryState.searchQuery,
+            inventoryState.selectedCountryId,
+            inventoryState.selectedCountryGroupId,
+            inventoryState.selectedSectionId,
+            inventoryState.selectedSetId,
+        ) {
+            inventoryViewModel.getEffectiveSearchQuery()
+        }
+
+    val inventoryItems by inventoryViewModel.items.collectAsState(initial = emptyList())
+
     ItemDetailsScreenContent(
         dest = dest,
         onBack = onBack,
         onViewInInventory = onViewInInventory,
         onSearchInCatalog = onSearchInCatalog,
-        searchQuery = inventoryState.searchQuery,
+        searchQuery = effectiveSearchQuery,
         sortQuery = inventoryState.sortQuery,
         activeCategoryId = inventoryState.activeCategoryId,
         activeDatabaseName = inventoryState.activeDatabaseName,
@@ -91,6 +104,7 @@ private fun InventoryItemDetailsRoute(
         savedDatasets = savedDatasets,
         totalCount = totalCount,
         databaseTotalItems = databaseTotalItems,
+        initialItemIds = inventoryItems.mapNotNull { it.referenceItem?.id ?: it.inventoryItem.referenceItemId ?: it.id },
     )
 }
 
@@ -112,12 +126,23 @@ private fun CatalogItemDetailsRoute(
         )
     }
 
+    val effectiveSearchQuery =
+        remember(
+            catalogState.searchQuery,
+            catalogState.selectedCountryId,
+            catalogState.selectedCountryGroupId,
+            catalogState.selectedSectionId,
+            catalogState.selectedSetId,
+        ) {
+            catalogViewModel.getEffectiveSearchQuery()
+        }
+
     ItemDetailsScreenContent(
         dest = dest,
         onBack = onBack,
         onViewInInventory = onViewInInventory,
         onSearchInCatalog = onSearchInCatalog,
-        searchQuery = catalogState.searchQuery,
+        searchQuery = effectiveSearchQuery,
         sortQuery = catalogState.sortQuery,
         activeCategoryId = catalogState.activeCategoryId,
         activeDatabaseName = catalogState.activeDatabaseName,
@@ -125,6 +150,7 @@ private fun CatalogItemDetailsRoute(
         savedDatasets = savedDatasets,
         totalCount = catalogState.totalItems,
         databaseTotalItems = catalogState.databaseTotalItems,
+        initialItemIds = catalogState.items?.map { it.id } ?: emptyList(),
     )
 }
 
@@ -141,6 +167,7 @@ private fun ItemDetailsScreenContent(
     savedDatasets: List<SavedDatasetModel>,
     totalCount: Long,
     databaseTotalItems: Long,
+    initialItemIds: List<String> = emptyList(),
     onViewInInventory: ((inventoryItemId: String, categoryId: String?, searchQuery: String?) -> Unit)? = null,
     onSearchInCatalog: ((String) -> Unit)? = null,
     coreSchemaManager: CoreSchemaManager = koinInject(),
@@ -179,6 +206,7 @@ private fun ItemDetailsScreenContent(
                 totalCount = totalCount,
                 databaseTotalItems = databaseTotalItems,
                 initialTab = dest.initialTab,
+                initialItemIds = initialItemIds,
             ),
         displayState =
             ItemDetailsDisplayState(

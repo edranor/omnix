@@ -21,14 +21,23 @@ package org.edranor.omnix.feature.catalog.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.AltRoute
+import androidx.compose.material.icons.automirrored.outlined.Label
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DisplaySettings
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.*
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -38,6 +47,16 @@ import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.theme.Dimens
 
 private val EDIT_ITEM_TABS = listOf("Details", "Images", "Catalogs", "Tags", "Variants")
+
+private fun getEditItemTabIcon(tabTitle: String): ImageVector =
+    when (tabTitle) {
+        "Details" -> Icons.Outlined.Info
+        "Images" -> Icons.Outlined.Image
+        "Catalogs" -> Icons.AutoMirrored.Outlined.MenuBook
+        "Tags" -> Icons.AutoMirrored.Outlined.Label
+        "Variants" -> Icons.AutoMirrored.Outlined.AltRoute
+        else -> Icons.Outlined.Info
+    }
 
 private val ID_FIELDS = setOf("item uuid", "item_uuid", "item id", "item_id", "id", "uuid")
 
@@ -67,6 +86,7 @@ fun EditItemDialog(
     allTags: List<String>,
     publishers: List<org.edranor.omnix.feature.catalog.domain.PublisherModel>,
     countries: List<org.edranor.omnix.feature.referencedata.domain.CountryModel> = emptyList(),
+    availableSections: List<org.edranor.omnix.feature.catalog.domain.CatalogSectionModel> = emptyList(),
     editVisibleFields: List<org.edranor.omnix.ui.components.table.LayoutNode> = emptyList(),
     onUpdateEditSettings: ((List<org.edranor.omnix.ui.components.table.LayoutNode>) -> Unit)? = null,
     onResetToBlueprint: (() -> Unit)? = null,
@@ -88,6 +108,7 @@ fun EditItemDialog(
         overprintSourceId: String?,
         overprintSourceRef: String?,
         primaryImageId: String?,
+        sectionId: String?,
     ) -> Unit,
     onAddImage: (ByteArray) -> Unit,
     onSetPrimaryImage: (String) -> Unit,
@@ -147,6 +168,7 @@ fun EditItemDialog(
     var publisherName by remember { mutableStateOf(initialPublisherName) }
     var catalogRef by remember { mutableStateOf(initialCatalogRef) }
     var denominationText by remember { mutableStateOf(initialDenominationText) }
+    var sectionId by remember { mutableStateOf(item.sectionId) }
     val userAddedKeys =
         remember {
             item.details["_user_added_keys"]?.let {
@@ -423,22 +445,94 @@ fun EditItemDialog(
                 HorizontalDivider()
 
                 Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        PrimaryTabRow(selectedTabIndex = selectedTabIndex) {
-                            tabs.forEachIndexed { index, tabTitle ->
-                                Tab(
-                                    selected = selectedTabIndex == index,
-                                    onClick = {
-                                        selectedTabIndex = index
-                                        onTabChanged?.invoke(tabs[index])
-                                    },
-                                    text = { Text(tabTitle) },
-                                    enabled = !isSchemaEditMode,
-                                )
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        Surface(
+                            modifier = Modifier.width(Dimens.sidePanelWidth).fillMaxHeight(),
+                            color = MaterialTheme.colorScheme.surface,
+                            tonalElevation = 1.dp,
+                        ) {
+                            Column(
+                                modifier =
+                                    Modifier
+                                        .fillMaxSize()
+                                        .verticalScroll(rememberScrollState())
+                                        .padding(Dimens.paddingSmall),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                tabs.forEachIndexed { index, tabTitle ->
+                                    val badgeCount =
+                                        when (tabTitle) {
+                                            "Images" -> itemImages.size.takeIf { it > 0 }
+                                            "Catalogs" -> catalogsList.size.takeIf { it > 0 }
+                                            else -> null
+                                        }
+                                    val hasError =
+                                        when (tabTitle) {
+                                            "Details" -> isTitleBlank || isDynamicFieldBlank
+                                            else -> false
+                                        }
+                                    val isSelected = selectedTabIndex == index
+                                    NavigationDrawerItem(
+                                        icon = {
+                                            Icon(
+                                                imageVector = getEditItemTabIcon(tabTitle),
+                                                contentDescription = null,
+                                            )
+                                        },
+                                        label = {
+                                            Text(
+                                                text = tabTitle,
+                                                style = MaterialTheme.typography.labelLarge,
+                                            )
+                                        },
+                                        badge =
+                                            if (hasError) {
+                                                {
+                                                    Badge(
+                                                        containerColor = MaterialTheme.colorScheme.error,
+                                                        contentColor = MaterialTheme.colorScheme.onError,
+                                                    ) {
+                                                        Text("!")
+                                                    }
+                                                }
+                                            } else if (badgeCount != null) {
+                                                {
+                                                    Badge(
+                                                        containerColor =
+                                                            if (isSelected) {
+                                                                MaterialTheme.colorScheme.primary
+                                                            } else {
+                                                                MaterialTheme.colorScheme.surfaceVariant
+                                                            },
+                                                        contentColor =
+                                                            if (isSelected) {
+                                                                MaterialTheme.colorScheme.onPrimary
+                                                            } else {
+                                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                                            },
+                                                    ) {
+                                                        Text("$badgeCount")
+                                                    }
+                                                }
+                                            } else {
+                                                null
+                                            },
+                                        selected = isSelected,
+                                        onClick = {
+                                            if (!isSchemaEditMode) {
+                                                selectedTabIndex = index
+                                                onTabChanged?.invoke(tabs[index])
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
                             }
                         }
 
-                        Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(Dimens.paddingLarge)) {
+                        VerticalDivider()
+
+                        Box(modifier = Modifier.weight(1f).fillMaxHeight().padding(Dimens.paddingLarge)) {
                             when (selectedTabIndex) {
                                 0 ->
                                     EditDetailsTab(
@@ -491,6 +585,9 @@ fun EditItemDialog(
                                                 autocompleteValues = autocompleteValues,
                                                 readOnlyKeys = readOnlyKeys,
                                                 userAddedKeys = userAddedKeys,
+                                                sectionId = sectionId,
+                                                onSectionIdChange = { sectionId = it },
+                                                availableSections = availableSections,
                                             ),
                                     )
                                 1 ->
@@ -636,6 +733,7 @@ fun EditItemDialog(
                                         overprintSourceId.takeIf { overprintSourceRef?.isNotBlank() == true },
                                         overprintSourceRef?.takeIf { it.isNotBlank() },
                                         selectedPrimaryImageId,
+                                        sectionId,
                                     )
                                 },
                                 enabled = isFormValid && !isSchemaEditMode,

@@ -39,6 +39,7 @@ import org.edranor.omnix.ui.navigation.ItemDetailsTab
 import org.junit.Rule
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class ReferenceItemDetailsScreenTest {
     @get:Rule
@@ -399,5 +400,112 @@ class ReferenceItemDetailsScreenTest {
         // Verify it matches datasetDesc ("Silver Coins Descending") rather than the first matching query string datasetAsc
         composeTestRule.onNodeWithText("Database:Numismatics").assertIsDisplayed()
         composeTestRule.onNodeWithText("Coins › Silver Coins Descending").assertIsDisplayed()
+    }
+
+    @Test
+    fun testReferenceItemDetailsScreen_setsTab_showsParentSetsAndDoesNotShowInDetailsTab() {
+        val testItem = ReferenceItemModel(id = "item-sets-test", title = "King George VI and Queen Elizabeth")
+        val testSet =
+            org.edranor.omnix.feature.catalog.domain.CollectibleSetModel(
+                id = "set-basic",
+                categoryId = "cat-stamps",
+                name = "Basic",
+                setType = "SERIES",
+            )
+        val viewState =
+            ItemDetailsViewState(
+                item = testItem,
+                parentSets = listOf(testSet),
+            )
+
+        composeTestRule.setContent {
+            ReferenceItemDetailsScreen(
+                navigationContext =
+                    ItemDetailsNavigationContext(
+                        itemId = testItem.id,
+                        onBack = {},
+                        initialTab = ItemDetailsTab.Details,
+                    ),
+                displayState =
+                    ItemDetailsDisplayState(
+                        state = viewState,
+                        layoutState = LayoutState(),
+                    ),
+                layoutActions =
+                    ItemDetailsLayoutActions(
+                        onUpdateDetailSettings = {},
+                        onUpdateEditSettings = {},
+                        onReloadLayout = {},
+                        onResetToBlueprint = {},
+                        onSetActiveCategory = {},
+                        onUpdateShowCatalogsAsTab = {},
+                        onUpdateShowTagsAsTab = {},
+                    ),
+                actions =
+                    ItemDetailsActions(
+                        onIntent = {},
+                        uiEvents = MutableSharedFlow(),
+                        onLoadImageBlob = { null },
+                        onGetOrphanKeys = { emptyList() },
+                        onSearchReferenceItem = { _, _ -> emptyList() },
+                    ),
+            )
+        }
+
+        // On Details tab, "Parent Collectible Sets" card should NOT be present
+        composeTestRule.onNodeWithText("Details").assertIsSelected()
+        composeTestRule.onNodeWithText("Parent Collectible Sets").assertDoesNotExist()
+
+        // Sidebar menu should display "Sets" with badge "1"
+        composeTestRule.onNodeWithText("1").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Sets").assertIsDisplayed().performClick()
+
+        // Inside Sets tab, the set should be displayed
+        composeTestRule.onNodeWithText("Parent Collectible Sets (1)").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Basic").assertIsDisplayed()
+    }
+
+    @Test
+    fun testReferenceItemDetailsScreen_sidebarBack_triggersOnBack() {
+        var backCalled = false
+        val testItem = ReferenceItemModel(id = "item-test", title = "Test Item")
+        val viewState = ItemDetailsViewState(item = testItem)
+
+        composeTestRule.setContent {
+            ReferenceItemDetailsScreen(
+                navigationContext =
+                    ItemDetailsNavigationContext(
+                        itemId = testItem.id,
+                        onBack = { backCalled = true },
+                        initialTab = ItemDetailsTab.Details,
+                    ),
+                displayState =
+                    ItemDetailsDisplayState(
+                        state = viewState,
+                        layoutState = LayoutState(),
+                    ),
+                layoutActions =
+                    ItemDetailsLayoutActions(
+                        onUpdateDetailSettings = {},
+                        onUpdateEditSettings = {},
+                        onReloadLayout = {},
+                        onResetToBlueprint = {},
+                        onSetActiveCategory = {},
+                        onUpdateShowCatalogsAsTab = {},
+                        onUpdateShowTagsAsTab = {},
+                    ),
+                actions =
+                    ItemDetailsActions(
+                        onIntent = {},
+                        uiEvents = MutableSharedFlow(),
+                        onLoadImageBlob = { null },
+                        onGetOrphanKeys = { emptyList() },
+                        onSearchReferenceItem = { _, _ -> emptyList() },
+                    ),
+            )
+        }
+
+        composeTestRule.onNodeWithText("Back").assertIsDisplayed().performClick()
+        assertTrue(backCalled)
     }
 }

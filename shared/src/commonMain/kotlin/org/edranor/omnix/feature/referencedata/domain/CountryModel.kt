@@ -33,7 +33,10 @@ data class CountryModel(
     val name: String,
     val code: String? = null,
     val displayName: String? = null,
-)
+) {
+    val effectiveDisplayName: String
+        get() = displayName?.takeIf { it.isNotBlank() } ?: name
+}
 
 /**
  * Domain model representing aggregated collection statistics for a country.

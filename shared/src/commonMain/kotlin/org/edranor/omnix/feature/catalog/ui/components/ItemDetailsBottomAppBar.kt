@@ -115,7 +115,7 @@ fun ItemDetailsBottomAppBar(
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
-                } else if (navState.total > 1 && navState.currentIndex >= 0) {
+                } else if (navState.total >= 1 && navState.currentIndex >= 0) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

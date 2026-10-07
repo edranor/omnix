@@ -56,6 +56,11 @@ data class SettingsViewState(
     val showTagsAsTab: Boolean = true,
     val showCatalogsAsTab: Boolean = true,
     val geminiApiKey: String = "",
+    val apiServerEnabled: Boolean = true,
+    val apiServerPort: Int = 8765,
+    val apiServerStatus: org.edranor.omnix.feature.api.ApiServerStatus = org.edranor.omnix.feature.api.ApiServerStatus.STOPPED,
+    val apiServerBoundPort: Int = 8765,
+    val apiServerLastError: String? = null,
 )
 
 /**
@@ -71,6 +76,7 @@ class SettingsViewModel(
     private val repository: ReferenceItemsRepository,
     private val rulesManager: TransformationRulesManager,
     private val dispatcher: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Default,
+    private val apiServer: org.edranor.omnix.feature.api.ApiServer? = null,
 ) : ViewModel() {
     /**
      * User intents for updating settings values or running migration actions.
@@ -124,6 +130,15 @@ class SettingsViewModel(
 
         /** Updates the Google Gemini AI API key. */
         data class UpdateGeminiApiKey(val key: String) : Intent
+
+        /** Updates whether the local API server is enabled. */
+        data class UpdateApiServerEnabled(val enabled: Boolean) : Intent
+
+        /** Updates the port number for the local API server. */
+        data class UpdateApiServerPort(val port: Int) : Intent
+
+        /** Restarts the local API server. */
+        data object RestartApiServer : Intent
 
         data object DismissMigrationCompleteDialog : Intent
 
@@ -229,6 +244,36 @@ class SettingsViewModel(
                 _state.update { it.copy(albumEasyCustomFonts = v) }
             }
         }
+        viewModelScope.launch(dispatcher) {
+            settingsRepository.apiServerEnabled.collect { v ->
+                _state.update { it.copy(apiServerEnabled = v) }
+            }
+        }
+        viewModelScope.launch(dispatcher) {
+            settingsRepository.apiServerPort.collect { v ->
+                _state.update { it.copy(apiServerPort = v) }
+            }
+        }
+        if (apiServer != null) {
+            viewModelScope.launch(dispatcher) {
+                apiServer.status.collect { s ->
+                    _state.update { it.copy(apiServerStatus = s) }
+                }
+            }
+            viewModelScope.launch(dispatcher) {
+                apiServer.boundPort.collect { p ->
+                    _state.update { it.copy(apiServerBoundPort = p) }
+                }
+            }
+            viewModelScope.launch(dispatcher) {
+                apiServer.lastError.collect { err ->
+                    _state.update { it.copy(apiServerLastError = err) }
+                }
+            }
+            if (settingsRepository.apiServerEnabled.value && apiServer.status.value == org.edranor.omnix.feature.api.ApiServerStatus.STOPPED) {
+                apiServer.start(settingsRepository.apiServerPort.value)
+            }
+        }
         val initialGeminiKey = settingsRepository.getSetting("gemini_api_key")
         _state.update { it.copy(geminiApiKey = initialGeminiKey) }
     }
@@ -274,6 +319,25 @@ class SettingsViewModel(
             is Intent.UpdateGeminiApiKey -> {
                 settingsRepository.upsertSetting("gemini_api_key", intent.key)
                 _state.update { it.copy(geminiApiKey = intent.key) }
+            }
+            is Intent.UpdateApiServerEnabled -> {
+                settingsRepository.updateApiServerEnabled(intent.enabled)
+                if (intent.enabled) {
+                    apiServer?.start(settingsRepository.apiServerPort.value)
+                } else {
+                    apiServer?.stop()
+                }
+            }
+            is Intent.UpdateApiServerPort -> {
+                settingsRepository.updateApiServerPort(intent.port)
+                if (settingsRepository.apiServerEnabled.value) {
+                    apiServer?.restart(intent.port)
+                }
+            }
+            is Intent.RestartApiServer -> {
+                if (settingsRepository.apiServerEnabled.value) {
+                    apiServer?.restart(settingsRepository.apiServerPort.value)
+                }
             }
             is Intent.DismissMigrationCompleteDialog -> updateState(Action.SetShowMigrationCompleteDialog(false))
             is Intent.ReapplyFormattingRules -> reapplyFormattingRules()

@@ -1761,4 +1761,94 @@ class GenerateReportUseCaseTest {
             assertTrue(rendered.contains("Set 1 Item") && rendered.contains("Set 2 Item"))
             execResult.generatedFilePath?.let { File(it).delete() }
         }
+
+    @Test
+    fun testStockBookLabelsReport_defaultGeneration() =
+        runTest {
+            seedSampleInventoryItem(
+                title = "Penny Red Plate 77",
+                catalogCode = "SG 43",
+                locationName = "Stock Book Alpha - Row 1",
+            )
+
+            val result = useCase(BuiltInReports.STOCK_BOOK_LABELS_HTML)
+            assertTrue(result.isSuccess)
+
+            val execResult = result.getOrThrow()
+            assertEquals(ReportOutputFormat.HTML, execResult.outputFormat)
+            val rendered = execResult.renderedContent
+
+            assertTrue(rendered.contains("Stock Book Row & Pocket Labels"))
+            assertTrue(rendered.contains("195"))
+            assertTrue(rendered.contains("18"))
+            assertTrue(rendered.contains("SG 43"))
+            assertTrue(rendered.contains("Penny Red Plate 77"))
+            assertTrue(rendered.contains("Stock Book Alpha - Row 1"))
+            assertTrue(rendered.contains("stockbook-strip"))
+
+            execResult.generatedFilePath?.let { File(it).delete() }
+        }
+
+    @Test
+    fun testStockBookLabelsReport_customRowWidthAndQr() =
+        runTest {
+            seedSampleInventoryItem(
+                title = "Seahorses 10s",
+                catalogCode = "SG 412",
+                locationName = "Dealer Card 102",
+                currentValue = 250.0,
+            )
+
+            val result =
+                useCase(
+                    report = BuiltInReports.STOCK_BOOK_LABELS_HTML,
+                    customParameters =
+                        mapOf(
+                            "row_width" to 130.0,
+                            "strip_height_mm" to 22.0,
+                            "items_per_row" to 3,
+                            "show_pricing" to true,
+                            "show_qr" to true,
+                        ),
+                )
+            assertTrue(result.isSuccess)
+
+            val execResult = result.getOrThrow()
+            val rendered = execResult.renderedContent
+
+            assertTrue(rendered.contains("130"))
+            assertTrue(rendered.contains("22"))
+            assertTrue(rendered.contains("SG 412"))
+            assertTrue(rendered.contains("250"))
+            assertTrue(rendered.contains("<svg"))
+
+            execResult.generatedFilePath?.let { File(it).delete() }
+        }
+
+    @Test
+    fun testStockBookLabelsReport_cardsMode() =
+        runTest {
+            seedSampleInventoryItem(
+                title = "Jubilee 1s Green",
+                catalogCode = "SG 211",
+            )
+
+            val result =
+                useCase(
+                    report = BuiltInReports.STOCK_BOOK_LABELS_HTML,
+                    customParameters =
+                        mapOf(
+                            "layout_style" to "cards",
+                        ),
+                )
+            assertTrue(result.isSuccess)
+
+            val execResult = result.getOrThrow()
+            val rendered = execResult.renderedContent
+
+            assertTrue(rendered.contains("stockbook-card"))
+            assertTrue(rendered.contains("SG 211"))
+
+            execResult.generatedFilePath?.let { File(it).delete() }
+        }
 }

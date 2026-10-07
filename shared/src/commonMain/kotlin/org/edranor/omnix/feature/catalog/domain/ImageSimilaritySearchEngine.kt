@@ -95,6 +95,8 @@ data class VisualSearchPayload(
     val queryCartouchePhash: Long? = null,
     val queryCartoucheDhash: Long? = null,
     val queryText: String? = null,
+    val queryPhashes: List<Long>? = null,
+    val queryDhashes: List<Long>? = null,
 )
 
 /**
@@ -521,13 +523,14 @@ class ImageSimilaritySearchEngine(
         return dot.coerceIn(0.0, 1.0)
     }
 
-    private fun isPerpendicularOrientationMatch(
+    internal fun isPerpendicularOrientationMatch(
         queryPhashCount: Int,
         matchedOrientationIndex: Int,
         aspectRatio: Double?,
     ): Boolean {
         if (queryPhashCount < 4 || aspectRatio == null || aspectRatio <= 0.0) return false
-        return matchedOrientationIndex == 1 || matchedOrientationIndex == 3
+        val orientation = matchedOrientationIndex % 4
+        return orientation == 1 || orientation == 3
     }
 
     private fun computeAspectRatioSimilarity(

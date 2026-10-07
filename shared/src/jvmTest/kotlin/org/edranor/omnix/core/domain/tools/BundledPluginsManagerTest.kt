@@ -123,22 +123,16 @@ class BundledPluginsManagerTest {
             assertTrue(plugins.size >= 5, "Expected at least 5 core plugins in manifest")
 
             val ids = plugins.map { it.id }
-            assertTrue(ids.contains("builtin_mobile_bridge"))
             assertTrue(ids.contains("builtin_event_hook_tester"))
             assertTrue(ids.contains("builtin_british_penny_fix"))
             assertTrue(ids.contains("builtin_pre_decimal_converter"))
-            assertTrue(ids.contains("builtin_image_search"))
-            assertTrue(ids.contains("builtin_gemini_search"))
             assertTrue(ids.contains("builtin_image_indexer"))
             assertTrue(ids.contains("builtin_sample_plugin"))
 
-            val mobileBridge = plugins.first { it.id == "builtin_mobile_bridge" }
-            assertEquals("Mobile Camera Bridge", mobileBridge.name)
-            assertEquals("mobile_bridge/capture_image.py", mobileBridge.arguments)
-            assertTrue(mobileBridge.files.contains("mobile_bridge/capture_image.py"))
-            assertTrue(mobileBridge.files.contains("mobile_bridge/omnix_bridge.py"))
-            assertTrue(mobileBridge.files.contains("mobile_bridge/requirements.txt"))
-            assertTrue(mobileBridge.files.contains("mobile_bridge/README.md"))
+            val pennyFix = plugins.first { it.id == "builtin_british_penny_fix" }
+            assertEquals("British Penny Fixer", pennyFix.name)
+            assertEquals("british_penny_fix.py", pennyFix.arguments)
+            assertTrue(pennyFix.files.contains("british_penny_fix.py"))
         }
 
     @Test
@@ -151,24 +145,11 @@ class BundledPluginsManagerTest {
             assertTrue(eventHookFile.exists(), "event_hook_tester.py should exist")
             assertTrue(eventHookFile.readText().contains("Omnix Event Plugin Triggered"))
 
-            val mobileBridgeDir = File(tempDir, "mobile_bridge")
-            assertTrue(mobileBridgeDir.exists(), "mobile_bridge directory should exist")
-
-            val captureImageFile = File(mobileBridgeDir, "capture_image.py")
-            assertTrue(captureImageFile.exists(), "capture_image.py should exist")
-
-            val reqsFile = File(mobileBridgeDir, "requirements.txt")
-            assertTrue(reqsFile.exists(), "requirements.txt should exist")
-            assertTrue(reqsFile.readText().contains("fastapi"))
+            val pennyFixFile = File(tempDir, "british_penny_fix.py")
+            assertTrue(pennyFixFile.exists(), "british_penny_fix.py should exist")
 
             val imageIndexerFile = File(tempDir, "image_indexer.py")
             assertTrue(imageIndexerFile.exists(), "image_indexer.py should exist")
-
-            val imageSearchBridgeFile = File(tempDir, "image_search_bridge.py")
-            assertTrue(imageSearchBridgeFile.exists(), "image_search_bridge.py should exist")
-
-            val geminiSearchBridgeFile = File(tempDir, "gemini_search_bridge.py")
-            assertTrue(geminiSearchBridgeFile.exists(), "gemini_search_bridge.py should exist")
 
             val readmeFile = File(tempDir, "README.md")
             assertTrue(readmeFile.exists(), "README.md should exist")
@@ -226,10 +207,10 @@ class BundledPluginsManagerTest {
             assertFalse(manager.isPluginInstalled(eventHook, emptyList()))
             assertTrue(manager.isPluginInstalled(eventHook, listOf(customTool)))
 
-            val mobileBridge = plugins.first { it.id == "builtin_mobile_bridge" }
-            assertFalse(mobileBridge.showInRowMenu, "Mobile Camera Bridge must not show in row context menu")
-            val customMobileTool = manager.createCustomTool(mobileBridge)
-            assertFalse(customMobileTool.showInRowMenu)
+            val imageIndexer = plugins.first { it.id == "builtin_image_indexer" }
+            assertFalse(imageIndexer.showInRowMenu, "Image Feature Indexer must not show in row context menu")
+            val customIndexerTool = manager.createCustomTool(imageIndexer)
+            assertFalse(customIndexerTool.showInRowMenu)
         }
 
     @Test

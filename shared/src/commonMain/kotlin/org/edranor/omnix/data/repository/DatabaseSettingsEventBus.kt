@@ -71,4 +71,21 @@ object DatabaseSettingsEventBus : AppEventBus {
     override fun notifyReferenceItemUpdated(itemId: String) {
         defaultInstance.notifyReferenceItemUpdated(itemId)
     }
+
+    override val aiIdentificationEvents: SharedFlow<org.edranor.omnix.core.eventbus.AiIdentificationEvent>
+        get() = defaultInstance.aiIdentificationEvents
+
+    override fun notifyAiIdentified(
+        data: org.edranor.omnix.core.domain.tools.AiIdentificationData,
+        queryImageBase64: String?,
+    ) {
+        defaultInstance.notifyAiIdentified(data, queryImageBase64)
+    }
+
+    override val visualSearchEvents: SharedFlow<org.edranor.omnix.feature.catalog.domain.VisualSearchPayload>
+        get() = defaultInstance.visualSearchEvents
+
+    override fun notifyVisualSearchResults(payload: org.edranor.omnix.feature.catalog.domain.VisualSearchPayload) {
+        defaultInstance.notifyVisualSearchResults(payload)
+    }
 }

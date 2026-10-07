@@ -26,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import org.edranor.omnix.core.domain.tools.CustomTool
 import org.edranor.omnix.core.domain.tools.CustomToolType
+import org.edranor.omnix.feature.api.DefaultActiveItemTracker
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.ui.components.ItemDetailsHeader
 import org.junit.Rule
@@ -53,7 +54,7 @@ class ItemDetailsHeaderTest {
         composeTestRule.onNodeWithContentDescription("Add to Wishlist").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Edit").assertIsDisplayed()
         composeTestRule.onNodeWithContentDescription("Detail Layout Settings").assertIsDisplayed()
-        composeTestRule.onNodeWithContentDescription("Back").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Back").assertDoesNotExist()
     }
 
     @Test
@@ -75,11 +76,29 @@ class ItemDetailsHeaderTest {
     }
 
     @Test
+    fun testItemDetailsHeader_cameraButton_triggersCallback() {
+        var cameraClicked = false
+
+        composeTestRule.setContent {
+            ItemDetailsHeader(
+                onAddToCollectionClicked = {},
+                onWishlistClicked = {},
+                onEditClicked = {},
+                onSettingsClicked = {},
+                onCameraClicked = { cameraClicked = true },
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("More Options").performClick()
+        composeTestRule.onNodeWithText("Mobile Camera Capture").assertIsDisplayed().performClick()
+        assertTrue(cameraClicked)
+    }
+
+    @Test
     fun testItemDetailsHeader_otherButtons_triggerCallbacks() {
         var wishlistClicked = false
         var editClicked = false
         var settingsClicked = false
-        var backClicked = false
 
         composeTestRule.setContent {
             ItemDetailsHeader(
@@ -87,7 +106,6 @@ class ItemDetailsHeaderTest {
                 onWishlistClicked = { wishlistClicked = true },
                 onEditClicked = { editClicked = true },
                 onSettingsClicked = { settingsClicked = true },
-                onBackClicked = { backClicked = true },
             )
         }
 
@@ -99,9 +117,6 @@ class ItemDetailsHeaderTest {
 
         composeTestRule.onNodeWithContentDescription("Detail Layout Settings").performClick()
         assertTrue(settingsClicked)
-
-        composeTestRule.onNodeWithContentDescription("Back").performClick()
-        assertTrue(backClicked)
     }
 
     @Test
@@ -522,5 +537,51 @@ class ItemDetailsHeaderTest {
 
         composeTestRule.onNodeWithText("Delete").performClick()
         assertTrue(deleteCalled)
+    }
+
+    @Test
+    fun testItemDetailsHeader_openInBrowser_setsActiveItemOnTracker() {
+        val tracker = DefaultActiveItemTracker()
+        val mockUriHandler =
+            object : androidx.compose.ui.platform.UriHandler {
+                var lastOpenedUri: String? = null
+
+                override fun openUri(uri: String) {
+                    lastOpenedUri = uri
+                }
+            }
+
+        val testItem =
+            ReferenceItemModel(
+                id = "item-test-browser",
+                title = "Browser Item",
+                catalogCode = "BI-100",
+                details = mapOf("ExternalUrl" to "https://colnect.com/stamp/123"),
+            )
+
+        composeTestRule.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalUriHandler provides mockUriHandler,
+            ) {
+                ItemDetailsHeader(
+                    item = testItem,
+                    onAddToCollectionClicked = {},
+                    onWishlistClicked = {},
+                    onEditClicked = {},
+                    onSettingsClicked = {},
+                    activeItemTracker = tracker,
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithContentDescription("More Options").performClick()
+        composeTestRule.onNodeWithText("Open in Browser").assertIsDisplayed().performClick()
+
+        val active = tracker.activeItem.value
+        kotlin.test.assertNotNull(active)
+        assertEquals("item-test-browser", active.id)
+        assertEquals("Browser Item", active.title)
+        assertEquals("BI-100", active.catalogCode)
+        assertEquals("https://colnect.com/stamp/123", mockUriHandler.lastOpenedUri)
     }
 }

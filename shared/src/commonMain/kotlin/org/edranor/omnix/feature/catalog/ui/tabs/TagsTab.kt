@@ -13,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,8 +32,8 @@ import org.edranor.omnix.theme.Dimens
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 fun TagsTab(
     item: ReferenceItemModel,
-    allTags: List<String>,
-    onToggleTag: (String, Boolean) -> Unit,
+    allTags: List<String> = emptyList(),
+    onToggleTag: ((String, Boolean) -> Unit)? = null,
     tagsFieldName: String,
     aliases: List<String> = emptyList(),
 ) {
@@ -44,7 +45,14 @@ fun TagsTab(
                 .padding(Dimens.paddingLarge),
         verticalArrangement = Arrangement.spacedBy(Dimens.paddingLarge),
     ) {
-        TagsSection(item, allTags, onToggleTag, tagsFieldName, aliases)
+        TagsSection(
+            item = item,
+            allTags = allTags,
+            onToggleTag = onToggleTag,
+            tagsFieldName = tagsFieldName,
+            aliases = aliases,
+            showUnassigned = false,
+        )
     }
 }
 
@@ -53,11 +61,11 @@ fun TagsTab(
 @Suppress("ktlint:standard:function-naming", "FunctionName")
 fun TagsSection(
     item: ReferenceItemModel,
-    allTags: List<String>,
+    allTags: List<String> = emptyList(),
     onToggleTag: ((String, Boolean) -> Unit)? = null,
     tagsFieldName: String,
     aliases: List<String> = emptyList(),
-    showUnassigned: Boolean = true,
+    showUnassigned: Boolean = false,
 ) {
     val assignedThemesStr =
         item.details[tagsFieldName] ?: aliases.firstNotNullOfOrNull { alias ->
@@ -65,7 +73,7 @@ fun TagsSection(
         } ?: ""
     val assignedTags = assignedThemesStr.split(Regex("[,|]")).map { it.trim() }.filter { it.isNotEmpty() }.toSet()
 
-    val availableTags = allTags.filter { it !in assignedTags }
+    val availableTags = if (showUnassigned) allTags.filter { it !in assignedTags } else emptyList()
 
     if (assignedTags.isNotEmpty()) {
         Card(
@@ -90,9 +98,8 @@ fun TagsSection(
                     verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
                 ) {
                     assignedTags.forEach { tag ->
-                        androidx.compose.material3.FilterChip(
-                            selected = true,
-                            onClick = { onToggleTag?.invoke(tag, false) },
+                        SuggestionChip(
+                            onClick = {},
                             label = { Text(tag) },
                         )
                     }
@@ -124,9 +131,8 @@ fun TagsSection(
                     verticalArrangement = Arrangement.spacedBy(Dimens.paddingSmall),
                 ) {
                     availableTags.forEach { tag ->
-                        androidx.compose.material3.FilterChip(
-                            selected = false,
-                            onClick = { /* Future edit functionality */ },
+                        SuggestionChip(
+                            onClick = {},
                             label = { Text(tag) },
                         )
                     }

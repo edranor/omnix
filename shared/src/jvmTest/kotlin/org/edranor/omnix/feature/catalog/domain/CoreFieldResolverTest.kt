@@ -343,4 +343,30 @@ class CoreFieldResolverTest {
         assertEquals("c", CoreFieldResolver.getReferenceValue(baseItem, "catalog suffix"))
         assertEquals("c", CoreFieldResolver.getReferenceValue(baseItem, "suffix"))
     }
+
+    @Test
+    fun testGetReferenceValue_section() {
+        val itemWithSection =
+            baseItem.copy(
+                sectionId = "sec_101",
+                sectionName = "Airmail",
+                sectionDisplayName = "US Airmail Issues (1918-1940)",
+            )
+
+        assertEquals("US Airmail Issues (1918-1940)", CoreFieldResolver.getReferenceValue(itemWithSection, "section"))
+        assertEquals("US Airmail Issues (1918-1940)", CoreFieldResolver.getReferenceValue(itemWithSection, "section_name"))
+        assertEquals("US Airmail Issues (1918-1940)", CoreFieldResolver.getReferenceValue(itemWithSection, "section.name"))
+        assertEquals("US Airmail Issues (1918-1940)", CoreFieldResolver.getReferenceValue(itemWithSection, "catalog_section"))
+        assertEquals("US Airmail Issues (1918-1940)", CoreFieldResolver.getReferenceValue(itemWithSection, "section_display_name"))
+        assertEquals("sec_101", CoreFieldResolver.getReferenceValue(itemWithSection, "section_id"))
+        assertEquals("sec_101", CoreFieldResolver.getReferenceValue(itemWithSection, "section.id"))
+
+        val itemWithNameOnly =
+            baseItem.copy(
+                sectionId = "sec_102",
+                sectionName = "Commemoratives",
+                sectionDisplayName = null,
+            )
+        assertEquals("Commemoratives", CoreFieldResolver.getReferenceValue(itemWithNameOnly, "section"))
+    }
 }

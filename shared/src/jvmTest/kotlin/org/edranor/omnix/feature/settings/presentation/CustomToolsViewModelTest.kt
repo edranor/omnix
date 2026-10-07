@@ -139,7 +139,7 @@ class CustomToolsViewModelTest {
 
             // Verify files were extracted to directory
             assertTrue(File(tempDir, "event_hook_tester.py").exists())
-            assertTrue(File(tempDir, "mobile_bridge/capture_image.py").exists())
+            assertTrue(File(tempDir, "british_penny_fix.py").exists())
         }
 
     @Test

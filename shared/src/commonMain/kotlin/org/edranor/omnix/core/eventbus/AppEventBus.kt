@@ -59,7 +59,38 @@ interface AppEventBus {
      * @param itemId Unique identifier of the updated reference item.
      */
     fun notifyReferenceItemUpdated(itemId: String = "")
+
+    /**
+     * Shared flow emitting AI stamp identification results.
+     */
+    val aiIdentificationEvents: SharedFlow<AiIdentificationEvent>
+
+    /**
+     * Emits an AI stamp identification event.
+     */
+    fun notifyAiIdentified(
+        data: org.edranor.omnix.core.domain.tools.AiIdentificationData,
+        queryImageBase64: String? = null,
+    )
+
+    /**
+     * Shared flow emitting visual similarity search results payloads.
+     */
+    val visualSearchEvents: SharedFlow<org.edranor.omnix.feature.catalog.domain.VisualSearchPayload>
+
+    /**
+     * Emits a visual similarity search results event.
+     */
+    fun notifyVisualSearchResults(payload: org.edranor.omnix.feature.catalog.domain.VisualSearchPayload)
 }
+
+/**
+ * Event containing structured AI stamp identification results and an optional preview image.
+ */
+data class AiIdentificationEvent(
+    val data: org.edranor.omnix.core.domain.tools.AiIdentificationData,
+    val queryImageBase64: String? = null,
+)
 
 /**
  * Default in-memory implementation of [AppEventBus] using buffered [MutableSharedFlow]s.
@@ -108,6 +139,43 @@ class DefaultAppEventBus : AppEventBus {
     override fun notifyReferenceItemUpdated(itemId: String) {
         try {
             _referenceItemEvents.tryEmit(itemId)
+        } catch (_: Throwable) {
+            // Ignore subscriber dispatch failures in unit test environments
+        }
+    }
+
+    private val _aiIdentificationEvents =
+        MutableSharedFlow<AiIdentificationEvent>(
+            replay = 1,
+            extraBufferCapacity = 10,
+            onBufferOverflow = BufferOverflow.DROP_OLDEST,
+        )
+
+    override val aiIdentificationEvents: SharedFlow<AiIdentificationEvent> = _aiIdentificationEvents
+
+    override fun notifyAiIdentified(
+        data: org.edranor.omnix.core.domain.tools.AiIdentificationData,
+        queryImageBase64: String?,
+    ) {
+        try {
+            _aiIdentificationEvents.tryEmit(AiIdentificationEvent(data, queryImageBase64))
+        } catch (_: Throwable) {
+            // Ignore subscriber dispatch failures in unit test environments
+        }
+    }
+
+    private val _visualSearchEvents =
+        MutableSharedFlow<org.edranor.omnix.feature.catalog.domain.VisualSearchPayload>(
+            replay = 1,
+            extraBufferCapacity = 10,
+            onBufferOverflow = BufferOverflow.DROP_OLDEST,
+        )
+
+    override val visualSearchEvents: SharedFlow<org.edranor.omnix.feature.catalog.domain.VisualSearchPayload> = _visualSearchEvents
+
+    override fun notifyVisualSearchResults(payload: org.edranor.omnix.feature.catalog.domain.VisualSearchPayload) {
+        try {
+            _visualSearchEvents.tryEmit(payload)
         } catch (_: Throwable) {
             // Ignore subscriber dispatch failures in unit test environments
         }

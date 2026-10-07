@@ -19,26 +19,42 @@
 
 package org.edranor.omnix.feature.catalog.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.AltRoute
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Label
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.Notes
+import androidx.compose.material.icons.outlined.CollectionsBookmark
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Inventory
+import androidx.compose.material3.Badge
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,12 +65,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.edranor.omnix.feature.catalog.domain.matches
 import org.edranor.omnix.feature.catalog.presentation.ItemDetailsViewModel
 import org.edranor.omnix.feature.catalog.ui.components.AiIdentificationDialog
 import org.edranor.omnix.feature.catalog.ui.components.ItemDetailsHeader
+import org.edranor.omnix.feature.catalog.ui.components.MobileCameraDialog
 import org.edranor.omnix.feature.catalog.ui.tabs.*
 import org.edranor.omnix.theme.Dimens
 
@@ -88,6 +106,7 @@ fun ReferenceItemDetailsScreen(
     val savedDatasets = navigationContext.savedDatasets
     val totalCount = navigationContext.totalCount
     val databaseTotalItems = navigationContext.databaseTotalItems
+    val initialItemIds = navigationContext.initialItemIds
 
     val state = displayState.state
     val layoutState = displayState.layoutState
@@ -109,8 +128,17 @@ fun ReferenceItemDetailsScreen(
     val onGetOrphanKeys = actions.onGetOrphanKeys
     val onSearchReferenceItem = actions.onSearchReferenceItem
 
-    LaunchedEffect(searchQuery, sortQuery, activeCategoryId, itemId) {
-        onIntent(ItemDetailsViewModel.Intent.InitNavigation(searchQuery, sortQuery, activeCategoryId, itemId))
+    LaunchedEffect(searchQuery, sortQuery, activeCategoryId, itemId, initialItemIds) {
+        onIntent(
+            ItemDetailsViewModel.Intent.InitNavigation(
+                query = searchQuery,
+                sortQuery = sortQuery,
+                categoryId = activeCategoryId,
+                currentItemId = state.item?.id ?: itemId,
+                initialItemIds = initialItemIds,
+                totalCount = totalCount.toInt(),
+            ),
+        )
     }
 
     val uriHandler = LocalUriHandler.current
@@ -217,6 +245,7 @@ fun ReferenceItemDetailsScreen(
             if (showCatalogsAsTab) add("Catalogs")
             add("Tags")
             add("Variants")
+            add("Sets")
             add("Inventory")
             add("Notes")
         }
@@ -235,6 +264,7 @@ fun ReferenceItemDetailsScreen(
     var showAddToSetDialog by remember { mutableStateOf(false) }
     var editingInventoryItemId by remember { mutableStateOf<String?>(null) }
     var allocationStatus by remember { mutableStateOf(org.edranor.omnix.feature.inventory.domain.InventoryStatus.OWNED) }
+    var showCameraDialog by remember { mutableStateOf(false) }
 
     val navState = state.navigationState
 
@@ -325,36 +355,114 @@ fun ReferenceItemDetailsScreen(
                         showEditDialog = true
                     },
                     onSettingsClicked = { showSettings = !showSettings },
-                    onBackClicked = onBack,
                     tools = customTools,
                     onExecuteTool = { tool ->
                         onIntent(ItemDetailsViewModel.Intent.ExecuteTool(tool))
                     },
                     onAddToAlbum = { showAddToPageSetDialog = true },
                     onAddToSet = { showAddToSetDialog = true },
+                    onCameraClicked = { showCameraDialog = true },
                 )
                 HorizontalDivider()
 
                 Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        PrimaryTabRow(selectedTabIndex = selectedTabIndex) {
-                            tabs.forEachIndexed { index, title ->
-                                val displayTitle =
-                                    if (title == "Notes" && state.notes.isNotEmpty()) {
-                                        "Notes (${state.notes.size})"
-                                    } else {
-                                        title
-                                    }
-                                Tab(
-                                    selected = selectedTabIndex == index,
-                                    onClick = { selectedTabName = tabs[index] },
-                                    text = { Text(displayTitle) },
-                                    enabled = !showSettings,
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        Surface(
+                            modifier = Modifier.width(Dimens.sidePanelWidth).fillMaxHeight(),
+                            color = MaterialTheme.colorScheme.surface,
+                            tonalElevation = 1.dp,
+                        ) {
+                            Column(
+                                modifier =
+                                    Modifier
+                                        .fillMaxSize()
+                                        .verticalScroll(rememberScrollState())
+                                        .padding(Dimens.paddingSmall),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                NavigationDrawerItem(
+                                    icon = {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                            contentDescription = "Back",
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            text = "Back",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                    },
+                                    selected = false,
+                                    onClick = onBack,
+                                    modifier = Modifier.fillMaxWidth(),
                                 )
+
+                                HorizontalDivider(modifier = Modifier.padding(vertical = Dimens.paddingSmall))
+
+                                tabs.forEachIndexed { index, title ->
+                                    val badgeCount =
+                                        when (title) {
+                                            "Notes" -> state.notes.size.takeIf { it > 0 }
+                                            "Sets" -> state.parentSets.size.takeIf { it > 0 }
+                                            "Images" -> (state.itemImages.size + state.ownedCopyImages.size).takeIf { it > 0 }
+                                            "Variants" -> (state.majorVariants.size + state.minorVariants.size + state.overprintVariants.size).takeIf { it > 0 }
+                                            "Inventory" -> inventorySummary.size.takeIf { it > 0 }
+                                            else -> null
+                                        }
+                                    val isSelected = selectedTabIndex == index
+                                    NavigationDrawerItem(
+                                        icon = {
+                                            Icon(
+                                                imageVector = getItemDetailsTabIcon(title),
+                                                contentDescription = null,
+                                            )
+                                        },
+                                        label = {
+                                            Text(
+                                                text = title,
+                                                style = MaterialTheme.typography.labelLarge,
+                                            )
+                                        },
+                                        badge =
+                                            if (badgeCount != null) {
+                                                {
+                                                    Badge(
+                                                        containerColor =
+                                                            if (isSelected) {
+                                                                MaterialTheme.colorScheme.primary
+                                                            } else {
+                                                                MaterialTheme.colorScheme.surfaceVariant
+                                                            },
+                                                        contentColor =
+                                                            if (isSelected) {
+                                                                MaterialTheme.colorScheme.onPrimary
+                                                            } else {
+                                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                                            },
+                                                    ) {
+                                                        Text("$badgeCount")
+                                                    }
+                                                }
+                                            } else {
+                                                null
+                                            },
+                                        selected = isSelected,
+                                        onClick = {
+                                            if (!showSettings) {
+                                                selectedTabName = tabs[index]
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
                             }
                         }
 
-                        Box(modifier = Modifier.fillMaxSize()) {
+                        VerticalDivider()
+
+                        Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
                             val currentItem = item
                             if (currentItem == null) {
                                 CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
@@ -374,12 +482,9 @@ fun ReferenceItemDetailsScreen(
                                             showCatalogsSection = !showCatalogsAsTab,
                                             showTagsSection = !showTagsAsTab,
                                             allTags = allTags,
-                                            onToggleTag = { tag, assign -> onIntent(ItemDetailsViewModel.Intent.ToggleTag(tag, assign)) },
                                             tagsFieldName = tagsFieldName,
                                             aliases = aliases,
                                             imageBackground = layoutState.detailSettings.imageBackground ?: layoutState.defaultImageBackground,
-                                            parentSets = state.parentSets,
-                                            parentSetAllocatedValues = state.parentSetAllocatedValues,
                                             priceHistory = state.priceHistory,
                                         )
                                     }
@@ -390,6 +495,7 @@ fun ReferenceItemDetailsScreen(
                                             imageBackground = layoutState.detailSettings.imageBackground ?: layoutState.defaultImageBackground,
                                             ownedCopyImages = state.ownedCopyImages,
                                             catalogImages = state.itemImages,
+                                            onCameraCaptureClicked = { showCameraDialog = true },
                                         )
                                     "Catalogs" ->
                                         CatalogsTab(
@@ -412,11 +518,10 @@ fun ReferenceItemDetailsScreen(
                                                 it.key.equals(tagsFieldName, ignoreCase = true)
                                             }?.value?.import_aliases ?: emptyList()
                                         TagsTab(
-                                            currentItem,
-                                            allTags,
-                                            { tag, assign -> onIntent(ItemDetailsViewModel.Intent.ToggleTag(tag, assign)) },
-                                            tagsFieldName,
-                                            aliases,
+                                            item = currentItem,
+                                            allTags = allTags,
+                                            tagsFieldName = tagsFieldName,
+                                            aliases = aliases,
                                         )
                                     }
                                     "Variants" ->
@@ -427,6 +532,12 @@ fun ReferenceItemDetailsScreen(
                                             overprintVariants,
                                             layoutState.detailSettings,
                                             onLoadImageBlob,
+                                        )
+                                    "Sets" ->
+                                        SetsTab(
+                                            parentSets = state.parentSets,
+                                            parentSetAllocatedValues = state.parentSetAllocatedValues,
+                                            onAddToSet = { showAddToSetDialog = true },
                                         )
                                     "Inventory" ->
                                         InventoryTab(
@@ -558,6 +669,7 @@ fun ReferenceItemDetailsScreen(
                 allTags = allTags,
                 publishers = publishers,
                 countries = state.countries,
+                availableSections = state.availableSections,
                 dataSources = dataSources,
                 editVisibleFields = layoutState.editSettings.layoutElements,
                 onUpdateEditSettings = onUpdateEditSettings,
@@ -587,6 +699,7 @@ fun ReferenceItemDetailsScreen(
                         overprintSourceId,
                         overprintSourceRef,
                         primaryImageId,
+                        sectionId,
                     ->
                     onIntent(
                         ItemDetailsViewModel.Intent.UpdateItemDetails(
@@ -603,6 +716,7 @@ fun ReferenceItemDetailsScreen(
                             overprintRootSourceRef = overprintSourceRef,
                             updatedCatalogs = updatedCatalogs,
                             primaryImageId = primaryImageId,
+                            sectionId = sectionId,
                         ),
                     )
                     showEditDialog = false
@@ -684,6 +798,14 @@ fun ReferenceItemDetailsScreen(
                 },
             )
         }
+
+        if (showCameraDialog) {
+            MobileCameraDialog(
+                itemId = item?.id ?: itemId,
+                itemTitle = item?.title,
+                onDismiss = { showCameraDialog = false },
+            )
+        }
     }
 }
 
@@ -744,3 +866,16 @@ private fun IntrinsicMeasurementBarrier(
             },
     )
 }
+
+private fun getItemDetailsTabIcon(title: String): androidx.compose.ui.graphics.vector.ImageVector =
+    when (title) {
+        "Details" -> androidx.compose.material.icons.Icons.Outlined.Info
+        "Images" -> androidx.compose.material.icons.Icons.Outlined.Image
+        "Catalogs" -> androidx.compose.material.icons.Icons.AutoMirrored.Outlined.MenuBook
+        "Tags" -> androidx.compose.material.icons.Icons.AutoMirrored.Outlined.Label
+        "Variants" -> androidx.compose.material.icons.Icons.AutoMirrored.Outlined.AltRoute
+        "Sets" -> androidx.compose.material.icons.Icons.Outlined.CollectionsBookmark
+        "Inventory" -> androidx.compose.material.icons.Icons.Outlined.Inventory
+        "Notes" -> androidx.compose.material.icons.Icons.AutoMirrored.Outlined.Notes
+        else -> androidx.compose.material.icons.Icons.Outlined.Info
+    }

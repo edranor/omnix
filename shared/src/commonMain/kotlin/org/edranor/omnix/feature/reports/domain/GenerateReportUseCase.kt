@@ -26,13 +26,16 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import org.edranor.omnix.core.events.OmnixEvent
 import org.edranor.omnix.core.events.OmnixEventBus
 import org.edranor.omnix.core.utils.AlphanumericComparator
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
+import org.edranor.omnix.core.utils.QrCodeGenerator
 import org.edranor.omnix.core.utils.TemplateEngine
+import org.edranor.omnix.core.utils.generateSvg
 import org.edranor.omnix.core.utils.withDualCaseAliases
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.SetCompletenessEvaluator
@@ -47,6 +50,7 @@ import org.edranor.omnix.feature.referencedata.domain.repository.CurrenciesRepos
 import org.edranor.omnix.feature.reports.data.BuiltInReports
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
+import kotlin.math.roundToInt
 
 private val parametersJson = Json { ignoreUnknownKeys = true }
 
@@ -221,6 +225,10 @@ open class GenerateReportUseCase(
                         "symbol" to currencySymbol,
                     )
 
+                if (effectiveReport.id == "sys_rep_stock_book_labels") {
+                    extraContext["stockBookRows"] = prepareStockBookRows(items, effectiveParams)
+                }
+
                 when (effectiveReport.executionMode) {
                     ReportExecutionMode.SINGLE_FILE ->
                         renderSingleFileReport(
@@ -327,7 +335,7 @@ open class GenerateReportUseCase(
             }
         }
 
-        if (report.reportType != ReportType.CATALOG) {
+        if (report.reportType != ReportType.CATALOG && report.id != "sys_rep_stock_book_labels") {
             return emptyList()
         }
 
@@ -476,6 +484,9 @@ open class GenerateReportUseCase(
             "title" to ref.title,
             "categoryName" to (ref.categoryName ?: defaultCategoryName ?: ""),
             "countryName" to (ref.countryName ?: ""),
+            "sectionId" to (ref.sectionId ?: ""),
+            "sectionName" to (ref.sectionName ?: ""),
+            "sectionDisplayName" to (ref.sectionDisplayName ?: ""),
             "issueYear" to (ref.issueYear?.toString() ?: ""),
             "faceValue" to formattedFaceValue,
             "face_value" to formattedFaceValue,
@@ -778,49 +789,151 @@ open class GenerateReportUseCase(
         return count
     }
 
+    private fun extractSchemaDefaults(schemaJson: String): Map<String, Any?> {
+        if (schemaJson.isBlank() || schemaJson == "{}") return emptyMap()
+        return try {
+            val elem = parametersJson.parseToJsonElement(schemaJson)
+            if (elem !is JsonObject) return emptyMap()
+            val propertiesObj = (elem["properties"] as? JsonObject) ?: elem
+            propertiesObj.mapNotNull { (key, value) ->
+                val actualValue =
+                    if (value is JsonObject && "default" in value) {
+                        value["default"]
+                    } else {
+                        value
+                    }
+                val primitive = (actualValue as? kotlinx.serialization.json.JsonPrimitive) ?: return@mapNotNull null
+                val parsed: Any? =
+                    when {
+                        primitive.booleanOrNull != null -> primitive.booleanOrNull
+                        primitive.longOrNull != null -> primitive.longOrNull
+                        primitive.doubleOrNull != null -> primitive.doubleOrNull
+                        primitive.isString -> primitive.content
+                        else -> null
+                    }
+                if (parsed != null) key to parsed else null
+            }.toMap()
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
     private fun resolveEffectiveParameters(
         report: ReportDefinitionModel,
         customParameters: Map<String, Any?>,
     ): Map<String, Any?> {
         val defaultRedact = report.reportType == ReportType.CATALOG || report.executionMode == ReportExecutionMode.DIRECTORY_BUNDLE
-        val parsedSchema =
-            try {
-                if (report.parametersSchema.isNotBlank()) {
-                    val elem = parametersJson.parseToJsonElement(report.parametersSchema)
-                    if (elem is JsonObject) {
-                        elem.mapValues { (_, v) -> v.jsonPrimitive.booleanOrNull }
-                    } else {
-                        emptyMap()
-                    }
-                } else {
-                    emptyMap()
+        val parsedSchemaDefaults = extractSchemaDefaults(report.parametersSchema)
+
+        val redactions =
+            mapOf(
+                "redact_financials" to (
+                    customParameters["redact_financials"] as? Boolean
+                        ?: parsedSchemaDefaults["redact_financials"] as? Boolean
+                        ?: defaultRedact
+                ),
+                "redact_locations" to (
+                    customParameters["redact_locations"] as? Boolean
+                        ?: parsedSchemaDefaults["redact_locations"] as? Boolean
+                        ?: defaultRedact
+                ),
+                "redact_cert_numbers" to (
+                    customParameters["redact_cert_numbers"] as? Boolean
+                        ?: parsedSchemaDefaults["redact_cert_numbers"] as? Boolean
+                        ?: defaultRedact
+                ),
+                "redact_private_notes" to (
+                    customParameters["redact_private_notes"] as? Boolean
+                        ?: parsedSchemaDefaults["redact_private_notes"] as? Boolean
+                        ?: defaultRedact
+                ),
+            )
+
+        val result = (parsedSchemaDefaults + redactions + customParameters).toMutableMap()
+        if ("row_width" in result && "row_width_mm" !in customParameters) {
+            result["row_width_mm"] = result["row_width"]
+        }
+        if ("row_width_mm" in result && "row_width" !in customParameters) {
+            result["row_width"] = result["row_width_mm"]
+        }
+        return result
+    }
+
+    private fun prepareStockBookRows(
+        items: List<MutableMap<String, Any?>>,
+        effectiveParams: Map<String, Any?>,
+    ): List<Map<String, Any?>> {
+        val rowWidthMm =
+            (effectiveParams["row_width_mm"] as? Number)?.toDouble()
+                ?: (effectiveParams["row_width"] as? Number)?.toDouble()
+                ?: 195.0
+        val stripHeightMm = (effectiveParams["strip_height_mm"] as? Number)?.toDouble() ?: 18.0
+        val itemsPerRowConfig = (effectiveParams["items_per_row"] as? Number)?.toInt() ?: 0
+        val groupByLocation = effectiveParams["group_by_location"] as? Boolean ?: true
+        val showPricing = effectiveParams["show_pricing"] as? Boolean ?: false
+        val showQr = effectiveParams["show_qr"] as? Boolean ?: false
+
+        if (showQr) {
+            for (item in items) {
+                if (item["qrSvg"] == null) {
+                    val id = item["id"] as? String ?: item["referenceId"] as? String ?: ""
+                    item["qrSvg"] = QrCodeGenerator.generateSvg("omnix://item/$id", sizeMm = 12.0)
                 }
-            } catch (_: Exception) {
-                emptyMap()
+            }
+        }
+
+        val groups: List<Pair<String, List<MutableMap<String, Any?>>>> =
+            if (groupByLocation) {
+                val byLoc =
+                    items.groupBy {
+                        (it["locationName"] as? String)?.ifBlank { "Unassigned Location" } ?: "Unassigned Location"
+                    }
+                byLoc.map { it.key to it.value }
+            } else {
+                listOf("All Items" to items)
             }
 
-        return mapOf(
-            "redact_financials" to (
-                customParameters["redact_financials"] as? Boolean
-                    ?: parsedSchema["redact_financials"]
-                    ?: defaultRedact
-            ),
-            "redact_locations" to (
-                customParameters["redact_locations"] as? Boolean
-                    ?: parsedSchema["redact_locations"]
-                    ?: defaultRedact
-            ),
-            "redact_cert_numbers" to (
-                customParameters["redact_cert_numbers"] as? Boolean
-                    ?: parsedSchema["redact_cert_numbers"]
-                    ?: defaultRedact
-            ),
-            "redact_private_notes" to (
-                customParameters["redact_private_notes"] as? Boolean
-                    ?: parsedSchema["redact_private_notes"]
-                    ?: defaultRedact
-            ),
-        ) + customParameters
+        val resultRows = mutableListOf<Map<String, Any?>>()
+        var overallRowIndex = 1
+
+        for ((locName, groupItems) in groups) {
+            val chunkSize =
+                if (itemsPerRowConfig > 0) {
+                    itemsPerRowConfig
+                } else {
+                    val ideal = (rowWidthMm / 40.0).toInt().coerceIn(3, 6)
+                    if (groupItems.size <= 6) groupItems.size else ideal
+                }
+
+            val chunks = if (chunkSize > 0) groupItems.chunked(chunkSize) else listOf(groupItems)
+            for (chunk in chunks) {
+                val countInRow = chunk.size
+                val cellWidth =
+                    if (countInRow > 0) {
+                        if (itemsPerRowConfig > 0) {
+                            rowWidthMm / itemsPerRowConfig
+                        } else {
+                            rowWidthMm / countInRow
+                        }
+                    } else {
+                        rowWidthMm
+                    }
+
+                resultRows.add(
+                    mapOf(
+                        "rowNumber" to overallRowIndex++,
+                        "locationName" to locName,
+                        "items" to chunk,
+                        "itemCount" to countInRow,
+                        "cellWidthMm" to ((cellWidth * 10.0).roundToInt() / 10.0),
+                        "rowWidthMm" to rowWidthMm,
+                        "stripHeightMm" to stripHeightMm,
+                    ),
+                )
+            }
+        }
+
+        return resultRows
     }
 
     private suspend fun buildPageSetContext(targetPageSetId: String?): Map<String, Any?> {
@@ -1257,6 +1370,9 @@ open class GenerateReportUseCase(
             "catalogCodeSuffix" to (ref?.catalogCodeSuffix ?: ""),
             "categoryName" to (ref?.categoryName ?: defaultCategoryName ?: ""),
             "countryName" to (ref?.countryName ?: ""),
+            "sectionId" to (ref?.sectionId ?: ""),
+            "sectionName" to (ref?.sectionName ?: ""),
+            "sectionDisplayName" to (ref?.sectionDisplayName ?: ""),
             "issueYear" to (ref?.issueYear?.toString() ?: ""),
             "faceValue" to formattedFaceValue,
             "face_value" to formattedFaceValue,

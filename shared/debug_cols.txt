@@ -6,6 +6,7 @@ CoreDetail: id=Display Name, internalName=Display Name, coreMapping=country.disp
 CoreDetail: id=Issue Year, internalName=Issue Year, coreMapping=issue_year
 CoreDetail: id=Category, internalName=Category, coreMapping=category
 CoreDetail: id=Catalog Ref, internalName=Catalog Ref, coreMapping=catalog_code
+CoreDetail: id=Section, internalName=Section, coreMapping=section
 CoreDetail: id=Issue Date, internalName=Issue Date, coreMapping=issued
 CoreDetail: id=Data Source Item ID, internalName=Data Source Item ID, coreMapping=data_source_item_id
 CoreDetail: id=Item UUID, internalName=Item UUID, coreMapping=id

@@ -51,6 +51,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import org.edranor.omnix.feature.api.ActiveItemInfo
+import org.edranor.omnix.feature.api.ActiveItemTracker
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 
 /**
@@ -91,10 +93,13 @@ fun ReferenceItemContextMenu(
     addToWishlistText: String = "Add to Wishlist",
     deleteText: String = "Delete",
     modifier: Modifier = Modifier,
+    activeItemTracker: ActiveItemTracker? = null,
 ) {
     val externalUrl = item.getExternalUrl()
     val hasImage = !item.primaryImage.isNullOrBlank()
     val pickImage = if (onImageDropped != null) rememberImagePickerLauncher(onImageDropped) else null
+    val tracker =
+        activeItemTracker ?: org.koin.mp.KoinPlatformTools.defaultContext().getOrNull()?.getOrNull<ActiveItemTracker>()
 
     var expanded by remember { mutableStateOf(false) }
     var showDeleteConfirmation by remember { mutableStateOf(false) }
@@ -183,6 +188,14 @@ fun ReferenceItemContextMenu(
                     },
                     onClick = {
                         expanded = false
+                        tracker?.setActiveItem(
+                            ActiveItemInfo(
+                                id = item.id,
+                                title = item.title,
+                                catalogCode = item.catalogCode,
+                                categoryId = item.categoryId?.value,
+                            ),
+                        )
                         uriHandler.openUri(externalUrl)
                     },
                 )

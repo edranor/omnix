@@ -19,6 +19,8 @@ package org.edranor.omnix.di
 
 import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
 import org.edranor.omnix.domain.repository.SettingsRepository
+import org.edranor.omnix.feature.api.ActiveItemTracker
+import org.edranor.omnix.feature.api.DefaultActiveItemTracker
 import org.edranor.omnix.feature.catalog.domain.SectionResolutionEngine
 import org.edranor.omnix.feature.catalog.domain.TransformationRulesManager
 import org.edranor.omnix.feature.catalog.domain.repository.CatalogSectionRepository
@@ -80,6 +82,18 @@ val appModule =
         factory { org.edranor.omnix.feature.catalog.domain.usecase.LoadItemVariantsUseCase(get()) }
         factory { org.edranor.omnix.feature.catalog.domain.usecase.SearchUseCases(get()) }
         single { org.edranor.omnix.feature.catalog.domain.ImageSimilaritySearchEngine(get()) }
+        factory<org.edranor.omnix.feature.catalog.domain.usecase.NativeVisualSearchUseCase?> {
+            val calc = getOrNull<org.edranor.omnix.feature.catalog.domain.PerceptualHashCalculator>()
+            if (calc != null) {
+                org.edranor.omnix.feature.catalog.domain.usecase.NativeVisualSearchUseCase(
+                    perceptualHashCalculator = calc,
+                    imageSimilaritySearchEngine = get(),
+                )
+            } else {
+                null
+            }
+        }
+        single<ActiveItemTracker> { DefaultActiveItemTracker() }
         factory {
             org.edranor.omnix.feature.catalog.domain.usecase.ExecuteToolUseCase(
                 toolExecutor = get(),
@@ -144,6 +158,8 @@ val appModule =
                 sectionResolutionEngine = get(),
                 countryGroupRepository = getOrNull(),
                 appEventBus = get(),
+                geminiAiService = getOrNull(),
+                nativeVisualSearchUseCase = getOrNull(),
             )
         }
         factory {
@@ -175,7 +191,7 @@ val appModule =
         factory { DenominationsViewModel(get(), get(), get()) }
         factory { SectionsViewModel(get(), get(), get(), getOrNull()) }
         factory { CountryGroupsViewModel(get(), get()) }
-        factory { SettingsViewModel(get(), get(), get()) }
+        factory { SettingsViewModel(get(), get(), get(), apiServer = getOrNull()) }
 
         factory {
             org.edranor.omnix.feature.settings.presentation.CustomToolsViewModel(
@@ -208,7 +224,9 @@ val appModule =
                 conditionsRepository = getOrNull(),
                 currenciesRepository = getOrNull(),
                 itemNotesRepository = getOrNull(),
+                catalogSectionRepository = getOrNull(),
                 appEventBus = get(),
+                activeItemTracker = getOrNull(),
             )
         }
         factory {

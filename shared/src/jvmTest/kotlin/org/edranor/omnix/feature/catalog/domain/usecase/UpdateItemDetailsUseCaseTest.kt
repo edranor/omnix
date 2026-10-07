@@ -90,4 +90,61 @@ class UpdateItemDetailsUseCaseTest {
             assertEquals(CountryId("co_gb"), updated.countryId)
             assertEquals("Green", updated.details["Color"])
         }
+
+    @Test
+    fun testUpdateItemDetailsUpdatesSectionId() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_1", "CAT", "Category", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co_gb", "United Kingdom", "GB", "Great Britain")
+            database.collectiblesQueries.insertCatalogSection(
+                id = "sec_1",
+                category_id = "cat_1",
+                country_id = "co_gb",
+                parent_section_id = null,
+                name = "Definitives",
+                display_name = "King George VI Definitives",
+                code = "DEF",
+                start_year = 1937L,
+                end_year = 1952L,
+                start_date = null,
+                end_date = null,
+                start_date_num = null,
+                end_date_num = null,
+                effective_start_date = null,
+                effective_end_date = null,
+                effective_start_date_num = null,
+                effective_end_date_num = null,
+                sort_order = 1L,
+                section_type = "TEMPORAL",
+                description = "General issue definitives",
+            )
+
+            val initialItem =
+                ReferenceItemModel(
+                    id = "item_section_test",
+                    categoryId = CategoryId("cat_1"),
+                    countryId = CountryId("co_gb"),
+                    title = "2d Pale Orange",
+                    sectionId = null,
+                )
+            repository.insertReferenceItem(initialItem)
+
+            val updated =
+                useCase.updateItemDetails(
+                    currentItem = initialItem,
+                    validationRules = emptyList(),
+                    title = "2d Pale Orange - Updated",
+                    issueDate = "1938-05-10",
+                    faceValue = "2d",
+                    denominationText = null,
+                    updatedDetailsMap = emptyMap(),
+                    sectionId = "sec_1",
+                    updateSection = true,
+                )
+
+            assertNotNull(updated)
+            assertEquals("sec_1", updated.sectionId)
+            assertEquals("Definitives", updated.sectionName)
+            assertEquals("King George VI Definitives", updated.sectionDisplayName)
+        }
 }

@@ -441,6 +441,9 @@ SELECT
     riv.category_id,
     riv.country_name,
     riv.issue_year,
+    riv.section_id,
+    riv.section_name,
+    riv.section_display_name,
     NULLIF(COALESCE(
         (SELECT 'db://image/' || id FROM inventory_item_image WHERE inventory_item_id = i.id ORDER BY is_primary DESC, sort_order ASC, created_at ASC LIMIT 1),
         riv.primary_image_path

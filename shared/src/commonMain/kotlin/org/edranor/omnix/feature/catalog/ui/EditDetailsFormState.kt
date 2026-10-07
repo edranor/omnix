@@ -50,4 +50,7 @@ data class EditDetailsFormState(
     val autocompleteValues: Map<String, List<String>> = emptyMap(),
     val readOnlyKeys: List<String> = emptyList(),
     val userAddedKeys: Set<String> = emptySet(),
+    val sectionId: String? = null,
+    val onSectionIdChange: (String?) -> Unit = {},
+    val availableSections: List<org.edranor.omnix.feature.catalog.domain.CatalogSectionModel> = emptyList(),
 )

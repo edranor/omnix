@@ -1525,4 +1525,46 @@ class ImageSimilaritySearchEngineTest {
         assertEquals("stamp_multi_img", results[0].itemId)
         assertEquals("hash_img_1", results[0].imageHash, "Must select the highest-scoring image")
     }
+
+    @Test
+    fun testPerpendicularOrientationMatchWithMultipleCandidates() {
+        // Candidate 0: 0, 1 (rot 90), 2 (rot 180), 3 (rot 270)
+        assertTrue(searchEngine.isPerpendicularOrientationMatch(8, 1, 1.5))
+        assertTrue(searchEngine.isPerpendicularOrientationMatch(8, 3, 1.5))
+        kotlin.test.assertFalse(searchEngine.isPerpendicularOrientationMatch(8, 0, 1.5))
+        kotlin.test.assertFalse(searchEngine.isPerpendicularOrientationMatch(8, 2, 1.5))
+
+        // Candidate 1 (offset by 4): 4, 5 (rot 90), 6 (rot 180), 7 (rot 270)
+        assertTrue(searchEngine.isPerpendicularOrientationMatch(8, 5, 1.5), "Index 5 (candidate 1, rot 90) must be perpendicular")
+        assertTrue(searchEngine.isPerpendicularOrientationMatch(8, 7, 1.5), "Index 7 (candidate 1, rot 270) must be perpendicular")
+        kotlin.test.assertFalse(searchEngine.isPerpendicularOrientationMatch(8, 4, 1.5))
+        kotlin.test.assertFalse(searchEngine.isPerpendicularOrientationMatch(8, 6, 1.5))
+    }
+
+    @Test
+    fun testCalculateCompositeScoreStrongVisualPreservesScoreAgainstTextNoise() {
+        // A candidate with strong visual confirmation should not be severely degraded when text is noisy / unread
+        val strongScoreWithNoText =
+            searchEngine.calculateCompositeScore(
+                phashSim = 0.85,
+                dhashSim = 0.85,
+                arSim = 0.90,
+                colorSim = 0.95,
+                textSim = null,
+            )
+        val strongScoreWithConflictingText =
+            searchEngine.calculateCompositeScore(
+                phashSim = 0.85,
+                dhashSim = 0.85,
+                arSim = 0.90,
+                colorSim = 0.95,
+                textSim = 0.0,
+            )
+        assertEquals(
+            strongScoreWithNoText,
+            strongScoreWithConflictingText,
+            0.001,
+            "Strong visual confirmation must preserve score when text is noisy",
+        )
+    }
 }

@@ -72,6 +72,7 @@ data class ItemDetailsViewState(
     val priceHistory: List<org.edranor.omnix.feature.catalog.domain.ReferenceItemPriceModel> = emptyList(),
     val conditions: List<org.edranor.omnix.feature.referencedata.domain.ConditionModel> = emptyList(),
     val currencies: List<org.edranor.omnix.feature.referencedata.domain.CurrencyModel> = emptyList(),
+    val availableSections: List<org.edranor.omnix.feature.catalog.domain.CatalogSectionModel> = emptyList(),
     val activeAiIdentification: org.edranor.omnix.core.domain.tools.AiIdentificationData? = null,
     val aiQueryImageBase64: String? = null,
     val showAiIdentificationDialog: Boolean = false,

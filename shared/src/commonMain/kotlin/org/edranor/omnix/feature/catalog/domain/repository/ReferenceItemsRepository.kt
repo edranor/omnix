@@ -262,6 +262,8 @@ interface ReferenceItemsRepository {
         catalogs: List<CatalogReference>? = null,
         countryId: String? = null,
         updateVariants: Boolean = true,
+        sectionId: String? = null,
+        updateSection: Boolean = false,
     )
 
     /**

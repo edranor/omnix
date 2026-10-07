@@ -70,6 +70,7 @@ object BuiltInReports {
             "sys_rep_completion_checklist" -> "completion_checklist.html"
             "sys_rep_inventory_json" -> "full_inventory.json"
             "sys_rep_tax_disposition" -> "tax_disposition.html"
+            "sys_rep_stock_book_labels" -> "stock_book_labels.html"
             else -> null
         }
 
@@ -369,6 +370,76 @@ object BuiltInReports {
             )
 
     /**
+     * Printable continuous row strips and pocket labels sized for stock books, approval cards, and binder rows.
+     */
+    val STOCK_BOOK_LABELS_HTML: ReportDefinitionModel
+        get() =
+            ReportDefinitionModel(
+                id = "sys_rep_stock_book_labels",
+                code = "STOCK_BOOK_LABELS",
+                name = "Stock Book Row & Pocket Labels",
+                description = "Printable continuous row strips and pocket labels sized to fit stock book pockets, dealer cards, and approval pages.",
+                reportType = ReportType.INVENTORY,
+                executionMode = ReportExecutionMode.SINGLE_FILE,
+                sortQuery = "location ASC, catalog_code ASC",
+                outputFormat = ReportOutputFormat.HTML,
+                parametersSchema =
+                    """
+                    {
+                      "type": "object",
+                      "properties": {
+                        "row_width_mm": {
+                          "type": "number",
+                          "title": "Row Width (mm)",
+                          "description": "Usable width of the stock book pocket in millimeters (standard: 195mm, compact: 140mm, dealer card: 120mm).",
+                          "default": 195.0
+                        },
+                        "strip_height_mm": {
+                          "type": "number",
+                          "title": "Strip Height (mm)",
+                          "description": "Height of the label strip in millimeters.",
+                          "default": 18.0
+                        },
+                        "items_per_row": {
+                          "type": "integer",
+                          "title": "Items per Row",
+                          "description": "Number of stamps per strip row (0 = auto-calculate based on cell min-width).",
+                          "default": 0
+                        },
+                        "layout_style": {
+                          "type": "string",
+                          "title": "Layout Style",
+                          "enum": ["strip", "cards"],
+                          "default": "strip"
+                        },
+                        "group_by_location": {
+                          "type": "boolean",
+                          "title": "Group by Location",
+                          "description": "Group items into separate strips by their storage location / pocket row.",
+                          "default": true
+                        },
+                        "show_pricing": {
+                          "type": "boolean",
+                          "title": "Show Pricing",
+                          "description": "Display catalog valuation or cost on labels.",
+                          "default": false
+                        },
+                        "show_qr": {
+                          "type": "boolean",
+                          "title": "Show Micro QR",
+                          "description": "Render a tiny QR code for quick mobile scanning.",
+                          "default": false
+                        }
+                      }
+                    }
+                    """.trimIndent(),
+                isSystem = true,
+                isFavorite = true,
+                sortOrder = 16L,
+                templateContent = templateCache["stock_book_labels.html"] ?: PLACEHOLDER_TEMPLATE,
+            )
+
+    /**
      * List of all system report definitions to seed into new or upgraded databases.
      */
     val ALL_SYSTEM_REPORTS: List<ReportDefinitionModel>
@@ -389,5 +460,6 @@ object BuiltInReports {
                 COMPLETION_CHECKLIST_HTML,
                 FULL_INVENTORY_JSON,
                 TAX_DISPOSITION_HTML,
+                STOCK_BOOK_LABELS_HTML,
             )
 }

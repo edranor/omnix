@@ -5,11 +5,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -119,6 +121,7 @@ fun ImagesTab(
     imageBackground: String = "white",
     ownedCopyImages: List<OwnedCopyImageModel> = emptyList(),
     catalogImages: List<ReferenceItemImageModel> = emptyList(),
+    onCameraCaptureClicked: (() -> Unit)? = null,
 ) {
     val resolvedCatalogImages: List<UnifiedGalleryImage.Catalog> =
         remember(item, catalogImages) {
@@ -207,20 +210,54 @@ fun ImagesTab(
                 onClick = { selectedFilter = ImageFilterTab.OWNED },
                 label = { Text("Inventory (${resolvedOwnedImages.size})") },
             )
+
+            if (onCameraCaptureClicked != null) {
+                androidx.compose.foundation.layout.Spacer(modifier = Modifier.weight(1f))
+                androidx.compose.material3.OutlinedButton(
+                    onClick = onCameraCaptureClicked,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.PhotoCamera,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(6.dp))
+                    Text("Capture Photo")
+                }
+            }
         }
 
         if (filteredImages.isEmpty()) {
             Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text(
-                    text =
-                        when (selectedFilter) {
-                            ImageFilterTab.CATALOG -> "No catalog reference images available."
-                            ImageFilterTab.OWNED -> "No owned inventory copy photos available."
-                            ImageFilterTab.ALL -> "No images available."
-                        },
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        text =
+                            when (selectedFilter) {
+                                ImageFilterTab.CATALOG -> "No catalog reference images available."
+                                ImageFilterTab.OWNED -> "No owned inventory copy photos available."
+                                ImageFilterTab.ALL -> "No images available."
+                            },
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (onCameraCaptureClicked != null) {
+                        androidx.compose.material3.Button(
+                            onClick = onCameraCaptureClicked,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.PhotoCamera,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(8.dp))
+                            Text("Capture with Phone Camera")
+                        }
+                    }
+                }
             }
         } else {
             val isBanknote = item.isBanknote

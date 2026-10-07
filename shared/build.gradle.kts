@@ -45,6 +45,7 @@ kotlin {
             implementation(libs.compose.uiTooling)
             implementation(libs.sqldelight.android)
             implementation(libs.ktor.client.okhttp)
+            implementation("com.google.zxing:core:3.5.3")
         }
         commonMain.dependencies {
             implementation(libs.compose.runtime)
@@ -71,6 +72,7 @@ kotlin {
             dependencies {
                 implementation(libs.sqldelight.jvm)
                 implementation("io.pebbletemplates:pebble:3.2.2")
+                implementation("com.google.zxing:core:3.5.3")
             }
         }
         val jvmTest by getting {

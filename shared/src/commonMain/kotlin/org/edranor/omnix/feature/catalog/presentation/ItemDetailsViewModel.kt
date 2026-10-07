@@ -38,13 +38,17 @@ import org.edranor.omnix.core.domain.tools.CustomToolsManager
 import org.edranor.omnix.core.eventbus.AppEventBus
 import org.edranor.omnix.data.repository.DatabaseSettingsEventBus
 import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
+import org.edranor.omnix.feature.api.ActiveItemInfo
+import org.edranor.omnix.feature.api.ActiveItemTracker
 import org.edranor.omnix.feature.catalog.domain.CatalogReference
+import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.catalog.domain.CoreSchemaManager
 import org.edranor.omnix.feature.catalog.domain.FieldDefinition
 import org.edranor.omnix.feature.catalog.domain.PublisherModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemPriceModel
+import org.edranor.omnix.feature.catalog.domain.repository.CatalogSectionRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemPriceRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
@@ -126,7 +130,9 @@ class ItemDetailsViewModel(
     conditionsRepository: ConditionsRepository? = null,
     currenciesRepository: CurrenciesRepository? = null,
     itemNotesRepository: org.edranor.omnix.feature.notes.domain.repository.ItemNotesRepository? = null,
+    catalogSectionRepository: CatalogSectionRepository? = null,
     private val appEventBus: AppEventBus = DatabaseSettingsEventBus.defaultInstance,
+    private val activeItemTracker: ActiveItemTracker? = null,
 ) : ViewModel() {
     private val inventoryRepository = inventoryRepository
     private val setRepository = setRepository
@@ -136,6 +142,7 @@ class ItemDetailsViewModel(
     private val conditionsRepository: ConditionsRepository? = conditionsRepository
     private val currenciesRepository: CurrenciesRepository? = currenciesRepository
     private val itemNotesRepository: org.edranor.omnix.feature.notes.domain.repository.ItemNotesRepository? = itemNotesRepository
+    private val catalogSectionRepository: CatalogSectionRepository? = catalogSectionRepository
     private val variantsUseCase: LoadItemVariantsUseCase? =
         variantsUseCase ?: variantsRepository?.let { LoadItemVariantsUseCase(it) }
 
@@ -152,6 +159,8 @@ class ItemDetailsViewModel(
             val sortQuery: String,
             val categoryId: String?,
             val currentItemId: String? = null,
+            val initialItemIds: List<String> = emptyList(),
+            val totalCount: Int? = null,
         ) : Intent
 
         data object NavigateToNext : Intent
@@ -172,6 +181,7 @@ class ItemDetailsViewModel(
             val overprintRootSourceRef: String? = null,
             val updatedCatalogs: List<CatalogReference>? = null,
             val primaryImageId: String? = null,
+            val sectionId: String? = null,
         ) : Intent
 
         data class ToggleTag(val tag: String, val assign: Boolean) : Intent
@@ -282,6 +292,9 @@ class ItemDetailsViewModel(
 
         /** Dispatched when reference item notes are loaded. */
         data class NotesLoaded(val notes: List<org.edranor.omnix.feature.notes.domain.ItemNoteModel>) : Action
+
+        /** Dispatched when catalog sections are loaded. */
+        data class SectionsLoaded(val sections: List<CatalogSectionModel>) : Action
     }
 
     private val _state = MutableStateFlow(ItemDetailsViewState())
@@ -302,7 +315,15 @@ class ItemDetailsViewModel(
         when (intent) {
             is Intent.LoadItem -> loadItem(intent.id)
             is Intent.ExecuteTool -> executeTool(intent.tool)
-            is Intent.InitNavigation -> initNavigation(intent.query, intent.sortQuery, intent.categoryId, intent.currentItemId)
+            is Intent.InitNavigation ->
+                initNavigation(
+                    query = intent.query,
+                    sortQuery = intent.sortQuery,
+                    categoryId = intent.categoryId,
+                    currentItemId = intent.currentItemId,
+                    initialItemIds = intent.initialItemIds,
+                    totalCount = intent.totalCount,
+                )
             is Intent.NavigateToNext -> navigateToNext()
             is Intent.NavigateToPrevious -> navigateToPrevious()
             is Intent.UpdateItemDetails -> updateItemDetails(intent)
@@ -347,14 +368,26 @@ class ItemDetailsViewModel(
                     }
                 state.copy(navigationState = updatedNavState)
             }
-            is Action.ItemLoaded ->
+            is Action.ItemLoaded -> {
+                val currentNav = state.navigationState
+                val newNav =
+                    if (currentNav.total > 1 && action.navigationState.total <= 1) {
+                        navigationUseCase.updateCurrentIndex(currentNav, action.item?.id)
+                    } else if (action.navigationState.total > 0) {
+                        action.navigationState
+                    } else if (action.item?.id != null && currentNav.itemIds.isNotEmpty()) {
+                        navigationUseCase.updateCurrentIndex(currentNav, action.item.id)
+                    } else {
+                        currentNav
+                    }
                 state.copy(
                     item = action.item,
-                    navigationState = action.navigationState,
+                    navigationState = newNav,
                     validationRules = action.validationRules ?: state.validationRules,
                     inventorySchema = action.inventorySchema ?: state.inventorySchema,
                     autocompleteValues = action.autocompleteValues ?: state.autocompleteValues,
                 )
+            }
             is Action.MajorVariantsLoaded -> state.copy(majorVariants = action.variants)
             is Action.MinorVariantsLoaded -> state.copy(minorVariants = action.variants)
             is Action.OverprintVariantsLoaded -> state.copy(overprintVariants = action.variants)
@@ -366,6 +399,7 @@ class ItemDetailsViewModel(
             is Action.ConditionsLoaded -> state.copy(conditions = action.conditions)
             is Action.CurrenciesLoaded -> state.copy(currencies = action.currencies)
             is Action.NotesLoaded -> state.copy(notes = action.notes)
+            is Action.SectionsLoaded -> state.copy(availableSections = action.sections)
             is Action.ToolExecutionStarted -> state.copy(runningToolName = action.toolName)
             is Action.ToolExecutionFinished -> state.copy(runningToolName = null)
             is Action.SetAiIdentification ->
@@ -409,6 +443,11 @@ class ItemDetailsViewModel(
         viewModelScope.launch {
             currenciesRepository?.getAllCurrencies()?.collect { currencies ->
                 dispatch(Action.CurrenciesLoaded(currencies))
+            }
+        }
+        viewModelScope.launch {
+            appEventBus.aiIdentificationEvents.collect { event ->
+                dispatch(Action.SetAiIdentification(event.data, event.queryImageBase64))
             }
         }
     }
@@ -456,6 +495,8 @@ class ItemDetailsViewModel(
         sortQuery: String,
         categoryId: String?,
         currentItemId: String? = null,
+        initialItemIds: List<String> = emptyList(),
+        totalCount: Int? = null,
     ) {
         viewModelScope.launch {
             val targetId = currentItemId ?: _state.value.item?.id ?: activeItemId
@@ -465,6 +506,8 @@ class ItemDetailsViewModel(
                     sortQuery = sortQuery,
                     categoryId = categoryId,
                     currentItemId = targetId,
+                    knownItemIds = initialItemIds,
+                    knownTotal = totalCount,
                 )
             dispatch(Action.NavigationStateUpdated(navState))
         }
@@ -491,6 +534,7 @@ class ItemDetailsViewModel(
             viewModelScope.launch {
                 launch {
                     var variantsJob: Job? = null
+                    var sectionsJob: Job? = null
                     referenceItemsRepository.getReferenceItemById(id).collect { item ->
                         val navState = _state.value.navigationState
                         val newNavState = navigationUseCase.updateCurrentIndex(navState, item?.id)
@@ -498,6 +542,18 @@ class ItemDetailsViewModel(
                         val enrichment = autocompleteUseCase.enrichItem(item)
                         val invSchema = categorySchemaUseCases.getInventorySchema(item?.categoryId?.value)
                         if (activeItemId == id) {
+                            if (item != null) {
+                                activeItemTracker?.setActiveItem(
+                                    ActiveItemInfo(
+                                        id = item.id,
+                                        title = item.title,
+                                        catalogCode = item.catalogCode,
+                                        categoryId = item.categoryId?.value,
+                                    ),
+                                )
+                            } else {
+                                activeItemTracker?.clearActiveItem()
+                            }
                             dispatch(
                                 Action.ItemLoaded(
                                     item = item,
@@ -514,6 +570,12 @@ class ItemDetailsViewModel(
                             variantsJob =
                                 launch {
                                     loadVariants(item)
+                                }
+
+                            sectionsJob?.cancel()
+                            sectionsJob =
+                                launch {
+                                    loadSections(item)
                                 }
                         }
                     }
@@ -611,6 +673,29 @@ class ItemDetailsViewModel(
         }
     }
 
+    private fun CoroutineScope.loadSections(item: ReferenceItemModel?) {
+        val repo = catalogSectionRepository ?: return
+        if (item == null) {
+            dispatch(Action.SectionsLoaded(emptyList()))
+            return
+        }
+        val countryId = item.countryId?.value
+        val categoryId = item.categoryId?.value
+        launch {
+            if (countryId != null && categoryId != null) {
+                repo.getSectionsByCountryAndCategory(countryId, categoryId).collect { sections ->
+                    dispatch(Action.SectionsLoaded(sections))
+                }
+            } else if (categoryId != null) {
+                repo.getSectionsByCategory(categoryId).collect { sections ->
+                    dispatch(Action.SectionsLoaded(sections))
+                }
+            } else {
+                dispatch(Action.SectionsLoaded(emptyList()))
+            }
+        }
+    }
+
     /** Loads raw image binary blob data by its hash or identifier. */
     suspend fun loadImageBlob(id: String): ByteArray? {
         return imageRepository?.getImageBlob(id)
@@ -624,20 +709,21 @@ class ItemDetailsViewModel(
             }
             val updated =
                 updateItemDetailsUseCase.updateItemDetails(
-                    currentItem,
-                    _state.value.validationRules,
-                    intent.title,
-                    intent.issueDate,
-                    intent.faceValue,
-                    intent.denominationText,
-                    intent.updatedDetailsMap,
-                    intent.majorVariantRootSourceId,
-                    intent.majorVariantRootSourceRef,
-                    intent.minorVariantRootSourceId,
-                    intent.minorVariantRootSourceRef,
-                    intent.overprintRootSourceId,
-                    intent.overprintRootSourceRef,
-                    intent.updatedCatalogs,
+                    currentItem = currentItem,
+                    validationRules = _state.value.validationRules,
+                    title = intent.title,
+                    issueDate = intent.issueDate,
+                    faceValue = intent.faceValue,
+                    denominationText = intent.denominationText,
+                    updatedDetailsMap = intent.updatedDetailsMap,
+                    majorVariantRootSourceId = intent.majorVariantRootSourceId,
+                    majorVariantRootSourceRef = intent.majorVariantRootSourceRef,
+                    minorVariantRootSourceId = intent.minorVariantRootSourceId,
+                    minorVariantRootSourceRef = intent.minorVariantRootSourceRef,
+                    overprintRootSourceId = intent.overprintRootSourceId,
+                    overprintRootSourceRef = intent.overprintRootSourceRef,
+                    updatedCatalogs = intent.updatedCatalogs,
+                    sectionId = intent.sectionId,
                 )
             val targetId = updated?.id ?: currentItem.id
             if (updated != null || intent.primaryImageId != null) {
@@ -828,6 +914,13 @@ class ItemDetailsViewModel(
             } catch (e: Exception) {
                 _uiEvents.emit("Failed to delete note: ${e.message}")
             }
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        if (activeItemTracker?.activeItem?.value?.id == activeItemId) {
+            activeItemTracker?.clearActiveItem()
         }
     }
 }

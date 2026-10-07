@@ -88,6 +88,7 @@ class ItemDetailsViewModelTest {
                 imageRepository = imageRepository,
                 tagRepository = tagRepository,
                 variantsRepository = variantsRepository,
+                catalogSectionRepository = org.edranor.omnix.feature.catalog.data.CatalogSectionRepository(database, testDispatcher),
             )
     }
 
@@ -639,6 +640,167 @@ class ItemDetailsViewModelTest {
             assertEquals(2, viewModel.state.value.navigationState.total)
             assertEquals(1, viewModel.state.value.navigationState.currentIndex)
             assertEquals("nav2_item_2", viewModel.state.value.item?.id)
+        }
+
+    @Test
+    fun testInitNavigation_withCascadingFilterTokens_correctlyResolvesNavigation() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_cascade", "code_cascade", "Cascade Category", "[]", "[]", null)
+
+            val item1 =
+                ReferenceItemModel(
+                    id = "casc_1",
+                    categoryId = CategoryId("cat_cascade"),
+                    categoryCode = null, categoryName = null, countryId = null,
+                    countryName = null, countryShortName = null, title = "Item 1",
+                    issueYear = 2020, faceValueNum = null, denominationId = null,
+                    denominationName = null, denominationSymbol = null,
+                    denominationDisplayName = null, denominationIsSymbolPrefix = false,
+                    catalogCode = null, defaultCatalogName = null, details = emptyMap(),
+                )
+            val item2 = item1.copy(id = "casc_2", title = "Item 2")
+            referenceItemsRepository.insertReferenceItem(item1)
+            referenceItemsRepository.insertReferenceItem(item2)
+
+            viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem("casc_2"))
+            advanceUntilIdle()
+
+            viewModel.processIntent(
+                ItemDetailsViewModel.Intent.InitNavigation(
+                    query = "title:\"Item 2\"",
+                    sortQuery = "title ASC",
+                    categoryId = "cat_cascade",
+                    currentItemId = "casc_2",
+                ),
+            )
+            advanceUntilIdle()
+
+            assertEquals(1, viewModel.state.value.navigationState.total)
+            assertEquals(0, viewModel.state.value.navigationState.currentIndex)
+            assertEquals("casc_2", viewModel.state.value.navigationState.itemIds.first())
+        }
+
+    @Test
+    fun testNavigationState_notOverwrittenWithEmpty_whenItemLoadedConcurrently() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_race", "code_race", "Race Category", "[]", "[]", null)
+
+            val item =
+                ReferenceItemModel(
+                    id = "race_item_1",
+                    categoryId = CategoryId("cat_race"),
+                    categoryCode = null, categoryName = null, countryId = null,
+                    countryName = null, countryShortName = null, title = "Race Item 1",
+                    issueYear = 2020, faceValueNum = null, denominationId = null,
+                    denominationName = null, denominationSymbol = null,
+                    denominationDisplayName = null, denominationIsSymbolPrefix = false,
+                    catalogCode = null, defaultCatalogName = null, details = emptyMap(),
+                )
+            referenceItemsRepository.insertReferenceItem(item)
+
+            viewModel.processIntent(
+                ItemDetailsViewModel.Intent.InitNavigation(
+                    query = "",
+                    sortQuery = "title ASC",
+                    categoryId = "cat_race",
+                    currentItemId = "race_item_1",
+                ),
+            )
+            advanceUntilIdle()
+            assertEquals(1, viewModel.state.value.navigationState.total)
+            assertEquals(0, viewModel.state.value.navigationState.currentIndex)
+
+            // Simulate concurrent loadItem re-query
+            viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem("race_item_1"))
+            advanceUntilIdle()
+
+            assertEquals(1, viewModel.state.value.navigationState.total)
+            assertEquals(0, viewModel.state.value.navigationState.currentIndex)
+        }
+
+    @Test
+    fun testNavigationState_preservesMultiItemSequence_whenLoadItemDispatchedConcurrently() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_multi", "code_multi", "Multi Category", "[]", "[]", null)
+
+            val item1 =
+                ReferenceItemModel(
+                    id = "multi_item_1",
+                    categoryId = CategoryId("cat_multi"),
+                    categoryCode = null, categoryName = null, countryId = null,
+                    countryName = null, countryShortName = null, title = "Multi Item 1",
+                    issueYear = 2020, faceValueNum = null, denominationId = null,
+                    denominationName = null, denominationSymbol = null,
+                    denominationDisplayName = null, denominationIsSymbolPrefix = false,
+                    catalogCode = null, defaultCatalogName = null, details = emptyMap(),
+                )
+            val item2 = item1.copy(id = "multi_item_2", title = "Multi Item 2")
+            val item3 = item1.copy(id = "multi_item_3", title = "Multi Item 3")
+            referenceItemsRepository.insertReferenceItem(item1)
+            referenceItemsRepository.insertReferenceItem(item2)
+            referenceItemsRepository.insertReferenceItem(item3)
+
+            // When InitNavigation and LoadItem are both dispatched concurrently on screen opening
+            viewModel.processIntent(
+                ItemDetailsViewModel.Intent.InitNavigation(
+                    query = "",
+                    sortQuery = "title ASC",
+                    categoryId = "cat_multi",
+                    currentItemId = "multi_item_1",
+                ),
+            )
+            viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem("multi_item_1"))
+            advanceUntilIdle()
+
+            // Must preserve full sequence (total = 3, current index = 0)
+            assertEquals(3, viewModel.state.value.navigationState.total)
+            assertEquals(0, viewModel.state.value.navigationState.currentIndex)
+            assertEquals("multi_item_1", viewModel.state.value.navigationState.itemIds[0])
+
+            // Re-triggering LoadItem must not reset total to 1
+            viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem("multi_item_2"))
+            advanceUntilIdle()
+
+            assertEquals(3, viewModel.state.value.navigationState.total)
+            assertEquals(1, viewModel.state.value.navigationState.currentIndex)
+        }
+
+    @Test
+    fun testInitNavigation_withKnownItemIdsAndTotalCount_correctlySetsNavigationSequence() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_known", "code_known", "Known Category", "[]", "[]", null)
+
+            val dummyIds = (1..26).map { "known_item_$it" }
+            val item1 =
+                ReferenceItemModel(
+                    id = "known_item_1",
+                    categoryId = CategoryId("cat_known"),
+                    categoryCode = null, categoryName = null, countryId = null,
+                    countryName = null, countryShortName = null, title = "Known Item 1",
+                    issueYear = 2020, faceValueNum = null, denominationId = null,
+                    denominationName = null, denominationSymbol = null,
+                    denominationDisplayName = null, denominationIsSymbolPrefix = false,
+                    catalogCode = null, defaultCatalogName = null, details = emptyMap(),
+                )
+            referenceItemsRepository.insertReferenceItem(item1)
+
+            viewModel.processIntent(
+                ItemDetailsViewModel.Intent.InitNavigation(
+                    query = "irrelevant",
+                    sortQuery = "title ASC",
+                    categoryId = "cat_known",
+                    currentItemId = "known_item_1",
+                    initialItemIds = dummyIds,
+                    totalCount = 26,
+                ),
+            )
+            viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem("known_item_1"))
+            advanceUntilIdle()
+
+            val nav = viewModel.state.value.navigationState
+            assertEquals(26, nav.total)
+            assertEquals(0, nav.currentIndex)
+            assertEquals("known_item_1", nav.itemIds[nav.currentIndex])
         }
 
     @Test
@@ -1354,5 +1516,71 @@ class ItemDetailsViewModelTest {
 
             job.cancel()
             vm.viewModelScope.cancel()
+        }
+
+    @Test
+    fun testLoadItemPopulatesSectionsAndUpdateItemDetailsSection() =
+        runTest {
+            database.collectiblesQueries.insertCategory("cat_stamps", "STM", "Stamps", "[]", "[]", null)
+            database.collectiblesQueries.insertCountry("co_uk", "United Kingdom", "UK", "Great Britain")
+            database.collectiblesQueries.insertCatalogSection(
+                id = "sec_definitives",
+                category_id = "cat_stamps",
+                country_id = "co_uk",
+                parent_section_id = null,
+                name = "Definitives",
+                display_name = "Definitives Collection",
+                code = "DEF",
+                start_year = 1900L,
+                end_year = 2000L,
+                start_date = null,
+                end_date = null,
+                start_date_num = null,
+                end_date_num = null,
+                effective_start_date = null,
+                effective_end_date = null,
+                effective_start_date_num = null,
+                effective_end_date_num = null,
+                sort_order = 1L,
+                section_type = "TEMPORAL",
+                description = "UK Definitives",
+            )
+
+            val item =
+                ReferenceItemModel(
+                    id = "item_sec_test",
+                    categoryId = CategoryId("cat_stamps"),
+                    countryId = CountryId("co_uk"),
+                    title = "Penny Black",
+                    sectionId = null,
+                )
+            referenceItemsRepository.insertReferenceItem(item)
+
+            viewModel.processIntent(ItemDetailsViewModel.Intent.LoadItem("item_sec_test"))
+            advanceUntilIdle()
+
+            val state = viewModel.state.value
+            assertEquals("item_sec_test", state.item?.id)
+            assertEquals(1, state.availableSections.size)
+            assertEquals("sec_definitives", state.availableSections.first().id)
+            assertEquals("Definitives Collection", state.availableSections.first().displayName)
+
+            // Update item details with sectionId
+            viewModel.processIntent(
+                ItemDetailsViewModel.Intent.UpdateItemDetails(
+                    title = "Penny Black - Assigned",
+                    issueDate = "1840-05-06",
+                    faceValue = "1d",
+                    denominationText = null,
+                    updatedDetailsMap = emptyMap(),
+                    sectionId = "sec_definitives",
+                ),
+            )
+            advanceUntilIdle()
+
+            val updatedState = viewModel.state.value
+            assertEquals("sec_definitives", updatedState.item?.sectionId)
+            assertEquals("Definitives", updatedState.item?.sectionName)
+            assertEquals("Definitives Collection", updatedState.item?.sectionDisplayName)
         }
 }

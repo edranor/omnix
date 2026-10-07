@@ -20,6 +20,7 @@ package org.edranor.omnix.feature.catalog.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -44,6 +45,7 @@ import org.edranor.omnix.core.eventbus.AppEventBus
 import org.edranor.omnix.core.logging.OmnixLogger
 import org.edranor.omnix.data.repository.DatabaseSettingsEventBus
 import org.edranor.omnix.domain.repository.SettingsRepository
+import org.edranor.omnix.feature.ai.domain.GeminiAiService
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.CoreSchemaManager
@@ -62,6 +64,7 @@ import org.edranor.omnix.feature.catalog.domain.usecase.CustomToolActionCoordina
 import org.edranor.omnix.feature.catalog.domain.usecase.DeleteCatalogItemsUseCase
 import org.edranor.omnix.feature.catalog.domain.usecase.ExportUseCases
 import org.edranor.omnix.feature.catalog.domain.usecase.ImageManagementUseCases
+import org.edranor.omnix.feature.catalog.domain.usecase.NativeVisualSearchUseCase
 import org.edranor.omnix.feature.catalog.domain.usecase.SearchUseCases
 import org.edranor.omnix.feature.inventory.domain.LocationModel
 import org.edranor.omnix.feature.inventory.domain.repository.InventoryRepository
@@ -102,6 +105,7 @@ import org.edranor.omnix.ui.components.table.LayoutMode
  * @param catalogSectionRepository Optional repository for loading catalog sections.
  * @param sectionResolutionEngine Engine for resolving sections for sets.
  * @param countryGroupRepository Optional repository for loading country groups.
+ * @param nativeVisualSearchUseCase Optional native visual search use case for offline image similarity matching.
  */
 @Suppress("TooManyFunctions", "LargeClass")
 class CatalogViewModel(
@@ -131,6 +135,8 @@ class CatalogViewModel(
     private val sectionResolutionEngine: SectionResolutionEngine = SectionResolutionEngine(),
     private val countryGroupRepository: CountryGroupRepository? = null,
     private val appEventBus: AppEventBus = DatabaseSettingsEventBus.defaultInstance,
+    private val geminiAiService: GeminiAiService? = null,
+    private val nativeVisualSearchUseCase: NativeVisualSearchUseCase? = null,
 ) : ViewModel() {
     private val variantsRepository: VariantsRepository? = variantsRepository
     private val imageRepository: ImageRepository? = imageRepository
@@ -346,6 +352,16 @@ class CatalogViewModel(
             }
         }
         viewModelScope.launch {
+            appEventBus.aiIdentificationEvents.collect { event ->
+                processIntent(CatalogIntent.SetAiIdentification(event.data, event.queryImageBase64))
+            }
+        }
+        viewModelScope.launch {
+            appEventBus.visualSearchEvents.collect { payload ->
+                processIntent(CatalogIntent.SetVisualSearchResults(payload))
+            }
+        }
+        viewModelScope.launch {
             repository.getReferenceItemsCount(null).collect { count ->
                 reduce(CatalogAction.DatabaseTotalItemsUpdated(count))
                 if (count == 0L) {
@@ -474,8 +490,7 @@ class CatalogViewModel(
             is CatalogIntent.ClearVisualSearchResults -> reduce(CatalogAction.SetVisualSearchResults(null))
             is CatalogIntent.RepeatVisualSearch -> {
                 val currentPayload = _state.value.visualSearchResults ?: return
-                val coordinator = customToolActionCoordinator ?: return
-                val updatedPayload = coordinator.repeatVisualSearch(currentPayload)
+                val updatedPayload = nativeVisualSearchUseCase?.repeatSearch(currentPayload)
                 if (updatedPayload != null) {
                     reduce(CatalogAction.SetVisualSearchResults(updatedPayload))
                 }
@@ -823,29 +838,74 @@ class CatalogViewModel(
     ) = processIntent(CatalogIntent.ExecuteToolOnMultiple(tool, items))
 
     /**
-     * Executes the Gemini AI stamp identification tool.
+     * Executes native Cloud Gemini AI stamp identification on a stamp image.
      *
-     * @param queryImageBase64 Optional query image base64 data URI to analyze.
+     * @param queryImageBase64 Stamp image encoded as base64 or data URI.
      */
     fun executeGeminiStampSearch(queryImageBase64: String? = null) {
-        val geminiTool =
-            _state.value.customTools.find {
-                it.id == "builtin_gemini_search" ||
-                    it.name.contains("gemini", ignoreCase = true) ||
-                    it.path.contains("gemini", ignoreCase = true) ||
-                    it.arguments.contains("gemini", ignoreCase = true)
-            }
-        if (geminiTool != null) {
-            val toolToRun =
-                if (!queryImageBase64.isNullOrBlank()) {
-                    geminiTool.copy(arguments = "${geminiTool.arguments} --image-base64 $queryImageBase64")
-                } else {
-                    geminiTool
-                }
-            executeToolOnMultiple(toolToRun, emptyList())
-        } else {
+        val imageBase64 = queryImageBase64?.takeIf { it.isNotBlank() }
+        if (imageBase64 == null) {
             viewModelScope.launch {
-                _uiEvents.emit("Gemini AI Stamp Identifier plugin is not installed. Please install it from Settings -> External Tools.")
+                _uiEvents.emit("Please select or capture a stamp image to identify.")
+            }
+            return
+        }
+        viewModelScope.launch {
+            val service = geminiAiService
+            if (service == null) {
+                _uiEvents.emit("Gemini AI Service is not available.")
+                return@launch
+            }
+            val apiKey = settingsRepository.getSetting("gemini_api_key")?.trim().orEmpty()
+            if (apiKey.isEmpty()) {
+                _uiEvents.emit("Gemini API key is not configured. Please enter your API key in Settings > API Keys.")
+                return@launch
+            }
+            _state.update { it.copy(runningToolName = "Identifying Stamp with Gemini AI...") }
+            try {
+                val result = service.identifyStampFromBase64(imageBase64, apiKey)
+                result.fold(
+                    onSuccess = { data ->
+                        processIntent(CatalogIntent.SetAiIdentification(data, imageBase64))
+                    },
+                    onFailure = { error ->
+                        _uiEvents.emit("Gemini AI Identification failed: ${error.message ?: "Unknown error"}")
+                    },
+                )
+            } finally {
+                _state.update { it.copy(runningToolName = null) }
+            }
+        }
+    }
+
+    /**
+     * Identifies a stamp image from raw image bytes using native Cloud Gemini AI.
+     *
+     * @param bytes Raw image binary bytes.
+     */
+    @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+    fun identifyStampBytes(bytes: ByteArray) {
+        val base64Uri = "data:image/jpeg;base64," + kotlin.io.encoding.Base64.encode(bytes)
+        executeGeminiStampSearch(base64Uri)
+    }
+
+    /**
+     * Executes native offline visual similarity search from raw image bytes.
+     *
+     * @param bytes Raw image binary bytes (JPEG, PNG, WebP).
+     */
+    fun executeNativeVisualSearch(bytes: ByteArray) {
+        viewModelScope.launch(Dispatchers.Default) {
+            val useCase = nativeVisualSearchUseCase
+            if (useCase == null) {
+                _uiEvents.emit("Native visual search engine is unavailable.")
+                return@launch
+            }
+            val payload = useCase.execute(bytes)
+            if (payload != null) {
+                processIntent(CatalogIntent.SetVisualSearchResults(payload))
+            } else {
+                _uiEvents.emit("Could not process image or decode visual features.")
             }
         }
     }

@@ -353,6 +353,15 @@ fun SettingsScreen(
                                 onUpdateBackupOnExit = {
                                     viewModel.processIntent(SettingsViewModel.Intent.UpdateBackupOnExit(it))
                                 },
+                                onUpdateApiServerEnabled = {
+                                    viewModel.processIntent(SettingsViewModel.Intent.UpdateApiServerEnabled(it))
+                                },
+                                onUpdateApiServerPort = {
+                                    viewModel.processIntent(SettingsViewModel.Intent.UpdateApiServerPort(it))
+                                },
+                                onRestartApiServer = {
+                                    viewModel.processIntent(SettingsViewModel.Intent.RestartApiServer)
+                                },
                             )
                         }
                         "locations" -> {

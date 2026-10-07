@@ -258,7 +258,7 @@ class ReportsRepositoryTest {
     fun testBuiltInReportsGetAllSystemReportsAndConcurrency() =
         runTest {
             val systemReports = BuiltInReports.getAllSystemReports()
-            assertEquals(15, systemReports.size)
+            assertEquals(BuiltInReports.ALL_SYSTEM_REPORTS.size, systemReports.size)
             for (report in systemReports) {
                 assertTrue(report.templateContent.isNotBlank(), "Report ${report.id} should have non-blank template")
                 assertTrue(

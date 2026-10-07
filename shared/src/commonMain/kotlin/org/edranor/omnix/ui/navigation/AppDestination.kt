@@ -46,8 +46,14 @@ enum class ItemDetailsTab(val tabName: String) {
     /** Related major, minor, and overprint variants. */
     Variants("Variants"),
 
+    /** Parent collectible sets. */
+    Sets("Sets"),
+
     /** Inventory instances and collection status. */
     Inventory("Inventory"),
+
+    /** Notes on the item. */
+    Notes("Notes"),
 }
 
 /**

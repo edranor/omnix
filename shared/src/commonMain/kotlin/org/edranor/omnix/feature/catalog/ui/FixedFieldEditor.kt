@@ -60,6 +60,11 @@ fun isCoreCatalogProperty(
         listOf(
             "country",
             "title",
+            "section",
+            "section_name",
+            "section_id",
+            "section_display_name",
+            "catalog_section",
             "catalog ref",
             "source id",
             "data source item id",
@@ -175,6 +180,77 @@ fun FixedFieldEditor(
                         )
                     },
                 )
+            }
+            "section", "section_name", "section_id", "section_display_name", "catalog_section" -> {
+                if (isFieldReadOnly) {
+                    val currentSectionName =
+                        state.availableSections.find { it.id == state.sectionId }?.let {
+                            it.displayName ?: it.name
+                        } ?: state.item.sectionDisplayName ?: state.item.sectionName ?: "None"
+                    OutlinedTextField(
+                        value = currentSectionName,
+                        onValueChange = {},
+                        label = { Text(rule?.label ?: "Section") },
+                        modifier = Modifier.fillMaxWidth(),
+                        readOnly = true,
+                        singleLine = true,
+                        trailingIcon = lockTrailingIcon,
+                    )
+                } else {
+                    var expanded by remember { mutableStateOf(false) }
+                    val selectedSection = state.availableSections.find { it.id == state.sectionId }
+                    val selectedText =
+                        selectedSection?.let { it.displayName ?: it.name }
+                            ?: if (state.sectionId == null && state.item.sectionId != null) {
+                                state.item.sectionDisplayName ?: state.item.sectionName ?: "None"
+                            } else {
+                                "None"
+                            }
+
+                    ExposedDropdownMenuBox(
+                        expanded = expanded,
+                        onExpandedChange = { expanded = it },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        OutlinedTextField(
+                            value = selectedText,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text(rule?.label ?: "Section") },
+                            trailingIcon = {
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+                            },
+                            modifier =
+                                Modifier
+                                    .menuAnchor(
+                                        type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable,
+                                    )
+                                    .fillMaxWidth(),
+                            singleLine = true,
+                        )
+                        ExposedDropdownMenu(
+                            expanded = expanded,
+                            onDismissRequest = { expanded = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("None") },
+                                onClick = {
+                                    state.onSectionIdChange(null)
+                                    expanded = false
+                                },
+                            )
+                            state.availableSections.forEach { sec ->
+                                DropdownMenuItem(
+                                    text = { Text(sec.displayName ?: sec.name) },
+                                    onClick = {
+                                        state.onSectionIdChange(sec.id)
+                                        expanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
             }
             "publisher" -> {
                 OutlinedTextField(

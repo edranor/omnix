@@ -46,6 +46,7 @@ import org.edranor.omnix.ui.navigation.ItemDetailsTab
  * @property onViewInInventory Callback to navigate to inventory view for an inventory item.
  * @property onSearchInCatalog Callback to navigate to catalog with a search query.
  * @property initialTab The initially active tab on the item details screen.
+ * @property initialItemIds Pre-resolved list of item IDs from active catalog or inventory memory.
  */
 data class ItemDetailsNavigationContext(
     val itemId: String,
@@ -62,6 +63,7 @@ data class ItemDetailsNavigationContext(
     val onViewInInventory: ((inventoryItemId: String, categoryId: String?, searchQuery: String?) -> Unit)? = null,
     val onSearchInCatalog: ((String) -> Unit)? = null,
     val initialTab: ItemDetailsTab = ItemDetailsTab.Details,
+    val initialItemIds: List<String> = emptyList(),
 )
 
 /**

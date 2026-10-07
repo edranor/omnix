@@ -460,6 +460,8 @@ class ReferenceItemsRepositoryImpl(
         catalogs: List<CatalogReference>?,
         countryId: String?,
         updateVariants: Boolean,
+        sectionId: String?,
+        updateSection: Boolean,
     ) {
         withContext(dispatcher) {
             queries.transaction {
@@ -514,6 +516,9 @@ class ReferenceItemsRepositoryImpl(
                 }
                 if (countryId != null) {
                     queries.updateReferenceItemCountry(countryId, id)
+                }
+                if (updateSection) {
+                    queries.updateReferenceItemSection(sectionId, id)
                 }
                 if (catalogs != null) {
                     publishersRepository.deletePublisherCodesForItem(id)

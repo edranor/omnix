@@ -171,4 +171,124 @@ class ItemDetailsNavigationUseCaseTest {
             assertEquals("item_0501", navigationUseCase.getNextItemId(state))
             assertEquals("item_0499", navigationUseCase.getPreviousItemId(state))
         }
+
+    @Test
+    fun testComputeNavigationState_categoryMismatchFallback() =
+        runTest(testDispatcher) {
+            database.collectiblesQueries.insertCategory("cat2", "C2", "Cat 2", "[]", "[]", null)
+            val itemOtherCat = createItem("item_cat2", "Other Category Item", 2023).copy(categoryId = CategoryId("cat2"))
+            repository.insertReferenceItem(itemOtherCat)
+
+            // When requested with categoryId="cat1", but item_cat2 belongs to cat2, it should fallback to all categories
+            val state =
+                navigationUseCase.computeNavigationState(
+                    query = "",
+                    sortQuery = "title ASC",
+                    categoryId = "cat1",
+                    currentItemId = "item_cat2",
+                )
+
+            assertEquals(4, state.total)
+            assertEquals(state.itemIds.indexOf("item_cat2"), state.currentIndex)
+            assertEquals("item_cat2", state.itemIds[state.currentIndex])
+        }
+
+    @Test
+    fun testComputeNavigationState_queryMismatchFallback() =
+        runTest(testDispatcher) {
+            // When query doesn't match itemA, it should fallback to unconstrained query so navigation is not lost
+            val state =
+                navigationUseCase.computeNavigationState(
+                    query = "title:NonExistent",
+                    sortQuery = "title ASC",
+                    categoryId = "cat1",
+                    currentItemId = "itemA",
+                )
+
+            assertEquals(3, state.total)
+            assertEquals(0, state.currentIndex)
+            assertEquals("itemA", state.itemIds[state.currentIndex])
+        }
+
+    @Test
+    fun testComputeNavigationState_itemNotInDatabase_fallbackToSingleItem() =
+        runTest(testDispatcher) {
+            val state =
+                navigationUseCase.computeNavigationState(
+                    query = "title:Unknown",
+                    sortQuery = "title ASC",
+                    categoryId = "non_existent_cat",
+                    currentItemId = "unknown_item",
+                )
+
+            assertEquals(1, state.total)
+            assertEquals(0, state.currentIndex)
+            assertEquals(listOf("unknown_item"), state.itemIds)
+        }
+
+    @Test
+    fun testComputeNavigationState_withMultipleIdDisjunctions() =
+        runTest(testDispatcher) {
+            val query = listOf("itemA", "itemB", "itemC").joinToString(" OR ") { "id:\"$it\"" }
+            val state =
+                navigationUseCase.computeNavigationState(
+                    query = query,
+                    sortQuery = "title ASC",
+                    categoryId = "cat1",
+                    currentItemId = "itemB",
+                )
+            assertEquals(3, state.total)
+            assertEquals(1, state.currentIndex)
+            assertEquals("itemB", state.itemIds[state.currentIndex])
+        }
+
+    @Test
+    fun testUpdateCurrentIndex_whenEmpty_remainsEmpty() {
+        val empty = NavigationState()
+        val updated = navigationUseCase.updateCurrentIndex(empty, "new_item")
+        assertEquals(0, updated.total)
+        assertEquals(-1, updated.currentIndex)
+        assertEquals(emptyList(), updated.itemIds)
+    }
+
+    @Test
+    fun testComputeNavigationState_withKnownItemIdsAndKnownTotal_returnsExactSequence() =
+        runTest(testDispatcher) {
+            val knownIds = listOf("itemB", "itemC")
+            val state =
+                navigationUseCase.computeNavigationState(
+                    query = "irrelevant_filter",
+                    sortQuery = "title ASC",
+                    categoryId = "cat1",
+                    currentItemId = "itemB",
+                    knownItemIds = knownIds,
+                    knownTotal = 2,
+                )
+
+            assertEquals(2, state.total)
+            assertEquals(0, state.currentIndex)
+            assertEquals(knownIds, state.itemIds)
+            assertEquals("itemC", navigationUseCase.getNextItemId(state))
+            assertNull(navigationUseCase.getPreviousItemId(state))
+        }
+
+    @Test
+    fun testComputeNavigationState_withKnownItemIds_firstOf26() =
+        runTest(testDispatcher) {
+            val dummyIds = (1..26).map { "item_$it" }
+            val state =
+                navigationUseCase.computeNavigationState(
+                    query = "emission = Commemorative",
+                    sortQuery = "catalog.code ASC",
+                    categoryId = "cat1",
+                    currentItemId = "item_1",
+                    knownItemIds = dummyIds,
+                    knownTotal = 26,
+                )
+
+            assertEquals(26, state.total)
+            assertEquals(0, state.currentIndex)
+            assertEquals("item_1", state.itemIds[state.currentIndex])
+            assertEquals("item_2", navigationUseCase.getNextItemId(state))
+        }
 }

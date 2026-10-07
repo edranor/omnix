@@ -73,6 +73,20 @@ class QueryColumnRegistryTest {
 
         assertEquals("default_catalog_full_name", QueryColumnRegistry.resolveColumn("publisher.name"))
         assertEquals("default_catalog_full_name", QueryColumnRegistry.resolveColumn("default_catalog_full_name"))
+
+        assertEquals("section_name", QueryColumnRegistry.resolveColumn("section"))
+        assertEquals("section_name", QueryColumnRegistry.resolveColumn("section.name"))
+        assertEquals("section_name", QueryColumnRegistry.resolveColumn("section_name"))
+        assertEquals("section_name", QueryColumnRegistry.resolveColumn("section name"))
+        assertEquals("section_name", QueryColumnRegistry.resolveColumn("catalog_section"))
+        assertEquals("section_name", QueryColumnRegistry.resolveColumn("catalog section"))
+
+        assertEquals("section_display_name", QueryColumnRegistry.resolveColumn("section.display_name"))
+        assertEquals("section_display_name", QueryColumnRegistry.resolveColumn("section_display_name"))
+
+        assertEquals("section_id", QueryColumnRegistry.resolveColumn("section.id"))
+        assertEquals("section_id", QueryColumnRegistry.resolveColumn("section_id"))
+        assertEquals("section_id", QueryColumnRegistry.resolveColumn("section id"))
     }
 
     @Test
@@ -176,8 +190,14 @@ class QueryColumnRegistryTest {
         assertEquals("condition_description", builder.mapFieldToColumn("Condition Name"))
 
         val catalogOnlyBuilder = DynamicQueryBuilder(isInventoryQuery = false)
-        assertNull(catalogOnlyBuilder.mapFieldToColumn("Condition Code"))
-        assertNull(catalogOnlyBuilder.mapFieldToColumn("Status"))
+        assertEquals(
+            "(SELECT condition_code FROM inventory_item_view WHERE reference_item_id = id LIMIT 1)",
+            catalogOnlyBuilder.mapFieldToColumn("Condition Code"),
+        )
+        assertEquals(
+            "(SELECT status FROM inventory_item_view WHERE reference_item_id = id LIMIT 1)",
+            catalogOnlyBuilder.mapFieldToColumn("Status"),
+        )
     }
 
     @Test

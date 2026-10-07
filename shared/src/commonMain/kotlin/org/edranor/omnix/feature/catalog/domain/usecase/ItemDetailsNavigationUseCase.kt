@@ -36,6 +36,8 @@ class ItemDetailsNavigationUseCase(
      * @param sortQuery Sort order expression.
      * @param categoryId Category ID scope.
      * @param currentItemId Currently selected item ID.
+     * @param knownItemIds Pre-resolved list of item IDs from active catalog or inventory memory.
+     * @param knownTotal Total count of items matching the active filter if known.
      * @return [NavigationState] containing ordered IDs, index, and total count.
      */
     suspend fun computeNavigationState(
@@ -43,14 +45,83 @@ class ItemDetailsNavigationUseCase(
         sortQuery: String,
         categoryId: String?,
         currentItemId: String?,
+        knownItemIds: List<String> = emptyList(),
+        knownTotal: Int? = null,
     ): NavigationState {
-        val ids =
+        if (knownItemIds.isNotEmpty() && currentItemId != null) {
+            val idx = knownItemIds.indexOf(currentItemId)
+            if (idx != -1) {
+                val total = knownTotal?.takeIf { it >= knownItemIds.size } ?: knownItemIds.size
+                if (knownItemIds.size == total) {
+                    return NavigationState(currentIndex = idx, total = total, itemIds = knownItemIds)
+                }
+                val fullIds =
+                    repository.searchReferenceItemIds(
+                        query = query,
+                        categoryId = categoryId,
+                        sortQuery = sortQuery,
+                    ).firstOrNull() ?: emptyList()
+                val fullIdx = fullIds.indexOf(currentItemId)
+                if (fullIdx != -1) {
+                    return NavigationState(currentIndex = fullIdx, total = fullIds.size, itemIds = fullIds)
+                }
+                return NavigationState(currentIndex = idx, total = total, itemIds = knownItemIds)
+            }
+        }
+
+        var ids =
             repository.searchReferenceItemIds(
                 query = query,
                 categoryId = categoryId,
                 sortQuery = sortQuery,
             ).firstOrNull() ?: emptyList()
-        val idx = if (currentItemId != null) ids.indexOf(currentItemId) else -1
+        var idx = if (currentItemId != null) ids.indexOf(currentItemId) else -1
+
+        if (idx == -1 && categoryId != null && currentItemId != null) {
+            val fallbackIds =
+                repository.searchReferenceItemIds(
+                    query = query,
+                    categoryId = null,
+                    sortQuery = sortQuery,
+                ).firstOrNull() ?: emptyList()
+            val fallbackIdx = fallbackIds.indexOf(currentItemId)
+            if (fallbackIdx != -1) {
+                ids = fallbackIds
+                idx = fallbackIdx
+            }
+        }
+
+        if (idx == -1 && query.isNotBlank() && currentItemId != null) {
+            val fallbackIds =
+                repository.searchReferenceItemIds(
+                    query = "",
+                    categoryId = categoryId,
+                    sortQuery = sortQuery,
+                ).firstOrNull() ?: emptyList()
+            val fallbackIdx = fallbackIds.indexOf(currentItemId)
+            if (fallbackIdx != -1) {
+                ids = fallbackIds
+                idx = fallbackIdx
+            } else {
+                val fallbackAllIds =
+                    repository.searchReferenceItemIds(
+                        query = "",
+                        categoryId = null,
+                        sortQuery = sortQuery,
+                    ).firstOrNull() ?: emptyList()
+                val fallbackAllIdx = fallbackAllIds.indexOf(currentItemId)
+                if (fallbackAllIdx != -1) {
+                    ids = fallbackAllIds
+                    idx = fallbackAllIdx
+                }
+            }
+        }
+
+        if (idx == -1 && currentItemId != null) {
+            ids = listOf(currentItemId)
+            idx = 0
+        }
+
         return NavigationState(currentIndex = idx, total = ids.size, itemIds = ids)
     }
 
@@ -67,7 +138,11 @@ class ItemDetailsNavigationUseCase(
     ): NavigationState {
         if (currentItemId == null || navigationState.itemIds.isEmpty()) return navigationState
         val idx = navigationState.itemIds.indexOf(currentItemId)
-        return if (idx != -1) navigationState.copy(currentIndex = idx) else navigationState
+        return if (idx != -1) {
+            navigationState.copy(currentIndex = idx)
+        } else {
+            navigationState
+        }
     }
 
     /**
