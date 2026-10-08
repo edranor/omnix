@@ -2107,6 +2107,7 @@ SELECT
     cat.code AS category_code,
     co.name AS country_name,
     co.code AS country_code,
+    co.display_name AS country_display_name,
     derived_sec.section_name AS section_name,
     derived_sec.section_display_name AS section_display_name,
     parent_set.name AS parent_set_name,

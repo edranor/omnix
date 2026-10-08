@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import org.edranor.omnix.core.AppInfo
 import org.edranor.omnix.core.eventbus.AppEventBus
 import org.edranor.omnix.core.logging.OmnixLogger
 import org.edranor.omnix.domain.repository.SettingsRepository
@@ -40,7 +41,7 @@ import java.util.concurrent.Executors
 @Serializable
 internal data class StatusResponse(
     val status: String,
-    val version: String = "1.0.0",
+    val version: String = AppInfo.APP_VERSION,
     val lanIp: String? = null,
     val port: Int? = null,
     val activeItem: ActiveItemInfo? = null,
@@ -245,7 +246,7 @@ class JvmEmbeddedApiServer(
         val response =
             StatusResponse(
                 status = "ok",
-                version = "1.0.0",
+                version = AppInfo.APP_VERSION,
                 lanIp = localIpAddress,
                 port = _boundPort.value,
                 activeItem = active,
@@ -358,7 +359,7 @@ class JvmEmbeddedApiServer(
             val resp =
                 IdentifyStampResponse(
                     success = false,
-                    error = "Google Gemini API key is missing. Please configure it in Omnix Settings -> API Keys.",
+                    error = "Google Gemini API key is missing. Please configure it in Omnix Settings -> APIs.",
                 )
             sendJsonResponse(exchange, 400, json.encodeToString(IdentifyStampResponse.serializer(), resp))
             return

@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
@@ -43,7 +45,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -60,16 +64,21 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.core.utils.ExternalToolsLauncher
+import org.edranor.omnix.feature.api.ApiServerStatus
+import org.edranor.omnix.feature.settings.presentation.SettingsViewState
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.TooltipIconButton
 
 /**
- * Settings tab for managing external service credentials and API keys.
- * Uses the compact divided-row pattern matching Locations and Tools.
+ * Settings tab for managing inbound local APIs (Clipper receiver, mobile camera bridge)
+ * and outbound cloud integrations / API keys.
  */
 @Composable
-fun SettingsApiKeysTab(
-    geminiApiKey: String,
+fun SettingsApisTab(
+    state: SettingsViewState,
+    onUpdateApiServerEnabled: (Boolean) -> Unit,
+    onUpdateApiServerPort: (Int) -> Unit,
+    onRestartApiServer: () -> Unit,
     onUpdateGeminiApiKey: (String) -> Unit,
     modifier: Modifier = Modifier,
     externalToolsLauncher: ExternalToolsLauncher = remember { ExternalToolsLauncher() },
@@ -78,6 +87,180 @@ fun SettingsApiKeysTab(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
     ) {
+        // Local API & Clipper Receiver Card
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
+            shape = MaterialTheme.shapes.medium,
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = "Local API & Clipper Receiver",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        text = "Allows the Chrome Clipper extension, mobile camera bridge, and automation tools to communicate with Omnix.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                    thickness = 1.dp,
+                )
+
+                // Toggle Row
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = "Enable Local API Server",
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Text(
+                            text = "Listens on 127.0.0.1 for incoming requests from browser extensions and local tools.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    Switch(
+                        checked = state.apiServerEnabled,
+                        onCheckedChange = onUpdateApiServerEnabled,
+                    )
+                }
+
+                if (state.apiServerEnabled) {
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
+                        thickness = 1.dp,
+                    )
+
+                    var isEditingPort by remember { mutableStateOf(false) }
+                    var portInput by remember(state.apiServerPort) { mutableStateOf(state.apiServerPort.toString()) }
+
+                    // Port & Status Row
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f).padding(end = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = "Server Port & Status",
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            val statusText =
+                                when (state.apiServerStatus) {
+                                    ApiServerStatus.RUNNING ->
+                                        "Active — Listening on http://127.0.0.1:${state.apiServerBoundPort}"
+                                    ApiServerStatus.STOPPED ->
+                                        "Stopped"
+                                    ApiServerStatus.ERROR ->
+                                        "Error: ${state.apiServerLastError ?: "Failed to bind to port ${state.apiServerPort}"}"
+                                }
+                            Text(
+                                text = statusText,
+                                style = MaterialTheme.typography.bodySmall,
+                                color =
+                                    when (state.apiServerStatus) {
+                                        ApiServerStatus.RUNNING -> MaterialTheme.colorScheme.primary
+                                        ApiServerStatus.ERROR -> MaterialTheme.colorScheme.error
+                                        ApiServerStatus.STOPPED -> MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                            )
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            OutlinedButton(
+                                onClick = { isEditingPort = true },
+                                modifier = Modifier.height(36.dp),
+                            ) {
+                                Text("Port: ${state.apiServerPort}")
+                            }
+
+                            if (state.apiServerStatus == ApiServerStatus.ERROR) {
+                                TooltipIconButton(
+                                    text = "Retry starting API server",
+                                    onClick = onRestartApiServer,
+                                    modifier = Modifier.size(36.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Refresh,
+                                        contentDescription = "Restart Server",
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (isEditingPort) {
+                        AlertDialog(
+                            onDismissRequest = { isEditingPort = false },
+                            title = { Text("Configure API Server Port") },
+                            text = {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text(
+                                        text = "Enter TCP port number (1024 - 65535, default 8765):",
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                    OutlinedTextField(
+                                        value = portInput,
+                                        onValueChange = { portInput = it.filter { ch -> ch.isDigit() }.take(5) },
+                                        singleLine = true,
+                                        label = { Text("Port") },
+                                    )
+                                }
+                            },
+                            confirmButton = {
+                                TextButton(
+                                    onClick = {
+                                        val parsed = portInput.toIntOrNull()
+                                        if (parsed != null && parsed in 1024..65535) {
+                                            onUpdateApiServerPort(parsed)
+                                        }
+                                        isEditingPort = false
+                                    },
+                                ) {
+                                    Text("Save")
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { isEditingPort = false }) {
+                                    Text("Cancel")
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
+        // AI & External Integrations Card
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
@@ -109,7 +292,7 @@ fun SettingsApiKeysTab(
                 ApiKeyCredentialRow(
                     title = "Google Gemini AI",
                     description = "Visual stamp search, optical character recognition, and catalog matching",
-                    key = geminiApiKey,
+                    key = state.geminiApiKey,
                     icon = Icons.Default.AutoAwesome,
                     portalUrl = "https://aistudio.google.com",
                     portalTooltip = "Open Google AI Studio",

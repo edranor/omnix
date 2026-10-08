@@ -679,7 +679,10 @@ class ReferenceItemsRepositoryImpl(
                                     "source_ref" to (item.data_source_item_id ?: ""),
                                     "data_source" to (item.source_full_name ?: item.source_code ?: ""),
                                     "data_source_code" to (item.source_code ?: ""),
-                                    "country" to (item.country_name ?: ""),
+                                    "country" to (item.country_display_name?.takeIf { it.isNotBlank() } ?: item.country_name ?: ""),
+                                    "country_name" to (item.country_name ?: ""),
+                                    "country_display_name" to (item.country_display_name?.takeIf { it.isNotBlank() } ?: item.country_name ?: ""),
+                                    "country_short_name" to (item.country_short_name ?: ""),
                                     "publisher" to (item.default_catalog_full_name ?: item.default_catalog_name ?: ""),
                                 )
 

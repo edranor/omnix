@@ -7,7 +7,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FilterAltOff
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Tune
@@ -56,14 +56,17 @@ fun CatalogSearchBar(
                     ),
                 tooltip = {
                     PlainTooltip {
-                        Text(if (searchModeRawText) "Switch to Visual Search" else "Switch to Raw Query")
+                        Text(if (searchModeRawText) "Switch to Filter Chips" else "Switch to Direct Text Search")
                     }
                 },
                 state = rememberTooltipState(),
             ) {
                 IconButton(onClick = { onSearchModeRawTextChange(!searchModeRawText) }) {
-                    val icon = if (searchModeRawText) Icons.Outlined.ViewAgenda else Icons.Outlined.Code
-                    Icon(imageVector = icon, contentDescription = "Toggle Search Mode")
+                    val icon = if (searchModeRawText) Icons.Outlined.ViewAgenda else Icons.Outlined.Edit
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = "Toggle Search Mode",
+                    )
                 }
             }
 
@@ -134,7 +137,7 @@ fun CatalogSearchBar(
                 ),
             placeholder = {
                 if (searchChips.isEmpty()) {
-                    Text(stringResource(Res.string.search_by_title_or_year))
+                    Text("Click to configure search filters...")
                 } else {
                     LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),

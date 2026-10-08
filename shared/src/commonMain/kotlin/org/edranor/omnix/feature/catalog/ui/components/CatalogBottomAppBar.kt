@@ -95,7 +95,7 @@ fun CatalogBottomAppBar(
                 breadcrumbs.add(catName)
             }
             if (activeCountry != null) {
-                val countryName = activeCountry.displayName?.takeIf { it.isNotBlank() } ?: activeCountry.name
+                val countryName = activeCountry.effectiveDisplayName
                 breadcrumbs.add(countryName)
             } else if (activeCountryGroup != null) {
                 val groupName = activeCountryGroup.displayName?.takeIf { it.isNotBlank() } ?: activeCountryGroup.name

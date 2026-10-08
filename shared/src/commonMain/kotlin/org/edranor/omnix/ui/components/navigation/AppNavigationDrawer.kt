@@ -115,6 +115,19 @@ fun AppNavigationDrawer(
 ) {
     val scope = rememberCoroutineScope()
 
+    fun closeDrawerAnd(action: () -> Unit = {}) {
+        scope.launch {
+            try {
+                if (drawerState.isOpen) {
+                    drawerState.close()
+                }
+            } catch (_: Throwable) {
+                // Ignore cancellation or animation interruptions
+            }
+        }
+        action()
+    }
+
     ModalNavigationDrawer(
         drawerState = drawerState,
         gesturesEnabled = currentDestination !is AppDestination.PageEditor,
@@ -136,7 +149,7 @@ fun AppNavigationDrawer(
                     horizontalArrangement = Arrangement.Start,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = { scope.launch { drawerState.close() } }) {
+                    IconButton(onClick = { closeDrawerAnd() }) {
                         Icon(Icons.Filled.Close, contentDescription = "Close Menu")
                     }
                     Spacer(modifier = Modifier.width(Dimens.paddingSmall))
@@ -153,20 +166,14 @@ fun AppNavigationDrawer(
                 NavigationDrawerItem(
                     label = { Text("Catalog") },
                     selected = currentDestination is AppDestination.Catalog,
-                    onClick = {
-                        scope.launch { drawerState.close() }
-                        onNavigate(AppDestination.Catalog)
-                    },
+                    onClick = { closeDrawerAnd { onNavigate(AppDestination.Catalog) } },
                     modifier = Modifier.padding(Dimens.paddingSmall),
                 )
 
                 NavigationDrawerItem(
                     label = { Text("Inventory") },
                     selected = currentDestination is AppDestination.Inventory,
-                    onClick = {
-                        scope.launch { drawerState.close() }
-                        onNavigate(AppDestination.Inventory())
-                    },
+                    onClick = { closeDrawerAnd { onNavigate(AppDestination.Inventory()) } },
                     modifier = Modifier.padding(Dimens.paddingSmall),
                 )
 
@@ -194,10 +201,7 @@ fun AppNavigationDrawer(
                     NavigationDrawerItem(
                         label = { Text("Sets") },
                         selected = currentDestination is AppDestination.Sets,
-                        onClick = {
-                            scope.launch { drawerState.close() }
-                            onNavigate(AppDestination.Sets())
-                        },
+                        onClick = { closeDrawerAnd { onNavigate(AppDestination.Sets()) } },
                         modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                     )
                     NavigationDrawerItem(
@@ -206,18 +210,16 @@ fun AppNavigationDrawer(
                             currentDestination == AppDestination.PageSets ||
                                 currentDestination is AppDestination.PageSetEditor ||
                                 currentDestination is AppDestination.PageEditor,
-                        onClick = {
-                            scope.launch { drawerState.close() }
-                            onNavigate(AppDestination.PageSets)
-                        },
+                        onClick = { closeDrawerAnd { onNavigate(AppDestination.PageSets) } },
                         modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                     )
                     NavigationDrawerItem(
                         label = { Text("Page Templates") },
                         selected = currentDestination is AppDestination.Templates,
                         onClick = {
-                            scope.launch { drawerState.close() }
-                            onNavigate(AppDestination.Templates(returnDestination = AppDestination.Catalog))
+                            closeDrawerAnd {
+                                onNavigate(AppDestination.Templates(returnDestination = AppDestination.Catalog))
+                            }
                         },
                         modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                     )
@@ -228,10 +230,7 @@ fun AppNavigationDrawer(
                 NavigationDrawerItem(
                     label = { Text("Reports") },
                     selected = currentDestination is AppDestination.Reports,
-                    onClick = {
-                        scope.launch { drawerState.close() }
-                        onNavigate(AppDestination.Reports())
-                    },
+                    onClick = { closeDrawerAnd { onNavigate(AppDestination.Reports()) } },
                     modifier = Modifier.padding(Dimens.paddingSmall),
                 )
 
@@ -260,28 +259,19 @@ fun AppNavigationDrawer(
                     NavigationDrawerItem(
                         label = { Text("Import Data...") },
                         selected = false,
-                        onClick = {
-                            scope.launch { drawerState.close() }
-                            databaseActions.onImportRequested()
-                        },
+                        onClick = { closeDrawerAnd { databaseActions.onImportRequested() } },
                         modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                     )
                     NavigationDrawerItem(
                         label = { Text("Bulk Import Images...") },
                         selected = false,
-                        onClick = {
-                            scope.launch { drawerState.close() }
-                            databaseActions.onBulkImageImportRequested()
-                        },
+                        onClick = { closeDrawerAnd { databaseActions.onBulkImageImportRequested() } },
                         modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                     )
                     NavigationDrawerItem(
                         label = { Text("Export Data...") },
                         selected = false,
-                        onClick = {
-                            scope.launch { drawerState.close() }
-                            databaseActions.onExportRequested()
-                        },
+                        onClick = { closeDrawerAnd { databaseActions.onExportRequested() } },
                         modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                     )
 
@@ -295,29 +285,20 @@ fun AppNavigationDrawer(
                     NavigationDrawerItem(
                         label = { Text("Backup Database...") },
                         selected = false,
-                        onClick = {
-                            scope.launch { drawerState.close() }
-                            databaseActions.onBackupRequested()
-                        },
+                        onClick = { closeDrawerAnd { databaseActions.onBackupRequested() } },
                         modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                     )
                     NavigationDrawerItem(
                         label = { Text("Restore Database...") },
                         selected = false,
-                        onClick = {
-                            scope.launch { drawerState.close() }
-                            databaseActions.onRestoreRequested()
-                        },
+                        onClick = { closeDrawerAnd { databaseActions.onRestoreRequested() } },
                         modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                     )
                     if (databaseActions.onSwitchDatabaseRequested != null) {
                         NavigationDrawerItem(
                             label = { Text("Switch Database...") },
                             selected = false,
-                            onClick = {
-                                scope.launch { drawerState.close() }
-                                databaseActions.onSwitchDatabaseRequested()
-                            },
+                            onClick = { closeDrawerAnd { databaseActions.onSwitchDatabaseRequested() } },
                             modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                         )
                     }
@@ -325,10 +306,7 @@ fun AppNavigationDrawer(
                         NavigationDrawerItem(
                             label = { Text("Delete Database...") },
                             selected = false,
-                            onClick = {
-                                scope.launch { drawerState.close() }
-                                databaseActions.onDeleteDatabaseRequested()
-                            },
+                            onClick = { closeDrawerAnd { databaseActions.onDeleteDatabaseRequested() } },
                             modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                         )
                     }
@@ -356,19 +334,13 @@ fun AppNavigationDrawer(
                     NavigationDrawerItem(
                         label = { Text("Reference Data") },
                         selected = currentDestination == AppDestination.ReferenceData,
-                        onClick = {
-                            scope.launch { drawerState.close() }
-                            onNavigate(AppDestination.ReferenceData)
-                        },
+                        onClick = { closeDrawerAnd { onNavigate(AppDestination.ReferenceData) } },
                         modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                     )
                     NavigationDrawerItem(
                         label = { Text("Grading Schemas") },
                         selected = currentDestination == AppDestination.DefaultGrading,
-                        onClick = {
-                            scope.launch { drawerState.close() }
-                            onNavigate(AppDestination.DefaultGrading)
-                        },
+                        onClick = { closeDrawerAnd { onNavigate(AppDestination.DefaultGrading) } },
                         modifier = Modifier.padding(start = 32.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                     )
                     HorizontalDivider(modifier = Modifier.padding(start = 32.dp, end = 16.dp, top = 8.dp, bottom = 4.dp))
@@ -389,28 +361,19 @@ fun AppNavigationDrawer(
                         NavigationDrawerItem(
                             label = { Text("Import/Export UI Layouts") },
                             selected = currentDestination == AppDestination.BlueprintManager,
-                            onClick = {
-                                scope.launch { drawerState.close() }
-                                onNavigate(AppDestination.BlueprintManager)
-                            },
+                            onClick = { closeDrawerAnd { onNavigate(AppDestination.BlueprintManager) } },
                             modifier = Modifier.padding(start = 48.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                         )
                         NavigationDrawerItem(
                             label = { Text("Default Item Fields...") },
                             selected = false,
-                            onClick = {
-                                scope.launch { drawerState.close() }
-                                configurationActions.onShowCoreSchemaEditor()
-                            },
+                            onClick = { closeDrawerAnd { configurationActions.onShowCoreSchemaEditor() } },
                             modifier = Modifier.padding(start = 48.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                         )
                         NavigationDrawerItem(
                             label = { Text("Import Overrides (Global)...") },
                             selected = false,
-                            onClick = {
-                                scope.launch { drawerState.close() }
-                                configurationActions.onShowImportOverridesEditor()
-                            },
+                            onClick = { closeDrawerAnd { configurationActions.onShowImportOverridesEditor() } },
                             modifier = Modifier.padding(start = 48.dp, end = 8.dp, top = 2.dp, bottom = 2.dp),
                         )
                     }
@@ -421,19 +384,13 @@ fun AppNavigationDrawer(
                 NavigationDrawerItem(
                     label = { Text("Settings") },
                     selected = currentDestination == AppDestination.Settings,
-                    onClick = {
-                        scope.launch { drawerState.close() }
-                        onNavigate(AppDestination.Settings)
-                    },
+                    onClick = { closeDrawerAnd { onNavigate(AppDestination.Settings) } },
                     modifier = Modifier.padding(Dimens.paddingSmall),
                 )
                 NavigationDrawerItem(
                     label = { Text("About") },
                     selected = false,
-                    onClick = {
-                        scope.launch { drawerState.close() }
-                        onShowAboutDialog()
-                    },
+                    onClick = { closeDrawerAnd { onShowAboutDialog() } },
                     modifier = Modifier.padding(Dimens.paddingSmall),
                 )
                 if (onExitRequested != null) {
@@ -441,10 +398,7 @@ fun AppNavigationDrawer(
                     NavigationDrawerItem(
                         label = { Text("Exit Omnix") },
                         selected = false,
-                        onClick = {
-                            scope.launch { drawerState.close() }
-                            onExitRequested()
-                        },
+                        onClick = { closeDrawerAnd { onExitRequested() } },
                         modifier = Modifier.padding(Dimens.paddingSmall),
                     )
                 }

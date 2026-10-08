@@ -128,11 +128,34 @@ class DynamicQueryBuilderTest {
         val builder = DynamicQueryBuilder()
         val ast = QueryExpr.TextSearch("1937")
         val sql = builder.buildWhereClause(ast, null)
-        assertTrue(sql.contains("(title LIKE ? OR issue_year LIKE ? OR country_name LIKE ? OR catalog_code LIKE ?)"))
-        assertEquals("%1937%", builder.binds[0])
-        assertEquals("%1937%", builder.binds[1])
-        assertEquals("%1937%", builder.binds[2])
-        assertEquals("%1937%", builder.binds[3])
+        assertTrue(sql.contains("title LIKE ?"))
+        assertTrue(sql.contains("issue_year LIKE ?"))
+        assertTrue(sql.contains("country_name LIKE ?"))
+        assertTrue(sql.contains("catalog_code LIKE ?"))
+        assertTrue(sql.contains("cs.name LIKE ?"))
+        assertTrue(sql.contains("json_extract(details, '$.Series')"))
+        assertEquals(6, builder.binds.size)
+        assertTrue(builder.binds.all { it == "%1937%" })
+    }
+
+    @Test
+    fun testBuildWhereClauseTextSearch_matchesSetAndSeries() {
+        val builder = DynamicQueryBuilder()
+        val ast = QueryExpr.TextSearch("Machin")
+        val sql = builder.buildWhereClause(ast, null)
+        assertTrue(
+            sql.contains(
+                "id IN (SELECT csi.reference_item_id FROM collectible_set_item csi " +
+                    "JOIN collectible_set cs ON csi.set_id = cs.id WHERE cs.name LIKE ?)",
+            ),
+        )
+        assertTrue(
+            sql.contains(
+                "COALESCE(json_extract(details, '$.Series'), json_extract(details, '$.series')) LIKE ?",
+            ),
+        )
+        assertEquals(6, builder.binds.size)
+        assertTrue(builder.binds.all { it == "%Machin%" })
     }
 
     @Test

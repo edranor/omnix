@@ -277,10 +277,11 @@ class SearchBuilderHelperTest {
             )
         }
 
-        // Verify image fields are excluded from sort fields
+        // Verify image and free text fields are excluded from sort fields
         val itemAttrs = sortGroups["Item"]?.keys?.toList() ?: emptyList()
         kotlin.test.assertFalse(itemAttrs.contains("Primary Image"))
         kotlin.test.assertFalse(itemAttrs.contains("Alt Image"))
+        kotlin.test.assertFalse(itemAttrs.contains("Free Text"))
         kotlin.test.assertTrue(itemAttrs.contains("Title"))
         kotlin.test.assertTrue(itemAttrs.contains("Year"))
 
@@ -435,5 +436,82 @@ class SearchBuilderHelperTest {
             )
         val query = SearchBuilderHelper.buildQueryString(conditions, fieldGroups)
         assertEquals("country.name = GB AND country.name = GB", query)
+    }
+
+    @Test
+    fun testFreeTextOperatorsAndFieldGroups() {
+        val operators = SearchBuilderHelper.getOperatorsForField("Item", "Free Text")
+        assertEquals(listOf("INCLUDES"), operators)
+
+        val groups = SearchBuilderHelper.getFieldGroups()
+        assertEquals("free_text", groups["Item"]?.get("Free Text"))
+    }
+
+    @Test
+    fun testParseFreeTextQueryResolvesToItemFreeText() {
+        val query = "\"Machin 14p\""
+        val conditions = SearchBuilderHelper.parseQueryToConditions(query, fieldGroups)
+
+        assertEquals(1, conditions.size)
+        val cond = conditions[0]
+        assertEquals("Item", cond.entity)
+        assertEquals("Free Text", cond.attribute)
+        assertEquals("INCLUDES", cond.operator)
+        assertEquals("Machin 14p", cond.value)
+    }
+
+    @Test
+    fun testParseCompoundQueryWithFreeText() {
+        val query = "year = 1971 AND \"Machin\""
+        val conditions = SearchBuilderHelper.parseQueryToConditions(query, fieldGroups)
+
+        assertEquals(2, conditions.size)
+        assertEquals("Item", conditions[0].entity)
+        assertEquals("Year", conditions[0].attribute)
+        assertEquals("=", conditions[0].operator)
+        assertEquals("1971", conditions[0].value)
+        assertEquals("AND", conditions[0].logicalOp)
+
+        assertEquals("Item", conditions[1].entity)
+        assertEquals("Free Text", conditions[1].attribute)
+        assertEquals("INCLUDES", conditions[1].operator)
+        assertEquals("Machin", conditions[1].value)
+    }
+
+    @Test
+    fun testBuildQueryStringWithFreeText() {
+        val conditions =
+            listOf(
+                SearchCondition(
+                    entity = "Item",
+                    attribute = "Free Text",
+                    operator = "INCLUDES",
+                    value = "Machin 14p",
+                ),
+            )
+        val query = SearchBuilderHelper.buildQueryString(conditions, fieldGroups)
+        assertEquals("\"Machin 14p\"", query)
+    }
+
+    @Test
+    fun testBuildCompoundQueryStringWithFreeText() {
+        val conditions =
+            listOf(
+                SearchCondition(
+                    entity = "Item",
+                    attribute = "Year",
+                    operator = "=",
+                    value = "1971",
+                    logicalOp = "AND",
+                ),
+                SearchCondition(
+                    entity = "Item",
+                    attribute = "Free Text",
+                    operator = "INCLUDES",
+                    value = "Machin",
+                ),
+            )
+        val query = SearchBuilderHelper.buildQueryString(conditions, fieldGroups)
+        assertEquals("year = 1971 AND \"Machin\"", query)
     }
 }

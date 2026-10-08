@@ -149,7 +149,7 @@ fun SetsTab(
                                     buildList {
                                         add(set.setType)
                                         set.categoryName?.takeIf { it.isNotBlank() }?.let { add(it) }
-                                        set.countryName?.takeIf { it.isNotBlank() }?.let { add(it) }
+                                        set.displayCountry?.takeIf { it.isNotBlank() }?.let { add(it) }
                                         val yearRange =
                                             when {
                                                 set.startYear != null && set.endYear != null && set.startYear != set.endYear ->

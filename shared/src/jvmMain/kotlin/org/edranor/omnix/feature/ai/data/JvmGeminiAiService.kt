@@ -64,7 +64,7 @@ class JvmGeminiAiService(
             if (key.isBlank()) {
                 return@withContext Result.failure(
                     IllegalArgumentException(
-                        "Google Gemini API key is required. Please configure it in Settings -> API Keys.",
+                        "Google Gemini API key is required. Please configure it in Settings -> APIs.",
                     ),
                 )
             }

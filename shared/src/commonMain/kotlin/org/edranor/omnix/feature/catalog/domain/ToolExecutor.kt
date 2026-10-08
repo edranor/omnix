@@ -146,10 +146,11 @@ open class ToolExecutor(
         result = result.replace("{reference_item.image_path}", processValue(item.primaryImage ?: ""))
 
         // country
+        result = result.replace("{country}", processValue(item.displayCountry ?: item.countryId?.value ?: ""))
         result = result.replace("{country.id}", processValue(item.countryId?.value ?: ""))
         result = result.replace("{country.code}", processValue(item.countryCode ?: ""))
         result = result.replace("{country.name}", processValue(item.countryName ?: ""))
-        result = result.replace("{country.short_name}", processValue(item.countryShortName ?: ""))
+        result = result.replace("{country.short_name}", processValue(item.countryShortName ?: item.countryName ?: ""))
         // Retain display_country for backwards compatibility/convenience
         result = result.replace("{country.display_name}", processValue(item.displayCountry ?: item.countryId?.value ?: ""))
 

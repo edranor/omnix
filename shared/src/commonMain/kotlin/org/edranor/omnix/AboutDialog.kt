@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import omnix.shared.generated.resources.Res
 import omnix.shared.generated.resources.logo
+import org.edranor.omnix.core.AppInfo
 import org.jetbrains.compose.resources.painterResource
 
 /**
@@ -62,24 +63,25 @@ fun AboutDialog(onDismiss: () -> Unit) {
                     style = MaterialTheme.typography.headlineSmall,
                 )
                 Text(
-                    text = "Version 1.0",
+                    text = "Version ${AppInfo.APP_VERSION}",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Text(
-                    text = "\nDeveloped by Robert Scott",
+                    text = "Database Schema v${AppInfo.SCHEMA_VERSION}",
                     style = MaterialTheme.typography.bodySmall,
-                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+
                 Text(
                     text =
                         "\nOpen Source & Third-Party Software:\n" +
-                            "• Kotlin & Compose Multiplatform (JetBrains)\n" +
-                            "• SQLDelight (Cash App)\n" +
-                            "• Koin (Insert-Koin)\n" +
-                            "• QuickJS Engine (Fabrice Bellard)\n" +
-                            "• Pebble Templates (Mitchell Bösecke)\n" +
                             "• AlbumEasy (Colin Bogle)\n" +
-                            "• Colnect (Data & Catalogs)",
+                            "• Colnect (Data & Catalogs)\n" +
+                            "• Koin (Insert-Koin)\n" +
+                            "• Pebble Templates (Mitchell Bösecke)\n" +
+                            "• QuickJS Engine (Fabrice Bellard)\n" +
+                            "• SQLDelight (Cash App)\n" +
+                            "• ZXing (The ZXing Authors)",
                     style = MaterialTheme.typography.bodySmall,
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

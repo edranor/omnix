@@ -375,7 +375,10 @@ fun resolveDetailFieldValue(
             CoreFieldResolver.resolveSourceRef(item).takeIf { it.isNotBlank() }
         } else {
             when (cleanKey) {
-                "country" -> item.displayCountry
+                "country", "country_name", "country.name", "country name",
+                "country_display_name", "country.display_name", "country display name",
+                "country_short_name", "country.short_name", "country short name",
+                -> item.displayCountry
                 "title" -> item.title
                 "catalog_code", "catalog ref", "catalog" -> item.catalogCode ?: "n/a"
                 "data_source", "data source" -> item.sourceFullName ?: item.sourceCode

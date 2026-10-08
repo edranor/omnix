@@ -28,7 +28,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "org.edranor.omnix"
-            packageVersion = "1.0.0"
+            packageVersion = "0.9.0"
 
             modules("java.sql")
         }

@@ -392,9 +392,11 @@ fun CatalogScreen(
                     if (isVisualSearch || isGeminiSearch) {
                         viewModel.executeToolOnMultiple(tool, emptyList())
                     } else {
-                        val currentItems = items ?: emptyList()
-                        if (currentItems.isNotEmpty()) {
-                            viewModel.executeToolOnMultiple(tool, currentItems)
+                        coroutineScope.launch {
+                            val allMatchingItems = viewModel.getAllMatchingItems()
+                            if (allMatchingItems.isNotEmpty()) {
+                                viewModel.executeToolOnMultiple(tool, allMatchingItems)
+                            }
                         }
                     }
                 },

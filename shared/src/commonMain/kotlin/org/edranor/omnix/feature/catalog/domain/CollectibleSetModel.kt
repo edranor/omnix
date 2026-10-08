@@ -41,6 +41,7 @@ import org.edranor.omnix.core.utils.AlphanumericComparator
  * @property categoryCode Short code of the category.
  * @property countryName Display name of the country.
  * @property countryCode Country code (e.g. ISO).
+ * @property countryDisplayName Short display name of the country.
  * @property sectionName Display name of the assigned catalog section.
  * @property sectionDisplayName Short display name of the assigned catalog section.
  * @property parentSetName Display name of the assigned parent set.
@@ -71,6 +72,7 @@ data class CollectibleSetModel(
     val categoryCode: String? = null,
     val countryName: String? = null,
     val countryCode: String? = null,
+    val countryDisplayName: String? = null,
     val sectionName: String? = null,
     val sectionDisplayName: String? = null,
     val parentSetName: String? = null,
@@ -83,6 +85,10 @@ data class CollectibleSetModel(
 ) {
     /** Whether this set is a top-level parent set (not a sub-set). */
     val isRoot: Boolean get() = parentSetId.isNullOrBlank()
+
+    /** Display name of the country, falling back to countryName if short name is null or blank. */
+    val displayCountry: String?
+        get() = countryDisplayName?.takeIf { it.isNotBlank() } ?: countryName
 }
 
 /**

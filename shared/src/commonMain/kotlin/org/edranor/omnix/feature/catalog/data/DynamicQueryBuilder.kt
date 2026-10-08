@@ -153,10 +153,16 @@ class DynamicQueryBuilder(
                 }
             }
             is QueryExpr.TextSearch -> {
-                val predicates = TEXT_SEARCH_COLUMNS.joinToString(" OR ") { "$it LIKE ?" }
-                sql.append("($predicates)")
+                val targetRefId = if (isInventoryQuery) "reference_item_id" else "id"
+                val basePredicates = TEXT_SEARCH_COLUMNS.map { "$it LIKE ?" }
+                val setPredicate =
+                    "$targetRefId IN (SELECT csi.reference_item_id FROM collectible_set_item csi " +
+                        "JOIN collectible_set cs ON csi.set_id = cs.id WHERE cs.name LIKE ?)"
+                val seriesPredicate = "COALESCE(json_extract(details, '$.Series'), json_extract(details, '$.series')) LIKE ?"
+                val allPredicates = basePredicates + listOf(setPredicate, seriesPredicate)
+                sql.append("(${allPredicates.joinToString(" OR ")})")
                 val searchStr = "%${expr.query}%"
-                repeat(TEXT_SEARCH_COLUMNS.size) {
+                repeat(allPredicates.size) {
                     binds.add(searchStr)
                 }
             }

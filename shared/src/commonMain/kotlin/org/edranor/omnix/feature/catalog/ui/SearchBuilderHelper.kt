@@ -70,6 +70,9 @@ object SearchBuilderHelper {
             }
         }
 
+        // Add user-facing "Free Text" search under "Item"
+        groups.getOrPut("Item") { linkedMapOf() }["Free Text"] = "free_text"
+
         val sortedGroups = linkedMapOf<String, Map<String, String>>()
         for (groupEntry in groups.entries.sortedWith(compareBy { it.key.lowercase() })) {
             val sortedAttributes =
@@ -84,7 +87,7 @@ object SearchBuilderHelper {
 
     /**
      * Builds the map of entity names to their sortable attributes and underlying query fields,
-     * sorted alphabetically. Excludes non-sortable fields like raw images.
+     * sorted alphabetically. Excludes non-sortable fields like raw images and free text.
      *
      * @param dynamicDetailFields Optional list of dynamic category custom attributes.
      * @param showInventoryFields True to include inventory-specific entity attributes.
@@ -94,7 +97,7 @@ object SearchBuilderHelper {
         dynamicDetailFields: List<String> = emptyList(),
         showInventoryFields: Boolean = false,
     ): Map<String, Map<String, String>> {
-        val nonSortable = setOf("image", "alt_image_path", "all_images_string")
+        val nonSortable = setOf("image", "alt_image_path", "all_images_string", "free_text")
         return getFieldGroups(dynamicDetailFields, showInventoryFields)
             .mapValues { (_, attrs) ->
                 attrs.filterValues { it !in nonSortable }
@@ -108,6 +111,9 @@ object SearchBuilderHelper {
         entity: String,
         attribute: String,
     ): List<String> {
+        if (attribute.equals("Free Text", ignoreCase = true) || attribute.equals("free_text", ignoreCase = true)) {
+            return listOf("INCLUDES")
+        }
         val field = QueryColumnRegistry.findField(entity, attribute)
         return field?.supportedOperators ?: OPERATORS
     }
@@ -170,7 +176,7 @@ object SearchBuilderHelper {
                 listOf(
                     SearchCondition(
                         entity = "Item",
-                        attribute = "Title",
+                        attribute = "Free Text",
                         operator = "INCLUDES",
                         value = expr.query,
                         logicalOp = logOp.ifEmpty { "AND" },
@@ -185,6 +191,9 @@ object SearchBuilderHelper {
         rawField: String,
     ): Pair<String, String> {
         val normalized = rawField.replace("`", "").trim()
+        if (normalized.equals("free_text", ignoreCase = true) || normalized.equals("free text", ignoreCase = true)) {
+            return Pair("Item", "Free Text")
+        }
         val resolvedField = QueryColumnRegistry.resolveField(normalized)
         if (resolvedField != null && fieldGroups[resolvedField.entityGroup]?.containsKey(resolvedField.displayLabel) == true) {
             return Pair(resolvedField.entityGroup, resolvedField.displayLabel)
@@ -278,13 +287,18 @@ object SearchBuilderHelper {
 
         return validConditions.mapIndexed { index, cond ->
             val field = fieldGroups[cond.entity]?.get(cond.attribute) ?: cond.attribute
-            val actualField = if (field.contains(" ")) "`$field`" else field
             val isLast = index == validConditions.lastIndex
             val opPart = if (isLast) "" else cond.logicalOp
 
-            if (cond.operator == "IS NULL" || cond.operator == "IS NOT NULL") {
+            if (cond.attribute.equals("Free Text", ignoreCase = true) || field == "free_text") {
+                val cleanVal = cond.value.trim().replace("\"", "")
+                val valueStr = "\"$cleanVal\""
+                "$valueStr $opPart".trim()
+            } else if (cond.operator == "IS NULL" || cond.operator == "IS NOT NULL") {
+                val actualField = if (field.contains(" ")) "`$field`" else field
                 "$actualField ${cond.operator} $opPart".trim()
             } else {
+                val actualField = if (field.contains(" ")) "`$field`" else field
                 val isStringOp =
                     cond.operator in
                         listOf(

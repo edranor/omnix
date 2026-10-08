@@ -192,14 +192,14 @@ private fun CreateEditCountryGroupDialog(
                     countries
                 }
             if (countrySearchQuery.isBlank()) {
-                baseList.sortedBy { it.displayName ?: it.name }
+                baseList.sortedBy { it.effectiveDisplayName }
             } else {
                 val q = countrySearchQuery.trim().lowercase()
                 baseList.filter {
                     it.name.lowercase().contains(q) ||
                         (it.displayName?.lowercase()?.contains(q) == true) ||
                         (it.code?.lowercase()?.contains(q) == true)
-                }.sortedBy { it.displayName ?: it.name }
+                }.sortedBy { it.effectiveDisplayName }
             }
         }
 
@@ -388,7 +388,7 @@ private fun CreateEditCountryGroupDialog(
                                                 },
                                             )
                                             Spacer(modifier = Modifier.width(8.dp))
-                                            val label = country.displayName?.takeIf { it.isNotBlank() } ?: country.name
+                                            val label = country.effectiveDisplayName
                                             Text(
                                                 text = if (country.code.isNullOrBlank()) label else "$label (${country.code})",
                                                 style = MaterialTheme.typography.bodyMedium,

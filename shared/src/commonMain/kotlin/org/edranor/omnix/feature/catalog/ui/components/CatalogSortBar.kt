@@ -7,7 +7,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FilterListOff
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.ViewAgenda
@@ -52,14 +52,17 @@ fun CatalogSortBar(
                     ),
                 tooltip = {
                     PlainTooltip {
-                        Text(if (sortModeRawText) "Switch to Visual Sort" else "Switch to Raw Query")
+                        Text(if (sortModeRawText) "Switch to Sort Chips" else "Switch to Direct Text Sort")
                     }
                 },
                 state = rememberTooltipState(),
             ) {
                 IconButton(onClick = { onSortModeRawTextChange(!sortModeRawText) }) {
-                    val icon = if (sortModeRawText) Icons.Outlined.ViewAgenda else Icons.Outlined.Code
-                    Icon(imageVector = icon, contentDescription = "Toggle Sort Mode")
+                    val icon = if (sortModeRawText) Icons.Outlined.ViewAgenda else Icons.Outlined.Edit
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = if (sortModeRawText) "Switch to Sort Chips" else "Switch to Direct Text Sort",
+                    )
                 }
             }
 
@@ -130,7 +133,7 @@ fun CatalogSortBar(
                 ),
             placeholder = {
                 if (sortChips.isEmpty()) {
-                    Text("Sort by field (e.g. Title ASC, Year DESC)")
+                    Text("Click to configure sort order...")
                 } else {
                     LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),

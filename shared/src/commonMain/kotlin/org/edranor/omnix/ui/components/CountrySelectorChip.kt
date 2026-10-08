@@ -153,14 +153,14 @@ fun CountrySelectorChip(
         }
 
     val activeDisplayName =
-        activeCountry?.let { it.displayName?.takeIf { d -> d.isNotBlank() } ?: it.name }
+        activeCountry?.effectiveDisplayName
             ?: activeGroup?.let { it.displayName?.takeIf { d -> d.isNotBlank() } ?: it.name }
     val labelText = activeDisplayName ?: "All Countries"
 
     val tooltipText =
         when {
-            activeCountry != null -> "Country: ${activeCountry.name} (Click to change)"
-            activeGroup != null -> "Country Group: ${activeGroup.name} (Click to change)"
+            activeCountry != null -> "Country: ${activeCountry.effectiveDisplayName} (Click to change)"
+            activeGroup != null -> "Country Group: ${activeGroup.displayName?.takeIf { it.isNotBlank() } ?: activeGroup.name} (Click to change)"
             else -> "Select country or group (All Countries)"
         }
 
@@ -310,7 +310,7 @@ fun CountrySelectorChip(
                 }
                 visibleCountries.forEach { country ->
                     val isSelected = country.id == selectedCountryId
-                    val displayName = country.displayName?.takeIf { it.isNotBlank() } ?: country.name
+                    val displayName = country.effectiveDisplayName
                     DropdownMenuItem(
                         text = {
                             Text(
@@ -384,6 +384,12 @@ fun findActiveCountry(
     return countries.find { country ->
         searchQuery.contains("country:\"${country.name}\"", ignoreCase = true) ||
             searchQuery.contains("country:${country.name}", ignoreCase = true) ||
+            (
+                !country.displayName.isNullOrBlank() && (
+                    searchQuery.contains("country:\"${country.displayName}\"", ignoreCase = true) ||
+                        searchQuery.contains("country:${country.displayName}", ignoreCase = true)
+                )
+            ) ||
             searchQuery.contains("country_id:\"${country.id}\"", ignoreCase = true) ||
             searchQuery.contains("country_id:${country.id}", ignoreCase = true) ||
             (

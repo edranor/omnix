@@ -125,9 +125,26 @@ class CoreFieldResolverTest {
         assertEquals("min_1", CoreFieldResolver.getReferenceValue(baseItem, "minor_variant"))
         assertEquals("ovr_1", CoreFieldResolver.getReferenceValue(baseItem, "overprint"))
 
-        // Also test country when countryShortName is null
+        // Also test country when countryShortName is null or blank
+        assertEquals("USA", CoreFieldResolver.getReferenceValue(baseItem, "country.display_name"))
+        assertEquals("USA", CoreFieldResolver.getReferenceValue(baseItem, "country_display_name"))
+        assertEquals("USA", CoreFieldResolver.getReferenceValue(baseItem, "country display name"))
+        assertEquals("USA", CoreFieldResolver.getReferenceValue(baseItem, "country.name"))
+        assertEquals("USA", CoreFieldResolver.getReferenceValue(baseItem, "country_name"))
+        assertEquals("USA", CoreFieldResolver.getReferenceValue(baseItem, "country name"))
+        assertEquals("United States", CoreFieldResolver.getReferenceValue(baseItem, "country.raw_name"))
+
         val itemNoShortName = baseItem.copy(countryShortName = null)
         assertEquals("United States", CoreFieldResolver.getReferenceValue(itemNoShortName, "country"))
+        assertEquals("United States", CoreFieldResolver.getReferenceValue(itemNoShortName, "country.display_name"))
+        assertEquals("United States", CoreFieldResolver.getReferenceValue(itemNoShortName, "country.short_name"))
+        assertEquals("United States", CoreFieldResolver.getReferenceValue(itemNoShortName, "country.name"))
+
+        val itemBlankShortName = baseItem.copy(countryShortName = "   ")
+        assertEquals("United States", CoreFieldResolver.getReferenceValue(itemBlankShortName, "country"))
+        assertEquals("United States", CoreFieldResolver.getReferenceValue(itemBlankShortName, "country.display_name"))
+        assertEquals("United States", CoreFieldResolver.getReferenceValue(itemBlankShortName, "country.short_name"))
+        assertEquals("United States", CoreFieldResolver.getReferenceValue(itemBlankShortName, "country.name"))
     }
 
     @Test

@@ -575,7 +575,7 @@ private fun SetCard(
                             add("Sub-set of ${set.parentSetName}")
                         }
                         set.categoryName?.let { add(it) }
-                        set.countryName?.let { add(it) }
+                        set.displayCountry?.takeIf { it.isNotBlank() }?.let { add(it) }
                         set.sectionName?.let { add(it) }
                         if (set.startYear != null && set.endYear != null) {
                             add("${set.startYear}–${set.endYear}")

@@ -56,6 +56,20 @@
     ]
   },
   {
+    "id": "builtin_image_exporter",
+    "name": "Image Disk Exporter",
+    "description": "Exports images to disk with original filenames, skipping identical files and resolving collisions.",
+    "executable": "python3",
+    "arguments": "image_exporter.py --conflict overwrite",
+    "hook": "ON_IMAGE_CHANGED",
+    "showInRowMenu": false,
+    "showInTableContext": true,
+    "showInDetailContext": false,
+    "files": [
+      "image_exporter.py"
+    ]
+  },
+  {
     "id": "builtin_sample_plugin",
     "name": "Sample Python Plugin",
     "description": "Starter template illustrating Omnix stdin/stdout JSON IPC protocol.",

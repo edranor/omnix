@@ -399,6 +399,7 @@ private fun Collectible_set_view.toDomainModel() =
         categoryCode = category_code,
         countryName = country_name,
         countryCode = country_code,
+        countryDisplayName = country_display_name,
         sectionName = section_name,
         sectionDisplayName = section_display_name,
         parentSetName = parent_set_name,

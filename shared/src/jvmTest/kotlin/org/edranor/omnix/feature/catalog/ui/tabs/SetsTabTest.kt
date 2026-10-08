@@ -80,4 +80,31 @@ class SetsTabTest {
         composeTestRule.onNodeWithText("Standard definitive issue set").assertIsDisplayed()
         composeTestRule.onNodeWithText("Total Set Valuation: GBP 250.0").assertIsDisplayed()
     }
+
+    @Test
+    fun testSetsTab_withCountryDisplayName_rendersCountryDisplayNameOverCountryName() {
+        val testSet =
+            CollectibleSetModel(
+                id = "set-2",
+                categoryId = "cat-stamps",
+                categoryName = "Stamps",
+                countryName = "United Kingdom of Great Britain & Northern Ireland",
+                countryDisplayName = "GB",
+                name = "Wilding",
+                setType = "SERIES",
+                description = "Wilding definitive issue",
+                startYear = 1952,
+                endYear = 1967,
+                memberItemsCount = 20,
+            )
+
+        composeTestRule.setContent {
+            SetsTab(
+                parentSets = listOf(testSet),
+            )
+        }
+
+        composeTestRule.onNodeWithText("Wilding").assertIsDisplayed()
+        composeTestRule.onNodeWithText("SERIES • Stamps • GB • 1952–1967 • 20 items").assertIsDisplayed()
+    }
 }

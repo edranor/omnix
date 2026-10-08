@@ -208,4 +208,26 @@ class CountrySelectorChipTest {
         assertEquals(group, findActiveCountryGroup(listOf(group), "country_group_id:g1"))
         assertNull(findActiveCountryGroup(listOf(group), "country:\"France\""))
     }
+
+    @Test
+    fun testFindActiveCountry_withDisplayName() {
+        val ukWithShort = CountryModel(id = "c_uk", name = "United Kingdom of Great Britain & Northern Ireland", displayName = "UK")
+        assertEquals(ukWithShort, findActiveCountry(listOf(ukWithShort), "country:\"UK\""))
+        assertEquals(ukWithShort, findActiveCountry(listOf(ukWithShort), "country:\"United Kingdom of Great Britain & Northern Ireland\""))
+    }
+
+    @Test
+    fun testCountrySelectorChip_displaysDisplayNameOverName() {
+        val ukWithShort = CountryModel(id = "c_uk", name = "United Kingdom of Great Britain & Northern Ireland", displayName = "UK")
+        composeTestRule.setContent {
+            CountrySelectorChip(
+                countries = listOf(ukWithShort),
+                selectedCountryId = "c_uk",
+                onSelectCountry = {},
+            )
+        }
+
+        composeTestRule.onNodeWithText("UK").assertIsDisplayed()
+        composeTestRule.onNodeWithText("United Kingdom of Great Britain & Northern Ireland").assertDoesNotExist()
+    }
 }

@@ -250,8 +250,8 @@ data class ReferenceItemModel(
     val raw_face_value: String? get() = faceValue
     val rawFaceValue: String? get() = faceValue
     val country_name: String? get() = countryName
-    val country_display_name: String? get() = countryShortName
-    val countryDisplayName: String? get() = countryShortName
+    val country_display_name: String? get() = displayCountry
+    val countryDisplayName: String? get() = displayCountry
     val country_short_name: String? get() = countryShortName
     val category_name: String? get() = categoryName
     val category_code: String? get() = categoryCode

@@ -67,6 +67,7 @@ To activate any of these plugins:
    - **Event Hook Tester (`event_hook_tester.py`)**: Tests reactive event triggers and inspects event metadata and database item records.
    - **British Penny Fixer (`british_penny_fix.py`)**: Automatically standardizes British Queen Victoria penny denominations and catalog designations.
    - **Pre-Decimal Currency Converter (`pre_decimal_converter.py`)**: Normalizes historical British notation (`2'6s` &rarr; `2/6d`, `6p` &rarr; `6d`) and calculates numeric pence (`face_value_num`).
+   - **Image Disk Exporter (`image_exporter.py`)**: Exports images stored in the SQLite database to an external folder (default: `~/OmnixImages`) with their original filenames (e.g. `<source>-<source_ref>-<colnect_filename>.<ext>`). Validates SHA-256 hashes against existing files to avoid redundant writes. When an existing file has a different hash, resolves conflicts via `--conflict=overwrite` (default), `--conflict=backup`, or `--conflict=skip`. Automatically triggered on `ON_IMAGE_CHANGED` (or run manually with `--all`).
    - **Sample Python Plugin (`samples/sample_plugin.py`)**: Clean boilerplate demonstrating stdin/stdout JSON IPC.
 
 If you ever wish to revert any bundled scripts to factory defaults, click **Restore Plugin Files** in the same dialog.

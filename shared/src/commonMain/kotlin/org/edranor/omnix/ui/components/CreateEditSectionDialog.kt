@@ -512,14 +512,14 @@ fun CreateEditSectionDialog(
                             val displayedCountries =
                                 remember(availableCountries, countryFilterText) {
                                     if (countryFilterText.isBlank()) {
-                                        availableCountries.sortedBy { it.displayName ?: it.name }
+                                        availableCountries.sortedBy { it.effectiveDisplayName }
                                     } else {
                                         val q = countryFilterText.trim().lowercase()
                                         availableCountries.filter {
                                             it.name.lowercase().contains(q) ||
                                                 (it.displayName?.lowercase()?.contains(q) == true) ||
                                                 (it.code?.lowercase()?.contains(q) == true)
-                                        }.sortedBy { it.displayName ?: it.name }
+                                        }.sortedBy { it.effectiveDisplayName }
                                     }
                                 }
                             Column(
@@ -558,7 +558,7 @@ fun CreateEditSectionDialog(
                                             },
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
-                                        val cLabel = country.displayName?.takeIf { it.isNotBlank() } ?: country.name
+                                        val cLabel = country.effectiveDisplayName
                                         Text(
                                             text = if (country.code.isNullOrBlank()) cLabel else "$cLabel (${country.code})",
                                             style = MaterialTheme.typography.bodySmall,

@@ -34,7 +34,7 @@ data class AiSearchOption(
  * Helper utility for generating robust, philatelically sound catalog search queries from AI identification results.
  */
 object AiSearchQueryHelper {
-    private val SERIES_SUFFIX_REGEX = Regex("(?i)\\s*\\b(issue|series|set)\\b\\s*$")
+    private val SERIES_SUFFIX_REGEX = Regex("(?i)\\s*\\b(issue|series|set|definitives?)\\b\\s*$")
     private val DELIMITER_REGEX = Regex("[,;/|]+")
 
     /**
@@ -65,7 +65,25 @@ object AiSearchQueryHelper {
     fun getSearchOptions(data: AiIdentificationData): List<AiSearchOption> {
         val options = mutableListOf<AiSearchOption>()
 
-        // 1. Country & Year (The most robust cross-catalog combination)
+        // 1. Catalog Numbers (highest specificity for both definitives and commemoratives)
+        val catalogCodes = splitCatalogNumbers(data.catalogNumber)
+        for (code in catalogCodes) {
+            options.add(AiSearchOption(label = "Cat #: $code", query = code))
+        }
+
+        // 2. Set + Denomination (essential for pinpointing definitives like "Machin 14p" or "Wilding 2d")
+        val series = data.series?.trim()?.takeIf { it.isNotBlank() }?.let { cleanSeries(it) }?.takeIf { it.isNotBlank() }
+        val denomination = data.denomination?.trim()?.takeIf { it.isNotBlank() }
+        if (series != null && denomination != null) {
+            options.add(AiSearchOption(label = "Set: $series $denomination", query = "set:\"$series\" $denomination"))
+        }
+
+        // 3. Set / Series alone
+        if (series != null) {
+            options.add(AiSearchOption(label = "Set: $series", query = "set:\"$series\""))
+        }
+
+        // 4. Country & Year (The most robust cross-catalog combination for commemoratives and dated issues)
         val country = data.country?.trim()?.takeIf { it.isNotBlank() }
         val year = data.year?.trim()?.takeIf { it.isNotBlank() }
         if (country != null && year != null) {
@@ -76,52 +94,43 @@ object AiSearchQueryHelper {
             options.add(AiSearchOption(label = "Year $year", query = year))
         }
 
-        // 2. Catalog Numbers
-        val catalogCodes = splitCatalogNumbers(data.catalogNumber)
-        for (code in catalogCodes) {
-            options.add(AiSearchOption(label = "Cat #: $code", query = code))
-        }
-
-        // 3. Series
-        val series = data.series?.trim()?.takeIf { it.isNotBlank() }
-        if (series != null) {
-            val clean = cleanSeries(series)
-            if (clean.isNotBlank()) {
-                options.add(AiSearchOption(label = "Series: $clean", query = clean))
-            }
-        }
-
         return options
     }
 
     /**
      * Determines the optimal default query when clicking 'Search in Catalog'.
      *
-     * Prioritizes the most targeted specific filter (Country + Series) to avoid overly broad search
-     * results in prolific issuing countries, falling back to Country + Year, catalog numbers, or series.
-     * Specifically excludes denomination because face values are formatted in divergent notations
-     * across catalogs (e.g. '3d' vs '3 d - British penny'), causing free-text multi-term conjunctions to fail.
+     * Prioritizes exact catalog numbers first, then targeted Set + Denomination for definitives,
+     * falling back to Country + Year for commemoratives/dated issues, or Set/Country alone.
      */
     fun computeDefaultCatalogSearchQuery(data: AiIdentificationData): String {
-        val country = data.country?.trim()?.takeIf { it.isNotBlank() }
-        val series = data.series?.trim()?.takeIf { it.isNotBlank() }?.let { cleanSeries(it) }?.takeIf { it.isNotBlank() }
-        val year = data.year?.trim()?.takeIf { it.isNotBlank() }
-
-        // 1. Country + Series is the most specific, targeted query (e.g. "Great Britain Stamp Centenary")
-        if (country != null && series != null) {
-            return "$country $series"
-        }
-        // 2. Country + Year fallback (e.g. "Great Britain 1940")
-        if (country != null && year != null) {
-            return "$country $year"
-        }
-        // 3. First catalog code if available
+        // 1. Exact catalog code if available (pinpoints both definitives and commemoratives)
         val catalogCodes = splitCatalogNumbers(data.catalogNumber)
         if (catalogCodes.isNotEmpty()) {
             return catalogCodes.first()
         }
-        // 4. Series only
-        if (series != null) return series
+
+        val series = data.series?.trim()?.takeIf { it.isNotBlank() }?.let { cleanSeries(it) }?.takeIf { it.isNotBlank() }
+        val denomination = data.denomination?.trim()?.takeIf { it.isNotBlank() }
+        val country = data.country?.trim()?.takeIf { it.isNotBlank() }
+        val year = data.year?.trim()?.takeIf { it.isNotBlank() }
+
+        // 2. Set + Denomination (ideal for definitives like "Machin 14p")
+        if (series != null && denomination != null) {
+            return "set:\"$series\" $denomination"
+        }
+
+        // 3. Country + Year (ideal for commemoratives and dated issues, e.g. "Great Britain 1940")
+        if (country != null && year != null) {
+            return "$country $year"
+        }
+
+        // 4. Set alone (e.g. set:"Machin")
+        if (series != null) {
+            return "set:\"$series\""
+        }
+
+        // 5. Country or Year fallback
         if (country != null) return country
         if (year != null) return year
         return ""

@@ -127,7 +127,14 @@ class BundledPluginsManagerTest {
             assertTrue(ids.contains("builtin_british_penny_fix"))
             assertTrue(ids.contains("builtin_pre_decimal_converter"))
             assertTrue(ids.contains("builtin_image_indexer"))
+            assertTrue(ids.contains("builtin_image_exporter"))
             assertTrue(ids.contains("builtin_sample_plugin"))
+
+            val imageExporter = plugins.first { it.id == "builtin_image_exporter" }
+            assertEquals("Image Disk Exporter", imageExporter.name)
+            assertEquals("image_exporter.py --conflict overwrite", imageExporter.arguments)
+            assertEquals(ToolHook.ON_IMAGE_CHANGED, imageExporter.hook)
+            assertTrue(imageExporter.files.contains("image_exporter.py"))
 
             val pennyFix = plugins.first { it.id == "builtin_british_penny_fix" }
             assertEquals("British Penny Fixer", pennyFix.name)
@@ -150,6 +157,10 @@ class BundledPluginsManagerTest {
 
             val imageIndexerFile = File(tempDir, "image_indexer.py")
             assertTrue(imageIndexerFile.exists(), "image_indexer.py should exist")
+
+            val imageExporterFile = File(tempDir, "image_exporter.py")
+            assertTrue(imageExporterFile.exists(), "image_exporter.py should exist")
+            assertTrue(imageExporterFile.readText().contains("Omnix Image Disk Exporter Plugin"))
 
             val readmeFile = File(tempDir, "README.md")
             assertTrue(readmeFile.exists(), "README.md should exist")

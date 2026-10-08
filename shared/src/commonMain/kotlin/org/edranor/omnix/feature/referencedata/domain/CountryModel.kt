@@ -54,4 +54,7 @@ data class CountrySummaryModel(
     val wantedCount: Long,
     val totalPurchaseCost: Double = 0.0,
     val totalCurrentValue: Double = 0.0,
-)
+) {
+    val effectiveDisplayName: String
+        get() = displayName?.takeIf { it.isNotBlank() } ?: name
+}

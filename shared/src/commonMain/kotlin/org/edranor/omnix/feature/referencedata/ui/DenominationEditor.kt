@@ -133,7 +133,7 @@ fun DenominationEditor(
             CrudColumn<DenominationModel>("Symbol", 1f) { Text(it.symbol ?: "-") },
             CrudColumn<DenominationModel>("Country", 2f) {
                 val country = countries.find { c -> c.id == it.countryId }
-                val countryDisplay = country?.displayName?.takeIf { s -> s.isNotBlank() } ?: country?.name ?: "Unknown"
+                val countryDisplay = country?.effectiveDisplayName ?: "Unknown"
                 Text(countryDisplay)
             },
         )
@@ -178,7 +178,7 @@ fun DenominationEditor(
                                 modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
                             )
                             val selectedCountry = countries.find { it.id == selectedCountryId }
-                            val countryDisplay = selectedCountry?.displayName?.takeIf { it.isNotBlank() } ?: selectedCountry?.name ?: "Select Country"
+                            val countryDisplay = selectedCountry?.effectiveDisplayName ?: "Select Country"
                             androidx.compose.material3.ExposedDropdownMenuBox(
                                 expanded = countryDropdownExpanded,
                                 onExpandedChange = { countryDropdownExpanded = !countryDropdownExpanded },
@@ -287,7 +287,7 @@ fun DenominationEditor(
                     text = {
                         Column {
                             val selectedCountry = countries.find { it.id == selectedCountryId }
-                            val countryDisplay = selectedCountry?.displayName?.takeIf { it.isNotBlank() } ?: selectedCountry?.name ?: "Select Country"
+                            val countryDisplay = selectedCountry?.effectiveDisplayName ?: "Select Country"
                             androidx.compose.material3.ExposedDropdownMenuBox(
                                 expanded = countryDropdownExpanded,
                                 onExpandedChange = { countryDropdownExpanded = !countryDropdownExpanded },

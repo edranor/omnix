@@ -844,6 +844,20 @@ class CatalogViewModel(
         items: List<ReferenceItemModel>,
     ) = processIntent(CatalogIntent.ExecuteToolOnMultiple(tool, items))
 
+    /** Fetches all reference items matching the active search query and category filters without pagination. */
+    suspend fun getAllMatchingItems(): List<ReferenceItemModel> {
+        val catId = _state.value.activeCategoryId ?: return emptyList()
+        val query = getEffectiveSearchQuery()
+        val sortQuery = _state.value.sortQuery
+        return repository.searchReferenceItemsPaged(
+            query,
+            Long.MAX_VALUE,
+            0,
+            catId,
+            sortQuery,
+        ).firstOrNull() ?: emptyList()
+    }
+
     /**
      * Executes native Cloud Gemini AI stamp identification on a stamp image.
      *
@@ -865,7 +879,7 @@ class CatalogViewModel(
             }
             val apiKey = settingsRepository.getSetting("gemini_api_key")?.trim().orEmpty()
             if (apiKey.isEmpty()) {
-                _uiEvents.emit("Gemini API key is not configured. Please enter your API key in Settings > API Keys.")
+                _uiEvents.emit("Gemini API key is not configured. Please enter your API key in Settings > APIs.")
                 return@launch
             }
             _state.update { it.copy(runningToolName = "Identifying Stamp with Gemini AI...") }

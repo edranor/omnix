@@ -213,7 +213,9 @@ fun AdvancedSearchDialog(
                                     val isListOp = cond.operator == "IN" || cond.operator == "NOT IN"
                                     val v = if (isListOp) "(${cond.value})" else "\"${cond.value}\""
                                     val conditionStr =
-                                        if (cond.operator == "IS NULL" || cond.operator == "IS NOT NULL") {
+                                        if (cond.attribute.equals("Free Text", ignoreCase = true) || rawField == "free_text") {
+                                            "\"${cond.value}\""
+                                        } else if (cond.operator == "IS NULL" || cond.operator == "IS NOT NULL") {
                                             "$field ${cond.operator}"
                                         } else {
                                             "$field ${cond.operator} $v"
@@ -241,7 +243,14 @@ fun AdvancedSearchDialog(
                                     field = field,
                                     previousConditionsStr = previousQueryString,
                                     fetchSuggestions = fetchSuggestions,
-                                    placeholder = if (condition.operator == "IN" || condition.operator == "NOT IN") "(Val1, Val2)" else "Value",
+                                    placeholder =
+                                        if (condition.attribute.equals("Free Text", ignoreCase = true) || field == "free_text") {
+                                            "Keywords (e.g. Machin 14p)"
+                                        } else if (condition.operator == "IN" || condition.operator == "NOT IN") {
+                                            "(Val1, Val2)"
+                                        } else {
+                                            "Value"
+                                        },
                                     modifier = Modifier.weight(2f),
                                 )
                             }

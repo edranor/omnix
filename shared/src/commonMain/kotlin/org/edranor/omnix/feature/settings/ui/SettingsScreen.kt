@@ -38,7 +38,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
@@ -76,7 +76,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.settings.presentation.SettingsViewModel
 import org.edranor.omnix.feature.settings.ui.tabs.SettingsAlbumEasyTab
-import org.edranor.omnix.feature.settings.ui.tabs.SettingsApiKeysTab
+import org.edranor.omnix.feature.settings.ui.tabs.SettingsApisTab
 import org.edranor.omnix.feature.settings.ui.tabs.SettingsGeneralTab
 import org.edranor.omnix.feature.settings.ui.tabs.SettingsLocationsTab
 import org.edranor.omnix.feature.settings.ui.tabs.SettingsReportTriggersTab
@@ -163,10 +163,10 @@ fun SettingsScreen(
                         icon = Icons.Outlined.PlayCircle,
                     ),
                     SettingsCategory(
-                        id = "apikeys",
-                        title = "API Keys",
-                        subtitle = "Service credentials and API keys for AI and cloud integrations",
-                        icon = Icons.Outlined.Key,
+                        id = "apis",
+                        title = "APIs",
+                        subtitle = "Local API server, Clipper receiver, and external service credentials",
+                        icon = Icons.Outlined.Hub,
                     ),
                     SettingsCategory(
                         id = "importers",
@@ -196,10 +196,10 @@ fun SettingsScreen(
                         icon = Icons.Outlined.PlayCircle,
                     ),
                     SettingsCategory(
-                        id = "apikeys",
-                        title = "API Keys",
-                        subtitle = "Service credentials and API keys for AI and cloud integrations",
-                        icon = Icons.Outlined.Key,
+                        id = "apis",
+                        title = "APIs",
+                        subtitle = "Local API server, Clipper receiver, and external service credentials",
+                        icon = Icons.Outlined.Hub,
                     ),
                     SettingsCategory(
                         id = "importers",
@@ -353,15 +353,6 @@ fun SettingsScreen(
                                 onUpdateBackupOnExit = {
                                     viewModel.processIntent(SettingsViewModel.Intent.UpdateBackupOnExit(it))
                                 },
-                                onUpdateApiServerEnabled = {
-                                    viewModel.processIntent(SettingsViewModel.Intent.UpdateApiServerEnabled(it))
-                                },
-                                onUpdateApiServerPort = {
-                                    viewModel.processIntent(SettingsViewModel.Intent.UpdateApiServerPort(it))
-                                },
-                                onRestartApiServer = {
-                                    viewModel.processIntent(SettingsViewModel.Intent.RestartApiServer)
-                                },
                             )
                         }
                         "locations" -> {
@@ -431,9 +422,18 @@ fun SettingsScreen(
                         "triggers" -> {
                             SettingsReportTriggersTab()
                         }
-                        "apikeys" -> {
-                            SettingsApiKeysTab(
-                                geminiApiKey = state.geminiApiKey,
+                        "apis" -> {
+                            SettingsApisTab(
+                                state = state,
+                                onUpdateApiServerEnabled = {
+                                    viewModel.processIntent(SettingsViewModel.Intent.UpdateApiServerEnabled(it))
+                                },
+                                onUpdateApiServerPort = {
+                                    viewModel.processIntent(SettingsViewModel.Intent.UpdateApiServerPort(it))
+                                },
+                                onRestartApiServer = {
+                                    viewModel.processIntent(SettingsViewModel.Intent.RestartApiServer)
+                                },
                                 onUpdateGeminiApiKey = {
                                     viewModel.processIntent(SettingsViewModel.Intent.UpdateGeminiApiKey(it))
                                 },

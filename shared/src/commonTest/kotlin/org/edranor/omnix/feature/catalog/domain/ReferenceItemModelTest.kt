@@ -284,4 +284,49 @@ class ReferenceItemModelTest {
         kotlin.test.assertFalse(createTestModel(categoryName = "Stamps").isBanknote)
         kotlin.test.assertFalse(createTestModel().isBanknote)
     }
+
+    @Test
+    fun `displayCountry and countryDisplayName use countryShortName when present`() {
+        val item =
+            ReferenceItemModel(
+                id = "ref1",
+                title = "Item 1",
+                countryName = "United Kingdom of Great Britain & Northern Ireland",
+                countryShortName = "Great Britain",
+            )
+        assertEquals("Great Britain", item.displayCountry)
+        assertEquals("Great Britain", item.countryDisplayName)
+        assertEquals("Great Britain", item.country_display_name)
+        assertEquals("United Kingdom of Great Britain & Northern Ireland", item.country_name)
+        assertEquals("Great Britain", item.country_short_name)
+    }
+
+    @Test
+    fun `displayCountry and countryDisplayName fallback to countryName when short name is null or blank`() {
+        val itemNullShort =
+            ReferenceItemModel(
+                id = "ref2",
+                title = "Item 2",
+                countryName = "United States",
+                countryShortName = null,
+            )
+        assertEquals("United States", itemNullShort.displayCountry)
+        assertEquals("United States", itemNullShort.countryDisplayName)
+        assertEquals("United States", itemNullShort.country_display_name)
+        assertEquals("United States", itemNullShort.country_name)
+        assertEquals(null, itemNullShort.country_short_name)
+
+        val itemEmptyShort =
+            ReferenceItemModel(
+                id = "ref3",
+                title = "Item 3",
+                countryName = "Germany",
+                countryShortName = "   ",
+            )
+        assertEquals("Germany", itemEmptyShort.displayCountry)
+        assertEquals("Germany", itemEmptyShort.countryDisplayName)
+        assertEquals("Germany", itemEmptyShort.country_display_name)
+        assertEquals("Germany", itemEmptyShort.country_name)
+        assertEquals("   ", itemEmptyShort.country_short_name)
+    }
 }

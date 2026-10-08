@@ -36,6 +36,7 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import org.edranor.omnix.core.AppInfo
 import org.edranor.omnix.ui.DesktopApp
 import java.util.prefs.Preferences
 
@@ -135,7 +136,7 @@ fun main() {
                 exitApplication()
             },
             state = windowState,
-            title = "Omnix Collect",
+            title = AppInfo.APP_NAME,
             icon = org.edranor.omnix.ui.omnixLogoPainter(),
         ) {
             DesktopApp(

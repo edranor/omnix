@@ -483,7 +483,11 @@ open class GenerateReportUseCase(
             "catalogCode" to (ref.catalogCode ?: ref.allCatalogs.firstOrNull()?.value ?: ""),
             "title" to ref.title,
             "categoryName" to (ref.categoryName ?: defaultCategoryName ?: ""),
+            "country" to (ref.displayCountry ?: ""),
             "countryName" to (ref.countryName ?: ""),
+            "countryDisplayName" to (ref.displayCountry ?: ""),
+            "countryShortName" to (ref.countryShortName ?: ""),
+            "rawCountryName" to (ref.countryName ?: ""),
             "sectionId" to (ref.sectionId ?: ""),
             "sectionName" to (ref.sectionName ?: ""),
             "sectionDisplayName" to (ref.sectionDisplayName ?: ""),
@@ -1037,7 +1041,10 @@ open class GenerateReportUseCase(
                 "name" to set.name,
                 "description" to (set.description ?: ""),
                 "categoryName" to (set.categoryName ?: ""),
+                "country" to (set.displayCountry ?: ""),
                 "countryName" to (set.countryName ?: ""),
+                "countryDisplayName" to (set.displayCountry ?: ""),
+                "rawCountryName" to (set.countryName ?: ""),
                 "setType" to set.setType,
                 "totalItemsCount" to completeness.totalItemsCount,
                 "totalCount" to completeness.totalItemsCount,
@@ -1218,7 +1225,7 @@ open class GenerateReportUseCase(
                         "location", "location_name", "locationname" -> "locationName"
                         "catalog_code", "catalogcode", "catalog_number" -> "catalogCode"
                         "title", "name" -> "title"
-                        "country", "country_name", "countryname" -> "countryName"
+                        "country", "country_name", "countryname", "country_display_name", "countrydisplayname", "country_short_name", "countryshortname" -> "countryName"
                         "year", "issue_year", "issueyear" -> "issueYear"
                         "face_value", "facevalue", "face_value_num" -> "faceValue"
                         "current_value", "currentvalue", "value" -> "currentValue"
@@ -1369,7 +1376,11 @@ open class GenerateReportUseCase(
             "catalogCodeNumber" to (ref?.catalogCodeNumber ?: ""),
             "catalogCodeSuffix" to (ref?.catalogCodeSuffix ?: ""),
             "categoryName" to (ref?.categoryName ?: defaultCategoryName ?: ""),
+            "country" to (ref?.displayCountry ?: ""),
             "countryName" to (ref?.countryName ?: ""),
+            "countryDisplayName" to (ref?.displayCountry ?: ""),
+            "countryShortName" to (ref?.countryShortName ?: ""),
+            "rawCountryName" to (ref?.countryName ?: ""),
             "sectionId" to (ref?.sectionId ?: ""),
             "sectionName" to (ref?.sectionName ?: ""),
             "sectionDisplayName" to (ref?.sectionDisplayName ?: ""),

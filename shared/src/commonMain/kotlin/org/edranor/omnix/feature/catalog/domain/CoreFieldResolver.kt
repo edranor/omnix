@@ -27,10 +27,13 @@ object CoreFieldResolver {
         return when (clean) {
             "id", "uuid", "item_uuid", "item uuid", "item id", "item_id" -> item.id
             "image" -> item.primaryImage
-            "country" -> item.displayCountry
+            "country",
+            "country.display_name", "country.displayname", "country_display_name", "country display name",
+            "country.short_name", "country.shortname", "country_short_name", "country short name",
+            "country.name", "country_name", "country name",
+            -> item.displayCountry
+            "country.raw_name", "country_raw_name", "country raw name" -> item.countryName
             "country.code", "country code", "country iso code", "country.iso_code" -> item.countryCode
-            "country.short_name", "country.display_name", "country short name", "country display name" ->
-                item.countryDisplayName ?: item.countryShortName
             "catalog_code", "catalog ref", "catalog code", "catalog", "catalog_ref" -> item.catalogCode
             "catalog_code_prefix", "catalog prefix", "cat_ref_prefix", "cat ref prefix", "prefix" -> item.catalogCodePrefix
             "catalog_code_number", "catalog number", "cat_ref_code", "cat_ref_number", "cat ref number", "number" ->
