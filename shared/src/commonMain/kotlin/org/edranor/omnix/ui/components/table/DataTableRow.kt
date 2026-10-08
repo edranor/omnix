@@ -228,6 +228,7 @@ fun DataTableRow(
                                 onLoadImageBlob = onLoadImageBlob,
                                 backgroundColor = parseImageBackground(imageBackground),
                                 enableHoverZoom = true,
+                                targetSize = 160,
                                 modifier =
                                     Modifier
                                         .padding(vertical = Dimens.paddingExtraSmall)

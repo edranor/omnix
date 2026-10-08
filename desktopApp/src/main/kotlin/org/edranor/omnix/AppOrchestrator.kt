@@ -581,6 +581,7 @@ class AppOrchestrator(
                         settingsRepository = get(),
                         appEventBus = get(),
                         visualSearchUseCase = getOrNull(),
+                        referenceItemsRepository = getOrNull(),
                     )
                 currentApiServer = server
                 val settings: org.edranor.omnix.domain.repository.SettingsRepository = get()

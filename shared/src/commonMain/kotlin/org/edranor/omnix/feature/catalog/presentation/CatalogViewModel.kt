@@ -346,7 +346,22 @@ class CatalogViewModel(
 
     private fun observeItemCountsAndEvents() {
         viewModelScope.launch {
-            appEventBus.referenceItemEvents.collect {
+            appEventBus.referenceItemEvents.collect { updatedItemId ->
+                if (updatedItemId.isNotBlank()) {
+                    val currentItems = _state.value.items ?: emptyList()
+                    val index = currentItems.indexOfFirst { it.id == updatedItemId }
+                    if (index != -1) {
+                        val updated = repository.getReferenceItemById(updatedItemId).firstOrNull()
+                        if (updated != null) {
+                            val newItems =
+                                currentItems.toMutableList().apply {
+                                    set(index, updated)
+                                }
+                            reduce(CatalogAction.ItemsUpdated(newItems))
+                            return@collect
+                        }
+                    }
+                }
                 refreshTrigger.value += 1
             }
         }
@@ -387,30 +402,38 @@ class CatalogViewModel(
         }
 
         viewModelScope.launch {
-            combine(
-                _state.map { Pair(it.toEffectiveScope(), it.sortQuery) }.distinctUntilChanged(),
-                _state.map { it.totalItems }.distinctUntilChanged(),
-                refreshTrigger,
-            ) { searchState, _, _ -> searchState }.flatMapLatest { (scope, sortQuery) ->
-                reduce(CatalogAction.PageSet(0))
-                val effectiveQuery = scope.toEffectiveQuery()
-                var accumulated = emptyList<ReferenceItemModel>()
-                _state.map { it.currentPage }.distinctUntilChanged().map { page ->
-                    val offset = page * pageSize
-                    val newItems =
-                        repository.searchReferenceItemsPaged(
-                            effectiveQuery, pageSize, offset, scope.categoryId, sortQuery,
-                        ).firstOrNull() ?: emptyList()
-                    if (page == 0) {
-                        accumulated = newItems
-                    } else {
-                        accumulated = accumulated + newItems
+            _state.map { Pair(it.toEffectiveScope(), it.sortQuery) }.distinctUntilChanged()
+                .flatMapLatest { (scope, sortQuery) ->
+                    reduce(CatalogAction.PageSet(0))
+                    val effectiveQuery = scope.toEffectiveQuery()
+                    var accumulated = emptyList<ReferenceItemModel>()
+                    var lastLoadedPage = -1
+                    combine(
+                        _state.map { it.currentPage }.distinctUntilChanged(),
+                        _state.map { it.totalItems }.distinctUntilChanged(),
+                        refreshTrigger,
+                    ) { page, _, _ -> page }.map { page ->
+                        if (page > lastLoadedPage) {
+                            val offset = page * pageSize
+                            val newItems =
+                                repository.searchReferenceItemsPaged(
+                                    effectiveQuery, pageSize, offset, scope.categoryId, sortQuery,
+                                ).firstOrNull() ?: emptyList()
+                            accumulated = if (lastLoadedPage == -1) newItems else accumulated + newItems
+                            lastLoadedPage = page
+                        } else {
+                            val countToLoad = (page + 1) * pageSize
+                            accumulated =
+                                repository.searchReferenceItemsPaged(
+                                    effectiveQuery, countToLoad, 0, scope.categoryId, sortQuery,
+                                ).firstOrNull() ?: emptyList()
+                            lastLoadedPage = page
+                        }
+                        accumulated
                     }
-                    accumulated
+                }.collect { newItemsList ->
+                    reduce(CatalogAction.ItemsUpdated(newItemsList))
                 }
-            }.collect { newItemsList ->
-                reduce(CatalogAction.ItemsUpdated(newItemsList))
-            }
         }
     }
 
@@ -1066,19 +1089,28 @@ class CatalogViewModel(
         onError: ((String) -> Unit)? = null,
     ) = processIntent(CatalogIntent.BulkAddToWishlist(onSuccess, onError))
 
-    /** Exports current catalog search results to CSV format. */
-    suspend fun exportCsv(): String? {
-        val catId = _state.value.activeCategoryId ?: return null
-        return exportUseCases?.exportCsv(catId, getEffectiveSearchQuery(), _state.value.sortQuery)
+    /** Returns total items count in the active category across all countries and sections. */
+    suspend fun getCategoryTotalCount(): Long {
+        val catId = _state.value.activeCategoryId ?: return 0L
+        return repository.searchReferenceItemsCount("", catId).firstOrNull() ?: 0L
     }
 
-    /** Exports current catalog search results to JSON format. */
+    /** Exports catalog search results to CSV format for the given query, or effective view query if null. */
+    suspend fun exportCsv(query: String? = null): String? {
+        val catId = _state.value.activeCategoryId ?: return null
+        val effectiveQuery = query ?: getEffectiveSearchQuery()
+        return exportUseCases?.exportCsv(catId, effectiveQuery, _state.value.sortQuery)
+    }
+
+    /** Exports catalog search results to JSON format for the given query, or effective view query if null. */
     suspend fun exportJson(
         includeImages: Boolean = true,
         datasetIds: Set<String>? = null,
+        query: String? = null,
     ): String? {
         val catId = _state.value.activeCategoryId ?: return null
-        return exportUseCases?.exportJson(catId, getEffectiveSearchQuery(), _state.value.sortQuery, includeImages, datasetIds)
+        val effectiveQuery = query ?: getEffectiveSearchQuery()
+        return exportUseCases?.exportJson(catId, effectiveQuery, _state.value.sortQuery, includeImages, datasetIds)
     }
 
     private fun handleSaveImage(
@@ -1088,7 +1120,7 @@ class CatalogViewModel(
         viewModelScope.launch {
             try {
                 imageManagementUseCases?.saveImage(itemId, imageData)
-                refreshTrigger.value += 1
+                appEventBus.notifyReferenceItemUpdated(itemId)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

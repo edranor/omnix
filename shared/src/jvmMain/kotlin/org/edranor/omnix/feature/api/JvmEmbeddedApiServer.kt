@@ -29,7 +29,9 @@ import org.edranor.omnix.core.eventbus.AppEventBus
 import org.edranor.omnix.core.logging.OmnixLogger
 import org.edranor.omnix.domain.repository.SettingsRepository
 import org.edranor.omnix.feature.ai.domain.GeminiAiService
+import org.edranor.omnix.feature.catalog.domain.ReferenceItemImageModel
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
+import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
 import java.io.OutputStream
 import java.net.Inet4Address
 import java.net.InetSocketAddress
@@ -54,6 +56,7 @@ internal data class ClipImageRequest(
     val filename: String? = null,
     val caption: String? = null,
     val targetItemId: String? = null,
+    val replace: Boolean? = null,
 )
 
 @Serializable
@@ -101,6 +104,11 @@ internal data class VisualSearchResponse(
     val error: String? = null,
 )
 
+internal data class ResolvedItemMatch(
+    val itemId: String,
+    val role: String?,
+)
+
 /**
  * JVM implementation of [ApiServer] utilizing standard library `com.sun.net.httpserver.HttpServer`.
  * Provides a lightweight, zero-dependency local REST API bound to localhost (127.0.0.1).
@@ -112,6 +120,7 @@ internal data class VisualSearchResponse(
  * @param settingsRepository Optional repository for loading saved API keys.
  * @param appEventBus Optional event bus to notify UI when stamps are identified.
  * @param visualSearchUseCase Optional native visual similarity search use case.
+ * @param referenceItemsRepository Optional catalog repository for resolving items by filename and source reference.
  */
 class JvmEmbeddedApiServer(
     private val activeItemTracker: ActiveItemTracker,
@@ -121,6 +130,7 @@ class JvmEmbeddedApiServer(
     private val settingsRepository: SettingsRepository? = null,
     private val appEventBus: AppEventBus? = null,
     private val visualSearchUseCase: org.edranor.omnix.feature.catalog.domain.usecase.NativeVisualSearchUseCase? = null,
+    private val referenceItemsRepository: ReferenceItemsRepository? = null,
 ) : ApiServer {
     private val json =
         Json {
@@ -485,10 +495,20 @@ class JvmEmbeddedApiServer(
                 return
             }
 
-        val targetItemId =
-            request.targetItemId?.trim()?.takeIf { it.isNotEmpty() }
-                ?: activeItemTracker.activeItem.value?.id
+        val candidateFilename =
+            request.filename?.trim()?.takeIf { it.isNotEmpty() }
+                ?: request.imageUrl?.trim()?.takeIf { it.isNotEmpty() }
+                    ?.substringAfterLast('/')
+                    ?.substringBefore('?')
 
+        val resolvedFromFilename =
+            if (!candidateFilename.isNullOrBlank() && referenceItemsRepository != null) {
+                resolveItemByFilename(candidateFilename, referenceItemsRepository)
+            } else {
+                null
+            }
+
+        val targetItemId = resolveTargetItemId(request, resolvedFromFilename)
         if (targetItemId == null) {
             val resp =
                 ClipImageResponse(
@@ -514,34 +534,256 @@ class JvmEmbeddedApiServer(
             return
         }
 
-        // Determine filename and primary status
-        val existingImages = imageRepository.getImagesListForReferenceItem(targetItemId)
-        val isPrimary = existingImages.isEmpty()
-        val originalFilename = request.filename?.trim()?.takeIf { it.isNotEmpty() } ?: "clipped-image.jpg"
+        val originalFilename = candidateFilename ?: "clipped-image.jpg"
         val caption = request.caption?.trim()?.takeIf { it.isNotEmpty() }
-
-        val imageId =
-            imageRepository.insertImage(
-                itemId = targetItemId,
-                imageData = imageBytes,
+        val (imageId, message) =
+            saveOrUpdateImage(
+                targetItemId = targetItemId,
+                imageBytes = imageBytes,
                 originalFilename = originalFilename,
                 caption = caption,
-                isPrimary = isPrimary,
+                resolvedRole = resolvedFromFilename?.role,
+                replace = request.replace,
             )
 
         onImageClipped?.invoke(targetItemId)
 
         val activeTitle = activeItemTracker.activeItem.value?.takeIf { it.id == targetItemId }?.title
+        val itemTitle = activeTitle ?: referenceItemsRepository?.getReferenceItemByIdSync(targetItemId)?.title
 
         val response =
             ClipImageResponse(
                 success = true,
                 itemId = targetItemId,
-                itemTitle = activeTitle,
+                itemTitle = itemTitle,
                 imageId = imageId,
-                message = "Image attached successfully",
+                message = message,
             )
         sendJsonResponse(exchange, 200, json.encodeToString(ClipImageResponse.serializer(), response))
+    }
+
+    private fun resolveTargetItemId(
+        request: ClipImageRequest,
+        resolvedFromFilename: ResolvedItemMatch?,
+    ): String? {
+        var targetItemId = request.targetItemId?.trim()?.takeIf { it.isNotEmpty() }
+        if (targetItemId != null && referenceItemsRepository != null && targetItemId.contains("-")) {
+            val exists = referenceItemsRepository.getReferenceItemByIdSync(targetItemId) != null
+            if (!exists) {
+                val resolvedTarget = resolveItemByFilename(targetItemId, referenceItemsRepository)
+                if (resolvedTarget != null) {
+                    targetItemId = resolvedTarget.itemId
+                }
+            }
+        }
+        return targetItemId ?: resolvedFromFilename?.itemId ?: activeItemTracker.activeItem.value?.id
+    }
+
+    private fun saveOrUpdateImage(
+        targetItemId: String,
+        imageBytes: ByteArray,
+        originalFilename: String,
+        caption: String?,
+        resolvedRole: String?,
+        replace: Boolean?,
+    ): Pair<String, String> {
+        val existingImages = imageRepository.getImagesListForReferenceItem(targetItemId)
+        val existingToReplace =
+            if (replace == false) {
+                null
+            } else {
+                findExistingImageToReplace(
+                    existingImages = existingImages,
+                    originalFilename = originalFilename,
+                    resolvedRole = resolvedRole,
+                    forceReplace = (replace == true),
+                )
+            }
+
+        return if (existingToReplace != null) {
+            kotlinx.coroutines.runBlocking {
+                imageRepository.updateReferenceItemImage(
+                    id = existingToReplace.id,
+                    originalFilename = originalFilename,
+                    imageData = imageBytes,
+                )
+                if (caption != null) {
+                    imageRepository.updateImageCaption(existingToReplace.id, caption)
+                }
+            }
+            Pair(existingToReplace.id, "Image replaced successfully")
+        } else {
+            val (isPrimary, isAlt) = computePrimaryAndAltStatus(existingImages, resolvedRole ?: originalFilename)
+            val maxSort = existingImages.maxOfOrNull { it.sortOrder } ?: -1L
+            val imageId =
+                imageRepository.insertImage(
+                    itemId = targetItemId,
+                    imageData = imageBytes,
+                    originalFilename = originalFilename,
+                    caption = caption,
+                    isPrimary = isPrimary,
+                    isAltImage = isAlt,
+                    sortOrder = maxSort + 1,
+                )
+            Pair(imageId, "Image attached successfully")
+        }
+    }
+
+    internal fun resolveItemByFilename(
+        filename: String,
+        repository: ReferenceItemsRepository,
+    ): ResolvedItemMatch? {
+        val cleanName = filename.trim().substringAfterLast('/').substringAfterLast('\\')
+        val firstDash = cleanName.indexOf('-')
+        if (firstDash <= 0) return null
+
+        val sourceStr = cleanName.substring(0, firstDash).trim()
+        val restAndExt = cleanName.substring(firstDash + 1).trim()
+        if (restAndExt.isEmpty()) return null
+
+        val rest = if (restAndExt.contains('.')) restAndExt.substringBeforeLast('.') else restAndExt
+        if (rest.isEmpty()) return null
+
+        val dataSources = repository.getAllDataSources()
+        val matchedSource =
+            dataSources.firstOrNull {
+                it.name.equals(sourceStr, ignoreCase = true) ||
+                    it.id.equals(sourceStr, ignoreCase = true) ||
+                    (it.code != null && it.code.equals(sourceStr, ignoreCase = true))
+            } ?: return null
+
+        val sourceId = matchedSource.id
+
+        val directMatch = repository.getReferenceItemIdBySource(sourceId, rest)
+        if (directMatch != null) {
+            return ResolvedItemMatch(itemId = directMatch, role = null)
+        }
+
+        val allSourceRefs = repository.getAllDataSourceItemIdsForDataSource(sourceId)
+        val segments = rest.split("-")
+        for (i in segments.size downTo 1) {
+            val prefix = segments.take(i).joinToString("-")
+            val role = if (i < segments.size) segments.drop(i).joinToString("-") else null
+            val match = matchSegmentPrefix(prefix, allSourceRefs, sourceId, repository, role)
+            if (match != null) return match
+        }
+
+        return null
+    }
+
+    private fun matchSegmentPrefix(
+        prefix: String,
+        allSourceRefs: List<String>,
+        sourceId: String,
+        repository: ReferenceItemsRepository,
+        role: String?,
+    ): ResolvedItemMatch? {
+        val exactMatches = allSourceRefs.filter { it == prefix || it.startsWith("$prefix-") }
+        if (exactMatches.isNotEmpty()) {
+            val matchedRef = exactMatches.firstOrNull { it == prefix } ?: exactMatches.first()
+            val itemId = repository.getReferenceItemIdBySource(sourceId, matchedRef)
+            if (itemId != null) {
+                return ResolvedItemMatch(itemId = itemId, role = role)
+            }
+        }
+
+        val hashRegex = Regex("^${Regex.escape(prefix)}_[a-f0-9]{8,32}(?:-.*)?$")
+        val hashMatches = allSourceRefs.filter { it.matches(hashRegex) }
+        if (hashMatches.isNotEmpty()) {
+            val matchedRef = hashMatches.first()
+            val itemId = repository.getReferenceItemIdBySource(sourceId, matchedRef)
+            if (itemId != null) {
+                return ResolvedItemMatch(itemId = itemId, role = role)
+            }
+        }
+
+        return null
+    }
+
+    private fun findExistingImageToReplace(
+        existingImages: List<ReferenceItemImageModel>,
+        originalFilename: String,
+        resolvedRole: String?,
+        forceReplace: Boolean = false,
+    ): ReferenceItemImageModel? {
+        if (existingImages.isEmpty()) return null
+
+        val cleanName = originalFilename.trim().substringAfterLast('/').substringAfterLast('\\')
+        val nameWithoutExt = if (cleanName.contains('.')) cleanName.substringBeforeLast('.') else cleanName
+
+        val exactMatch =
+            existingImages.firstOrNull { img ->
+                val orig = img.originalFilename
+                orig.equals(cleanName, ignoreCase = true) ||
+                    (orig != null && orig.substringBeforeLast('.').equals(nameWithoutExt, ignoreCase = true))
+            }
+        if (exactMatch != null) return exactMatch
+
+        if (resolvedRole != null) {
+            val roleMatch =
+                existingImages.firstOrNull {
+                    val ex = it.originalFilename ?: ""
+                    val exWithoutExt = ex.substringBeforeLast('.')
+                    ex.equals(resolvedRole, ignoreCase = true) ||
+                        exWithoutExt.equals(resolvedRole, ignoreCase = true) ||
+                        (resolvedRole.equals("front", ignoreCase = true) && it.isPrimary == 1L)
+                }
+            if (roleMatch != null) return roleMatch
+        }
+
+        if ((resolvedRole == null || resolvedRole.equals("image", ignoreCase = true)) && existingImages.size == 1) {
+            return existingImages.first()
+        }
+
+        if (forceReplace) {
+            return existingImages.firstOrNull { it.isPrimary == 1L } ?: existingImages.first()
+        }
+
+        return null
+    }
+
+    private fun computePrimaryAndAltStatus(
+        existingImages: List<ReferenceItemImageModel>,
+        roleOrFilename: String,
+    ): Pair<Boolean, Long> {
+        val lower = roleOrFilename.lowercase()
+        val isAlt =
+            if (lower.contains("watermark") || lower.endsWith("back") || lower.contains("-back")) {
+                1L
+            } else {
+                0L
+            }
+
+        val maxSort = existingImages.maxOfOrNull { it.sortOrder } ?: -1L
+        if (maxSort == -1L) {
+            return Pair(true, isAlt)
+        }
+
+        val incomingRank =
+            when {
+                lower.contains("front") -> 1
+                lower.contains("back") -> 3
+                lower.contains("watermark") || lower.contains("wmk") -> 2
+                else -> 1
+            }
+
+        val currentPrimary = existingImages.find { it.isPrimary == 1L }
+        val isPrimary =
+            if (currentPrimary != null) {
+                val currentName = currentPrimary.originalFilename?.lowercase() ?: ""
+                val currentRank =
+                    when {
+                        currentName.contains("front") -> 1
+                        currentName.contains("back") -> 3
+                        currentName.contains("watermark") || currentName.contains("wmk") -> 2
+                        else -> 1
+                    }
+                incomingRank < currentRank
+            } else {
+                true
+            }
+
+        return Pair(isPrimary, isAlt)
     }
 
     private fun resolveImageBytes(request: ClipImageRequest): ByteArray? {

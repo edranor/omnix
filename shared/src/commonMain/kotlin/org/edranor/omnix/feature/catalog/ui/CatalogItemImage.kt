@@ -296,7 +296,7 @@ fun CatalogItemImage(
                         contentScale = contentScale,
                         alignment = alignment,
                         colorFilter = colorFilter,
-                        filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
+                        filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium,
                         modifier = Modifier.fillMaxSize(),
                     )
                 } else if (painterResource != null) {

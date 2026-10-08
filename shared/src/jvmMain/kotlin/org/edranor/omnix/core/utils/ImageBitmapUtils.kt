@@ -20,6 +20,7 @@ package org.edranor.omnix.core.utils
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import org.jetbrains.skia.Image
+import java.awt.RenderingHints
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -34,15 +35,11 @@ actual fun decodeImageBitmap(
             val original = ImageIO.read(ByteArrayInputStream(bytes)) ?: return null
             val scale = minOf(targetSize.toDouble() / original.width, targetSize.toDouble() / original.height)
             if (scale < 1.0) {
-                val newWidth = (original.width * scale).toInt()
-                val newHeight = (original.height * scale).toInt()
-                val resized = original.getScaledInstance(newWidth, newHeight, java.awt.Image.SCALE_SMOOTH)
-                val buffered = BufferedImage(newWidth, newHeight, BufferedImage.TYPE_INT_ARGB)
-                val g = buffered.createGraphics()
-                g.drawImage(resized, 0, 0, null)
-                g.dispose()
+                val newWidth = (original.width * scale).toInt().coerceAtLeast(1)
+                val newHeight = (original.height * scale).toInt().coerceAtLeast(1)
+                val resized = scaleProgressive(original, newWidth, newHeight)
                 val baos = ByteArrayOutputStream()
-                ImageIO.write(buffered, "png", baos)
+                ImageIO.write(resized, "png", baos)
                 Image.makeFromEncoded(baos.toByteArray()).toComposeImageBitmap()
             } else {
                 Image.makeFromEncoded(bytes).toComposeImageBitmap()
@@ -53,4 +50,36 @@ actual fun decodeImageBitmap(
     } catch (e: Exception) {
         null
     }
+}
+
+private fun scaleProgressive(
+    original: BufferedImage,
+    targetWidth: Int,
+    targetHeight: Int,
+): BufferedImage {
+    var w = original.width
+    var h = original.height
+    var current = original
+
+    while (w > targetWidth || h > targetHeight) {
+        val nextW = if (w > targetWidth) maxOf(targetWidth, w / 2) else w
+        val nextH = if (h > targetHeight) maxOf(targetHeight, h / 2) else h
+
+        val temp = BufferedImage(nextW, nextH, BufferedImage.TYPE_INT_ARGB)
+        val g = temp.createGraphics()
+        try {
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
+            g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+            g.drawImage(current, 0, 0, nextW, nextH, null)
+        } finally {
+            g.dispose()
+        }
+
+        current = temp
+        w = nextW
+        h = nextH
+    }
+
+    return current
 }

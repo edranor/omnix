@@ -1141,4 +1141,109 @@ class CatalogViewModelTest {
             assertEquals(1L, viewModel.state.value.totalItems)
             assertEquals(1, viewModel.state.value.items?.size)
         }
+
+    @Test
+    fun testReferenceItemEvents_updatesItemInPlaceWithoutResettingPageOrScroll() =
+        runTest(testDispatcher) {
+            database.collectiblesQueries.insertCategory("cat_stamps", "stamps", "Stamps", "[]", "[]", null)
+            val item1 =
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "item_scroll_1",
+                    categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId("cat_stamps"),
+                    title = "Item 1",
+                )
+            val item2 =
+                org.edranor.omnix.feature.catalog.domain.ReferenceItemModel(
+                    id = "item_scroll_2",
+                    categoryId = org.edranor.omnix.feature.catalog.domain.CategoryId("cat_stamps"),
+                    title = "Item 2",
+                )
+            repository.insertReferenceItem(item1)
+            repository.insertReferenceItem(item2)
+
+            val eventBus = org.edranor.omnix.core.eventbus.DefaultAppEventBus()
+            val imageUseCases = org.edranor.omnix.feature.catalog.domain.usecase.ImageManagementUseCases(imageRepository)
+            val viewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    exportUseCases = null,
+                    searchUseCases = null,
+                    imageManagementUseCases = imageUseCases,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
+                    variantsRepository = variantsRepository,
+                    imageRepository = imageRepository,
+                    appEventBus = eventBus,
+                )
+            viewModel.setActiveCategory("cat_stamps")
+            advanceUntilIdle()
+
+            assertEquals(2, viewModel.state.value.items?.size)
+
+            // Simulate user scrolled in TABLE view
+            viewModel.saveScrollPosition(LayoutMode.TABLE, 1, 45)
+            assertEquals(1, viewModel.getScrollPosition(LayoutMode.TABLE).index)
+            assertEquals(45, viewModel.getScrollPosition(LayoutMode.TABLE).offset)
+
+            // Now an image is added via API for item 1
+            imageUseCases.saveImage("item_scroll_1", byteArrayOf(1, 2, 3, 4))
+            eventBus.notifyReferenceItemUpdated("item_scroll_1")
+            advanceUntilIdle()
+
+            // Verify item 1 was updated in-place with its primary image
+            val updatedList = viewModel.state.value.items
+            kotlin.test.assertNotNull(updatedList)
+            assertEquals(2, updatedList.size)
+            val updatedItem1 = updatedList.first { it.id == "item_scroll_1" }
+            kotlin.test.assertNotNull(updatedItem1.primaryImage)
+
+            // Verify scroll position was strictly preserved
+            assertEquals(1, viewModel.getScrollPosition(LayoutMode.TABLE).index)
+            assertEquals(45, viewModel.getScrollPosition(LayoutMode.TABLE).offset)
+            // Verify currentPage was not reset
+            assertEquals(0, viewModel.state.value.currentPage)
+        }
+
+    @Test
+    fun testRefreshTrigger_preservesLoadedPagesAndScrollPosition() =
+        runTest(testDispatcher) {
+            val eventBus = org.edranor.omnix.core.eventbus.DefaultAppEventBus()
+            val viewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
+                    variantsRepository = variantsRepository,
+                    imageRepository = imageRepository,
+                    appEventBus = eventBus,
+                )
+            advanceUntilIdle()
+
+            // Set page to 1 (second page loaded)
+            viewModel.processIntent(CatalogIntent.SetPage(1))
+            advanceUntilIdle()
+            assertEquals(1, viewModel.state.value.currentPage)
+
+            viewModel.saveScrollPosition(LayoutMode.TABLE, 65, 120)
+
+            // Trigger bulk refresh (blank itemId)
+            eventBus.notifyReferenceItemUpdated("")
+            advanceUntilIdle()
+
+            // Current page must still be 1 (not reset to 0)
+            assertEquals(1, viewModel.state.value.currentPage)
+            // Scroll position must still be 65, 120
+            assertEquals(65, viewModel.getScrollPosition(LayoutMode.TABLE).index)
+            assertEquals(120, viewModel.getScrollPosition(LayoutMode.TABLE).offset)
+        }
 }

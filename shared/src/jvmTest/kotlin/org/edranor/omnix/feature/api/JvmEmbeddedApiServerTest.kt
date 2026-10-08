@@ -39,6 +39,7 @@ import kotlin.test.assertTrue
 class JvmEmbeddedApiServerTest {
     private lateinit var database: OmnixDatabase
     private lateinit var imageRepository: ImageRepository
+    private lateinit var referenceItemsRepository: org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
     private lateinit var activeItemTracker: ActiveItemTracker
     private lateinit var appEventBus: org.edranor.omnix.core.eventbus.DefaultAppEventBus
     private lateinit var apiServer: JvmEmbeddedApiServer
@@ -81,6 +82,26 @@ class JvmEmbeddedApiServerTest {
         OmnixDatabase.Schema.create(driver)
         database = OmnixDatabase(driver)
         imageRepository = ImageRepository(database)
+        referenceItemsRepository = org.edranor.omnix.feature.catalog.data.ReferenceItemsRepository(database, driver)
+
+        database.collectiblesQueries.insertCategory("CAT-1", "stamps", "Stamps", "[]", "[]", null)
+        database.collectiblesQueries.insertDataSource("DS-COLNECT", "Colnect", "CN")
+        database.collectiblesQueries.insertReferenceItem(
+            id = "item-colnect-1234",
+            category_id = "CAT-1",
+            country_id = null,
+            title = "Colnect Stamp 1234",
+            issue_year = null,
+            issue_date = null,
+            issue_date_num = null,
+            face_value = null,
+            face_value_num = null,
+            denomination_id = null,
+            data_source_id = "DS-COLNECT",
+            data_source_item_id = "1234",
+            details = "{}",
+        )
+
         activeItemTracker = DefaultActiveItemTracker()
         appEventBus = org.edranor.omnix.core.eventbus.DefaultAppEventBus()
         clippedItemId = null
@@ -113,6 +134,7 @@ class JvmEmbeddedApiServerTest {
                 geminiAiService = fakeGeminiAiService,
                 appEventBus = appEventBus,
                 visualSearchUseCase = visualSearchUseCase,
+                referenceItemsRepository = referenceItemsRepository,
             )
         // Bind to port 0 for ephemeral port in tests
         val started = apiServer.start(0)
@@ -492,4 +514,221 @@ class JvmEmbeddedApiServerTest {
         assertEquals(400, response.statusCode())
         assertTrue(response.body().contains("No image data provided"))
     }
+
+    @Test
+    fun testClipImageResolvesItemByFilenameWithoutActiveItem() =
+        runBlocking {
+            activeItemTracker.clearActiveItem()
+            val dummyBytes = byteArrayOf(11, 22, 33)
+            val base64Data = Base64.getEncoder().encodeToString(dummyBytes)
+            val jsonPayload =
+                """
+                {
+                    "imageBase64": "$base64Data",
+                    "filename": "colnect-1234.jpg"
+                }
+                """.trimIndent()
+
+            val request =
+                HttpRequest.newBuilder()
+                    .uri(URI.create("http://127.0.0.1:$port/api/clip-image"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(jsonPayload))
+                    .build()
+            val response = client.send(request, HttpResponse.BodyHandlers.ofString())
+            assertEquals(200, response.statusCode())
+            assertTrue(response.body().contains("\"success\":true"))
+            assertTrue(response.body().contains("item-colnect-1234"))
+            assertTrue(response.body().contains("Colnect Stamp 1234"))
+            assertEquals("item-colnect-1234", clippedItemId)
+
+            val images = imageRepository.getImagesForReferenceItem("item-colnect-1234").first()
+            assertEquals(1, images.size)
+            assertEquals("colnect-1234.jpg", images[0].originalFilename)
+            assertEquals(1L, images[0].isPrimary)
+        }
+
+    @Test
+    fun testClipImageResolvesItemByFilenameEvenWhenDifferentItemIsActive() =
+        runBlocking {
+            activeItemTracker.setActiveItem(
+                ActiveItemInfo(
+                    id = "active-other-item",
+                    title = "Some Other Active Item",
+                    catalogCode = "OTH-1",
+                    categoryId = "stamps",
+                ),
+            )
+
+            val dummyBytes = byteArrayOf(44, 55, 66)
+            val base64Data = Base64.getEncoder().encodeToString(dummyBytes)
+            val jsonPayload =
+                """
+                {
+                    "imageBase64": "$base64Data",
+                    "filename": "colnect-1234-front.jpg"
+                }
+                """.trimIndent()
+
+            val request =
+                HttpRequest.newBuilder()
+                    .uri(URI.create("http://127.0.0.1:$port/api/clip-image"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(jsonPayload))
+                    .build()
+            val response = client.send(request, HttpResponse.BodyHandlers.ofString())
+            assertEquals(200, response.statusCode())
+            assertTrue(response.body().contains("\"success\":true"))
+            assertTrue(response.body().contains("item-colnect-1234"))
+            assertEquals("item-colnect-1234", clippedItemId)
+
+            // Make sure the image was NOT attached to the active-other-item
+            val otherImages = imageRepository.getImagesForReferenceItem("active-other-item").first()
+            assertTrue(otherImages.isEmpty())
+
+            // Make sure the image WAS attached to item-colnect-1234
+            val targetImages = imageRepository.getImagesForReferenceItem("item-colnect-1234").first()
+            assertEquals(1, targetImages.size)
+            assertEquals("colnect-1234-front.jpg", targetImages[0].originalFilename)
+        }
+
+    @Test
+    fun testClipImageReplacesExistingImage() =
+        runBlocking {
+            activeItemTracker.clearActiveItem()
+            val initialBytes = byteArrayOf(1, 2, 3)
+            val b64First = Base64.getEncoder().encodeToString(initialBytes)
+
+            // 1. Initial image upload
+            val firstPayload =
+                """
+                {
+                    "imageBase64": "$b64First",
+                    "filename": "colnect-1234.jpg"
+                }
+                """.trimIndent()
+            val req1 =
+                HttpRequest.newBuilder()
+                    .uri(URI.create("http://127.0.0.1:$port/api/clip-image"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(firstPayload))
+                    .build()
+            val resp1 = client.send(req1, HttpResponse.BodyHandlers.ofString())
+            assertEquals(200, resp1.statusCode())
+            val images1 = imageRepository.getImagesForReferenceItem("item-colnect-1234").first()
+            assertEquals(1, images1.size)
+            val firstImageId = images1[0].id
+
+            // 2. Second upload with replacement bytes
+            val replacementBytes = byteArrayOf(9, 9, 9, 9)
+            val b64Second = Base64.getEncoder().encodeToString(replacementBytes)
+            val secondPayload =
+                """
+                {
+                    "imageBase64": "$b64Second",
+                    "filename": "colnect-1234.jpg"
+                }
+                """.trimIndent()
+            val req2 =
+                HttpRequest.newBuilder()
+                    .uri(URI.create("http://127.0.0.1:$port/api/clip-image"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(secondPayload))
+                    .build()
+            val resp2 = client.send(req2, HttpResponse.BodyHandlers.ofString())
+            assertEquals(200, resp2.statusCode())
+            assertTrue(resp2.body().contains("Image replaced successfully"))
+
+            // Verify the image was updated in place, not duplicated
+            val images2 = imageRepository.getImagesForReferenceItem("item-colnect-1234").first()
+            assertEquals(1, images2.size)
+            assertEquals(firstImageId, images2[0].id)
+
+            val updatedBlob = imageRepository.getImageBlob(firstImageId)
+            assertNotNull(updatedBlob)
+            assertEquals(4, updatedBlob.size)
+            assertEquals(9.toByte(), updatedBlob[0])
+        }
+
+    @Test
+    fun testClipImageAddsBackVariantImageAlongsideFront() =
+        runBlocking {
+            activeItemTracker.clearActiveItem()
+            val frontBytes = byteArrayOf(1, 1, 1)
+            val b64Front = Base64.getEncoder().encodeToString(frontBytes)
+
+            // Upload Front
+            val frontPayload =
+                """
+                {
+                    "imageBase64": "$b64Front",
+                    "filename": "colnect-1234-front.jpg"
+                }
+                """.trimIndent()
+            val req1 =
+                HttpRequest.newBuilder()
+                    .uri(URI.create("http://127.0.0.1:$port/api/clip-image"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(frontPayload))
+                    .build()
+            assertEquals(200, client.send(req1, HttpResponse.BodyHandlers.ofString()).statusCode())
+
+            // Upload Back
+            val backBytes = byteArrayOf(2, 2, 2)
+            val b64Back = Base64.getEncoder().encodeToString(backBytes)
+            val backPayload =
+                """
+                {
+                    "imageBase64": "$b64Back",
+                    "filename": "colnect-1234-back.jpg"
+                }
+                """.trimIndent()
+            val req2 =
+                HttpRequest.newBuilder()
+                    .uri(URI.create("http://127.0.0.1:$port/api/clip-image"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(backPayload))
+                    .build()
+            assertEquals(200, client.send(req2, HttpResponse.BodyHandlers.ofString()).statusCode())
+
+            val images = imageRepository.getImagesForReferenceItem("item-colnect-1234").first()
+            assertEquals(2, images.size)
+
+            val frontImg = images.find { it.originalFilename?.contains("front") == true }
+            val backImg = images.find { it.originalFilename?.contains("back") == true }
+            assertNotNull(frontImg)
+            assertNotNull(backImg)
+            assertEquals(1L, frontImg.isPrimary)
+            assertEquals(0L, frontImg.isAltImage)
+            assertEquals(0L, backImg.isPrimary)
+            assertEquals(1L, backImg.isAltImage)
+        }
+
+    @Test
+    fun testClipImageResolvesItemWhenTargetItemIdIsSourceRef() =
+        runBlocking {
+            activeItemTracker.clearActiveItem()
+            val dummyBytes = byteArrayOf(7, 7, 7)
+            val base64Data = Base64.getEncoder().encodeToString(dummyBytes)
+            val jsonPayload =
+                """
+                {
+                    "imageBase64": "$base64Data",
+                    "filename": "custom_photo.jpg",
+                    "targetItemId": "colnect-1234"
+                }
+                """.trimIndent()
+
+            val request =
+                HttpRequest.newBuilder()
+                    .uri(URI.create("http://127.0.0.1:$port/api/clip-image"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(jsonPayload))
+                    .build()
+            val response = client.send(request, HttpResponse.BodyHandlers.ofString())
+            assertEquals(200, response.statusCode())
+            assertTrue(response.body().contains("\"success\":true"))
+            assertTrue(response.body().contains("item-colnect-1234"))
+            assertEquals("item-colnect-1234", clippedItemId)
+        }
 }

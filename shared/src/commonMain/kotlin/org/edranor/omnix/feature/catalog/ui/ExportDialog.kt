@@ -36,9 +36,18 @@ import org.edranor.omnix.feature.catalog.presentation.CatalogViewModel
 enum class ExportFormat { CSV, JSON }
 
 /**
+ * Defines the scope of items to include in a data export.
+ */
+enum class ExportScope {
+    CURRENT_VIEW,
+    ALL_ITEMS,
+}
+
+/**
  * A dialog allowing users to configure and trigger a data export.
  *
- * @param viewModel The catalog view model to provide datasets and execute the export.
+ * @param viewModel The catalog view model to provide items and execute the export.
+ * @param datasetsViewModel Optional view model for accessing saved filter definitions during JSON export.
  * @param onDismiss Callback invoked to close the dialog.
  * @param onExportRequested Callback invoked when the export is ready, providing the file content and name.
  */
@@ -47,23 +56,46 @@ enum class ExportFormat { CSV, JSON }
 @Composable
 fun ExportDialog(
     viewModel: CatalogViewModel,
-    datasetsViewModel: org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel,
+    datasetsViewModel: org.edranor.omnix.feature.catalog.presentation.SavedDatasetsViewModel? = null,
     onDismiss: () -> Unit,
     onExportRequested: (String, String) -> Unit,
 ) {
     val state by viewModel.state.collectAsState()
     val categories = state.categories
-    val savedDatasets by datasetsViewModel.savedDatasets.collectAsState()
     val activeCategoryId = state.activeCategoryId
 
-    var selectedCategoryId by remember(activeCategoryId) { mutableStateOf(activeCategoryId) }
-    var selectedDatasetId by remember { mutableStateOf<String?>(null) } // null means "All"
+    var selectedScope by remember { mutableStateOf(ExportScope.CURRENT_VIEW) }
     var selectedFormat by remember { mutableStateOf(ExportFormat.CSV) }
     var includeImages by remember { mutableStateOf(true) }
-    var includeSavedDatasets by remember { mutableStateOf(true) }
+    var includeSavedFilters by remember { mutableStateOf(true) }
+    var categoryTotalCount by remember { mutableStateOf<Long?>(null) }
+
+    LaunchedEffect(activeCategoryId) {
+        categoryTotalCount = viewModel.getCategoryTotalCount()
+    }
 
     val category = categories.find { it.id == activeCategoryId }
     val catName = category?.name ?: "export"
+    val currentViewCount = state.totalItems
+
+    val country = state.countries.find { it.id == state.selectedCountryId }
+    val section = state.catalogSections.find { it.id == state.selectedSectionId }
+    val hasQuery = state.searchQuery.isNotBlank()
+
+    val scopeParts =
+        remember(country, section, state.searchQuery) {
+            val parts = mutableListOf<String>()
+            if (country != null) parts.add(country.name)
+            if (section != null) parts.add(section.name)
+            if (hasQuery) parts.add("\"${state.searchQuery}\"")
+            parts
+        }
+    val currentViewSubtitle =
+        if (scopeParts.isNotEmpty()) {
+            scopeParts.joinToString(" • ")
+        } else {
+            "All in $catName"
+        }
 
     var isExporting by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -73,65 +105,93 @@ fun ExportDialog(
         title = { Text("Export Data") },
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
-                Text("Select what to export for $catName:")
-                Spacer(modifier = Modifier.height(16.dp))
+                Text("Select export scope:", style = MaterialTheme.typography.titleSmall)
+                Spacer(modifier = Modifier.height(8.dp))
 
-                var expanded by remember { mutableStateOf(false) }
-                val currentSelectionName =
-                    if (selectedDatasetId == null) {
-                        "All Items"
-                    } else {
-                        savedDatasets.find {
-                            it.id == selectedDatasetId
-                        }?.name ?: "Unknown"
+                Column(modifier = Modifier.fillMaxWidth().selectableGroup()) {
+                    // Option 1: Current View
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .selectable(
+                                    selected = (selectedScope == ExportScope.CURRENT_VIEW),
+                                    onClick = { selectedScope = ExportScope.CURRENT_VIEW },
+                                    role = Role.RadioButton,
+                                )
+                                .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        RadioButton(
+                            selected = (selectedScope == ExportScope.CURRENT_VIEW),
+                            onClick = null,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                        Column(modifier = Modifier.padding(start = 8.dp)) {
+                            Text(
+                                text = "Current View ($currentViewCount items)",
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                            Text(
+                                text = currentViewSubtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
 
-                ExposedDropdownMenuBox(
-                    expanded = expanded,
-                    onExpandedChange = { expanded = !expanded },
-                ) {
-                    OutlinedTextField(
-                        value = currentSelectionName,
-                        onValueChange = {},
-                        readOnly = true,
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-                        modifier = Modifier.menuAnchor(type = androidx.compose.material3.ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-                    )
-                    ExposedDropdownMenu(
-                        expanded = expanded,
-                        onDismissRequest = { expanded = false },
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    // Option 2: All Items
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .selectable(
+                                    selected = (selectedScope == ExportScope.ALL_ITEMS),
+                                    onClick = { selectedScope = ExportScope.ALL_ITEMS },
+                                    role = Role.RadioButton,
+                                )
+                                .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.Top,
                     ) {
-                        DropdownMenuItem(
-                            text = { Text("All Items") },
-                            onClick = {
-                                selectedDatasetId = null
-                                expanded = false
-                            },
+                        RadioButton(
+                            selected = (selectedScope == ExportScope.ALL_ITEMS),
+                            onClick = null,
+                            modifier = Modifier.padding(top = 2.dp),
                         )
-                        savedDatasets.forEach { dataset ->
-                            DropdownMenuItem(
-                                text = { Text(dataset.name) },
-                                onClick = {
-                                    selectedDatasetId = dataset.id
-                                    expanded = false
-                                },
+                        Column(modifier = Modifier.padding(start = 8.dp)) {
+                            val totalText =
+                                if (categoryTotalCount != null) {
+                                    "All Items in $catName ($categoryTotalCount items)"
+                                } else {
+                                    "All Items in $catName"
+                                }
+                            Text(
+                                text = totalText,
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                            Text(
+                                text = "Exports all records across all countries and sections in $catName",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(24.dp))
-                Text("Format:")
+                Spacer(modifier = Modifier.height(18.dp))
+                Text("Format:", style = MaterialTheme.typography.titleSmall)
                 Row(Modifier.fillMaxWidth().selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
                     Row(
                         Modifier
-                            .height(56.dp)
+                            .height(48.dp)
                             .selectable(
                                 selected = (selectedFormat == ExportFormat.CSV),
                                 onClick = { selectedFormat = ExportFormat.CSV },
                                 role = Role.RadioButton,
                             )
-                            .padding(horizontal = 16.dp),
+                            .padding(end = 24.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         RadioButton(
@@ -146,13 +206,12 @@ fun ExportDialog(
                     }
                     Row(
                         Modifier
-                            .height(56.dp)
+                            .height(48.dp)
                             .selectable(
                                 selected = (selectedFormat == ExportFormat.JSON),
                                 onClick = { selectedFormat = ExportFormat.JSON },
                                 role = Role.RadioButton,
-                            )
-                            .padding(horizontal = 16.dp),
+                            ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         RadioButton(
@@ -168,7 +227,7 @@ fun ExportDialog(
                 }
 
                 if (selectedFormat == ExportFormat.JSON) {
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     Text("JSON Options:", style = MaterialTheme.typography.titleSmall)
                     Spacer(modifier = Modifier.height(4.dp))
 
@@ -190,11 +249,11 @@ fun ExportDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(
-                            checked = includeSavedDatasets,
-                            onCheckedChange = { includeSavedDatasets = it },
+                            checked = includeSavedFilters,
+                            onCheckedChange = { includeSavedFilters = it },
                         )
                         Text(
-                            text = "Include Saved Datasets",
+                            text = "Include Saved Filters",
                             style = MaterialTheme.typography.bodyLarge,
                             modifier = Modifier.padding(start = 8.dp),
                         )
@@ -216,39 +275,44 @@ fun ExportDialog(
                 onClick = {
                     isExporting = true
                     scope.launch {
-                        val originalQuery = viewModel.state.value.searchQuery
-                        val dataset = savedDatasets.find { it.id == selectedDatasetId }
-                        if (dataset != null) {
-                            viewModel.setSearchQuery(dataset.queryString)
-                        } else {
-                            viewModel.setSearchQuery("")
-                        }
+                        val isCurrentView = (selectedScope == ExportScope.CURRENT_VIEW)
+                        val exportQuery = if (isCurrentView) null else ""
 
                         val content =
                             if (selectedFormat == ExportFormat.JSON) {
                                 val targetDatasetIds =
-                                    if (includeSavedDatasets) {
-                                        selectedDatasetId?.let { setOf(it) }
+                                    if (includeSavedFilters && datasetsViewModel != null) {
+                                        datasetsViewModel.savedDatasets.value.map { it.id }.toSet()
                                     } else {
                                         emptySet()
                                     }
-                                viewModel.exportJson(includeImages, targetDatasetIds)
+                                viewModel.exportJson(
+                                    includeImages = includeImages,
+                                    datasetIds = targetDatasetIds,
+                                    query = exportQuery,
+                                )
                             } else {
-                                viewModel.exportCsv()
+                                viewModel.exportCsv(query = exportQuery)
                             }
-
-                        viewModel.setSearchQuery(originalQuery)
 
                         if (content != null) {
                             val timestamp = getFormattedTimestamp()
                             val extension = if (selectedFormat == ExportFormat.JSON) "json" else "csv"
-                            val fileName =
-                                if (dataset != null) {
-                                    val sanitizedDatasetName = dataset.name.replace(" ", "__").replace(Regex("[^a-zA-Z0-9_-]"), "_")
-                                    "omnix_${catName.lowercase()}_${sanitizedDatasetName}_$timestamp.$extension"
+                            val scopeDescriptor =
+                                if (isCurrentView) {
+                                    if (scopeParts.isNotEmpty()) {
+                                        scopeParts.joinToString("_")
+                                            .replace(" ", "_")
+                                            .replace("\"", "")
+                                            .replace(Regex("[^a-zA-Z0-9_-]"), "_")
+                                            .trim('_')
+                                    } else {
+                                        "view"
+                                    }
                                 } else {
-                                    "omnix_${catName.lowercase()}_$timestamp.$extension"
+                                    "all"
                                 }
+                            val fileName = "omnix_${catName.lowercase()}_${scopeDescriptor}_$timestamp.$extension"
                             onExportRequested(content, fileName)
                         }
                         isExporting = false
@@ -257,7 +321,21 @@ fun ExportDialog(
                 },
                 enabled = !isExporting,
             ) {
-                Text(if (isExporting) "Exporting..." else "Export")
+                val countToDisplay =
+                    if (selectedScope == ExportScope.CURRENT_VIEW) {
+                        currentViewCount
+                    } else {
+                        categoryTotalCount
+                    }
+                val buttonText =
+                    if (isExporting) {
+                        "Exporting..."
+                    } else if (countToDisplay != null) {
+                        "Export ($countToDisplay)"
+                    } else {
+                        "Export"
+                    }
+                Text(buttonText)
             }
         },
         dismissButton = {
