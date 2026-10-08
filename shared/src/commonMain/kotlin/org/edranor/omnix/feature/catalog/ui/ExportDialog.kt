@@ -246,6 +246,14 @@ fun ExportDialog(
                             modifier = Modifier.padding(start = 8.dp),
                         )
                     }
+                    if (includeImages) {
+                        Text(
+                            text = "Note: Ensure you have the right to distribute any copyrighted images included in this export.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(start = 36.dp, top = 2.dp, bottom = 4.dp),
+                        )
+                    }
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -258,6 +266,14 @@ fun ExportDialog(
                             text = "Include Saved Filters",
                             style = MaterialTheme.typography.bodyLarge,
                             modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
+                    if (includeSavedFilters) {
+                        Text(
+                            text = "Note: Saved search filters for this category will be bundled in the export.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 36.dp, top = 2.dp, bottom = 4.dp),
                         )
                     }
 
@@ -274,6 +290,20 @@ fun ExportDialog(
                             modifier = Modifier.padding(start = 8.dp),
                         )
                     }
+                    if (includeRelevantSets) {
+                        val setNote =
+                            if (selectedScope == ExportScope.CURRENT_VIEW) {
+                                "Note: Only sets containing items from the current view will be included, and member links are limited to exported items."
+                            } else {
+                                "Note: All sets containing items in this category will be included with their member items."
+                            }
+                        Text(
+                            text = setNote,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 36.dp, top = 2.dp, bottom = 4.dp),
+                        )
+                    }
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -288,13 +318,12 @@ fun ExportDialog(
                             modifier = Modifier.padding(start = 8.dp),
                         )
                     }
-
-                    if (includeImages) {
+                    if (includeSectionDefinitions) {
                         Text(
-                            text = "Note: Ensure you have the right to distribute any copyrighted images included in this export.",
+                            text = "Note: Only catalog section taxonomy definitions referenced by exported items or sets will be included.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(top = 4.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 36.dp, top = 2.dp, bottom = 4.dp),
                         )
                     }
                 }

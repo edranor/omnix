@@ -128,6 +128,8 @@ class ImportOrchestrator(
             settingsRepository = settingsRepository,
             currenciesRepository = org.edranor.omnix.feature.referencedata.data.CurrenciesRepository(database),
             savedDatasetsRepository = savedDatasetsRepo,
+            collectibleSetRepository = org.edranor.omnix.feature.catalog.data.CollectibleSetRepository(database),
+            catalogSectionRepository = org.edranor.omnix.feature.catalog.data.CatalogSectionRepositoryImpl(database),
         )
     }
 }
