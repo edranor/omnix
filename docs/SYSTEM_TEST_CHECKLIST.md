@@ -272,9 +272,17 @@ Run this comprehensive audit prior to tagging releases (`v1.0.0`) or publishing 
 - [ ] **AlbumEasy Integration**: Open an item with an album layout configuration; click `Compile AlbumEasy` and verify the external AlbumEasy executable launches and produces a `.pdf` page.
 - [ ] **External Image Viewer**: If an external image tool (e.g. ImageMagick or system viewer) is configured in Preferences, verify opening external viewer succeeds.
 - [ ] **Built-in Plugins & Auto-Extraction**:
-  - Verify bundled scripts (`mobile_bridge/`, `event_hook_tester.py`, etc.) are auto-extracted to `Documents/Omnix/Config/Plugins/` on launch.
+  - Verify bundled scripts (`image_indexer.py`, `image_search_bridge.py`, `event_hook_tester.py`, etc.) are auto-extracted to `Documents/Omnix/Config/Plugins/` on launch.
   - Open **Settings > Tools > Install Built-in Plugin**; verify available plugins list, badges ("Installed"), and install a plugin with 1 click.
   - Click **Restore Plugin Files**; verify confirmation banner and factory restore behavior.
+- [ ] **Embedded API Server & Mobile Camera Bridge**:
+  - In **Settings > General**, verify **Enable Local API Server** toggle, port setting (default 8765), and active status display.
+  - In Catalog toolbar or Item Details header, click the Camera icon; verify **Mobile Camera Dialog** renders a valid pairing QR code.
+  - Navigate to `http://127.0.0.1:8765/camera` in a web browser; confirm responsive camera capture page loads cleanly.
+- [ ] **Item Details Sets Tab**:
+  - Open Item Details for an item belonging to one or more sets; select the **Sets** tab.
+  - Confirm set membership cards display parent set names, member counts, completeness %, and pro-rata allocated valuation.
+  - Test adding the item to another set via **Add to Set**.
 - [ ] **Automated Report Triggers & Event Automation**:
   - In **Reports > Edit Report**, enable an event trigger (e.g., `ITEM_UPDATED`) and set trigger delay.
   - Modify an item in the Catalog; verify report generates automatically in background after the debounce window.

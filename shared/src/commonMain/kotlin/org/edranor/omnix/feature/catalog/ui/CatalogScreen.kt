@@ -296,7 +296,7 @@ fun CatalogScreen(
                 activeCategoryId = activeCategoryId,
                 activeDatabaseName = activeDatabaseName,
                 totalCount = totalCount,
-                databaseTotalItems = databaseTotalItems,
+                databaseTotalItems = databaseTotalItems ?: 0L,
                 runningToolName = state.runningToolName,
                 collectibleSets = collectibleSets,
                 selectedSetId = state.selectedSetId,

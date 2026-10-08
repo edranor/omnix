@@ -73,12 +73,12 @@ Omnix allows you to create multiple isolated environments for your collections, 
 
 Omnix organizes its features into a clean, collapsible side navigation drawer accessible via the hamburger menu icon (☰) in the top-left corner of the main app bar:
 
-[![Omnix Navigation Drawer](screenshots/navigation_drawer.png)](screenshots/navigation_drawer.png)
+[![Omnix Navigation Drawer](../screenshots/navigation_drawer.png)](../screenshots/navigation_drawer.png)
 *Figure: Collapsible side navigation drawer providing unified access to Catalog, Inventory, Page Sets, Database tools, Configuration, and Settings.*
 
 | Database Submenu | Configuration & Advanced Submenu |
 | :---: | :---: |
-| [![Navigation Drawer Database](screenshots/navigation_drawer_database.png)](screenshots/navigation_drawer_database.png) | [![Navigation Drawer Configuration](screenshots/navigation_drawer_advanced.png)](screenshots/navigation_drawer_advanced.png) |
+| [![Navigation Drawer Database](../screenshots/navigation_drawer_database.png)](../screenshots/navigation_drawer_database.png) | [![Navigation Drawer Configuration](../screenshots/navigation_drawer_advanced.png)](../screenshots/navigation_drawer_advanced.png) |
 *Figure: Accordion drawer submenus for database transfers/backups (left) and schema & blueprint configuration (right).*
 
 | Menu Section | Destination / Action | Description |
@@ -160,7 +160,7 @@ When multiple sources define the same location name, the first one wins: your `r
 
 To maintain a clean and standardized catalog, Omnix uses **Reference Data**. Reference Data acts as building blocks for your collection items. You can manage Reference Data in their respective tabs.
 
-[![Reference Data Editor](screenshots/reference_data_editor.png)](screenshots/reference_data_editor.png)
+[![Reference Data Editor](../screenshots/reference_data_editor.png)](../screenshots/reference_data_editor.png)
 *Figure: Reference Data Editor for curating categories, conditions, countries, denominations, locations, and publisher catalogs.*
 
 - **Categories**: Define the specialized item types you are collecting within your database (e.g., *Postage Stamps*, *First Day Covers*, *Booklets*, *Postal Stationery*). Rather than mixing unrelated hobbies in a single database, categories allow you to tailor the data schema for different formats within a hobby. Categories are incredibly powerful because they support custom **UI Schemas** and **Validation Schemas**. This allows you to define custom dynamic fields specifically for that category (e.g. *Perforation* and *Watermark* for Stamps; *Cachet Maker* and *Cancel Town* for First Day Covers). You can also assign a **Global Default Catalog** (e.g., Michel, Scott, Stanley Gibbons) for each category, and **Import** or **Export** your schemas as JSON files to easily share or back up your configurations.
@@ -185,7 +185,7 @@ You can easily navigate through your catalog using the intuitive list and table 
 - **Advanced Sort Builder**: Create complex, multi-field sorting rules with the visual Sort Builder. It automatically handles both standard properties and dynamic custom fields.
 - **Datasets**: Save your current Search and Sort queries as a "Dataset" so you can instantly return to a specific view of your collection later. 
 
-[![Catalog Table View](screenshots/catalog_table_view.png)](screenshots/catalog_table_view.png)
+[![Catalog Table View](../screenshots/catalog_table_view.png)](../screenshots/catalog_table_view.png)
 *Figure: Catalog Table View with search filter chips, customizable columns, and real-time status bar.*
 
 ### Catalog Extension Menu & Bulk Operations
@@ -234,7 +234,7 @@ Omnix supports powerful querying using both a visual **Advanced Search Dialog** 
   - *Warning*: If you type a parenthesized query in the text bar and then open the visual query builder, the visual builder will flatten your query and strip the parentheses. Use the text bar exclusively for complex grouped queries.
 - **Inventory Search Too**: The Inventory screen uses the same query engine, so advanced search, natural field aliases, and the Sort Builder all work there as well — including inventory-specific fields like `location`, `quantity`, `status`, and `catalog_code` (or `catalogCode`).
 
-[![Advanced Search Query Builder](screenshots/advanced_search_dialog.png)](screenshots/advanced_search_dialog.png)
+[![Advanced Search Query Builder](../screenshots/advanced_search_dialog.png)](../screenshots/advanced_search_dialog.png)
 *Figure: Visual Query Builder with structured condition rows, operators, dynamic custom fields, and real-time match count.*
 
 A sticky status bar at the bottom of the screen keeps you oriented by displaying your active database, category, and dataset context, along with current item counts. Navigating through large catalogs is effortless with continuous scrolling—just scroll down, and more items will automatically load. On desktop platforms, a dedicated vertical scrollbar provides immediate position feedback, mouse-wheel scrolling, and thumb dragging to rapidly jump through loaded items across Table, Card, and Gallery views.
@@ -256,7 +256,7 @@ From here, you can:
   - **Compact Show Images Checkbox**: Toggle image display on cards to switch between photo-rich cards and dense, multi-column property sheets.
   - **Title Field Controls**: Choose how many fields appear in the title row and whether specific title fields should repeat in the card body.
 
-[![Catalog Card View](screenshots/catalog_card_view.png)](screenshots/catalog_card_view.png)
+[![Catalog Card View](../screenshots/catalog_card_view.png)](../screenshots/catalog_card_view.png)
 *Figure: Catalog Card View showing multi-column layout, variant tags, and vertical colon alignment.*
 
 - **Gallery View Specifics**:
@@ -264,10 +264,10 @@ From here, you can:
   - **Caption Formulas**: Captions support `{Field}` interpolation with pipe fallbacks, e.g. `{Catalog Ref} - {Location|Unassigned} (Qty: {Quantity|1})` or `{Condition} • {Current Value|$0.00}`. Both catalog fields (Catalog Ref, Title, …) and inventory fields (Location, Quantity, Condition, Status, Purchase Price, Current Value, Acquired From, Sold Price, Sold Date, Realized Gain / Loss, Unrealized Gain / Loss) resolve automatically.
   - **Item Sizing, Spacing & Shape Breaks**: Configure independent sliders for **Item Size** (60–300dp), **Row Spacing** (4–48dp), and **Column Spacing** (4–48dp). Enable **Break Rows on Shape Change** to group stamps by geometry (portrait, square, landscape) with centered rows, shape-adaptive row heights, and aspect-matched stamp mounts.
 
-[![Gallery Layout Options](screenshots/gallery_layout_options.png)](screenshots/gallery_layout_options.png)
+[![Gallery Layout Options](../screenshots/gallery_layout_options.png)](../screenshots/gallery_layout_options.png)
 *Figure: Gallery Layout Options panel with caption formula slots, dimension controls, and shape-adaptive row breaks.*
 
-[![Catalog Gallery View](screenshots/catalog_gallery_view.png)](screenshots/catalog_gallery_view.png)
+[![Catalog Gallery View](../screenshots/catalog_gallery_view.png)](../screenshots/catalog_gallery_view.png)
 *Figure: Catalog Gallery View displaying thumbnail cards, catalog source badges, and customizable caption slots.*
 
 **2. Details and Edit View Editors** (Accessed from inside an Item's Detail screen or Edit Dialog)
@@ -305,7 +305,7 @@ If your external blueprint JSON only specifies certain views (e.g., custom detai
 ### Viewing and Editing Items
 You can view an item's details by clicking on it in the catalog, or by opening its context menu (via the three-dots icon) and selecting **Detail**. This opens the **Item Details Screen**, providing a comprehensive view of the item across several dedicated tabs:
 
-[![Item Details Screen](screenshots/item_details_view.png)](screenshots/item_details_view.png)
+[![Item Details Screen](../screenshots/item_details_view.png)](../screenshots/item_details_view.png)
 *Figure: Item Details Screen displaying reference catalog properties, primary image with image counter, and reference metadata.*
 
 - **Details**: Displays reference catalog properties formatted sequentially based on your custom Detail Layout (complete with Sections and Spacers). If the item belongs to one or more Sets & Series, a dedicated **Sets & Series Membership** card displays the parent set names, completeness percentages, and the item's pro-rata allocated value calculated from the latest set valuation.
@@ -319,23 +319,28 @@ You can view an item's details by clicking on it in the catalog, or by opening i
     - **Smart File Naming**: Automatically infers the correct file extension from image binary data (JPEG, PNG, GIF, WEBP) and builds clean, sanitized default filenames based on catalog identifiers and captions.
   - **Interactive Lightbox**: Clicking any image opens a full-screen Lightbox inspector with smooth zooming, panning, image rotation, keyboard navigation, centered caption overlays, and provenance pill overlays.
 
-[![Item Details Images](screenshots/item_details_images.png)](screenshots/item_details_images.png)
+[![Item Details Images](../screenshots/item_details_images.png)](../screenshots/item_details_images.png)
 *Figure: Unified dual-layer image gallery with segmented filter chips (All, Catalog, Inventory).*
 
 - **Catalogs**: Displays all catalog reference numbers and publisher codes linked to the item (e.g., Scott, Michel, Stanley Gibbons, Yvert).
 
-[![Item Details Catalogs](screenshots/item_details_catalogs.png)](screenshots/item_details_catalogs.png)
+[![Item Details Catalogs](../screenshots/item_details_catalogs.png)](../screenshots/item_details_catalogs.png)
 *Figure: Publisher catalog references tab.*
 
 - **Tags**: Assign and remove custom tags to organize your collection into custom thematic groups.
 
-[![Item Details Tags](screenshots/item_details_tags.png)](screenshots/item_details_tags.png)
+[![Item Details Tags](../screenshots/item_details_tags.png)](../screenshots/item_details_tags.png)
 *Figure: Thematic tag assignment tab showing assigned and unassigned tags.*
 
 - **Variants**: Explore related items (major, minor, and overprint variants). When a variant group's base item is missing from your database, Omnix will explicitly indicate that the root item could not be found to help explain flat hierarchies.
 
-[![Item Details Variants](screenshots/item_details_variants.png)](screenshots/item_details_variants.png)
+[![Item Details Variants](../screenshots/item_details_variants.png)](../screenshots/item_details_variants.png)
 *Figure: Variant tracking tab showing Major Variant Group hierarchy with stamp and watermark previews.*
+
+- **Sets**: Review all parent collectible sets and series that include this item:
+  - **Membership & Completeness**: View parent set titles, member item counts, completeness percentage badges, and roll-up status across 1-level child sub-sets.
+  - **Pro-Rata Valuation**: Inspect this item's specific allocated financial valuation derived from the latest set market appraisal.
+  - **Direct Management**: Click **Add to Set** to link the item to additional sets or modify existing set assignments immediately.
 
 - **Inventory (Physical Copies & Financials)**: Displays all physical copies and instances allocated to this reference item:
   - **Copy Photo Thumbnails**: Each copy card displays a 64dp thumbnail preview of the copy's primary photo (or a camera placeholder if none has been attached yet).
@@ -343,7 +348,7 @@ You can view an item's details by clicking on it in the catalog, or by opening i
   - **Gain / Loss Displays**: Color-coded badges automatically display **Unrealized Gain / Loss** for active holdings or **Realized Gain / Loss** for disposed (`Sold`/`Traded`) items.
   - **Quick Actions**: Add another copy with **"Add to Collection"** or tap the Edit icon on any instance to open its allocation dialog.
 
-[![Item Details Inventory](screenshots/item_details_inventory.png)](screenshots/item_details_inventory.png)
+[![Item Details Inventory](../screenshots/item_details_inventory.png)](../screenshots/item_details_inventory.png)
 *Figure: Physical inventory instances allocated to the catalog item with condition, location, and acquisition details.*
 
 To maintain a clean and focused interface, editing is accessed exclusively from within the detailed view:
@@ -502,7 +507,7 @@ Instead, Omnix provides two distinct but complementary systems to handle this: *
 ### Category Schema & Derived Fields
 The **Category Schema** dictates *how* item details should be presented in the user interface. You manage this in the **Reference Data > Categories** screen by clicking the "Edit Schema" (Gear) icon to open the **Visual Schema Editor** (Custom Fields Editor).
 
-[![Category Schema Editor](screenshots/category_schema_editor.png)](screenshots/category_schema_editor.png)
+[![Category Schema Editor](../screenshots/category_schema_editor.png)](../screenshots/category_schema_editor.png)
 *Figure: Custom Fields / Category Schema Editor for defining dynamic category attributes, data types, and presentation schemas.*
 
 **Catalog vs Inventory Schemas**
@@ -686,7 +691,7 @@ The Page Editor Top App Bar provides immediate control over template markup and 
 - **Open in AlbumEasy (AutoStories/Book icon):** Instantly generate the `.txt` source for the active page, copy the file path to your clipboard, and launch the AlbumEasy GUI. You can then quickly hit `File -> Open` and paste the path to visually tweak your page within AlbumEasy.
 - **Generate PDF (PictureAsPdf icon):** Compile the current page to a PDF using the AlbumEasy headless compiler and launch it in your default PDF viewer.
 
-[![Album Page Editor](screenshots/album_page_editor.png)](screenshots/album_page_editor.png)
+[![Album Page Editor](../screenshots/album_page_editor.png)](../screenshots/album_page_editor.png)
 *Figure: Visual Page Editor with reorderable elements on the left and live WYSIWYG page preview on the right.*
 
 ### Page Layout Philosophy & Element-Driven Layout
@@ -710,7 +715,7 @@ When designing pages in the Page Editor, clicking **Add Items** opens the **Cata
 - **Advanced Query Builder:** Clicking the filter slider button opens the Query Builder with field autocomplete suggestions, operator selection (`=`, `!=`, `CONTAINS`, `>`, `<`), live item match counts, and dynamic custom field support.
 - **Multi-Selection Grid:** Quickly select individual items or batch add stamps to the current page. Selected items maintain their original catalog metadata and dimensions.
 
-[![Catalog Item Picker Dialog](screenshots/album_page_select_items.png)](screenshots/album_page_select_items.png)
+[![Catalog Item Picker Dialog](../screenshots/album_page_select_items.png)](../screenshots/album_page_select_items.png)
 *Figure: Catalog Item Picker Dialog with dataset switcher, query filter bar, and multi-item selection grid.*
 
 ### Template Management & Example Template
@@ -793,7 +798,7 @@ PAGE_TEXT_CENTRE ({{ element.font_family }} {{ element.font_size }} "{{ element.
 {% endfor %}
 ```
 
-[![Compiled Album Page Output](screenshots/album_page_pdf_preview.png)](screenshots/album_page_pdf_preview.png)
+[![Compiled Album Page Output](../screenshots/album_page_pdf_preview.png)](../screenshots/album_page_pdf_preview.png)
 *Figure: Compiled AlbumEasy PDF page generated directly from collection data.*
 
 ### Managing Templates
@@ -807,7 +812,7 @@ PAGE_TEXT_CENTRE ({{ element.font_family }} {{ element.font_size }} "{{ element.
 Omnix features an extensible, Pebble-based reporting and static website creator engine. Accessible directly from the main navigation drawer under **Page Sets & Reports → Reports**, this system empowers collectors to generate formatted valuation documents, physical audit checklists, want lists, gain/loss accounting reports, spreadsheet exports, and even publish full static web showcases or Astro/Hugo static site generator bundles.
 
 ### Built-In System Templates
-Omnix comes pre-seeded with fifteen production-ready templates dynamically loaded from app resources and stored in SQLite (`report_definition` and `report_definition_view`):
+Omnix comes pre-seeded with sixteen production-ready templates dynamically loaded from app resources and stored in SQLite (`report_definition` and `report_definition_view`):
 
 1. **Portfolio Valuation & Insurance Schedule (HTML)**:
    - A professional tabular valuation report grouping items by category and country.
@@ -857,11 +862,14 @@ Omnix comes pre-seeded with fifteen production-ready templates dynamically loade
 15. **Machine-Readable Inventory Data Interchange (JSON)**:
    - Comprehensive structured JSON export for inventory integration, automated valuation APIs, and custom analytics scripts.
    - Groups items with item counts, valuation totals, acquisition financials, certification attributes, and physical storage location paths.
+16. **Stock Book Row & Pocket Labels (HTML)**:
+   - High-density printable continuous row strips and pocket labels sized to fit stock book pockets, approval pages, and dealer cards.
+   - Features configurable row widths, pocket dimensions, catalog codes, country flags, issue years, condition grades, and purchase/retail pricing fields.
 
 ### Categorized & Alphabetical Group Navigation
 Reports on the **Reports** dashboard are automatically organized into visual category sections:
 - **Valuation & Insurance**: Asset appraisal, certified specimen census, and KPI dashboards.
-- **Physical Inventory**: Location audit checklists, album index inserts, duplicate sheets, and spreadsheet/JSON exports.
+- **Physical Inventory**: Location audit checklists, album index inserts, stock book row & pocket labels, duplicate sheets, and spreadsheet/JSON exports.
 - **Want Lists**: Wishlists and acquisition targets.
 - **Financial & Accounting**: ROI summaries and capital gains tax schedules.
 - **Catalog Publishing & Web Showcases**: Self-contained web showcases, SSG directory bundles, and catalog completion gap checklists.
@@ -889,7 +897,7 @@ From the **Reports Screen**, you can:
 
 Omnix provides a comprehensive system for managing your physical collection, tracking condition grades, recording financial metrics, managing storage locations, and curating photos of your actual specimens. Omnix completely decouples physical inventory storage from digital album layout templates (**Page Sets**).
 
-[![Inventory Table View](screenshots/inventory_table_view.png)](screenshots/inventory_table_view.png)
+[![Inventory Table View](../screenshots/inventory_table_view.png)](../screenshots/inventory_table_view.png)
 *Figure: Inventory Screen showing physical copy tracking, storage locations, condition grades, and acquisition details.*
 
 ### Digital Page Sets vs. Physical Storage
@@ -910,7 +918,7 @@ To provide a structured and consistent experience across editing workflows, the 
 3. **Certification**: Third-party authentication, certification serial numbers, numeric/text grades, and online verification links.
 4. **Item Photos**: Manage high-resolution photos of your physical specimen with live side-by-side comparison against the official catalog reference image.
 
-[![Inventory Allocation Dialog](screenshots/inventory_allocation_dialog.png)](screenshots/inventory_allocation_dialog.png)
+[![Inventory Allocation Dialog](../screenshots/inventory_allocation_dialog.png)](../screenshots/inventory_allocation_dialog.png)
 *Figure: Inventory Allocation Dialog ("Add to Collection") for configuring lifecycle status, condition grading, physical location, and acquisition financials.*
 
 #### Collector Lifecycle Statuses
@@ -1053,12 +1061,31 @@ You can configure tools via **Settings > Tools**:
     - **Triggering Reports from Plugins**: External plugins can declare a list of report references in `"trigger_reports"` (or camelCase `"triggerReports"`). Omnix supports referencing reports by their programmatic **`code`** (e.g. `"INVENTORY_JSON"`), display **`name`** (e.g. `"Self-Contained Web Showcase"`), internal **`id`**, or an object passing parameters: `{"report": "WEB_SHOWCASE", "parameters": {"redact_financials": false}}`. Target reports must have **Allow execution from plugins and scripts** enabled in their Triggers settings. Plugins can also return top-level `"report_parameters"` applied across all triggered reports.
     - **Lifecycle Event Name & Context in Plugins**: When plugins run from hooks (`ON_ITEM_UPDATED`, `ON_IMAGE_CHANGED`, etc.), Omnix sets `OMNIX_EVENT_NAME`, `OMNIX_HOOK_NAME`, and entity metadata (`OMNIX_ITEM_ID`, `OMNIX_REPORT_ID`, `OMNIX_BACKUP_PATH`, etc.) in the process environment. Tool argument templates support `{event}`, `{hook}`, and `{item_id}` token substitutions.
     - **Bundled Core Plugins (1-Click Install)**: Omnix bundles essential plugins inside the application binary. On startup, Omnix automatically extracts them to `Documents/Omnix/Config/Plugins/` so they are immediately accessible to external interpreters (`python3`). In **Settings > Tools**, click **Install Built-in Plugin** to register any of the following:
-      - **Mobile Camera Bridge (`mobile_bridge/capture_image.py`)**: Uses a smartphone camera over a secure QR-code reverse tunnel with a Rule of Thirds grid, spirit level, and OpenCV edge contour deskew/crop to capture item photos. (Requires Python 3 packages in `Documents/Omnix/Config/Plugins/mobile_bridge/requirements.txt`).
+      - **Visual Image Search (`image_search_bridge.py`)**: Search the catalog visually by selecting an image file from your computer. Automatically extracts multi-orientation pHash/dHash, 3D HSV color histograms, denomination/cartouche hashes, and ORB descriptors with adaptive item segmentation and deskew.
+      - **Image Feature Indexer (`image_indexer.py`)**: Multi-threaded OpenCV feature extractor computing 64-bit DCT pHash, 64-bit gradient dHash, 64-bin 3D HSV color histograms, and ORB descriptors stored in SQLite (`image_index`). Triggered automatically on `ON_IMAGE_CHANGED`.
       - **Event Hook Tester (`event_hook_tester.py`)**: Diagnostic script testing reactive event triggers and logging event details and database item records.
       - **British Penny Fixer (`british_penny_fix.py`)**: Automatically standardizes British Victorian penny denominations and catalog designations.
       - **Pre-Decimal Currency Converter (`pre_decimal_converter.py`)**: Normalizes irregular historical British notations (e.g. `2'6s` &rarr; `2/6d`, `6p` &rarr; `6d`), calculates numeric pence (`face_value_num`) for accurate sorting, and sets currency overrides.
-      - **Sample Python Plugin (`sample_plugin.py`)**: Example starter script demonstrating the Omnix stdin/stdout JSON protocol.
+      - **Sample Python Plugin (`samples/sample_plugin.py`)**: Example starter script demonstrating the Omnix stdin/stdout JSON protocol.
       - *Note*: If you ever modify these scripts and wish to revert to factory versions, click **Restore Plugin Files** in the Install Built-in Plugins dialog.
+
+### Embedded Local API Server & Mobile Camera Bridge
+
+Omnix embeds a high-performance, zero-dependency local HTTP server (`JvmEmbeddedApiServer`) utilizing Java's built-in `HttpServer`. It provides local inter-process communication, browser extension integration, and seamless smartphone camera capture across your local network:
+
+- **Zero-Setup Configuration**: Configurable in **Settings > General** under **Local API Server**. Allows enabling/disabling the server and choosing a custom TCP port (default `8765`).
+- **QR Code Mobile Camera Bridge (`/camera`)**:
+  - In the Catalog toolbar (Visual Search) or Item Details header, clicking the Camera icon opens the **Mobile Camera Dialog** displaying a dynamic QR code.
+  - Scanning this QR code with any smartphone connected to the same local Wi-Fi immediately opens the responsive HTML5 `/camera` web interface in the mobile browser.
+  - Uses native HTML file capture (`accept="image/*"` with `capture="environment"`), providing 100% reliable camera capture on iOS Safari and Android Chrome over local HTTP without requiring HTTPS certificates, WebRTC handshakes, or companion app installations.
+  - Allows collectors to snap specimen photos and instantly attach them to the active catalog item (`POST /api/clip-image`), or launch an instant visual similarity search across the entire collection.
+- **Local REST Endpoints**:
+  - `GET /api/status`: Returns server status, version, LAN IP address, bound port, and currently active reference item info.
+  - `GET /api/active-item`: Retrieves details of the reference item currently selected in the desktop user interface.
+  - `GET /camera`: Serves the responsive mobile camera capture interface with interactive shutter, flash/source selection, and preview.
+  - `POST /api/clip-image` / `POST /api/upload-photo`: Ingests an image (URL, base64, or multipart binary), persists it to the database, and attaches it to the target or active reference item.
+  - `POST /api/visual-search`: Executes visual similarity search against the active catalog using base64 image data and broadcasts ranked matches to the desktop UI.
+  - `POST /api/identify-stamp`: Submits image data to Google Gemini AI (using the user's API key configured in **Settings > API Keys**) for automatic denomination, country, and year identification.
 
 **Available Placeholders:**
 - `{reference_item.id}`: Internal UUID

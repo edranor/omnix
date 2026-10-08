@@ -25,11 +25,8 @@ import kotlin.test.assertTrue
 
 class AiSearchQueryHelperTest {
     @Test
-    fun testComputeDefaultQueryExcludesDenominationAndPrioritizesCountryAndYear() {
-        // Bug scenario: Gemini identified "Great Britain", "1940", denomination "3d".
-        // Previously generated "Great Britain 1940 3d", causing 0 search results because "3d"
-        // is not in the text search columns and face values vary across catalogs.
-        val data =
+    fun testComputeDefaultQueryPrioritizesCountryAndSeriesOverYear() {
+        val dataWithSeries =
             AiIdentificationData(
                 country = "Great Britain",
                 year = "1940",
@@ -38,9 +35,21 @@ class AiSearchQueryHelperTest {
                 catalogNumber = "SG 484",
             )
 
-        val defaultQuery = AiSearchQueryHelper.computeDefaultCatalogSearchQuery(data)
-        assertEquals("Great Britain 1940", defaultQuery)
+        val defaultQuery = AiSearchQueryHelper.computeDefaultCatalogSearchQuery(dataWithSeries)
+        assertEquals("Great Britain Stamp Centenary", defaultQuery)
         assertFalse(defaultQuery.contains("3d"), "Default query must never include fragile denomination strings")
+
+        // When series is absent, falls back to Country + Year
+        val dataNoSeries =
+            AiIdentificationData(
+                country = "Great Britain",
+                year = "1940",
+                denomination = "3d",
+                series = null,
+                catalogNumber = "SG 484",
+            )
+        val fallbackQuery = AiSearchQueryHelper.computeDefaultCatalogSearchQuery(dataNoSeries)
+        assertEquals("Great Britain 1940", fallbackQuery)
     }
 
     @Test

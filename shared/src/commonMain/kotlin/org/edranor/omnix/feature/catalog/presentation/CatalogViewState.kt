@@ -19,7 +19,7 @@ import org.edranor.omnix.feature.referencedata.domain.CountryModel
  * @property sortChips Parsed sort expression chips representing current column ordering.
  * @property variantCache In-memory cache of loaded variants keyed by variant search query.
  * @property activeDatabaseName Name of the currently active SQLite database file.
- * @property databaseTotalItems Total count of reference items stored across the entire database.
+ * @property databaseTotalItems Total count of reference items stored across the entire database, or null if loading.
  * @property items Currently loaded page of reference items matching active filters, or null if initial load.
  * @property totalItems Total count of reference items matching the active filter and category query.
  * @property dynamicDetails Extracted dynamic detail field keys present among visible items.
@@ -47,7 +47,7 @@ data class CatalogViewState(
     val sortChips: List<org.edranor.omnix.domain.query.SortExpr> = emptyList(),
     val variantCache: Map<String, List<ReferenceItemModel>> = emptyMap(),
     val activeDatabaseName: String = "omnix",
-    val databaseTotalItems: Long = 0L,
+    val databaseTotalItems: Long? = null,
     val items: List<ReferenceItemModel>? = null,
     val totalItems: Long = 0L,
     val dynamicDetails: List<String> = emptyList(),

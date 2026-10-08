@@ -149,7 +149,7 @@ private fun CatalogItemDetailsRoute(
         categories = catalogState.categories,
         savedDatasets = savedDatasets,
         totalCount = catalogState.totalItems,
-        databaseTotalItems = catalogState.databaseTotalItems,
+        databaseTotalItems = catalogState.databaseTotalItems ?: 0L,
         initialItemIds = catalogState.items?.map { it.id } ?: emptyList(),
     )
 }

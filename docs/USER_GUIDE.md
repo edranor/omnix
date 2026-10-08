@@ -123,7 +123,7 @@ In both the Catalog and Inventory views, you can switch between three display st
 ### Visual Image Search
 Omnix includes an integrated **Visual Similarity Search** engine that lets you identify unknown items by photo:
 1. Click the **Camera / Visual Search** icon in the catalog toolbar.
-2. Choose to **Select an Image File** from your computer or use the **Mobile Camera Bridge** to snap a photo with your smartphone.
+2. Choose to **Select an Image File** from your computer or use the **Mobile Camera Bridge** (scan the on-screen QR code with your smartphone camera to connect over local Wi-Fi with zero setup) to snap a photo with your smartphone.
 3. Omnix automatically corrects orientation, removes dark scanner backgrounds or album pages using adaptive contour segmentation, and matches visual features (perceptual hashes, color distribution, and spatial keypoint patterns) against your catalog database in milliseconds.
 4. Review ranked candidate matches with similarity percentages, and click any match to navigate directly to the catalog item.
 
@@ -141,7 +141,7 @@ If you have unique items, unlisted varieties, or prefer typing your own descript
    - **Title**: A clear description (e.g., *1936 KGV 1d Scarlet*).
    - **Country & Year**: The issuing country and year.
    - **Denomination & Face Value**: e.g., `1d` or `$1.50`.
-   - **Catalog Code**: Your preferred reference code (e.g. `SG 457`, `Scott 230`, `KM #12`).
+   - **Catalog Code & Section**: Your preferred reference code (e.g. `SG 457`, `Scott 230`, `KM #12`) and optional direct section assignment (or let it match temporal date ranges automatically).
 4. Click **Save**.
 
 ### Importing Data (Colnect, Omnix Backups & Spreadsheets)
@@ -166,6 +166,7 @@ Omnix provides several pathways to bring collection data into your catalog:
 High-resolution photos can be attached to any item:
 - **Drag and Drop (Desktop)**: Drag image files directly from your computer file manager and drop them onto any item card in Gallery view, row in Table view, or the image area in Item Details.
 - **Single Item**: Open the item's detail view, click the photo placeholder or **Add Photo**, and select an image file from your computer.
+- **Smartphone Camera Capture**: In the Item Details screen, tap the camera icon to reveal a pairing QR code. Scanning it with any smartphone on your local Wi-Fi opens an instant camera interface to snap high-resolution specimen photos and upload them directly to the active item without cables or app installations.
 - **Bulk Image Import**: If you have a folder of downloaded or scanned specimen photos named following the data source pattern `<source_name>-<source_ref>-<original_filename>.<ext>` (e.g. `colnect-12345678-front.jpg`), open **Database > Bulk Import Images...**.
   - **Conflict Options**: Choose between **Ignore** (preserves existing photos when duplicates are encountered) or **Replace** (updates existing photo binaries with incoming files).
   - **Real-Time Progress**: An integrated progress bar and item counter (`X of Y (Z%)`) track the import live as images are processed.
@@ -246,6 +247,9 @@ You can quickly focus on any set while working in the Catalog or Inventory:
 - For collections with dozens or hundreds of sets, click **Browse All Sets...** in the dropdown to open the full **Set Picker Dialog**. The dialog allows real-time text searching across names, codes, and sections, plus horizontal section filter chips for fast navigation.
 - To view all items again, choose **All Sets** from the chip dropdown or picker dialog.
 
+### Item Details Sets Tab
+When inspecting any item in the **Item Details** screen, switch to the dedicated **Sets** tab to review all parent sets and series that contain the item. The tab displays overall set completeness percentages, roll-up status across sub-sets, and the item's pro-rata allocated value. You can also quickly add the item to additional sets or edit existing set memberships directly from this tab.
+
 ---
 
 ## 7. Designing & Printing Album Pages
@@ -289,7 +293,7 @@ Omnix includes a comprehensive reporting suite to help you audit, value, and sha
 
 ### Inventory Manifests & Insurance Audits
 1. Open the navigation drawer and click **Reports**.
-2. Select **Complete Inventory Manifest** or **Valuation & Insurance Summary**.
+2. Select **Complete Inventory Manifest**, **Valuation & Insurance Summary**, or **Stock Book Row & Pocket Labels** (formatted continuous strips and cards for physical stock books).
 3. Choose your output format (e.g., **HTML** for an interactive browser view, or **CSV** to open in Microsoft Excel).
 4. Click **Run Report**. Omnix compiles an itemized inventory list complete with purchase prices, current replacement values, and storage locations.
 
@@ -335,11 +339,16 @@ Customize Omnix to match your collecting habits by visiting **Settings** in the 
 - **Primary Currency**: Set your preferred display currency (e.g., `USD ($)`, `GBP (£)`, `EUR (€)`). All valuations, costs, and profit calculations will display in this currency.
 - **Measurement Units**: Choose between millimeters (`mm`) and inches (`in`) for stamp and coin dimensions.
 
+### Embedded Local API Server
+Under **Settings > General**, you can configure Omnix's embedded HTTP server:
+- **Enable Local API Server**: Enables local background communication for the smartphone camera capture bridge, visual search, and browser extensions.
+- **Server Port**: Configures the TCP listening port (default `8765`).
+
 ### Configuring Physical Locations
 Under **Settings > Locations**, you can build a customized tree of your storage spaces (e.g. *Safe*, *Bookshelf A*, *Lighthouse Binder 1*). These locations become instantly selectable when adding items to your inventory.
 
 ### External Tools & Built-in Plugins
-Under **Settings > Tools**, you can configure external applications, web searches, and Python plugins. Omnix includes bundled built-in plugins—including the **Mobile Camera Bridge** for smartphone photo capture and OpenCV deskewing—ready for 1-click activation via the **Install Built-in Plugin** button.
+Under **Settings > Tools**, you can configure external applications, web searches, and Python plugins. Omnix includes bundled built-in plugins—including Visual Image Search, Image Feature Indexer, Event Hook Tester, and Pre-Decimal Currency Converters—ready for 1-click activation via the **Install Built-in Plugin** button.
 
 ---
 

@@ -114,6 +114,33 @@ class CatalogViewModelTest {
         }
 
     @Test
+    fun testCatalogViewModel_initialNullStateUntilDatabaseLoads() =
+        runTest(testDispatcher) {
+            val freshState = CatalogViewState()
+            assertNull(freshState.items)
+            assertNull(freshState.databaseTotalItems)
+
+            val viewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    exportUseCases = null,
+                    searchUseCases = null,
+                    imageManagementUseCases = null,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
+                )
+
+            advanceUntilIdle()
+            assertEquals(0L, viewModel.state.value.databaseTotalItems)
+            assertEquals(emptyList(), viewModel.state.value.items)
+        }
+
+    @Test
     fun testCatalogViewModel_variantCaching() =
         runTest(testDispatcher) {
             val viewModel =

@@ -97,25 +97,31 @@ object AiSearchQueryHelper {
     /**
      * Determines the optimal default query when clicking 'Search in Catalog'.
      *
-     * Prioritizes the most reliable multi-attribute filter (Country + Year) over fragile conjunctions.
+     * Prioritizes the most targeted specific filter (Country + Series) to avoid overly broad search
+     * results in prolific issuing countries, falling back to Country + Year, catalog numbers, or series.
      * Specifically excludes denomination because face values are formatted in divergent notations
      * across catalogs (e.g. '3d' vs '3 d - British penny'), causing free-text multi-term conjunctions to fail.
      */
     fun computeDefaultCatalogSearchQuery(data: AiIdentificationData): String {
         val country = data.country?.trim()?.takeIf { it.isNotBlank() }
+        val series = data.series?.trim()?.takeIf { it.isNotBlank() }?.let { cleanSeries(it) }?.takeIf { it.isNotBlank() }
         val year = data.year?.trim()?.takeIf { it.isNotBlank() }
+
+        // 1. Country + Series is the most specific, targeted query (e.g. "Great Britain Stamp Centenary")
+        if (country != null && series != null) {
+            return "$country $series"
+        }
+        // 2. Country + Year fallback (e.g. "Great Britain 1940")
         if (country != null && year != null) {
             return "$country $year"
         }
+        // 3. First catalog code if available
         val catalogCodes = splitCatalogNumbers(data.catalogNumber)
         if (catalogCodes.isNotEmpty()) {
             return catalogCodes.first()
         }
-        val series = data.series?.trim()?.takeIf { it.isNotBlank() }
-        if (series != null) {
-            val clean = cleanSeries(series)
-            if (clean.isNotBlank()) return clean
-        }
+        // 4. Series only
+        if (series != null) return series
         if (country != null) return country
         if (year != null) return year
         return ""

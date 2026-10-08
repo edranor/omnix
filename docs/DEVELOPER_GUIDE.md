@@ -80,6 +80,9 @@ This document outlines the architectural patterns, technologies, and structural 
     - [Search Candidate Pruning & Similarity Scoring](#search-candidate-pruning--similarity-scoring)
     - [Spatial Consistency & Geometric Verification](#spatial-consistency--geometric-verification)
     - [Adaptive Background & Margin Segmentation](#adaptive-background--margin-segmentation)
+15. [Embedded Local API Server & Mobile Camera Bridge](#15-embedded-local-api-server--mobile-camera-bridge)
+    - [Architecture & Components](#architecture--components)
+    - [REST API Endpoints](#rest-api-endpoints)
 
 ---
 
@@ -574,16 +577,17 @@ Additionally, tool argument strings support `{event}`, `{event_name}`, `{hook}`,
 To eliminate manual setup friction, core plugins are bundled directly inside the application binary in `shared/src/commonMain/composeResources/files/plugins/` along with a declarative `manifest.json`.
 
 1. **Auto-Extraction:**
-   On application startup, `BundledPluginsManager` checks `Documents/Omnix/Config/Plugins/` and extracts any missing plugin files (including nested packages like `mobile_bridge/`).
+   On application startup, `BundledPluginsManager` checks `Documents/Omnix/Config/Plugins/` and extracts any missing plugin files.
    If a user customizes their scripts, `BundledPluginsManager` will not overwrite them unless explicitly requested via "Restore Plugin Files".
 2. **1-Click UI Installation:**
-   In **Settings -> Custom Tools**, users can click **"Install Built-in Plugin"** to instantly register any bundled plugin (e.g. Mobile Camera Bridge, Event Hook Tester, British Penny Fixer) with executable, arguments, and lifecycle hooks pre-configured.
+   In **Settings -> Custom Tools**, users can click **"Install Built-in Plugin"** to instantly register any bundled plugin (e.g. Visual Image Search, Image Feature Indexer, Event Hook Tester, British Penny Fixer) with executable, arguments, and lifecycle hooks pre-configured.
 3. **Bundled Core Suite:**
-   - **`mobile_bridge`**: Smartphone photo capture bridge with QR code tunnel, rule of thirds grid, spirit level, and OpenCV contour deskew/crop. (Prerequisites: Python 3 and dependencies listed in `mobile_bridge/requirements.txt`).
+   - **`image_search_bridge.py`**: Visual similarity search bridge with desktop file selection, multi-orientation pHash/dHash, HSV histograms, and ORB keypoint matching.
+   - **`image_indexer.py`**: Standalone OpenCV feature indexing utility calculating DCT pHash, dHash, HSV color histograms, and ORB keypoints stored in SQLite (`image_index`). Triggered automatically on `ON_IMAGE_CHANGED`.
    - **`event_hook_tester.py`**: Real-time diagnostic tool for reactive event hooks and metadata verification.
    - **`british_penny_fix.py`**: Batch normalization for British Victorian pennies.
    - **`pre_decimal_converter.py`**: Converter for historical British pre-decimal currency (£ s. d. &rarr; pence).
-   - **`sample_plugin.py`**: Starter template for custom Python plugin development.
+   - **`samples/sample_plugin.py`**: Starter template for custom Python plugin development.
 
 ### Example Plugin (Python)
 
@@ -618,7 +622,7 @@ if __name__ == "__main__":
 
 ### Subprocess Lifecycle & ProcessRegistry
 
-To prevent external tools, background daemons (such as `plugins/mobile_bridge`), or custom plugins from becoming orphaned zombie processes when Omnix exits:
+To prevent external tools, background scripts, or custom plugins from becoming orphaned zombie processes when Omnix exits:
 * **`ProcessRegistry`** (`org.edranor.omnix.core.utils.ProcessRegistry`): A thread-safe process registry that tracks all active child OS processes spawned via `launchCommand` and `executePlugin`.
 * **Auto-Deregistration**: Whenever a child process exits naturally, `ProcessHandle.onExit()` automatically removes it from the active registry.
 * **Graceful & Forceful Termination (`terminateAll`)**:
@@ -875,8 +879,8 @@ Omnix includes an integrated, high-performance visual similarity search system d
 
 ```mermaid
 flowchart TD
-    subgraph Capture & Query ["Query Ingestion (Python Bridge)"]
-        RawImage["User Photo / Scan (File or Mobile Bridge)"] --> SegmentQuery["Adaptive Item Segmentation (Otsu & Variance)"]
+    subgraph Capture & Query ["Query Ingestion (Native / Embedded Camera)"]
+        RawImage["User Photo / Scan (File Picker or /camera QR Bridge)"] --> SegmentQuery["Adaptive Item Segmentation (Otsu & Variance)"]
         SegmentQuery --> AutoOrient["Baseline Deskew / Auto-Orientation"]
         AutoOrient --> ExtractQuery["Extract pHash, dHash, HSV Color Hist, Packed ORB"]
     end
@@ -899,7 +903,7 @@ flowchart TD
 
 ### Architecture & Processing Pipeline
 1. **Background Indexer (`image_indexer.py`)**: Standalone Python utility triggered automatically on `ON_IMAGE_CHANGED` (or via manual `--sync` / `--reindex`). Extracts perceptual signatures and stores them in the SQLite `image_index` table.
-2. **Search Bridge (`image_search_bridge.py`)**: Intermediary bridge invoked by the Compose UI to handle native desktop file selection (`choose_file_dialog`) or integrate with the smartphone camera bridge (`mobile_bridge`). Applies deskew, segmentation, and feature extraction on the query photo.
+2. **Native Visual Search (`NativeVisualSearchUseCase.kt`)**: High-performance pure Kotlin usecase utilizing `PerceptualHashCalculator` (`JvmPerceptualHashCalculator` or Python fallback) to extract multi-orientation perceptual hashes and color distributions directly in-process without spawning external shell processes for search queries.
 3. **Similarity Search Engine (`ImageSimilaritySearchEngine.kt`)**: Pure Kotlin Multiplatform matching engine that evaluates candidate catalog items in under 15ms using native 64-bit hardware POPCNT bit-twiddling and spatial geometric consistency verification.
 4. **Presentation Dialog (`VisualSearchResultsDialog.kt`)**: Compose UI dialog rendering the captured query image side-by-side with ranked catalog matches, percentage similarity meters, and one-click navigation to item detail screens.
 
@@ -936,5 +940,39 @@ Query photos and scanner captures often include dark scanner lids, white album m
 - `segment_collectible_item()` evaluates outer border pixel variance and median brightness.
 - If a uniform dark or light border surrounds the item, adaptive Otsu thresholding isolates the collectible's bounding contour, discarding background borders before color histogram and perceptual hash extraction.
 - Preserves color histogram purity and eliminates false mismatches caused by background coloration.
+
+---
+
+## 15. Embedded Local API Server & Mobile Camera Bridge
+
+Omnix embeds a zero-dependency local HTTP API server (`ApiServer` / `JvmEmbeddedApiServer`) bound to `127.0.0.1` (with configurable TCP port, default `8765`, managed in **Settings > General**). It powers local browser automation, mobile camera bridging, and AI-assisted item identification.
+
+### Architecture & Components
+
+```mermaid
+flowchart TD
+    Phone["Smartphone Browser (/camera)"] -->|HTTP GET /camera| ApiServer["JvmEmbeddedApiServer (HttpServer)"]
+    Phone -->|POST /api/clip-image| ApiServer
+    Phone -->|POST /api/visual-search| ApiServer
+    ApiServer --> ActiveItemTracker["ActiveItemTracker (Current Reference Item)"]
+    ApiServer --> ImageRepo["ImageRepository (Save Image BLOB)"]
+    ApiServer --> VisualSearch["NativeVisualSearchUseCase"]
+    ApiServer --> Gemini["GeminiAiService (JvmGeminiAiService)"]
+    VisualSearch --> AppEventBus["AppEventBus (Broadcast Results)"]
+    AppEventBus --> CatalogUI["CatalogScreen / ItemDetailsScreen"]
+```
+
+1. **`JvmEmbeddedApiServer` (`feature/api/JvmEmbeddedApiServer.kt`)**: Built on the Java Standard Library `com.sun.net.httpserver.HttpServer`. Runs on an independent daemon thread pool (`Executors.newFixedThreadPool(4)`), enabling concurrent image transfers without blocking UI rendering.
+2. **Mobile Camera Web App (`CameraWebPage.kt`)**: Dynamically serves a responsive, dark-themed HTML5 web page to smartphone browsers when users scan the desktop QR code (`MobileCameraDialog.kt`). Uses HTML5 `<input type="file" accept="image/*" capture="environment">` to trigger the smartphone's native camera directly over local HTTP without requiring SSL certificates or WebRTC negotiation.
+3. **`ActiveItemTracker` (`feature/api/ActiveItemTracker.kt`)**: Thread-safe state tracker maintaining the currently selected item UID, category, and title in the desktop UI so incoming camera captures and browser extensions automatically attach photos to the active collectible.
+4. **Cloud AI Identification (`GeminiAiService` / `JvmGeminiAiService.kt`)**: Native integration with Google Gemini AI (`gemini-2.5-flash` / user API key) providing automated item classification, issue year estimation, face value reading, and catalog number extraction.
+5. **REST API Endpoints**:
+   - `GET /api/status`: Returns server health, active port, LAN IP, and current active item metadata.
+   - `GET /api/active-item`: Retrieves detailed metadata of the active item in the UI.
+   - `GET /camera`: Serves the responsive mobile camera web interface.
+   - `POST /api/clip-image` / `POST /api/upload-photo`: Ingests an image (base64 or binary), stores it via `ImageRepository`, and fires `AppEventBus` image refresh events.
+   - `POST /api/visual-search`: Submits an image for native visual matching against the database.
+   - `POST /api/identify-stamp`: Calls Gemini AI vision models to identify the collectible.
+
 
 

@@ -35,7 +35,6 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -395,15 +394,19 @@ class CatalogViewModel(
             ) { searchState, _, _ -> searchState }.flatMapLatest { (scope, sortQuery) ->
                 reduce(CatalogAction.PageSet(0))
                 val effectiveQuery = scope.toEffectiveQuery()
+                var accumulated = emptyList<ReferenceItemModel>()
                 _state.map { it.currentPage }.distinctUntilChanged().map { page ->
                     val offset = page * pageSize
                     val newItems =
                         repository.searchReferenceItemsPaged(
                             effectiveQuery, pageSize, offset, scope.categoryId, sortQuery,
                         ).firstOrNull() ?: emptyList()
-                    Pair(page, newItems)
-                }.scan(emptyList<ReferenceItemModel>()) { acc, (page, newItems) ->
-                    if (page == 0) newItems else acc + newItems
+                    if (page == 0) {
+                        accumulated = newItems
+                    } else {
+                        accumulated = accumulated + newItems
+                    }
+                    accumulated
                 }
             }.collect { newItemsList ->
                 reduce(CatalogAction.ItemsUpdated(newItemsList))
@@ -512,7 +515,11 @@ class CatalogViewModel(
                 }
                 is CatalogAction.ActiveDatabaseNameUpdated -> {
                     resetScrollPositions()
-                    currentState.copy(activeDatabaseName = action.dbName)
+                    currentState.copy(
+                        activeDatabaseName = action.dbName,
+                        databaseTotalItems = null,
+                        items = null,
+                    )
                 }
                 is CatalogAction.DatabaseTotalItemsUpdated -> currentState.copy(databaseTotalItems = action.count)
                 is CatalogAction.TotalItemsUpdated -> currentState.copy(totalItems = action.count)

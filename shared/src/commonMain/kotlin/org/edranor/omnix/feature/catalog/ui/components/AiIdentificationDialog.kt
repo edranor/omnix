@@ -58,7 +58,6 @@ fun AiIdentificationDialog(
         }
 
     val defaultQuery = remember(data) { AiSearchQueryHelper.computeDefaultCatalogSearchQuery(data) }
-    val searchOptions = remember(data) { AiSearchQueryHelper.getSearchOptions(data) }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -205,6 +204,40 @@ fun AiIdentificationDialog(
                                             },
                                         )
                                     }
+                                    val cleanSeries = remember(data.series) { AiSearchQueryHelper.cleanSeries(data.series) }
+                                    if (cleanSeries.isNotBlank()) {
+                                        SuggestionChip(
+                                            onClick = {
+                                                val q = if (!data.country.isNullOrBlank()) "${data.country} $cleanSeries" else cleanSeries
+                                                onSearchInCatalog(q)
+                                                onDismiss()
+                                            },
+                                            label = { Text("Series: $cleanSeries", fontWeight = FontWeight.SemiBold) },
+                                            icon = {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Search,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(14.dp),
+                                                )
+                                            },
+                                        )
+                                    }
+                                    if (!data.year.isNullOrBlank() && !data.country.isNullOrBlank()) {
+                                        SuggestionChip(
+                                            onClick = {
+                                                onSearchInCatalog("${data.country} ${data.year}")
+                                                onDismiss()
+                                            },
+                                            label = { Text("${data.country} (${data.year})", fontWeight = FontWeight.Medium) },
+                                            icon = {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Search,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(14.dp),
+                                                )
+                                            },
+                                        )
+                                    }
                                     if (!data.color.isNullOrBlank()) {
                                         SuggestionChip(
                                             onClick = {},
@@ -264,63 +297,6 @@ fun AiIdentificationDialog(
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
-                            }
-                        }
-                    }
-
-                    // Search in Catalog by Attribute Section
-                    if (searchOptions.isNotEmpty()) {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors =
-                                CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f),
-                                ),
-                            shape = RoundedCornerShape(12.dp),
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Search,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                    Text(
-                                        text = "Search Catalog by Attribute",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary,
-                                    )
-                                }
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    for (option in searchOptions) {
-                                        SuggestionChip(
-                                            onClick = {
-                                                onSearchInCatalog(option.query)
-                                                onDismiss()
-                                            },
-                                            label = { Text(option.label, fontWeight = FontWeight.Medium) },
-                                            icon = {
-                                                Icon(
-                                                    imageVector = Icons.Outlined.Search,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(14.dp),
-                                                )
-                                            },
-                                        )
-                                    }
-                                }
                             }
                         }
                     }
