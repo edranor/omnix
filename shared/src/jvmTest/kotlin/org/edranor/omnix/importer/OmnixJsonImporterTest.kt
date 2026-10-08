@@ -812,4 +812,98 @@ class OmnixJsonImporterTest {
             assertNotNull(preItem)
             assertNull(preItem.sectionId)
         }
+
+    @Test
+    fun testImportJsonWithSetsAndSections() =
+        runTest {
+            CategoriesRepository(
+                database,
+                org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null),
+            ).ensureCategoryExists("stamps", "Stamps")
+
+            val setRepo = org.edranor.omnix.feature.catalog.data.CollectibleSetRepository(database)
+            val sectionRepo = org.edranor.omnix.feature.catalog.data.CatalogSectionRepositoryImpl(database)
+
+            val importerWithSets =
+                OmnixJsonImporter(
+                    CategoriesRepository(database, org.edranor.omnix.feature.inventory.domain.CategoryGradingDefaultsManager(null)),
+                    CountriesRepository(database),
+                    PublishersRepository(database),
+                    referenceItemsRepository,
+                    DataSourcesRepository(database),
+                    variantsRepository = variantsRepository,
+                    imageRepository = imageRepository,
+                    savedDatasetsRepository = savedDatasetsRepository,
+                    collectibleSetRepository = setRepo,
+                    catalogSectionRepository = sectionRepo,
+                )
+
+            val json =
+                """
+                {
+                  "source": "Omnix",
+                  "version": "1.0",
+                  "dbSchemaVersion": 1,
+                  "categoryName": "Stamps",
+                  "sections": [
+                    {
+                      "id": "sec_imported_1",
+                      "categoryId": "stamps",
+                      "name": "King George VI"
+                    }
+                  ],
+                  "items": [
+                    {
+                      "item": {
+                        "id": "stamp_import_1",
+                        "categoryId": "stamps",
+                        "title": "Coronation",
+                        "issueYear": 1937,
+                        "sectionId": "sec_imported_1",
+                        "details": {}
+                      }
+                    }
+                  ],
+                  "sets": [
+                    {
+                      "id": "set_imported_1",
+                      "categoryId": "stamps",
+                      "sectionId": "sec_imported_1",
+                      "name": "1937 Coronation",
+                      "memberItemIds": [
+                        {
+                          "referenceItemId": "stamp_import_1",
+                          "sequenceOrder": 0
+                        }
+                      ]
+                    }
+                  ]
+                }
+                """.trimIndent()
+
+            val result = importerWithSets.importJson(json)
+            assertEquals(1, result.importedCount)
+            assertTrue(result.errors.isEmpty())
+
+            // Verify section imported
+            val section = sectionRepo.getSectionById("sec_imported_1").first()
+            assertNotNull(section)
+            assertEquals("King George VI", section.name)
+
+            // Verify item imported
+            val item = referenceItemsRepository.getReferenceItemById("stamp_import_1").first()
+            assertNotNull(item)
+            assertEquals("Coronation", item.title)
+
+            // Verify set imported with isImported = true
+            val set = setRepo.getSetById("set_imported_1").first()
+            assertNotNull(set)
+            assertEquals("1937 Coronation", set.name)
+            assertTrue(set.isImported)
+
+            // Verify set members linked
+            val setItems = setRepo.getSetItems("set_imported_1").first()
+            assertEquals(1, setItems.size)
+            assertEquals("stamp_import_1", setItems[0].referenceItemId)
+        }
 }

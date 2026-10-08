@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.edranor.omnix.core.logging.OmnixLogger
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetItemModel
 import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
@@ -220,6 +221,13 @@ class SetsViewModel(
 
         /** Add multiple reference items to a set. */
         data class AddItemsToSet(val setId: String, val referenceItemIds: List<String>) : Intent
+
+        /** Merge two collectible sets into one. */
+        data class MergeSets(
+            val targetSetId: String,
+            val sourceSetId: String,
+            val preserveTargetMetadata: Boolean = true,
+        ) : Intent
 
         /** Dismiss the current status message dialog. */
         data object ClearStatusMessage : Intent
@@ -645,6 +653,7 @@ class SetsViewModel(
                 loadCandidateItems(intent.categoryId, intent.filterQuery, intent.sortQuery)
             }
             is Intent.AddItemsToSet -> addItemsToSet(intent.setId, intent.referenceItemIds)
+            is Intent.MergeSets -> mergeSets(intent.targetSetId, intent.sourceSetId, intent.preserveTargetMetadata)
             is Intent.ClearStatusMessage -> _state.update { it.copy(statusMessage = null) }
             is Intent.Refresh -> loadSets(_state.value.selectedCategoryId)
         }
@@ -1221,6 +1230,37 @@ class SetsViewModel(
                     it.copy(
                         isLoading = false,
                         appError = "Failed to add items to set: ${e.message}",
+                    )
+                }
+            }
+        }
+    }
+
+    private fun mergeSets(
+        targetSetId: String,
+        sourceSetId: String,
+        preserveTargetMetadata: Boolean,
+    ) {
+        viewModelScope.launch(defaultDispatcher) {
+            _state.update { it.copy(isLoading = true) }
+            try {
+                setRepository.mergeSets(targetSetId, sourceSetId, preserveTargetMetadata)
+                _state.update {
+                    it.copy(
+                        isLoading = false,
+                        statusMessage = "Sets merged successfully.",
+                    )
+                }
+                loadSets(_state.value.selectedCategoryId)
+                selectSet(targetSetId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                OmnixLogger.e("SetsViewModel", "Failed to merge sets: ${e.message}", e)
+                _state.update {
+                    it.copy(
+                        isLoading = false,
+                        appError = "Failed to merge sets: ${e.message}",
                     )
                 }
             }

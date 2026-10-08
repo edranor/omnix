@@ -18,11 +18,15 @@
 package org.edranor.omnix.exporter
 
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.edranor.omnix.domain.repository.DatabaseSettingsRepository
+import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
+import org.edranor.omnix.feature.catalog.domain.repository.CatalogSectionRepository
+import org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
@@ -45,6 +49,8 @@ import kotlin.io.encoding.ExperimentalEncodingApi
  * @property systemSettings Optional snapshot of system configuration key-values.
  * @property items Ordered collection of exported items.
  * @property datasets Optional list of saved dataset queries.
+ * @property sections Optional list of catalog section taxonomy definitions.
+ * @property sets Optional list of collectible set definitions and member links.
  */
 @Serializable
 data class OmnixExportData(
@@ -55,6 +61,38 @@ data class OmnixExportData(
     val systemSettings: Map<String, String>? = null,
     val items: List<OmnixExportItem> = emptyList(),
     val datasets: List<SavedDatasetExportModel>? = null,
+    val sections: List<CatalogSectionModel>? = null,
+    val sets: List<ExportCollectibleSetModel>? = null,
+)
+
+/**
+ * Serialized representation of a collectible set embedded in JSON exports.
+ */
+@Serializable
+data class ExportCollectibleSetModel(
+    val id: String,
+    val categoryId: String,
+    val countryId: String? = null,
+    val sectionId: String? = null,
+    val parentSetId: String? = null,
+    val name: String,
+    val code: String? = null,
+    val setType: String = "SERIES",
+    val description: String? = null,
+    val startYear: Long? = null,
+    val endYear: Long? = null,
+    val expectedItemsCount: Long? = null,
+    val isAutoDiscovered: Boolean = false,
+    val memberItemIds: List<ExportCollectibleSetMemberModel> = emptyList(),
+)
+
+/**
+ * Serialized membership link between a set and a catalog reference item.
+ */
+@Serializable
+data class ExportCollectibleSetMemberModel(
+    val referenceItemId: String,
+    val sequenceOrder: Long = 0L,
 )
 
 /**
@@ -129,9 +167,13 @@ class JsonExporter(
     private val referenceItemsRepository: ReferenceItemsRepository,
     imageRepository: ImageRepository? = null,
     savedDatasetsRepository: org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository? = null,
+    collectibleSetRepository: CollectibleSetRepository? = null,
+    catalogSectionRepository: CatalogSectionRepository? = null,
 ) {
     private val imageRepository: ImageRepository? = imageRepository
     private val savedDatasetsRepository: org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository? = savedDatasetsRepository
+    private val collectibleSetRepository: CollectibleSetRepository? = collectibleSetRepository
+    private val catalogSectionRepository: CatalogSectionRepository? = catalogSectionRepository
 
     /**
      * Exports reference items to a JSON string formatted for Omnix import.
@@ -140,6 +182,8 @@ class JsonExporter(
      * @param categoryId Unique identifier of the category being exported.
      * @param includeImages If `true`, encodes and embeds all linked images as Base-64.
      * @param datasetIds Optional set of dataset IDs to selectively export, or null for all.
+     * @param includeSets If `true`, serializes sets containing any of the exported items.
+     * @param includeSections If `true`, serializes section taxonomy definitions referenced by exported items or sets.
      * @return Formatted JSON string representing the export payload.
      */
     @OptIn(ExperimentalEncodingApi::class)
@@ -148,6 +192,8 @@ class JsonExporter(
         categoryId: String,
         includeImages: Boolean = true,
         datasetIds: Set<String>? = null,
+        includeSets: Boolean = true,
+        includeSections: Boolean = true,
     ): String {
         val categoryName = categoriesRepository.getAllCategories().first().find { it.id == categoryId }?.name ?: "Unknown"
 
@@ -176,6 +222,57 @@ class JsonExporter(
                 )
             }.takeIf { it.isNotEmpty() }
 
+        val exportedItemIds = items.map { it.id }.toSet()
+
+        val exportSets =
+            if (includeSets && collectibleSetRepository != null) {
+                val categorySets = collectibleSetRepository.getSetsByCategory(categoryId).firstOrNull() ?: emptyList()
+                val relevantSets = mutableListOf<ExportCollectibleSetModel>()
+                for (set in categorySets) {
+                    val setItems = collectibleSetRepository.getSetItems(set.id).firstOrNull() ?: emptyList()
+                    val matchingMembers = setItems.filter { it.referenceItemId in exportedItemIds }
+                    if (matchingMembers.isNotEmpty()) {
+                        relevantSets.add(
+                            ExportCollectibleSetModel(
+                                id = set.id,
+                                categoryId = set.categoryId,
+                                countryId = set.countryId,
+                                sectionId = set.sectionId,
+                                parentSetId = set.parentSetId,
+                                name = set.name,
+                                code = set.code,
+                                setType = set.setType,
+                                description = set.description,
+                                startYear = set.startYear,
+                                endYear = set.endYear,
+                                expectedItemsCount = set.expectedItemsCount,
+                                isAutoDiscovered = set.isAutoDiscovered,
+                                memberItemIds =
+                                    matchingMembers.map {
+                                        ExportCollectibleSetMemberModel(
+                                            referenceItemId = it.referenceItemId,
+                                            sequenceOrder = it.sequenceOrder,
+                                        )
+                                    },
+                            ),
+                        )
+                    }
+                }
+                relevantSets.takeIf { it.isNotEmpty() }
+            } else {
+                null
+            }
+
+        val exportSections =
+            if (includeSections && catalogSectionRepository != null) {
+                val referencedSectionIds =
+                    (items.mapNotNull { it.sectionId } + (exportSets?.mapNotNull { it.sectionId } ?: emptyList())).toSet()
+                val allCategorySections = catalogSectionRepository.getSectionsByCategory(categoryId).firstOrNull() ?: emptyList()
+                allCategorySections.filter { it.id in referencedSectionIds }.takeIf { it.isNotEmpty() }
+            } else {
+                null
+            }
+
         val exportData =
             OmnixExportData(
                 dbSchemaVersion = org.edranor.omnix.database.OmnixDatabase.Schema.version,
@@ -183,6 +280,8 @@ class JsonExporter(
                 systemSettings = if (settingsMap.isNotEmpty()) settingsMap else null,
                 items = exportItems,
                 datasets = exportDatasets,
+                sections = exportSections,
+                sets = exportSets,
             )
 
         val json =

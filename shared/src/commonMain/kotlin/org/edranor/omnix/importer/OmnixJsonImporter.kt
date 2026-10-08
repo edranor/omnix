@@ -17,10 +17,14 @@
 
 package org.edranor.omnix.importer
 
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.serialization.json.Json
 import org.edranor.omnix.core.logging.OmnixLogger
 import org.edranor.omnix.exporter.OmnixExportData
 import org.edranor.omnix.exporter.OmnixExportItem
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
+import org.edranor.omnix.feature.catalog.domain.repository.CatalogSectionRepository
+import org.edranor.omnix.feature.catalog.domain.repository.CollectibleSetRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ImageRepository
 import org.edranor.omnix.feature.catalog.domain.repository.PublishersRepository
 import org.edranor.omnix.feature.catalog.domain.repository.ReferenceItemsRepository
@@ -54,10 +58,14 @@ class OmnixJsonImporter(
     private val eventBus: org.edranor.omnix.core.events.OmnixEventBus? = null,
     private val appEventBus: org.edranor.omnix.core.eventbus.AppEventBus =
         org.edranor.omnix.data.repository.DatabaseSettingsEventBus.defaultInstance,
+    collectibleSetRepository: CollectibleSetRepository? = null,
+    catalogSectionRepository: CatalogSectionRepository? = null,
 ) {
     private val variantsRepository: VariantsRepository? = variantsRepository
     private val imageRepository: ImageRepository? = imageRepository
     private val savedDatasetsRepository: org.edranor.omnix.feature.catalog.domain.repository.SavedDatasetsRepository? = savedDatasetsRepository
+    private val collectibleSetRepository: CollectibleSetRepository? = collectibleSetRepository
+    private val catalogSectionRepository: CatalogSectionRepository? = catalogSectionRepository
 
     private val jsonParser = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 
@@ -112,7 +120,7 @@ class OmnixJsonImporter(
      * @return [ImportResult] containing count of imported items and any diagnostic errors.
      */
     @OptIn(ExperimentalEncodingApi::class)
-    @Suppress("LongMethod", "CyclomaticComplexMethod")
+    @Suppress("LongMethod", "CyclomaticComplexMethod", "NestedBlockDepth")
     suspend fun importExportData(
         exportData: OmnixExportData,
         notifyOnCompletion: Boolean = true,
@@ -168,6 +176,15 @@ class OmnixJsonImporter(
         var importedCount = 0
         val errors = mutableListOf<String>()
         val schemaCache = mutableMapOf<String, List<org.edranor.omnix.feature.catalog.domain.FieldDefinition>>()
+
+        exportData.sections?.forEach { sec ->
+            try {
+                catalogSectionRepository?.saveSection(sec)
+            } catch (e: Exception) {
+                OmnixLogger.e("OmnixJsonImporter", "Failed to import section '${sec.name}': ${e.message}", e)
+                errors.add("Failed to import section '${sec.name}': ${e.message}")
+            }
+        }
 
         referenceItemsRepository.transaction {
             for (exportItem in exportData.items) {
@@ -391,6 +408,50 @@ class OmnixJsonImporter(
             } catch (e: Exception) {
                 OmnixLogger.e("OmnixJsonImporter", "Failed to import dataset '${ds.name}': ${e.message}", e)
                 errors.add("Failed to import dataset '${ds.name}': ${e.message}")
+            }
+        }
+
+        exportData.sets?.forEach { setExport ->
+            try {
+                val existing = collectibleSetRepository?.getSetById(setExport.id)?.firstOrNull()
+                val setId =
+                    if (existing != null) {
+                        existing.id
+                    } else {
+                        collectibleSetRepository?.saveSet(
+                            CollectibleSetModel(
+                                id = setExport.id,
+                                categoryId = setExport.categoryId,
+                                countryId = setExport.countryId,
+                                sectionId = setExport.sectionId,
+                                parentSetId = setExport.parentSetId,
+                                name = setExport.name,
+                                code = setExport.code,
+                                setType = setExport.setType,
+                                description = setExport.description,
+                                startYear = setExport.startYear,
+                                endYear = setExport.endYear,
+                                expectedItemsCount = setExport.expectedItemsCount,
+                                isAutoDiscovered = setExport.isAutoDiscovered,
+                                isImported = true,
+                            ),
+                        ) ?: setExport.id
+                    }
+
+                setExport.memberItemIds.forEach { member ->
+                    try {
+                        collectibleSetRepository?.addItemToSet(
+                            setId = setId,
+                            referenceItemId = member.referenceItemId,
+                            sequenceOrder = member.sequenceOrder,
+                        )
+                    } catch (e: Exception) {
+                        // Ignore individual item association errors
+                    }
+                }
+            } catch (e: Exception) {
+                OmnixLogger.e("OmnixJsonImporter", "Failed to import set '${setExport.name}': ${e.message}", e)
+                errors.add("Failed to import set '${setExport.name}': ${e.message}")
             }
         }
 

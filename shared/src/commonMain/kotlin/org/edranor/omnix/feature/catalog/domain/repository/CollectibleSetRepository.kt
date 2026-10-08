@@ -69,6 +69,22 @@ interface CollectibleSetRepository {
     suspend fun deleteSet(id: String)
 
     /**
+     * Merges two collectible sets into one.
+     * All reference items from [sourceSetId] are transferred to [targetSetId], avoiding duplicate items.
+     * Child sub-sets are reassigned to [targetSetId].
+     * [sourceSetId] is then deleted.
+     *
+     * @param targetSetId ID of the surviving target set.
+     * @param sourceSetId ID of the set being merged and deleted.
+     * @param preserveTargetMetadata If true, target set's metadata is preserved. If false, source set's metadata is used.
+     */
+    suspend fun mergeSets(
+        targetSetId: String,
+        sourceSetId: String,
+        preserveTargetMetadata: Boolean = true,
+    )
+
+    /**
      * Observes member reference items and their inventory ownership status for a set.
      *
      * @param setId Set identifier.

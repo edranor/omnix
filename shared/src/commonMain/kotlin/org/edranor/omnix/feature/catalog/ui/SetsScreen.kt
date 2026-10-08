@@ -41,6 +41,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.List
+import androidx.compose.material.icons.automirrored.outlined.MergeType
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.Add
@@ -86,6 +87,7 @@ import org.edranor.omnix.feature.catalog.ui.dialogs.AddItemsToSetDialog
 import org.edranor.omnix.feature.catalog.ui.dialogs.AddValuationDialog
 import org.edranor.omnix.feature.catalog.ui.dialogs.DiscoveryQueueDialog
 import org.edranor.omnix.feature.catalog.ui.dialogs.EditSetDialog
+import org.edranor.omnix.feature.catalog.ui.dialogs.MergeSetDialog
 import org.edranor.omnix.feature.catalog.ui.dialogs.SetMembersDialog
 import org.edranor.omnix.ui.components.CategorySelectorChip
 import org.edranor.omnix.ui.components.CountrySelectorChip
@@ -114,6 +116,7 @@ fun SetsScreen(
 ) {
     val state by viewModel.state.collectAsState()
     var editingSection by remember { mutableStateOf<CatalogSectionModel?>(null) }
+    var setForMerging by remember { mutableStateOf<CollectibleSetModel?>(null) }
     val onLoadImageBlob: suspend (String) -> ByteArray? =
         remember(viewModel) {
             { id -> viewModel.loadImageBlob(id) }
@@ -310,6 +313,7 @@ fun SetsScreen(
                                         onViewInCatalog = onViewInCatalog,
                                         onViewInInventory = onViewInInventory,
                                         onEdit = { viewModel.onIntent(SetsViewModel.Intent.SetEditingSet(completenessResult.set)) },
+                                        onMerge = { setForMerging = completenessResult.set },
                                         onDelete = { setToDelete = completenessResult.set },
                                     )
                                 }
@@ -326,6 +330,7 @@ fun SetsScreen(
                                 onViewInCatalog = onViewInCatalog,
                                 onViewInInventory = onViewInInventory,
                                 onEdit = { viewModel.onIntent(SetsViewModel.Intent.SetEditingSet(completenessResult.set)) },
+                                onMerge = { setForMerging = completenessResult.set },
                                 onDelete = { setToDelete = completenessResult.set },
                             )
                         }
@@ -530,6 +535,25 @@ fun SetsScreen(
                     },
                 )
             }
+
+            if (setForMerging != null) {
+                val source = setForMerging!!
+                MergeSetDialog(
+                    sourceSet = source,
+                    allSets = state.allSets.map { it.set },
+                    onDismissRequest = { setForMerging = null },
+                    onConfirmMerge = { targetSetId, sourceSetId, preserveTargetMetadata ->
+                        viewModel.onIntent(
+                            SetsViewModel.Intent.MergeSets(
+                                targetSetId = targetSetId,
+                                sourceSetId = sourceSetId,
+                                preserveTargetMetadata = preserveTargetMetadata,
+                            ),
+                        )
+                        setForMerging = null
+                    },
+                )
+            }
         }
     }
 }
@@ -542,6 +566,7 @@ private fun SetCard(
     onViewInCatalog: ((CollectibleSetModel) -> Unit)? = null,
     onViewInInventory: ((CollectibleSetModel) -> Unit)? = null,
     onEdit: (() -> Unit)? = null,
+    onMerge: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
 ) {
     val set = result.set
@@ -563,11 +588,41 @@ private fun SetCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f, fill = false)) {
-                Text(
-                    text = if (isChild) "↳ ${set.name}" else set.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = if (isChild) "↳ ${set.name}" else set.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    if (set.isImported) {
+                        Surface(
+                            shape = RoundedCornerShape(4.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                        ) {
+                            Text(
+                                text = "Imported",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                            )
+                        }
+                    } else if (set.isAutoDiscovered) {
+                        Surface(
+                            shape = RoundedCornerShape(4.dp),
+                            color = MaterialTheme.colorScheme.tertiaryContainer,
+                        ) {
+                            Text(
+                                text = "Auto",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                            )
+                        }
+                    }
+                }
                 Spacer(Modifier.height(2.dp))
                 val subtitle =
                     buildList {
@@ -657,6 +712,19 @@ private fun SetCard(
                         Icon(
                             imageVector = Icons.Outlined.Edit,
                             contentDescription = "Edit Set",
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                if (onMerge != null) {
+                    IconButton(
+                        onClick = onMerge,
+                        modifier = Modifier.size(32.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.MergeType,
+                            contentDescription = "Merge Set",
                             modifier = Modifier.size(18.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

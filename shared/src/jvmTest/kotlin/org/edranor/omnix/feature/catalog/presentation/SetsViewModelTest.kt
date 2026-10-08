@@ -822,4 +822,43 @@ class SetsViewModelTest {
             assertEquals(1, state.sets.size)
             assertEquals("Arms", state.sets[0].set.name)
         }
+
+    @Test
+    fun testMergeSetsIntent() =
+        runTest {
+            val set1 =
+                CollectibleSetModel(
+                    id = "set_vm_target",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    name = "Target Set",
+                )
+            val set2 =
+                CollectibleSetModel(
+                    id = "set_vm_source",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    name = "Source Set",
+                    isImported = true,
+                )
+
+            viewModel.onIntent(SetsViewModel.Intent.SaveSet(set1, itemIds = listOf("item_1")))
+            viewModel.onIntent(SetsViewModel.Intent.SaveSet(set2, itemIds = listOf("item_2")))
+
+            assertEquals(2, viewModel.state.value.sets.size)
+
+            viewModel.onIntent(
+                SetsViewModel.Intent.MergeSets(
+                    targetSetId = "set_vm_target",
+                    sourceSetId = "set_vm_source",
+                    preserveTargetMetadata = true,
+                ),
+            )
+
+            val updatedSets = viewModel.state.value.sets
+            assertEquals(1, updatedSets.size)
+            assertEquals("set_vm_target", updatedSets[0].set.id)
+            assertEquals("Target Set", updatedSets[0].set.name)
+            assertEquals(2L, updatedSets[0].set.memberItemsCount)
+        }
 }

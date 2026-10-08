@@ -53,6 +53,8 @@ class ExportUseCases(
      * @param sortQueryStr Sort order expression.
      * @param includeImages Whether to embed binary images as base64 strings.
      * @param datasetIds Optional set of dataset IDs to selectively export, or null for all.
+     * @param includeSets Whether to include sets relevant to exported items.
+     * @param includeSections Whether to include section definitions.
      * @return Generated JSON text, or null if exporter is unavailable.
      */
     suspend fun exportJson(
@@ -61,8 +63,17 @@ class ExportUseCases(
         sortQueryStr: String,
         includeImages: Boolean = true,
         datasetIds: Set<String>? = null,
+        includeSets: Boolean = true,
+        includeSections: Boolean = true,
     ): String? {
         val allItems = getAllItemsForExport(categoryId, query, sortQueryStr)
-        return jsonExporter?.exportJson(allItems, categoryId, includeImages, datasetIds)
+        return jsonExporter?.exportJson(
+            items = allItems,
+            categoryId = categoryId,
+            includeImages = includeImages,
+            datasetIds = datasetIds,
+            includeSets = includeSets,
+            includeSections = includeSections,
+        )
     }
 }

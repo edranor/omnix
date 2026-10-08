@@ -1525,6 +1525,7 @@ class ReferenceItemsRepositoryTest {
                 end_year = 1840,
                 expected_items_count = 1,
                 is_auto_discovered = 0,
+                is_imported = 0,
                 parent_set_id = null,
             )
 
@@ -1541,6 +1542,7 @@ class ReferenceItemsRepositoryTest {
                 end_year = 1887,
                 expected_items_count = 1,
                 is_auto_discovered = 0,
+                is_imported = 0,
                 parent_set_id = null,
             )
 
@@ -1637,6 +1639,7 @@ class ReferenceItemsRepositoryTest {
                 end_year = 1913,
                 expected_items_count = null,
                 is_auto_discovered = 0,
+                is_imported = 0,
                 parent_set_id = null,
             )
 
@@ -1653,6 +1656,7 @@ class ReferenceItemsRepositoryTest {
                 end_year = 1913,
                 expected_items_count = null,
                 is_auto_discovered = 0,
+                is_imported = 0,
                 parent_set_id = "set_parent_definitives",
             )
 

@@ -68,6 +68,8 @@ fun ExportDialog(
     var selectedFormat by remember { mutableStateOf(ExportFormat.CSV) }
     var includeImages by remember { mutableStateOf(true) }
     var includeSavedFilters by remember { mutableStateOf(true) }
+    var includeRelevantSets by remember { mutableStateOf(true) }
+    var includeSectionDefinitions by remember { mutableStateOf(true) }
     var categoryTotalCount by remember { mutableStateOf<Long?>(null) }
 
     LaunchedEffect(activeCategoryId) {
@@ -259,6 +261,34 @@ fun ExportDialog(
                         )
                     }
 
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(
+                            checked = includeRelevantSets,
+                            onCheckedChange = { includeRelevantSets = it },
+                        )
+                        Text(
+                            text = "Include Relevant Sets",
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(
+                            checked = includeSectionDefinitions,
+                            onCheckedChange = { includeSectionDefinitions = it },
+                        )
+                        Text(
+                            text = "Include Section Definitions",
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
+
                     if (includeImages) {
                         Text(
                             text = "Note: Ensure you have the right to distribute any copyrighted images included in this export.",
@@ -290,6 +320,8 @@ fun ExportDialog(
                                     includeImages = includeImages,
                                     datasetIds = targetDatasetIds,
                                     query = exportQuery,
+                                    includeSets = includeRelevantSets,
+                                    includeSections = includeSectionDefinitions,
                                 )
                             } else {
                                 viewModel.exportCsv(query = exportQuery)

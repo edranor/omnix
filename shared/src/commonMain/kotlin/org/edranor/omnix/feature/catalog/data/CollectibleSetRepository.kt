@@ -105,6 +105,7 @@ class CollectibleSetRepositoryImpl(
                     end_year = set.endYear,
                     expected_items_count = set.expectedItemsCount,
                     is_auto_discovered = if (set.isAutoDiscovered) 1L else 0L,
+                    is_imported = if (set.isImported) 1L else 0L,
                     id = id,
                 )
             } else {
@@ -121,6 +122,7 @@ class CollectibleSetRepositoryImpl(
                     end_year = set.endYear,
                     expected_items_count = set.expectedItemsCount,
                     is_auto_discovered = if (set.isAutoDiscovered) 1L else 0L,
+                    is_imported = if (set.isImported) 1L else 0L,
                 )
             }
             if (set.sectionId != null) {
@@ -140,6 +142,100 @@ class CollectibleSetRepositoryImpl(
                 queries.deleteCollectibleSet(id)
             }
         }
+
+    override suspend fun mergeSets(
+        targetSetId: String,
+        sourceSetId: String,
+        preserveTargetMetadata: Boolean,
+    ) = withContext(dispatcher) {
+        if (targetSetId == sourceSetId) return@withContext
+        database.transaction {
+            val targetSet = queries.getCollectibleSetById(targetSetId).executeAsOneOrNull() ?: return@transaction
+            val sourceSet = queries.getCollectibleSetById(sourceSetId).executeAsOneOrNull() ?: return@transaction
+
+            val targetItems = queries.getCollectibleSetItems(targetSetId).executeAsList()
+            val targetItemIds = targetItems.map { it.reference_item_id }.toSet()
+            val sourceItems = queries.getCollectibleSetItems(sourceSetId).executeAsList()
+
+            var maxSeq = targetItems.maxOfOrNull { it.sequence_order } ?: 0L
+
+            for (item in sourceItems) {
+                if (item.reference_item_id !in targetItemIds) {
+                    maxSeq++
+                    queries.insertCollectibleSetItem(
+                        set_id = targetSetId,
+                        reference_item_id = item.reference_item_id,
+                        sequence_order = maxSeq,
+                    )
+                }
+            }
+
+            if (!preserveTargetMetadata) {
+                queries.updateCollectibleSet(
+                    category_id = targetSet.category_id,
+                    country_id = sourceSet.country_id ?: targetSet.country_id,
+                    parent_set_id = sourceSet.parent_set_id ?: targetSet.parent_set_id,
+                    name = sourceSet.name,
+                    code = sourceSet.code ?: targetSet.code,
+                    set_type = sourceSet.set_type,
+                    description = sourceSet.description ?: targetSet.description,
+                    start_year = sourceSet.start_year ?: targetSet.start_year,
+                    end_year = sourceSet.end_year ?: targetSet.end_year,
+                    expected_items_count =
+                        maxOf(
+                            targetSet.expected_items_count ?: 0L,
+                            sourceSet.expected_items_count ?: 0L,
+                        ).takeIf { it > 0 },
+                    is_auto_discovered = 0L,
+                    is_imported = targetSet.is_imported,
+                    id = targetSetId,
+                )
+            } else {
+                val totalItems = (targetItemIds + sourceItems.map { it.reference_item_id }).size.toLong()
+                val expectedCount = maxOf(targetSet.expected_items_count ?: 0L, sourceSet.expected_items_count ?: 0L, totalItems)
+                if (expectedCount > (targetSet.expected_items_count ?: 0L)) {
+                    queries.updateCollectibleSet(
+                        category_id = targetSet.category_id,
+                        country_id = targetSet.country_id,
+                        parent_set_id = targetSet.parent_set_id,
+                        name = targetSet.name,
+                        code = targetSet.code,
+                        set_type = targetSet.set_type,
+                        description = targetSet.description,
+                        start_year = targetSet.start_year,
+                        end_year = targetSet.end_year,
+                        expected_items_count = expectedCount,
+                        is_auto_discovered = 0L,
+                        is_imported = targetSet.is_imported,
+                        id = targetSetId,
+                    )
+                }
+            }
+
+            val childSubSets = queries.getCollectibleSubSetsByParentId(sourceSetId).executeAsList()
+            for (child in childSubSets) {
+                queries.updateCollectibleSet(
+                    category_id = child.category_id,
+                    country_id = child.country_id,
+                    parent_set_id = targetSetId,
+                    name = child.name,
+                    code = child.code,
+                    set_type = child.set_type,
+                    description = child.description,
+                    start_year = child.start_year,
+                    end_year = child.end_year,
+                    expected_items_count = child.expected_items_count,
+                    is_auto_discovered = child.is_auto_discovered,
+                    is_imported = child.is_imported,
+                    id = child.id,
+                )
+            }
+
+            queries.clearCollectibleSetItems(sourceSetId)
+            queries.deleteValuationsForSet(sourceSetId)
+            queries.deleteCollectibleSet(sourceSetId)
+        }
+    }
 
     override fun getSetItems(setId: String): Flow<List<CollectibleSetItemModel>> =
         queries.getCollectibleSetItems(setId)
@@ -283,6 +379,7 @@ class CollectibleSetRepositoryImpl(
                     end_year = newSet.endYear,
                     expected_items_count = newSet.expectedItemsCount,
                     is_auto_discovered = 1L,
+                    is_imported = 0L,
                     parent_set_id = newSet.parentSetId,
                 )
                 confirmedItemIds.forEachIndexed { index, itemId ->
@@ -327,6 +424,7 @@ class CollectibleSetRepositoryImpl(
                         end_year = newSet.endYear,
                         expected_items_count = newSet.expectedItemsCount,
                         is_auto_discovered = 1L,
+                        is_imported = 0L,
                         parent_set_id = newSet.parentSetId,
                     )
                     confirmedItemIds.forEachIndexed { index, itemId ->
@@ -394,6 +492,7 @@ private fun Collectible_set_view.toDomainModel() =
         endYear = end_year,
         expectedItemsCount = expected_items_count,
         isAutoDiscovered = is_auto_discovered == 1L,
+        isImported = is_imported == 1L,
         createdAt = created_at,
         categoryName = category_name,
         categoryCode = category_code,

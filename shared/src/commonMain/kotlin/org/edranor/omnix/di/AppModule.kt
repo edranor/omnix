@@ -69,7 +69,20 @@ import org.koin.dsl.module
 val appModule =
     module {
         factory { org.edranor.omnix.exporter.CsvExporter(get(), get(), get(), get(), get()) }
-        factory { org.edranor.omnix.exporter.JsonExporter(get(), get(), get(), get(), get(), get(), get(), getOrNull()) }
+        factory {
+            org.edranor.omnix.exporter.JsonExporter(
+                get(),
+                get(),
+                get(),
+                get(),
+                get(),
+                get(),
+                getOrNull(),
+                getOrNull(),
+                getOrNull(),
+                getOrNull(),
+            )
+        }
         factory {
             org.edranor.omnix.feature.catalog.domain.usecase.ExportUseCases(
                 get(),
@@ -301,6 +314,8 @@ val appModule =
                 certificationServicesRepository = getOrNull(),
                 savedDatasetsRepository = getOrNull(),
                 appEventBus = get(),
+                collectibleSetRepository = getOrNull(),
+                catalogSectionRepository = getOrNull(),
             )
         }
         factory {

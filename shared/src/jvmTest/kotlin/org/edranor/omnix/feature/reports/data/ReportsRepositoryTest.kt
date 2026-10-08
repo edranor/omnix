@@ -408,6 +408,7 @@ class ReportsRepositoryTest {
                 end_year = 1935L,
                 expected_items_count = 4L,
                 is_auto_discovered = 0L,
+                is_imported = 0L,
                 parent_set_id = null,
             )
 

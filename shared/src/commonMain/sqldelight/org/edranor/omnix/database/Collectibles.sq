@@ -2053,6 +2053,7 @@ CREATE TABLE collectible_set (
     end_year INTEGER,
     expected_items_count INTEGER CHECK (expected_items_count IS NULL OR expected_items_count >= 0),
     is_auto_discovered INTEGER NOT NULL DEFAULT 0 CHECK (is_auto_discovered IN (0, 1)),
+    is_imported INTEGER NOT NULL DEFAULT 0 CHECK (is_imported IN (0, 1)),
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
     CHECK (start_year IS NULL OR end_year IS NULL OR start_year <= end_year)
 );
@@ -2102,6 +2103,7 @@ SELECT
     cs.end_year,
     cs.expected_items_count,
     cs.is_auto_discovered,
+    cs.is_imported,
     cs.created_at,
     cat.name AS category_name,
     cat.code AS category_code,
@@ -2372,13 +2374,14 @@ WHERE id = ?;
 insertCollectibleSet:
 INSERT INTO collectible_set (
     id, category_id, country_id, parent_set_id, name, code, set_type, description,
-    start_year, end_year, expected_items_count, is_auto_discovered
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    start_year, end_year, expected_items_count, is_auto_discovered, is_imported
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 updateCollectibleSet:
 UPDATE collectible_set
 SET category_id = ?, country_id = ?, parent_set_id = ?, name = ?, code = ?, set_type = ?,
-    description = ?, start_year = ?, end_year = ?, expected_items_count = ?, is_auto_discovered = ?
+    description = ?, start_year = ?, end_year = ?, expected_items_count = ?, is_auto_discovered = ?,
+    is_imported = ?
 WHERE id = ?;
 
 getCollectibleSubSetsByParentId:

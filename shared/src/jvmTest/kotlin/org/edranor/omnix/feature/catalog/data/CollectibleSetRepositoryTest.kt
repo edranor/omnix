@@ -1171,4 +1171,142 @@ class CollectibleSetRepositoryTest {
             val adoptedItem = referenceItemsRepository.getReferenceItemById("stamp_new_no_section").first()
             assertEquals("sec_adopt_target", adoptedItem?.sectionId)
         }
+
+    @Test
+    fun testMergeSetsPreservingTargetMetadata() =
+        runTest {
+            val targetSet =
+                CollectibleSetModel(
+                    id = "set_target",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    name = "1937 Definitives",
+                    description = "Target set description",
+                    expectedItemsCount = 2,
+                    isImported = false,
+                )
+            val sourceSet =
+                CollectibleSetModel(
+                    id = "set_source",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    name = "1937 Issues",
+                    description = "Source set description",
+                    expectedItemsCount = 3,
+                    isImported = true,
+                )
+            val childSubSet =
+                CollectibleSetModel(
+                    id = "set_child",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    parentSetId = "set_source",
+                    name = "1937 Booklets",
+                )
+
+            repository.saveSet(targetSet)
+            repository.saveSet(sourceSet)
+            repository.saveSet(childSubSet)
+
+            repository.setItems("set_target", listOf("item_1"))
+            repository.setItems("set_source", listOf("item_1", "item_2"))
+
+            repository.mergeSets("set_target", "set_source", preserveTargetMetadata = true)
+
+            // Check target set
+            val mergedTarget = repository.getSetById("set_target").first()
+            assertNotNull(mergedTarget)
+            assertEquals("1937 Definitives", mergedTarget.name)
+            assertEquals("Target set description", mergedTarget.description)
+            assertFalse(mergedTarget.isImported)
+
+            val mergedItems = repository.getSetItems("set_target").first()
+            assertEquals(2, mergedItems.size)
+            val itemIds = mergedItems.map { it.referenceItemId }
+            assertTrue(itemIds.contains("item_1"))
+            assertTrue(itemIds.contains("item_2"))
+
+            // Check source set deleted
+            val deletedSource = repository.getSetById("set_source").first()
+            assertNull(deletedSource)
+            val sourceItems = repository.getSetItems("set_source").first()
+            assertTrue(sourceItems.isEmpty())
+
+            // Check child subset reparented
+            val reparentedChild = repository.getSetById("set_child").first()
+            assertNotNull(reparentedChild)
+            assertEquals("set_target", reparentedChild.parentSetId)
+        }
+
+    @Test
+    fun testMergeSetsPreservingSourceMetadata() =
+        runTest {
+            val targetSet =
+                CollectibleSetModel(
+                    id = "set_target_meta",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    name = "Target Name",
+                    description = "Target description",
+                    expectedItemsCount = 1,
+                )
+            val sourceSet =
+                CollectibleSetModel(
+                    id = "set_source_meta",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    name = "Source Adopted Name",
+                    description = "Source adopted description",
+                    expectedItemsCount = 5,
+                )
+
+            repository.saveSet(targetSet)
+            repository.saveSet(sourceSet)
+
+            repository.setItems("set_target_meta", listOf("item_1"))
+            repository.setItems("set_source_meta", listOf("item_2"))
+
+            repository.mergeSets("set_target_meta", "set_source_meta", preserveTargetMetadata = false)
+
+            val mergedTarget = repository.getSetById("set_target_meta").first()
+            assertNotNull(mergedTarget)
+            assertEquals("Source Adopted Name", mergedTarget.name)
+            assertEquals("Source adopted description", mergedTarget.description)
+
+            val mergedItems = repository.getSetItems("set_target_meta").first()
+            assertEquals(2, mergedItems.size)
+            assertNull(repository.getSetById("set_source_meta").first())
+        }
+
+    @Test
+    fun testSetModelIsImportedFlag() =
+        runTest {
+            val importedSet =
+                CollectibleSetModel(
+                    id = "set_imported_flag",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    name = "Imported Set Test",
+                    isImported = true,
+                )
+            repository.saveSet(importedSet)
+
+            val fetched = repository.getSetById("set_imported_flag").first()
+            assertNotNull(fetched)
+            assertTrue(fetched.isImported)
+
+            val nonImportedSet =
+                CollectibleSetModel(
+                    id = "set_local_flag",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    name = "Local Set Test",
+                    isImported = false,
+                )
+            repository.saveSet(nonImportedSet)
+
+            val fetchedLocal = repository.getSetById("set_local_flag").first()
+            assertNotNull(fetchedLocal)
+            assertFalse(fetchedLocal.isImported)
+        }
 }

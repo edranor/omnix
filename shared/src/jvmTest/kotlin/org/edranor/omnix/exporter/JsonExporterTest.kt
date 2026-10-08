@@ -23,7 +23,9 @@ import app.cash.sqldelight.db.SqlDriver
 import kotlinx.coroutines.test.runTest
 import org.edranor.omnix.database.OmnixDatabase
 import org.edranor.omnix.feature.catalog.data.PublishersRepository
+import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.catalog.domain.CategoryId
+import org.edranor.omnix.feature.catalog.domain.CollectibleSetModel
 import org.edranor.omnix.feature.catalog.domain.DataSourceId
 import org.edranor.omnix.feature.catalog.domain.DenominationId
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
@@ -203,5 +205,166 @@ class JsonExporterTest {
             assertFalse(jsonEmptyDatasets.contains("\"datasets\": ["))
             assertFalse(jsonEmptyDatasets.contains("\"19th Century\""))
             assertFalse(jsonEmptyDatasets.contains("\"20th Century\""))
+        }
+
+    @Test
+    fun testExportJsonWithRelevantSetsAndSections() =
+        runTest {
+            val catId = categoriesRepository.ensureCategoryExists("stamps", "Stamps", null)
+            val sectionRepo = org.edranor.omnix.feature.catalog.data.CatalogSectionRepositoryImpl(database)
+            val setRepo = org.edranor.omnix.feature.catalog.data.CollectibleSetRepository(database)
+
+            sectionRepo.saveSection(
+                CatalogSectionModel(
+                    id = "sec_kgvi",
+                    categoryId = catId,
+                    name = "King George VI",
+                ),
+            )
+
+            val item1 =
+                ReferenceItemModel(
+                    id = "item_1",
+                    categoryId = CategoryId("stamps"),
+                    title = "1937 1/2d",
+                    issueYear = 1937,
+                    sectionId = "sec_kgvi",
+                    details = emptyMap(),
+                )
+            val item2 =
+                ReferenceItemModel(
+                    id = "item_2",
+                    categoryId = CategoryId("stamps"),
+                    title = "1937 1d",
+                    issueYear = 1937,
+                    sectionId = "sec_kgvi",
+                    details = emptyMap(),
+                )
+            val item3 =
+                ReferenceItemModel(
+                    id = "item_3",
+                    categoryId = CategoryId("stamps"),
+                    title = "1953 2d",
+                    issueYear = 1953,
+                    details = emptyMap(),
+                )
+
+            referenceItemsRepository.insertReferenceItem(item1)
+            referenceItemsRepository.insertReferenceItem(item2)
+            referenceItemsRepository.insertReferenceItem(item3)
+
+            setRepo.saveSet(
+                CollectibleSetModel(
+                    id = "set_coronation",
+                    categoryId = catId,
+                    sectionId = "sec_kgvi",
+                    name = "1937 Coronation",
+                ),
+            )
+            setRepo.setItems("set_coronation", listOf("item_1", "item_2"))
+
+            setRepo.saveSet(
+                CollectibleSetModel(
+                    id = "set_unrelated",
+                    categoryId = catId,
+                    name = "1953 Coronation",
+                ),
+            )
+            setRepo.setItems("set_unrelated", listOf("item_3"))
+
+            val exporterWithSets =
+                JsonExporter(
+                    categoriesRepository,
+                    CountriesRepository(database),
+                    DataSourcesRepository(database),
+                    PublishersRepository(database),
+                    org.edranor.omnix.data.repository.DatabaseSettingsRepository(database),
+                    referenceItemsRepository,
+                    imageRepository = imageRepository,
+                    collectibleSetRepository = setRepo,
+                    catalogSectionRepository = sectionRepo,
+                )
+
+            // Export ONLY item_1
+            val json =
+                exporterWithSets.exportJson(
+                    items = listOf(item1),
+                    categoryId = catId,
+                    includeSets = true,
+                    includeSections = true,
+                )
+
+            // Relevant set should be present, unrelated set should NOT be present
+            assertTrue(json.contains("\"sets\": ["))
+            assertTrue(json.contains("\"1937 Coronation\""))
+            assertFalse(json.contains("\"1953 Coronation\""))
+
+            // Within the exported set, only item_1 should be in memberItemIds (not item_2)
+            assertTrue(json.contains("\"referenceItemId\": \"item_1\""))
+            assertFalse(json.contains("\"referenceItemId\": \"item_2\""))
+
+            // Referenced section should be present
+            assertTrue(json.contains("\"sections\": ["))
+            assertTrue(json.contains("\"King George VI\""))
+        }
+
+    @Test
+    fun testExportJsonWithoutSetsAndSections() =
+        runTest {
+            val catId = categoriesRepository.ensureCategoryExists("stamps", "Stamps", null)
+            val sectionRepo = org.edranor.omnix.feature.catalog.data.CatalogSectionRepositoryImpl(database)
+            val setRepo = org.edranor.omnix.feature.catalog.data.CollectibleSetRepository(database)
+
+            sectionRepo.saveSection(
+                CatalogSectionModel(
+                    id = "sec_kgvi",
+                    categoryId = catId,
+                    name = "King George VI",
+                ),
+            )
+
+            val item1 =
+                ReferenceItemModel(
+                    id = "item_1",
+                    categoryId = CategoryId("stamps"),
+                    title = "1937 1/2d",
+                    issueYear = 1937,
+                    sectionId = "sec_kgvi",
+                    details = emptyMap(),
+                )
+            referenceItemsRepository.insertReferenceItem(item1)
+            setRepo.saveSet(
+                CollectibleSetModel(
+                    id = "set_coronation",
+                    categoryId = catId,
+                    sectionId = "sec_kgvi",
+                    name = "1937 Coronation",
+                ),
+            )
+            setRepo.setItems("set_coronation", listOf("item_1"))
+
+            val exporterWithSets =
+                JsonExporter(
+                    categoriesRepository,
+                    CountriesRepository(database),
+                    DataSourcesRepository(database),
+                    PublishersRepository(database),
+                    org.edranor.omnix.data.repository.DatabaseSettingsRepository(database),
+                    referenceItemsRepository,
+                    imageRepository = imageRepository,
+                    collectibleSetRepository = setRepo,
+                    catalogSectionRepository = sectionRepo,
+                )
+
+            val json =
+                exporterWithSets.exportJson(
+                    items = listOf(item1),
+                    categoryId = catId,
+                    includeSets = false,
+                    includeSections = false,
+                )
+
+            assertFalse(json.contains("\"sets\": ["))
+            assertFalse(json.contains("\"sections\": ["))
         }
 }

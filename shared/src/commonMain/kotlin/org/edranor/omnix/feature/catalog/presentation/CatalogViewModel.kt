@@ -1107,10 +1107,20 @@ class CatalogViewModel(
         includeImages: Boolean = true,
         datasetIds: Set<String>? = null,
         query: String? = null,
+        includeSets: Boolean = true,
+        includeSections: Boolean = true,
     ): String? {
         val catId = _state.value.activeCategoryId ?: return null
         val effectiveQuery = query ?: getEffectiveSearchQuery()
-        return exportUseCases?.exportJson(catId, effectiveQuery, _state.value.sortQuery, includeImages, datasetIds)
+        return exportUseCases?.exportJson(
+            categoryId = catId,
+            query = effectiveQuery,
+            sortQueryStr = _state.value.sortQuery,
+            includeImages = includeImages,
+            datasetIds = datasetIds,
+            includeSets = includeSets,
+            includeSections = includeSections,
+        )
     }
 
     private fun handleSaveImage(

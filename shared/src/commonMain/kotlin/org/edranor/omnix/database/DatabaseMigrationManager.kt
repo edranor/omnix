@@ -50,6 +50,40 @@ class DatabaseMigrationManager {
         }
 
         ensureSystemReportsSeeded(driver)
+        ensureCollectibleSetImportedColumn(driver)
+    }
+
+    private fun ensureCollectibleSetImportedColumn(driver: SqlDriver) {
+        try {
+            val hasColumn =
+                driver.executeQuery(
+                    identifier = null,
+                    sql = "PRAGMA table_info(collectible_set);",
+                    mapper = { cursor ->
+                        var found = false
+                        while (cursor.next().value) {
+                            val colName = cursor.getString(1)
+                            if (colName.equals("is_imported", ignoreCase = true)) {
+                                found = true
+                                break
+                            }
+                        }
+                        QueryResult.Value(found)
+                    },
+                    parameters = 0,
+                    binders = null,
+                ).value
+
+            if (!hasColumn) {
+                driver.execute(
+                    null,
+                    "ALTER TABLE collectible_set ADD COLUMN is_imported INTEGER NOT NULL DEFAULT 0 CHECK (is_imported IN (0, 1));",
+                    0,
+                )
+            }
+        } catch (_: Exception) {
+            // Table may not exist yet or running in constrained environment
+        }
     }
 
     private fun getCurrentVersion(driver: SqlDriver): Long =
