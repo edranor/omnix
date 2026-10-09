@@ -1201,6 +1201,22 @@ getReferenceItemsCount:
 SELECT COUNT(*) FROM reference_item
 WHERE (:categoryId IS NULL OR category_id = :categoryId);
 
+getReferenceItemCountsByCountry:
+SELECT 
+    COALESCE(ri.country_id, sec.country_id) AS country_id, 
+    COUNT(*) AS item_count
+FROM reference_item ri
+LEFT JOIN catalog_section sec ON ri.section_id = sec.id
+WHERE (:categoryId IS NULL OR ri.category_id = :categoryId)
+GROUP BY COALESCE(ri.country_id, sec.country_id);
+
+getReferenceItemCountsBySection:
+SELECT section_id, COUNT(*) AS item_count
+FROM reference_item
+WHERE (:categoryId IS NULL OR category_id = :categoryId)
+  AND section_id IS NOT NULL
+GROUP BY section_id;
+
 searchReferenceItemsPaged:
 SELECT *
 FROM reference_item_view

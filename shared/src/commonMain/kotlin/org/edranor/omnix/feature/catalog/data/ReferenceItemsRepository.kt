@@ -216,6 +216,24 @@ class ReferenceItemsRepositoryImpl(
             .mapToOne(dispatcher)
     }
 
+    override fun getItemCountsByCountry(categoryId: String?): Flow<Map<String?, Long>> {
+        return queries.getReferenceItemCountsByCountry(categoryId)
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list ->
+                list.associate { it.country_id to it.item_count }
+            }
+    }
+
+    override fun getItemCountsBySection(categoryId: String?): Flow<Map<String, Long>> {
+        return queries.getReferenceItemCountsBySection(categoryId)
+            .asFlow()
+            .mapToList(dispatcher)
+            .map { list ->
+                list.filter { it.section_id != null }.associate { it.section_id!! to it.item_count }
+            }
+    }
+
     override fun searchReferenceItemsCount(
         query: String,
         categoryId: String?,

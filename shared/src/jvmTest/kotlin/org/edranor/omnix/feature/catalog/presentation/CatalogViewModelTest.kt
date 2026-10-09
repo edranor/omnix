@@ -1278,4 +1278,47 @@ class CatalogViewModelTest {
             assertEquals(null, viewModel.state.value.selectedSetId)
             assertEquals("", viewModel.state.value.searchQuery)
         }
+
+    @Test
+    fun testSelectCountryAndSection_updatesCountryAndSectionAtomically() =
+        runTest(testDispatcher) {
+            val viewModel =
+                CatalogViewModel(
+                    repository = repository,
+                    categoriesRepository = categoriesRepository,
+                    settingsRepository = settingsRepository,
+                    coreSchemaManager =
+                        org.edranor.omnix.feature.catalog.domain.CoreSchemaManager(
+                            databaseSettingsRepository,
+                            settingsRepository,
+                        ),
+                    variantsRepository = variantsRepository,
+                    imageRepository = imageRepository,
+                )
+            advanceUntilIdle()
+
+            val country = org.edranor.omnix.feature.referencedata.domain.CountryModel(id = "gb", name = "Great Britain")
+            val section =
+                org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(
+                    id = "sec-1",
+                    categoryId = "cat-1",
+                    countryId = "gb",
+                    name = "Queen Elizabeth II",
+                )
+
+            viewModel.selectCountryAndSection(country, section)
+            advanceUntilIdle()
+
+            assertEquals("gb", viewModel.state.value.selectedCountryId)
+            assertEquals("sec-1", viewModel.state.value.selectedSectionId)
+            assertNull(viewModel.state.value.selectedCountryGroupId)
+            assertNull(viewModel.state.value.selectedSetId)
+
+            // Select all (null, null)
+            viewModel.selectCountryAndSection(null, null)
+            advanceUntilIdle()
+
+            assertNull(viewModel.state.value.selectedCountryId)
+            assertNull(viewModel.state.value.selectedSectionId)
+        }
 }

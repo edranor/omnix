@@ -377,7 +377,7 @@ class CatalogTopAppBarTest {
     }
 
     @Test
-    fun testCatalogTopAppBar_hidesCategoryAndCountry_whenSingleItem_butDisplaysSectionAndSet() {
+    fun testCatalogTopAppBar_hidesCategoryAndCountryAndSection_butDisplaysSet() {
         val sampleCategory =
             CategoryModel(id = "cat-1", name = "Stamps", code = "stamps", schemaDefinition = "[]", defaultCatalogId = null)
         val sampleCountry =
@@ -423,8 +423,46 @@ class CatalogTopAppBarTest {
 
         composeTestRule.onNodeWithText("Catalog").assertIsDisplayed()
         composeTestRule.onNodeWithText("Great Britain").assertDoesNotExist()
-        composeTestRule.onNodeWithText("KGVI").assertIsDisplayed()
+        composeTestRule.onNodeWithText("KGVI").assertDoesNotExist()
         composeTestRule.onNodeWithText("1935 Jubilee").assertIsDisplayed()
+    }
+
+    @Test
+    fun testCatalogTopAppBar_rendersSidebarToggle_whenCallbackProvided() {
+        var toggled = false
+        composeTestRule.setContent {
+            CatalogTopAppBar(
+                categories = emptyList(),
+                activeCategoryId = null,
+                savedDatasets = emptyList(),
+                searchQuery = "",
+                sortQuery = "",
+                layoutMode = LayoutMode.TABLE,
+                totalCount = 0L,
+                showSettingsPanel = false,
+                showSearchBar = false,
+                showSortBar = false,
+                onOpenDrawer = {},
+                onQuickSwitch = {},
+                onSetActiveCategory = {},
+                onSetSearchQuery = {},
+                onSetSortQuery = {},
+                onSetLayoutMode = {},
+                onShowManageDatasetsDialog = {},
+                onShowSaveDatasetDialog = {},
+                onShowBulkDeleteDialog = {},
+                onSetShowSettingsPanel = {},
+                onSetShowSearchBar = {},
+                onSetShowSortBar = {},
+                onExportCsvClick = {},
+                onToggleSidebar = { toggled = true },
+                isSidebarActive = true,
+            )
+        }
+
+        composeTestRule.onNodeWithContentDescription("Hide Sections sidebar").assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription("Hide Sections sidebar").performClick()
+        assertTrue(toggled)
     }
 
     @Test

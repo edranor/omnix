@@ -1,0 +1,612 @@
+/*
+ * Copyright (C) 2026 Robert Scott
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package org.edranor.omnix.feature.catalog.ui.components
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ViewSidebar
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Clear
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
+import org.edranor.omnix.feature.referencedata.domain.CountryGroupModel
+import org.edranor.omnix.feature.referencedata.domain.CountryModel
+import org.edranor.omnix.ui.components.formatSectionYears
+
+/**
+ * Hierarchical tree navigation sidebar for the catalog screen, organizing
+ * catalog items by Country Group -> Country -> Section / Era.
+ *
+ * Provides desktop-class master-detail navigation with fast tree filtering
+ * and responsive collapsible layout.
+ */
+@Composable
+fun CatalogNavigationSidebar(
+    countries: List<CountryModel>,
+    countryGroups: List<CountryGroupModel>,
+    selectedCountryId: String?,
+    selectedCountryGroupId: String?,
+    selectedSectionId: String?,
+    allSections: List<CatalogSectionModel>,
+    totalItemsCount: Long,
+    itemCountsByCountry: Map<String?, Long>,
+    itemCountsBySection: Map<String, Long>,
+    onSelectAll: () -> Unit,
+    onSelectCountry: (CountryModel) -> Unit,
+    onSelectCountryGroup: (CountryGroupModel) -> Unit,
+    onSelectSection: (CountryModel?, CatalogSectionModel) -> Unit,
+    modifier: Modifier = Modifier,
+    onCloseSidebar: (() -> Unit)? = null,
+) {
+    val expandedCountries = remember { mutableStateMapOf<String, Boolean>() }
+    val expandedGroups = remember { mutableStateMapOf<String, Boolean>() }
+    var filterQuery by remember { mutableStateOf("") }
+    val trimmedFilter = filterQuery.trim()
+    val isSearching = trimmedFilter.isNotBlank()
+
+    // Filter countries that have items (or show all if no item counts exist yet)
+    val visibleCountries =
+        remember(countries, itemCountsByCountry) {
+            val hasCounts = itemCountsByCountry.isNotEmpty()
+            countries
+                .filter { country -> !hasCounts || (itemCountsByCountry[country.id] ?: 0L) > 0L }
+                .sortedBy { it.displayName?.takeIf { d -> d.isNotBlank() } ?: it.name }
+        }
+
+    val unassignedItemsCount = itemCountsByCountry[null] ?: 0L
+
+    // Filter country groups that contain member countries with items
+    val visibleCountryGroups =
+        remember(countryGroups, visibleCountries) {
+            countryGroups.filter { group ->
+                val memberSet = group.memberCountryIds.toSet()
+                visibleCountries.any { it.id in memberSet }
+            }.sortedBy { it.displayName?.takeIf { d -> d.isNotBlank() } ?: it.name }
+        }
+
+    val allGroupedCountryIds =
+        remember(visibleCountryGroups) {
+            visibleCountryGroups.flatMap { it.memberCountryIds }.toSet()
+        }
+
+    val ungroupedCountries =
+        remember(visibleCountries, allGroupedCountryIds, visibleCountryGroups) {
+            if (visibleCountryGroups.isEmpty()) {
+                visibleCountries
+            } else {
+                visibleCountries.filter { it.id !in allGroupedCountryIds }
+            }
+        }
+
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        modifier = modifier.fillMaxHeight(),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxHeight().padding(horizontal = 8.dp, vertical = 6.dp),
+        ) {
+            // Header: Title and optional close button
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.ViewSidebar,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = "Sections",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                if (onCloseSidebar != null) {
+                    IconButton(
+                        onClick = onCloseSidebar,
+                        modifier = Modifier.size(28.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.ChevronLeft,
+                            contentDescription = "Collapse sidebar",
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
+
+            // Quick Search / Filter Input
+            OutlinedTextField(
+                value = filterQuery,
+                onValueChange = { filterQuery = it },
+                placeholder = { Text("Filter tree...", style = MaterialTheme.typography.bodySmall) },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Outlined.Search,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                trailingIcon = {
+                    if (filterQuery.isNotBlank()) {
+                        IconButton(
+                            onClick = { filterQuery = "" },
+                            modifier = Modifier.size(20.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Clear,
+                                contentDescription = "Clear search",
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(8.dp),
+                textStyle = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 4.dp),
+            )
+
+            Spacer(Modifier.height(2.dp))
+
+            // Navigation Tree List
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                // Root: "All Items"
+                val showAllItems = !isSearching || "All Items".contains(trimmedFilter, ignoreCase = true)
+                if (showAllItems) {
+                    val isAllSelected = selectedCountryId == null && selectedCountryGroupId == null && selectedSectionId == null
+                    item(key = "__all_items__") {
+                        CatalogTreeItemRow(
+                            title = "All Items",
+                            icon = Icons.Outlined.FolderOpen,
+                            count = totalItemsCount,
+                            isSelected = isAllSelected,
+                            indentLevel = 0,
+                            onClick = onSelectAll,
+                        )
+                    }
+
+                    item(key = "__divider__") {
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                    }
+                }
+
+                // Render Country Groups
+                visibleCountryGroups.forEach { group ->
+                    val memberSet = group.memberCountryIds.toSet()
+                    val groupCountries = visibleCountries.filter { it.id in memberSet }
+                    val groupItemsCount = groupCountries.sumOf { itemCountsByCountry[it.id] ?: 0L }
+
+                    val groupMatchesSelf =
+                        !isSearching ||
+                            group.name.contains(trimmedFilter, ignoreCase = true) ||
+                            (group.displayName?.contains(trimmedFilter, ignoreCase = true) == true) ||
+                            (group.code?.contains(trimmedFilter, ignoreCase = true) == true)
+
+                    val visibleGroupCountries =
+                        if (!isSearching || groupMatchesSelf) {
+                            groupCountries
+                        } else {
+                            groupCountries.filter { country ->
+                                matchesCatalogCountry(country, trimmedFilter, allSections)
+                            }
+                        }
+
+                    if (visibleGroupCountries.isNotEmpty() || groupMatchesSelf) {
+                        val isGroupExpanded =
+                            if (isSearching) {
+                                true
+                            } else {
+                                expandedGroups[group.id] ?: (selectedCountryGroupId == group.id || (selectedCountryId != null && memberSet.contains(selectedCountryId)))
+                            }
+
+                        val isGroupSelected = selectedCountryGroupId == group.id && selectedCountryId == null && selectedSectionId == null
+
+                        item(key = "group_${group.id}") {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                CatalogTreeItemRow(
+                                    title = group.displayName?.takeIf { it.isNotBlank() } ?: group.name,
+                                    icon = Icons.Outlined.Language,
+                                    count = groupItemsCount,
+                                    isSelected = isGroupSelected,
+                                    indentLevel = 0,
+                                    hasChildren = visibleGroupCountries.isNotEmpty(),
+                                    isExpanded = isGroupExpanded,
+                                    onToggleExpand = {
+                                        expandedGroups[group.id] = !isGroupExpanded
+                                    },
+                                    onClick = {
+                                        onSelectCountryGroup(group)
+                                    },
+                                )
+
+                                if (isGroupExpanded) {
+                                    visibleGroupCountries.forEach { country ->
+                                        val countryCount = itemCountsByCountry[country.id] ?: 0L
+                                        val countrySections =
+                                            allSections.filter { it.countryId == country.id || it.appliesToAllCountries }
+                                                .sortedWith(compareBy({ it.sortOrder }, { it.startYear ?: Long.MAX_VALUE }, { it.name }))
+                                        val isCountryExpanded =
+                                            if (isSearching) {
+                                                true
+                                            } else {
+                                                expandedCountries[country.id] ?: (selectedCountryId == country.id)
+                                            }
+
+                                        CatalogCountryTreeBranch(
+                                            country = country,
+                                            countryCount = countryCount,
+                                            countrySections = countrySections,
+                                            itemCountsBySection = itemCountsBySection,
+                                            selectedCountryId = selectedCountryId,
+                                            selectedSectionId = selectedSectionId,
+                                            isExpanded = isCountryExpanded,
+                                            onToggleExpand = {
+                                                expandedCountries[country.id] = !isCountryExpanded
+                                            },
+                                            onSelectCountry = onSelectCountry,
+                                            onSelectSection = onSelectSection,
+                                            indentLevel = 1,
+                                            filterQuery = filterQuery,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Render Ungrouped Countries
+                val visibleUngroupedCountries =
+                    if (!isSearching) {
+                        ungroupedCountries
+                    } else {
+                        ungroupedCountries.filter { country ->
+                            matchesCatalogCountry(country, trimmedFilter, allSections)
+                        }
+                    }
+
+                visibleUngroupedCountries.forEach { country ->
+                    val countryCount = itemCountsByCountry[country.id] ?: 0L
+                    val countrySections =
+                        allSections.filter { it.countryId == country.id || it.appliesToAllCountries }
+                            .sortedWith(compareBy({ it.sortOrder }, { it.startYear ?: Long.MAX_VALUE }, { it.name }))
+                    val isCountryExpanded =
+                        if (isSearching) {
+                            true
+                        } else {
+                            expandedCountries[country.id] ?: (selectedCountryId == country.id)
+                        }
+
+                    item(key = "country_${country.id}") {
+                        CatalogCountryTreeBranch(
+                            country = country,
+                            countryCount = countryCount,
+                            countrySections = countrySections,
+                            itemCountsBySection = itemCountsBySection,
+                            selectedCountryId = selectedCountryId,
+                            selectedSectionId = selectedSectionId,
+                            isExpanded = isCountryExpanded,
+                            onToggleExpand = {
+                                expandedCountries[country.id] = !isCountryExpanded
+                            },
+                            onSelectCountry = onSelectCountry,
+                            onSelectSection = onSelectSection,
+                            indentLevel = 0,
+                            filterQuery = filterQuery,
+                        )
+                    }
+                }
+
+                // Unassigned Items Branch
+                if (unassignedItemsCount > 0L) {
+                    val unassignedTitle = "Other / Universal Items"
+                    val showUnassigned =
+                        !isSearching || unassignedTitle.contains(trimmedFilter, ignoreCase = true)
+
+                    if (showUnassigned) {
+                        val isUniversalSelected = selectedCountryId == null && selectedCountryGroupId == null && selectedSectionId != null
+                        item(key = "__unassigned_items__") {
+                            CatalogTreeItemRow(
+                                title = unassignedTitle,
+                                icon = Icons.Outlined.Folder,
+                                count = unassignedItemsCount,
+                                isSelected = isUniversalSelected,
+                                indentLevel = 0,
+                                onClick = { onSelectCountry(CountryModel(id = "", name = "Universal")) },
+                            )
+                        }
+                    }
+                }
+
+                val hasAnyMatches =
+                    showAllItems ||
+                        visibleCountryGroups.isNotEmpty() ||
+                        visibleUngroupedCountries.isNotEmpty() ||
+                        unassignedItemsCount > 0L
+                if (isSearching && !hasAnyMatches) {
+                    item(key = "__no_matches__") {
+                        Box(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = "No matching sections",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Checks whether a country or any of its sections match the filter string.
+ */
+private fun matchesCatalogCountry(
+    country: CountryModel,
+    filter: String,
+    allSections: List<CatalogSectionModel>,
+): Boolean {
+    if (filter.isBlank()) return true
+    if (country.name.contains(filter, ignoreCase = true)) return true
+    if (country.displayName?.contains(filter, ignoreCase = true) == true) return true
+    if (country.code?.contains(filter, ignoreCase = true) == true) return true
+    val cSections = allSections.filter { it.countryId == country.id || it.appliesToAllCountries }
+    return cSections.any { sec ->
+        val title = sec.displayName?.takeIf { it.isNotBlank() } ?: sec.name
+        val years = formatSectionYears(sec)
+        title.contains(filter, ignoreCase = true) || years.contains(filter, ignoreCase = true)
+    }
+}
+
+/**
+ * Sub-branch of the tree rendering a Country and its nested Catalog Sections.
+ */
+@Composable
+private fun CatalogCountryTreeBranch(
+    country: CountryModel,
+    countryCount: Long,
+    countrySections: List<CatalogSectionModel>,
+    itemCountsBySection: Map<String, Long>,
+    selectedCountryId: String?,
+    selectedSectionId: String?,
+    isExpanded: Boolean,
+    onToggleExpand: () -> Unit,
+    onSelectCountry: (CountryModel) -> Unit,
+    onSelectSection: (CountryModel, CatalogSectionModel) -> Unit,
+    indentLevel: Int,
+    filterQuery: String,
+) {
+    val isSearching = filterQuery.isNotBlank()
+    val isCountrySelected = selectedCountryId == country.id && selectedSectionId == null
+
+    val visibleSections =
+        if (!isSearching) {
+            countrySections
+        } else {
+            countrySections.filter { sec ->
+                val title = sec.displayName?.takeIf { it.isNotBlank() } ?: sec.name
+                val years = formatSectionYears(sec)
+                title.contains(filterQuery, ignoreCase = true) || years.contains(filterQuery, ignoreCase = true)
+            }
+        }
+
+    val hasChildren = visibleSections.isNotEmpty()
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        CatalogTreeItemRow(
+            title = country.displayName?.takeIf { it.isNotBlank() } ?: country.name,
+            icon = Icons.Outlined.Public,
+            count = countryCount,
+            isSelected = isCountrySelected,
+            indentLevel = indentLevel,
+            hasChildren = hasChildren,
+            isExpanded = isExpanded,
+            onToggleExpand = onToggleExpand,
+            onClick = { onSelectCountry(country) },
+        )
+
+        if (isExpanded && hasChildren) {
+            visibleSections.forEach { section ->
+                val sectionCount = itemCountsBySection[section.id] ?: 0L
+                val isSectionSelected = selectedCountryId == country.id && selectedSectionId == section.id
+                val sectionYears = formatSectionYears(section)
+                val fullSectionTitle =
+                    if (sectionYears.isNotBlank()) {
+                        "${section.displayName?.takeIf { it.isNotBlank() } ?: section.name} ($sectionYears)"
+                    } else {
+                        section.displayName?.takeIf { it.isNotBlank() } ?: section.name
+                    }
+
+                CatalogTreeItemRow(
+                    title = fullSectionTitle,
+                    icon = Icons.Outlined.Folder,
+                    count = sectionCount,
+                    isSelected = isSectionSelected,
+                    indentLevel = indentLevel + 1,
+                    hasChildren = false,
+                    isExpanded = false,
+                    onClick = { onSelectSection(country, section) },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Reusable row item for tree navigation nodes.
+ */
+@Composable
+private fun CatalogTreeItemRow(
+    title: String,
+    icon: ImageVector,
+    count: Long? = null,
+    isSelected: Boolean,
+    indentLevel: Int = 0,
+    hasChildren: Boolean = false,
+    isExpanded: Boolean = false,
+    onToggleExpand: (() -> Unit)? = null,
+    onClick: () -> Unit,
+) {
+    val indentPadding = (indentLevel * 14).dp
+    val backgroundColor =
+        if (isSelected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surface
+        }
+    val contentColor =
+        if (isSelected) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        }
+
+    Surface(
+        color = backgroundColor,
+        shape = RoundedCornerShape(6.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(start = indentPadding)
+                .clip(RoundedCornerShape(6.dp))
+                .clickable(onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                modifier = Modifier.weight(1f, fill = false),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (hasChildren && onToggleExpand != null) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .size(20.dp)
+                                .clickable(onClick = onToggleExpand),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = if (isExpanded) Icons.Outlined.ExpandMore else Icons.Outlined.ChevronRight,
+                            contentDescription = if (isExpanded) "Collapse" else "Expand",
+                            modifier = Modifier.size(16.dp),
+                            tint = contentColor.copy(alpha = 0.7f),
+                        )
+                    }
+                } else {
+                    Spacer(Modifier.width(20.dp))
+                }
+
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = if (isSelected) MaterialTheme.colorScheme.primary else contentColor.copy(alpha = 0.8f),
+                )
+
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = contentColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            if (count != null) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color =
+                        if (isSelected) {
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                        },
+                    modifier = Modifier.padding(start = 6.dp),
+                ) {
+                    Text(
+                        text = count.toString(),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Medium,
+                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
+            }
+        }
+    }
+}

@@ -10,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ViewSidebar
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ImageSearch
 import androidx.compose.material.icons.filled.MoreVert
@@ -58,10 +59,8 @@ import org.edranor.omnix.feature.catalog.ui.WishlistAddIcon
 import org.edranor.omnix.feature.referencedata.domain.CategoryModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.ui.components.CategorySelectorChip
-import org.edranor.omnix.ui.components.CountrySelectorChip
 import org.edranor.omnix.ui.components.DatasetSelectorChip
 import org.edranor.omnix.ui.components.OmnixDropdownMenu
-import org.edranor.omnix.ui.components.SectionSelectorChip
 import org.edranor.omnix.ui.components.SetSelectorChip
 import org.edranor.omnix.ui.components.table.LayoutMode
 import org.jetbrains.compose.resources.stringResource
@@ -118,6 +117,8 @@ fun CatalogTopAppBar(
     onBack: (() -> Unit)? = null,
     onLaunchVisualSearch: (() -> Unit)? = null,
     onLaunchAiStampSearch: (() -> Unit)? = null,
+    onToggleSidebar: (() -> Unit)? = null,
+    isSidebarActive: Boolean = false,
 ) {
     TopAppBar(
         title = {
@@ -142,33 +143,6 @@ fun CatalogTopAppBar(
                     )
                 }
 
-                if (countries.size + countryGroups.size > 1) {
-                    CountrySelectorChip(
-                        countries = countries,
-                        countryGroups = countryGroups,
-                        selectedCountryId = selectedCountryId,
-                        selectedCountryGroupId = selectedCountryGroupId,
-                        onSelectCountry = onSelectCountry,
-                        onSelectCountryGroup = onSelectCountryGroup,
-                    )
-                }
-
-                if (catalogSections.isNotEmpty()) {
-                    val activeCat = categories.find { it.id == activeCategoryId }
-                    val activeCatName = activeCat?.displayName?.takeIf { it.isNotBlank() } ?: activeCat?.name
-                    SectionSelectorChip(
-                        catalogSections = catalogSections,
-                        selectedSectionId = selectedSectionId,
-                        selectedCountryId = selectedCountryId,
-                        categoryId = activeCategoryId,
-                        categoryName = activeCatName,
-                        countries = countries,
-                        countryGroups = countryGroups,
-                        onSelectSection = onSelectSection,
-                        onSaveSection = onSaveSection,
-                    )
-                }
-
                 if (collectibleSets.isNotEmpty()) {
                     SetSelectorChip(
                         collectibleSets = collectibleSets,
@@ -188,25 +162,36 @@ fun CatalogTopAppBar(
             }
         },
         navigationIcon = {
-            if (onBack != null) {
-                TooltipBox(
-                    positionProvider =
-                        TooltipDefaults.rememberTooltipPositionProvider(
-                            positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
-                        ),
-                    tooltip = { PlainTooltip { Text("Back") } },
-                    state = rememberTooltipState(),
-                ) {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = "Back",
-                        )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (onBack != null) {
+                    TooltipBox(
+                        positionProvider =
+                            TooltipDefaults.rememberTooltipPositionProvider(
+                                positioning = androidx.compose.material3.TooltipAnchorPosition.Above,
+                            ),
+                        tooltip = { PlainTooltip { Text("Back") } },
+                        state = rememberTooltipState(),
+                    ) {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = "Back",
+                            )
+                        }
+                    }
+                } else {
+                    IconButton(onClick = onOpenDrawer) {
+                        Text(stringResource(Res.string.str_1), style = MaterialTheme.typography.titleLarge)
                     }
                 }
-            } else {
-                IconButton(onClick = onOpenDrawer) {
-                    Text(stringResource(Res.string.str_1), style = MaterialTheme.typography.titleLarge)
+                if (onToggleSidebar != null) {
+                    IconButton(onClick = onToggleSidebar) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ViewSidebar,
+                            contentDescription = if (isSidebarActive) "Hide Sections sidebar" else "Show Sections sidebar",
+                            tint = if (isSidebarActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         },

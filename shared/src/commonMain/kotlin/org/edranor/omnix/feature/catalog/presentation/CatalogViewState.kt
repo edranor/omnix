@@ -33,6 +33,9 @@ import org.edranor.omnix.feature.referencedata.domain.CountryModel
  * @property selectedSectionId Active catalog section identifier filter, or null for all sections.
  * @property selectedSetId Active collectible set identifier filter, or null for all sets.
  * @property catalogSections Available catalog sections for the active category and country.
+ * @property allSections All catalog sections across all countries for the active category.
+ * @property itemCountsByCountry Item counts mapped by country ID (or null for unassigned).
+ * @property itemCountsBySection Item counts mapped by section ID.
  * @property countries Available countries for filtering.
  * @property countryGroups Available country groups for filtering.
  */
@@ -61,6 +64,9 @@ data class CatalogViewState(
     val selectedSectionId: String? = null,
     val selectedSetId: String? = null,
     val catalogSections: List<CatalogSectionModel> = emptyList(),
+    val allSections: List<CatalogSectionModel> = emptyList(),
+    val itemCountsByCountry: Map<String?, Long> = emptyMap(),
+    val itemCountsBySection: Map<String, Long> = emptyMap(),
     val countries: List<CountryModel> = emptyList(),
     val countryGroups: List<org.edranor.omnix.feature.referencedata.domain.CountryGroupModel> = emptyList(),
 )

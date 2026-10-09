@@ -16,6 +16,8 @@
  */
 
 package org.edranor.omnix.feature.catalog.ui
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -23,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ViewSidebar
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ImageSearch
@@ -44,6 +47,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -57,15 +61,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
 import omnix.shared.generated.resources.*
 import org.edranor.omnix.feature.catalog.presentation.CatalogIntent
 import org.edranor.omnix.feature.catalog.presentation.CatalogLayoutViewModel
 import org.edranor.omnix.feature.catalog.presentation.CatalogViewModel
+import org.edranor.omnix.feature.catalog.ui.components.CatalogNavigationSidebar
 import org.edranor.omnix.feature.catalog.ui.components.CatalogSettingsSidePanel
 import org.edranor.omnix.feature.catalog.ui.components.MobileCameraDialog
 import org.edranor.omnix.feature.catalog.ui.dialogs.*
@@ -276,727 +284,878 @@ fun CatalogScreen(
             cardColumnAbbreviations
         }
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        snackbarHost = {
-            SnackbarHost(snackbarHostState) { data ->
-                Snackbar(
-                    snackbarData = data,
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    shape = MaterialTheme.shapes.medium,
+    var isSidebarVisible by remember { mutableStateOf(true) }
+    var isDrawerOpen by remember { mutableStateOf(false) }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val isWideScreen = maxWidth >= 720.dp
+
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            snackbarHost = {
+                SnackbarHost(snackbarHostState) { data ->
+                    Snackbar(
+                        snackbarData = data,
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        shape = MaterialTheme.shapes.medium,
+                    )
+                }
+            },
+            bottomBar = {
+                org.edranor.omnix.feature.catalog.ui.components.CatalogBottomAppBar(
+                    savedDatasets = savedDatasets,
+                    searchQuery = searchQuery,
+                    categories = categories,
+                    activeCategoryId = activeCategoryId,
+                    activeDatabaseName = activeDatabaseName,
+                    totalCount = totalCount,
+                    databaseTotalItems = databaseTotalItems ?: 0L,
+                    runningToolName = state.runningToolName,
+                    collectibleSets = collectibleSets,
+                    selectedSetId = state.selectedSetId,
+                    countries = state.countries,
+                    countryGroups = state.countryGroups,
+                    selectedCountryId = state.selectedCountryId,
+                    selectedCountryGroupId = state.selectedCountryGroupId,
+                    catalogSections = state.catalogSections,
+                    selectedSectionId = state.selectedSectionId,
                 )
-            }
-        },
-        bottomBar = {
-            org.edranor.omnix.feature.catalog.ui.components.CatalogBottomAppBar(
-                savedDatasets = savedDatasets,
-                searchQuery = searchQuery,
-                categories = categories,
-                activeCategoryId = activeCategoryId,
-                activeDatabaseName = activeDatabaseName,
-                totalCount = totalCount,
-                databaseTotalItems = databaseTotalItems ?: 0L,
-                runningToolName = state.runningToolName,
-                collectibleSets = collectibleSets,
-                selectedSetId = state.selectedSetId,
-                countries = state.countries,
-                countryGroups = state.countryGroups,
-                selectedCountryId = state.selectedCountryId,
-                selectedCountryGroupId = state.selectedCountryGroupId,
-                catalogSections = state.catalogSections,
-                selectedSectionId = state.selectedSectionId,
-            )
-        },
-        topBar = {
-            org.edranor.omnix.feature.catalog.ui.components.CatalogTopAppBar(
-                categories = categories,
-                activeCategoryId = activeCategoryId,
-                savedDatasets = savedDatasets,
-                searchQuery = searchQuery,
-                sortQuery = sortQuery,
-                layoutMode = layoutMode,
-                totalCount = totalCount,
-                showSettingsPanel = showSettingsPanel,
-                showSearchBar = showSearchBar,
-                showSortBar = showSortBar,
-                onOpenDrawer = onOpenDrawer,
-                onQuickSwitch = onQuickSwitch,
-                onSetActiveCategory = {
-                    viewModel.processIntent(
-                        org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetActiveCategory(it),
-                    )
-                },
-                onSetSearchQuery = {
-                    viewModel.processIntent(
-                        org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSearchQuery(it),
-                    )
-                },
-                onSetSortQuery = { viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSortQuery(it)) },
-                onSetLayoutMode = { layoutViewModel.layoutManager.setLayoutMode(it) },
-                onShowManageDatasetsDialog = { showManageDatasetsDialog = true },
-                onShowSaveDatasetDialog = { showSaveDatasetDialog = true },
-                onShowBulkDeleteDialog = { showBulkDeleteDialog = true },
-                onShowBulkAddToInventoryDialog = { showBulkAddToInventoryDialog = true },
-                onShowBulkAddToWishlistDialog = { showBulkAddToWishlistDialog = true },
-                onShowBulkAddToSetDialog = { addToSetItemIds = (items ?: emptyList()).map { it.id } },
-                onSetShowSettingsPanel = {
-                    showSettingsPanel = it
-                    if (it) {
-                        showSearchBar = false
-                        showSortBar = false
-                    }
-                },
-                onSetShowSearchBar = {
-                    showSearchBar = it
-                    if (it) showSettingsPanel = false
-                },
-                onSetShowSortBar = {
-                    showSortBar = it
-                    if (it) showSettingsPanel = false
-                },
-                onExportCsvClick = {
-                    coroutineScope.launch {
-                        val csvContent = viewModel.exportCsv()
-                        if (csvContent != null) {
-                            val catName = categories.find { it.id == activeCategoryId }?.name ?: "export"
-                            val timestamp = org.edranor.omnix.core.utils.getFormattedTimestamp()
-                            val nonCascadingQuery = org.edranor.omnix.ui.components.removeCascadingFilters(searchQuery)
-                            val currentDataset =
-                                savedDatasets.find {
-                                    it.queryString == nonCascadingQuery && nonCascadingQuery.isNotEmpty()
-                                }
-                            val fileName =
-                                if (currentDataset != null) {
-                                    val sanitizedDatasetName =
-                                        currentDataset.name
-                                            .replace(" ", "__")
-                                            .replace(Regex("[^a-zA-Z0-9_-]"), "_")
-                                    "omnix_${catName.lowercase()}_${sanitizedDatasetName}_$timestamp.csv"
-                                } else {
-                                    "omnix_${catName.lowercase()}_$timestamp.csv"
-                                }
-                            onExportCsvRequested(csvContent, fileName)
+            },
+            topBar = {
+                org.edranor.omnix.feature.catalog.ui.components.CatalogTopAppBar(
+                    categories = categories,
+                    activeCategoryId = activeCategoryId,
+                    savedDatasets = savedDatasets,
+                    searchQuery = searchQuery,
+                    sortQuery = sortQuery,
+                    layoutMode = layoutMode,
+                    totalCount = totalCount,
+                    showSettingsPanel = showSettingsPanel,
+                    showSearchBar = showSearchBar,
+                    showSortBar = showSortBar,
+                    onOpenDrawer = onOpenDrawer,
+                    onQuickSwitch = onQuickSwitch,
+                    onSetActiveCategory = {
+                        viewModel.processIntent(
+                            org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetActiveCategory(it),
+                        )
+                    },
+                    onSetSearchQuery = {
+                        viewModel.processIntent(
+                            org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSearchQuery(it),
+                        )
+                    },
+                    onSetSortQuery = {
+                        viewModel.processIntent(
+                            org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSortQuery(it),
+                        )
+                    },
+                    onSetLayoutMode = { layoutViewModel.layoutManager.setLayoutMode(it) },
+                    onShowManageDatasetsDialog = { showManageDatasetsDialog = true },
+                    onShowSaveDatasetDialog = { showSaveDatasetDialog = true },
+                    onShowBulkDeleteDialog = { showBulkDeleteDialog = true },
+                    onShowBulkAddToInventoryDialog = { showBulkAddToInventoryDialog = true },
+                    onShowBulkAddToWishlistDialog = { showBulkAddToWishlistDialog = true },
+                    onShowBulkAddToSetDialog = { addToSetItemIds = (items ?: emptyList()).map { it.id } },
+                    onSetShowSettingsPanel = {
+                        showSettingsPanel = it
+                        if (it) {
+                            showSearchBar = false
+                            showSortBar = false
                         }
-                    }
-                },
-                onExecuteBulkTool = { tool ->
-                    val isVisualSearch =
-                        tool.name.contains("image search", ignoreCase = true) ||
-                            tool.path.contains("image_search", ignoreCase = true) ||
-                            tool.arguments.contains("image_search", ignoreCase = true)
-                    val isGeminiSearch =
-                        tool.name.contains("gemini", ignoreCase = true) ||
-                            tool.path.contains("gemini", ignoreCase = true) ||
-                            tool.arguments.contains("gemini", ignoreCase = true)
-                    if (isVisualSearch || isGeminiSearch) {
-                        viewModel.executeToolOnMultiple(tool, emptyList())
-                    } else {
+                    },
+                    onSetShowSearchBar = {
+                        showSearchBar = it
+                        if (it) showSettingsPanel = false
+                    },
+                    onSetShowSortBar = {
+                        showSortBar = it
+                        if (it) showSettingsPanel = false
+                    },
+                    onExportCsvClick = {
                         coroutineScope.launch {
-                            val allMatchingItems = viewModel.getAllMatchingItems()
-                            if (allMatchingItems.isNotEmpty()) {
-                                viewModel.executeToolOnMultiple(tool, allMatchingItems)
+                            val csvContent = viewModel.exportCsv()
+                            if (csvContent != null) {
+                                val catName = categories.find { it.id == activeCategoryId }?.name ?: "export"
+                                val timestamp = org.edranor.omnix.core.utils.getFormattedTimestamp()
+                                val nonCascadingQuery = org.edranor.omnix.ui.components.removeCascadingFilters(searchQuery)
+                                val currentDataset =
+                                    savedDatasets.find {
+                                        it.queryString == nonCascadingQuery && nonCascadingQuery.isNotEmpty()
+                                    }
+                                val fileName =
+                                    if (currentDataset != null) {
+                                        val sanitizedDatasetName =
+                                            currentDataset.name
+                                                .replace(" ", "__")
+                                                .replace(Regex("[^a-zA-Z0-9_-]"), "_")
+                                        "omnix_${catName.lowercase()}_${sanitizedDatasetName}_$timestamp.csv"
+                                    } else {
+                                        "omnix_${catName.lowercase()}_$timestamp.csv"
+                                    }
+                                onExportCsvRequested(csvContent, fileName)
                             }
                         }
-                    }
-                },
-                collectibleSets = collectibleSets,
-                selectedSetId = state.selectedSetId,
-                onSelectSet = { viewModel.selectSet(it) },
-                countries = state.countries,
-                countryGroups = state.countryGroups,
-                selectedCountryId = state.selectedCountryId,
-                selectedCountryGroupId = state.selectedCountryGroupId,
-                catalogSections = state.catalogSections,
-                selectedSectionId = state.selectedSectionId,
-                onSelectCountry = { viewModel.selectCountry(it) },
-                onSelectCountryGroup = { viewModel.selectCountryGroup(it) },
-                onSelectSection = { viewModel.selectSection(it) },
-                onSaveSection = { viewModel.saveSection(it) },
-                tools = tools,
-                onNavigateToSets = onNavigateToSets,
-                onBack = onBack,
-                onLaunchVisualSearch = {
-                    showVisualSearchMethodDialog = true
-                },
-                onLaunchAiStampSearch = {
-                    showAiMethodDialog = true
-                },
-            )
-        },
-    ) { padding ->
-        Box(modifier = Modifier.padding(padding).fillMaxSize()) {
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                androidx.compose.animation.AnimatedVisibility(visible = showSearchBar) {
-                    org.edranor.omnix.feature.catalog.ui.components.CatalogSearchBar(
-                        searchQuery = searchQuery,
-                        searchChips = state.searchChips,
-                        searchModeRawText = searchModeRawText,
-                        onSearchModeRawTextChange = { searchModeRawText = it },
-                        onSearchQueryChange = { newFilterQuery ->
-                            viewModel.processIntent(
-                                org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSearchQuery(newFilterQuery),
-                            )
-                        },
-                        onShowAdvancedSearch = { showAdvancedSearch = true },
-                        onClose = { showSearchBar = false },
-                    )
-                }
-
-                androidx.compose.animation.AnimatedVisibility(visible = showSortBar) {
-                    org.edranor.omnix.feature.catalog.ui.components.CatalogSortBar(
-                        sortQuery = sortQuery,
-                        sortChips = state.sortChips,
-                        sortModeRawText = sortModeRawText,
-                        onSortModeRawTextChange = { sortModeRawText = it },
-                        onSortQueryChange = {
-                            viewModel.processIntent(
-                                org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSortQuery(it),
-                            )
-                        },
-                        onShowAdvancedSort = { showAdvancedSort = true },
-                        onClose = { showSortBar = false },
-                    )
-                }
-
-                val currentItems = items
-                if (currentItems == null || currentItems.isEmpty()) {
-                    org.edranor.omnix.feature.catalog.ui.components.CatalogEmptyState(
-                        items = currentItems,
-                        searchQuery = searchQuery,
-                        activeCategoryId = activeCategoryId,
-                        databaseTotalItems = databaseTotalItems,
-                        onImportRequested = onImportRequested,
-                        onClearSearchFilters = {
-                            viewModel.processIntent(
-                                org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSearchQuery(""),
-                            )
-                        },
-                    )
-                } else {
-                    val filterKey = "${activeDatabaseName}__$activeCategoryId"
-                    key(filterKey, layoutMode) {
-                        val maxIndex = (currentItems.size - 1).coerceAtLeast(0)
-                        val isGallery = layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.GALLERY
-
-                        val listState: LazyListState
-                        val gridState: LazyGridState
-
-                        if (isGallery) {
-                            val galleryScroll =
-                                viewModel.getScrollPosition(org.edranor.omnix.ui.components.table.LayoutMode.GALLERY)
-                            val initialGalleryIndex = galleryScroll.index.coerceIn(0, maxIndex)
-                            val initialGalleryOffset =
-                                if (initialGalleryIndex == galleryScroll.index) galleryScroll.offset else 0
-                            gridState =
-                                rememberLazyGridState(
-                                    initialFirstVisibleItemIndex = initialGalleryIndex,
-                                    initialFirstVisibleItemScrollOffset = initialGalleryOffset,
-                                )
-                            listState = rememberLazyListState()
-
-                            LaunchedEffect(gridState) {
-                                snapshotFlow {
-                                    gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset
-                                }.collect { (index, offset) ->
-                                    viewModel.saveScrollPosition(
-                                        org.edranor.omnix.ui.components.table.LayoutMode.GALLERY,
-                                        index,
-                                        offset,
-                                    )
-                                }
-                            }
-
-                            DisposableEffect(gridState) {
-                                onDispose {
-                                    viewModel.saveScrollPosition(
-                                        org.edranor.omnix.ui.components.table.LayoutMode.GALLERY,
-                                        gridState.firstVisibleItemIndex,
-                                        gridState.firstVisibleItemScrollOffset,
-                                    )
-                                }
-                            }
+                    },
+                    onExecuteBulkTool = { tool ->
+                        val isVisualSearch =
+                            tool.name.contains("image search", ignoreCase = true) ||
+                                tool.path.contains("image_search", ignoreCase = true) ||
+                                tool.arguments.contains("image_search", ignoreCase = true)
+                        val isGeminiSearch =
+                            tool.name.contains("gemini", ignoreCase = true) ||
+                                tool.path.contains("gemini", ignoreCase = true) ||
+                                tool.arguments.contains("gemini", ignoreCase = true)
+                        if (isVisualSearch || isGeminiSearch) {
+                            viewModel.executeToolOnMultiple(tool, emptyList())
                         } else {
-                            val listScroll = viewModel.getScrollPosition(layoutMode)
-                            val initialListIndex = listScroll.index.coerceIn(0, maxIndex)
-                            val initialListOffset = if (initialListIndex == listScroll.index) listScroll.offset else 0
-                            listState =
-                                rememberLazyListState(
-                                    initialFirstVisibleItemIndex = initialListIndex,
-                                    initialFirstVisibleItemScrollOffset = initialListOffset,
-                                )
-                            gridState = rememberLazyGridState()
-
-                            LaunchedEffect(listState, layoutMode) {
-                                snapshotFlow {
-                                    listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
-                                }.collect { (index, offset) ->
-                                    viewModel.saveScrollPosition(layoutMode, index, offset)
-                                }
-                            }
-
-                            DisposableEffect(listState, layoutMode) {
-                                onDispose {
-                                    viewModel.saveScrollPosition(
-                                        layoutMode,
-                                        listState.firstVisibleItemIndex,
-                                        listState.firstVisibleItemScrollOffset,
-                                    )
+                            coroutineScope.launch {
+                                val allMatchingItems = viewModel.getAllMatchingItems()
+                                if (allMatchingItems.isNotEmpty()) {
+                                    viewModel.executeToolOnMultiple(tool, allMatchingItems)
                                 }
                             }
                         }
-
-                        LaunchedEffect(searchQuery, sortQuery) {
-                            if (isGallery) {
-                                gridState.scrollToItem(0)
-                            } else {
-                                listState.scrollToItem(0)
-                            }
+                    },
+                    collectibleSets = collectibleSets,
+                    selectedSetId = state.selectedSetId,
+                    onSelectSet = { viewModel.selectSet(it) },
+                    countries = state.countries,
+                    countryGroups = state.countryGroups,
+                    selectedCountryId = state.selectedCountryId,
+                    selectedCountryGroupId = state.selectedCountryGroupId,
+                    catalogSections = state.catalogSections,
+                    selectedSectionId = state.selectedSectionId,
+                    onSelectCountry = { viewModel.selectCountry(it) },
+                    onSelectCountryGroup = { viewModel.selectCountryGroup(it) },
+                    onSelectSection = { viewModel.selectSection(it) },
+                    onSaveSection = { viewModel.saveSection(it) },
+                    tools = tools,
+                    onNavigateToSets = onNavigateToSets,
+                    onBack = onBack,
+                    onLaunchVisualSearch = {
+                        showVisualSearchMethodDialog = true
+                    },
+                    onLaunchAiStampSearch = {
+                        showAiMethodDialog = true
+                    },
+                    onToggleSidebar = {
+                        if (isWideScreen) {
+                            isSidebarVisible = !isSidebarVisible
+                        } else {
+                            isDrawerOpen = !isDrawerOpen
                         }
-
-                        val onNextPage = {
-                            if (currentPage < totalPages - 1) {
-                                viewModel.processIntent(
-                                    org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetPage(currentPage + 1),
-                                )
-                            }
-                        }
-
-                        org.edranor.omnix.feature.catalog.ui.components.CatalogViewSwitcher(
-                            layoutMode = layoutMode,
-                            layoutState = layoutState,
-                            currentItems = currentItems,
-                            tableVisibleColumns = tableVisibleColumns,
-                            cardVisibleColumns = cardVisibleColumns,
-                            tableColumnAbbreviations = tableColumnAbbreviations,
-                            cardColumnAbbreviations = cardColumnAbbreviations,
-                            columnAlignments = columnAlignments,
-                            columnWeights = columnWeights,
-                            listState = listState,
-                            gridState = gridState,
-                            onNextPage = onNextPage,
-                            variantCache = variantCache,
-                            onLoadMajorVariants = {
-                                    sourceId,
-                                    sourceRef,
-                                ->
-                                viewModel.processIntent(
-                                    org.edranor.omnix.feature.catalog.presentation.CatalogIntent.LoadMajorVariants(sourceId, sourceRef),
-                                )
-                            },
-                            onLoadMinorVariants = {
-                                    sourceId,
-                                    sourceRef,
-                                ->
-                                viewModel.processIntent(
-                                    org.edranor.omnix.feature.catalog.presentation.CatalogIntent.LoadMinorVariants(sourceId, sourceRef),
-                                )
-                            },
-                            onLoadOverprintVariants = {
-                                    sourceId,
-                                    sourceRef,
-                                ->
-                                viewModel.processIntent(
-                                    org.edranor.omnix.feature.catalog.presentation.CatalogIntent.LoadOverprintVariants(sourceId, sourceRef),
-                                )
-                            },
-                            tableTitleFieldCount = tableTitleFieldCount,
-                            tableRepeatedTitleColumnIds = tableRepeatedTitleColumnIds,
-                            tableColumnSpacing = tableColumnSpacing,
-                            onImageDropped = {
-                                    id,
-                                    bytes,
-                                ->
-                                viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SaveImage(id, bytes))
-                            },
-                            onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
-                            onDeleteReferenceItem = { id ->
-                                viewModel.processIntent(
-                                    org.edranor.omnix.feature.catalog.presentation.CatalogIntent.DeleteReferenceItem(id, onError = { msg ->
-                                        coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
-                                    }),
-                                )
-                            },
-                            onExcludeFromView = { id ->
-                                viewModel.processIntent(
-                                    CatalogIntent.ExcludeFromView(id),
-                                )
-                                coroutineScope.launch {
-                                    val result =
-                                        snackbarHostState.showSnackbar(
-                                            message = "Excluded item from view",
-                                            actionLabel = "Undo",
-                                            duration = androidx.compose.material3.SnackbarDuration.Short,
-                                        )
-                                    if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
-                                        viewModel.processIntent(
-                                            CatalogIntent.UndoExcludeFromView(id),
+                    },
+                    isSidebarActive = if (isWideScreen) isSidebarVisible else isDrawerOpen,
+                )
+            },
+        ) { padding ->
+            Box(modifier = Modifier.padding(padding).fillMaxSize()) {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    if (isWideScreen) {
+                        if (isSidebarVisible) {
+                            CatalogNavigationSidebar(
+                                countries = state.countries,
+                                countryGroups = state.countryGroups,
+                                selectedCountryId = state.selectedCountryId,
+                                selectedCountryGroupId = state.selectedCountryGroupId,
+                                selectedSectionId = state.selectedSectionId,
+                                allSections = state.allSections.ifEmpty { state.catalogSections },
+                                totalItemsCount = databaseTotalItems ?: totalCount,
+                                itemCountsByCountry = state.itemCountsByCountry,
+                                itemCountsBySection = state.itemCountsBySection,
+                                onSelectAll = {
+                                    viewModel.selectCountryAndSection(null, null)
+                                    viewModel.selectCountryGroup(null)
+                                },
+                                onSelectCountry = { country -> viewModel.selectCountry(country) },
+                                onSelectCountryGroup = { group -> viewModel.selectCountryGroup(group) },
+                                onSelectSection = { country, section -> viewModel.selectCountryAndSection(country, section) },
+                                onCloseSidebar = { isSidebarVisible = false },
+                                modifier = Modifier.width(280.dp).fillMaxHeight(),
+                            )
+                            VerticalDivider(
+                                modifier = Modifier.fillMaxHeight(),
+                                thickness = 1.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                            )
+                        } else {
+                            Surface(
+                                onClick = { isSidebarVisible = true },
+                                modifier = Modifier.width(36.dp).fillMaxHeight(),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                            ) {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.TopCenter,
+                                ) {
+                                    IconButton(
+                                        onClick = { isSidebarVisible = true },
+                                        modifier = Modifier.padding(top = 8.dp).size(28.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Outlined.ViewSidebar,
+                                            contentDescription = "Show Sections sidebar",
+                                            modifier = Modifier.size(18.dp),
+                                            tint = MaterialTheme.colorScheme.primary,
                                         )
                                     }
                                 }
-                            },
-                            onViewItem = onViewItem,
-                            onSetAllocationItemId = { id, status ->
-                                allocationItemId = id
-                                initialAllocationStatus = status
-                            },
-                            onSetAddToAlbumItemId = { id ->
-                                addToAlbumItemId = id
-                            },
-                            onSetAddToSetItemId = { id ->
-                                if (id != null) addToSetItemIds = listOf(id)
-                            },
-                            tools = tools,
-                            onExecuteTool = {
-                                    tool,
-                                    item,
-                                ->
-                                viewModel.processIntent(
-                                    org.edranor.omnix.feature.catalog.presentation.CatalogIntent.ExecuteTool(tool, item),
+                            }
+                            VerticalDivider(
+                                modifier = Modifier.fillMaxHeight(),
+                                thickness = 1.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                            )
+                        }
+                    }
+
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                        Column(
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = Dimens.paddingMedium, vertical = Dimens.paddingSmall),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            androidx.compose.animation.AnimatedVisibility(visible = showSearchBar) {
+                                org.edranor.omnix.feature.catalog.ui.components.CatalogSearchBar(
+                                    searchQuery = searchQuery,
+                                    searchChips = state.searchChips,
+                                    searchModeRawText = searchModeRawText,
+                                    onSearchModeRawTextChange = { searchModeRawText = it },
+                                    onSearchQueryChange = { newFilterQuery ->
+                                        viewModel.processIntent(
+                                            org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSearchQuery(newFilterQuery),
+                                        )
+                                    },
+                                    onShowAdvancedSearch = { showAdvancedSearch = true },
+                                    onClose = { showSearchBar = false },
                                 )
-                            },
-                            cardShowImages = cardShowImages,
-                            cardTitleFieldCount = cardTitleFieldCount,
-                            cardTitleFontSize = cardTitleFontSize,
-                            cardTitleSpacing = cardTitleSpacing,
-                            cardRepeatedTitleColumnIds = cardRepeatedTitleColumnIds,
-                            cardColumnSpacing = cardColumnSpacing,
-                            cardImageSpacing = cardImageSpacing,
-                            cardImageSize = cardImageSize,
-                            cardMaxHeight = cardMaxHeight,
-                            cardLabelWidth = cardLabelWidth,
-                            cardColumnWidth = cardColumnWidth,
-                            autoFocus = !showSearchBar,
-                        )
+                            }
+
+                            androidx.compose.animation.AnimatedVisibility(visible = showSortBar) {
+                                org.edranor.omnix.feature.catalog.ui.components.CatalogSortBar(
+                                    sortQuery = sortQuery,
+                                    sortChips = state.sortChips,
+                                    sortModeRawText = sortModeRawText,
+                                    onSortModeRawTextChange = { sortModeRawText = it },
+                                    onSortQueryChange = {
+                                        viewModel.processIntent(
+                                            org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSortQuery(it),
+                                        )
+                                    },
+                                    onShowAdvancedSort = { showAdvancedSort = true },
+                                    onClose = { showSortBar = false },
+                                )
+                            }
+
+                            val currentItems = items
+                            if (currentItems == null || currentItems.isEmpty()) {
+                                org.edranor.omnix.feature.catalog.ui.components.CatalogEmptyState(
+                                    items = currentItems,
+                                    searchQuery = searchQuery,
+                                    activeCategoryId = activeCategoryId,
+                                    databaseTotalItems = databaseTotalItems,
+                                    onImportRequested = onImportRequested,
+                                    onClearSearchFilters = {
+                                        viewModel.processIntent(
+                                            org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSearchQuery(""),
+                                        )
+                                    },
+                                )
+                            } else {
+                                val filterKey = "${activeDatabaseName}__$activeCategoryId"
+                                key(filterKey, layoutMode) {
+                                    val maxIndex = (currentItems.size - 1).coerceAtLeast(0)
+                                    val isGallery = layoutMode == org.edranor.omnix.ui.components.table.LayoutMode.GALLERY
+
+                                    val listState: LazyListState
+                                    val gridState: LazyGridState
+
+                                    if (isGallery) {
+                                        val galleryScroll =
+                                            viewModel.getScrollPosition(org.edranor.omnix.ui.components.table.LayoutMode.GALLERY)
+                                        val initialGalleryIndex = galleryScroll.index.coerceIn(0, maxIndex)
+                                        val initialGalleryOffset =
+                                            if (initialGalleryIndex == galleryScroll.index) galleryScroll.offset else 0
+                                        gridState =
+                                            rememberLazyGridState(
+                                                initialFirstVisibleItemIndex = initialGalleryIndex,
+                                                initialFirstVisibleItemScrollOffset = initialGalleryOffset,
+                                            )
+                                        listState = rememberLazyListState()
+
+                                        LaunchedEffect(gridState) {
+                                            snapshotFlow {
+                                                gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset
+                                            }.collect { (index, offset) ->
+                                                viewModel.saveScrollPosition(
+                                                    org.edranor.omnix.ui.components.table.LayoutMode.GALLERY,
+                                                    index,
+                                                    offset,
+                                                )
+                                            }
+                                        }
+
+                                        DisposableEffect(gridState) {
+                                            onDispose {
+                                                viewModel.saveScrollPosition(
+                                                    org.edranor.omnix.ui.components.table.LayoutMode.GALLERY,
+                                                    gridState.firstVisibleItemIndex,
+                                                    gridState.firstVisibleItemScrollOffset,
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        val listScroll = viewModel.getScrollPosition(layoutMode)
+                                        val initialListIndex = listScroll.index.coerceIn(0, maxIndex)
+                                        val initialListOffset = if (initialListIndex == listScroll.index) listScroll.offset else 0
+                                        listState =
+                                            rememberLazyListState(
+                                                initialFirstVisibleItemIndex = initialListIndex,
+                                                initialFirstVisibleItemScrollOffset = initialListOffset,
+                                            )
+                                        gridState = rememberLazyGridState()
+
+                                        LaunchedEffect(listState, layoutMode) {
+                                            snapshotFlow {
+                                                listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+                                            }.collect { (index, offset) ->
+                                                viewModel.saveScrollPosition(layoutMode, index, offset)
+                                            }
+                                        }
+
+                                        DisposableEffect(listState, layoutMode) {
+                                            onDispose {
+                                                viewModel.saveScrollPosition(
+                                                    layoutMode,
+                                                    listState.firstVisibleItemIndex,
+                                                    listState.firstVisibleItemScrollOffset,
+                                                )
+                                            }
+                                        }
+                                    }
+
+                                    LaunchedEffect(searchQuery, sortQuery) {
+                                        if (isGallery) {
+                                            gridState.scrollToItem(0)
+                                        } else {
+                                            listState.scrollToItem(0)
+                                        }
+                                    }
+
+                                    val onNextPage = {
+                                        if (currentPage < totalPages - 1) {
+                                            viewModel.processIntent(
+                                                org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetPage(currentPage + 1),
+                                            )
+                                        }
+                                    }
+
+                                    org.edranor.omnix.feature.catalog.ui.components.CatalogViewSwitcher(
+                                        layoutMode = layoutMode,
+                                        layoutState = layoutState,
+                                        currentItems = currentItems,
+                                        tableVisibleColumns = tableVisibleColumns,
+                                        cardVisibleColumns = cardVisibleColumns,
+                                        tableColumnAbbreviations = tableColumnAbbreviations,
+                                        cardColumnAbbreviations = cardColumnAbbreviations,
+                                        columnAlignments = columnAlignments,
+                                        columnWeights = columnWeights,
+                                        listState = listState,
+                                        gridState = gridState,
+                                        onNextPage = onNextPage,
+                                        variantCache = variantCache,
+                                        onLoadMajorVariants = {
+                                                sourceId,
+                                                sourceRef,
+                                            ->
+                                            viewModel.processIntent(
+                                                org.edranor.omnix.feature.catalog.presentation.CatalogIntent.LoadMajorVariants(
+                                                    sourceId,
+                                                    sourceRef,
+                                                ),
+                                            )
+                                        },
+                                        onLoadMinorVariants = {
+                                                sourceId,
+                                                sourceRef,
+                                            ->
+                                            viewModel.processIntent(
+                                                org.edranor.omnix.feature.catalog.presentation.CatalogIntent.LoadMinorVariants(
+                                                    sourceId,
+                                                    sourceRef,
+                                                ),
+                                            )
+                                        },
+                                        onLoadOverprintVariants = {
+                                                sourceId,
+                                                sourceRef,
+                                            ->
+                                            viewModel.processIntent(
+                                                org.edranor.omnix.feature.catalog.presentation.CatalogIntent.LoadOverprintVariants(
+                                                    sourceId,
+                                                    sourceRef,
+                                                ),
+                                            )
+                                        },
+                                        tableTitleFieldCount = tableTitleFieldCount,
+                                        tableRepeatedTitleColumnIds = tableRepeatedTitleColumnIds,
+                                        tableColumnSpacing = tableColumnSpacing,
+                                        onImageDropped = {
+                                                id,
+                                                bytes,
+                                            ->
+                                            viewModel.processIntent(
+                                                org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SaveImage(id, bytes),
+                                            )
+                                        },
+                                        onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
+                                        onDeleteReferenceItem = { id ->
+                                            viewModel.processIntent(
+                                                org.edranor.omnix.feature.catalog.presentation.CatalogIntent.DeleteReferenceItem(id, onError = {
+                                                        msg ->
+                                                    coroutineScope.launch { snackbarHostState.showSnackbar(msg) }
+                                                }),
+                                            )
+                                        },
+                                        onExcludeFromView = { id ->
+                                            viewModel.processIntent(
+                                                CatalogIntent.ExcludeFromView(id),
+                                            )
+                                            coroutineScope.launch {
+                                                val result =
+                                                    snackbarHostState.showSnackbar(
+                                                        message = "Excluded item from view",
+                                                        actionLabel = "Undo",
+                                                        duration = androidx.compose.material3.SnackbarDuration.Short,
+                                                    )
+                                                if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
+                                                    viewModel.processIntent(
+                                                        CatalogIntent.UndoExcludeFromView(id),
+                                                    )
+                                                }
+                                            }
+                                        },
+                                        onViewItem = onViewItem,
+                                        onSetAllocationItemId = { id, status ->
+                                            allocationItemId = id
+                                            initialAllocationStatus = status
+                                        },
+                                        onSetAddToAlbumItemId = { id ->
+                                            addToAlbumItemId = id
+                                        },
+                                        onSetAddToSetItemId = { id ->
+                                            if (id != null) addToSetItemIds = listOf(id)
+                                        },
+                                        tools = tools,
+                                        onExecuteTool = {
+                                                tool,
+                                                item,
+                                            ->
+                                            viewModel.processIntent(
+                                                org.edranor.omnix.feature.catalog.presentation.CatalogIntent.ExecuteTool(tool, item),
+                                            )
+                                        },
+                                        cardShowImages = cardShowImages,
+                                        cardTitleFieldCount = cardTitleFieldCount,
+                                        cardTitleFontSize = cardTitleFontSize,
+                                        cardTitleSpacing = cardTitleSpacing,
+                                        cardRepeatedTitleColumnIds = cardRepeatedTitleColumnIds,
+                                        cardColumnSpacing = cardColumnSpacing,
+                                        cardImageSpacing = cardImageSpacing,
+                                        cardImageSize = cardImageSize,
+                                        cardMaxHeight = cardMaxHeight,
+                                        cardLabelWidth = cardLabelWidth,
+                                        cardColumnWidth = cardColumnWidth,
+                                        autoFocus = !showSearchBar,
+                                    )
+                                }
+                            }
+                        } // end Column
+                    }
+
+                    if (!isWideScreen && isDrawerOpen) {
+                        Dialog(
+                            onDismissRequest = { isDrawerOpen = false },
+                            properties = DialogProperties(usePlatformDefaultWidth = false),
+                        ) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .fillMaxSize()
+                                        .background(Color.Black.copy(alpha = 0.45f))
+                                        .clickable { isDrawerOpen = false },
+                            ) {
+                                Surface(
+                                    modifier =
+                                        Modifier
+                                            .width(300.dp)
+                                            .fillMaxHeight()
+                                            .clickable(enabled = false) {},
+                                    color = MaterialTheme.colorScheme.surface,
+                                    shadowElevation = 8.dp,
+                                ) {
+                                    CatalogNavigationSidebar(
+                                        countries = state.countries,
+                                        countryGroups = state.countryGroups,
+                                        selectedCountryId = state.selectedCountryId,
+                                        selectedCountryGroupId = state.selectedCountryGroupId,
+                                        selectedSectionId = state.selectedSectionId,
+                                        allSections = state.allSections.ifEmpty { state.catalogSections },
+                                        totalItemsCount = databaseTotalItems ?: totalCount,
+                                        itemCountsByCountry = state.itemCountsByCountry,
+                                        itemCountsBySection = state.itemCountsBySection,
+                                        onSelectAll = {
+                                            viewModel.selectCountryAndSection(null, null)
+                                            viewModel.selectCountryGroup(null)
+                                            isDrawerOpen = false
+                                        },
+                                        onSelectCountry = { country ->
+                                            viewModel.selectCountry(country)
+                                            isDrawerOpen = false
+                                        },
+                                        onSelectCountryGroup = { group ->
+                                            viewModel.selectCountryGroup(group)
+                                            isDrawerOpen = false
+                                        },
+                                        onSelectSection = { country, section ->
+                                            viewModel.selectCountryAndSection(country, section)
+                                            isDrawerOpen = false
+                                        },
+                                        onCloseSidebar = { isDrawerOpen = false },
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
-            } // end Column
 
-            if (showSettingsPanel) {
-                CatalogSettingsSidePanel(
-                    layoutState = layoutState,
-                    layoutViewModel = layoutViewModel,
-                    viewModel = viewModel,
-                    activeCategoryId = activeCategoryId,
-                    categories = categories,
-                    snackbarHostState = snackbarHostState,
-                    coroutineScope = coroutineScope,
-                    showSchemaEditor = showSchemaEditor,
-                    onShowSchemaEditorChange = { showSchemaEditor = it },
-                    panelOnLeft = panelOnLeft,
-                    onTogglePanelSide = { panelOnLeft = !panelOnLeft },
-                    onClose = { showSettingsPanel = false },
-                )
-            }
+                if (showSettingsPanel) {
+                    CatalogSettingsSidePanel(
+                        layoutState = layoutState,
+                        layoutViewModel = layoutViewModel,
+                        viewModel = viewModel,
+                        activeCategoryId = activeCategoryId,
+                        categories = categories,
+                        snackbarHostState = snackbarHostState,
+                        coroutineScope = coroutineScope,
+                        showSchemaEditor = showSchemaEditor,
+                        onShowSchemaEditorChange = { showSchemaEditor = it },
+                        panelOnLeft = panelOnLeft,
+                        onTogglePanelSide = { panelOnLeft = !panelOnLeft },
+                        onClose = { showSettingsPanel = false },
+                    )
+                }
 
-            val currentAllocationItemId = allocationItemId
-            val currentInitialStatus = initialAllocationStatus
-            if (currentAllocationItemId != null && currentInitialStatus != null) {
-                org.edranor.omnix.feature.inventory.ui.InventoryAllocationDialog(
-                    referenceItemId = currentAllocationItemId,
-                    initialStatus = currentInitialStatus,
-                    onDismiss = {
-                        allocationItemId = null
-                        initialAllocationStatus = null
-                    },
-                )
-            }
+                val currentAllocationItemId = allocationItemId
+                val currentInitialStatus = initialAllocationStatus
+                if (currentAllocationItemId != null && currentInitialStatus != null) {
+                    org.edranor.omnix.feature.inventory.ui.InventoryAllocationDialog(
+                        referenceItemId = currentAllocationItemId,
+                        initialStatus = currentInitialStatus,
+                        onDismiss = {
+                            allocationItemId = null
+                            initialAllocationStatus = null
+                        },
+                    )
+                }
 
-            val currentAddToAlbumItemId = addToAlbumItemId
-            if (currentAddToAlbumItemId != null) {
-                AddToPageSetDialog(
-                    referenceItemId = currentAddToAlbumItemId,
-                    onDismiss = { addToAlbumItemId = null },
-                    onSuccess = {
-                        addToAlbumItemId = null
-                        coroutineScope.launch {
-                            snackbarHostState.showSnackbar("Item added to page set")
-                        }
-                    },
-                )
-            }
+                val currentAddToAlbumItemId = addToAlbumItemId
+                if (currentAddToAlbumItemId != null) {
+                    AddToPageSetDialog(
+                        referenceItemId = currentAddToAlbumItemId,
+                        onDismiss = { addToAlbumItemId = null },
+                        onSuccess = {
+                            addToAlbumItemId = null
+                            coroutineScope.launch {
+                                snackbarHostState.showSnackbar("Item added to page set")
+                            }
+                        },
+                    )
+                }
 
-            val currentAddToSetItemIds = addToSetItemIds
-            if (!currentAddToSetItemIds.isNullOrEmpty()) {
-                val currentActiveSet = findActiveSet(collectibleSets, searchQuery)
-                AddToSetDialog(
-                    referenceItemIds = currentAddToSetItemIds,
-                    categoryId = activeCategoryId,
-                    initialSetId = currentActiveSet?.id,
-                    onDismiss = { addToSetItemIds = null },
-                    onSuccess = { setName ->
-                        val count = currentAddToSetItemIds.size
-                        addToSetItemIds = null
-                        coroutineScope.launch {
-                            val msg =
-                                if (count > 1) {
-                                    "Saved $count items to set '$setName'"
-                                } else {
-                                    "Saved item to set '$setName'"
+                val currentAddToSetItemIds = addToSetItemIds
+                if (!currentAddToSetItemIds.isNullOrEmpty()) {
+                    val currentActiveSet = findActiveSet(collectibleSets, searchQuery)
+                    AddToSetDialog(
+                        referenceItemIds = currentAddToSetItemIds,
+                        categoryId = activeCategoryId,
+                        initialSetId = currentActiveSet?.id,
+                        onDismiss = { addToSetItemIds = null },
+                        onSuccess = { setName ->
+                            val count = currentAddToSetItemIds.size
+                            addToSetItemIds = null
+                            coroutineScope.launch {
+                                val msg =
+                                    if (count > 1) {
+                                        "Saved $count items to set '$setName'"
+                                    } else {
+                                        "Saved item to set '$setName'"
+                                    }
+                                snackbarHostState.showSnackbar(msg)
+                            }
+                        },
+                    )
+                }
+
+                val visualResults = state.visualSearchResults
+                if (visualResults != null && showVisualResultsDialog) {
+                    org.edranor.omnix.feature.catalog.ui.components.VisualSearchResultsDialog(
+                        payload = visualResults,
+                        onDismiss = {
+                            showVisualResultsDialog = false
+                        },
+                        onClearSearch = {
+                            showVisualResultsDialog = false
+                            viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.ClearVisualSearchResults)
+                        },
+                        onNewSearch = {
+                            showVisualSearchMethodDialog = true
+                        },
+                        onSelectMatch = { itemId ->
+                            onViewItem(itemId, false)
+                        },
+                        onFilterCatalog = { ids ->
+                            val filterQuery = ids.joinToString(" OR ") { "id:\"$it\"" }
+                            viewModel.processIntent(
+                                org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSearchQuery(filterQuery),
+                            )
+                            showVisualResultsDialog = false
+                        },
+                        onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
+                        onRepeatSearch = {
+                            viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.RepeatVisualSearch)
+                        },
+                        onAskGeminiAi = { queryImageBase64 ->
+                            viewModel.executeGeminiStampSearch(queryImageBase64)
+                        },
+                    )
+                }
+
+                val aiData = state.activeAiIdentification
+                if (state.showAiIdentificationDialog && aiData != null) {
+                    org.edranor.omnix.feature.catalog.ui.components.AiIdentificationDialog(
+                        data = aiData,
+                        queryImageBase64 = state.aiQueryImageBase64,
+                        onDismiss = {
+                            viewModel.processIntent(
+                                org.edranor.omnix.feature.catalog.presentation.CatalogIntent.DismissAiIdentificationDialog,
+                            )
+                        },
+                        onSearchInCatalog = { query ->
+                            viewModel.processIntent(
+                                org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSearchQuery(query),
+                            )
+                        },
+                    )
+                }
+
+                if (showAiCameraDialog) {
+                    MobileCameraDialog(
+                        itemId = null,
+                        mode = "identify",
+                        onDismiss = { showAiCameraDialog = false },
+                    )
+                }
+
+                if (showAiMethodDialog) {
+                    AlertDialog(
+                        onDismissRequest = { showAiMethodDialog = false },
+                        title = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
+                                Text("Identify Stamp with Gemini AI")
+                            }
+                        },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text(
+                                    "Choose how you want to provide the stamp photograph for AI identification:",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                OutlinedButton(
+                                    onClick = {
+                                        showAiMethodDialog = false
+                                        imagePickerLauncher()
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.PhotoCamera,
+                                        contentDescription = null,
+                                        modifier = Modifier.padding(end = 8.dp),
+                                    )
+                                    Text("Select Image File from Computer")
                                 }
-                            snackbarHostState.showSnackbar(msg)
-                        }
-                    },
-                )
-            }
+                                Button(
+                                    onClick = {
+                                        showAiMethodDialog = false
+                                        showAiCameraDialog = true
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Wifi,
+                                        contentDescription = null,
+                                        modifier = Modifier.padding(end = 8.dp),
+                                    )
+                                    Text("Scan QR with Smartphone Camera")
+                                }
+                            }
+                        },
+                        confirmButton = {},
+                        dismissButton = {
+                            TextButton(onClick = { showAiMethodDialog = false }) {
+                                Text("Cancel")
+                            }
+                        },
+                    )
+                }
 
-            val visualResults = state.visualSearchResults
-            if (visualResults != null && showVisualResultsDialog) {
-                org.edranor.omnix.feature.catalog.ui.components.VisualSearchResultsDialog(
-                    payload = visualResults,
-                    onDismiss = {
-                        showVisualResultsDialog = false
-                    },
-                    onClearSearch = {
-                        showVisualResultsDialog = false
-                        viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.ClearVisualSearchResults)
-                    },
-                    onNewSearch = {
-                        showVisualSearchMethodDialog = true
-                    },
-                    onSelectMatch = { itemId ->
-                        onViewItem(itemId, false)
-                    },
-                    onFilterCatalog = { ids ->
-                        val filterQuery = ids.joinToString(" OR ") { "id:\"$it\"" }
-                        viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSearchQuery(filterQuery))
-                        showVisualResultsDialog = false
-                    },
-                    onLoadImageBlob = { id -> viewModel.loadImageBlob(id) },
-                    onRepeatSearch = {
-                        viewModel.processIntent(org.edranor.omnix.feature.catalog.presentation.CatalogIntent.RepeatVisualSearch)
-                    },
-                    onAskGeminiAi = { queryImageBase64 ->
-                        viewModel.executeGeminiStampSearch(queryImageBase64)
-                    },
-                )
-            }
+                if (showVisualSearchCameraDialog) {
+                    MobileCameraDialog(
+                        itemId = null,
+                        mode = "visual-search",
+                        onDismiss = { showVisualSearchCameraDialog = false },
+                    )
+                }
 
-            val aiData = state.activeAiIdentification
-            if (state.showAiIdentificationDialog && aiData != null) {
-                org.edranor.omnix.feature.catalog.ui.components.AiIdentificationDialog(
-                    data = aiData,
-                    queryImageBase64 = state.aiQueryImageBase64,
-                    onDismiss = {
-                        viewModel.processIntent(
-                            org.edranor.omnix.feature.catalog.presentation.CatalogIntent.DismissAiIdentificationDialog,
-                        )
-                    },
-                    onSearchInCatalog = { query ->
-                        viewModel.processIntent(
-                            org.edranor.omnix.feature.catalog.presentation.CatalogIntent.SetSearchQuery(query),
-                        )
-                    },
-                )
-            }
-
-            if (showAiCameraDialog) {
-                MobileCameraDialog(
-                    itemId = null,
-                    mode = "identify",
-                    onDismiss = { showAiCameraDialog = false },
-                )
-            }
-
-            if (showAiMethodDialog) {
-                AlertDialog(
-                    onDismissRequest = { showAiMethodDialog = false },
-                    title = {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.AutoAwesome,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                            Text("Identify Stamp with Gemini AI")
-                        }
-                    },
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text(
-                                "Choose how you want to provide the stamp photograph for AI identification:",
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                            OutlinedButton(
-                                onClick = {
-                                    showAiMethodDialog = false
-                                    imagePickerLauncher()
-                                },
-                                modifier = Modifier.fillMaxWidth(),
+                if (showVisualSearchMethodDialog) {
+                    AlertDialog(
+                        onDismissRequest = { showVisualSearchMethodDialog = false },
+                        title = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.PhotoCamera,
+                                    imageVector = Icons.Default.ImageSearch,
                                     contentDescription = null,
-                                    modifier = Modifier.padding(end = 8.dp),
+                                    tint = MaterialTheme.colorScheme.primary,
                                 )
-                                Text("Select Image File from Computer")
+                                Text("Search Catalog by Stamp Image")
                             }
-                            Button(
-                                onClick = {
-                                    showAiMethodDialog = false
-                                    showAiCameraDialog = true
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Wifi,
-                                    contentDescription = null,
-                                    modifier = Modifier.padding(end = 8.dp),
+                        },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text(
+                                    "Choose how you want to provide the stamp photograph to search for visually similar items in the catalog:",
+                                    style = MaterialTheme.typography.bodyMedium,
                                 )
-                                Text("Scan QR with Smartphone Camera")
+                                OutlinedButton(
+                                    onClick = {
+                                        showVisualSearchMethodDialog = false
+                                        visualSearchImagePickerLauncher()
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.PhotoCamera,
+                                        contentDescription = null,
+                                        modifier = Modifier.padding(end = 8.dp),
+                                    )
+                                    Text("Select Image File from Computer")
+                                }
+                                Button(
+                                    onClick = {
+                                        showVisualSearchMethodDialog = false
+                                        showVisualSearchCameraDialog = true
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Wifi,
+                                        contentDescription = null,
+                                        modifier = Modifier.padding(end = 8.dp),
+                                    )
+                                    Text("Scan QR with Smartphone Camera")
+                                }
                             }
-                        }
-                    },
-                    confirmButton = {},
-                    dismissButton = {
-                        TextButton(onClick = { showAiMethodDialog = false }) {
-                            Text("Cancel")
-                        }
-                    },
-                )
-            }
+                        },
+                        confirmButton = {},
+                        dismissButton = {
+                            TextButton(onClick = { showVisualSearchMethodDialog = false }) {
+                                Text("Cancel")
+                            }
+                        },
+                    )
+                }
 
-            if (showVisualSearchCameraDialog) {
-                MobileCameraDialog(
-                    itemId = null,
-                    mode = "visual-search",
-                    onDismiss = { showVisualSearchCameraDialog = false },
-                )
-            }
-
-            if (showVisualSearchMethodDialog) {
-                AlertDialog(
-                    onDismissRequest = { showVisualSearchMethodDialog = false },
-                    title = {
+                if (visualResults != null && !showVisualResultsDialog) {
+                    Surface(
+                        modifier =
+                            Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(end = 24.dp, bottom = 24.dp),
+                        shape = RoundedCornerShape(28.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        tonalElevation = 6.dp,
+                        shadowElevation = 8.dp,
+                    ) {
                         Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Default.ImageSearch,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(20.dp),
                             )
-                            Text("Search Catalog by Stamp Image")
-                        }
-                    },
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(
-                                "Choose how you want to provide the stamp photograph to search for visually similar items in the catalog:",
-                                style = MaterialTheme.typography.bodyMedium,
+                                text = "${visualResults.matches.size} Visual Match(es)",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
                             )
-                            OutlinedButton(
-                                onClick = {
-                                    showVisualSearchMethodDialog = false
-                                    visualSearchImagePickerLauncher()
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.PhotoCamera,
-                                    contentDescription = null,
-                                    modifier = Modifier.padding(end = 8.dp),
-                                )
-                                Text("Select Image File from Computer")
-                            }
                             Button(
+                                onClick = { showVisualResultsDialog = true },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                            ) {
+                                Text("View Matches")
+                            }
+                            IconButton(
                                 onClick = {
-                                    showVisualSearchMethodDialog = false
-                                    showVisualSearchCameraDialog = true
+                                    viewModel.processIntent(
+                                        org.edranor.omnix.feature.catalog.presentation.CatalogIntent.RepeatVisualSearch,
+                                    )
                                 },
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.size(28.dp),
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.Wifi,
-                                    contentDescription = null,
-                                    modifier = Modifier.padding(end = 8.dp),
+                                    imageVector = Icons.Default.RestartAlt,
+                                    contentDescription = "Search Again",
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(16.dp),
                                 )
-                                Text("Scan QR with Smartphone Camera")
                             }
-                        }
-                    },
-                    confirmButton = {},
-                    dismissButton = {
-                        TextButton(onClick = { showVisualSearchMethodDialog = false }) {
-                            Text("Cancel")
-                        }
-                    },
-                )
-            }
-
-            if (visualResults != null && !showVisualResultsDialog) {
-                Surface(
-                    modifier =
-                        Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(end = 24.dp, bottom = 24.dp),
-                    shape = RoundedCornerShape(28.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    tonalElevation = 6.dp,
-                    shadowElevation = 8.dp,
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.ImageSearch,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Text(
-                            text = "${visualResults.matches.size} Visual Match(es)",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        )
-                        Button(
-                            onClick = { showVisualResultsDialog = true },
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                        ) {
-                            Text("View Matches")
-                        }
-                        IconButton(
-                            onClick = {
-                                viewModel.processIntent(
-                                    org.edranor.omnix.feature.catalog.presentation.CatalogIntent.RepeatVisualSearch,
+                            IconButton(
+                                onClick = {
+                                    viewModel.processIntent(
+                                        org.edranor.omnix.feature.catalog.presentation.CatalogIntent.ClearVisualSearchResults,
+                                    )
+                                },
+                                modifier = Modifier.size(28.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Clear Visual Search Results",
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(16.dp),
                                 )
-                            },
-                            modifier = Modifier.size(28.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.RestartAlt,
-                                contentDescription = "Search Again",
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
-                        IconButton(
-                            onClick = {
-                                viewModel.processIntent(
-                                    org.edranor.omnix.feature.catalog.presentation.CatalogIntent.ClearVisualSearchResults,
-                                )
-                            },
-                            modifier = Modifier.size(28.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = "Clear Visual Search Results",
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(16.dp),
-                            )
+                            }
                         }
                     }
                 }

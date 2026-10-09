@@ -73,6 +73,12 @@ sealed interface CatalogIntent {
     /** Sets the active catalog section filter. */
     data class SelectSection(val section: CatalogSectionModel?) : CatalogIntent
 
+    /** Sets the active country and catalog section atomically. */
+    data class SelectCountryAndSection(
+        val country: CountryModel?,
+        val section: CatalogSectionModel?,
+    ) : CatalogIntent
+
     /** Sets the active collectible set filter. */
     data class SelectSet(val set: CollectibleSetModel?) : CatalogIntent
 
@@ -263,6 +269,15 @@ sealed interface CatalogAction {
 
     /** Updates the list of available catalog sections for the active country and category. */
     data class CatalogSectionsUpdated(val sections: List<CatalogSectionModel>) : CatalogAction
+
+    /** Updates the list of all available catalog sections for the active category across countries. */
+    data class AllSectionsUpdated(val sections: List<CatalogSectionModel>) : CatalogAction
+
+    /** Updates item counts grouped by country and section. */
+    data class ItemCountsUpdated(
+        val byCountry: Map<String?, Long>,
+        val bySection: Map<String, Long>,
+    ) : CatalogAction
 
     /** Updates the list of available countries. */
     data class CountriesUpdated(val countries: List<CountryModel>) : CatalogAction

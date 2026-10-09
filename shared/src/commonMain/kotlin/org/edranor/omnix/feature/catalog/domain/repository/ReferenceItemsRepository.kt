@@ -97,6 +97,22 @@ interface ReferenceItemsRepository {
     fun getReferenceItemsCount(categoryId: String? = null): Flow<Long>
 
     /**
+     * Returns a flow emitting reference item counts grouped by country ID (or null for unassigned).
+     *
+     * @param categoryId Optional category ID filter.
+     * @return Flow emitting a map of country ID to item count.
+     */
+    fun getItemCountsByCountry(categoryId: String? = null): Flow<Map<String?, Long>>
+
+    /**
+     * Returns a flow emitting reference item counts grouped by section ID.
+     *
+     * @param categoryId Optional category ID filter.
+     * @return Flow emitting a map of section ID to item count.
+     */
+    fun getItemCountsBySection(categoryId: String? = null): Flow<Map<String, Long>>
+
+    /**
      * Returns a flow emitting the matching item count for a search query.
      *
      * @param query Search query string.

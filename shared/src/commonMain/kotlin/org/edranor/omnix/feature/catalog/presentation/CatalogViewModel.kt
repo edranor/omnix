@@ -233,6 +233,7 @@ class CatalogViewModel(
         observeCatalogSections()
         observeCollectibleSets()
         observeItemCountsAndEvents()
+        observeItemCounts()
     }
 
     private fun observeCategories() {
@@ -329,6 +330,34 @@ class CatalogViewModel(
                             handleSelectSection(null)
                         }
                     }
+                }
+        }
+        viewModelScope.launch {
+            _state.map { it.activeCategoryId }.distinctUntilChanged()
+                .flatMapLatest { catId ->
+                    if (catId != null) {
+                        catalogSectionRepository?.getSectionsByCategory(catId) ?: flowOf(emptyList())
+                    } else {
+                        catalogSectionRepository?.getAllSections() ?: flowOf(emptyList())
+                    }
+                }.collect { sections ->
+                    reduce(CatalogAction.AllSectionsUpdated(sections))
+                }
+        }
+    }
+
+    private fun observeItemCounts() {
+        viewModelScope.launch {
+            _state.map { it.activeCategoryId }.distinctUntilChanged()
+                .flatMapLatest { catId ->
+                    combine(
+                        repository.getItemCountsByCountry(catId),
+                        repository.getItemCountsBySection(catId),
+                    ) { byCountry, bySection ->
+                        Pair(byCountry, bySection)
+                    }
+                }.collect { (byCountry, bySection) ->
+                    reduce(CatalogAction.ItemCountsUpdated(byCountry, bySection))
                 }
         }
     }
@@ -448,6 +477,7 @@ class CatalogViewModel(
             is CatalogIntent.SelectCountry -> handleSelectCountry(intent.country)
             is CatalogIntent.SelectCountryGroup -> handleSelectCountryGroup(intent.countryGroup)
             is CatalogIntent.SelectSection -> handleSelectSection(intent.section)
+            is CatalogIntent.SelectCountryAndSection -> handleSelectCountryAndSection(intent.country, intent.section)
             is CatalogIntent.SelectSet -> handleSelectSet(intent.set)
             is CatalogIntent.SetSortQuery -> {
                 settingsRepository.updateLastSortQuery(intent.query)
@@ -526,9 +556,46 @@ class CatalogViewModel(
         }
     }
 
+    private fun reduceHierarchyAction(
+        currentState: CatalogViewState,
+        action: CatalogAction,
+    ): CatalogViewState? =
+        when (action) {
+            is CatalogAction.CountrySelected ->
+                currentState.copy(
+                    selectedCountryId = action.countryId,
+                    selectedCountryGroupId = null,
+                    selectedSectionId = null,
+                    selectedSetId = null,
+                )
+            is CatalogAction.CountryGroupSelected ->
+                currentState.copy(
+                    selectedCountryGroupId = action.countryGroupId,
+                    selectedCountryId = null,
+                    selectedSectionId = null,
+                    selectedSetId = null,
+                )
+            is CatalogAction.SectionSelected ->
+                currentState.copy(
+                    selectedSectionId = action.sectionId,
+                    selectedSetId = null,
+                )
+            is CatalogAction.SetSelected -> handleReduceSetSelected(currentState, action.setId)
+            is CatalogAction.CatalogSectionsUpdated -> currentState.copy(catalogSections = action.sections)
+            is CatalogAction.AllSectionsUpdated -> currentState.copy(allSections = action.sections)
+            is CatalogAction.ItemCountsUpdated ->
+                currentState.copy(
+                    itemCountsByCountry = action.byCountry,
+                    itemCountsBySection = action.bySection,
+                )
+            is CatalogAction.CountriesUpdated -> currentState.copy(countries = action.countries)
+            is CatalogAction.CountryGroupsUpdated -> currentState.copy(countryGroups = action.countryGroups)
+            else -> null
+        }
+
     private fun reduce(action: CatalogAction) {
         _state.update { currentState ->
-            when (action) {
+            reduceHierarchyAction(currentState, action) ?: when (action) {
                 is CatalogAction.CustomToolsUpdated -> currentState.copy(customTools = action.tools)
                 is CatalogAction.CategoriesUpdated -> {
                     val currentActive = currentState.activeCategoryId
@@ -567,29 +634,6 @@ class CatalogViewModel(
                         )
                     currentState.applyQueryFilter(filter)
                 }
-                is CatalogAction.CountrySelected ->
-                    currentState.copy(
-                        selectedCountryId = action.countryId,
-                        selectedCountryGroupId = null,
-                        selectedSectionId = null,
-                        selectedSetId = null,
-                    )
-                is CatalogAction.CountryGroupSelected ->
-                    currentState.copy(
-                        selectedCountryGroupId = action.countryGroupId,
-                        selectedCountryId = null,
-                        selectedSectionId = null,
-                        selectedSetId = null,
-                    )
-                is CatalogAction.SectionSelected ->
-                    currentState.copy(
-                        selectedSectionId = action.sectionId,
-                        selectedSetId = null,
-                    )
-                is CatalogAction.SetSelected -> handleReduceSetSelected(currentState, action.setId)
-                is CatalogAction.CatalogSectionsUpdated -> currentState.copy(catalogSections = action.sections)
-                is CatalogAction.CountriesUpdated -> currentState.copy(countries = action.countries)
-                is CatalogAction.CountryGroupsUpdated -> currentState.copy(countryGroups = action.countryGroups)
                 is CatalogAction.SearchQuerySet -> {
                     resetScrollPositions()
                     val filter =
@@ -618,6 +662,7 @@ class CatalogViewModel(
                         aiQueryImageBase64 = action.queryImageBase64,
                         showAiIdentificationDialog = action.data != null,
                     )
+                else -> currentState
             }
         }
     }
@@ -711,6 +756,12 @@ class CatalogViewModel(
     /** Sets the active collectible set filter. */
     fun selectSet(set: CollectibleSetModel?) = processIntent(CatalogIntent.SelectSet(set))
 
+    /** Sets the active country and catalog section atomically. */
+    fun selectCountryAndSection(
+        country: CountryModel?,
+        section: CatalogSectionModel?,
+    ) = processIntent(CatalogIntent.SelectCountryAndSection(country, section))
+
     /** Persists a catalog section and selects it. */
     fun saveSection(section: CatalogSectionModel) {
         viewModelScope.launch {
@@ -729,6 +780,14 @@ class CatalogViewModel(
     }
 
     private fun handleSelectSection(section: CatalogSectionModel?) {
+        reduce(CatalogAction.SectionSelected(section?.id))
+    }
+
+    private fun handleSelectCountryAndSection(
+        country: CountryModel?,
+        section: CatalogSectionModel?,
+    ) {
+        reduce(CatalogAction.CountrySelected(country?.id))
         reduce(CatalogAction.SectionSelected(section?.id))
     }
 
