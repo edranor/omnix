@@ -256,9 +256,36 @@ fun SetsScreen(
                 modifier = Modifier.fillMaxSize().padding(paddingValues),
             ) {
                 if (state.isRunningDiscovery) {
-                    LinearProgressIndicator(
+                    Surface(
                         modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter),
-                    )
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shadowElevation = 4.dp,
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Text(
+                                    text = state.discoveryProgressMessage ?: "Discovering collectible sets...",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                )
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            LinearProgressIndicator(
+                                modifier = Modifier.fillMaxWidth().height(3.dp),
+                                color = MaterialTheme.colorScheme.primary,
+                                trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.2f),
+                            )
+                        }
+                    }
                 }
 
                 var setToDelete by remember { mutableStateOf<CollectibleSetModel?>(null) }

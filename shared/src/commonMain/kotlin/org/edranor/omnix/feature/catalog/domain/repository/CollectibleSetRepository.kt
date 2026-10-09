@@ -170,8 +170,12 @@ interface CollectibleSetRepository {
      * Executes auto-discovery heuristics across the catalog to identify candidate sets.
      *
      * @param categoryId Optional category ID to restrict discovery to.
+     * @param onProgress Optional callback invoked with progress stage messages.
      */
-    suspend fun discoverCandidates(categoryId: String? = null): List<SuggestedSetCandidate>
+    suspend fun discoverCandidates(
+        categoryId: String? = null,
+        onProgress: (suspend (String) -> Unit)? = null,
+    ): List<SuggestedSetCandidate>
 
     /**
      * Confirms and creates a new collectible set from a discovered candidate.

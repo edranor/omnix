@@ -2620,7 +2620,8 @@ SELECT
     denomination_symbol,
     denomination_is_symbol_prefix,
     primary_image_path,
-    all_images_string
+    all_images_string,
+    CAST(json_extract(details, '$.Series') AS TEXT) AS series_name
 FROM reference_item_view
 WHERE issue_date IS NOT NULL
   AND trim(issue_date) != ''

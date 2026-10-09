@@ -342,9 +342,12 @@ class CollectibleSetRepositoryImpl(
             queries.deleteCollectibleSetValuation(id)
         }
 
-    override suspend fun discoverCandidates(categoryId: String?): List<SuggestedSetCandidate> =
+    override suspend fun discoverCandidates(
+        categoryId: String?,
+        onProgress: (suspend (String) -> Unit)?,
+    ): List<SuggestedSetCandidate> =
         withContext(dispatcher) {
-            discoveryEngine.discoverCandidates(categoryId)
+            discoveryEngine.discoverCandidates(categoryId, onProgress)
         }
 
     override suspend fun confirmDiscoveredSet(

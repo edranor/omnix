@@ -203,4 +203,57 @@ class SetDiscoveryEngineTest {
         assertEquals(1, filtered.size)
         assertEquals("Wilding Definitives", filtered[0].name)
     }
+
+    @Test
+    fun testFilterDuplicatesExcludesItemsAlreadyInConfirmedSets() {
+        val mixedCandidate =
+            SuggestedSetCandidate(
+                name = "Commemorative Issue - 1965-09-01",
+                categoryId = "stamps",
+                countryId = "co_gb",
+                setType = "COMMEMORATIVE",
+                description = "Discovered commemorative release on 1965-09-01 (4 items)",
+                items =
+                    listOf(
+                        ReferenceItemCandidate("lister_1", "Lister Carbolic Spray"),
+                        ReferenceItemCandidate("lister_2", "Lister Chemical Symbols"),
+                        ReferenceItemCandidate("arts_1", "Trinidad Carnival Dancers"),
+                        ReferenceItemCandidate("arts_2", "Canadian Folk Dancers"),
+                    ),
+            )
+
+        // Existing set already contains the Lister stamps
+        val existingItemSets = listOf(setOf("lister_1", "lister_2"))
+        val filtered = SetDiscoveryEngine.filterDuplicates(listOf(mixedCandidate), emptySet(), existingItemSets)
+
+        assertEquals(1, filtered.size)
+        val result = filtered[0]
+        assertEquals(2, result.items.size)
+        assertEquals(listOf("arts_1", "arts_2"), result.items.map { it.id })
+        assertTrue(result.description?.contains("(2 items)") == true)
+    }
+
+    @Test
+    fun testFilterDuplicatesDiscardsCandidateWhenAllItemsAreInMultipleExistingSets() {
+        val mixedCandidate =
+            SuggestedSetCandidate(
+                name = "Commemorative Issue - 1965-09-01",
+                categoryId = "stamps",
+                countryId = "co_gb",
+                setType = "COMMEMORATIVE",
+                items =
+                    listOf(
+                        ReferenceItemCandidate("lister_1", "Lister Carbolic Spray"),
+                        ReferenceItemCandidate("lister_2", "Lister Chemical Symbols"),
+                        ReferenceItemCandidate("arts_1", "Trinidad Carnival Dancers"),
+                        ReferenceItemCandidate("arts_2", "Canadian Folk Dancers"),
+                    ),
+            )
+
+        // Two separate existing sets cover all 4 items
+        val existingItemSets = listOf(setOf("lister_1", "lister_2"), setOf("arts_1", "arts_2"))
+        val filtered = SetDiscoveryEngine.filterDuplicates(listOf(mixedCandidate), emptySet(), existingItemSets)
+
+        assertTrue(filtered.isEmpty(), "Candidate should be completely discarded when all items are in existing sets")
+    }
 }

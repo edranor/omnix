@@ -43,9 +43,14 @@ class SetDiscoveryEngine(
      * Executes auto-discovery heuristics across the catalog.
      *
      * @param categoryId Optional category ID to restrict discovery to.
+     * @param onProgress Optional callback invoked with progress stage messages.
      * @return List of discovered [SuggestedSetCandidate] objects ready for user review.
      */
-    suspend fun discoverCandidates(categoryId: String? = null): List<SuggestedSetCandidate> {
+    suspend fun discoverCandidates(
+        categoryId: String? = null,
+        onProgress: (suspend (String) -> Unit)? = null,
+    ): List<SuggestedSetCandidate> {
+        onProgress?.invoke("Loading existing sets...")
         val existingSets =
             if (categoryId != null) {
                 queries.getCollectibleSetsByCategory(categoryId).executeAsList()
@@ -64,11 +69,19 @@ class SetDiscoveryEngine(
                 .map { it.toSet() }
 
         val candidates = mutableListOf<SuggestedSetCandidate>()
+        onProgress?.invoke("Scanning catalog for series...")
         candidates.addAll(discoverSeriesCandidates(categoryId))
+
+        onProgress?.invoke("Analyzing commemorative release dates...")
         candidates.addAll(discoverCommemorativeCandidates(categoryId))
+
+        onProgress?.invoke("Evaluating saved dataset filters...")
         candidates.addAll(discoverDatasetCandidates(categoryId))
 
-        return filterDuplicates(candidates, existingSetNames, existingSetItemSets)
+        onProgress?.invoke("Deduplicating candidates against existing sets...")
+        val filtered = filterDuplicates(candidates, existingSetNames, existingSetItemSets)
+        onProgress?.invoke("Found ${filtered.size} candidate sets")
+        return filtered
     }
 
     private fun discoverSeriesCandidates(categoryId: String?): List<SuggestedSetCandidate> {
@@ -130,6 +143,7 @@ class SetDiscoveryEngine(
                         categoryId = it.category_id ?: "",
                         countryId = it.country_id,
                         issueDate = it.issue_date!!.trim(),
+                        seriesName = it.series_name?.trim()?.takeIf { name -> name.isNotEmpty() },
                     )
                 }
 
@@ -138,14 +152,20 @@ class SetDiscoveryEngine(
             if (items.size < 2) continue
 
             val years = items.mapNotNull { it.issue_year }
-            val candidateName = "Commemorative Issue - ${key.issueDate}"
+            val candidateName = key.seriesName ?: "Commemorative Issue - ${key.issueDate}"
+            val description =
+                if (key.seriesName != null) {
+                    "Discovered commemorative series '${key.seriesName}' (${items.size} items)"
+                } else {
+                    "Discovered commemorative release on ${key.issueDate} (${items.size} items)"
+                }
             candidates.add(
                 SuggestedSetCandidate(
                     name = candidateName,
                     categoryId = key.categoryId,
                     countryId = key.countryId,
                     setType = "COMMEMORATIVE",
-                    description = "Discovered commemorative release on ${key.issueDate} (${items.size} items)",
+                    description = description,
                     startYear = years.minOrNull(),
                     endYear = years.maxOrNull(),
                     items =
@@ -250,10 +270,14 @@ class SetDiscoveryEngine(
             val result = mutableListOf<SuggestedSetCandidate>()
             val seenSignatures = mutableSetOf<String>()
             val seenBatchItemSets = mutableListOf<Set<String>>()
+            val allExistingSetItemIds = existingSetItemSets.flatten().toSet()
 
             for (candidate in candidates) {
-                val candidateItemIds = candidate.items.map { it.id }.toSet()
-                if (candidateItemIds.size < 2) continue
+                // Remove items that are already part of existing confirmed sets
+                val unassignedItems = candidate.items.filter { !allExistingSetItemIds.contains(it.id) }
+                if (unassignedItems.size < 2) continue
+
+                val candidateItemIds = unassignedItems.map { it.id }.toSet()
 
                 // Check if an existing set already has this exact name
                 if (existingSetNames.contains(candidate.name.trim().lowercase())) {
@@ -279,10 +303,26 @@ class SetDiscoveryEngine(
                 if (!seenSignatures.add(signature)) continue
 
                 seenBatchItemSets.add(candidateItemIds)
-                result.add(candidate)
+                val years = unassignedItems.mapNotNull { it.issueYear }
+                result.add(
+                    candidate.copy(
+                        items = unassignedItems,
+                        startYear = years.minOrNull() ?: candidate.startYear,
+                        endYear = years.maxOrNull() ?: candidate.endYear,
+                        description = updateDescriptionItemCount(candidate.description, unassignedItems.size),
+                    ),
+                )
             }
 
             return result
+        }
+
+        private fun updateDescriptionItemCount(
+            description: String?,
+            count: Int,
+        ): String? {
+            if (description == null) return null
+            return description.replace(Regex("\\(\\d+ items\\)"), "($count items)")
         }
     }
 }
@@ -297,4 +337,5 @@ private data class CommemorativeCandidateGroupKey(
     val categoryId: String,
     val countryId: String?,
     val issueDate: String,
+    val seriesName: String?,
 )

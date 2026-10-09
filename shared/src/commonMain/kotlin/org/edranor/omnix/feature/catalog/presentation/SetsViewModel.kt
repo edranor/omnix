@@ -78,6 +78,7 @@ data class SetsViewState(
     val discoveryQueue: List<SuggestedSetCandidate> = emptyList(),
     val isDiscoveryQueueOpen: Boolean = false,
     val isRunningDiscovery: Boolean = false,
+    val discoveryProgressMessage: String? = null,
     val selectedSet: CollectibleSetModel? = null,
     val selectedSetItems: List<CollectibleSetItemModel> = emptyList(),
     val selectedSetValuations: List<CollectibleSetValuationModel> = emptyList(),
@@ -913,14 +914,23 @@ class SetsViewModel(
 
     private fun runDiscovery() {
         viewModelScope.launch(defaultDispatcher) {
-            _state.update { it.copy(isRunningDiscovery = true) }
+            _state.update {
+                it.copy(
+                    isRunningDiscovery = true,
+                    discoveryProgressMessage = "Starting set discovery...",
+                )
+            }
             try {
-                val candidates = setRepository.discoverCandidates(_state.value.selectedCategoryId)
+                val candidates =
+                    setRepository.discoverCandidates(_state.value.selectedCategoryId) { progress ->
+                        _state.update { it.copy(discoveryProgressMessage = progress) }
+                    }
                 _state.update {
                     it.copy(
                         discoveryQueue = candidates,
                         isDiscoveryQueueOpen = true,
                         isRunningDiscovery = false,
+                        discoveryProgressMessage = null,
                     )
                 }
             } catch (e: CancellationException) {
@@ -929,6 +939,7 @@ class SetsViewModel(
                 _state.update {
                     it.copy(
                         isRunningDiscovery = false,
+                        discoveryProgressMessage = null,
                         appError = "Discovery failed: ${e.message}",
                     )
                 }
