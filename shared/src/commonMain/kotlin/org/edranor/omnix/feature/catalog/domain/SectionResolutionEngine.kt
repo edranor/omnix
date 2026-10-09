@@ -41,10 +41,6 @@ class SectionResolutionEngine {
         if (set.sectionId != null) {
             return sections.firstOrNull { it.id == set.sectionId }
         }
-        if (set.memberItemsCount > 0) {
-            // Mixed or unassigned member items: thematic set belongs to no section.
-            return null
-        }
         val setYear = set.startYear ?: return null
         val sortedCandidates =
             sections.sortedWith(
@@ -124,9 +120,17 @@ class SectionResolutionEngine {
             return (startNum == null || itemDateNum >= startNum) &&
                 (endNum == null || itemDateNum <= endNum)
         }
-        val start = section.effectiveStartDateNum?.let { it / 10000 } ?: section.startYear
-        val end = section.effectiveEndDateNum?.let { it / 10000 } ?: section.endYear
-        return start != null && itemYear >= start && (end == null || itemYear <= end)
+        val start =
+            section.effectiveStartDateNum?.let { it / 10000 }
+                ?: section.startDateNum?.let { it / 10000 }
+                ?: section.startYear
+        val end =
+            section.effectiveEndDateNum?.let { it / 10000 }
+                ?: section.endDateNum?.let { it / 10000 }
+                ?: section.endYear
+        return (start != null || end != null) &&
+            (start == null || itemYear >= start) &&
+            (end == null || itemYear <= end)
     }
 
     /**

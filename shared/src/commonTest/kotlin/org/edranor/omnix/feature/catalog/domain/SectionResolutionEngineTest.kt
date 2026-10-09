@@ -447,4 +447,66 @@ class SectionResolutionEngineTest {
         val resolvedUs = engine.resolveSectionForSet(usSet, listOf(kingGeorgeVI))
         assertNull(resolvedUs, "US set should not resolve to British Commonwealth King George VI section")
     }
+
+    @Test
+    fun testResolveSetWithMemberItemsAutoResolvesByYear() {
+        val qeiiSection =
+            CatalogSectionModel(
+                id = "sec_qeii_all",
+                categoryId = "cat_stamps",
+                name = "QEII",
+                startDate = "1952-02",
+                startDateNum = 19520201L,
+                startYear = 1952L,
+                endDate = "2022-09",
+                endDateNum = 20220930L,
+                endYear = 2022L,
+                appliesToAllCountries = true,
+                sectionType = CatalogSectionModel.TYPE_TEMPORAL,
+            )
+
+        val setWithItems =
+            CollectibleSetModel(
+                id = "set_railways_1975",
+                categoryId = "cat_stamps",
+                countryId = "co_gb",
+                name = "150th Anniv of Public Railways",
+                startYear = 1975L,
+                endYear = 1975L,
+                // Auto-resolve by year
+                sectionId = null,
+                memberItemsCount = 4L,
+            )
+
+        val resolved = engine.resolveSectionForSet(setWithItems, listOf(qeiiSection))
+        assertNotNull(resolved, "Set with memberItemsCount > 0 must resolve to section by year when sectionId is null")
+        assertEquals("sec_qeii_all", resolved.id)
+    }
+
+    @Test
+    fun testResolveSetDateRangeWithMonthGranularity() {
+        val section =
+            CatalogSectionModel(
+                id = "sec_qeii",
+                categoryId = "cat_stamps",
+                name = "QEII",
+                startDate = "1952-02",
+                startDateNum = 19520201L,
+                endDate = "2022-09",
+                endDateNum = 20220930L,
+                appliesToAllCountries = true,
+            )
+
+        val set1952 = CollectibleSetModel(id = "s1", categoryId = "cat_stamps", name = "S1", startYear = 1952L)
+        val set1975 = CollectibleSetModel(id = "s2", categoryId = "cat_stamps", name = "S2", startYear = 1975L)
+        val set2022 = CollectibleSetModel(id = "s3", categoryId = "cat_stamps", name = "S3", startYear = 2022L)
+        val set1951 = CollectibleSetModel(id = "s4", categoryId = "cat_stamps", name = "S4", startYear = 1951L)
+        val set2023 = CollectibleSetModel(id = "s5", categoryId = "cat_stamps", name = "S5", startYear = 2023L)
+
+        assertEquals("sec_qeii", engine.resolveSectionForSet(set1952, listOf(section))?.id)
+        assertEquals("sec_qeii", engine.resolveSectionForSet(set1975, listOf(section))?.id)
+        assertEquals("sec_qeii", engine.resolveSectionForSet(set2022, listOf(section))?.id)
+        assertNull(engine.resolveSectionForSet(set1951, listOf(section)))
+        assertNull(engine.resolveSectionForSet(set2023, listOf(section)))
+    }
 }

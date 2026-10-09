@@ -260,4 +260,40 @@ class SetCompletenessEvaluatorTest {
         assertEquals(1, result.ownedItemsCount)
         assertEquals(10.0, result.effectiveValuation)
     }
+
+    @Test
+    fun testEvaluateDirectlyFromSetMetadataWhenComplete() {
+        val set =
+            baseSet.copy(
+                expectedItemsCount = 4,
+                memberItemsCount = 4,
+                ownedItemsCount = 4,
+                latestValuationPrice = 250.0,
+            )
+
+        val result = SetCompletenessEvaluator.evaluate(set)
+        assertTrue(result.isComplete)
+        assertEquals(4, result.totalItemsCount)
+        assertEquals(4, result.ownedItemsCount)
+        assertEquals(250.0, result.effectiveValuation)
+        assertEquals(100, result.completenessPercentage)
+    }
+
+    @Test
+    fun testEvaluateDirectlyFromSetMetadataWhenPartial() {
+        val set =
+            baseSet.copy(
+                expectedItemsCount = 10,
+                memberItemsCount = 10,
+                ownedItemsCount = 3,
+                latestValuationPrice = 150.0,
+            )
+
+        val result = SetCompletenessEvaluator.evaluate(set)
+        assertFalse(result.isComplete)
+        assertEquals(10, result.totalItemsCount)
+        assertEquals(3, result.ownedItemsCount)
+        assertEquals(30, result.completenessPercentage)
+        assertNull(result.effectiveValuation)
+    }
 }

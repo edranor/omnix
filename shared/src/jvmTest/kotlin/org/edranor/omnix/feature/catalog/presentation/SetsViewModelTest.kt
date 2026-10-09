@@ -861,4 +861,47 @@ class SetsViewModelTest {
             assertEquals("Target Set", updatedSets[0].set.name)
             assertEquals(2L, updatedSets[0].set.memberItemsCount)
         }
+
+    @Test
+    fun testAutoResolveSectionByYearWithMemberItemsAndAllCountriesSection() =
+        runTest {
+            val secQeii =
+                org.edranor.omnix.feature.catalog.domain.CatalogSectionModel(
+                    id = "sec_qeii_all",
+                    categoryId = "cat1",
+                    name = "QEII",
+                    startDate = "1952-02",
+                    endDate = "2022-09",
+                    appliesToAllCountries = true,
+                )
+            catalogSectionRepository.saveSection(secQeii)
+
+            // Set with startYear = 1975, Auto-resolve by year (sectionId = null), with member items
+            val railwaysSet =
+                CollectibleSetModel(
+                    id = "set_railways_1975",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    sectionId = null,
+                    name = "150th Anniv of Public Railways",
+                    startYear = 1975,
+                    endYear = 1975,
+                )
+            viewModel.onIntent(SetsViewModel.Intent.SaveSet(railwaysSet, itemIds = listOf("item_rail_1", "item_rail_2")))
+
+            val gbCountry =
+                org.edranor.omnix.feature.referencedata.domain.CountryModel(
+                    id = "co_gb",
+                    name = "Great Britain",
+                    code = "GB",
+                    displayName = "United Kingdom",
+                )
+            viewModel.selectCountry(gbCountry)
+            viewModel.selectSection(secQeii)
+
+            val state = viewModel.state.value
+            assertEquals(1, state.sets.size, "Auto-resolving set with member items must be found when section is selected")
+            assertEquals("150th Anniv of Public Railways", state.sets[0].set.name)
+            assertEquals(2L, state.sets[0].set.memberItemsCount)
+        }
 }

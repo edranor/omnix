@@ -2190,9 +2190,9 @@ ORDER BY
 getCatalogSectionsByCountryGroupAndCategory:
 SELECT DISTINCT s.*
 FROM catalog_section s
-JOIN country_group_member cgm ON s.country_id = cgm.country_id
+LEFT JOIN country_group_member cgm ON s.country_id = cgm.country_id
 WHERE s.category_id = :categoryId
-  AND cgm.group_id = :groupId
+  AND (cgm.group_id = :groupId OR s.country_id IS NULL)
 ORDER BY 
     CASE 
         WHEN s.section_type = 'TEMPORAL' OR s.section_type = '' OR s.section_type IS NULL OR s.start_date_num IS NOT NULL OR s.start_year IS NOT NULL THEN 0 

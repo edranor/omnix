@@ -38,15 +38,19 @@ object SetCompletenessEvaluator {
      */
     fun evaluate(
         set: CollectibleSetModel,
-        items: List<CollectibleSetItemModel>,
+        items: List<CollectibleSetItemModel> = emptyList(),
         setValuation: Double? = set.latestValuationPrice,
         currency: String = set.latestValuationCurrency ?: "USD",
     ): SetCompletenessResult {
-        val totalCount = maxOf(items.size, (set.expectedItemsCount ?: items.size.toLong()).toInt())
+        val totalCount =
+            maxOf(
+                items.size,
+                (set.expectedItemsCount ?: (if (items.isNotEmpty()) items.size.toLong() else set.memberItemsCount)).toInt(),
+            )
         val ownedItems = items.filter { it.ownedQuantity > 0 }
         val missingItems = items.filter { it.ownedQuantity <= 0 }
 
-        val ownedCount = ownedItems.size
+        val ownedCount = if (items.isNotEmpty()) ownedItems.size else set.ownedItemsCount.toInt()
         val isComplete = totalCount > 0 && ownedCount >= totalCount
 
         val ownedItemIds = ownedItems.map { it.referenceItemId }.toSet()
@@ -63,10 +67,11 @@ object SetCompletenessEvaluator {
                     val reduced = setValuation - missingSum
                     if (reduced > 0.0) roundTwoDecimals(reduced) else 0.0
                 }
-                else -> {
+                items.isNotEmpty() -> {
                     val ownedPrices = ownedItems.mapNotNull { it.catalogPrice }
                     if (ownedPrices.isNotEmpty()) roundTwoDecimals(ownedPrices.sum()) else null
                 }
+                else -> null
             }
 
         return SetCompletenessResult(

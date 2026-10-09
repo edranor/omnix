@@ -331,34 +331,16 @@ class SetsViewModel(
             }
         var filtered = allEvaluated
         if (countryId != null) {
-            filtered =
-                filtered.filter {
-                    it.set.countryId == countryId ||
-                        (
-                            it.set.countryId == null && it.set.sectionId != null &&
-                                effectiveSections.any { s ->
-                                    s.id == it.set.sectionId && s.countryId == countryId
-                                }
-                        )
-                }
+            filtered = filtered.filter { setMatchesCountry(it.set, countryId, effectiveSections) }
         } else if (groupId != null) {
             val group = _state.value.countryGroups.find { it.id == groupId }
             val memberIds = group?.memberCountryIds?.toSet() ?: emptySet()
-            filtered =
-                filtered.filter {
-                    it.set.countryId in memberIds ||
-                        (
-                            it.set.countryId == null && it.set.sectionId != null &&
-                                effectiveSections.any { s ->
-                                    s.id == it.set.sectionId && s.countryId in memberIds
-                                }
-                        )
-                }
+            filtered = filtered.filter { setMatchesGroup(it.set, memberIds, effectiveSections) }
         }
         if (sectionId != null) {
             filtered =
                 filtered.filter { result ->
-                    val resolved = sectionResolutionEngine.resolveSectionForSet(result.set, sections)
+                    val resolved = sectionResolutionEngine.resolveSectionForSet(result.set, effectiveSections)
                     resolved?.id == sectionId || result.set.sectionId == sectionId
                 }
         }
@@ -367,7 +349,7 @@ class SetsViewModel(
             if ((countryId != null || groupId != null) && sectionId == null) {
                 val rawGrouped =
                     filtered.groupBy { result ->
-                        sectionResolutionEngine.resolveSectionForSet(result.set, sections)
+                        sectionResolutionEngine.resolveSectionForSet(result.set, effectiveSections)
                     }
                 val sortedGrouped = LinkedHashMap<CatalogSectionModel?, List<SetCompletenessResult>>()
                 for (sec in sections) {
@@ -386,6 +368,44 @@ class SetsViewModel(
             }
 
         return Pair(filtered, grouped)
+    }
+
+    private fun setMatchesCountry(
+        set: CollectibleSetModel,
+        countryId: String,
+        effectiveSections: List<CatalogSectionModel>,
+    ): Boolean {
+        if (set.countryId == countryId) return true
+        if (set.countryId == null) {
+            val hasDirectSection =
+                set.sectionId != null &&
+                    effectiveSections.any { s ->
+                        s.id == set.sectionId && (s.countryId == countryId || s.appliesToAllCountries)
+                    }
+            if (hasDirectSection) return true
+            val resolvedSection = sectionResolutionEngine.resolveSectionForSet(set, effectiveSections)
+            return resolvedSection != null && (resolvedSection.countryId == countryId || resolvedSection.appliesToAllCountries)
+        }
+        return false
+    }
+
+    private fun setMatchesGroup(
+        set: CollectibleSetModel,
+        memberIds: Set<String>,
+        effectiveSections: List<CatalogSectionModel>,
+    ): Boolean {
+        if (set.countryId in memberIds) return true
+        if (set.countryId == null) {
+            val hasDirectSection =
+                set.sectionId != null &&
+                    effectiveSections.any { s ->
+                        s.id == set.sectionId && (s.countryId in memberIds || s.appliesToAllCountries)
+                    }
+            if (hasDirectSection) return true
+            val resolvedSection = sectionResolutionEngine.resolveSectionForSet(set, effectiveSections)
+            return resolvedSection != null && (resolvedSection.countryId in memberIds || resolvedSection.appliesToAllCountries)
+        }
+        return false
     }
 
     private fun handleSelectCategory(categoryId: String?) {
@@ -675,8 +695,7 @@ class SetsViewModel(
                     flow.collect { setList ->
                         val evaluated =
                             setList.map { set ->
-                                val items = setRepository.getSetItems(set.id).firstOrNull() ?: emptyList()
-                                SetCompletenessEvaluator.evaluate(set, items)
+                                SetCompletenessEvaluator.evaluate(set)
                             }
                         _state.update { current ->
                             val (filtered, grouped) =
