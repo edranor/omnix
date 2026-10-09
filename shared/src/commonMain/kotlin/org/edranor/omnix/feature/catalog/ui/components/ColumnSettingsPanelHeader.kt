@@ -3,11 +3,11 @@ package org.edranor.omnix.feature.catalog.ui.components
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ChevronLeft
-import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.SwapHoriz
@@ -15,6 +15,7 @@ import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,10 +84,14 @@ fun ColumnSettingsPanelHeader(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        TooltipIconButton(text = "Collapse Panel", onClick = onClose) {
+        VerticalDivider(
+            modifier = Modifier.height(16.dp).padding(horizontal = 4.dp),
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+        )
+        TooltipIconButton(text = "Close Panel", onClick = onClose) {
             Icon(
-                imageVector = if (panelOnLeft) Icons.Outlined.ChevronLeft else Icons.Outlined.ChevronRight,
-                contentDescription = "Collapse Panel",
+                imageVector = Icons.Outlined.Close,
+                contentDescription = "Close Panel",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

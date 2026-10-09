@@ -72,28 +72,53 @@ fun EditLayoutSettingsPanel(
     ) {
         Column(modifier = Modifier.padding(Dimens.paddingMedium).fillMaxHeight()) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.paddingSmall),
+                modifier = Modifier.fillMaxWidth().padding(bottom = Dimens.spacingSmall),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (panelOnLeft) {
-                    TooltipIconButton(text = "Collapse Panel", onClick = onClose) {
-                        Icon(imageVector = Icons.Outlined.ChevronLeft, contentDescription = "Collapse Panel")
-                    }
-                }
+                Icon(
+                    imageVector = Icons.Outlined.Tune,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(end = 8.dp).size(20.dp),
+                )
+                Text(
+                    text = "Edit Layout",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
                 Spacer(modifier = Modifier.weight(1f))
                 TooltipIconButton(text = "Open Custom Fields Editor", onClick = onOpenSchemaEditor) {
-                    Icon(imageVector = Icons.Outlined.Code, contentDescription = "Open Custom Fields Editor")
+                    Icon(
+                        imageVector = Icons.Outlined.Code,
+                        contentDescription = "Open Custom Fields Editor",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 TooltipIconButton(text = "Reset to Blueprint", onClick = onResetToBlueprint) {
-                    Icon(imageVector = Icons.Outlined.Refresh, contentDescription = "Reset to Blueprint")
+                    Icon(
+                        imageVector = Icons.Outlined.Refresh,
+                        contentDescription = "Reset to Blueprint",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 TooltipIconButton(text = "Switch Sides", onClick = onToggleSide) {
-                    Icon(imageVector = Icons.Outlined.SwapHoriz, contentDescription = "Switch Sides")
+                    Icon(
+                        imageVector = Icons.Outlined.SwapHoriz,
+                        contentDescription = "Switch Sides",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-                if (!panelOnLeft) {
-                    TooltipIconButton(text = "Collapse Panel", onClick = onClose) {
-                        Icon(imageVector = Icons.Outlined.ChevronRight, contentDescription = "Collapse Panel")
-                    }
+                VerticalDivider(
+                    modifier = Modifier.height(16.dp).padding(horizontal = 4.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                )
+                TooltipIconButton(text = "Close Panel", onClick = onClose) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = "Close Panel",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
 
