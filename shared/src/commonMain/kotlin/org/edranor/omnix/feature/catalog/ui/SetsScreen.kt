@@ -351,6 +351,7 @@ fun SetsScreen(
                                 },
                                 onClearSection = { viewModel.onIntent(SetsViewModel.Intent.SelectSection(null)) },
                                 onSelectCountry = { country -> viewModel.selectCountry(country) },
+                                onClearCountry = { viewModel.selectCountryAndSection(null, null) },
                                 onDiscover = { viewModel.onIntent(SetsViewModel.Intent.RunDiscovery) },
                             )
                         }
@@ -386,6 +387,7 @@ fun SetsScreen(
                             },
                             onClearSection = { viewModel.onIntent(SetsViewModel.Intent.SelectSection(null)) },
                             onSelectCountry = { country -> viewModel.selectCountry(country) },
+                            onClearCountry = { viewModel.selectCountryAndSection(null, null) },
                             onDiscover = { viewModel.onIntent(SetsViewModel.Intent.RunDiscovery) },
                             onOpenDrawer = { isDrawerOpen = true },
                         )
@@ -1085,6 +1087,7 @@ private fun SetsListContent(
     onAddSetToSection: (CatalogSectionModel) -> Unit,
     onClearSection: () -> Unit,
     onSelectCountry: (CountryModel) -> Unit,
+    onClearCountry: () -> Unit,
     onDiscover: () -> Unit,
     onOpenDrawer: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -1134,7 +1137,7 @@ private fun SetsListContent(
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
-        } else if (state.sets.isEmpty()) {
+        } else if (state.sets.isEmpty() && state.selectedCountryId == null && state.selectedCountryGroupId == null) {
             EmptySetsPlaceholder(onDiscover = onDiscover, modifier = Modifier.align(Alignment.CenterHorizontally))
         } else {
             val displayedHierarchicalSets =
@@ -1152,58 +1155,110 @@ private fun SetsListContent(
             val hasCountryFilter = state.selectedCountryId != null || state.selectedCountryGroupId != null
             val isGroupedBySection = hasCountryFilter && state.selectedSectionId == null && state.setsBySection.isNotEmpty()
 
+            val selectedCountry =
+                when {
+                    state.selectedCountryId == SetsViewModel.UNIVERSAL_COUNTRY_ID -> SetsViewModel.UniversalCountry
+                    state.selectedCountryId != null -> state.countries.find { it.id == state.selectedCountryId }
+                    else -> null
+                }
+            val selectedCountryGroup =
+                state.selectedCountryGroupId?.let { gid -> state.countryGroups.find { it.id == gid } }
+            val selectedCountryKey = state.selectedCountryId ?: state.selectedCountryGroupId ?: "__selected_country__"
+            val isSelectedCountryExpanded = expandedSections[selectedCountryKey] ?: true
+
+            val totalCountrySetsCount =
+                remember(state.allSets, state.allSections, state.selectedCountryId, state.selectedCountryGroupId) {
+                    if (state.selectedCountryId != null) {
+                        val cid = state.selectedCountryId
+                        state.allSets.count { result ->
+                            if (cid == SetsViewModel.UNIVERSAL_COUNTRY_ID) {
+                                result.set.countryId == null &&
+                                    (
+                                        result.set.sectionId == null ||
+                                            state.allSections.none {
+                                                    s ->
+                                                s.id == result.set.sectionId && s.countryId != null
+                                            }
+                                    )
+                            } else {
+                                result.set.countryId == cid ||
+                                    (
+                                        result.set.countryId == null &&
+                                            state.allSections.any {
+                                                    s ->
+                                                s.id == result.set.sectionId && s.countryId == cid
+                                            }
+                                    )
+                            }
+                        }
+                    } else if (state.selectedCountryGroupId != null) {
+                        val group = state.countryGroups.find { it.id == state.selectedCountryGroupId }
+                        val memberIds = group?.memberCountryIds?.toSet() ?: emptySet()
+                        state.allSets.count { result ->
+                            result.set.countryId in memberIds ||
+                                (
+                                    result.set.countryId == null &&
+                                        state.allSections.any {
+                                                s ->
+                                            s.id == result.set.sectionId && s.countryId in memberIds
+                                        }
+                                )
+                        }
+                    } else {
+                        0
+                    }
+                }
+
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (state.selectedSectionId != null) {
-                    val activeSection =
-                        state.catalogSections.find { it.id == state.selectedSectionId }
-                            ?: state.allSections.find { it.id == state.selectedSectionId }
-                    if (activeSection != null) {
-                        item(key = "__active_section_banner__") {
-                            ActiveSectionBanner(
-                                section = activeSection,
-                                onClearSection = onClearSection,
-                                onEditSection = onEditSection,
-                                onAddSetToSection = onAddSetToSection,
-                            )
-                        }
+                if (hasCountryFilter) {
+                    item(key = "selected_country_header") {
+                        CountryHeader(
+                            country = selectedCountry,
+                            customTitle = selectedCountryGroup?.name,
+                            count = if (searchQuery.isNotBlank()) displayedHierarchicalSets.size else totalCountrySetsCount,
+                            isExpanded = isSelectedCountryExpanded,
+                            onToggleExpand = { expandedSections[selectedCountryKey] = !isSelectedCountryExpanded },
+                            onClearCountry = onClearCountry,
+                        )
                     }
                 }
 
-                if (searchQuery.isNotBlank()) {
-                    items(displayedHierarchicalSets, key = { it.set.id }) { completenessResult ->
-                        SetCard(
-                            result = completenessResult,
-                            onClick = { onSelectSet(completenessResult.set.id) },
-                            onManageMembers = { onSelectSet(completenessResult.set.id) },
-                            onViewInCatalog = onViewInCatalog,
-                            onViewInInventory = onViewInInventory,
-                            onEdit = { onEditSet(completenessResult.set) },
-                            onMerge = { onMergeSet(completenessResult.set) },
-                            onDelete = { onDeleteSet(completenessResult.set) },
-                        )
-                    }
-                } else if (isGroupedBySection) {
-                    val isUniversal = state.selectedCountryId == SetsViewModel.UNIVERSAL_COUNTRY_ID
-                    state.setsBySection.forEach { (section, setsInSection) ->
-                        val sectionKey = section?.id ?: "unassigned"
-                        val isExpanded = expandedSections[sectionKey] ?: true
-                        item(key = "section_header_$sectionKey") {
-                            SectionHeader(
-                                section = section,
-                                count = setsInSection.size,
-                                isExpanded = isExpanded,
-                                onToggleExpand = { expandedSections[sectionKey] = !isExpanded },
-                                onEditSection = onEditSection,
-                                onAddSetToSection = onAddSetToSection,
-                                customTitle = if (section == null && isUniversal) "Other / Universal Sets" else null,
-                            )
+                if (!hasCountryFilter || isSelectedCountryExpanded) {
+                    if (displayedHierarchicalSets.isEmpty()) {
+                        item(key = "no_sets_found") {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(32.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = if (searchQuery.isNotBlank()) "No sets match \"$searchQuery\"" else "No sets found for this selection.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
-                        if (isExpanded) {
-                            val sets = hierarchicalSetsBySection[section] ?: emptyList()
-                            items(sets, key = { it.set.id }) { completenessResult ->
+                    } else {
+                        if (state.selectedSectionId != null) {
+                            val activeSection =
+                                state.catalogSections.find { it.id == state.selectedSectionId }
+                                    ?: state.allSections.find { it.id == state.selectedSectionId }
+                            if (activeSection != null) {
+                                item(key = "__active_section_banner__") {
+                                    ActiveSectionBanner(
+                                        section = activeSection,
+                                        onClearSection = onClearSection,
+                                        onEditSection = onEditSection,
+                                        onAddSetToSection = onAddSetToSection,
+                                    )
+                                }
+                            }
+                        }
+
+                        if (searchQuery.isNotBlank()) {
+                            items(displayedHierarchicalSets, key = { it.set.id }) { completenessResult ->
                                 SetCard(
                                     result = completenessResult,
                                     onClick = { onSelectSet(completenessResult.set.id) },
@@ -1215,48 +1270,40 @@ private fun SetsListContent(
                                     onDelete = { onDeleteSet(completenessResult.set) },
                                 )
                             }
-                        }
-                    }
-                } else if (state.selectedSectionId != null || hasCountryFilter) {
-                    items(displayedHierarchicalSets, key = { it.set.id }) { completenessResult ->
-                        SetCard(
-                            result = completenessResult,
-                            onClick = { onSelectSet(completenessResult.set.id) },
-                            onManageMembers = { onSelectSet(completenessResult.set.id) },
-                            onViewInCatalog = onViewInCatalog,
-                            onViewInInventory = onViewInInventory,
-                            onEdit = { onEditSet(completenessResult.set) },
-                            onMerge = { onMergeSet(completenessResult.set) },
-                            onDelete = { onDeleteSet(completenessResult.set) },
-                        )
-                    }
-                } else {
-                    val setsByCountry =
-                        linkedMapOf<CountryModel?, MutableList<SetCompletenessResult>>()
-                    for (item in displayedHierarchicalSets) {
-                        val country =
-                            state.countries.find { it.id == item.set.countryId }
-                                ?: run {
-                                    val sec = state.allSections.find { it.id == item.set.sectionId }
-                                    state.countries.find { it.id == sec?.countryId }
+                        } else if (isGroupedBySection) {
+                            val isUniversal = state.selectedCountryId == SetsViewModel.UNIVERSAL_COUNTRY_ID
+                            state.setsBySection.forEach { (section, setsInSection) ->
+                                val sectionKey = section?.id ?: "unassigned"
+                                val isExpanded = expandedSections[sectionKey] ?: true
+                                item(key = "section_header_$sectionKey") {
+                                    SectionHeader(
+                                        section = section,
+                                        count = setsInSection.size,
+                                        isExpanded = isExpanded,
+                                        onToggleExpand = { expandedSections[sectionKey] = !isExpanded },
+                                        onEditSection = onEditSection,
+                                        onAddSetToSection = onAddSetToSection,
+                                        customTitle = if (section == null && isUniversal) "Other / Universal Sets" else null,
+                                    )
                                 }
-                        setsByCountry.getOrPut(country) { mutableListOf() }.add(item)
-                    }
-
-                    setsByCountry.forEach { (country, countrySets) ->
-                        val countryKey = country?.id ?: "__unassigned_country__"
-                        val isCountryExpanded = expandedSections[countryKey] ?: true
-                        item(key = "country_header_$countryKey") {
-                            CountryHeader(
-                                country = country,
-                                count = countrySets.size,
-                                isExpanded = isCountryExpanded,
-                                onToggleExpand = { expandedSections[countryKey] = !isCountryExpanded },
-                                onSelectCountry = { onSelectCountry(country ?: SetsViewModel.UniversalCountry) },
-                            )
-                        }
-                        if (isCountryExpanded) {
-                            items(countrySets, key = { it.set.id }) { completenessResult ->
+                                if (isExpanded) {
+                                    val sets = hierarchicalSetsBySection[section] ?: emptyList()
+                                    items(sets, key = { it.set.id }) { completenessResult ->
+                                        SetCard(
+                                            result = completenessResult,
+                                            onClick = { onSelectSet(completenessResult.set.id) },
+                                            onManageMembers = { onSelectSet(completenessResult.set.id) },
+                                            onViewInCatalog = onViewInCatalog,
+                                            onViewInInventory = onViewInInventory,
+                                            onEdit = { onEditSet(completenessResult.set) },
+                                            onMerge = { onMergeSet(completenessResult.set) },
+                                            onDelete = { onDeleteSet(completenessResult.set) },
+                                        )
+                                    }
+                                }
+                            }
+                        } else if (state.selectedSectionId != null || hasCountryFilter) {
+                            items(displayedHierarchicalSets, key = { it.set.id }) { completenessResult ->
                                 SetCard(
                                     result = completenessResult,
                                     onClick = { onSelectSet(completenessResult.set.id) },
@@ -1267,6 +1314,46 @@ private fun SetsListContent(
                                     onMerge = { onMergeSet(completenessResult.set) },
                                     onDelete = { onDeleteSet(completenessResult.set) },
                                 )
+                            }
+                        } else {
+                            val setsByCountry =
+                                linkedMapOf<CountryModel?, MutableList<SetCompletenessResult>>()
+                            for (item in displayedHierarchicalSets) {
+                                val country =
+                                    state.countries.find { it.id == item.set.countryId }
+                                        ?: run {
+                                            val sec = state.allSections.find { it.id == item.set.sectionId }
+                                            state.countries.find { it.id == sec?.countryId }
+                                        }
+                                setsByCountry.getOrPut(country) { mutableListOf() }.add(item)
+                            }
+
+                            setsByCountry.forEach { (country, countrySets) ->
+                                val countryKey = country?.id ?: "__unassigned_country__"
+                                val isCountryExpanded = expandedSections[countryKey] ?: true
+                                item(key = "country_header_$countryKey") {
+                                    CountryHeader(
+                                        country = country,
+                                        count = countrySets.size,
+                                        isExpanded = isCountryExpanded,
+                                        onToggleExpand = { expandedSections[countryKey] = !isCountryExpanded },
+                                        onSelectCountry = { onSelectCountry(country ?: SetsViewModel.UniversalCountry) },
+                                    )
+                                }
+                                if (isCountryExpanded) {
+                                    items(countrySets, key = { it.set.id }) { completenessResult ->
+                                        SetCard(
+                                            result = completenessResult,
+                                            onClick = { onSelectSet(completenessResult.set.id) },
+                                            onManageMembers = { onSelectSet(completenessResult.set.id) },
+                                            onViewInCatalog = onViewInCatalog,
+                                            onViewInInventory = onViewInInventory,
+                                            onEdit = { onEditSet(completenessResult.set) },
+                                            onMerge = { onMergeSet(completenessResult.set) },
+                                            onDelete = { onDeleteSet(completenessResult.set) },
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -1375,6 +1462,8 @@ private fun CountryHeader(
     isExpanded: Boolean = true,
     onToggleExpand: (() -> Unit)? = null,
     onSelectCountry: (() -> Unit)? = null,
+    onClearCountry: (() -> Unit)? = null,
+    customTitle: String? = null,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -1409,7 +1498,7 @@ private fun CountryHeader(
                     tint = MaterialTheme.colorScheme.primary,
                 )
                 Text(
-                    text = country?.displayName?.takeIf { it.isNotBlank() } ?: country?.name ?: "Universal / Other Countries",
+                    text = customTitle ?: country?.displayName?.takeIf { it.isNotBlank() } ?: country?.name ?: "Universal / Other Countries",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1419,7 +1508,14 @@ private fun CountryHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (onSelectCountry != null) {
+                if (onClearCountry != null) {
+                    OutlinedButton(
+                        onClick = onClearCountry,
+                        modifier = Modifier.height(28.dp),
+                    ) {
+                        Text("All Countries", style = MaterialTheme.typography.labelSmall)
+                    }
+                } else if (onSelectCountry != null) {
                     TextButton(
                         onClick = onSelectCountry,
                         modifier = Modifier.height(28.dp),
