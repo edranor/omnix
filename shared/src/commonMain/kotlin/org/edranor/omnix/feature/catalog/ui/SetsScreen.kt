@@ -962,6 +962,7 @@ private fun SectionHeader(
     onToggleExpand: (() -> Unit)? = null,
     onEditSection: ((CatalogSectionModel) -> Unit)? = null,
     onAddSetToSection: ((CatalogSectionModel) -> Unit)? = null,
+    customTitle: String? = null,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -984,7 +985,7 @@ private fun SectionHeader(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            val title = section?.name ?: "Other Sets"
+            val title = customTitle ?: section?.name ?: "Other Sets"
             val subtitle =
                 when {
                     section?.startYear != null && section.endYear != null ->
@@ -1185,6 +1186,7 @@ private fun SetsListContent(
                         )
                     }
                 } else if (isGroupedBySection) {
+                    val isUniversal = state.selectedCountryId == SetsViewModel.UNIVERSAL_COUNTRY_ID
                     state.setsBySection.forEach { (section, setsInSection) ->
                         val sectionKey = section?.id ?: "unassigned"
                         val isExpanded = expandedSections[sectionKey] ?: true
@@ -1196,6 +1198,7 @@ private fun SetsListContent(
                                 onToggleExpand = { expandedSections[sectionKey] = !isExpanded },
                                 onEditSection = onEditSection,
                                 onAddSetToSection = onAddSetToSection,
+                                customTitle = if (section == null && isUniversal) "Other / Universal Sets" else null,
                             )
                         }
                         if (isExpanded) {
@@ -1214,7 +1217,7 @@ private fun SetsListContent(
                             }
                         }
                     }
-                } else if (state.selectedSectionId != null) {
+                } else if (state.selectedSectionId != null || hasCountryFilter) {
                     items(displayedHierarchicalSets, key = { it.set.id }) { completenessResult ->
                         SetCard(
                             result = completenessResult,
@@ -1249,7 +1252,7 @@ private fun SetsListContent(
                                 count = countrySets.size,
                                 isExpanded = isCountryExpanded,
                                 onToggleExpand = { expandedSections[countryKey] = !isCountryExpanded },
-                                onSelectCountry = country?.let { c -> { onSelectCountry(c) } },
+                                onSelectCountry = { onSelectCountry(country ?: SetsViewModel.UniversalCountry) },
                             )
                         }
                         if (isCountryExpanded) {

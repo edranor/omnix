@@ -966,4 +966,40 @@ class SetsViewModelTest {
             assertNull(allState.selectedSectionId)
             assertEquals(2, allState.sets.size)
         }
+
+    @Test
+    fun testSelectUniversalCountryFiltersOnlyUnassignedSets() =
+        runTest {
+            val gbSet =
+                CollectibleSetModel(
+                    id = "set_gb_1",
+                    categoryId = "cat1",
+                    countryId = "co_gb",
+                    name = "GB 1940 Stamp Centenary",
+                )
+            val universalSet =
+                CollectibleSetModel(
+                    id = "set_univ_1",
+                    categoryId = "cat1",
+                    countryId = null,
+                    sectionId = null,
+                    name = "Universal Topicals",
+                )
+            viewModel.onIntent(SetsViewModel.Intent.SaveSet(gbSet, listOf("item_1")))
+            viewModel.onIntent(SetsViewModel.Intent.SaveSet(universalSet, listOf("item_2")))
+
+            // Selecting Universal Country should filter only unassigned sets
+            viewModel.selectCountry(SetsViewModel.UniversalCountry)
+
+            val universalState = viewModel.state.value
+            assertEquals(SetsViewModel.UNIVERSAL_COUNTRY_ID, universalState.selectedCountryId)
+            assertEquals(1, universalState.sets.size)
+            assertEquals("Universal Topicals", universalState.sets[0].set.name)
+
+            // Deselecting back to All Sets should show all sets
+            viewModel.selectCountry(null)
+            val allState = viewModel.state.value
+            assertNull(allState.selectedCountryId)
+            assertEquals(2, allState.sets.size)
+        }
 }

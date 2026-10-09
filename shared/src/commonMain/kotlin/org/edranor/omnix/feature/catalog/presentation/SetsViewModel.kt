@@ -282,6 +282,8 @@ class SetsViewModel(
             viewModelScope.launch(defaultDispatcher) {
                 val flow =
                     when {
+                        countryId == UNIVERSAL_COUNTRY_ID ->
+                            flowOf(emptyList())
                         countryId != null && categoryId != null ->
                             catalogSectionRepository?.getSectionsByCountryAndCategory(countryId, categoryId)
                         groupId != null && categoryId != null ->
@@ -378,6 +380,11 @@ class SetsViewModel(
         countryId: String,
         effectiveSections: List<CatalogSectionModel>,
     ): Boolean {
+        if (countryId == UNIVERSAL_COUNTRY_ID) {
+            if (set.countryId != null) return false
+            val resolvedSection = sectionResolutionEngine.resolveSectionForSet(set, effectiveSections)
+            return resolvedSection == null || resolvedSection.countryId == null
+        }
         if (set.countryId == countryId) return true
         if (set.countryId == null) {
             val hasDirectSection =
@@ -1365,4 +1372,15 @@ class SetsViewModel(
      * @return Decoded raw image byte array, or null if not available.
      */
     suspend fun loadImageBlob(id: String): ByteArray? = imageRepository?.getImageBlob(id)
+
+    companion object {
+        const val UNIVERSAL_COUNTRY_ID = "__universal__"
+
+        val UniversalCountry =
+            CountryModel(
+                id = UNIVERSAL_COUNTRY_ID,
+                name = "Other / Universal Sets",
+                displayName = "Other / Universal Sets",
+            )
+    }
 }

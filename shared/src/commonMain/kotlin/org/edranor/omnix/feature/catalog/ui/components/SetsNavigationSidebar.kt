@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.CatalogSectionModel
 import org.edranor.omnix.feature.catalog.domain.SectionResolutionEngine
 import org.edranor.omnix.feature.catalog.domain.SetCompletenessResult
+import org.edranor.omnix.feature.catalog.presentation.SetsViewModel
 import org.edranor.omnix.feature.referencedata.domain.CountryGroupModel
 import org.edranor.omnix.feature.referencedata.domain.CountryModel
 import org.edranor.omnix.ui.components.formatSectionYears
@@ -274,14 +275,15 @@ fun SetsNavigationSidebar(
 
                 // Unassigned Country Sets
                 if (unassignedCountrySets.isNotEmpty()) {
+                    val isUniversalSelected = selectedCountryId == SetsViewModel.UNIVERSAL_COUNTRY_ID
                     item(key = "__unassigned_country__") {
                         TreeItemRow(
                             title = "Other / Universal Sets",
                             icon = Icons.Outlined.Folder,
                             count = unassignedCountrySets.size,
-                            isSelected = false,
+                            isSelected = isUniversalSelected,
                             indentLevel = 0,
-                            onClick = onSelectAll,
+                            onClick = { onSelectCountry(SetsViewModel.UniversalCountry) },
                         )
                     }
                 }
