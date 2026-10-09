@@ -73,6 +73,8 @@ sealed interface UnifiedGalleryImage {
     val isOwned: Boolean
     val provenanceBadge: String
     val originalFilename: String? get() = null
+    val sourceCode: String? get() = null
+    val sourceRef: String? get() = null
     val displayCaption: String?
         get() = ImageExportUtils.resolveDisplayCaption(caption, originalFilename)
 
@@ -83,6 +85,8 @@ sealed interface UnifiedGalleryImage {
         override val imagePath: String,
         override val caption: String?,
         override val isPrimary: Boolean,
+        override val sourceCode: String? = null,
+        override val sourceRef: String? = null,
     ) : UnifiedGalleryImage {
         override val isOwned: Boolean get() = false
         override val provenanceBadge: String get() = "Cat."
@@ -125,6 +129,8 @@ fun ImagesTab(
 ) {
     val resolvedCatalogImages: List<UnifiedGalleryImage.Catalog> =
         remember(item, catalogImages) {
+            val itemSourceCode = item.dataSourceCode ?: item.sourceCode ?: item.dataSourceId?.value
+            val itemSourceRef = item.dataSourceItemId ?: item.sourceRef
             if (catalogImages.isNotEmpty()) {
                 catalogImages.map { img ->
                     UnifiedGalleryImage.Catalog(
@@ -133,6 +139,8 @@ fun ImagesTab(
                         imagePath = "db://image/${img.id}",
                         caption = img.caption,
                         isPrimary = img.isPrimary == 1L,
+                        sourceCode = itemSourceCode,
+                        sourceRef = itemSourceRef,
                     )
                 }
             } else {
@@ -149,6 +157,8 @@ fun ImagesTab(
                         imagePath = path,
                         caption = null,
                         isPrimary = idx == 0 && item.primaryImage != null,
+                        sourceCode = itemSourceCode,
+                        sourceRef = itemSourceRef,
                     )
                 }
             }
@@ -354,6 +364,8 @@ fun ImagesTab(
                                                             caption = img.caption,
                                                             originalFilename = img.originalFilename,
                                                             bytes = bytes,
+                                                            sourceCode = img.sourceCode,
+                                                            sourceRef = img.sourceRef,
                                                         )
                                                     exportImage(bytes, fileName)
                                                 }
@@ -427,6 +439,8 @@ fun ImagesTab(
                     isOwned = it.isOwned,
                     originalFilename = it.originalFilename,
                     itemCatalogNumber = item.catalogCode ?: item.title,
+                    sourceCode = it.sourceCode,
+                    sourceRef = it.sourceRef,
                 )
             }
         CatalogLightbox(

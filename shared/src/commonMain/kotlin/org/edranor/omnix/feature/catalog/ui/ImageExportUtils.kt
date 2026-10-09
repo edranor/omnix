@@ -83,22 +83,34 @@ private fun resolveOriginalFileName(
     rawOriginal: String,
     itemCatalogNumber: String?,
     bytes: ByteArray,
+    sourcePrefix: String? = null,
 ): String? {
     val fileNameOnly = rawOriginal.substringAfterLast('/').substringAfterLast('\\').trim()
     val baseName = fileNameOnly.substringBeforeLast('.').trim()
     val isGeneric = GENERIC_NAMES.contains(baseName.lowercase())
-    if (isGeneric && !itemCatalogNumber.isNullOrBlank()) {
+    if (isGeneric && (!itemCatalogNumber.isNullOrBlank() || sourcePrefix != null)) {
         return null
     }
-    val sanitized = sanitizeName(fileNameOnly)
+    val ext = fileNameOnly.substringAfterLast('.', "").lowercase().takeIf { it in KNOWN_IMAGE_EXTENSIONS }
+    val effectiveBase =
+        if (sourcePrefix != null) {
+            when {
+                baseName.equals(sourcePrefix, ignoreCase = true) -> sourcePrefix.lowercase()
+                baseName.startsWith("$sourcePrefix-", ignoreCase = true) ->
+                    sourcePrefix.lowercase() + baseName.substring(sourcePrefix.length)
+                baseName.startsWith("${sourcePrefix}_", ignoreCase = true) ->
+                    sourcePrefix.lowercase() + "-" + baseName.substring(sourcePrefix.length + 1)
+                SOURCE_ROOT_PREFIX_REGEX.matches(baseName) -> baseName
+                else -> "$sourcePrefix-$baseName"
+            }
+        } else {
+            baseName
+        }
+
+    val sanitized = sanitizeName(effectiveBase).trimEnd('.')
     if (sanitized.isEmpty()) return null
-    val ext = sanitized.substringAfterLast('.', "").lowercase()
-    if (sanitized.contains('.') && ext in KNOWN_IMAGE_EXTENSIONS) {
-        return sanitized
-    }
-    val base = sanitized.trimEnd('.')
-    val detectedExt = ImageExportUtils.detectImageExtension(bytes)
-    return if (base.isEmpty()) "image.$detectedExt" else "$base.$detectedExt"
+    val targetExt = ext ?: ImageExportUtils.detectImageExtension(bytes)
+    return "$sanitized.$targetExt"
 }
 
 /**
@@ -150,6 +162,8 @@ object ImageExportUtils {
      * @param caption Optional caption for the image.
      * @param originalFilename Original file name if known.
      * @param bytes Raw image binary data used for extension detection.
+     * @param sourceCode External data source code (e.g. "colnect" or "src_colnect").
+     * @param sourceRef External data source reference ID (e.g. "1792").
      * @return Formatted and sanitized file name with extension.
      */
     fun buildDefaultExportFileName(
@@ -157,22 +171,49 @@ object ImageExportUtils {
         caption: String? = null,
         originalFilename: String? = null,
         bytes: ByteArray = byteArrayOf(),
+        sourceCode: String? = null,
+        sourceRef: String? = null,
     ): String {
+        val cleanSourceCode =
+            sourceCode
+                ?.trim()
+                ?.removePrefix("src_")
+                ?.takeIf { it.isNotEmpty() }
+                ?.lowercase()
+        val cleanSourceRef =
+            sourceRef
+                ?.trim('\'', '"', ' ')
+                ?.takeIf { it.isNotEmpty() }
+        val sourcePrefix =
+            if (cleanSourceCode != null && cleanSourceRef != null) {
+                "$cleanSourceCode-$cleanSourceRef"
+            } else {
+                null
+            }
+
         val rawOriginal = originalFilename?.trim()?.takeIf { it.isNotEmpty() }
         if (rawOriginal != null) {
-            val resolved = resolveOriginalFileName(rawOriginal, itemCatalogNumber, bytes)
+            val resolved = resolveOriginalFileName(rawOriginal, itemCatalogNumber, bytes, sourcePrefix)
             if (resolved != null) return resolved
         }
 
         val cleanedCaption = cleanCaption(caption)
         val rawBase =
-            listOfNotNull(
-                itemCatalogNumber?.trim()?.takeIf { it.isNotEmpty() },
-                cleanedCaption,
-            ).joinToString("_")
+            if (sourcePrefix != null) {
+                listOfNotNull(
+                    sourcePrefix,
+                    itemCatalogNumber?.trim()?.takeIf { it.isNotEmpty() },
+                    cleanedCaption,
+                ).joinToString("-")
+            } else {
+                listOfNotNull(
+                    itemCatalogNumber?.trim()?.takeIf { it.isNotEmpty() },
+                    cleanedCaption,
+                ).joinToString("_")
+            }
 
         val sanitizedBase = sanitizeName(rawBase)
-        val base = sanitizedBase.ifEmpty { "image" }
+        val base = sanitizedBase.ifEmpty { sourcePrefix ?: "image" }
         val ext = detectImageExtension(bytes)
         return "$base.$ext"
     }

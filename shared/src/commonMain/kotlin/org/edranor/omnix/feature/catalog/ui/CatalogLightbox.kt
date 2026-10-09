@@ -244,12 +244,15 @@ fun CatalogLightbox(
                                                             onLoadImageBlob,
                                                         )
                                                     if (bytes != null) {
+                                                        val refItem = currentItem
                                                         val fileName =
                                                             ImageExportUtils.buildDefaultExportFileName(
-                                                                itemCatalogNumber = currentItem?.catalogCode ?: currentItem?.title,
+                                                                itemCatalogNumber = refItem?.catalogCode ?: refItem?.title,
                                                                 caption = if (allImages.size > 1) "${activePage + 1}" else null,
                                                                 originalFilename = null,
                                                                 bytes = bytes,
+                                                                sourceCode = refItem?.dataSourceCode ?: refItem?.sourceCode ?: refItem?.dataSourceId?.value,
+                                                                sourceRef = refItem?.dataSourceItemId ?: refItem?.sourceRef,
                                                             )
                                                         exportImage(bytes, fileName)
                                                     }
@@ -367,6 +370,8 @@ fun CatalogLightbox(
  * @property isOwned Whether this image belongs to an owned copy rather than catalog reference.
  * @property originalFilename Original filename of the imported image file, if known.
  * @property itemCatalogNumber Parent catalog number or title for default naming.
+ * @property sourceCode Data source code for source provenance naming (e.g. "colnect").
+ * @property sourceRef Data source item reference ID (e.g. "1792").
  */
 data class GalleryLightboxItem(
     val imagePath: String,
@@ -375,6 +380,8 @@ data class GalleryLightboxItem(
     val isOwned: Boolean = false,
     val originalFilename: String? = null,
     val itemCatalogNumber: String? = null,
+    val sourceCode: String? = null,
+    val sourceRef: String? = null,
 ) {
     val displayCaption: String?
         get() = ImageExportUtils.resolveDisplayCaption(caption, originalFilename)
@@ -525,6 +532,8 @@ fun CatalogLightbox(
                                                         caption = activeItem.caption,
                                                         originalFilename = activeItem.originalFilename,
                                                         bytes = bytes,
+                                                        sourceCode = activeItem.sourceCode,
+                                                        sourceRef = activeItem.sourceRef,
                                                     )
                                                 exportImage(bytes, fileName)
                                             }

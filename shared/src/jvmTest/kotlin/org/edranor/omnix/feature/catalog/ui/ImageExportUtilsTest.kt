@@ -293,4 +293,102 @@ class ImageExportUtilsTest {
             )
         assertEquals("GB214.jpg", resultWithGenericClipped)
     }
+
+    @Test
+    fun testBuildDefaultExportFileName_withSourceCodeAndSourceRef_prefixesDescriptor() {
+        val result =
+            ImageExportUtils.buildDefaultExportFileName(
+                itemCatalogNumber = "GB 569",
+                caption = null,
+                originalFilename = "Welsh-Dragon",
+                bytes = jpegHeader,
+                sourceCode = "colnect",
+                sourceRef = "1792",
+            )
+        assertEquals("colnect-1792-Welsh-Dragon.jpg", result)
+    }
+
+    @Test
+    fun testBuildDefaultExportFileName_withSourceCodeAndSourceRef_secondImageBack() {
+        val result =
+            ImageExportUtils.buildDefaultExportFileName(
+                itemCatalogNumber = "GB 569",
+                caption = null,
+                originalFilename = "Welsh-Dragon-back",
+                bytes = jpegHeader,
+                sourceCode = "colnect",
+                sourceRef = "1792",
+            )
+        assertEquals("colnect-1792-Welsh-Dragon-back.jpg", result)
+    }
+
+    @Test
+    fun testBuildDefaultExportFileName_withSourceCodeAndSourceRef_cleansSrcPrefixAndQuotes() {
+        val result =
+            ImageExportUtils.buildDefaultExportFileName(
+                itemCatalogNumber = "GB 569",
+                caption = null,
+                originalFilename = "Welsh-Dragon.jpg",
+                bytes = jpegHeader,
+                sourceCode = "src_colnect",
+                sourceRef = "'1792'",
+            )
+        assertEquals("colnect-1792-Welsh-Dragon.jpg", result)
+    }
+
+    @Test
+    fun testBuildDefaultExportFileName_withSourceCodeAndSourceRef_alreadyPrefixed_avoidsDoublePrefix() {
+        val result =
+            ImageExportUtils.buildDefaultExportFileName(
+                itemCatalogNumber = "GB 569",
+                caption = null,
+                originalFilename = "colnect-1792-Welsh-Dragon.jpg",
+                bytes = jpegHeader,
+                sourceCode = "colnect",
+                sourceRef = "1792",
+            )
+        assertEquals("colnect-1792-Welsh-Dragon.jpg", result)
+    }
+
+    @Test
+    fun testBuildDefaultExportFileName_withSourceCodeAndSourceRef_normalizesCase() {
+        val result =
+            ImageExportUtils.buildDefaultExportFileName(
+                itemCatalogNumber = "GB 569",
+                caption = null,
+                originalFilename = "Colnect-1792-Welsh-Dragon.jpg",
+                bytes = jpegHeader,
+                sourceCode = "colnect",
+                sourceRef = "1792",
+            )
+        assertEquals("colnect-1792-Welsh-Dragon.jpg", result)
+    }
+
+    @Test
+    fun testBuildDefaultExportFileName_withSourceCodeAndSourceRef_genericFilenameFallsBackToSource() {
+        val result =
+            ImageExportUtils.buildDefaultExportFileName(
+                itemCatalogNumber = null,
+                caption = null,
+                originalFilename = "image.jpg",
+                bytes = jpegHeader,
+                sourceCode = "colnect",
+                sourceRef = "1792",
+            )
+        assertEquals("colnect-1792.jpg", result)
+    }
+
+    @Test
+    fun testBuildDefaultExportFileName_withSourceCodeAndSourceRef_nullOriginalFilename_usesCatalog() {
+        val result =
+            ImageExportUtils.buildDefaultExportFileName(
+                itemCatalogNumber = "GB 569",
+                caption = null,
+                originalFilename = null,
+                bytes = jpegHeader,
+                sourceCode = "colnect",
+                sourceRef = "1792",
+            )
+        assertEquals("colnect-1792-GB_569.jpg", result)
+    }
 }
