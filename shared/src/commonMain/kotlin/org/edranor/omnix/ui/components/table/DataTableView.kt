@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -40,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import org.edranor.omnix.feature.catalog.domain.ReferenceItemModel
 import org.edranor.omnix.theme.Dimens
 import org.edranor.omnix.ui.components.OmnixVerticalScrollbar
@@ -223,18 +225,20 @@ fun <T : org.edranor.omnix.feature.catalog.domain.TableRowData> DataTableView(
                         null
                     }
 
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.35f),
+                    modifier = Modifier.fillMaxWidth().height(38.dp),
                 ) {
                     Box(
                         modifier =
-                            Modifier.padding(
-                                start = Dimens.paddingMedium,
-                                end = Dimens.paddingMedium,
-                                top = Dimens.paddingExtraSmall,
-                                bottom = Dimens.paddingExtraSmall,
-                            ),
+                            Modifier
+                                .fillMaxSize()
+                                .padding(
+                                    start = Dimens.paddingMedium,
+                                    end = Dimens.paddingMedium,
+                                ),
+                        contentAlignment = Alignment.CenterStart,
                     ) {
                         DataTableRow(
                             isHeader = true,

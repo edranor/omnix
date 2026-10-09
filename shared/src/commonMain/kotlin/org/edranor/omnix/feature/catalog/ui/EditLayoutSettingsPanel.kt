@@ -88,36 +88,56 @@ fun EditLayoutSettingsPanel(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Spacer(modifier = Modifier.weight(1f))
-                TooltipIconButton(text = "Open Custom Fields Editor", onClick = onOpenSchemaEditor) {
+                TooltipIconButton(
+                    text = "Open Custom Fields Editor",
+                    onClick = onOpenSchemaEditor,
+                    modifier = Modifier.size(30.dp),
+                ) {
                     Icon(
                         imageVector = Icons.Outlined.Code,
                         contentDescription = "Open Custom Fields Editor",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
                     )
                 }
-                TooltipIconButton(text = "Reset to Blueprint", onClick = onResetToBlueprint) {
+                TooltipIconButton(
+                    text = "Reset to Blueprint",
+                    onClick = onResetToBlueprint,
+                    modifier = Modifier.size(30.dp),
+                ) {
                     Icon(
                         imageVector = Icons.Outlined.Refresh,
                         contentDescription = "Reset to Blueprint",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
                     )
                 }
-                TooltipIconButton(text = "Switch Sides", onClick = onToggleSide) {
+                TooltipIconButton(
+                    text = "Switch Sides",
+                    onClick = onToggleSide,
+                    modifier = Modifier.size(30.dp),
+                ) {
                     Icon(
                         imageVector = Icons.Outlined.SwapHoriz,
                         contentDescription = "Switch Sides",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
                     )
                 }
                 VerticalDivider(
                     modifier = Modifier.height(16.dp).padding(horizontal = 4.dp),
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                 )
-                TooltipIconButton(text = "Close Panel", onClick = onClose) {
+                TooltipIconButton(
+                    text = "Close Panel",
+                    onClick = onClose,
+                    modifier = Modifier.size(30.dp),
+                ) {
                     Icon(
                         imageVector = Icons.Outlined.Close,
                         contentDescription = "Close Panel",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }

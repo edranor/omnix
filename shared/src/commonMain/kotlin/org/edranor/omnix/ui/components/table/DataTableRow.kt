@@ -132,9 +132,9 @@ fun DataTableRow(
         } else {
             MaterialTheme.typography.bodyMedium
         }
-    val color = if (isHeader) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+    val color = MaterialTheme.colorScheme.onSurface
 
-    val verticalPadding = if (isHeader) Dimens.paddingExtraSmall else Dimens.paddingSmall
+    val verticalPadding = if (isHeader) 0.dp else Dimens.paddingSmall
 
     var isDraggingOver by remember { mutableStateOf(false) }
     val dragModifier =
@@ -208,7 +208,7 @@ fun DataTableRow(
                             infoText = tooltipText,
                             style = textStyle,
                             color = color,
-                            modifier = Modifier.minimumInteractiveComponentSize(),
+                            modifier = Modifier,
                         )
                     } else {
                         Text(
